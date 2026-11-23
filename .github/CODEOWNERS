@@ -1,0 +1,6 @@
+# Renombrar a CODEOWNERS cuando haya más de una persona
+/contracts/                  @Olmedo1996
+/internal/platform/          @Olmedo1996
+/migrations/                 @Olmedo1996
+# /internal/modules/channels/ @otro-dev
+# /web/                       @otro-dev

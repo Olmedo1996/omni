@@ -1,0 +1,23 @@
+# Secretos y configuración local
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
+CLAUDE.local.md
+docs/research/private/
+
+# Dependencias y builds
+node_modules/
+dist/
+build/
+coverage/
+bin/
+*.test
+*.out
+/tmp/
+
+# Editor / SO
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json

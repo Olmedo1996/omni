@@ -1,0 +1,92 @@
+# omni · comandos del proyecto. `make help` para ver todos.
+# En Fase 0 todavía no hay código Go ni web: los objetivos que lo necesitan lo detectan y lo avisan.
+SHELL := /bin/bash
+.DEFAULT_GOAL := help
+HAS_GO  := $(wildcard go.mod)
+HAS_WEB := $(wildcard web/package.json)
+COMPOSE := docker compose
+
+.PHONY: help
+help: ## Muestra esta ayuda
+	@grep -hE '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
+
+# ---------- Entorno ----------
+.PHONY: bootstrap doctor
+bootstrap: ## Instala herramientas fijadas (mise), prepara .env, hooks y CLAUDE.local.md
+	@bash scripts/bootstrap.sh
+doctor: ## Comprueba que el entorno está listo
+	@bash scripts/doctor.sh
+
+# ---------- Infraestructura local ----------
+.PHONY: infra-up infra-up-obs infra-stop infra-logs infra-ps db-shell db-shell-ro
+infra-up: ## Levanta PostgreSQL, Valkey, S3 y Mailpit
+	$(COMPOSE) up -d --wait postgres valkey mailpit
+	$(COMPOSE) up -d s3
+	$(COMPOSE) up s3-init
+infra-up-obs: infra-up ## Igual que infra-up + Grafana LGTM (http://localhost:3000)
+	$(COMPOSE) --profile observability up -d --wait otel-lgtm
+infra-stop: ## Para la infraestructura (conserva los datos)
+	$(COMPOSE) --profile observability stop
+infra-logs: ## Logs de la infraestructura
+	$(COMPOSE) logs -f --tail=100
+infra-ps: ## Estado de los contenedores
+	$(COMPOSE) ps -a
+db-shell: ## psql como usuario de la app
+	$(COMPOSE) exec postgres psql -U omni -d omni
+db-shell-ro: ## psql como usuario de solo lectura (seguro para Claude)
+	$(COMPOSE) exec -e PGPASSWORD=omni_ro postgres psql -h localhost -U omni_ro -d omni
+
+# ---------- Desarrollo ----------
+.PHONY: dev gen lint test test-race test-int e2e migrate check
+dev: infra-up ## Infra + backend + frontend en modo desarrollo
+ifneq ($(HAS_GO),)
+	go run ./cmd/omni all & $(if $(HAS_WEB),pnpm -C web dev,wait)
+else
+	@echo "Aún no hay go.mod: crea el walking skeleton (docs/plan/06, tarea 0.12)."
+endif
+
+gen: ## Regenera código desde contratos y SQL (oapi-codegen, sqlc, Orval)
+ifneq ($(HAS_GO),)
+	go generate ./...
+	@if [ -f sqlc.yaml ]; then sqlc generate; fi
+endif
+ifneq ($(HAS_WEB),)
+	pnpm -C web gen
+endif
+	@echo "gen: ok"
+
+lint: ## Linters (golangci-lint, eslint, typecheck) y escaneo de secretos
+ifneq ($(HAS_GO),)
+	golangci-lint run ./...
+endif
+ifneq ($(HAS_WEB),)
+	pnpm -C web lint
+	pnpm -C web typecheck
+endif
+	@if command -v gitleaks >/dev/null; then gitleaks git --no-banner --redact .; else echo "gitleaks no instalado (make bootstrap)"; fi
+	@echo "lint: ok"
+
+test: ## Tests unitarios
+ifneq ($(HAS_GO),)
+	go test ./...
+endif
+ifneq ($(HAS_WEB),)
+	pnpm -C web test
+endif
+	@echo "test: ok"
+
+test-race: ## Tests Go con detector de carreras
+	@$(if $(HAS_GO),go test -race ./...,echo "sin código Go todavía")
+
+test-int: ## Tests de integración (Testcontainers, requiere Docker)
+	@$(if $(HAS_GO),go test -tags=integration ./...,echo "sin código Go todavía")
+
+e2e: ## Tests E2E con Playwright
+	@$(if $(HAS_WEB),pnpm -C web e2e,echo "sin frontend todavía")
+
+migrate: ## Aplica migraciones
+	@$(if $(HAS_GO),go run ./cmd/omni migrate up,echo "sin código Go todavía")
+
+check: gen lint test ## Lo que ejecuta el CI. Una tarea no está terminada si falla
+	@if [ -n "$$(git status --porcelain -- web/packages/api-client '*.gen.go' 2>/dev/null)" ]; then echo "ERROR: el código generado no está al día; ejecuta 'make gen' y haz commit"; exit 1; fi
+	@echo "check: ok"

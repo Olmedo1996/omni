@@ -1,0 +1,79 @@
+# Infraestructura de DESARROLLO local. No usar en producción (credenciales de ejemplo).
+# Uso: make infra-up | make infra-down | make infra-logs
+name: omni-dev
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg18-trixie   # PostgreSQL 18 + pgvector
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-omni}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-omni}
+      POSTGRES_DB: ${POSTGRES_DB:-omni}
+    ports: ["${POSTGRES_PORT:-5432}:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql                # PG18: montar el directorio padre
+      - ./infrastructure/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-omni} -d ${POSTGRES_DB:-omni}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  valkey:
+    image: valkey/valkey:9-alpine                 # compatible con Redis, licencia BSD
+    command: ["valkey-server", "--appendonly", "yes"]
+    ports: ["${VALKEY_PORT:-6379}:6379"]
+    volumes: [valkeydata:/data]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  s3:
+    image: rustfs/rustfs:1.0.6                    # S3 compatible (Apache-2.0) para adjuntos
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:-omni}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:-omni-dev-secret}
+      RUSTFS_CONSOLE_ENABLE: "true"
+    command: ["/data"]
+    ports:
+      - "${S3_PORT:-9000}:9000"                   # API S3
+      - "${S3_CONSOLE_PORT:-9001}:9001"           # consola web: http://localhost:9001/rustfs/console/
+    volumes: [s3data:/data]
+
+  s3-init:                                        # crea el bucket de adjuntos y termina
+    image: amazon/aws-cli:2.42.1
+    depends_on: [s3]
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-omni}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-omni-dev-secret}
+      AWS_DEFAULT_REGION: us-east-1
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for i in $$(seq 1 30); do
+          aws --endpoint-url http://s3:9000 s3 ls >/dev/null 2>&1 && break; sleep 1
+        done
+        aws --endpoint-url http://s3:9000 s3 mb s3://${S3_BUCKET:-omni-attachments} 2>/dev/null || true
+        echo "bucket listo"
+    restart: "no"
+
+  mailpit:
+    image: axllent/mailpit:v1.34                  # SMTP falso + UI para ver emails enviados
+    ports:
+      - "${SMTP_PORT:-1025}:1025"
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+
+  otel-lgtm:
+    image: grafana/otel-lgtm:0.41.1               # OTel collector + Grafana + Loki + Tempo + Prometheus en uno
+    profiles: ["observability"]                   # make infra-up-obs
+    ports:
+      - "${GRAFANA_PORT:-3000}:3000"
+      - "4317:4317"                               # OTLP gRPC
+      - "4318:4318"                               # OTLP HTTP
+
+volumes:
+  pgdata:
+  valkeydata:
+  s3data:

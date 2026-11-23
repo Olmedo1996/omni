@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Evita commitear secretos. Se activa con: git config core.hooksPath .githooks (lo hace bootstrap.sh)
+if command -v gitleaks >/dev/null; then
+  gitleaks git --staged --no-banner --redact . || { echo "gitleaks encontró posibles secretos. Revisa antes de commitear."; exit 1; }
+fi
