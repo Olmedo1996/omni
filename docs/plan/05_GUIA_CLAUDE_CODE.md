@@ -139,6 +139,8 @@ Kit incluido:
 | `/new-module <nombre>` | Esqueleto de módulo Go hexagonal con test y registro en bootstrap. |
 | `/verify` | Ejecuta `make check` y resume fallos con la causa probable. |
 | `/concurrency-test <caso>` | Escribe un test de integración que lanza N operaciones concurrentes y comprueba invariantes. |
+| `/iniciar-spec <descripción>` | **Proceso completo de descubrimiento**: investiga, te interroga por rondas, escribe spec, clarify, plan, tareas y analyze. Para empezar cualquier feature. |
+| `/iniciar-impl <NNNN>` | **Proceso completo de implementación**: valida la spec, implementa las tareas con TDD, verifica, revisa y prepara el PR. |
 | `/clarify <carpeta-spec>` | Busca ambigüedades en una spec y te hace hasta 5 preguntas con recomendación; anota las respuestas. Entre `/spec` y `/plan-feature`. |
 | `/analyze <carpeta-spec>` | Solo lectura: comprueba que spec, plan y tareas cuadran entre sí y con las ADR y reglas de `CLAUDE.md`. Antes de `/implement-task`. |
 | `/new-channel <canal>` | Guía para integrar un canal (Telegram, WhatsApp…): investigación oficial, matriz de capacidades, spec, webhook idempotente, tests. |

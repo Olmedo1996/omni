@@ -8,6 +8,10 @@ El proyecto ya trabaja con Spec-Driven Development: `specs/NNNN-slug/{spec,plan,
 ## Decisión
 No instalar Spec Kit por ahora. Mantener el flujo propio e incorporar sus dos ideas que faltaban como skills propias: `/clarify` (preguntas sobre ambigüedades antes de planificar) y `/analyze` (coherencia spec ↔ plan ↔ tareas ↔ ADR, solo lectura).
 
+Encima, dos skills orquestadoras: `/iniciar-spec` (descubrimiento hasta tareas listas) e `/iniciar-impl NNNN` (validación e implementación). Para el interrogatorio y el TDD usan, si están instaladas, las skills de Matt Pocock (`grilling`, `domain-modeling`, `tdd`, MIT, plugin `mattpocock-skills`), con el mismo método escrito como alternativa.
+
+Equivalencias con Spec Kit: `/speckit.constitution` = `CLAUDE.md` + ADR · `specify` = `/spec` · `clarify` = `/clarify` · `plan` + `tasks` = `/plan-feature` · `analyze` = `/analyze` · `implement` = `/implement-task` / `/iniciar-impl`.
+
 ## Alternativas consideradas
 | Opción | Pros | Contras |
 |---|---|---|

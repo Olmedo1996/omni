@@ -99,7 +99,8 @@ La primera vez:
 1. `/login` con tu cuenta.
 2. Acepta **confiar en la carpeta** y los servidores MCP de `.mcp.json` (Context7 para documentación de librerías y Playwright para el navegador).
 3. `/output-style` → *Learning* mientras aprendes Go.
-4. Comprueba que carga la configuración: `/skills` (o escribe `/` y verás `spec`, `clarify`, `plan-feature`, `analyze`, `implement-task`, `verify`, `adr`, `new-module`, `new-channel`, `db-migration`, `concurrency-test`, `chatwoot-ref`) y `/agents` (architect, researcher, go-backend, frontend, reviewer).
+4. Opcional: skills de Matt Pocock (interrogatorio, glosario, TDD), que usan `/iniciar-spec` e `/iniciar-impl` si están: `claude plugin install mattpocock-skills@claude-plugins-official`.
+5. Comprueba que carga la configuración: `/skills` (o escribe `/` y verás `iniciar-spec`, `iniciar-impl`, `spec`, `clarify`, `plan-feature`, `analyze`, `implement-task`, `verify`, `adr`, `new-module`, `new-channel`, `db-migration`, `concurrency-test`, `chatwoot-ref`) y `/agents` (architect, researcher, go-backend, frontend, reviewer).
 
 Qué hay configurado y por qué: [docs/plan/05_GUIA_CLAUDE_CODE.md](../plan/05_GUIA_CLAUDE_CODE.md).
 
@@ -118,7 +119,7 @@ git switch main && git pull
 make bootstrap        # solo si cambió mise.toml o .env.example
 make infra-up
 git switch -c feat/<modulo>-<desc>
-claude                # /spec → /clarify → /plan-feature → /analyze → /implement-task → /verify
+claude                # /iniciar-spec <idea>  →  /iniciar-impl NNNN
 ```
 
 ## Problemas frecuentes

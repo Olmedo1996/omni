@@ -27,7 +27,13 @@ Quién hace qué, en qué tenant/inbox/equipo, con qué rol. Qué pasa si no tie
 - Eventos realtime.
 
 ## 8. Datos
-Tablas/columnas nuevas, índices, migración, retención.
+Tablas/columnas nuevas, índices, constraints, migración, retención.
+
+### Referencia Chatwoot y mejoras
+| Concepto | Chatwoot (tabla/campo @ versión) | omni | Por qué cambia |
+|---|---|---|---|
+| | | | |
+Fuente: `docs/research/` (vía `/chatwoot-ref`). Describe el modelo, no copies el esquema.
 
 ## 9. UX
 Pantallas afectadas, estados (cargando, vacío, error, sin conexión), atajos de teclado, principios de `docs/design/UX_PRINCIPLES.md`.
@@ -44,4 +50,7 @@ Métricas, logs (sin contenido), spans, entradas de audit.
 ## 13. Rollout
 Feature flag, migración de datos, compatibilidad.
 
-## 14. Preguntas abiertas
+## 14. Clarificaciones
+Decisiones tomadas en el interrogatorio y en `/clarify` (`- P: … → R: …`, con fecha).
+
+## 15. Preguntas abiertas

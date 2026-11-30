@@ -39,3 +39,4 @@ Si cambió comportamiento o contrato, actualiza la spec/docs en el mismo PR.
 
 ## Git
 Ramas `feat|fix|chore|docs/<modulo>-<desc>`. Conventional Commits. PR pequeño con la plantilla. Nunca `push --force` a `main`.
+No añadas trailers `Co-Authored-By` ni otras líneas de atribución de IA a los mensajes de commit (decisión de Diego). El autor del commit es quien lo ejecuta.
