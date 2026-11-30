@@ -9,6 +9,8 @@ Backend Go (monolito modular + hexagonal), frontend Vite/React/TS por features. 
    - mensajería/canales/concurrencia → `docs/MESSAGING_AND_CHANNELS.md`, `docs/plan/02_PROBLEMAS_CHATWOOT_Y_SOLUCIONES.md`
    - tenancy/seguridad → `docs/MULTITENANCY_SECURITY.md`
    - estructura/límites → `docs/plan/04_ESTRUCTURA_REPO_MODULAR.md`
+   - canales concretos → `docs/guides/channels/` y la skill `/new-channel`
+   - comportamiento de Chatwoot → `/chatwoot-ref` (copia local de solo lectura, si existe; nunca portar código)
    - decisiones → `docs/adr/` (las ADR "Accepted" mandan)
 3. Inspecciona el código existente. No asumas que un archivo o dependencia existe.
 

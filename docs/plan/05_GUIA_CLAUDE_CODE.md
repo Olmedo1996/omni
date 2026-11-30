@@ -50,6 +50,8 @@ Dentro de Claude Code, una vez:
 
 ## 2. Subir el repositorio a GitHub
 
+> ✅ Hecho: el repo está en https://github.com/Olmedo1996/omni. Para empezar en tu máquina: `git clone` y sigue [docs/guides/LOCAL_SETUP.md](../guides/LOCAL_SETUP.md). Lo siguiente se deja como referencia.
+
 El repositorio ya viene con un commit inicial. Crea en GitHub un repo **vacío** (sin README ni licencia) y súbelo:
 ```bash
 gh repo create omni --private --source=. --remote=origin --push
@@ -137,6 +139,13 @@ Kit incluido:
 | `/new-module <nombre>` | Esqueleto de módulo Go hexagonal con test y registro en bootstrap. |
 | `/verify` | Ejecuta `make check` y resume fallos con la causa probable. |
 | `/concurrency-test <caso>` | Escribe un test de integración que lanza N operaciones concurrentes y comprueba invariantes. |
+| `/clarify <carpeta-spec>` | Busca ambigüedades en una spec y te hace hasta 5 preguntas con recomendación; anota las respuestas. Entre `/spec` y `/plan-feature`. |
+| `/analyze <carpeta-spec>` | Solo lectura: comprueba que spec, plan y tareas cuadran entre sí y con las ADR y reglas de `CLAUDE.md`. Antes de `/implement-task`. |
+| `/new-channel <canal>` | Guía para integrar un canal (Telegram, WhatsApp…): investigación oficial, matriz de capacidades, spec, webhook idempotente, tests. |
+| `/db-migration <cambio>` | Migración goose nueva y segura (tenant_id, RLS, índices, compatible hacia atrás) + consultas sqlc. |
+| `/chatwoot-ref <tema>` | Estudia el código local de Chatwoot (carpeta hermana, solo lectura) y deja notas en `docs/research/`. Ver [CHATWOOT_REFERENCE](../guides/CHATWOOT_REFERENCE.md). |
+
+`/clarify` y `/analyze` toman la idea de GitHub Spec Kit sin instalarlo (ver [ADR-0033](../adr/0033-spec-workflow-own-skills.md)).
 
 Además, Claude Code trae comandos útiles integrados: `/review` o `/code-review` (revisar cambios), `/security-review`, `/clear`, `/compact`, `/context` (ver qué ocupa contexto), `/cost`, `/resume`, `/rewind` (volver atrás un paso), `/mcp`, `/hooks`, `/agents`. Escribe `/` para verlos todos.
 
@@ -171,10 +180,10 @@ Añadir: `claude mcp add <nombre> -- <comando>` (o editar `.mcp.json` en la raí
 ## 9. El flujo de trabajo por feature (el más importante)
 
 ```
- 1. Investigar   → researcher: "¿cómo funciona X en Chatwoot? ¿qué se quejan los usuarios?"   → docs/research/
- 2. Especificar  → /spec <feature>          → specs/NNNN/spec.md        (TÚ lo revisas y apruebas)
+ 1. Investigar   → researcher + /chatwoot-ref: "¿cómo funciona X en Chatwoot? ¿qué se quejan los usuarios?" → docs/research/
+ 2. Especificar  → /spec <feature> + /clarify → specs/NNNN/spec.md   (TÚ lo revisas y apruebas)
  3. Contrato     → editar contracts/openapi + eventos → PR pequeño       (congela la interfaz)
- 4. Planificar   → plan mode (Shift+Tab) + /plan-feature → plan.md, tasks.md; architect lo revisa
+ 4. Planificar   → plan mode (Shift+Tab) + /plan-feature → plan.md, tasks.md; architect lo revisa; /analyze
  5. Implementar  → /implement-task NNNN 1   (una tarea, una rama, tests incluidos)
  6. Verificar    → /verify  (make check)  → no se sigue si falla
  7. Revisar      → reviewer subagente + /code-review + tu lectura del diff

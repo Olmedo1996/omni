@@ -34,5 +34,6 @@
 | [0030](0030-conversation-ownership.md) | Propiedad de la conversación y quién responde | Proposed |
 | [0031](0031-authentication-providers.md) | Autenticación multi-proveedor | Accepted (dirección) |
 | [0032](0032-valkey-and-generic-s3.md) | Valkey y almacenamiento S3 genérico | Proposed |
+| [0033](0033-spec-workflow-own-skills.md) | Flujo de specs con skills propias (no adoptar GitHub Spec Kit por ahora) | Proposed |
 
 Las ADR 0001–0015 vienen de `docs/DECISIONS.md`; 0016–0025 del plan (`docs/plan/03 §9`); 0026–0031 de las decisiones de Diego del 23/11/2026. Para crear una nueva: `/adr <título>`.

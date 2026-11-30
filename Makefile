@@ -36,6 +36,19 @@ db-shell: ## psql como usuario de la app
 db-shell-ro: ## psql como usuario de solo lectura (seguro para Claude)
 	$(COMPOSE) exec -e PGPASSWORD=omni_ro postgres psql -h localhost -U omni_ro -d omni
 
+# ---------- Canales y referencias ----------
+.PHONY: tunnel telegram-webhook whatsapp-hello chatwoot-ref
+TUNNEL_IMAGE ?= cloudflare/cloudflared:latest
+tunnel: ## URL pública temporal hacia el backend local (webhooks de Telegram/Meta). Copia la URL a PUBLIC_BASE_URL
+	@if command -v cloudflared >/dev/null; then cloudflared tunnel --no-autoupdate --url http://localhost:$${API_PORT:-8080}; \
+	else docker run --rm --add-host=host.docker.internal:host-gateway $(TUNNEL_IMAGE) tunnel --no-autoupdate --url http://host.docker.internal:$${API_PORT:-8080}; fi
+telegram-webhook: ## Registra el webhook del bot de Telegram en PUBLIC_BASE_URL (docs/guides/channels/TELEGRAM.md)
+	@bash scripts/channels/telegram.sh set-webhook
+whatsapp-hello: ## Envía la plantilla hello_world al número de prueba (docs/guides/channels/WHATSAPP_CLOUD_API.md)
+	@bash scripts/channels/whatsapp.sh hello
+chatwoot-ref: ## Clona/actualiza Chatwoot en ../chatwoot como referencia de solo lectura para Claude
+	@bash scripts/reference/chatwoot.sh
+
 # ---------- Desarrollo ----------
 .PHONY: dev gen lint test test-race test-int e2e migrate check
 dev: infra-up ## Infra + backend + frontend en modo desarrollo
