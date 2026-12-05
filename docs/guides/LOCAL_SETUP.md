@@ -1,0 +1,136 @@
+# Guía de instalación local
+
+> Objetivo: pasar de "no tengo nada" a "Claude Code trabajando en el repo con la infraestructura levantada" en unos 30–45 minutos. Todo se instala con scripts del repo; esta guía explica qué hace cada paso y qué hacer si falla.
+
+## 0. Requisitos
+
+| Necesitas | Por qué | Lo instala |
+|---|---|---|
+| macOS 13+, Ubuntu/Debian 22.04+ o Windows 11 con **WSL2** | Los scripts son bash | — |
+| 16 GB de RAM recomendados (8 GB mínimo) | Docker + Go + Node + navegador | — |
+| ~10 GB libres | Imágenes Docker, toolchains, Chatwoot de referencia (~320 MB) | — |
+| git, gh, jq, curl | Control de versiones, PRs, hooks de Claude | `scripts/setup/*` |
+| Docker (OrbStack en macOS, Docker Desktop en Windows, Docker Engine en Linux) | PostgreSQL, Valkey, S3, Mailpit | `scripts/setup/*` |
+| mise | Fija versiones exactas de Go, Node, pnpm, sqlc, goose… (`mise.toml`) | `scripts/setup/*` |
+| Claude Code | El agente | `scripts/setup/*` |
+| Cuenta de Claude (Pro/Max o API) | Para iniciar sesión en Claude Code | — |
+
+> **Windows:** trabaja siempre dentro de WSL, con el repo en `~/code/omni` (sistema de archivos de Linux), nunca en `C:\` o `/mnt/c/`: es varias veces más rápido y los hooks/scripts funcionan sin problemas.
+
+## 1. Clonar
+
+```bash
+mkdir -p ~/code && cd ~/code
+git clone https://github.com/Olmedo1996/omni.git
+cd omni
+```
+
+Estructura recomendada de carpetas (la referencia de Chatwoot va **al lado**, no dentro):
+
+```text
+~/code/
+├── omni/        ← este repo
+└── chatwoot/    ← referencia de solo lectura (paso 6, opcional)
+```
+
+## 2. Sistema base (una vez por máquina)
+
+| Sistema | Comando |
+|---|---|
+| macOS | `bash scripts/setup/macos.sh` |
+| Ubuntu/Debian/WSL2 | `bash scripts/setup/linux.sh` |
+| Windows (antes que nada, PowerShell como administrador) | `powershell -ExecutionPolicy Bypass -File scripts\setup\windows.ps1` y después, dentro de Ubuntu (WSL), el paso 1 y `linux.sh` |
+
+Al terminar **abre una terminal nueva** (para que se active mise) y, recomendado: `gh auth login`.
+
+## 3. Herramientas del proyecto, `.env` y hooks
+
+```bash
+make bootstrap     # = bash scripts/bootstrap.sh (idempotente)
+```
+
+Hace: `mise install` (Go, Node, pnpm, sqlc, goose, golangci-lint, oapi-codegen, govulncheck, gitleaks…), crea `.env` desde `.env.example` con secretos aleatorios de desarrollo, crea `CLAUDE.local.md` (tus notas privadas para Claude), da permisos a los hooks y activa `.githooks/` (escaneo de secretos antes de cada commit).
+
+Después de cada `git pull` vuelve a ejecutarlo: añade a tu `.env` las variables nuevas que aparezcan en `.env.example` sin tocar las tuyas, e instala las versiones nuevas de `mise.toml`.
+
+## 4. Comprobar
+
+```bash
+make doctor
+```
+
+Debe terminar con `0 errores`. Los avisos (`!`) son opcionales. Si un puerto está ocupado (p. ej. tienes otro PostgreSQL en 5432), cambia `POSTGRES_PORT` y `DATABASE_URL` en `.env`.
+
+## 5. Infraestructura local
+
+```bash
+make infra-up        # PostgreSQL 18 + pgvector, Valkey, S3 (RustFS) + bucket, Mailpit
+make infra-ps        # estado
+make db-shell        # psql
+make infra-up-obs    # opcional: + Grafana LGTM (trazas, logs, métricas)
+make infra-stop      # parar conservando datos
+```
+
+| Servicio | URL |
+|---|---|
+| PostgreSQL | `postgres://omni:omni@localhost:5432/omni` |
+| Valkey | `redis://localhost:6379` |
+| S3 API / consola | http://localhost:9000 · http://localhost:9001/rustfs/console/ (`omni` / `omni-dev-secret`) |
+| Mailpit | http://localhost:8025 |
+| Grafana | http://localhost:3000 |
+
+Para borrar los datos y empezar de cero: `docker compose down -v` (pide confirmación a Claude; es destructivo).
+
+## 6. Referencia de Chatwoot (opcional, recomendado)
+
+```bash
+make chatwoot-ref    # clona la última versión estable en ../chatwoot (~320 MB, clon superficial)
+```
+
+El script registra la carpeta en tu `.claude/settings.local.json` (no se sube a git) como directorio adicional **de solo lectura** y define `CHATWOOT_REF_DIR`. Así Claude puede leer el código de Chatwoot con la skill `/chatwoot-ref` sin poder modificarlo. Por qué fuera del repo y cómo usarlo: [CHATWOOT_REFERENCE.md](CHATWOOT_REFERENCE.md).
+
+## 7. Claude Code
+
+```bash
+claude               # siempre desde la raíz del repo
+```
+
+La primera vez:
+1. `/login` con tu cuenta.
+2. Acepta **confiar en la carpeta** y los servidores MCP de `.mcp.json` (Context7 para documentación de librerías y Playwright para el navegador).
+3. `/output-style` → *Learning* mientras aprendes Go.
+4. Opcional: skills de Matt Pocock (interrogatorio, glosario, TDD), que usan `/iniciar-spec` e `/iniciar-impl` si están: `claude plugin install mattpocock-skills@claude-plugins-official`.
+5. Comprueba que carga la configuración: `/skills` (o escribe `/` y verás `iniciar-spec`, `iniciar-impl`, `spec`, `clarify`, `plan-feature`, `analyze`, `implement-task`, `verify`, `adr`, `new-module`, `new-channel`, `db-migration`, `concurrency-test`, `chatwoot-ref`) y `/agents` (architect, researcher, go-backend, frontend, reviewer).
+
+Qué hay configurado y por qué: [docs/plan/05_GUIA_CLAUDE_CODE.md](../plan/05_GUIA_CLAUDE_CODE.md).
+
+## 8. Canales de mensajería (cuando llegues a la Fase 3)
+
+Ningún canal real está activo por defecto. En desarrollo se usa el **simulador** (sin cuentas). Cuando toque:
+
+- Telegram (gratis, 10 minutos): [channels/TELEGRAM.md](channels/TELEGRAM.md)
+- WhatsApp Cloud API de Meta: [channels/WHATSAPP_CLOUD_API.md](channels/WHATSAPP_CLOUD_API.md)
+- Webhooks hacia tu máquina: `make tunnel` (URL pública temporal con Cloudflare Tunnel) → copiar a `PUBLIC_BASE_URL` en `.env`.
+
+## 9. Flujo diario
+
+```bash
+git switch main && git pull
+make bootstrap        # solo si cambió mise.toml o .env.example
+make infra-up
+git switch -c feat/<modulo>-<desc>
+claude                # /iniciar-spec <idea>  →  /iniciar-impl NNNN
+```
+
+## Problemas frecuentes
+
+| Síntoma | Solución |
+|---|---|
+| `mise: command not found` tras el setup | Abre una terminal nueva o `source ~/.bashrc` / `~/.zshrc` |
+| `go`/`node` con versión distinta a `mise.toml` | `mise install` y comprueba `mise ls`; revisa que `mise activate` está en tu shell |
+| `docker: permission denied` (Linux) | Cierra sesión y vuelve a entrar (el setup te añadió al grupo `docker`) |
+| Docker no responde en WSL | Docker Desktop → Settings → Resources → WSL integration → activa tu distro |
+| Puerto ocupado | Cambia `*_PORT` en `.env` (y `DATABASE_URL` si es PostgreSQL) |
+| Claude no ve las skills | Ejecútalo desde la raíz del repo; `/skills` para listarlas |
+| Claude no puede leer `../chatwoot` | Reinicia Claude tras `make chatwoot-ref`; revisa `.claude/settings.local.json` |
+| `make check` dice "sin código Go todavía" | Normal en Fase 0: el walking skeleton es la tarea 0.12 |

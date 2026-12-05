@@ -9,6 +9,8 @@ Backend Go (monolito modular + hexagonal), frontend Vite/React/TS por features. 
    - mensajería/canales/concurrencia → `docs/MESSAGING_AND_CHANNELS.md`, `docs/plan/02_PROBLEMAS_CHATWOOT_Y_SOLUCIONES.md`
    - tenancy/seguridad → `docs/MULTITENANCY_SECURITY.md`
    - estructura/límites → `docs/plan/04_ESTRUCTURA_REPO_MODULAR.md`
+   - canales concretos → `docs/guides/channels/` y la skill `/new-channel`
+   - comportamiento de Chatwoot → `/chatwoot-ref` (copia local de solo lectura, si existe; nunca portar código)
    - decisiones → `docs/adr/` (las ADR "Accepted" mandan)
 3. Inspecciona el código existente. No asumas que un archivo o dependencia existe.
 
@@ -37,3 +39,4 @@ Si cambió comportamiento o contrato, actualiza la spec/docs en el mismo PR.
 
 ## Git
 Ramas `feat|fix|chore|docs/<modulo>-<desc>`. Conventional Commits. PR pequeño con la plantilla. Nunca `push --force` a `main`.
+No añadas trailers `Co-Authored-By` ni otras líneas de atribución de IA a los mensajes de commit (decisión de Diego). El autor del commit es quien lo ejecuta.

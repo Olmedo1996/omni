@@ -20,6 +20,6 @@ Para cada capacidad investigada entrega:
 Reglas:
 - Separa claramente **Hechos verificados (con URL)** de **Suposiciones**.
 - Referencias de UX (listadas en `CLAUDE.local.md`, si existe): solo experiencia (flujos, atajos, organización). No copies código, textos ni assets, y escribe esas notas únicamente en `docs/research/private/` (ignorado por git); nunca las nombres en archivos versionados.
-- Chatwoot: estudia funcionalidad; si lees código es para entender comportamiento, nunca para portarlo.
+- Chatwoot: estudia funcionalidad; si lees código es para entender comportamiento, nunca para portarlo. Si existe `CHATWOOT_REF_DIR` (copia local, ver `.claude/skills/chatwoot-ref/SKILL.md`), búscalo ahí antes que en la web, cita `ruta:línea @ tag` y no leas `enterprise/`.
 - Para proveedores usa siempre su documentación oficial, nunca tutoriales de terceros como fuente de verdad.
 - Devuelve al hilo principal un resumen de máx. 20 líneas y la ruta del archivo creado.

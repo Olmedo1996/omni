@@ -22,7 +22,11 @@ Go (monolito modular, hexagonal) · PostgreSQL + pgvector · River (jobs) · Val
 
 ## Empezar (desarrollo local)
 
+Guía completa, con requisitos y problemas frecuentes: **[docs/guides/LOCAL_SETUP.md](docs/guides/LOCAL_SETUP.md)**.
+
 ```bash
+# 0. Clonar (en Windows: dentro de WSL, en ~/code)
+git clone https://github.com/Olmedo1996/omni.git && cd omni
 # 1. Sistema base (una vez)
 bash scripts/setup/macos.sh        # o scripts/setup/linux.sh (Ubuntu/Debian/WSL2), o scripts\setup\windows.ps1
 # 2. Herramientas del proyecto, .env y hooks
@@ -31,7 +35,9 @@ bash scripts/bootstrap.sh
 make doctor
 # 4. Infraestructura local
 make infra-up                      # PostgreSQL, Valkey, S3, Mailpit
-# 5. Trabajar con Claude Code
+# 5. (Opcional) Chatwoot como referencia de solo lectura en ../chatwoot
+make chatwoot-ref
+# 6. Trabajar con Claude Code
 claude
 ```
 
@@ -50,7 +56,10 @@ claude
 | Empieza aquí | |
 |---|---|
 | [docs/plan/00_LEEME_PRIMERO.md](docs/plan/00_LEEME_PRIMERO.md) | Plan de desarrollo, primeros pasos |
+| [docs/guides/LOCAL_SETUP.md](docs/guides/LOCAL_SETUP.md) | Instalación local paso a paso |
+| [docs/guides/NEXT_STEPS.md](docs/guides/NEXT_STEPS.md) | Qué hacer a continuación, sesión a sesión |
 | [docs/plan/05_GUIA_CLAUDE_CODE.md](docs/plan/05_GUIA_CLAUDE_CODE.md) | Cómo trabajar con Claude Code en este repo |
+| [docs/guides/channels/](docs/guides/channels/) | Configurar Telegram y WhatsApp Cloud API (desactivados por defecto) |
 | [docs/plan/06_ROADMAP_FASES.md](docs/plan/06_ROADMAP_FASES.md) | Roadmap por fases |
 | [docs/adr/](docs/adr/README.md) | Decisiones de arquitectura |
 | [docs/OVERVIEW.md](docs/OVERVIEW.md) | Visión y decisiones iniciales |
