@@ -20,7 +20,7 @@ T1 ─► T7 ─► T8 ─────────────────┴─
 - ¿Cambia contrato / migración / ADR?: contrato sí (nuevo); migración no; ADR no
 - Paralelizable con: —
 
-## T2 · Config, logging, db, migraciones y `omni migrate`  [estado: todo]
+## T2 · Config, logging, db, migraciones y `omni migrate`  [estado: done]
 - Módulo dueño: platform
 - Depende de: T1
 - Archivos probables: `internal/platform/{config,logging,db,migrate}/*.go` y tests, `migrations/{embed.go,<ts>_create_users.sql}`, `cmd/omni/main.go` (solo `migrate up|status`), `.env.example`

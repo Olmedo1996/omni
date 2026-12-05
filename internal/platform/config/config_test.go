@@ -1,0 +1,86 @@
+package config_test
+
+import (
+	"log/slog"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/Olmedo1996/omni/internal/platform/config"
+)
+
+func env(m map[string]string) func(string) string {
+	return func(k string) string { return m[k] }
+}
+
+func TestLoad_AppEnv(t *testing.T) {
+	tests := []struct {
+		name    string
+		appEnv  string
+		want    config.Env
+		wantErr bool
+	}{
+		{name: "missing means production", appEnv: "", want: config.Production},
+		{name: "development", appEnv: "development", want: config.Development},
+		{name: "test", appEnv: "test", want: config.Test},
+		{name: "production", appEnv: "production", want: config.Production},
+		{name: "unknown value is an error", appEnv: "dev", wantErr: true},
+		{name: "case matters", appEnv: "Development", wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg, err := config.LoadFrom(env(map[string]string{
+				"APP_ENV":      tt.appEnv,
+				"DATABASE_URL": "postgres://u:p@localhost:5432/db",
+			}))
+			if tt.wantErr {
+				require.Error(t, err)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tt.want, cfg.Env)
+		})
+	}
+}
+
+func TestLoad_DatabaseURLRequired(t *testing.T) {
+	_, err := config.LoadFrom(env(map[string]string{"APP_ENV": "development"}))
+	require.ErrorContains(t, err, "DATABASE_URL")
+}
+
+func TestLoad_Defaults(t *testing.T) {
+	cfg, err := config.LoadFrom(env(map[string]string{"DATABASE_URL": "postgres://x"}))
+	require.NoError(t, err)
+	require.Equal(t, 8080, cfg.APIPort)
+	require.Equal(t, slog.LevelInfo, cfg.LogLevel)
+}
+
+func TestLoad_PortAndLevel(t *testing.T) {
+	cfg, err := config.LoadFrom(env(map[string]string{
+		"DATABASE_URL": "postgres://x",
+		"API_PORT":     "9090",
+		"LOG_LEVEL":    "debug",
+	}))
+	require.NoError(t, err)
+	require.Equal(t, 9090, cfg.APIPort)
+	require.Equal(t, slog.LevelDebug, cfg.LogLevel)
+}
+
+func TestLoad_InvalidValues(t *testing.T) {
+	for name, m := range map[string]map[string]string{
+		"port not a number": {"DATABASE_URL": "postgres://x", "API_PORT": "abc"},
+		"port out of range": {"DATABASE_URL": "postgres://x", "API_PORT": "70000"},
+		"unknown log level": {"DATABASE_URL": "postgres://x", "LOG_LEVEL": "loud"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := config.LoadFrom(env(m))
+			require.Error(t, err)
+		})
+	}
+}
+
+func TestConfig_IsDevelopment(t *testing.T) {
+	require.True(t, config.Config{Env: config.Development}.IsDevelopment())
+	require.False(t, config.Config{Env: config.Test}.IsDevelopment())
+	require.False(t, config.Config{Env: config.Production}.IsDevelopment())
+}
