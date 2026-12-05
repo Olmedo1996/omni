@@ -4,6 +4,7 @@ SaaS multi-tenant inspirado en Chatwoot (comportamiento, no código) con una UX 
 Backend Go (monolito modular + hexagonal), frontend Vite/React/TS por features. Docs en español; código, commits y contratos en inglés.
 
 ## Antes de cualquier tarea
+0. Si te preguntan "¿qué toca ahora?", aplica la sección 2 de `docs/guides/PLAYBOOK_DESARROLLO.md`.
 1. Lee la spec de la tarea en `specs/` (si no existe y la tarea no es trivial: para y propón crearla con `/spec`).
 2. Lee los docs del área que vas a tocar:
    - mensajería/canales/concurrencia → `docs/MESSAGING_AND_CHANNELS.md`, `docs/plan/02_PROBLEMAS_CHATWOOT_Y_SOLUCIONES.md`
