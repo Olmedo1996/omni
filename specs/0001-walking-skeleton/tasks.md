@@ -38,7 +38,7 @@ T1 ─► T7 ─► T8 ─────────────────┴─
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T4, T7, T8
 
-## T4 · HTTP de plataforma: servidor, health, auth y `omni api|all`  [estado: todo]
+## T4 · HTTP de plataforma: servidor, health, auth y `omni api|all`  [estado: done]
 - Módulo dueño: platform
 - Depende de: T1, T2
 - Archivos probables: `internal/platform/httpx/{server.go,requestid.go,accesslog.go,problem.go}` y tests, `internal/platform/httpx/health/handler.go`, `internal/platform/auth/{auth.go,anonymous.go}`, `internal/bootstrap/bootstrap.go` (sin identity todavía), `cmd/omni/main.go` (`api`, `all`)

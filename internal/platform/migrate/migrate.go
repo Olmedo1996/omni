@@ -27,7 +27,7 @@ func Up(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) error {
 		}
 		for _, r := range results {
 			logger.InfoContext(ctx, "migration applied",
-				slog.Int64("version", r.Source.Version),
+				slog.Int64("migration", r.Source.Version),
 				slog.String("file", r.Source.Path),
 				slog.Duration("duration", r.Duration))
 		}
