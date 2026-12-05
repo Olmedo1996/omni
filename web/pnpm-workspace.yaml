@@ -1,3 +1,8 @@
 packages:
   - apps/*
   - packages/*
+
+# Dependency install scripts are off unless listed here as true (supply-chain hardening).
+# esbuild (pulled in by Orval) ships its binary as an optional dependency: no script needed.
+allowBuilds:
+  esbuild: false

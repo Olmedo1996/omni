@@ -65,7 +65,7 @@ T1 ─► T7 ─► T8 ─────────────────┴─
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T8, T9
 
-## T7 · Workspace web, Orval, app dashboard y job frontend del CI  [estado: todo]
+## T7 · Workspace web, Orval, app dashboard y job frontend del CI  [estado: done]
 - Módulo dueño: web
 - Depende de: T1 (contrato)
 - Archivos probables: `web/{package.json,pnpm-workspace.yaml,pnpm-lock.yaml,orval.config.ts,eslint.config.js,tsconfig.base.json}`, `web/packages/api-client/{package.json,src/**(generado)}`, `web/apps/dashboard/{package.json,vite.config.ts,vitest.config.ts,tsconfig.json,index.html,src/main.tsx,src/app/*,src/routes/{__root.tsx,index.tsx},src/routeTree.gen.ts}`, `.github/workflows/ci.yml` (job `frontend` con drift de Orval y `routeTree.gen.ts`), `Makefile`
