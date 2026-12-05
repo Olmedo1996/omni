@@ -92,7 +92,7 @@ T1 ─► T7 ─► T8 ─────────────────┴─
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T5–T8
 
-## T10 · E2E con Playwright y `docker build` en CI  [estado: todo]
+## T10 · E2E con Playwright y `docker build` en CI  [estado: done]
 - Módulo dueño: platform
 - Depende de: T6, T8, T9
 - Archivos probables: `.github/workflows/ci.yml` (job `e2e`, paso `docker build`), `web/apps/dashboard/{playwright.config.ts,e2e/me.spec.ts}`, `web/package.json` (script `e2e`), `specs/0001-walking-skeleton/spec.md` (estado `Implemented`)
