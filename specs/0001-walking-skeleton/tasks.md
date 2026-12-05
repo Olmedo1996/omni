@@ -74,7 +74,7 @@ T1 ─► T7 ─► T8 ─────────────────┴─
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T2–T6, T9
 
-## T8 · Feature `me`: pantalla "Hola, {nombre}" con estados  [estado: todo]
+## T8 · Feature `me`: pantalla "Hola, {nombre}" con estados  [estado: done]
 - Módulo dueño: web
 - Depende de: T7
 - Archivos probables: `web/apps/dashboard/src/features/me/{index.ts,api/useMe.ts,model/meState.ts,model/meState.test.ts,ui/MeCard.tsx,containers/MeContainer.tsx,containers/MeContainer.test.tsx}`, `src/routes/index.tsx`

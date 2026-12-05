@@ -1,5 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 
+import { MeContainer } from '../features/me';
+
 export const Route = createFileRoute('/')({
-  component: () => <h1>omni</h1>,
+  component: MeContainer,
 });
