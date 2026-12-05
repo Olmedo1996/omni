@@ -70,8 +70,8 @@ Orden recomendado de specs:
 
 1. **WhatsApp Cloud API**: verificación de webhook, plantillas, ventana de 24 h, media, estados; matriz de capacidades documentada con la doc oficial vigente (orden revisado en ADR-0028, 05/12/2026).
 2. **Telegram Bot API** (webhook con `secret_token`).
-3. **Email** (IMAP/SMTP o proveedor con webhooks), threading por `Message-ID/References`, render en iframe sandbox.
-4. **Widget web** (`web/apps/widget`): ligero, origen propio, verificación de identidad HMAC, reconexión, adjuntos (posición pendiente de confirmar, ADR-0028).
+3. **Widget web** (`web/apps/widget`): ligero, origen propio, verificación de identidad HMAC, reconexión, adjuntos.
+4. **Email** (IMAP/SMTP o proveedor con webhooks), threading por `Message-ID/References`, render en iframe sandbox.
 5. Módulo `integrations`: cifrado de credenciales, salud de conexión, caducidad de tokens.
 6. Pantalla de **diagnóstico de webhooks** + replay de fallidos.
 

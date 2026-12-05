@@ -1,6 +1,6 @@
 # ADR-0019 · Roles de proceso api, ingest, worker y realtime
 
-**Estado:** Proposed · **Fecha:** 2026-11-23
+**Estado:** Accepted (Diego, 2026-12-05) · **Fecha:** 2026-11-23
 
 ## Contexto
 Ver `docs/ARCHITECTURE.md`, `docs/TECH_STACK.md` y `docs/plan/03_ARQUITECTURA_ESCALA_SEGURIDAD.md`.

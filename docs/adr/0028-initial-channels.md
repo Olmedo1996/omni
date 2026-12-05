@@ -9,8 +9,8 @@ El orden original (23/11/2026) era widget web → WhatsApp → email → Telegra
 Orden de implementación tras el canal `simulator`:
 1. **WhatsApp Business Platform (Cloud API de Meta)**.
 2. **Telegram Bot API**.
-3. **Email** (IMAP/SMTP genérico primero; proveedores con webhooks después).
-4. **Widget web (live chat)**: posición pendiente de confirmar por Diego; recomendación: después de email, porque es sobre todo trabajo de frontend y el simulador ya cubre las pruebas de extremo a extremo que justificaban ponerlo primero.
+3. **Widget web (live chat)**.
+4. **Email** (IMAP/SMTP genérico primero; proveedores con webhooks después).
 
 Cada canal es un adaptador (ADR-0007): añadir uno nuevo (Instagram, Messenger, SMS u otro que aparezca) no cambia el núcleo.
 

@@ -1,6 +1,6 @@
 # ADR-0010 · WebSockets para tiempo real
 
-**Estado:** Proposed · **Fecha:** 2026-11-23
+**Estado:** Accepted (Diego, 2026-12-05) · **Fecha:** 2026-11-23
 
 ## Contexto
 Ver `docs/ARCHITECTURE.md`, `docs/TECH_STACK.md` y `docs/plan/03_ARQUITECTURA_ESCALA_SEGURIDAD.md`.
