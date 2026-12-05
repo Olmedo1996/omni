@@ -1,6 +1,6 @@
 # ADR-0033 · Flujo de specs con skills propias (no adoptar GitHub Spec Kit por ahora)
 
-**Estado:** Proposed · **Fecha:** 2026-11-30
+**Estado:** Accepted (Diego, 2026-12-05) · **Fecha:** 2026-11-30
 
 ## Contexto
 El proyecto ya trabaja con Spec-Driven Development: `specs/NNNN-slug/{spec,plan,tasks}.md` y las skills `/spec`, `/plan-feature`, `/implement-task`, `/verify`, con `CLAUDE.md` + ADR como "constitución". GitHub Spec Kit (`specify-cli`, v1.0.0 publicada el 21/08/2026) ofrece lo mismo de forma genérica: `specify init --here --integration claude` crea `.specify/` (constitución en `.specify/memory/constitution.md`, scripts y plantillas) y skills en `.claude/skills/` (`/speckit.constitution`, `specify`, `clarify`, `plan`, `checklist`, `tasks`, `analyze`, `implement`, `converge`). Se evaluó si instalarlo.
