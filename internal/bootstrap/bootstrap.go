@@ -4,12 +4,15 @@ package bootstrap
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/Olmedo1996/omni/internal/modules/identity"
 	"github.com/Olmedo1996/omni/internal/platform/auth"
 	"github.com/Olmedo1996/omni/internal/platform/config"
 	"github.com/Olmedo1996/omni/internal/platform/db"
@@ -18,9 +21,35 @@ import (
 )
 
 // Build returns the API handler for cfg.
-func Build(_ context.Context, _ config.Config, pool *pgxpool.Pool, logger *slog.Logger) (http.Handler, error) {
+func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (http.Handler, error) {
+	ident := identity.New(pool, logger)
+	authn, err := SelectAuthenticator(ctx, cfg, ident, logger)
+	if err != nil {
+		return nil, err
+	}
 	ping := func(ctx context.Context) error { return db.Ping(ctx, pool) }
-	return NewRouter(logger, ping, auth.Anonymous{}), nil
+	return NewRouter(logger, ping, authn, ident.Mount), nil
+}
+
+// DevUserEnsurer creates or finds the development user.
+type DevUserEnsurer interface {
+	EnsureDevUser(ctx context.Context) (uuid.UUID, error)
+}
+
+// SelectAuthenticator returns the development authenticator only when APP_ENV is
+// exactly development; any other environment gets Anonymous and no development user
+// is created. Spec 0003 adds the session authenticator.
+func SelectAuthenticator(ctx context.Context, cfg config.Config, dev DevUserEnsurer, logger *slog.Logger) (auth.Authenticator, error) {
+	if !cfg.IsDevelopment() {
+		return auth.Anonymous{}, nil
+	}
+	uid, err := dev.EnsureDevUser(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("bootstrap: dev user: %w", err)
+	}
+	logger.WarnContext(ctx, "dev authenticator enabled: every request is the development user",
+		slog.String("email", identity.DevUserEmail))
+	return identity.DevAuthenticator{UserID: uid}, nil
 }
 
 // NewRouter assembles middlewares, the public probes and the authenticated API.

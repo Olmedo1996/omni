@@ -47,7 +47,7 @@ T1 ─► T7 ─► T8 ─────────────────┴─
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T3, T7, T8
 
-## T5 · Módulo identity: GET /me y autenticador de desarrollo  [estado: todo]
+## T5 · Módulo identity: GET /me y autenticador de desarrollo  [estado: done]
 - Módulo dueño: identity
 - Depende de: T3, T4
 - Archivos probables: `internal/modules/identity/{identity.go,module.go,app/ports.go,app/get_me.go,app/ensure_dev_user.go,adapters/http/handler.go}` y tests, `internal/bootstrap/bootstrap.go`
