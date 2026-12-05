@@ -272,14 +272,12 @@ Cada evento lleva id, versión de esquema, fecha, tenant, agregado, actor y `cau
 ## 12. Preguntas abiertas
 
 Se resuelven en specs, no aquí:
-1. **Número de WhatsApp (y bot de Telegram) único global o por tenant.** Propuesta: único entre conexiones **activas** de toda la instalación ([chatwoot-data-model §5](research/chatwoot-data-model.md#5-preguntas-abiertas)).
-2. **Usuarios globales con varios tenants o usuario por tenant.** Este modelo asume globales (`User` + `Membership`), como Chatwoot.
-3. **Número visible de conversación** (`ConversationNumber`) en el MVP o UUID corto.
-4. **Atributos personalizados**: jsonb libre o definiciones tipadas.
-5. **Borrado**: soft delete o borrado real con job; retención de mensajes y adjuntos.
-6. **Reapertura con el dueño desconectado**: conservar, devolver a la cola o según presencia ([chatwoot-issues](research/chatwoot-issues.md) §6).
-7. **Hilos de email**: qué cabeceras unen un correo a una conversación y cómo deduplicar IMAP.
-8. **Ventana de 24 h y plantillas de WhatsApp**: si se modela como estado de la `ContactIdentity` o se calcula desde el último mensaje entrante.
-9. **Definición exacta de "abierta" para la capacidad**: si `pending` y `snoozed` cuentan en `open_count`.
+1. **Número visible de conversación** (`ConversationNumber`) en el MVP o UUID corto.
+2. **Atributos personalizados**: jsonb libre o definiciones tipadas.
+3. **Borrado**: soft delete o borrado real con job; retención de mensajes y adjuntos.
+4. **Reapertura con el dueño desconectado**: conservar, devolver a la cola o según presencia ([chatwoot-issues](research/chatwoot-issues.md) §6).
+5. **Hilos de email**: qué cabeceras unen un correo a una conversación y cómo deduplicar IMAP.
+6. **Ventana de 24 h y plantillas de WhatsApp**: si se modela como estado de la `ContactIdentity` o se calcula desde el último mensaje entrante.
+7. **Definición exacta de "abierta" para la capacidad**: si `pending` y `snoozed` cuentan en `open_count`.
 
-Resueltas desde la versión anterior: varios agentes colaboran como participantes y el dueño es único (ADR-0030); reglas de propiedad y traspaso (ADR-0030); una conversación activa por contacto e inbox (ADR-0029).
+Resueltas en la [spec 0000](../specs/0000-mvp-scope/spec.md#14-clarificaciones) (2026-12-05): número de WhatsApp y bot de Telegram únicos entre conexiones activas de toda la plataforma; usuarios globales (`User` + `Membership`). Resueltas antes: varios agentes colaboran como participantes y el dueño es único (ADR-0030); reglas de propiedad y traspaso (ADR-0030); una conversación activa por contacto e inbox (ADR-0029).

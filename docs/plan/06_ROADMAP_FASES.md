@@ -75,6 +75,8 @@ Orden recomendado de specs:
 5. Módulo `integrations`: cifrado de credenciales, salud de conexión, caducidad de tokens.
 6. Pantalla de **diagnóstico de webhooks** + replay de fallidos.
 
+**Hito beta privada (H3):** WhatsApp + Telegram + login OIDC (Google/Keycloak) + diagnóstico de webhooks ([spec 0000](../../specs/0000-mvp-scope/spec.md)).
+
 **Salida F3:** cada canal tiene matriz de capacidades, tests de contrato con fixtures saneados, runbook operativo, y funciona de extremo a extremo en un entorno de staging.
 
 ---
@@ -90,10 +92,10 @@ Orden recomendado de specs:
 - Notificaciones (in-app, email, push web).
 - Búsqueda full-text en PostgreSQL.
 - Reportes básicos (volumen, tiempos de respuesta, por agente/equipo).
-- **SSO OIDC** por tenant (Keycloak, Microsoft Entra ID, Google) y MFA TOTP (ADR-0031).
+- MFA TOTP (ADR-0031). El SSO OIDC por tenant se adelanta a F3 (spec 0020).
 - Despliegue de producción inicial del SaaS y **Docker Compose de producción para self-hosted** (ADR-0026), backups con PITR, alertas sobre SLOs.
 
-**Salida F4 = MVP comercial:** un equipo de soporte real (piloto) opera a diario con widget + WhatsApp + email, asignación automática y reglas, con SLOs medidos.
+**Salida F4 = MVP comercial:** un equipo de soporte puede operar a diario con WhatsApp + Telegram + widget + email, asignación automática y reglas, con SLOs medidos. No hay piloto real: el MVP es un producto ofrecible para equipos de 3 a 10 agentes; backlog en [spec 0000](../../specs/0000-mvp-scope/spec.md).
 
 ---
 
@@ -118,7 +120,7 @@ Pruebas de carga y soak a 2× el objetivo de P5, particionado de `messages`, ré
 - [ ] Inventarios de Chatwoot (features + issues) y principios de UX propios
 - [ ] Glosario + journeys
 - [ ] ADRs aceptadas (001–025)
-- [ ] Spec de alcance del MVP aprobada
+- [ ] Spec de alcance del MVP aprobada ([0000](../../specs/0000-mvp-scope/spec.md), en revisión)
 - [ ] Wireframes de las pantallas núcleo y tokens de diseño
 - [ ] Modelo de amenazas ligero
 - [x] Plantillas de spec, ADR y PR en el repo
