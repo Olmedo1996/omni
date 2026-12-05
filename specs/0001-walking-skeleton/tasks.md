@@ -56,7 +56,7 @@ T1 ─► T7 ─► T8 ─────────────────┴─
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T8, T9
 
-## T6 · Integración de extremo a extremo del backend  [estado: todo]
+## T6 · Integración de extremo a extremo del backend  [estado: done]
 - Módulo dueño: platform
 - Depende de: T5
 - Archivos probables: `internal/bootstrap/bootstrap_integration_test.go`
