@@ -1,6 +1,6 @@
 # 0000 · Alcance del MVP y backlog de specs
 
-**Estado:** Draft · **Módulo dueño:** — (transversal) · **Fecha:** 2026-12-05
+**Estado:** Approved (Diego, 2026-12-05) · **Módulo dueño:** — (transversal) · **Fecha:** 2026-12-05
 
 > Esta spec no describe una funcionalidad. Fija **qué es el MVP**, **qué queda fuera** y la **lista ordenada de specs** que lo construyen (§16), que es lo que la fila 11 del [playbook](../../docs/guides/PLAYBOOK_DESARROLLO.md) usa para decidir qué viene después. Cada línea del backlog se convierte en su propia spec con `/iniciar-spec` cuando llegue su turno (specs justo a tiempo, [NEXT_STEPS](../../docs/guides/NEXT_STEPS.md)).
 > Las secciones de la plantilla que solo aplican a funcionalidades (contratos, datos, UX, tests concretos) se resumen como reglas que heredan todas las specs del backlog.

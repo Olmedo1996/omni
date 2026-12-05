@@ -120,7 +120,7 @@ Pruebas de carga y soak a 2× el objetivo de P5, particionado de `messages`, ré
 - [ ] Inventarios de Chatwoot (features + issues) y principios de UX propios
 - [ ] Glosario + journeys
 - [ ] ADRs aceptadas (001–025)
-- [ ] Spec de alcance del MVP aprobada ([0000](../../specs/0000-mvp-scope/spec.md), en revisión)
+- [x] Spec de alcance del MVP aprobada ([0000](../../specs/0000-mvp-scope/spec.md), 05/12/2026)
 - [ ] Wireframes de las pantallas núcleo y tokens de diseño
 - [ ] Modelo de amenazas ligero
 - [x] Plantillas de spec, ADR y PR en el repo
