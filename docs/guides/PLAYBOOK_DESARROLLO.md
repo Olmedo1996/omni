@@ -114,7 +114,7 @@ Es la primera vez que hay código Go: a partir de aquí `make check` deja de dec
 | 4–5 Spec + clarify | `specs/NNNN-slug/spec.md` y hasta 5 preguntas más | Contestar |
 | 🚦 Puerta 2 | Te pide leer la spec | **Leerla de verdad** y decir "aprobada" (pasa a `Approved`) |
 | 6–7 Plan + análisis | `plan.md`, `tasks.md`, revisión del `architect`, `/analyze` hasta "Listo para implementar: sí" | Revisar el número y tamaño de las tareas |
-| 8 Cierre | Commit en `docs/<modulo>-<slug>` | Pedir el PR y fusionarlo |
+| 8 Cierre | Commit en `spec/NNNN-slug`, PR `docs(specs): NNNN …` | Revisar y fusionar el PR |
 
 Consejos:
 - Si la conversación se alarga, no pasa nada por cortar: todo queda en `specs/NNNN-slug/`. Para retomar: *"retoma /iniciar-spec de specs/NNNN-slug: lee la spec y dime en qué paso estamos"*.
@@ -128,7 +128,7 @@ Consejos:
 | Paso | Qué pasa | Qué haces tú |
 |---|---|---|
 | 1 Validar | Spec `Approved`, dependencias `Implemented`, ADR `Accepted`, `/analyze`, `make check` previo | Resolver lo que bloquee |
-| 2 Rama y orden | `feat/<modulo>-<slug>`, frontera de tareas | Decir si quieres paralelizar (por defecto en serie) |
+| 2 Rama y orden | `feat/NNNN-slug`, frontera de tareas | Decir si quieres paralelizar (por defecto en serie) |
 | 3 Tareas | Por tarea: test que falla → código → `make check` → `[estado: done]` → commit | Leer los diffs; preguntar lo que no entiendas |
 | 4 Verificación | `/verify`, `make test-int`, `make test-race` (y `make e2e` si hay UI) | — |
 | 5 Revisión | Subagente `reviewer`, `/security-review` si toca auth/webhooks/adjuntos/tenants, spec → `Implemented` | — |
@@ -151,15 +151,26 @@ Skills que aparecen por el camino: `/db-migration` (cambios de esquema), `/new-m
 | `make check` falla | `/verify` resume los fallos y la causa probable |
 | Contexto de Claude muy lleno | `/compact conserva las decisiones de la spec NNNN` o `/clear` y retomar |
 | Algo que no entiendo de Go | *"explícame este cambio línea por línea"* (y el output style *Learning*) |
-| Trabajo en paralelo | `git worktree add ../omni-<x> -b feat/<x>` y un `claude` por carpeta ([05 §9](../plan/05_GUIA_CLAUDE_CODE.md)) |
+| Trabajo en paralelo | `git worktree add ../omni-<x> -b feat/NNNN-<slug>` y un `claude` por carpeta ([05 §9](../plan/05_GUIA_CLAUDE_CODE.md)) |
 
-## 7. Qué hace falta para dar algo por terminado
+## 7. Ramas y títulos de PR
+
+| Trabajo | Rama | Título del PR |
+|---|---|---|
+| Escribir la spec 0001 | `spec/0001-walking-skeleton` | `docs(specs): 0001 walking skeleton` |
+| Implementar la spec 0001 | `feat/0001-walking-skeleton` | `feat(platform): walking skeleton with healthz and GET /me (spec 0001)` |
+| Corrección fuera de spec | `fix/whatsapp-duplicate-status` | `fix(whatsapp): ignore duplicate status webhooks` |
+| Documentación / ADR | `docs/adr-channels-license` | `docs(adr): set channel order and license` |
+
+El nombre de la rama de una spec es **el mismo** que su carpeta en `specs/`, así se encuentra todo con un solo nombre. El título del PR se entiende sin abrirlo; nada de "update" o "changes".
+
+## 8. Qué hace falta para dar algo por terminado
 
 - **Spec:** `Approved`, `plan.md` y `tasks.md`, `/analyze` dice "Listo para implementar: sí", PR de docs fusionado.
 - **Tarea:** test escrito antes en lo crítico, `make check` verde, `[estado: done]`, un commit (Conventional Commits, sin líneas de atribución de IA).
 - **Spec implementada:** criterios de aceptación con su test, integración y carreras verdes, `reviewer` sin hallazgos abiertos, docs/contratos actualizados, spec en `Implemented`, PR fusionado.
 - **Fase:** su criterio de salida en [06_ROADMAP_FASES.md](../plan/06_ROADMAP_FASES.md).
 
-## 8. Mantener este documento
+## 9. Mantener este documento
 
 Cuando cambie el proceso (skills nuevas, otra fase, otro orden), actualiza la tabla de la sección 2 en el mismo PR. Las fechas de "hecho" de la sección 3 son la única parte que envejece: el estado real siempre se comprueba en el repo.

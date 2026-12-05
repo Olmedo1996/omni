@@ -15,7 +15,7 @@ Muestra en qué paso estás (`Paso N/6`). Respeta las reglas no negociables de `
 4. Comprueba el entorno: `git status` limpio, `make infra-up` en marcha, y `make check` en verde **antes** de tocar nada (así sabes que lo que falle después es tuyo).
 
 ## Paso 2/6 · Rama y orden
-1. Rama: `git switch -c feat/<modulo>-<slug>` desde `main` actualizado (si ya existe porque se está retomando, cámbiate a ella).
+1. Rama: `git switch -c feat/NNNN-slug` (mismo slug que la carpeta de la spec) desde `main` actualizado (si ya existe porque se está retomando, cámbiate a ella).
 2. Lee `tasks.md` y calcula la **frontera**: tareas `[estado: todo]` cuyas dependencias están `done`. Muestra el orden previsto y qué tareas podrían ir en paralelo.
 3. Por defecto se hacen **en serie**. Si el usuario lo pide, las tareas paralelizables pueden ir en worktrees separados con subagentes (`go-backend` / `frontend`), y se integran en la rama de la feature al terminar cada una.
 
@@ -37,5 +37,5 @@ Para cada tarea, aplica `/implement-task specs/$ARGUMENTS-… <n>` con estas reg
 3. Actualiza docs afectados (`docs/`, `docs/channels/CAPABILITIES.md`, contratos) y pon la spec en `**Estado:** Implemented`.
 
 ## Paso 6/6 · PR
-1. Pregunta antes de hacer push. Después abre el PR con `.github/pull_request_template.md`, enlazando la spec y las tareas.
+1. Pregunta antes de hacer push. Después abre el PR con `.github/pull_request_template.md`, enlazando la spec y las tareas. Título: `feat(<modulo>): <qué hace> (spec NNNN)`.
 2. Informa con el formato de `CLAUDE.md` (resumen, archivos, decisiones, tests con resultado exacto, riesgos, pendientes).

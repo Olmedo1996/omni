@@ -1,18 +1,38 @@
-# ADR-0023 · Frontend por features con API pública y límites verificados
+# ADR-0023 · Frontend hexagonal por features, fluido y ligero
 
-**Estado:** Proposed · **Fecha:** 2026-11-23
+**Estado:** Accepted (Diego, 2026-12-05) · **Fecha:** 2026-11-23
 
 ## Contexto
-Ver `docs/ARCHITECTURE.md`, `docs/TECH_STACK.md` y `docs/plan/03_ARQUITECTURA_ESCALA_SEGURIDAD.md`.
+El panel lo usan agentes durante horas, con muchas conversaciones abiertas. Diego quiere el frontend con la misma limpieza que el backend (puertos y adaptadores), que se sienta fluido (transiciones suaves entre vistas) y que **no consuma mucha RAM ni CPU** en el ordenador del agente.
 
 ## Decisión
-Cada feature expone `index.ts`; capas internas api/model/realtime/ui/containers. `eslint-plugin-boundaries` en CI.
+**Estructura hexagonal por features** (`web/apps/dashboard/src/features/<feature>/`, detalle en `web/CLAUDE.md`):
+- `model/` = dominio (lógica pura, sin React ni fetch).
+- `api/` y `realtime/` = adaptadores (único sitio que habla con el backend, mediante el cliente generado por Orval y el cliente WS).
+- `containers/` + hooks = casos de uso; `ui/` = presentación (solo props).
+- `index.ts` = API pública de la feature. Límites verificados con `eslint-plugin-boundaries` en CI.
+
+**Fluidez sin peso:**
+- **View Transitions API** del navegador para las navegaciones, activada con `defaultViewTransition` de TanStack Router (se ignora en navegadores sin soporte). Animaciones solo con CSS (`transform`/`opacity`); **sin librerías de animación**.
+- Respetar `prefers-reduced-motion`.
+
+**Presupuesto de recursos:**
+- Listas y timeline **virtualizados** (TanStack Virtual) y paginados por cursor: el DOM solo contiene lo visible.
+- Caché de TanStack Query con `gcTime` acotado y límite de conversaciones en memoria; los eventos WS parchean la caché, no recargan listas.
+- Code splitting por ruta (lazy routes); dependencias nuevas pesadas requieren justificación en el PR.
+- Objetivos orientativos a medir en E2E/CI: bundle inicial < 250 KB gzip; heap de la pestaña < 200 MB tras 1 h con 50 conversaciones abiertas; interacción < 100 ms (INP).
 
 ## Alternativas consideradas
-Organización por tipo (components/, hooks/, services/): acopla todo con todo.
+| Opción | Pros | Contras |
+|---|---|---|
+| Organización por tipo (components/, hooks/, services/) | Familiar | Acopla todo con todo; no escala |
+| Librería de animación (p. ej. Framer Motion) | Animaciones ricas | Más JS y CPU en cada render |
+| **Features hexagonales + View Transitions nativas (elegida)** | Límites claros, animación gratis para el hilo JS | Soporte desigual entre navegadores (degrada a navegación sin animación) |
 
 ## Consecuencias
-A completar al pasar a Accepted (positivas, negativas, riesgos).
+- Positivas: features independientes y testeables; fluidez con coste casi nulo.
+- Negativas: algo más de estructura por feature.
+- Riesgo: fugas de memoria en sesiones largas. Mitigación: test E2E de sesión larga que mide el heap.
 
 ## Cómo se verifica
-A completar (test, lint o revisión que comprueba que se cumple).
+`eslint-plugin-boundaries` en CI; presupuesto de bundle en CI; test E2E de memoria en sesión larga; revisión del subagente `architect`.

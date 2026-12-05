@@ -39,5 +39,10 @@ Backend Go (monolito modular + hexagonal), frontend Vite/React/TS por features. 
 Si cambió comportamiento o contrato, actualiza la spec/docs en el mismo PR.
 
 ## Git
-Ramas `feat|fix|chore|docs/<modulo>-<desc>`. Conventional Commits. PR pequeño con la plantilla. Nunca `push --force` a `main`.
+Ramas y títulos de PR (decisión de Diego, 05/12/2026):
+- Escribir una spec: rama `spec/NNNN-slug` (el mismo nombre que la carpeta `specs/NNNN-slug`), PR `docs(specs): NNNN <qué define la spec>`.
+- Implementar una spec: rama `feat/NNNN-slug`, PR `feat(<modulo>): <qué hace> (spec NNNN)`.
+- Fuera de specs: `feat|fix|chore|docs/<modulo>-<desc>`, PR en Conventional Commits con ámbito (`fix(whatsapp): …`, `docs(adr): …`).
+- El título del PR describe el cambio en una frase que se entienda sin abrirlo. Nunca títulos genéricos ("update", "changes", "wip") ni nombres de rama automáticos.
+Conventional Commits. PR pequeño con la plantilla. Nunca `push --force` a `main`.
 No añadas trailers `Co-Authored-By` ni otras líneas de atribución de IA a los mensajes de commit (decisión de Diego). El autor del commit es quien lo ejecuta.

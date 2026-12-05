@@ -24,3 +24,4 @@ Los límites los comprueba `eslint-plugin-boundaries`: si el lint falla por un i
 - Todo texto visible pasa por i18n (es, en). Accesible por teclado; atajos registrados en `command-palette`.
 - La autorización real está en el backend; las guardas de ruta solo son UX.
 - Tests: Vitest + Testing Library con MSW (mocks generados por Orval). E2E Playwright para journeys críticos.
+- Fluidez y recursos (ADR-0023): navegaciones con View Transitions (`defaultViewTransition` de TanStack Router), animaciones solo CSS (`transform`/`opacity`), sin librerías de animación, respeta `prefers-reduced-motion`. Rutas con lazy loading; caché de Query con `gcTime` acotado; nada de dependencias pesadas sin justificarlo en el PR.

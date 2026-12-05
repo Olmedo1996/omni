@@ -1,15 +1,19 @@
 # ADR-0027 · Licencia open source
 
-**Estado:** Proposed (open source decidido; licencia concreta pendiente de confirmar por Diego) · **Fecha:** 2026-11-23
+**Estado:** Accepted (Diego, 2026-12-05) · **Fecha:** 2026-11-23
 
 ## Contexto
-El proyecto será open source, se ofrecerá como SaaS por el autor y se instalará en empresas. Se quiere evitar que un tercero tome el código y lo venda como SaaS sin aportar nada.
+El proyecto será open source, se ofrecerá como SaaS por el autor y se instalará en empresas. Se quiere evitar que un tercero tome el código y lo venda como SaaS cerrado sin aportar nada. El repositorio sigue **privado** hasta tener algo utilizable; la licencia se decide ahora para que todo el código nazca con ella, y se publica al hacer público el repo.
 
-## Decisión propuesta
-- **Servidor y panel (`cmd/`, `internal/`, `web/apps/dashboard`)**: **AGPL-3.0**. Cualquiera puede usarlo, modificarlo y autoalojarlo; si alguien ofrece una versión modificada como servicio en red, debe publicar sus cambios. Uso interno en una empresa no obliga a nada extra.
-- **Widget web y SDKs que los clientes incrustan en sus sitios (`web/apps/widget`, futuros SDKs)**: **MIT**, para que ninguna empresa tenga dudas legales al pegarlo en su web.
-- **CLA (Contributor License Agreement)** para contribuciones externas (p. ej. CLA Assistant en GitHub). Mantiene la opción futura de ofrecer una licencia comercial o una edición enterprise (modelo open core) a empresas que no acepten AGPL.
-- Añadir `LICENSE` (texto oficial de AGPL-3.0 desde gnu.org) en la raíz y `LICENSE` MIT en `web/apps/widget` al confirmar.
+## En pocas palabras: AGPL frente a MIT
+- **MIT**: "haz lo que quieras, pero mantén el aviso de copyright". Cualquiera (incluida una empresa competidora) puede coger el código, cerrarlo y venderlo como SaaS propio sin compartir nada. Máxima adopción, cero protección.
+- **AGPL-3.0**: igual de libre para usar, modificar y autoalojar, pero si alguien **ofrece una versión modificada como servicio en red**, tiene que publicar sus cambios con la misma licencia. Una empresa que lo instala para uso interno no tiene obligaciones extra. Es lo que usan productos parecidos para proteger su SaaS sin dejar de ser open source según la OSI.
+
+## Decisión
+- **Servidor y panel (`cmd/`, `internal/`, `web/apps/dashboard`)**: **AGPL-3.0**.
+- **Widget web y SDKs que los clientes incrustan en sus sitios (`web/apps/widget`, futuros SDKs)**: **MIT**, para que ninguna empresa dude al pegarlo en su web.
+- **CLA (Contributor License Agreement)** antes de aceptar contribuciones externas (p. ej. CLA Assistant). Mantiene la opción de ofrecer una licencia comercial o edición enterprise a empresas que no acepten AGPL.
+- `LICENSE` (texto oficial de AGPL-3.0 desde gnu.org) en la raíz y `LICENSE` MIT en `web/apps/widget` antes de hacer público el repositorio.
 
 ## Alternativas consideradas
 | Opción | Pros | Contras |
