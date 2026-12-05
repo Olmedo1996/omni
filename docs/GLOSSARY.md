@@ -11,7 +11,7 @@
 | **Plataforma** | `platform` | El servicio omni completo, ya sea el SaaS que opera Diego o una instalación self-hosted. | Instalación | ADR-0026 |
 | **Administrador de plataforma** | `platform_admin` | Persona que opera la instalación (altas de tenants, salud global, soporte). No es un rol dentro de un tenant y no ve conversaciones de clientes por defecto. | Super admin | `MULTITENANCY_SECURITY.md` |
 | **Tenant** (organización) | `tenant` | Empresa cliente de omni. Frontera de aislamiento: todo dato de negocio lleva `tenant_id` y RLS lo aplica. El tenant sale siempre de la sesión o de la conexión validada, nunca del payload. | Account | ADR-0006 |
-| **Usuario** | `user` | Persona con identidad en la plataforma (email, métodos de login). Puede pertenecer a varios tenants. | User | ADR-0031 |
+| **Usuario** | `user` | Persona con identidad en la plataforma (email, métodos de login). Es **global**: un solo login por persona, que puede pertenecer a varios tenants. Ser usuario no da acceso a ningún tenant: el acceso lo da la membresía (al registrarse tiene cero). | User | ADR-0031 |
 | **Membresía** | `membership` | Relación usuario–tenant con un rol. Un usuario elige el tenant activo tras el login. | AccountUser | `PROJECT_CONTEXT.md` §5 |
 | **Rol** | `role` | Permisos dentro de un tenant. MVP: `admin`, `supervisor`, `agent`. Roles personalizados después (F5). | administrator / agent (+ custom roles enterprise) | `chatwoot-features.md` T4, T6 |
 | **Admin** | `admin` | Configura el tenant: inboxes, canales, equipos, miembros, reglas, SLA, métodos de login. | Administrator | ADR-0030, ADR-0031 |
