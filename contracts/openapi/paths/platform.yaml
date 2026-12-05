@@ -1,0 +1,34 @@
+healthz:
+  get:
+    operationId: getHealthz
+    summary: Liveness probe
+    description: Returns 200 while the process is alive. Never touches dependencies.
+    tags: [platform]
+    security: []
+    responses:
+      "200":
+        description: The process is alive.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/health.yaml#/Health"
+readyz:
+  get:
+    operationId: getReadyz
+    summary: Readiness probe
+    description: Returns 200 when the database answers within 2 seconds, 503 otherwise.
+    tags: [platform]
+    security: []
+    responses:
+      "200":
+        description: The process can serve requests.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/health.yaml#/Health"
+      "503":
+        description: A dependency (the database) is not available.
+        content:
+          application/problem+json:
+            schema:
+              $ref: "../schemas/problem.yaml#/Problem"

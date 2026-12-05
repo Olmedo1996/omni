@@ -1,0 +1,25 @@
+me:
+  get:
+    operationId: getMe
+    summary: Current user
+    description: Returns the authenticated user. 401 when there is no authenticated user.
+    tags: [identity]
+    responses:
+      "200":
+        description: The authenticated user.
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/me.yaml#/Me"
+      "401":
+        description: Not authenticated.
+        content:
+          application/problem+json:
+            schema:
+              $ref: "../schemas/problem.yaml#/Problem"
+      "503":
+        description: A dependency (the database) is not available.
+        content:
+          application/problem+json:
+            schema:
+              $ref: "../schemas/problem.yaml#/Problem"

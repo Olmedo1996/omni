@@ -1,0 +1,9 @@
+# oapi-codegen config: platform endpoints (tag "platform"). Run `make gen`.
+package: health
+output: oapi.gen.go
+generate:
+  chi-server: true
+  strict-server: true
+  models: true
+output-options:
+  include-tags: [platform]

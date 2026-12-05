@@ -9,6 +9,7 @@ docs/research/private/
 # Dependencias y builds
 node_modules/
 dist/
+!contracts/openapi/dist/
 build/
 coverage/
 bin/

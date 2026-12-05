@@ -1,0 +1,11 @@
+Me:
+  type: object
+  required: [id, email, display_name]
+  properties:
+    id:
+      type: string
+      format: uuid
+    email:
+      type: string
+    display_name:
+      type: string

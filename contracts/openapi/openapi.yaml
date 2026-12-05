@@ -1,0 +1,29 @@
+openapi: 3.0.3
+info:
+  title: omni API
+  version: 0.1.0
+  description: |
+    Omnichannel customer service platform. Contract-first (ADR-0017): this file is the
+    source of truth for the Go server (oapi-codegen) and the web client (Orval).
+servers:
+  - url: /
+tags:
+  - name: platform
+    description: Process health (liveness and readiness).
+  - name: identity
+    description: Users and the current session.
+paths:
+  /healthz:
+    $ref: "./paths/platform.yaml#/healthz"
+  /readyz:
+    $ref: "./paths/platform.yaml#/readyz"
+  /api/v1/me:
+    $ref: "./paths/identity.yaml#/me"
+components:
+  schemas:
+    Problem:
+      $ref: "./schemas/problem.yaml#/Problem"
+    Health:
+      $ref: "./schemas/health.yaml#/Health"
+    Me:
+      $ref: "./schemas/me.yaml#/Me"

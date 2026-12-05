@@ -1,0 +1,17 @@
+Problem:
+  type: object
+  description: RFC 9457 problem details (minimal; spec 0002 adds detail, instance, code and trace id).
+  required: [type, title, status]
+  properties:
+    type:
+      type: string
+      description: URI reference that identifies the problem type.
+      example: about:blank
+    title:
+      type: string
+      description: Short, human-readable summary.
+      example: Unauthorized
+    status:
+      type: integer
+      description: HTTP status code.
+      example: 401

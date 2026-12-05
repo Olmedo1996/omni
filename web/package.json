@@ -1,0 +1,13 @@
+{
+  "name": "omni-web",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.21.0",
+  "scripts": {
+    "gen": "pnpm bundle:openapi",
+    "bundle:openapi": "redocly bundle ../contracts/openapi/openapi.yaml --output ../contracts/openapi/dist/openapi.yaml"
+  },
+  "devDependencies": {
+    "@redocly/cli": "2.87.0"
+  }
+}

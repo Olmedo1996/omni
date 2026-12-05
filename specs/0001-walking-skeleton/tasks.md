@@ -11,7 +11,7 @@ T1 ─► T2 ─┬─► T3 ─┐
 T1 ─► T7 ─► T8 ─────────────────┴─► T10
 ```
 
-## T1 · Contrato OpenAPI, go.mod, generación Go y job backend del CI  [estado: todo]
+## T1 · Contrato OpenAPI, go.mod, generación Go y job backend del CI  [estado: done]
 - Módulo dueño: platform (contrato compartido con identity)
 - Depende de: —
 - Archivos probables: `go.mod`, `contracts/openapi/{openapi.yaml,paths/platform.yaml,paths/identity.yaml,schemas/*.yaml,README.md}`, `internal/platform/httpx/health/{cfg.yaml,generate.go,oapi.gen.go}`, `internal/modules/identity/adapters/http/{cfg.yaml,generate.go,oapi.gen.go}`, `.golangci.yml`, `.github/workflows/ci.yml` (job `backend`: drift, golangci-lint, `-race`, integración, govulncheck)

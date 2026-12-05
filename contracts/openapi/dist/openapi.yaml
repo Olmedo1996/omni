@@ -1,0 +1,122 @@
+openapi: 3.0.3
+info:
+  title: omni API
+  version: 0.1.0
+  description: |
+    Omnichannel customer service platform. Contract-first (ADR-0017): this file is the
+    source of truth for the Go server (oapi-codegen) and the web client (Orval).
+servers:
+  - url: /
+tags:
+  - name: platform
+    description: Process health (liveness and readiness).
+  - name: identity
+    description: Users and the current session.
+paths:
+  /healthz:
+    get:
+      operationId: getHealthz
+      summary: Liveness probe
+      description: Returns 200 while the process is alive. Never touches dependencies.
+      tags:
+        - platform
+      security: []
+      responses:
+        '200':
+          description: The process is alive.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+  /readyz:
+    get:
+      operationId: getReadyz
+      summary: Readiness probe
+      description: Returns 200 when the database answers within 2 seconds, 503 otherwise.
+      tags:
+        - platform
+      security: []
+      responses:
+        '200':
+          description: The process can serve requests.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+        '503':
+          description: A dependency (the database) is not available.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/me:
+    get:
+      operationId: getMe
+      summary: Current user
+      description: Returns the authenticated user. 401 when there is no authenticated user.
+      tags:
+        - identity
+      responses:
+        '200':
+          description: The authenticated user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          description: Not authenticated.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          description: A dependency (the database) is not available.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+components:
+  schemas:
+    Problem:
+      type: object
+      description: RFC 9457 problem details (minimal; spec 0002 adds detail, instance, code and trace id).
+      required:
+        - type
+        - title
+        - status
+      properties:
+        type:
+          type: string
+          description: URI reference that identifies the problem type.
+          example: about:blank
+        title:
+          type: string
+          description: Short, human-readable summary.
+          example: Unauthorized
+        status:
+          type: integer
+          description: HTTP status code.
+          example: 401
+    Health:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+    Me:
+      type: object
+      required:
+        - id
+        - email
+        - display_name
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        display_name:
+          type: string
