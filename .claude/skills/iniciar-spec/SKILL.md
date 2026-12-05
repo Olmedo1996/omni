@@ -46,6 +46,6 @@ Ejecuta `/plan-feature specs/NNNN-slug` (incluye la revisión del subagente `arc
 Ejecuta `/analyze specs/NNNN-slug`. Corrige los hallazgos CRÍTICO y ALTO en spec/plan/tareas y repite hasta "Listo para implementar: sí".
 
 ## Paso 8/8 · Cierre
-- Commit de `specs/NNNN-slug/`, `docs/research/` y `docs/GLOSSARY.md` en una rama `docs/<modulo>-<slug>` (Conventional Commits, sin Co-Authored-By).
+- Commit de `specs/NNNN-slug/`, `docs/research/` y `docs/GLOSSARY.md` en una rama `spec/NNNN-slug` (igual que la carpeta de la spec; Conventional Commits, sin Co-Authored-By). Título del PR: `docs(specs): NNNN <qué define la spec>`.
 - Informa: ruta de la spec, número de tareas, cuáles son paralelizables, ADRs creadas, preguntas que siguen abiertas.
 - Siguiente paso: `/iniciar-impl NNNN` (mejor en una sesión nueva, tras `/clear`).

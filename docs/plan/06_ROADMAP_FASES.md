@@ -68,10 +68,10 @@ Orden recomendado de specs:
 
 ## Fase 3 · Primeros canales reales (4 a 6 semanas)
 
-1. **Widget web** (`web/apps/widget`): ligero, origen propio, verificación de identidad HMAC, reconexión, adjuntos.
-2. **WhatsApp Cloud API**: verificación de webhook, plantillas, ventana de 24 h, media, estados; matriz de capacidades documentada con la doc oficial vigente.
+1. **WhatsApp Cloud API**: verificación de webhook, plantillas, ventana de 24 h, media, estados; matriz de capacidades documentada con la doc oficial vigente (orden revisado en ADR-0028, 05/12/2026).
+2. **Telegram Bot API** (webhook con `secret_token`).
 3. **Email** (IMAP/SMTP o proveedor con webhooks), threading por `Message-ID/References`, render en iframe sandbox.
-4. **Telegram Bot API** (webhook con `secret_token`).
+4. **Widget web** (`web/apps/widget`): ligero, origen propio, verificación de identidad HMAC, reconexión, adjuntos (posición pendiente de confirmar, ADR-0028).
 5. Módulo `integrations`: cifrado de credenciales, salud de conexión, caducidad de tokens.
 6. Pantalla de **diagnóstico de webhooks** + replay de fallidos.
 

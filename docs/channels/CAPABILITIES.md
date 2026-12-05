@@ -2,7 +2,7 @@
 
 > Se rellena al investigar cada proveedor con su documentación oficial. Indicar versión de API y fecha de verificación.
 
-| Capacidad | simulator | webchat | whatsapp | email | telegram |
+| Capacidad | simulator | whatsapp | telegram | email | webchat |
 |---|---|---|---|---|---|
 | Entrada texto | ✅ | | | | |
 | Entrada media | ✅ | | | | |

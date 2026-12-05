@@ -214,7 +214,7 @@ Cada worktree es una copia de trabajo independiente del mismo repo. Asigna módu
 
 ## 10. Git, ramas y convenciones
 
-- **Trunk-based**: `main` siempre desplegable; ramas cortas `feat/<modulo>-<desc>`, `fix/…`, `chore/…`, `docs/…`.
+- **Trunk-based**: `main` siempre desplegable; ramas cortas `spec/NNNN-slug` y `feat/NNNN-slug` para specs, y `feat|fix|chore|docs/<modulo>-<desc>` para el resto (ver `CLAUDE.md` → Git).
 - **Conventional Commits**: `feat(conversations): reopen resolved conversation on inbound message`. Facilita changelogs.
 - **PR pequeños** (< ~400 líneas de diff sin contar generado). Plantilla en [`.github/pull_request_template.md`](../../.github/pull_request_template.md).
 - **Squash merge**; protección de `main` con CI obligatorio.
