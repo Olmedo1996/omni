@@ -1,6 +1,6 @@
 # 0001 · Walking skeleton
 
-**Estado:** Draft · **Módulo dueño:** platform (con `identity` para `users` y `GET /me`, y `web` para la pantalla) · **Fecha:** 2026-12-05
+**Estado:** Approved (Diego, 2026-12-05) · **Módulo dueño:** platform (con `identity` para `users` y `GET /me`, y `web` para la pantalla) · **Fecha:** 2026-12-05
 
 > Tarea 0.12 de [06_ROADMAP_FASES](../../docs/plan/06_ROADMAP_FASES.md) y primera línea del backlog de la [spec 0000](../0000-mvp-scope/spec.md#16-backlog-ordenado-de-specs). Cierra la Fase 0.
 
