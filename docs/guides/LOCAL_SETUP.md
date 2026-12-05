@@ -39,6 +39,7 @@ Estructura recomendada de carpetas (la referencia de Chatwoot va **al lado**, no
 |---|---|
 | macOS | `bash scripts/setup/macos.sh` |
 | Ubuntu/Debian/WSL2 | `bash scripts/setup/linux.sh` |
+| Arch/Omarchy u otras | `linux.sh` usa `apt` y no aplica: instala con tu gestor git, gh, jq, curl, gcc, make, unzip, docker (y grupo `docker`), mise y Claude Code, y sigue en el paso 3 |
 | Windows (antes que nada, PowerShell como administrador) | `powershell -ExecutionPolicy Bypass -File scripts\setup\windows.ps1` y después, dentro de Ubuntu (WSL), el paso 1 y `linux.sh` |
 
 Al terminar **abre una terminal nueva** (para que se active mise) y, recomendado: `gh auth login`.

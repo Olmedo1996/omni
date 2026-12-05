@@ -1,5 +1,7 @@
 # Próximos pasos (desde hoy)
 
+> Para el día a día ("¿qué toca ahora?") usa [PLAYBOOK_DESARROLLO.md](PLAYBOOK_DESARROLLO.md).
+
 > Orden pensado para dedicación variable fuera del horario laboral. Cada bloque es una o dos sesiones. Detalle de la Fase 0 en [docs/plan/06_ROADMAP_FASES.md](../plan/06_ROADMAP_FASES.md).
 
 ## Sesión 1 · Entorno (1 h)
