@@ -82,6 +82,26 @@ make infra-stop      # parar conservando datos
 
 Para borrar los datos y empezar de cero: `docker compose down -v` (pide confirmación a Claude; es destructivo).
 
+## 5b. Arrancar la aplicación
+
+```bash
+make dev             # infra + `omni all` (migra y arranca la API en :8080) + Vite en :5173
+```
+
+Abre http://localhost:5173: debe decir **"Hola, Dev"**. El usuario `dev@omni.local` existe solo con
+`APP_ENV=development` (lo fija tu `.env`); sin `APP_ENV` el backend se comporta como producción y
+`/api/v1/me` responde `401`. `make dev` lee `.env` a través de mise: si no usas `mise activate`, ejecútalo
+como `mise exec -- make dev`.
+
+| Comando | Qué hace |
+|---|---|
+| `go run ./cmd/omni migrate up` · `make migrate` | Aplica las migraciones pendientes |
+| `go run ./cmd/omni migrate status` | Lista las migraciones y su estado |
+| `go run ./cmd/omni api` | Solo la API (nunca migra) |
+| `make app-up` · `make app-down` | Backend en Docker (`omni-migrate` y después `omni`, perfil `app`), publicado solo en `127.0.0.1:8080` |
+| `curl localhost:8080/healthz` · `curl localhost:8080/readyz` | Vivo · listo (BD disponible) |
+| `make e2e` | Playwright contra `make dev` en marcha (`pnpm -C web/apps/dashboard exec playwright install chromium` la primera vez) |
+
 ## 6. Referencia de Chatwoot (opcional, recomendado)
 
 ```bash
@@ -134,4 +154,5 @@ claude                # /iniciar-spec <idea>  →  /iniciar-impl NNNN
 | Puerto ocupado | Cambia `*_PORT` en `.env` (y `DATABASE_URL` si es PostgreSQL) |
 | Claude no ve las skills | Ejecútalo desde la raíz del repo; `/skills` para listarlas |
 | Claude no puede leer `../chatwoot` | Reinicia Claude tras `make chatwoot-ref`; revisa `.claude/settings.local.json` |
-| `make check` dice "sin código Go todavía" | Normal en Fase 0: el walking skeleton es la tarea 0.12 |
+| `make check` falla en "el código generado no está al día" | Ejecuta `make gen` y haz commit de lo generado (también falla si lo generado está sin commit) |
+| `/api/v1/me` responde 401 en local | Falta `APP_ENV=development` en `.env`, o el proceso no lo lee (usa `mise exec -- …`) |

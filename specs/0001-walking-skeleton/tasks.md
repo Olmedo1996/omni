@@ -83,7 +83,7 @@ T1 ─► T7 ─► T8 ─────────────────┴─
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T3–T6, T9
 
-## T9 · Dockerfile, servicio en compose y Makefile  [estado: todo]
+## T9 · Dockerfile, servicio en compose y Makefile  [estado: done]
 - Módulo dueño: platform
 - Depende de: T4 (binario que arranca)
 - Archivos probables: `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `Makefile`, `.env.example`, `docs/guides/LOCAL_SETUP.md`

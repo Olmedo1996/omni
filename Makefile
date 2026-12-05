@@ -97,6 +97,12 @@ test-int: ## Tests de integración (Testcontainers, requiere Docker)
 e2e: ## Tests E2E con Playwright
 	@$(if $(HAS_WEB),pnpm -C web e2e,echo "sin frontend todavía")
 
+.PHONY: app-up app-down
+app-up: ## Backend en Docker (perfil app): omni-migrate y después omni en 127.0.0.1:8080
+	$(COMPOSE) --profile app up -d --build --wait postgres omni-migrate omni
+app-down: ## Para el backend en Docker (conserva los datos)
+	$(COMPOSE) --profile app stop omni omni-migrate
+
 migrate: ## Aplica migraciones
 	@$(if $(HAS_GO),go run ./cmd/omni migrate up,echo "sin código Go todavía")
 
