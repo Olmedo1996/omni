@@ -119,7 +119,7 @@ Una pantalla en `web/apps/dashboard`, ruta `/`, dentro de la feature `me` (`feat
 - **Aislamiento de tenant:** no aplica (sin datos de negocio). Se deja constancia para que la suite de la 0005 empiece desde aquí.
 - **Frontend:** Vitest + Testing Library + MSW con los mocks generados por Orval: estados OK, 401 y error con reintento.
 - **E2E:** Playwright en `tests/e2e/` (o `web/apps/dashboard/e2e/`, lo decide el plan): con backend en desarrollo y PostgreSQL reales, abre `/` y ve "Hola, Dev".
-- **CI:** gitleaks; `make gen` + `git diff --exit-code` (Go, sqlc y Orval); golangci-lint; eslint + typecheck; `go test -race ./...`; integración; Vitest; E2E; govulncheck.
+- **CI:** gitleaks; `docker build` del backend (sin publicar); `make gen` + `git diff --exit-code` (Go, sqlc y Orval); golangci-lint; eslint + typecheck; `go test -race ./...`; integración; Vitest; E2E; govulncheck.
 
 ## 12. Criterios de aceptación
 
@@ -130,6 +130,7 @@ Una pantalla en `web/apps/dashboard`, ruta `/`, dentro de la feature `me` (`feat
 - [ ] Dados 20 arranques concurrentes del alta del usuario dev, entonces hay exactamente 1 fila en `users`.
 - [ ] Dado un cambio en `contracts/openapi/` sin ejecutar `make gen`, entonces el CI falla en el paso de drift.
 - [ ] Dado `docker compose --profile app up`, entonces el servicio `omni` migra, arranca y `/healthz` responde `200`.
+- [ ] El CI construye la imagen Docker del backend (sin publicarla).
 - [ ] `make check` y el CI de GitHub (backend, frontend, secrets) en verde en el PR de implementación.
 - [ ] Ningún log contiene cuerpos de petición, cookies ni cabeceras `Authorization`.
 
@@ -151,5 +152,11 @@ Una pantalla en `web/apps/dashboard`, ruta `/`, dentro de la feature `me` (`feat
 - P: ¿Pantalla React? → R: Una, "Hola, {nombre}", con estados; sin diseño ni i18n (0006). (Diego, 2026-12-05)
 - P: ¿CI? → R: drift, lint, typecheck, unitarios, `-race`, integración con concurrencia y E2E Playwright; depguard en la 0002. (Diego, 2026-12-05)
 
+### Clarificaciones (2026-12-05)
+- P: ¿`APP_ENV` ausente cuenta como desarrollo o producción? → R: **Producción.** El usuario dev solo existe con `APP_ENV=development` explícito. (Diego, 2026-12-05)
+- P: ¿Ruta del módulo Go? → R: `github.com/Olmedo1996/omni`. (Diego, 2026-12-05)
+- P: ¿E2E en cada PR o nocturno? → R: **En cada PR** mientras sea pequeño; pasa a nocturno si crece. (Diego, 2026-12-05)
+- P: ¿El CI publica imagen Docker? → R: **No.** Solo comprueba que la imagen se construye; publicar va en la 0034. (Diego, 2026-12-05)
+
 ## 15. Preguntas abiertas
-Ninguna bloqueante tras `/clarify` (ver §14).
+Ninguna.
