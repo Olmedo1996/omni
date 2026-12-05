@@ -19,7 +19,7 @@ Un *walking skeleton* recorre **todas las capas una vez y con lo mínimo**: cont
 - `GET /api/v1/me` implementado sobre la interfaz *strict server* que genera oapi-codegen desde `contracts/openapi/`.
 - Usuario de desarrollo creado de forma idempotente al arrancar, **solo en desarrollo**, para que `/me` tenga algo que devolver hasta que exista el login (spec 0003).
 - Workspace pnpm en `web/` con `apps/dashboard` y `packages/api-client` (generado por Orval) y una pantalla que llama a `/me`.
-- `Dockerfile` del backend y servicio `omni` en `docker-compose.yml` (perfil `app`).
+- `Dockerfile` del backend y servicio `omni` en `docker-compose.yml` (perfil `app`), publicado solo en `127.0.0.1` porque en desarrollo `/me` no pide login.
 - CI verde: código generado al día (drift), lint, typecheck, tests unitarios, `-race`, integración con PostgreSQL real y una prueba E2E.
 
 ### No objetivos (van en la spec indicada)
@@ -47,7 +47,7 @@ Un *walking skeleton* recorre **todas las capas una vez y con lo mínimo**: cont
 
 ### Alternativos y de fallo
 - **Base de datos caída al arrancar `all` o `migrate`:** el proceso termina con código distinto de 0 y un log claro; no arranca a medias.
-- **Base de datos caída con la API ya arrancada:** `/healthz` sigue en `200`; `/readyz` responde `503`; `/me` responde `503`.
+- **Base de datos caída con la API ya arrancada:** `/healthz` sigue en `200`; `/readyz` responde `503`; `/me` responde `503` en menos de 3 s (la consulta lleva timeout).
 - **Entorno distinto de desarrollo:** no se crea el usuario dev y `/me` responde `401`. La pantalla muestra el estado "no has iniciado sesión".
 - **Backend apagado o error de red:** la pantalla muestra un estado de error con botón "Reintentar".
 - **`api` con migraciones pendientes:** `api` nunca migra. Arranca igualmente (las migraciones son *expand/contract*), y `/readyz` informa del estado de la base de datos, no de las migraciones.
@@ -56,14 +56,15 @@ Un *walking skeleton* recorre **todas las capas una vez y con lo mínimo**: cont
 ## 5. Reglas de negocio e invariantes
 
 - **Email de usuario único sin distinguir mayúsculas** (`citext` + `UNIQUE`). Mejora sobre Chatwoot, donde `users.email` no es único en BD.
+- **Usuario dev solo en local:** el compose publica la API en `127.0.0.1` y no da valor por defecto a `APP_ENV` (lo fija `.env`), para que nadie en la red entre como `dev@omni.local`.
 - **Usuario dev solo en desarrollo:** el autenticador de desarrollo solo se registra si `APP_ENV=development`. Si `APP_ENV` falta o tiene otro valor, se trata como producción (por defecto seguro).
 - **`api` nunca migra**; solo `migrate` y `all` lo hacen.
 - Los IDs de `users` son UUIDv7 generados en Go (ADR-0018).
 
 ## 6. Concurrencia e idempotencia
 
-- **Alta del usuario dev:** varios procesos `all` pueden arrancar a la vez (dos terminales o varias réplicas en CI). Mecanismo: `INSERT … ON CONFLICT (email) DO NOTHING` seguido de lectura por email, en una sola sentencia o transacción. Resultado: siempre una fila. Arrancar N veces es idempotente.
-- **Migraciones concurrentes:** goose toma un bloqueo de sesión de PostgreSQL (`pg_advisory_lock`) para que dos `migrate` simultáneos no apliquen la misma migración dos veces. Se verifica en el plan que la versión elegida lo hace; si no, el plan lo resuelve con un bloqueo explícito.
+- **Alta del usuario dev:** varios procesos `all` pueden arrancar a la vez (dos terminales o varias réplicas en CI). Mecanismo: una sola sentencia `INSERT … ON CONFLICT (email) DO UPDATE` sin cambios reales `… RETURNING` (con `DO NOTHING` + `SELECT` aparte, una lectura concurrente puede no ver la fila). Resultado: siempre una fila. Esta consulta es **solo para el usuario dev**: el registro real de la 0003 no debe reutilizarla, porque enlazaría en silencio con una cuenta existente. Arrancar N veces es idempotente.
+- **Migraciones concurrentes:** goose toma un bloqueo de sesión de PostgreSQL (`pg_advisory_lock`) para que dos `migrate` simultáneos no apliquen la misma migración dos veces. Verificado: goose v3 ofrece `lock.NewPostgresSessionLocker` (plan §5).
 - **`GET /me`:** solo lectura, sin efectos.
 
 ## 7. Contratos
@@ -108,8 +109,8 @@ Una pantalla en `web/apps/dashboard`, ruta `/`, dentro de la feature `me` (`feat
 
 ## 10. Observabilidad y auditoría
 
-- Logs JSON con `log/slog` a stdout: arranque (versión, rol, puerto), migraciones aplicadas, una línea por petición HTTP (método, ruta, estado, duración, request id). **Nunca** cuerpos, cabeceras de autenticación ni cookies.
-- Request id en cabecera `X-Request-Id` (se genera si no viene).
+- Logs JSON con `log/slog` a stdout: arranque (versión, rol, puerto), migraciones aplicadas, una línea por petición HTTP (método, **patrón de ruta** de chi sin query string, estado, duración, request id). **Nunca** cuerpos, query strings, cabeceras de autenticación ni cookies.
+- Request id en cabecera `X-Request-Id`: se acepta el entrante solo si tiene ≤ 64 caracteres `[A-Za-z0-9._-]`; si no, se genera uno nuevo.
 - Nivel con `LOG_LEVEL`. Sin OTel ni métricas todavía (0002). Sin auditoría.
 
 ## 11. Tests
@@ -132,7 +133,7 @@ Una pantalla en `web/apps/dashboard`, ruta `/`, dentro de la feature `me` (`feat
 - [ ] Dado `docker compose --profile app up`, entonces el servicio `omni` migra, arranca y `/healthz` responde `200`.
 - [ ] El CI construye la imagen Docker del backend (sin publicarla).
 - [ ] `make check` y el CI de GitHub (backend, frontend, secrets) en verde en el PR de implementación.
-- [ ] Ningún log contiene cuerpos de petición, cookies ni cabeceras `Authorization`.
+- [ ] Ningún log contiene cuerpos de petición, query strings, cookies ni cabeceras `Authorization`.
 
 ## 13. Rollout
 
@@ -160,3 +161,7 @@ Una pantalla en `web/apps/dashboard`, ruta `/`, dentro de la feature `me` (`feat
 
 ## 15. Preguntas abiertas
 Ninguna.
+
+### Pendientes para specs siguientes (de la revisión de arquitectura)
+- **0002:** un solo rol de BD (`omni`, dueño de las tablas) ignora la RLS; la 0002 debe usar un rol de aplicación separado o `FORCE ROW LEVEL SECURITY`.
+- **0003:** retirar `DevAuthenticator` y la consulta de alta del usuario dev (o dejarlos tras una bandera explícita solo para desarrollo), y no reutilizar esa consulta en el registro.
