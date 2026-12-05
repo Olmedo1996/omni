@@ -1,0 +1,17 @@
+# sqlc · consultas en db/queries/<modulo>/, esquema leído de las migraciones goose. Ejecuta `make gen`.
+version: "2"
+sql:
+  - engine: postgresql
+    schema: migrations
+    queries: db/queries/identity
+    gen:
+      go:
+        package: sqlcgen
+        out: internal/modules/identity/adapters/postgres/sqlcgen
+        sql_package: pgx/v5
+        emit_methods_with_db_argument: false
+        overrides:
+          - db_type: uuid
+            go_type: github.com/google/uuid.UUID
+          - db_type: citext
+            go_type: string

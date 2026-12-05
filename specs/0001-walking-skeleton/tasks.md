@@ -29,7 +29,7 @@ T1 ─► T7 ─► T8 ─────────────────┴─
 - ¿Cambia contrato / migración / ADR?: migración sí (primera); contrato no; ADR no
 - Paralelizable con: T7
 
-## T3 · Repositorio de usuarios con sqlc  [estado: todo]
+## T3 · Repositorio de usuarios con sqlc  [estado: done]
 - Módulo dueño: identity
 - Depende de: T2
 - Archivos probables: `sqlc.yaml`, `db/queries/identity/users.sql`, `internal/modules/identity/adapters/postgres/{sqlcgen/*,repo.go,repo_integration_test.go}`, `internal/modules/identity/domain/user.go` (`User`, `ErrUserNotFound`), `internal/platform/id/id.go`, `Makefile` (drift incluye `sqlcgen`)
