@@ -24,8 +24,12 @@ const (
 type Config struct {
 	Env         Env
 	DatabaseURL string
-	APIPort     int
-	LogLevel    slog.Level
+	// APIHost is the listen address. Development defaults to 127.0.0.1 so the development
+	// authenticator is never reachable from the network; other environments listen on all
+	// interfaces. Containers set API_HOST=0.0.0.0 (compose publishes only on 127.0.0.1).
+	APIHost  string
+	APIPort  int
+	LogLevel slog.Level
 }
 
 // IsDevelopment reports whether developer conveniences may be enabled.
@@ -50,6 +54,11 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 	cfg.DatabaseURL = getenv("DATABASE_URL")
 	if cfg.DatabaseURL == "" {
 		return Config{}, errors.New("config: DATABASE_URL is required")
+	}
+
+	cfg.APIHost = getenv("API_HOST")
+	if cfg.APIHost == "" && cfg.Env == Development {
+		cfg.APIHost = "127.0.0.1"
 	}
 
 	if v := getenv("API_PORT"); v != "" {

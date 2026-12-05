@@ -80,7 +80,11 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	defer pool.Close()
 
 	if role == "migrate" && args[1] == "status" {
-		return migrate.Status(ctx, pool, stdout)
+		if err := migrate.Status(ctx, pool, stdout); err != nil {
+			logger.ErrorContext(ctx, "migrate status failed", "err", err)
+			return err
+		}
+		return nil
 	}
 	if role == "migrate" || role == "all" {
 		if err := migrate.Up(ctx, pool, logger); err != nil {
@@ -101,14 +105,14 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 }
 
 func serve(ctx context.Context, cfg config.Config, handler http.Handler, logger *slog.Logger) error {
-	addr := net.JoinHostPort("", strconv.Itoa(cfg.APIPort))
+	addr := net.JoinHostPort(cfg.APIHost, strconv.Itoa(cfg.APIPort))
 	var lc net.ListenConfig
 	ln, err := lc.Listen(ctx, "tcp", addr)
 	if err != nil {
 		logger.ErrorContext(ctx, "listen failed", "err", err)
 		return err
 	}
-	logger.InfoContext(ctx, "api listening", "port", cfg.APIPort, "env", string(cfg.Env))
+	logger.InfoContext(ctx, "api listening", "host", cfg.APIHost, "port", cfg.APIPort, "env", string(cfg.Env))
 	if err := httpx.Serve(ctx, httpx.NewServer(addr, handler, logger), ln); err != nil {
 		logger.ErrorContext(ctx, "api stopped with error", "err", err)
 		return err

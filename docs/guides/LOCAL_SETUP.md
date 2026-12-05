@@ -90,7 +90,7 @@ make dev             # infra + `omni all` (migra y arranca la API en :8080) + Vi
 
 Abre http://localhost:5173: debe decir **"Hola, Dev"**. El usuario `dev@omni.local` existe solo con
 `APP_ENV=development` (lo fija tu `.env`); sin `APP_ENV` el backend se comporta como producción y
-`/api/v1/me` responde `401`. `make dev` lee `.env` a través de mise: si no usas `mise activate`, ejecútalo
+`/api/v1/me` responde `401`. En desarrollo la API escucha solo en `127.0.0.1` (variable `API_HOST`). `make dev` lee `.env` a través de mise: si no usas `mise activate`, ejecútalo
 como `mise exec -- make dev`.
 
 | Comando | Qué hace |

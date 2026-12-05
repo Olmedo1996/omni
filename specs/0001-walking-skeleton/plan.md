@@ -21,6 +21,13 @@ Versiones comprobadas el 2026-12-05 (proxy de Go y registro npm); el PR de imple
 
 Ninguna es infraestructura nueva: todas están en TECH_STACK o en las ADR. No hace falta ADR nueva.
 
+**Desviaciones en la implementación (2026-12-05):**
+- **TypeScript 6.0.3** en vez de 7.0: typescript-eslint 8.74 solo admite TypeScript `< 6.1`. Se sube a 7 cuando typescript-eslint lo soporte.
+- **@tanstack/react-query 5.108.4 y msw 3.0.8** (una versión por debajo): las últimas se publicaron el mismo día y la política de antigüedad mínima de pnpm 12 las bloquea; se prefirió no añadir excepciones.
+- **Bundle del contrato desde T1**: oapi-codegen no resuelve `$ref` a otros archivos, así que se aplicó el plan B de §3 (`redocly bundle` → `contracts/openapi/dist/openapi.yaml`, generado y vigilado por el drift). Por eso `web/package.json` aparece en T1 y el job `backend` instala el workspace web.
+- **`API_HOST`** (de la revisión): en desarrollo la API escucha en `127.0.0.1` para que el autenticador dev no sea accesible desde la red con `make dev`.
+- **`ci.yml`**: los `if: hashFiles(...)` a nivel de job hacían inválido el workflow (ningún job llegaba a ejecutarse); se quitaron.
+
 ## 2. Estructura que se crea
 
 ```text

@@ -84,3 +84,25 @@ func TestConfig_IsDevelopment(t *testing.T) {
 	require.False(t, config.Config{Env: config.Test}.IsDevelopment())
 	require.False(t, config.Config{Env: config.Production}.IsDevelopment())
 }
+
+func TestLoad_APIHost(t *testing.T) {
+	tests := []struct {
+		name   string
+		appEnv string
+		host   string
+		want   string
+	}{
+		{name: "development listens only on loopback", appEnv: "development", want: "127.0.0.1"},
+		{name: "production listens on all interfaces", appEnv: "production", want: ""},
+		{name: "explicit host wins", appEnv: "development", host: "0.0.0.0", want: "0.0.0.0"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg, err := config.LoadFrom(env(map[string]string{
+				"APP_ENV": tt.appEnv, "DATABASE_URL": "postgres://x", "API_HOST": tt.host,
+			}))
+			require.NoError(t, err)
+			require.Equal(t, tt.want, cfg.APIHost)
+		})
+	}
+}
