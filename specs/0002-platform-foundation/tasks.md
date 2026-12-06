@@ -42,7 +42,7 @@ Orden: T1 → T2 → T3a → T3b → T4 → T5 → T6 → T7 → T8 → T9 → T
 - ¿Cambia contrato / migración / ADR?: configuración (rompe entornos locales, documentado en LOCAL_SETUP)
 - Paralelizable con: T4, T11, T12 (no con tareas que toquen `cmd/omni/main.go`)
 
-## T4 · `platform/tenancy` y `platform/tx`  [estado: todo]
+## T4 · `platform/tenancy` y `platform/tx`  [estado: done]
 - Módulo dueño: platform
 - Depende de: T3a
 - Archivos probables: `internal/platform/tenancy/{tenancy.go,tenancy_test.go}`, `internal/platform/tx/{tx.go,tx_test.go,tx_integration_test.go}`.

@@ -1,0 +1,168 @@
+// Package tx opens database transactions scoped to a tenant (tx.WithTenant) or explicitly
+// global (tx.WithoutTenant), and carries the open transaction in the context so
+// repositories take it with tx.From.
+//
+// Inside WithTenant the transaction runs `set_config('app.tenant_id', <id>, true)`: the
+// row level security policies of tenant tables filter by that setting, which lives only
+// until the transaction ends, so a pooled connection never keeps another tenant's id.
+package tx
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+
+	"github.com/Olmedo1996/omni/internal/platform/tenancy"
+)
+
+// Errors of the transaction helpers.
+var (
+	// ErrNoTx means the context carries no transaction: repositories of tenant tables
+	// cannot query outside tx.WithTenant.
+	ErrNoTx = errors.New("tx: no transaction in context")
+	// ErrTenantMismatch means a nested WithTenant asked for another tenant.
+	ErrTenantMismatch = errors.New("tx: nested transaction for another tenant")
+	// ErrScopeMismatch means WithTenant and WithoutTenant were nested inside each other.
+	ErrScopeMismatch = errors.New("tx: tenant and global transactions cannot be nested")
+)
+
+// rollbackTimeout bounds the rollback, which runs even when the caller's context is
+// cancelled so the connection does not go back to the pool mid-transaction.
+const rollbackTimeout = 2 * time.Second
+
+// Beginner starts transactions. *pgxpool.Pool implements it.
+type Beginner interface {
+	Begin(ctx context.Context) (pgx.Tx, error)
+}
+
+// Runner opens transactions over a pool of the application user.
+type Runner struct {
+	db     Beginner
+	logger *slog.Logger
+}
+
+// NewRunner returns a Runner over db (normally the application *pgxpool.Pool).
+func NewRunner(db Beginner, logger *slog.Logger) *Runner {
+	return &Runner{db: db, logger: logger}
+}
+
+type state struct {
+	tx     pgx.Tx
+	tenant uuid.UUID
+	global bool
+}
+
+type stateKey struct{}
+
+func current(ctx context.Context) (state, bool) {
+	s, ok := ctx.Value(stateKey{}).(state)
+	return s, ok
+}
+
+// From returns the transaction of ctx, or ErrNoTx.
+func From(ctx context.Context) (pgx.Tx, error) {
+	s, ok := current(ctx)
+	if !ok {
+		return nil, ErrNoTx
+	}
+	return s.tx, nil
+}
+
+// Scope reports the scope of the transaction in ctx: its tenant (uuid.Nil if global),
+// whether there is a transaction at all, and whether it is global. jobs.InsertTx uses it
+// so a job enqueued inside WithoutTenant carries no tenant even if ctx has one.
+func Scope(ctx context.Context) (tenantID uuid.UUID, inTx, global bool) {
+	s, ok := current(ctx)
+	if !ok {
+		return uuid.Nil, false, false
+	}
+	return s.tenant, true, s.global
+}
+
+// WithTenant runs fn in a transaction of the tenant in ctx. Without a tenant it returns
+// tenancy.ErrNoTenant before touching the database. Nested inside a transaction of the
+// same tenant it reuses it; another tenant returns ErrTenantMismatch and a global one
+// ErrScopeMismatch. fn returning an error, or panicking, rolls back.
+func (r *Runner) WithTenant(ctx context.Context, fn func(ctx context.Context) error) error {
+	tenant, ok := tenancy.TenantID(ctx)
+	if !ok {
+		return tenancy.ErrNoTenant
+	}
+	if s, ok := current(ctx); ok {
+		switch {
+		case s.global:
+			return ErrScopeMismatch
+		case s.tenant != tenant:
+			return ErrTenantMismatch
+		}
+		return fn(ctx)
+	}
+	return r.run(ctx, state{tenant: tenant}, func(ctx context.Context, t pgx.Tx) error {
+		if _, err := t.Exec(ctx, "SELECT set_config('app.tenant_id', $1, true)", tenant.String()); err != nil {
+			return fmt.Errorf("tx: set tenant: %w", err)
+		}
+		return fn(ctx)
+	})
+}
+
+// WithoutTenant runs fn in a global transaction, for global tables (users) and system
+// tasks. reason is a fixed text from the code ("identity.ensure_dev_user"), logged at
+// debug level and set as the omni.tx.reason span attribute. With row level security
+// such a transaction sees no row of tenant tables. Nested inside another global
+// transaction it reuses it; inside WithTenant it returns ErrScopeMismatch.
+func (r *Runner) WithoutTenant(ctx context.Context, reason string, fn func(ctx context.Context) error) error {
+	if reason == "" {
+		return errors.New("tx: WithoutTenant needs a reason")
+	}
+	if s, ok := current(ctx); ok {
+		if !s.global {
+			return ErrScopeMismatch
+		}
+		return fn(ctx)
+	}
+	ctx, span := otel.Tracer("github.com/Olmedo1996/omni/internal/platform/tx").Start(ctx, "tx.without_tenant")
+	defer span.End()
+	span.SetAttributes(attribute.String("omni.tx.reason", reason))
+	r.logger.DebugContext(ctx, "global transaction", slog.String("reason", reason))
+
+	return r.run(ctx, state{global: true}, func(ctx context.Context, _ pgx.Tx) error { return fn(ctx) })
+}
+
+func (r *Runner) run(ctx context.Context, s state, fn func(ctx context.Context, t pgx.Tx) error) (err error) {
+	t, err := r.db.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("tx: begin: %w", err)
+	}
+	s.tx = t
+	defer func() {
+		if p := recover(); p != nil {
+			r.rollback(ctx, t)
+			panic(p)
+		}
+		if err != nil {
+			r.rollback(ctx, t)
+		}
+	}()
+	if err = fn(context.WithValue(ctx, stateKey{}, s), t); err != nil {
+		return err
+	}
+	if err = t.Commit(ctx); err != nil {
+		return fmt.Errorf("tx: commit: %w", err)
+	}
+	return nil
+}
+
+func (r *Runner) rollback(ctx context.Context, t pgx.Tx) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), rollbackTimeout)
+	defer cancel()
+	if err := t.Rollback(ctx); err != nil && !errors.Is(err, pgx.ErrTxClosed) {
+		r.logger.WarnContext(ctx, "rollback failed", slog.String("err", err.Error()))
+	}
+}
