@@ -1,4 +1,4 @@
-# golangci-lint v2 · configuración mínima (spec 0001). La 0002 añade depguard (límites de módulos).
+# golangci-lint v2 · spec 0001 + depguard (límites de módulos, spec 0002).
 version: "2"
 run:
   timeout: 5m
@@ -15,6 +15,56 @@ linters:
     - noctx
     - ineffassign
     - unused
+    - depguard
+  settings:
+    # Límites de la arquitectura modular (docs/plan/04_ESTRUCTURA_REPO_MODULAR.md, ADR-0003/0004).
+    # Modo lax: todo se permite salvo lo denegado; si un import coincide con allow y deny,
+    # gana la regla más larga (más específica). Comprobado en depguard v2.2.1.
+    # Al crear un módulo, la skill /new-module añade sus dos bloques (ver "identity").
+    depguard:
+      rules:
+        platform-no-modules:
+          list-mode: lax
+          files: ["**/internal/platform/**"]
+          deny:
+            - pkg: github.com/Olmedo1996/omni/internal/modules
+              desc: platform no conoce los módulos; inviértelo con una interfaz o regístralo en bootstrap
+            - pkg: github.com/Olmedo1996/omni/internal/bootstrap
+              desc: platform no conoce el composition root
+        domain-pure:
+          list-mode: lax
+          files: ["**/internal/modules/*/domain/**"]
+          allow:
+            - github.com/Olmedo1996/omni/internal/platform/id
+            - github.com/Olmedo1996/omni/internal/platform/clock
+          deny:
+            - pkg: github.com/jackc/pgx
+              desc: el dominio no conoce la base de datos
+            - pkg: net/http
+              desc: el dominio no conoce HTTP
+            - pkg: github.com/go-chi
+              desc: el dominio no conoce HTTP
+            - pkg: github.com/riverqueue
+              desc: el dominio no conoce los jobs
+            - pkg: github.com/Olmedo1996/omni/internal/platform
+              desc: el dominio solo usa platform/id y platform/clock
+        # ---- módulo identity ----
+        identity-internals:
+          list-mode: lax
+          files: ["**/internal/modules/**", "!**/internal/modules/identity/**"]
+          deny:
+            - pkg: github.com/Olmedo1996/omni/internal/modules/identity/domain
+              desc: importa solo el paquete raíz del módulo (identity)
+            - pkg: github.com/Olmedo1996/omni/internal/modules/identity/app
+              desc: importa solo el paquete raíz del módulo (identity)
+            - pkg: github.com/Olmedo1996/omni/internal/modules/identity/adapters
+              desc: importa solo el paquete raíz del módulo (identity)
+        identity-app-no-adapters:
+          list-mode: lax
+          files: ["**/internal/modules/identity/app/**"]
+          deny:
+            - pkg: github.com/Olmedo1996/omni/internal/modules/identity/adapters
+              desc: los casos de uso dependen de puertos (app/ports.go), no de adaptadores
   exclusions:
     generated: strict
     paths:

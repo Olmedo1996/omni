@@ -105,7 +105,7 @@ Orden: T1 → T2 → T3a → T3b → T4 → T5 → T6 → T7 → T8 → T9 → T
 - ¿Cambia contrato / migración / ADR?: no (el 429 se documenta en T2)
 - Paralelizable con: T11, T12
 
-## T11 · depguard: límites de módulos Go  [estado: todo]
+## T11 · depguard: límites de módulos Go  [estado: done]
 - Módulo dueño: platform
 - Depende de: —
 - Archivos probables: `.golangci.yml`, `.claude/skills/new-module/SKILL.md`, `internal/CLAUDE.md` (enlace a la regla).

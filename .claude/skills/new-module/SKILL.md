@@ -14,5 +14,25 @@ Módulo: $ARGUMENTS
    - `app/ports.go` y un caso de uso inicial con test usando fakes
    - `adapters/postgres/` vacío solo si ya hay tablas; `db/queries/$ARGUMENTS/`
    - `module.go` y registro en `internal/bootstrap`
-4. Añade la regla de depguard/go-arch-lint para que otros módulos solo importen el paquete raíz.
+4. Añade en `.golangci.yml` (`linters.settings.depguard.rules`) los dos bloques del módulo, copiando los de `identity` y cambiando solo el nombre (`<mod>`):
+   ```yaml
+        # ---- módulo <mod> ----
+        <mod>-internals:
+          list-mode: lax
+          files: ["**/internal/modules/**", "!**/internal/modules/<mod>/**"]
+          deny:
+            - pkg: github.com/Olmedo1996/omni/internal/modules/<mod>/domain
+              desc: importa solo el paquete raíz del módulo (<mod>)
+            - pkg: github.com/Olmedo1996/omni/internal/modules/<mod>/app
+              desc: importa solo el paquete raíz del módulo (<mod>)
+            - pkg: github.com/Olmedo1996/omni/internal/modules/<mod>/adapters
+              desc: importa solo el paquete raíz del módulo (<mod>)
+        <mod>-app-no-adapters:
+          list-mode: lax
+          files: ["**/internal/modules/<mod>/app/**"]
+          deny:
+            - pkg: github.com/Olmedo1996/omni/internal/modules/<mod>/adapters
+              desc: los casos de uso dependen de puertos (app/ports.go), no de adaptadores
+   ```
+   Las reglas generales (`platform-no-modules`, `domain-pure`) ya cubren a todos los módulos. Comprueba a mano que un import prohibido hace fallar `golangci-lint run --enable-only depguard ./...` y bórralo.
 5. Ejecuta `make check`. Informa de la estructura creada.

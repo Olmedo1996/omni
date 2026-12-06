@@ -7,6 +7,7 @@
 - `adapters/postgres` (sqlc) y `adapters/http` (implementa la interfaz generada por oapi-codegen).
 - `module.go` cablea dependencias. Registro en `internal/bootstrap`.
 - No crees carpetas vacías ni interfaces sin necesidad real (≥2 implementaciones o límite de módulo).
+- Límites comprobados por depguard en `golangci-lint` (`.golangci.yml`): otros módulos solo importan el paquete raíz; `app/` no importa `adapters/`; `domain/` no importa infraestructura ni `platform` (salvo `id` y `clock`); `platform` no importa módulos ni `bootstrap`. `/new-module` añade los bloques de cada módulo.
 
 ## Convenciones
 - `context.Context` primer parámetro; respeta cancelación; timeouts explícitos para red y SQL.
