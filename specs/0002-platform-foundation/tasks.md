@@ -69,7 +69,7 @@ Orden: T1 → T2 → T3a → T3b → T4 → T5 → T6 → T7 → T8 → T9 → T
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T4, T5, T11, T12
 
-## T7 · Instrumentación de PostgreSQL  [estado: todo]
+## T7 · Instrumentación de PostgreSQL  [estado: done]
 - Módulo dueño: platform
 - Depende de: T6
 - Archivos probables: `internal/platform/db/{db.go,db_integration_test.go}`, `go.mod`.
