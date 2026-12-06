@@ -52,7 +52,7 @@ jobs:
       - run: touch .env
       - uses: jdx/mise-action@v3
       - run: pnpm -C web install --frozen-lockfile
-      - name: Generado al día (bundle OpenAPI, Orval, routeTree)
+      - name: Generado al día (bundle OpenAPI, Orval)
         run: |
           pnpm -C web gen
           git diff --exit-code

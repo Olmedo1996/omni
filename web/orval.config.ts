@@ -7,12 +7,11 @@ export default defineConfig({
     output: {
       mode: 'split',
       target: 'packages/api-client/src/omni.ts',
-      client: 'react-query',
+      client: 'fetch',
       httpClient: 'fetch',
       baseUrl: '',
       mock: true,
       clean: true,
-      override: { query: { version: 5 } },
     },
   },
 });

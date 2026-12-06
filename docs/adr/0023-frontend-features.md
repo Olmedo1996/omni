@@ -1,6 +1,6 @@
 # ADR-0023 · Frontend hexagonal por features, fluido y ligero
 
-**Estado:** Accepted (Diego, 2026-12-05) · **Fecha:** 2026-11-23
+**Estado:** Accepted (Diego, 2026-12-05); la estructura de carpetas queda reemplazada por [ADR-0036](0036-frontend-hexagonal-modules.md) (2026-12-06), el resto sigue vigente · **Fecha:** 2026-11-23
 
 ## Contexto
 El panel lo usan agentes durante horas, con muchas conversaciones abiertas. Diego quiere el frontend con la misma limpieza que el backend (puertos y adaptadores), que se sienta fluido (transiciones suaves entre vistas) y que **no consuma mucha RAM ni CPU** en el ordenador del agente.

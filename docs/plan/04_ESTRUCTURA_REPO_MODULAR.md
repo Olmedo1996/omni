@@ -96,53 +96,47 @@ Reglas:
 
 **Transacciones que cruzan módulos** (p. ej. crear contacto + conversación + mensaje al procesar un webhook): un caso de uso orquestador en `messaging/app` usa `platform/tx` para abrir la transacción y la pasa por `context` a los servicios públicos de `contacts` y `conversations`. Mismo monolito, misma BD: es aceptable y mucho más simple que sagas. Documentarlo en ADR.
 
-## 3. Frontend: "hexagonal por features"
+## 3. Frontend: hexagonal por módulos (ADR-0036)
 
-En el frontend el equivalente a un módulo es una **feature**. Cada feature tiene capas internas, y las demás solo usan su `index.ts`.
+En el frontend el equivalente a un módulo Go es un **módulo** con el mismo nombre y las mismas capas. Los demás solo usan su `index.ts`. Detalle y reglas en `web/CLAUDE.md`.
 
 ```text
 web/apps/dashboard/src/
-├── app/                    # arranque: providers (QueryClient, Router, Theme, i18n), layout raíz
-├── routes/                 # TanStack Router file-based. RUTAS FINAS: solo componen features
-│   ├── __root.tsx
-│   ├── _auth/inbox/$inboxId/conversations/$conversationId.tsx
-│   └── _auth/settings/inboxes/...
-├── features/
+├── app/                    # router, RouterContext { container, queryClient }, composición de rutas
+│   └── routes/             # root-route.tsx + index.ts que une los routes.ts de cada módulo
+├── modules/
+│   ├── identity/
+│   │   ├── index.ts        # ★ API pública del módulo
+│   │   ├── domain/         # tipos y reglas puras
+│   │   ├── application/use-cases/   # casos de uso (fábricas createX(port))
+│   │   ├── ports/          # interfaces hacia el exterior
+│   │   ├── adapters/       # implementan los ports con el cliente generado (@omni/api-client)
+│   │   └── presentation/   # routes.ts, pages/, components/ (solo props), hooks/, view-models/, realtime/, store/
+│   ├── tenancy/
 │   ├── conversations/
-│   │   ├── index.ts        # ★ API pública: exporta componentes/hooks que otras partes pueden usar
-│   │   ├── api/            # hooks de TanStack Query que envuelven el cliente generado + mapeos
-│   │   ├── model/          # tipos de vista, lógica pura (selectores, formateo, reglas de UI). Testeable sin React
-│   │   ├── realtime/       # handlers de eventos WS → actualizan la caché de Query
-│   │   ├── ui/             # componentes de presentación (reciben props, sin fetch)
-│   │   ├── containers/     # conectan api + model + ui
-│   │   └── store.ts        # Zustand SOLO si hay estado UI compartido de la feature
-│   ├── composer/           # editor de respuesta, macros, adjuntos, emojis
-│   ├── contacts/
-│   ├── inbox-list/
-│   ├── assignments/
-│   ├── automation/
-│   ├── settings-inboxes/
-│   ├── command-palette/
-│   └── auth/
-├── shared/                 # utilidades sin dominio: hooks genéricos, formatters, i18n
+│   └── …
+├── shared/
+│   ├── di/                 # container.ts (composition root manual) + container-context.tsx
+│   └── http/               # errores HTTP sin dominio
 └── main.tsx
 ```
 
-Equivalencias con hexagonal:
+Equivalencias con el backend:
 
-| Backend | Frontend |
+| Backend (Go) | Frontend |
 |---|---|
-| `domain/` | `model/` (lógica pura, sin React ni fetch) |
-| `ports` + `adapters/http` | `api/` (único sitio que habla con el backend) y `realtime/` |
-| `app/` (casos de uso) | `containers/` + hooks |
-| presentación | `ui/` |
-| API pública del módulo | `index.ts` |
+| `domain/` | `domain/` |
+| `app/` (casos de uso) + interfaces | `application/use-cases/` + `ports/` |
+| `adapters/http`, `adapters/postgres` | `adapters/` (cliente generado, WS) |
+| handlers HTTP | `presentation/` (rutas, páginas, hooks, componentes) |
+| `module.go` (cableado) | `shared/di/container.ts` |
+| paquete raíz del módulo | `index.ts` |
 
-Reglas verificadas con **Biome** (`noRestrictedImports` por carpeta, ADR-0035; o `dependency-cruiser` si no alcanza):
-- `features/A` no puede importar `features/B/<interno>`; solo `features/B` (su `index.ts`).
-- `ui/` no importa `api/`.
-- `routes/` solo importa de `features/*` y `shared/`.
-- `packages/api-client` solo se importa desde `features/*/api`.
+Reglas verificadas por `src/test/architecture.test.ts` (ADR-0036):
+- Un módulo, `app/` y `shared/` importan otro módulo solo por `@/modules/<m>` (su `index.ts`); la excepción es `shared/di/container.ts`.
+- `domain/`, `application/` y `ports/` no dependen de React, TanStack ni `@omni/*`; `adapters/` no depende de React ni TanStack.
+- Solo `adapters/` importa `@omni/api-client` (los tests pueden usar `@omni/api-client/msw`).
+- `presentation/components/` no usa hooks de datos, páginas, el contenedor ni React Query.
 - `packages/ui` no importa nada de `apps/`.
 
 **Design system primero** (`packages/ui`): tokens (colores, espaciado, radios, tipografía), modo oscuro, y los ~15 componentes base antes de construir pantallas. Así dos personas haciendo pantallas distintas producen una UI coherente.

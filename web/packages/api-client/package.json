@@ -10,7 +10,6 @@
   },
   "peerDependencies": {
     "@faker-js/faker": "^10.0.0",
-    "@tanstack/react-query": "^5.0.0",
     "msw": "^3.0.0"
   },
   "peerDependenciesMeta": {

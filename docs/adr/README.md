@@ -24,7 +24,7 @@
 | [0020](0020-session-cookies.md) | Sesiones con cookie HttpOnly y CSRF | Accepted |
 | [0021](0021-conversation-sequence.md) | Secuencia por conversación como orden canónico | Accepted |
 | [0022](0022-optimistic-concurrency.md) | Concurrencia optimista con version y ETag/If-Match | Accepted |
-| [0023](0023-frontend-features.md) | Frontend hexagonal por features, fluido y ligero | Accepted |
+| [0023](0023-frontend-features.md) | Frontend hexagonal por features, fluido y ligero | Accepted (estructura → ADR-0036) |
 | [0024](0024-monorepo.md) | Monorepo: Go en la raíz y web/ como workspace pnpm | Accepted |
 | [0025](0025-simulator-channel.md) | Canal simulador como proveedor de primera clase | Accepted |
 | [0026](0026-deployment-saas-and-self-hosted.md) | Despliegue dual SaaS y self-hosted | Accepted |
@@ -36,6 +36,7 @@
 | [0032](0032-valkey-and-generic-s3.md) | Valkey y almacenamiento S3 genérico | Accepted |
 | [0033](0033-spec-workflow-own-skills.md) | Flujo de specs con skills propias (no adoptar GitHub Spec Kit por ahora) | Accepted |
 | [0034](0034-horizontal-scalability.md) | Escalado horizontal como requisito de diseño | Accepted |
-| [0035](0035-biome.md) | Biome como linter y formateador del frontend (sustituye a ESLint) | Accepted |
+| [0035](0035-biome.md) | Biome como linter y formateador del frontend (sustituye a ESLint) | Accepted (límites → ADR-0036) |
+| [0036](0036-frontend-hexagonal-modules.md) | Frontend hexagonal por módulos con puertos, casos de uso y DI manual | Accepted |
 
 Las ADR 0001–0015 vienen de `docs/DECISIONS.md`; 0016–0025 del plan (`docs/plan/03 §9`); 0026–0031 de las decisiones de Diego del 23/11/2026. Para crear una nueva: `/adr <título>`.

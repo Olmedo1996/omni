@@ -68,5 +68,4 @@ export const getGetMeMockHandler = (overrideResponse?: Me | ((info: Parameters<H
 export const getOmniAPIMock = () => [
   getGetHealthzMockHandler(),
   getGetReadyzMockHandler(),
-  getGetMeMockHandler()
-]
+  getGetMeMockHandler()]

@@ -5,14 +5,21 @@ Workspace pnpm: `apps/dashboard` (SPA agentes/admin), `apps/widget` (chat embebi
 ## Comandos (desde `web/`)
 `pnpm dev` · `pnpm gen` · `pnpm lint` · `pnpm typecheck` · `pnpm test` · `pnpm e2e`
 
-## Estructura de una feature (`apps/dashboard/src/features/<feature>/`)
-- `index.ts` API pública. Otras features y `routes/` solo importan de aquí.
-- `api/` hooks TanStack Query sobre el cliente generado. Único sitio que habla con el backend.
-- `model/` tipos y lógica pura (sin React, sin fetch). Tests unitarios aquí.
-- `realtime/` handlers de eventos WS que parchean la caché de Query (`setQueryData`).
-- `ui/` componentes de presentación (solo props). `containers/` conectan api + model + ui.
-- `store.ts` Zustand solo para estado de UI compartido. Nunca copiar entidades del servidor.
-Los límites los comprueba Biome (`noRestrictedImports` con `overrides` por carpeta en `biome.json`, ADR-0035, spec 0002): otras features y `routes/` solo importan `features/<x>` (su `index.ts`); `ui/` no importa `api/`, `containers/` ni `@omni/api-client`. Si el lint falla por un import, cambia el diseño, no la regla.
+## Estructura de un módulo (`apps/dashboard/src/modules/<módulo>/`, ADR-0036)
+Mismos nombres que los módulos Go (`identity`, `conversations`…). Referencia: `modules/identity`.
+- `domain/` tipos y reglas puras (sin React, sin fetch, sin `@tanstack`, sin `@omni`).
+- `application/use-cases/` casos de uso como fábricas `createX(port)`. Tests con puertos falsos.
+- `ports/` interfaces que los casos de uso necesitan (p. ej. `IdentityApiPort`).
+- `adapters/` implementan los puertos. Único sitio que usa `@omni/api-client` (solo funciones `fetch` generadas por Orval); traducen la respuesta a tipos de dominio.
+- `presentation/routes.ts` árbol de rutas del módulo (rutas por código, `lazyRouteComponent` por página). Un `loader`/`beforeLoad` solo usa una fábrica de `queryOptions` o un caso de uso de `context.container`.
+- `presentation/pages/` conectan hooks y componentes. `presentation/components/` solo props.
+- `presentation/hooks/queries|mutations|forms/` TanStack Query y formularios; llaman a casos de uso con `useContainer()`. Exporta la fábrica `xxxQueryOptions(container)` junto al hook.
+- `presentation/view-models/` estado de vista puro (sin React), con tests unitarios.
+- `presentation/realtime/` handlers WS que parchean la caché de Query. `presentation/store/` Zustand solo para UI efímera; nunca entidades del servidor.
+- `index.ts` API pública. `app/`, `shared/` y otros módulos importan solo `@/modules/<m>`.
+
+Fuera de los módulos: `app/` (router, `RouterContext { container, queryClient }`, `app/routes/index.ts` compone las rutas de cada módulo) y `shared/` (`di/container.ts` = composition root manual, el único que importa adaptadores y casos de uso; `di/container-context.tsx`; `http/`). Alias `@/` = `src/`; dentro del módulo, imports relativos. Archivos en kebab-case.
+Los límites los comprueba `src/test/architecture.test.ts` (en `pnpm test` y `make check`). Si falla por un import, cambia el diseño, no la regla.
 Lint y formato: Biome (`pnpm lint`, `pnpm format`), no ESLint ni Prettier. Tipos: TypeScript 7 (`pnpm typecheck`).
 
 ## Reglas

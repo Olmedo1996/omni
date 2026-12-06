@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import type { MeState } from '../model/meState';
+import type { MeState } from '../view-models/me-state';
 
 // Fixed Spanish texts until spec 0006 adds i18n and packages/ui.
 
