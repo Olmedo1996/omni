@@ -18,6 +18,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/platform/db"
 	"github.com/Olmedo1996/omni/internal/platform/httpx"
 	"github.com/Olmedo1996/omni/internal/platform/httpx/health"
+	"github.com/Olmedo1996/omni/internal/platform/observability"
 )
 
 // Build returns the API handler for cfg.
@@ -56,7 +57,8 @@ func SelectAuthenticator(ctx context.Context, cfg config.Config, dev DevUserEnsu
 // mounts register module routes inside the authenticated group.
 func NewRouter(logger *slog.Logger, ping health.Pinger, authn auth.Authenticator, mounts ...func(chi.Router)) http.Handler {
 	r := chi.NewRouter()
-	r.Use(httpx.RequestID, httpx.AccessLog(logger), httpx.Recoverer(logger))
+	// The access log runs inside the request span, so its line carries trace_id.
+	r.Use(httpx.RequestID, observability.HTTPMiddleware(), httpx.AccessLog(logger), httpx.Recoverer(logger))
 	r.NotFound(httpx.NotFoundHandler(logger))
 	r.MethodNotAllowed(httpx.MethodNotAllowedHandler(logger))
 

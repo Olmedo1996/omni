@@ -1,6 +1,7 @@
 package bootstrap_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -11,9 +12,13 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	"github.com/Olmedo1996/omni/internal/bootstrap"
 	"github.com/Olmedo1996/omni/internal/platform/auth"
+	"github.com/Olmedo1996/omni/internal/platform/logging"
 )
 
 var discard = slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -73,4 +78,22 @@ func TestRouter_WrongMethodIsMethodNotAllowedProblem(t *testing.T) {
 func TestRouter_SetsRequestID(t *testing.T) {
 	rec := get(t, bootstrap.NewRouter(discard, dbUp, auth.Anonymous{}), "/healthz")
 	require.NotEmpty(t, rec.Header().Get("X-Request-Id"))
+}
+
+func TestRouter_TracesRequestsAndLogsTraceID(t *testing.T) {
+	spans := tracetest.NewSpanRecorder()
+	prev := otel.GetTracerProvider()
+	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans)))
+	t.Cleanup(func() { otel.SetTracerProvider(prev) })
+
+	var logs bytes.Buffer
+	h := bootstrap.NewRouter(logging.New(&logs, slog.LevelInfo), dbUp, auth.Anonymous{})
+	get(t, h, "/api/v1/nope")
+
+	ended := spans.Ended()
+	require.Len(t, ended, 1)
+	require.Equal(t, "GET unmatched", ended[0].Name(), "no route matched: a fixed name, never the raw path")
+	traceID := ended[0].SpanContext().TraceID().String()
+	require.Contains(t, logs.String(), `"trace_id":"`+traceID+`"`, "the access log line carries the trace id")
+	require.Contains(t, logs.String(), `"route":"-"`)
 }

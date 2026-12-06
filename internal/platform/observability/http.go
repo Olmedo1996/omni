@@ -1,0 +1,68 @@
+package observability
+
+import (
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/propagation"
+	"go.opentelemetry.io/otel/trace"
+)
+
+// unmatchedRoute labels requests that matched no route, so a scanner probing random
+// URLs cannot create one metric series per URL.
+const unmatchedRoute = "unmatched"
+
+// HTTPMiddleware returns the chi middleware that creates a span and the standard HTTP
+// metrics per request. Span names and the http.route label use the chi route pattern
+// (/api/v1/things/{id}), never the raw path, so ids do not reach names or labels.
+// /healthz and /readyz are not traced. The query string is redacted from spans.
+func HTTPMiddleware() func(http.Handler) http.Handler {
+	otelMW := otelhttp.NewMiddleware("http.server",
+		otelhttp.WithPropagators(propagation.TraceContext{}),
+		otelhttp.WithFilter(func(r *http.Request) bool {
+			return r.URL.Path != "/healthz" && r.URL.Path != "/readyz"
+		}),
+		// Called at the start (no route yet: just the method) and again by otelhttp at the
+		// end when chi has set r.Pattern.
+		otelhttp.WithSpanNameFormatter(func(_ string, r *http.Request) string {
+			if route := routePattern(r); route != unmatchedRoute {
+				return r.Method + " " + route
+			}
+			return r.Method
+		}),
+	)
+	return func(next http.Handler) http.Handler {
+		return otelMW(routeTagger(next))
+	}
+}
+
+// routeTagger runs inside the otelhttp span: after the request is routed it names the
+// span "METHOD pattern" and labels span and metrics with http.route.
+func routeTagger(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		next.ServeHTTP(w, r)
+		route := routePattern(r)
+		attr := attribute.String("http.route", route)
+		span := trace.SpanFromContext(r.Context())
+		span.SetName(r.Method + " " + route)
+		span.SetAttributes(attr)
+		if r.URL.RawQuery != "" {
+			// otelhttp records url.query, which can hold tokens: overwrite it (same key,
+			// last value wins).
+			span.SetAttributes(attribute.String("url.query", "REDACTED"))
+		}
+		if labeler, ok := otelhttp.LabelerFromContext(r.Context()); ok {
+			labeler.Add(attr)
+		}
+	})
+}
+
+// routePattern returns the chi route pattern of a routed request, or "unmatched".
+func routePattern(r *http.Request) string {
+	if rc := chi.RouteContext(r.Context()); rc != nil && rc.RoutePattern() != "" {
+		return rc.RoutePattern()
+	}
+	return unmatchedRoute
+}

@@ -60,7 +60,7 @@ Orden: T1 → T2 → T3a → T3b → T4 → T5 → T6 → T7 → T8 → T9 → T
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T6, T11, T12
 
-## T6 · `platform/observability`: OTel, logs con traza y HTTP  [estado: todo]
+## T6 · `platform/observability`: OTel, logs con traza y HTTP  [estado: done]
 - Módulo dueño: platform
 - Depende de: T2, T3b (orden en `bootstrap.go` y `main.go`)
 - Archivos probables: `internal/platform/observability/{observability.go,observability_test.go}`, `internal/platform/logging/{logging.go,logging_test.go}`, `internal/platform/config/config.go` (nada propio: usa `OTEL_*` estándar), `internal/bootstrap/bootstrap.go`, `cmd/omni/main.go` (setup y shutdown), `go.mod`.

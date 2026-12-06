@@ -24,6 +24,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/platform/httpx"
 	"github.com/Olmedo1996/omni/internal/platform/logging"
 	"github.com/Olmedo1996/omni/internal/platform/migrate"
+	"github.com/Olmedo1996/omni/internal/platform/observability"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
@@ -74,6 +75,19 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		return err
 	}
 	logger := logging.New(stdout, cfg.LogLevel).With("version", version, "role", string(role))
+
+	shutdownTelemetry, err := observability.Setup(ctx, observability.Config{
+		ServiceVersion: version, Role: string(role), Env: string(cfg.Env),
+	})
+	if err != nil {
+		logger.ErrorContext(ctx, "observability setup failed", "err", err)
+		return err
+	}
+	defer func() {
+		if err := shutdownTelemetry(ctx); err != nil {
+			logger.WarnContext(ctx, "observability shutdown", "err", err)
+		}
+	}()
 
 	if role == config.RoleMigrate || role == config.RoleAll {
 		status := role == config.RoleMigrate && args[1] == "status"
