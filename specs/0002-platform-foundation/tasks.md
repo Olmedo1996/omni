@@ -87,7 +87,7 @@ Orden: T1 → T2 → T3a → T3b → T4 → T5 → T6 → T7 → T8 → T9 → T
 - ¿Cambia contrato / migración / ADR?: tablas de River (migración propia de River)
 - Paralelizable con: T11, T12
 
-## T9 · Subcomando `worker`, middleware de empresa y parada limpia  [estado: todo]
+## T9 · Subcomando `worker`, middleware de empresa y parada limpia  [estado: done]
 - Módulo dueño: platform
 - Depende de: T8, T6
 - Archivos probables: `internal/platform/jobs/{middleware.go,worker_integration_test.go}`, `cmd/omni/main.go` (`worker`, `all` con `errgroup`), `internal/bootstrap/` (registro de workers vacío), `docker-compose.yml` (`omni-worker`), `Makefile`.

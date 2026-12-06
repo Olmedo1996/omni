@@ -35,11 +35,13 @@ const metadataTenantKey = "tenant_id"
 // Config configures a Client.
 type Config struct {
 	Logger *slog.Logger
-	// Workers registers the job kinds this process can work. Nil (with Queues) is
-	// valid: an empty registry.
-	Workers *river.Workers
+	// Workers registers the job kinds this process can work. Nil or empty with Queues:
+	// the client starts nothing (River refuses to work without workers).
+	Workers *Workers
 	// Queues to work. Nil makes an insert-only client (the api role).
 	Queues map[string]river.QueueConfig
+	// StopTimeout overrides StopTimeout (tests).
+	StopTimeout time.Duration
 }
 
 // DefaultQueues is the only queue of spec 0002. Specs add their own queues.
@@ -47,9 +49,31 @@ func DefaultQueues() map[string]river.QueueConfig {
 	return map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 10}}
 }
 
-// Client enqueues jobs and, when it has queues, works them.
+// Workers is the registry of job workers of a process. Modules add theirs with
+// AddWorker from bootstrap.
+type Workers struct {
+	river *river.Workers
+	n     int
+}
+
+// NewWorkers returns an empty registry.
+func NewWorkers() *Workers { return &Workers{river: river.NewWorkers()} }
+
+// Len is the number of registered workers.
+func (w *Workers) Len() int { return w.n }
+
+// AddWorker registers the worker of one job kind. It panics if the kind is already
+// registered (a programming error found at startup).
+func AddWorker[T river.JobArgs](ws *Workers, w river.Worker[T]) {
+	river.AddWorker(ws.river, w)
+	ws.n++
+}
+
+// Client enqueues jobs and, when it has queues and workers, works them.
 type Client struct {
-	river *river.Client[pgx.Tx]
+	river       *river.Client[pgx.Tx]
+	working     bool
+	stopTimeout time.Duration
 }
 
 // New returns a client over pool (the application user). It traces inserts and work
@@ -67,22 +91,31 @@ func New(pool *pgxpool.Pool, cfg Config) (*Client, error) {
 		},
 		Middleware: []rivertype.Middleware{&tenantMiddleware{}},
 	}
-	if cfg.Queues != nil {
+	working := cfg.Queues != nil && cfg.Workers != nil && cfg.Workers.Len() > 0
+	if working {
 		rc.Queues = cfg.Queues
-		rc.Workers = cfg.Workers
-		if rc.Workers == nil {
-			rc.Workers = river.NewWorkers()
-		}
+		rc.Workers = cfg.Workers.river
 	}
 	c, err := river.NewClient(riverpgxv5.New(pool), rc)
 	if err != nil {
 		return nil, fmt.Errorf("jobs: new client: %w", err)
 	}
-	return &Client{river: c}, nil
+	stop := cfg.StopTimeout
+	if stop <= 0 {
+		stop = StopTimeout
+	}
+	return &Client{river: c, working: working, stopTimeout: stop}, nil
 }
 
+// Working reports whether Start works queues (there are queues and workers).
+func (c *Client) Working() bool { return c.working }
+
 // Start starts working the queues. It returns at once; jobs run in the background.
+// Without workers it does nothing.
 func (c *Client) Start(ctx context.Context) error {
+	if !c.working {
+		return nil
+	}
 	if err := c.river.Start(ctx); err != nil {
 		return fmt.Errorf("jobs: start: %w", err)
 	}
@@ -92,8 +125,11 @@ func (c *Client) Start(ctx context.Context) error {
 // Stop stops fetching jobs and waits up to StopTimeout for running ones; then it
 // cancels them, and River makes them available again.
 func (c *Client) Stop(ctx context.Context) error {
+	if !c.working {
+		return nil
+	}
 	ctx = context.WithoutCancel(ctx)
-	soft, cancel := context.WithTimeout(ctx, StopTimeout)
+	soft, cancel := context.WithTimeout(ctx, c.stopTimeout)
 	defer cancel()
 	err := c.river.Stop(soft)
 	if err == nil || !errors.Is(err, context.DeadlineExceeded) {

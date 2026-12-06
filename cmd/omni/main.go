@@ -1,8 +1,9 @@
 // Command omni is the single backend binary. Subcommands choose the process role (ADR-0019):
 //
 //	omni api                 serve the HTTP API (never migrates)
+//	omni worker              work the background jobs (River), no HTTP
 //	omni migrate up|status   apply or list the database migrations (goose, then River)
-//	omni all                 migrate up, then serve the API (development and small installs)
+//	omni all                 migrate up, then serve the API and work jobs (development and small installs)
 package main
 
 import (
@@ -17,6 +18,9 @@ import (
 	"os/signal"
 	"strconv"
 	"syscall"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/sync/errgroup"
 
 	"github.com/Olmedo1996/omni/internal/bootstrap"
 	"github.com/Olmedo1996/omni/internal/platform/config"
@@ -35,9 +39,10 @@ const usage = `usage: omni <command>
 
 commands:
   api              serve the HTTP API (never migrates)
+  worker           work the background jobs (no HTTP)
   migrate up       apply pending migrations
   migrate status   list migrations and their state
-  all              migrate up, then serve the API
+  all              migrate up, then serve the API and work jobs
 `
 
 var errUsage = errors.New("usage")
@@ -60,7 +65,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		return errUsage
 	}
 	switch {
-	case (args[0] == "api" || args[0] == "all") && len(args) == 1:
+	case (args[0] == "api" || args[0] == "worker" || args[0] == "all") && len(args) == 1:
 	case args[0] == "migrate" && len(args) == 2 && (args[1] == "up" || args[1] == "status"):
 	default:
 		return errUsage
@@ -100,7 +105,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		}
 	}
 
-	// The API connects as the application user: row level security applies to it.
+	// api, worker and all connect as the application user: row level security applies.
 	pool, err := db.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		logger.ErrorContext(ctx, "open database", "err", err)
@@ -108,12 +113,53 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	}
 	defer pool.Close()
 
+	switch role {
+	case config.RoleWorker:
+		return work(ctx, pool, logger)
+	case config.RoleAll:
+		// API and jobs in one process; if one fails, the other stops too.
+		g, gctx := errgroup.WithContext(ctx)
+		g.Go(func() error { return work(gctx, pool, logger) })
+		g.Go(func() error { return api(gctx, cfg, pool, logger) })
+		return g.Wait()
+	default:
+		return api(ctx, cfg, pool, logger)
+	}
+}
+
+func api(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) error {
 	handler, err := bootstrap.Build(ctx, cfg, pool, logger)
 	if err != nil {
 		logger.ErrorContext(ctx, "bootstrap failed", "err", err)
 		return err
 	}
 	return serve(ctx, cfg, handler, logger)
+}
+
+// work runs the job workers of every module until ctx is cancelled, then stops River:
+// running jobs get up to jobs.StopTimeout (10 s) and are then cancelled back to the queue.
+func work(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) error {
+	client, err := jobs.New(pool, jobs.Config{Logger: logger, Workers: bootstrap.Workers(), Queues: jobs.DefaultQueues()})
+	if err != nil {
+		logger.ErrorContext(ctx, "jobs client", "err", err)
+		return err
+	}
+	if err := client.Start(ctx); err != nil {
+		logger.ErrorContext(ctx, "jobs start failed", "err", err)
+		return err
+	}
+	if client.Working() {
+		logger.InfoContext(ctx, "worker started")
+	} else {
+		logger.InfoContext(ctx, "worker idle: no job workers registered yet")
+	}
+	<-ctx.Done()
+	if err := client.Stop(ctx); err != nil {
+		logger.ErrorContext(ctx, "worker stopped with error", "err", err)
+		return err
+	}
+	logger.InfoContext(ctx, "worker stopped")
+	return nil
 }
 
 // runMigrations connects as the owner of the tables, applies the migrations (or lists

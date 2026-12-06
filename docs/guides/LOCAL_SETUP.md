@@ -116,7 +116,8 @@ como `mise exec -- make dev`.
 | `make db-app-user` | Crea o actualiza el usuario de BD de la aplicación (`omni_api`, miembro de `omni_app`) |
 | `go run ./cmd/omni migrate status` | Lista las migraciones y su estado |
 | `go run ./cmd/omni api` | Solo la API (nunca migra) |
-| `make app-up` · `make app-down` | Backend en Docker (`omni-migrate`, `make db-app-user` y después `omni`, perfil `app`), publicado solo en `127.0.0.1:8080` |
+| `go run ./cmd/omni worker` | Solo los jobs en segundo plano (River), sin HTTP. `omni all` hace API + jobs en un proceso |
+| `make app-up` · `make app-down` | Backend en Docker (`omni-migrate`, `make db-app-user` y después `omni` y `omni-worker`, perfil `app`), publicado solo en `127.0.0.1:8080` |
 | `curl localhost:8080/healthz` · `curl localhost:8080/readyz` | Vivo · listo (BD disponible) |
 | `make e2e` | Playwright contra `make dev` en marcha (`pnpm -C web/apps/dashboard exec playwright install chromium` la primera vez) |
 

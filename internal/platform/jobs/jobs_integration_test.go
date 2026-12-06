@@ -158,8 +158,8 @@ func TestCompleteTx_RollbackLeavesJobToRetry(t *testing.T) {
 	d := migrated(t)
 	r := tx.NewRunner(d.AppPool, discard)
 	w := &completeWorker{runner: r, attempts: make(chan int, 10)}
-	workers := river.NewWorkers()
-	river.AddWorker(workers, w)
+	workers := jobs.NewWorkers()
+	jobs.AddWorker(workers, w)
 	client, err := jobs.New(d.AppPool, jobs.Config{Logger: discard, Workers: workers, Queues: jobs.DefaultQueues()})
 	require.NoError(t, err)
 

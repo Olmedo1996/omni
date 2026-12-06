@@ -102,13 +102,13 @@ e2e: ## Tests E2E con Playwright
 	@$(if $(HAS_WEB),pnpm -C web e2e,echo "sin frontend todavía")
 
 .PHONY: app-up app-down
-app-up: ## Backend en Docker (perfil app): omni-migrate, usuario de BD de la app y omni en 127.0.0.1:8080
+app-up: ## Backend en Docker (perfil app): omni-migrate, usuario de BD de la app, omni en 127.0.0.1:8080 y omni-worker
 	$(COMPOSE) --profile app build omni-migrate
 	$(COMPOSE) --profile app run --rm omni-migrate
 	@bash scripts/db/create-app-user.sh
-	$(COMPOSE) --profile app up -d --wait omni
+	$(COMPOSE) --profile app up -d --wait omni omni-worker
 app-down: ## Para el backend en Docker (conserva los datos)
-	$(COMPOSE) --profile app stop omni
+	$(COMPOSE) --profile app stop omni omni-worker
 
 migrate: ## Aplica migraciones (con MIGRATION_DATABASE_URL, el usuario dueño)
 	@$(if $(HAS_GO),go run ./cmd/omni migrate up,echo "sin código Go todavía")

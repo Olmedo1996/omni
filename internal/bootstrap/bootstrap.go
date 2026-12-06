@@ -18,6 +18,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/platform/db"
 	"github.com/Olmedo1996/omni/internal/platform/httpx"
 	"github.com/Olmedo1996/omni/internal/platform/httpx/health"
+	"github.com/Olmedo1996/omni/internal/platform/jobs"
 	"github.com/Olmedo1996/omni/internal/platform/observability"
 )
 
@@ -30,6 +31,13 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, logger *s
 	}
 	ping := func(ctx context.Context) error { return db.Ping(ctx, pool) }
 	return NewRouter(logger, ping, authn, ident.Mount), nil
+}
+
+// Workers returns the job workers of every module, for the worker and all roles. Each
+// module adds its own with jobs.AddWorker; spec 0002 has none, and then the worker
+// process waits without working queues.
+func Workers() *jobs.Workers {
+	return jobs.NewWorkers()
 }
 
 // DevUserEnsurer creates or finds the development user.

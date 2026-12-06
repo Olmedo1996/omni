@@ -96,13 +96,25 @@ services:
     profiles: ["app"]
     image: omni:dev
     command: ["api"]
-    environment: &omni-env
+    environment:
       APP_ENV: ${APP_ENV}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       DATABASE_URL: postgres://${APP_DB_USER:-omni_api}:${APP_DB_PASSWORD:-omni_api}@postgres:5432/${POSTGRES_DB:-omni}?sslmode=disable
       API_HOST: 0.0.0.0             # dentro del contenedor; fuera solo se publica en 127.0.0.1
       API_PORT: "8080"
     ports: ["127.0.0.1:${API_PORT:-8080}:8080"]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # Jobs en segundo plano (River). Sin HTTP. Mismo usuario de aplicación que omni.
+  omni-worker:
+    profiles: ["app"]
+    image: omni:dev
+    command: ["worker"]
+    environment:
+      APP_ENV: ${APP_ENV}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DATABASE_URL: postgres://${APP_DB_USER:-omni_api}:${APP_DB_PASSWORD:-omni_api}@postgres:5432/${POSTGRES_DB:-omni}?sslmode=disable
     depends_on:
       postgres: { condition: service_healthy }
 
