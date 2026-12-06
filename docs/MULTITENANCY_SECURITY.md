@@ -49,6 +49,14 @@ Requirements:
 - password reset and account recovery
 - audit of sensitive identity changes
 
+Implemented for local login in spec 0003 (`specs/0003-identity-local-auth/`):
+- Argon2id (m=19 MiB, t=2, p=1) behind a per-process semaphore (`AUTH_HASH_CONCURRENCY`, 503 when it waits more than 5 s); old parameters are rehashed on login; a dummy hash keeps unknown emails as slow as wrong passwords.
+- Server sessions: 32 random bytes in an HttpOnly `__Host-` cookie, only the SHA-256 in the database, 7 days idle / 30 days absolute, revoked on logout, password reset (all) and password change (all but the current one); users list and close their own sessions.
+- CSRF: `Origin`/`Sec-Fetch-Site` check on every write plus an HMAC token per session in `X-CSRF-Token` (double submit); `SameSite=Lax`.
+- Rate limits per email, IP (/64 for IPv6) and user in Valkey with HMAC keys; fail open with a metric.
+- No account enumeration: sign-up, resend and "forgot password" answer the same for existing and unknown emails.
+- Security events go to logs with an HMAC of the email, never the email or the password. A queryable audit table arrives with its own audit spec.
+
 ## 6. Provider credentials
 
 - Encrypt provider tokens/secrets at rest using managed keys or envelope encryption.

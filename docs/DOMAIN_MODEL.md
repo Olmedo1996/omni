@@ -89,7 +89,8 @@ Columnas: **Relaciones** (cardinalidad), **Invariantes** (lo que la base de dato
 |---|---|---|---|---|
 | **User** | Persona con identidad en la plataforma | 1–N AuthIdentity, Session, Membership | Email normalizado único (sin distinguir mayúsculas) | ✚ En Chatwoot `users.email` no es único en BD (CW-§2.1) |
 | **AuthIdentity** | Método de login de un usuario: `local`, `oidc`, `saml`, `ldap` | N–1 User | Único por (proveedor, sujeto externo) | ✚ Separado del usuario desde el inicio (ADR-0031); Chatwoot mezcla Devise y SAML en `users` |
-| **Session** | Sesión de servidor con cookie HttpOnly | N–1 User; lleva el tenant activo | Revocable; nunca token en `localStorage` | ✚ ADR-0020 |
+| **Session** | Sesión de servidor con cookie HttpOnly (`__Host-omni_session`) | N–1 User; el tenant activo llega con la spec 0004 | Revocable; en BD solo el SHA-256 del token; caduca a los 7 días sin uso o a los 30 desde el login; nunca token en `localStorage` | ✚ ADR-0020, spec 0003 |
+| **AuthToken** | Enlace de un solo uso enviado por correo: confirmar email (24 h) o recuperar contraseña (1 h) | N–1 User | En BD solo el SHA-256; un uso (`used_at`); pedir uno nuevo invalida los anteriores del mismo propósito | ✚ spec 0003 |
 
 #### tenancy
 | Entidad | Qué es | Relaciones | Invariantes | Mejora respecto a Chatwoot |

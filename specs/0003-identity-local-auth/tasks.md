@@ -133,7 +133,7 @@ Paralelizable sin choques: T4 y T6 entre sí y con T5; el bloque frontend T12–
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T13 (si no tocan a la vez `routes.ts`), T9–T11
 
-## T15 · E2E y documentación  [estado: todo]
+## T15 · E2E y documentación  [estado: done]
 - Módulo dueño: identity / platform
 - Depende de: T7–T14
 - Archivos probables: `web/apps/dashboard/e2e/{me.spec.ts,auth.spec.ts}`, `.github/workflows/ci.yml` (Mailpit en el job e2e), `.env.example`, `docs/guides/LOCAL_SETUP.md`, `docs/MULTITENANCY_SECURITY.md` §5, `docs/DOMAIN_MODEL.md` (Session, AuthIdentity), `specs/0003-identity-local-auth/spec.md` (estado Implemented y tabla criterio → test).
