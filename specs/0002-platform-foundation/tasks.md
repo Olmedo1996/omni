@@ -114,7 +114,7 @@ Orden: T1 → T2 → T3a → T3b → T4 → T5 → T6 → T7 → T8 → T9 → T
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: todas
 
-## T12 · Biome: límites entre features  [estado: todo]
+## T12 · Biome: límites entre features  [estado: done]
 - Módulo dueño: web
 - Depende de: —
 - Archivos probables: `web/biome.json`, `docs/adr/0035-biome.md` (nota de la spec), `web/CLAUDE.md`.

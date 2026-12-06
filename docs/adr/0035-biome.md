@@ -8,7 +8,7 @@ El walking skeleton (spec 0001) empezó con ESLint + typescript-eslint. Al imple
 ## Decisión
 **Biome** (`@biomejs/biome`, configuración en `web/biome.json`) es el único linter y formateador de `web/`: `pnpm lint` = `biome check .` y `pnpm format` = `biome check --write .`. Se elimina ESLint. El tipado lo comprueba `tsc --noEmit` con **TypeScript 7**.
 
-Los límites entre features (ADR-0023) se comprobarán con la regla `noRestrictedImports` de Biome mediante `overrides` por carpeta (p. ej. `ui/` no puede importar `api/`; nadie importa el interior de otra feature, solo su `index.ts`). Se configura en la spec 0002 (adelantado desde la 0006 por decisión de Diego, 2026-12-06).
+Los límites entre features (ADR-0023) se comprueban con la regla `noRestrictedImports` de Biome mediante `overrides` por carpeta en `web/biome.json` (`ui/` no puede importar `api/`, `containers/` ni `@omni/api-client`; nadie importa el interior de otra feature, solo su `index.ts`). Configurado en la spec 0002 (adelantado desde la 0006 por decisión de Diego, 2026-12-06). Los `patterns` admiten globs estilo gitignore; `*` también casa con `..`, por eso la regla reautoriza subir dentro de la propia feature (`!../../model/**`).
 
 ## Alternativas consideradas
 | Opción | Pros | Contras |
