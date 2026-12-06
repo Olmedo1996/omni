@@ -25,7 +25,7 @@ Paralelizable sin choques: T4 y T6 entre sí y con T5; el bloque frontend T12–
 - ¿Cambia contrato / migración / ADR?: migración nueva
 - Paralelizable con: T1
 
-## T3 · Plataforma: configuración, rate limit por clave y colas  [estado: todo]
+## T3 · Plataforma: configuración, rate limit por clave y colas  [estado: done]
 - Módulo dueño: platform
 - Depende de: —
 - Archivos probables: `internal/platform/config/{config.go,config_test.go}`, `internal/platform/ratelimit/{ratelimit.go,ratelimit_test.go,ratelimit_integration_test.go}`, `internal/platform/jobs/{jobs.go,jobs_test.go}`, `cmd/omni/main.go`, `.env.example`.

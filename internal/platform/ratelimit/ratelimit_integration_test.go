@@ -157,3 +157,45 @@ func TestIPLimit_KeysHideTheIP(t *testing.T) {
 	require.NotContains(t, keys[0], "203.0.113.7")
 	require.Contains(t, keys[0], "rl:ip:")
 }
+
+// Spec 0003 §5: a keyed policy allows Rate events per Period and then rejects with a
+// retry hint; keys of other values and other policies are independent, and the value
+// never appears in Valkey.
+func TestKeyedLimiter(t *testing.T) {
+	ctx := context.Background()
+	_, rdb := startValkey(t)
+	l := ratelimit.NewKeyedLimiter(rdb, key, map[string]ratelimit.Limit{
+		"login_email": {Rate: 3, Period: 15 * time.Minute},
+		"login_ip":    {Rate: 1, Period: 5 * time.Minute},
+	}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+
+	for range 3 {
+		ok, _ := l.Allow(ctx, "login_email", "ana@example.com")
+		require.True(t, ok)
+	}
+	ok, retry := l.Allow(ctx, "login_email", "ana@example.com")
+	require.False(t, ok)
+	require.Greater(t, retry, 4*time.Minute, "15 min / 3 = one event every 5 min")
+
+	ok, _ = l.Allow(ctx, "login_email", "bob@example.com")
+	require.True(t, ok, "another value")
+	ok, _ = l.Allow(ctx, "login_ip", "ana@example.com")
+	require.True(t, ok, "another policy")
+
+	keys, err := rdb.Keys(ctx, "*").Result()
+	require.NoError(t, err)
+	for _, k := range keys {
+		require.NotContains(t, k, "example.com")
+	}
+}
+
+func TestKeyedLimiter_ValkeyDownFailsOpen(t *testing.T) {
+	ctx := context.Background()
+	ctr, rdb := startValkey(t)
+	l := ratelimit.NewKeyedLimiter(rdb, key, map[string]ratelimit.Limit{"p": {Rate: 1, Period: time.Hour}}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	require.NoError(t, ctr.Stop(ctx, nil))
+	for range 3 {
+		ok, _ := l.Allow(ctx, "p", "v")
+		require.True(t, ok)
+	}
+}

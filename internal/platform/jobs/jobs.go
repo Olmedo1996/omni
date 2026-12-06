@@ -59,13 +59,24 @@ type Config struct {
 	Workers *Workers
 	// Queues to work. Nil makes an insert-only client (the api role).
 	Queues map[string]river.QueueConfig
+	// PeriodicJobs are enqueued on a schedule by the elected leader of the working
+	// clients (only one process enqueues each run). Ignored by insert-only clients.
+	PeriodicJobs []*river.PeriodicJob
 	// StopTimeout overrides StopTimeout (tests).
 	StopTimeout time.Duration
 }
 
-// DefaultQueues is the only queue of spec 0002. Specs add their own queues.
+// QueueEmail is the queue of outgoing email (spec 0003): its own workers, so a slow
+// SMTP server does not hold the default queue.
+const QueueEmail = "email"
+
+// DefaultQueues are the queues every worker process works. Specs add their own queues.
+// A job kind chooses its queue and its MaxAttempts with InsertOpts() on its args.
 func DefaultQueues() map[string]river.QueueConfig {
-	return map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 10}}
+	return map[string]river.QueueConfig{
+		river.QueueDefault: {MaxWorkers: 10},
+		QueueEmail:         {MaxWorkers: 5},
+	}
 }
 
 // Workers is the registry of job workers of a process. Modules add theirs with
@@ -114,6 +125,7 @@ func New(pool *pgxpool.Pool, cfg Config) (*Client, error) {
 	if working {
 		rc.Queues = cfg.Queues
 		rc.Workers = cfg.Workers.river
+		rc.PeriodicJobs = cfg.PeriodicJobs
 	}
 	c, err := river.NewClient(riverpgxv5.New(pool), rc)
 	if err != nil {
