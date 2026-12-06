@@ -28,7 +28,7 @@ func New(pool *pgxpool.Pool, logger *slog.Logger) *Module {
 	users := postgres.NewUsers(pool)
 	return &Module{
 		getMe:     app.NewGetMe(users),
-		ensureDev: app.NewEnsureDevUser(users, id.NewV7),
+		ensureDev: app.NewEnsureDevUser(users, id.Random{}),
 		logger:    logger,
 	}
 }

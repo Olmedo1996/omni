@@ -6,7 +6,7 @@ Orden: T1 → T2 → T3a → T3b → T4 → T5 → T6 → T7 → T8 → T9 → T
 
 `internal/bootstrap/bootstrap.go` y `cmd/omni/main.go` los tocan T2, T3b, T6, T8, T9 y T10: esas tareas van **en secuencia** (nunca dos a la vez en worktrees distintos). Lo que sí se puede paralelizar sin choques: T1 con T2/T3a, T4–T5 con T6 si se respeta el orden de esos dos archivos, y T11/T12 con todo.
 
-## T1 · `platform/id` completo y `platform/clock`  [estado: todo]
+## T1 · `platform/id` completo y `platform/clock`  [estado: done]
 - Módulo dueño: platform
 - Depende de: —
 - Archivos probables: `internal/platform/id/{id.go,id_test.go}`, `internal/platform/clock/{clock.go,clock_test.go}`, `internal/modules/identity/**` (cambiar `id.NewV7()` por `id.New()`).

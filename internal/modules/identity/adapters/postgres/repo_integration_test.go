@@ -18,9 +18,7 @@ import (
 
 func newUser(t *testing.T, email string) domain.User {
 	t.Helper()
-	uid, err := id.NewV7()
-	require.NoError(t, err)
-	return domain.User{ID: uid, Email: email, DisplayName: "Dev"}
+	return domain.User{ID: id.New(), Email: email, DisplayName: "Dev"}
 }
 
 func TestUsers_GetByID(t *testing.T) {

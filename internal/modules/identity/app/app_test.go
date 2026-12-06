@@ -2,7 +2,6 @@ package app_test
 
 import (
 	"context"
-	"errors"
 	"testing"
 
 	"github.com/google/uuid"
@@ -10,6 +9,7 @@ import (
 
 	"github.com/Olmedo1996/omni/internal/modules/identity/app"
 	"github.com/Olmedo1996/omni/internal/modules/identity/domain"
+	"github.com/Olmedo1996/omni/internal/platform/id"
 )
 
 // fakeUsers is an in-memory Users port keyed by email, like the real UNIQUE(email).
@@ -61,21 +61,18 @@ func TestGetMe(t *testing.T) {
 func TestEnsureDevUser_Idempotent(t *testing.T) {
 	ctx := context.Background()
 	users := newFakeUsers()
-	uc := app.NewEnsureDevUser(users, func() (uuid.UUID, error) { return uuid.New(), nil })
+	first := uuid.MustParse("0190c8a2-0000-7000-8000-000000000001")
+	second := uuid.MustParse("0190c8a2-0000-7000-8000-000000000002")
+	uc := app.NewEnsureDevUser(users, id.Fixed(first, second))
 
-	first, err := uc.Execute(ctx)
+	u1, err := uc.Execute(ctx)
 	require.NoError(t, err)
-	require.Equal(t, app.DevUserEmail, first.Email)
-	require.Equal(t, app.DevUserDisplayName, first.DisplayName)
+	require.Equal(t, first, u1.ID)
+	require.Equal(t, app.DevUserEmail, u1.Email)
+	require.Equal(t, app.DevUserDisplayName, u1.DisplayName)
 
-	second, err := uc.Execute(ctx)
+	u2, err := uc.Execute(ctx)
 	require.NoError(t, err)
-	require.Equal(t, first.ID, second.ID)
+	require.Equal(t, first, u2.ID, "the second call finds the existing user instead of using a new id")
 	require.Len(t, users.byEmail, 1)
-}
-
-func TestEnsureDevUser_IDError(t *testing.T) {
-	uc := app.NewEnsureDevUser(newFakeUsers(), func() (uuid.UUID, error) { return uuid.Nil, errors.New("no entropy") })
-	_, err := uc.Execute(context.Background())
-	require.Error(t, err)
 }
