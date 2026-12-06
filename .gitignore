@@ -9,6 +9,7 @@ docs/research/private/
 # Dependencias y builds
 node_modules/
 dist/
+!contracts/openapi/dist/
 build/
 coverage/
 bin/
@@ -21,3 +22,7 @@ bin/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+# Playwright
+playwright-report/
+test-results/

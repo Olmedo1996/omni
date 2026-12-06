@@ -12,7 +12,8 @@ Workspace pnpm: `apps/dashboard` (SPA agentes/admin), `apps/widget` (chat embebi
 - `realtime/` handlers de eventos WS que parchean la caché de Query (`setQueryData`).
 - `ui/` componentes de presentación (solo props). `containers/` conectan api + model + ui.
 - `store.ts` Zustand solo para estado de UI compartido. Nunca copiar entidades del servidor.
-Los límites los comprueba `eslint-plugin-boundaries`: si el lint falla por un import, cambia el diseño, no la regla.
+Los límites los comprueba Biome (`noRestrictedImports` por carpeta, ADR-0035; se configuran en la spec 0006): si el lint falla por un import, cambia el diseño, no la regla.
+Lint y formato: Biome (`pnpm lint`, `pnpm format`), no ESLint ni Prettier. Tipos: TypeScript 7 (`pnpm typecheck`).
 
 ## Reglas
 - Server state = TanStack Query. Filtros/paginación = search params de TanStack Router. UI efímera = useState/Zustand.

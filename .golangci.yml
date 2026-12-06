@@ -1,0 +1,31 @@
+# golangci-lint v2 · configuración mínima (spec 0001). La 0002 añade depguard (límites de módulos).
+version: "2"
+run:
+  timeout: 5m
+  build-tags: [integration]
+linters:
+  default: none
+  enable:
+    - errcheck
+    - govet
+    - staticcheck
+    - revive
+    - gosec
+    - bodyclose
+    - noctx
+    - ineffassign
+    - unused
+  exclusions:
+    generated: strict
+    paths:
+      - ".*\\.gen\\.go$"
+      - "sqlcgen/"
+    rules:
+      - path: "_test\\.go$"
+        linters: [gosec, noctx]
+formatters:
+  enable:
+    - gofmt
+    - goimports
+  exclusions:
+    generated: strict

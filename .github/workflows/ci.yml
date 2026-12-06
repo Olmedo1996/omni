@@ -12,39 +12,94 @@ concurrency:
 permissions:
   contents: read
 
+# mise.toml carga .env (solo existe en local). En CI se crea vacío para que mise no dependa de él.
 jobs:
   secrets:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
         with: { fetch-depth: 0 }
+      - run: touch .env
       - uses: jdx/mise-action@v3
-        with: { install_args: gitleaks }
+        with: { install_args: "aqua:gitleaks/gitleaks" }
       - run: gitleaks git --no-banner --redact .
 
   backend:
-    # Se activa solo cuando exista go.mod (Fase 0, tarea 0.12)
-    if: ${{ hashFiles('go.mod') != '' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - run: touch .env
       - uses: jdx/mise-action@v3
-      - name: Generado al día
-        run: make gen && git diff --exit-code
+      # El bundle del contrato (redocly) y Orval viven en el workspace web: make gen los necesita.
+      - run: pnpm -C web install --frozen-lockfile
+      - name: Generado al día (bundle OpenAPI, oapi-codegen, sqlc, Orval)
+        run: |
+          make gen
+          git diff --exit-code
+          test -z "$(git status --porcelain)" || { git status --short; exit 1; }
       - run: golangci-lint run ./...
       - run: go test -race ./...
       - name: Integración (Testcontainers)
-        run: go test -tags=integration ./...
+        run: go test -race -tags=integration ./...
       - run: govulncheck ./...
+      - name: Imagen Docker (se construye, no se publica)
+        run: docker build --build-arg VERSION=${{ github.sha }} -t omni:ci .
 
   frontend:
-    # Se activa solo cuando exista web/package.json
-    if: ${{ hashFiles('web/package.json') != '' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - run: touch .env
       - uses: jdx/mise-action@v3
       - run: pnpm -C web install --frozen-lockfile
+      - name: Generado al día (bundle OpenAPI, Orval, routeTree)
+        run: |
+          pnpm -C web gen
+          git diff --exit-code
+          test -z "$(git status --porcelain)" || { git status --short; exit 1; }
       - run: pnpm -C web lint
       - run: pnpm -C web typecheck
       - run: pnpm -C web test
+
+  e2e:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.7-pg18-trixie   # la misma imagen que docker-compose.yml
+        env:
+          POSTGRES_USER: omni
+          POSTGRES_PASSWORD: omni
+          POSTGRES_DB: omni
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U omni -d omni"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      APP_ENV: development
+      DATABASE_URL: postgres://omni:omni@localhost:5432/omni?sslmode=disable
+    steps:
+      - uses: actions/checkout@v5
+      - run: touch .env
+      - uses: jdx/mise-action@v3
+      - run: pnpm -C web install --frozen-lockfile
+      - name: Backend (omni all)
+        run: |
+          go build -o "$RUNNER_TEMP/omni" ./cmd/omni
+          nohup "$RUNNER_TEMP/omni" all > "$RUNNER_TEMP/omni.log" 2>&1 &
+          for _ in $(seq 1 30); do
+            curl -fsS http://localhost:8080/readyz && exit 0
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/omni.log"
+          exit 1
+      - run: pnpm -C web/apps/dashboard exec playwright install --with-deps chromium
+      - run: pnpm -C web e2e
+      - if: failure()
+        run: cat "$RUNNER_TEMP/omni.log"
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: web/apps/dashboard/playwright-report/
+          retention-days: 7

@@ -55,7 +55,7 @@ omni/
 │       ├── ui/                   # design system: shadcn/ui + tokens + componentes base
 │       ├── api-client/           # GENERADO por Orval (no editar a mano)
 │       ├── realtime-client/      # cliente WS tipado + reconexión
-│       └── config/               # eslint, tsconfig, tailwind preset compartidos
+│       └── config/               # biome, tsconfig, tailwind preset compartidos
 ├── tests/
 │   ├── e2e/                      # Playwright
 │   └── load/                     # k6
@@ -138,7 +138,7 @@ Equivalencias con hexagonal:
 | presentación | `ui/` |
 | API pública del módulo | `index.ts` |
 
-Reglas verificadas con **`eslint-plugin-boundaries`** (o `dependency-cruiser`):
+Reglas verificadas con **Biome** (`noRestrictedImports` por carpeta, ADR-0035; o `dependency-cruiser` si no alcanza):
 - `features/A` no puede importar `features/B/<interno>`; solo `features/B` (su `index.ts`).
 - `ui/` no importa `api/`.
 - `routes/` solo importa de `features/*` y `shared/`.

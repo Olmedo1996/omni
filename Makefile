@@ -58,13 +58,13 @@ else
 	@echo "Aún no hay go.mod: crea el walking skeleton (docs/plan/06, tarea 0.12)."
 endif
 
-gen: ## Regenera código desde contratos y SQL (oapi-codegen, sqlc, Orval)
+gen: ## Regenera código desde contratos y SQL (bundle OpenAPI + Orval, oapi-codegen, sqlc)
+ifneq ($(HAS_WEB),)
+	pnpm -C web gen
+endif
 ifneq ($(HAS_GO),)
 	go generate ./...
 	@if [ -f sqlc.yaml ]; then sqlc generate; fi
-endif
-ifneq ($(HAS_WEB),)
-	pnpm -C web gen
 endif
 	@echo "gen: ok"
 
@@ -97,9 +97,17 @@ test-int: ## Tests de integración (Testcontainers, requiere Docker)
 e2e: ## Tests E2E con Playwright
 	@$(if $(HAS_WEB),pnpm -C web e2e,echo "sin frontend todavía")
 
+.PHONY: app-up app-down
+app-up: ## Backend en Docker (perfil app): omni-migrate y después omni en 127.0.0.1:8080
+	$(COMPOSE) --profile app up -d --build --wait postgres omni-migrate omni
+app-down: ## Para el backend en Docker (conserva los datos)
+	$(COMPOSE) --profile app stop omni omni-migrate
+
 migrate: ## Aplica migraciones
 	@$(if $(HAS_GO),go run ./cmd/omni migrate up,echo "sin código Go todavía")
 
+# Código generado que debe estar en el repo y al día (el CI falla si `make gen` lo cambia).
+GENERATED := contracts/openapi/dist web/packages/api-client '*.gen.go' '*.gen.ts' '*/sqlcgen/*'
 check: gen lint test ## Lo que ejecuta el CI. Una tarea no está terminada si falla
-	@if [ -n "$$(git status --porcelain -- web/packages/api-client '*.gen.go' 2>/dev/null)" ]; then echo "ERROR: el código generado no está al día; ejecuta 'make gen' y haz commit"; exit 1; fi
+	@if [ -n "$$(git status --porcelain -- $(GENERATED) 2>/dev/null)" ]; then git status --short -- $(GENERATED); echo "ERROR: el código generado no está al día; ejecuta 'make gen' y haz commit"; exit 1; fi
 	@echo "check: ok"

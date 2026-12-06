@@ -1,6 +1,6 @@
 # 0001 · Walking skeleton
 
-**Estado:** Approved (Diego, 2026-12-05) · **Módulo dueño:** platform (con `identity` para `users` y `GET /me`, y `web` para la pantalla) · **Fecha:** 2026-12-05
+**Estado:** Implemented (2026-12-05; aprobada por Diego el 2026-12-05) · **Módulo dueño:** platform (con `identity` para `users` y `GET /me`, y `web` para la pantalla) · **Fecha:** 2026-12-05
 
 > Tarea 0.12 de [06_ROADMAP_FASES](../../docs/plan/06_ROADMAP_FASES.md) y primera línea del backlog de la [spec 0000](../0000-mvp-scope/spec.md#16-backlog-ordenado-de-specs). Cierra la Fase 0.
 
@@ -26,7 +26,7 @@ Un *walking skeleton* recorre **todas las capas una vez y con lo mínimo**: cont
 - Login, sesiones, cookies, CSRF → 0003. Tenants y membresías → 0004.
 - `tx.WithTenant`, RLS, UUIDv7 en `platform/id` como paquete completo, errores problem+json completos, OpenTelemetry, River, rate limit, límites de módulos Go en CI (depguard) → 0002.
 - Subcomandos `ingest`, `worker`, `realtime` → la spec que los necesite.
-- Diseño (Tailwind, shadcn, `packages/ui`), i18n es/en, `eslint-plugin-boundaries`, shell de la app → 0006.
+- Diseño (Tailwind, shadcn, `packages/ui`), i18n es/en, límites de features con Biome (ADR-0035), shell de la app → 0006.
 - Servir el frontend en producción y el compose de producción → 0034.
 - Valkey, S3 y Mailpit no se usan todavía (siguen en el compose de desarrollo).
 
@@ -50,13 +50,14 @@ Un *walking skeleton* recorre **todas las capas una vez y con lo mínimo**: cont
 - **Base de datos caída con la API ya arrancada:** `/healthz` sigue en `200`; `/readyz` responde `503`; `/me` responde `503` en menos de 3 s (la consulta lleva timeout).
 - **Entorno distinto de desarrollo:** no se crea el usuario dev y `/me` responde `401`. La pantalla muestra el estado "no has iniciado sesión".
 - **Backend apagado o error de red:** la pantalla muestra un estado de error con botón "Reintentar".
-- **`api` con migraciones pendientes:** `api` nunca migra. Arranca igualmente (las migraciones son *expand/contract*), y `/readyz` informa del estado de la base de datos, no de las migraciones.
+- **`api` con migraciones pendientes:** `api` nunca migra. Arranca igualmente (las migraciones son *expand/contract*), y `/readyz` informa del estado de la base de datos, no de las migraciones. **Excepción de desarrollo:** con `APP_ENV=development`, `api` crea el usuario dev al arrancar, así que necesita la BD disponible y la tabla `users`; si no, termina con código ≠ 0 (en desarrollo se usa `all`, que migra antes).
 - **Señal de parada (SIGINT/SIGTERM):** la API deja de aceptar conexiones y espera a las peticiones en curso con un límite (10 s) antes de salir.
 
 ## 5. Reglas de negocio e invariantes
 
 - **Email de usuario único sin distinguir mayúsculas** (`citext` + `UNIQUE`). Mejora sobre Chatwoot, donde `users.email` no es único en BD.
 - **Usuario dev solo en local:** el compose publica la API en `127.0.0.1` y no da valor por defecto a `APP_ENV` (lo fija `.env`), para que nadie en la red entre como `dev@omni.local`.
+- **Usuario dev solo en la máquina local también fuera de Docker:** con `APP_ENV=development` la API escucha en `127.0.0.1` salvo que `API_HOST` diga otra cosa (el contenedor usa `API_HOST=0.0.0.0` y el compose lo publica solo en `127.0.0.1`). En los demás entornos escucha en todas las interfaces.
 - **Usuario dev solo en desarrollo:** el autenticador de desarrollo solo se registra si `APP_ENV=development`. Si `APP_ENV` falta o tiene otro valor, se trata como producción (por defecto seguro).
 - **`api` nunca migra**; solo `migrate` y `all` lo hacen.
 - Los IDs de `users` son UUIDv7 generados en Go (ADR-0018).
@@ -120,20 +121,22 @@ Una pantalla en `web/apps/dashboard`, ruta `/`, dentro de la feature `me` (`feat
 - **Aislamiento de tenant:** no aplica (sin datos de negocio). Se deja constancia para que la suite de la 0005 empiece desde aquí.
 - **Frontend:** Vitest + Testing Library + MSW con los mocks generados por Orval: estados OK, 401 y error con reintento.
 - **E2E:** Playwright en `tests/e2e/` (o `web/apps/dashboard/e2e/`, lo decide el plan): con backend en desarrollo y PostgreSQL reales, abre `/` y ve "Hola, Dev".
-- **CI:** gitleaks; `docker build` del backend (sin publicar); `make gen` + `git diff --exit-code` (Go, sqlc y Orval); golangci-lint; eslint + typecheck; `go test -race ./...`; integración; Vitest; E2E; govulncheck.
+- **CI:** gitleaks; `docker build` del backend (sin publicar); `make gen` + `git diff --exit-code` (Go, sqlc y Orval); golangci-lint; Biome + typecheck; `go test -race ./...`; integración; Vitest; E2E; govulncheck.
 
 ## 12. Criterios de aceptación
 
-- [ ] Dado el repo recién clonado con las herramientas de `mise`, cuando ejecuto `make dev`, entonces en `http://localhost:5173` veo "Hola, Dev".
-- [ ] Dado `omni api` en marcha, cuando llamo a `GET /healthz`, entonces recibo `200` aunque PostgreSQL esté parado.
-- [ ] Dado PostgreSQL parado, cuando llamo a `GET /readyz`, entonces recibo `503` en menos de 3 s.
-- [ ] Dado `APP_ENV` ausente o distinto de `development`, cuando llamo a `GET /api/v1/me`, entonces recibo `401` problem+json y no existe la fila `dev@omni.local`.
-- [ ] Dados 20 arranques concurrentes del alta del usuario dev, entonces hay exactamente 1 fila en `users`.
-- [ ] Dado un cambio en `contracts/openapi/` sin ejecutar `make gen`, entonces el CI falla en el paso de drift.
-- [ ] Dado `docker compose --profile app up`, entonces el servicio `omni` migra, arranca y `/healthz` responde `200`.
-- [ ] El CI construye la imagen Docker del backend (sin publicarla).
-- [ ] `make check` y el CI de GitHub (backend, frontend, secrets) en verde en el PR de implementación.
-- [ ] Ningún log contiene cuerpos de petición, query strings, cookies ni cabeceras `Authorization`.
+Verificados en el PR de implementación (2026-12-05); entre paréntesis, el test o la prueba que lo cubre.
+
+- [x] Dado el repo recién clonado con las herramientas de `mise`, cuando ejecuto `make dev`, entonces en `http://localhost:5173` veo "Hola, Dev". (E2E `web/apps/dashboard/e2e/me.spec.ts`, job `e2e`)
+- [x] Dado `omni api` en marcha, cuando llamo a `GET /healthz`, entonces recibo `200` aunque PostgreSQL esté parado. (`TestHealthz_OKEvenWhenDatabaseIsDown`, `TestDatabaseDown_ProbesAndMe`)
+- [x] Dado PostgreSQL parado, cuando llamo a `GET /readyz`, entonces recibo `503` en menos de 3 s. (`TestDatabaseDown_ProbesAndMe`, `TestDatabaseUnreachable_AnswersWithinTimeout`)
+- [x] Dado `APP_ENV` ausente o distinto de `development`, cuando llamo a `GET /api/v1/me`, entonces recibo `401` problem+json y no existe la fila `dev@omni.local`. (`TestMe_OutsideDevelopment`, `TestSelectAuthenticator_OutsideDevelopmentIsAnonymous`, `TestLoad_AppEnv`)
+- [x] Dados 20 arranques concurrentes del alta del usuario dev, entonces hay exactamente 1 fila en `users`. (`TestConcurrent_UpsertDevUserCreatesOneRow`)
+- [x] Dado un cambio en `contracts/openapi/` sin ejecutar `make gen`, entonces el CI falla en el paso de drift. (pasos "Generado al día" de `backend` y `frontend`; probado a mano, ver PR)
+- [x] Dado `docker compose --profile app up`, entonces el servicio `omni` migra, arranca y `/healthz` responde `200`. (probado a mano con `make app-up`; no automatizado en CI)
+- [x] El CI construye la imagen Docker del backend (sin publicarla). (paso "Imagen Docker" del job `backend`)
+- [x] `make check` y el CI de GitHub (backend, frontend, secrets) en verde en el PR de implementación.
+- [x] Ningún log contiene cuerpos de petición, query strings, cookies ni cabeceras `Authorization`. (`TestAccessLog_NoSensitiveData`)
 
 ## 13. Rollout
 

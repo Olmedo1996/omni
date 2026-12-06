@@ -17,9 +17,16 @@ Versiones comprobadas el 2026-12-05 (proxy de Go y registro npm); el PR de imple
 | oapi-codegen / runtime | v2.9.0 / v1.9.1 | MSW | 3.0 |
 | sqlc (mise) | 1.31.1 | Vitest | 5.1 |
 | testcontainers-go | v0.45.0 | Playwright | 1.65 |
-| google/uuid (UUIDv7) | v1.6.0 | TypeScript / ESLint | 7.0 / 10.16 |
+| google/uuid (UUIDv7) | v1.6.0 | TypeScript / Biome | 7.0 / 2.6 (ADR-0035) |
 
 Ninguna es infraestructura nueva: todas están en TECH_STACK o en las ADR. No hace falta ADR nueva.
+
+**Desviaciones en la implementación (2026-12-05):**
+- **Biome en vez de ESLint** (Diego, 2026-12-06, ADR-0035): typescript-eslint solo admitía TypeScript `< 6.1`; con Biome se usa **TypeScript 7.0.2** como pedía el plan.
+- **Versiones con al menos un día publicadas**: pnpm 12 bloquea por defecto las publicadas hace menos de 24 h (protección de cadena de suministro) y no se añaden excepciones. Actualizado el 2026-12-06 a lo último permitido.
+- **Bundle del contrato desde T1**: oapi-codegen no resuelve `$ref` a otros archivos, así que se aplicó el plan B de §3 (`redocly bundle` → `contracts/openapi/dist/openapi.yaml`, generado y vigilado por el drift). Por eso `web/package.json` aparece en T1 y el job `backend` instala el workspace web.
+- **`API_HOST`** (de la revisión): en desarrollo la API escucha en `127.0.0.1` para que el autenticador dev no sea accesible desde la red con `make dev`.
+- **`ci.yml`**: los `if: hashFiles(...)` a nivel de job hacían inválido el workflow (ningún job llegaba a ejecutarse); se quitaron.
 
 ## 2. Estructura que se crea
 
@@ -109,7 +116,7 @@ No hay transacciones multi-sentencia ni llamadas de red dentro de transacción. 
 - `web/package.json` (raíz del workspace) con scripts `dev`, `gen`, `lint`, `typecheck`, `test`, `e2e` que delegan con `pnpm -r`/`--filter`.
 - `apps/dashboard`: Vite (`server.proxy['/api'] = 'http://localhost:8080'`), React, TanStack Router **file-based** con su plugin de Vite (`src/routes/__root.tsx`, `src/routes/index.tsx`; `routeTree.gen.ts` generado y en el drift), `defaultViewTransition: true`, QueryClient (`retry: 1` salvo 401, `gcTime` 5 min).
 - Feature `me`: `api/useMe.ts` envuelve el hook generado `useGetMe` y normaliza el estado (`ok | unauthenticated | error`) en `model/` puro; `ui/MeCard.tsx` solo props; `containers/MeContainer.tsx` conecta; `index.ts` exporta `MeContainer`.
-- ESLint plano (typescript-eslint + react-hooks), `tsc --noEmit`. Sin Tailwind ni boundaries (0006). Vitest con `passWithNoTests` hasta que exista el primer test.
+- Biome (lint + formato, reglas de hooks de React) y `tsc --noEmit` con TypeScript 7 (ADR-0035). Sin Tailwind ni boundaries (0006). Vitest con `passWithNoTests` hasta que exista el primer test.
 - Tests Vitest + Testing Library con los handlers MSW generados por Orval y sobreescritos para 401 y 500.
 - Playwright: en CI el job E2E arranca `omni all` (APP_ENV=development) contra un servicio PostgreSQL y `pnpm -C web/apps/dashboard dev`; el test abre `/` y espera "Hola, Dev".
 

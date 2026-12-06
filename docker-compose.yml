@@ -73,6 +73,35 @@ services:
       - "4317:4317"                               # OTLP gRPC
       - "4318:4318"                               # OTLP HTTP
 
+  # ---------- Backend (perfil app: `make app-up`) ----------
+  # Publicado solo en 127.0.0.1: en desarrollo /api/v1/me no pide login (usuario dev).
+  # APP_ENV no tiene valor por defecto: lo fija .env. Sin él, el proceso es production (401 en /me).
+  omni-migrate:
+    profiles: ["app"]
+    build: .
+    image: omni:dev
+    command: ["migrate", "up"]
+    environment: &omni-env
+      APP_ENV: ${APP_ENV}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DATABASE_URL: postgres://${POSTGRES_USER:-omni}:${POSTGRES_PASSWORD:-omni}@postgres:5432/${POSTGRES_DB:-omni}?sslmode=disable
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  omni:
+    profiles: ["app"]
+    image: omni:dev
+    command: ["api"]
+    environment:
+      <<: *omni-env
+      API_HOST: 0.0.0.0             # dentro del contenedor; fuera solo se publica en 127.0.0.1
+      API_PORT: "8080"
+    ports: ["127.0.0.1:${API_PORT:-8080}:8080"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      omni-migrate: { condition: service_completed_successfully }
+
 volumes:
   pgdata:
   valkeydata:

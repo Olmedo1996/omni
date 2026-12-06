@@ -11,7 +11,7 @@ T1 ─► T2 ─┬─► T3 ─┐
 T1 ─► T7 ─► T8 ─────────────────┴─► T10
 ```
 
-## T1 · Contrato OpenAPI, go.mod, generación Go y job backend del CI  [estado: todo]
+## T1 · Contrato OpenAPI, go.mod, generación Go y job backend del CI  [estado: done]
 - Módulo dueño: platform (contrato compartido con identity)
 - Depende de: —
 - Archivos probables: `go.mod`, `contracts/openapi/{openapi.yaml,paths/platform.yaml,paths/identity.yaml,schemas/*.yaml,README.md}`, `internal/platform/httpx/health/{cfg.yaml,generate.go,oapi.gen.go}`, `internal/modules/identity/adapters/http/{cfg.yaml,generate.go,oapi.gen.go}`, `.golangci.yml`, `.github/workflows/ci.yml` (job `backend`: drift, golangci-lint, `-race`, integración, govulncheck)
@@ -20,7 +20,7 @@ T1 ─► T7 ─► T8 ─────────────────┴─
 - ¿Cambia contrato / migración / ADR?: contrato sí (nuevo); migración no; ADR no
 - Paralelizable con: —
 
-## T2 · Config, logging, db, migraciones y `omni migrate`  [estado: todo]
+## T2 · Config, logging, db, migraciones y `omni migrate`  [estado: done]
 - Módulo dueño: platform
 - Depende de: T1
 - Archivos probables: `internal/platform/{config,logging,db,migrate}/*.go` y tests, `migrations/{embed.go,<ts>_create_users.sql}`, `cmd/omni/main.go` (solo `migrate up|status`), `.env.example`
@@ -29,7 +29,7 @@ T1 ─► T7 ─► T8 ─────────────────┴─
 - ¿Cambia contrato / migración / ADR?: migración sí (primera); contrato no; ADR no
 - Paralelizable con: T7
 
-## T3 · Repositorio de usuarios con sqlc  [estado: todo]
+## T3 · Repositorio de usuarios con sqlc  [estado: done]
 - Módulo dueño: identity
 - Depende de: T2
 - Archivos probables: `sqlc.yaml`, `db/queries/identity/users.sql`, `internal/modules/identity/adapters/postgres/{sqlcgen/*,repo.go,repo_integration_test.go}`, `internal/modules/identity/domain/user.go` (`User`, `ErrUserNotFound`), `internal/platform/id/id.go`, `Makefile` (drift incluye `sqlcgen`)
@@ -38,7 +38,7 @@ T1 ─► T7 ─► T8 ─────────────────┴─
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T4, T7, T8
 
-## T4 · HTTP de plataforma: servidor, health, auth y `omni api|all`  [estado: todo]
+## T4 · HTTP de plataforma: servidor, health, auth y `omni api|all`  [estado: done]
 - Módulo dueño: platform
 - Depende de: T1, T2
 - Archivos probables: `internal/platform/httpx/{server.go,requestid.go,accesslog.go,problem.go}` y tests, `internal/platform/httpx/health/handler.go`, `internal/platform/auth/{auth.go,anonymous.go}`, `internal/bootstrap/bootstrap.go` (sin identity todavía), `cmd/omni/main.go` (`api`, `all`)
@@ -47,7 +47,7 @@ T1 ─► T7 ─► T8 ─────────────────┴─
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T3, T7, T8
 
-## T5 · Módulo identity: GET /me y autenticador de desarrollo  [estado: todo]
+## T5 · Módulo identity: GET /me y autenticador de desarrollo  [estado: done]
 - Módulo dueño: identity
 - Depende de: T3, T4
 - Archivos probables: `internal/modules/identity/{identity.go,module.go,app/ports.go,app/get_me.go,app/ensure_dev_user.go,adapters/http/handler.go}` y tests, `internal/bootstrap/bootstrap.go`
@@ -56,7 +56,7 @@ T1 ─► T7 ─► T8 ─────────────────┴─
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T8, T9
 
-## T6 · Integración de extremo a extremo del backend  [estado: todo]
+## T6 · Integración de extremo a extremo del backend  [estado: done]
 - Módulo dueño: platform
 - Depende de: T5
 - Archivos probables: `internal/bootstrap/bootstrap_integration_test.go`
@@ -65,16 +65,16 @@ T1 ─► T7 ─► T8 ─────────────────┴─
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T8, T9
 
-## T7 · Workspace web, Orval, app dashboard y job frontend del CI  [estado: todo]
+## T7 · Workspace web, Orval, app dashboard y job frontend del CI  [estado: done]
 - Módulo dueño: web
 - Depende de: T1 (contrato)
-- Archivos probables: `web/{package.json,pnpm-workspace.yaml,pnpm-lock.yaml,orval.config.ts,eslint.config.js,tsconfig.base.json}`, `web/packages/api-client/{package.json,src/**(generado)}`, `web/apps/dashboard/{package.json,vite.config.ts,vitest.config.ts,tsconfig.json,index.html,src/main.tsx,src/app/*,src/routes/{__root.tsx,index.tsx},src/routeTree.gen.ts}`, `.github/workflows/ci.yml` (job `frontend` con drift de Orval y `routeTree.gen.ts`), `Makefile`
+- Archivos probables: `web/{package.json,pnpm-workspace.yaml,pnpm-lock.yaml,orval.config.ts,biome.json,tsconfig.base.json}`, `web/packages/api-client/{package.json,src/**(generado)}`, `web/apps/dashboard/{package.json,vite.config.ts,vitest.config.ts,tsconfig.json,index.html,src/main.tsx,src/app/*,src/routes/{__root.tsx,index.tsx},src/routeTree.gen.ts}`, `.github/workflows/ci.yml` (job `frontend` con drift de Orval y `routeTree.gen.ts`), `Makefile`
 - Criterios de aceptación: `pnpm -C web gen` genera cliente, hooks y mocks MSW; Router file-based con `defaultViewTransition`; Vite reenvía `/api` a `:8080`; Vitest con `passWithNoTests`; job `frontend` en verde.
 - Tests a ejecutar: `pnpm -C web gen && git diff --exit-code web/`, `pnpm -C web lint && pnpm -C web typecheck && pnpm -C web test`
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T2–T6, T9
 
-## T8 · Feature `me`: pantalla "Hola, {nombre}" con estados  [estado: todo]
+## T8 · Feature `me`: pantalla "Hola, {nombre}" con estados  [estado: done]
 - Módulo dueño: web
 - Depende de: T7
 - Archivos probables: `web/apps/dashboard/src/features/me/{index.ts,api/useMe.ts,model/meState.ts,model/meState.test.ts,ui/MeCard.tsx,containers/MeContainer.tsx,containers/MeContainer.test.tsx}`, `src/routes/index.tsx`
@@ -83,7 +83,7 @@ T1 ─► T7 ─► T8 ─────────────────┴─
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T3–T6, T9
 
-## T9 · Dockerfile, servicio en compose y Makefile  [estado: todo]
+## T9 · Dockerfile, servicio en compose y Makefile  [estado: done]
 - Módulo dueño: platform
 - Depende de: T4 (binario que arranca)
 - Archivos probables: `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `Makefile`, `.env.example`, `docs/guides/LOCAL_SETUP.md`
@@ -92,7 +92,7 @@ T1 ─► T7 ─► T8 ─────────────────┴─
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T5–T8
 
-## T10 · E2E con Playwright y `docker build` en CI  [estado: todo]
+## T10 · E2E con Playwright y `docker build` en CI  [estado: done]
 - Módulo dueño: platform
 - Depende de: T6, T8, T9
 - Archivos probables: `.github/workflows/ci.yml` (job `e2e`, paso `docker build`), `web/apps/dashboard/{playwright.config.ts,e2e/me.spec.ts}`, `web/package.json` (script `e2e`), `specs/0001-walking-skeleton/spec.md` (estado `Implemented`)
