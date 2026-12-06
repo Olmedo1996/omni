@@ -21,7 +21,7 @@ jobs:
         with: { fetch-depth: 0 }
       - run: touch .env
       - uses: jdx/mise-action@v3
-        with: { install_args: gitleaks }
+        with: { install_args: "aqua:gitleaks/gitleaks" }
       - run: gitleaks git --no-banner --redact .
 
   backend:
