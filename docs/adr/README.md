@@ -36,5 +36,6 @@
 | [0032](0032-valkey-and-generic-s3.md) | Valkey y almacenamiento S3 genérico | Accepted |
 | [0033](0033-spec-workflow-own-skills.md) | Flujo de specs con skills propias (no adoptar GitHub Spec Kit por ahora) | Accepted |
 | [0034](0034-horizontal-scalability.md) | Escalado horizontal como requisito de diseño | Accepted |
+| [0035](0035-biome.md) | Biome como linter y formateador del frontend (sustituye a ESLint) | Accepted |
 
 Las ADR 0001–0015 vienen de `docs/DECISIONS.md`; 0016–0025 del plan (`docs/plan/03 §9`); 0026–0031 de las decisiones de Diego del 23/11/2026. Para crear una nueva: `/adr <título>`.

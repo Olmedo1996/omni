@@ -14,10 +14,13 @@ afterEach(() => server.resetHandlers());
 afterAll(() => server.close());
 
 function problem(status: number, title: string) {
-  return HttpResponse.json({ type: 'about:blank', title, status }, {
-    status,
-    headers: { 'Content-Type': 'application/problem+json' },
-  });
+  return HttpResponse.json(
+    { type: 'about:blank', title, status },
+    {
+      status,
+      headers: { 'Content-Type': 'application/problem+json' },
+    },
+  );
 }
 
 function renderMe() {
@@ -31,7 +34,9 @@ function renderMe() {
 
 describe('MeContainer', () => {
   it('greets the user', async () => {
-    server.use(getGetMeMockHandler({ id: '0193a6a4-0000-7000-8000-000000000001', email: 'dev@omni.local', display_name: 'Dev' }));
+    server.use(
+      getGetMeMockHandler({ id: '0193a6a4-0000-7000-8000-000000000001', email: 'dev@omni.local', display_name: 'Dev' }),
+    );
     renderMe();
     expect(await screen.findByRole('heading', { name: 'Hola, Dev' })).toBeInTheDocument();
     expect(screen.getByText('dev@omni.local')).toBeInTheDocument();
@@ -48,7 +53,9 @@ describe('MeContainer', () => {
     renderMe();
     expect(await screen.findByText('No se pudo conectar con el servidor')).toBeInTheDocument();
 
-    server.use(getGetMeMockHandler({ id: '0193a6a4-0000-7000-8000-000000000001', email: 'dev@omni.local', display_name: 'Dev' }));
+    server.use(
+      getGetMeMockHandler({ id: '0193a6a4-0000-7000-8000-000000000001', email: 'dev@omni.local', display_name: 'Dev' }),
+    );
     const user = userEvent.setup();
     await user.tab();
     expect(screen.getByRole('button', { name: 'Reintentar' })).toHaveFocus();

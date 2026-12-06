@@ -11,19 +11,16 @@
     "bundle:openapi": "redocly bundle ../contracts/openapi/openapi.yaml --output ../contracts/openapi/dist/openapi.yaml",
     "gen:client": "orval --config orval.config.ts",
     "dev": "pnpm --filter @omni/dashboard dev",
-    "lint": "eslint .",
+    "lint": "biome check .",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
-    "e2e": "pnpm --filter @omni/dashboard e2e"
+    "e2e": "pnpm --filter @omni/dashboard e2e",
+    "format": "biome check --write ."
   },
   "devDependencies": {
-    "@eslint/js": "10.0.1",
+    "@biomejs/biome": "2.6.10",
     "@redocly/cli": "2.87.0",
-    "eslint": "10.16.0",
-    "eslint-plugin-react-hooks": "7.1.1",
-    "globals": "17.15.0",
     "orval": "8.51.0",
-    "typescript": "6.0.3",
-    "typescript-eslint": "8.74.0"
+    "typescript": "7.0.2"
   }
 }

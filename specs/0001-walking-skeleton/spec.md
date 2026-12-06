@@ -26,7 +26,7 @@ Un *walking skeleton* recorre **todas las capas una vez y con lo mínimo**: cont
 - Login, sesiones, cookies, CSRF → 0003. Tenants y membresías → 0004.
 - `tx.WithTenant`, RLS, UUIDv7 en `platform/id` como paquete completo, errores problem+json completos, OpenTelemetry, River, rate limit, límites de módulos Go en CI (depguard) → 0002.
 - Subcomandos `ingest`, `worker`, `realtime` → la spec que los necesite.
-- Diseño (Tailwind, shadcn, `packages/ui`), i18n es/en, `eslint-plugin-boundaries`, shell de la app → 0006.
+- Diseño (Tailwind, shadcn, `packages/ui`), i18n es/en, límites de features con Biome (ADR-0035), shell de la app → 0006.
 - Servir el frontend en producción y el compose de producción → 0034.
 - Valkey, S3 y Mailpit no se usan todavía (siguen en el compose de desarrollo).
 
@@ -121,7 +121,7 @@ Una pantalla en `web/apps/dashboard`, ruta `/`, dentro de la feature `me` (`feat
 - **Aislamiento de tenant:** no aplica (sin datos de negocio). Se deja constancia para que la suite de la 0005 empiece desde aquí.
 - **Frontend:** Vitest + Testing Library + MSW con los mocks generados por Orval: estados OK, 401 y error con reintento.
 - **E2E:** Playwright en `tests/e2e/` (o `web/apps/dashboard/e2e/`, lo decide el plan): con backend en desarrollo y PostgreSQL reales, abre `/` y ve "Hola, Dev".
-- **CI:** gitleaks; `docker build` del backend (sin publicar); `make gen` + `git diff --exit-code` (Go, sqlc y Orval); golangci-lint; eslint + typecheck; `go test -race ./...`; integración; Vitest; E2E; govulncheck.
+- **CI:** gitleaks; `docker build` del backend (sin publicar); `make gen` + `git diff --exit-code` (Go, sqlc y Orval); golangci-lint; Biome + typecheck; `go test -race ./...`; integración; Vitest; E2E; govulncheck.
 
 ## 12. Criterios de aceptación
 

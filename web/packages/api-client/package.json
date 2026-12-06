@@ -14,7 +14,11 @@
     "msw": "^3.0.0"
   },
   "peerDependenciesMeta": {
-    "@faker-js/faker": { "optional": true },
-    "msw": { "optional": true }
+    "@faker-js/faker": {
+      "optional": true
+    },
+    "msw": {
+      "optional": true
+    }
   }
 }

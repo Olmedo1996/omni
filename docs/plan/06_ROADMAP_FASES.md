@@ -42,7 +42,7 @@ F0 Preparación ─► F1 Fundación ─► F2 Núcleo fiable ─► F3 Canales 
 - `internal/platform`: config, `db` + `tx.WithTenant` (con `SET LOCAL` y RLS), `id` (UUIDv7), `clock`, `httpx` (errores problem+json, request id, recover), `observability` (slog + OTel → `otel-lgtm`), `jobs` (River), `auth` (sesiones), `ratelimit`.
 - Módulos `identity` (registro, login, logout, sesiones, Argon2id) y `tenancy` (tenants, memberships, roles, invitaciones).
 - Frontend: shell de la app (layout de 3 columnas vacío, según `docs/design/UX_PRINCIPLES.md`), login, selector de tenant, `packages/ui` con componentes base, i18n, tema claro/oscuro.
-- Reglas de límites: depguard + eslint-plugin-boundaries activos en CI.
+- Reglas de límites: depguard + reglas de límites de Biome (ADR-0035) activos en CI.
 - Suite de **aislamiento de tenant** (tu lista de MULTITENANCY_SECURITY §9 como tests).
 
 **Salida F1:** dos tenants operan en paralelo y los tests demuestran que ninguno ve datos del otro (API, BD con RLS, caché).

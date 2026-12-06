@@ -1,11 +1,11 @@
 # Versiones fijadas del proyecto. `mise install` las instala; `mise upgrade --bump` para actualizar a propósito.
 [tools]
 go = "1.27.4"
-node = "26.13.1"          # LTS
+node = "26.14.0"          # LTS
 pnpm = "12.21.0"
 jq = "latest"
 "aqua:sqlc-dev/sqlc" = "1.31.1"
-"aqua:pressly/goose" = "3.30.1"
+"aqua:pressly/goose" = "3.30.2"
 "aqua:golangci/golangci-lint" = "2.15.0"
 "aqua:gitleaks/gitleaks" = "latest"
 "go:github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen" = "2.9.0"

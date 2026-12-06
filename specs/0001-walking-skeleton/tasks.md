@@ -68,7 +68,7 @@ T1 ─► T7 ─► T8 ─────────────────┴─
 ## T7 · Workspace web, Orval, app dashboard y job frontend del CI  [estado: done]
 - Módulo dueño: web
 - Depende de: T1 (contrato)
-- Archivos probables: `web/{package.json,pnpm-workspace.yaml,pnpm-lock.yaml,orval.config.ts,eslint.config.js,tsconfig.base.json}`, `web/packages/api-client/{package.json,src/**(generado)}`, `web/apps/dashboard/{package.json,vite.config.ts,vitest.config.ts,tsconfig.json,index.html,src/main.tsx,src/app/*,src/routes/{__root.tsx,index.tsx},src/routeTree.gen.ts}`, `.github/workflows/ci.yml` (job `frontend` con drift de Orval y `routeTree.gen.ts`), `Makefile`
+- Archivos probables: `web/{package.json,pnpm-workspace.yaml,pnpm-lock.yaml,orval.config.ts,biome.json,tsconfig.base.json}`, `web/packages/api-client/{package.json,src/**(generado)}`, `web/apps/dashboard/{package.json,vite.config.ts,vitest.config.ts,tsconfig.json,index.html,src/main.tsx,src/app/*,src/routes/{__root.tsx,index.tsx},src/routeTree.gen.ts}`, `.github/workflows/ci.yml` (job `frontend` con drift de Orval y `routeTree.gen.ts`), `Makefile`
 - Criterios de aceptación: `pnpm -C web gen` genera cliente, hooks y mocks MSW; Router file-based con `defaultViewTransition`; Vite reenvía `/api` a `:8080`; Vitest con `passWithNoTests`; job `frontend` en verde.
 - Tests a ejecutar: `pnpm -C web gen && git diff --exit-code web/`, `pnpm -C web lint && pnpm -C web typecheck && pnpm -C web test`
 - ¿Cambia contrato / migración / ADR?: no

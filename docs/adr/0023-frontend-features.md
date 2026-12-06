@@ -10,7 +10,7 @@ El panel lo usan agentes durante horas, con muchas conversaciones abiertas. Dieg
 - `model/` = dominio (lógica pura, sin React ni fetch).
 - `api/` y `realtime/` = adaptadores (único sitio que habla con el backend, mediante el cliente generado por Orval y el cliente WS).
 - `containers/` + hooks = casos de uso; `ui/` = presentación (solo props).
-- `index.ts` = API pública de la feature. Límites verificados con `eslint-plugin-boundaries` en CI.
+- `index.ts` = API pública de la feature. Límites verificados en CI con `noRestrictedImports` de Biome (ADR-0035; antes `eslint-plugin-boundaries`).
 
 **Fluidez sin peso:**
 - **View Transitions API** del navegador para las navegaciones, activada con `defaultViewTransition` de TanStack Router (se ignora en navegadores sin soporte). Animaciones solo con CSS (`transform`/`opacity`); **sin librerías de animación**.
@@ -35,4 +35,4 @@ El panel lo usan agentes durante horas, con muchas conversaciones abiertas. Dieg
 - Riesgo: fugas de memoria en sesiones largas. Mitigación: test E2E de sesión larga que mide el heap.
 
 ## Cómo se verifica
-`eslint-plugin-boundaries` en CI; presupuesto de bundle en CI; test E2E de memoria en sesión larga; revisión del subagente `architect`.
+Reglas de límites de Biome (ADR-0035) en CI; presupuesto de bundle en CI; test E2E de memoria en sesión larga; revisión del subagente `architect`.
