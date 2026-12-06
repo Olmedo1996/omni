@@ -16,7 +16,7 @@ Paralelizable sin choques: T4 y T6 entre sí y con T5; el bloque frontend T12–
 - ¿Cambia contrato / migración / ADR?: contrato (compatible: añade endpoints y campos)
 - Paralelizable con: T2
 
-## T2 · Migración de tablas de autenticación y consultas sqlc  [estado: todo]
+## T2 · Migración de tablas de autenticación y consultas sqlc  [estado: done]
 - Módulo dueño: identity
 - Depende de: —
 - Archivos probables: `migrations/<ts>_create_auth_tables.sql`, `db/queries/identity/{users,identities,sessions,tokens}.sql`, `internal/modules/identity/adapters/postgres/sqlcgen/*` (generado), `internal/modules/identity/adapters/postgres/repo_integration_test.go`.

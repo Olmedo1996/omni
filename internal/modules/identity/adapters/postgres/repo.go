@@ -51,7 +51,7 @@ func (r *Users) UpsertDevUser(ctx context.Context, u domain.User) (domain.User, 
 	ctx, cancel := context.WithTimeout(ctx, QueryTimeout)
 	defer cancel()
 	row, err := r.q.UpsertDevUser(ctx, sqlcgen.UpsertDevUserParams{
-		ID: u.ID, Email: u.Email, DisplayName: u.DisplayName,
+		ID: u.ID, Email: u.Email, DisplayName: u.DisplayName, Now: time.Now().UTC(),
 	})
 	if err != nil {
 		return domain.User{}, fmt.Errorf("identity: upsert dev user: %w", err)
