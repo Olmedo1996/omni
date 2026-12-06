@@ -14,6 +14,8 @@ import (
 
 	"github.com/Olmedo1996/omni/internal/modules/identity/adapters/crypto"
 	identityhttp "github.com/Olmedo1996/omni/internal/modules/identity/adapters/http"
+	identityjobs "github.com/Olmedo1996/omni/internal/modules/identity/adapters/jobs"
+	identitymail "github.com/Olmedo1996/omni/internal/modules/identity/adapters/mail"
 	"github.com/Olmedo1996/omni/internal/modules/identity/adapters/postgres"
 	"github.com/Olmedo1996/omni/internal/modules/identity/app"
 	"github.com/Olmedo1996/omni/internal/platform/auth"
@@ -21,6 +23,8 @@ import (
 	"github.com/Olmedo1996/omni/internal/platform/config"
 	"github.com/Olmedo1996/omni/internal/platform/httpx"
 	"github.com/Olmedo1996/omni/internal/platform/id"
+	"github.com/Olmedo1996/omni/internal/platform/jobs"
+	"github.com/Olmedo1996/omni/internal/platform/mail"
 	"github.com/Olmedo1996/omni/internal/platform/ratelimit"
 	"github.com/Olmedo1996/omni/internal/platform/tx"
 )
@@ -42,6 +46,11 @@ type Deps struct {
 	Limiter RateLimiter
 	// LogKey is the HMAC key of client IPs in security logs (RATE_LIMIT_KEY).
 	LogKey []byte
+	// Jobs enqueues the email jobs in the use case transaction (an insert-only client in
+	// the api role). Required by the api and all roles.
+	Jobs identityjobs.Inserter
+	// Mail sends the emails. Required by the worker and all roles.
+	Mail mail.Sender
 	// Clock defaults to the system clock.
 	Clock clock.Clock
 }
@@ -78,6 +87,8 @@ func New(d Deps) *Module {
 		Hasher:          hasher,
 		Limiter:         d.Limiter,
 		Random:          randomTokens{},
+		Enqueuer:        identityjobs.Enqueuer{Jobs: d.Jobs},
+		Mailer:          identitymail.Mailer{Sender: d.Mail},
 		Clock:           d.Clock,
 		IDs:             id.Random{},
 		Logger:          d.Logger,
@@ -115,6 +126,11 @@ func (m *Module) Mount(r chi.Router) {
 				ResponseErrorHandlerFunc: httpx.ResponseErrorHandler(m.deps.Logger),
 			}), identityhttp.ChiServerOptions{BaseRouter: r, ErrorHandlerFunc: httpx.RequestErrorHandler})
 	})
+}
+
+// AddWorkers registers the module's job workers (worker and all roles).
+func (m *Module) AddWorkers(ws *jobs.Workers) {
+	identityjobs.AddEmailWorkers(ws, m.svc)
 }
 
 // EnsureDevUser creates or completes dev@omni.local with DEV_USER_PASSWORD.

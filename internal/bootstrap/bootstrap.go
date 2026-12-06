@@ -21,18 +21,32 @@ import (
 	"github.com/Olmedo1996/omni/internal/platform/httpx"
 	"github.com/Olmedo1996/omni/internal/platform/httpx/health"
 	"github.com/Olmedo1996/omni/internal/platform/jobs"
+	"github.com/Olmedo1996/omni/internal/platform/mail"
 	"github.com/Olmedo1996/omni/internal/platform/observability"
 	"github.com/Olmedo1996/omni/internal/platform/ratelimit"
 )
 
-// Build returns the API handler for cfg. rdb is the Valkey client of the rate limits;
-// nil disables them (development without VALKEY_URL). In development it creates or
-// completes the development user (dev@omni.local, DEV_USER_PASSWORD).
-func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, rdb *redis.Client, logger *slog.Logger) (http.Handler, error) {
-	ident := identity.New(identity.Deps{
+// Infra are the shared clients the API needs.
+type Infra struct {
+	// Valkey holds the rate limit counters; nil disables the rate limits (development
+	// without VALKEY_URL).
+	Valkey *redis.Client
+	// Jobs enqueues jobs in the use case transactions (insert-only in the api role).
+	Jobs *jobs.Client
+}
+
+// Build returns the API handler for cfg. In development it creates or completes the
+// development user (dev@omni.local, DEV_USER_PASSWORD).
+func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Infra, logger *slog.Logger) (http.Handler, error) {
+	rdb := infra.Valkey
+	deps := identity.Deps{
 		Pool: pool, Logger: logger, Auth: cfg.Auth, TrustedProxies: cfg.TrustedProxies, LogKey: cfg.RateLimitKey,
 		Limiter: ratelimit.NewKeyedLimiter(rdb, cfg.RateLimitKey, identity.RateLimits(), logger),
-	})
+	}
+	if infra.Jobs != nil {
+		deps.Jobs = infra.Jobs
+	}
+	ident := identity.New(deps)
 	if cfg.IsDevelopment() {
 		if err := ident.EnsureDevUser(ctx); err != nil {
 			return nil, fmt.Errorf("bootstrap: %w", err)
@@ -62,10 +76,15 @@ func PublicAuthRoute(r *http.Request) bool {
 }
 
 // Workers returns the job workers of every module, for the worker and all roles. Each
-// module adds its own with jobs.AddWorker; spec 0002 has none, and then the worker
-// process waits without working queues.
-func Workers() *jobs.Workers {
-	return jobs.NewWorkers()
+// module adds its own; identity sends its emails with SMTP (cfg.SMTP).
+func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (*jobs.Workers, error) {
+	sender, err := mail.NewSMTPSender(cfg.SMTP)
+	if err != nil {
+		return nil, fmt.Errorf("bootstrap: %w", err)
+	}
+	ws := jobs.NewWorkers()
+	identity.New(identity.Deps{Pool: pool, Logger: logger, Auth: cfg.Auth, LogKey: cfg.RateLimitKey, Mail: sender}).AddWorkers(ws)
+	return ws, nil
 }
 
 // API configures the middlewares of the API group, in the order they run:

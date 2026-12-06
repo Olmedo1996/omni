@@ -70,7 +70,7 @@ Paralelizable sin choques: T4 y T6 entre sí y con T5; el bloque frontend T12–
 - ¿Cambia contrato / migración / ADR?: no (implementa T1)
 - Paralelizable con: T12
 
-## T8 · Registro, confirmación de email y correos  [estado: todo]
+## T8 · Registro, confirmación de email y correos  [estado: done]
 - Módulo dueño: identity
 - Depende de: T4, T7
 - Archivos probables: `internal/modules/identity/app/{signup.go,verify_email.go,resend_verification.go,send_email.go,*_test.go}`, `internal/modules/identity/adapters/jobs/*`, `internal/modules/identity/adapters/mail/{templates/*.tmpl,render.go,render_test.go}`, `internal/modules/identity/adapters/http/handler.go`, `internal/bootstrap/bootstrap.go` (`Workers()`).

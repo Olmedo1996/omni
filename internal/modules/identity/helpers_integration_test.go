@@ -7,6 +7,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -15,10 +16,14 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/Olmedo1996/omni/internal/modules/identity/adapters/crypto"
+	identityjobs "github.com/Olmedo1996/omni/internal/modules/identity/adapters/jobs"
+	identitymail "github.com/Olmedo1996/omni/internal/modules/identity/adapters/mail"
 	"github.com/Olmedo1996/omni/internal/modules/identity/adapters/postgres"
 	"github.com/Olmedo1996/omni/internal/modules/identity/app"
 	"github.com/Olmedo1996/omni/internal/modules/identity/domain"
 	"github.com/Olmedo1996/omni/internal/platform/id"
+	"github.com/Olmedo1996/omni/internal/platform/jobs"
+	"github.com/Olmedo1996/omni/internal/platform/mail/mailtest"
 	"github.com/Olmedo1996/omni/internal/platform/testdb"
 	"github.com/Olmedo1996/omni/internal/platform/tx"
 )
@@ -68,17 +73,23 @@ type env struct {
 	limiter *limiter
 	logs    *bytes.Buffer
 	hasher  *crypto.Hasher
+	mail    *mailtest.Sender
+	jobs    *jobs.Client
 }
 
 func newEnv(t *testing.T, mutate ...func(*app.Deps)) *env {
 	t.Helper()
 	d := testdb.NewMigrated(t)
-	e := &env{t: t, db: d, clock: &movingClock{now: t0}, limiter: &limiter{}, logs: &bytes.Buffer{}, hasher: crypto.NewHasher(4, 5*time.Second)}
+	e := &env{t: t, db: d, clock: &movingClock{now: t0}, limiter: &limiter{}, logs: &bytes.Buffer{}, hasher: crypto.NewHasher(4, 5*time.Second), mail: mailtest.NewSender()}
 	logger := slog.New(slog.NewJSONHandler(e.logs, nil))
+	client, err := jobs.New(d.AppPool, jobs.Config{Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	require.NoError(t, err)
+	e.jobs = client
 	e.deps = app.Deps{
 		Tx:    tx.NewRunner(d.AppPool, slog.New(slog.NewTextHandler(io.Discard, nil))),
 		Users: postgres.Users{}, Identities: postgres.Identities{}, Sessions: postgres.Sessions{}, Tokens: postgres.Tokens{},
 		Hasher: e.hasher, Limiter: e.limiter, Random: randomTokens{}, Clock: e.clock, IDs: id.Random{}, Logger: logger,
+		Enqueuer: identityjobs.Enqueuer{Jobs: client}, Mailer: identitymail.Mailer{Sender: e.mail},
 		DummyHash: crypto.HashWith("dummy-password", crypto.DefaultParams), SignupEnabled: true,
 		PublicURL: "https://app.example.com", DevUserPassword: "omni-dev-password", LogKey: []byte("log-key"),
 	}
@@ -125,4 +136,43 @@ func (e *env) count(query string, args ...any) int {
 
 func (e *env) activeSessions(userID uuid.UUID) int {
 	return e.count(`SELECT count(*) FROM sessions WHERE user_id = $1 AND revoked_at IS NULL`, userID)
+}
+
+// jobsOf lists the pending jobs of kind as (user_id, locale).
+func (e *env) jobsOf(kind string) [][2]string {
+	e.t.Helper()
+	rows, err := e.db.Pool.Query(context.Background(),
+		`SELECT args->>'user_id', args->>'locale' FROM river_job WHERE kind = $1 AND state IN ('available','scheduled','retryable') ORDER BY id`, kind)
+	require.NoError(e.t, err)
+	defer rows.Close()
+	var out [][2]string
+	for rows.Next() {
+		var u, l string
+		require.NoError(e.t, rows.Scan(&u, &l))
+		out = append(out, [2]string{u, l})
+	}
+	require.NoError(e.t, rows.Err())
+	return out
+}
+
+// tokenFrom extracts the token of the link in an email.
+func tokenFrom(t *testing.T, text, path string) string {
+	t.Helper()
+	i := strings.Index(text, path+"?token=")
+	require.GreaterOrEqual(t, i, 0, "no %s link in %q", path, text)
+	rest := text[i+len(path+"?token="):]
+	if j := strings.IndexAny(rest, " \n\""); j >= 0 {
+		rest = rest[:j]
+	}
+	return rest
+}
+
+func (e *env) userByEmail(email string) (domain.User, error) {
+	var u domain.User
+	err := e.deps.Tx.WithoutTenant(context.Background(), "test", func(ctx context.Context) error {
+		var err error
+		u, err = e.deps.Users.GetByEmail(ctx, email)
+		return err
+	})
+	return u, err
 }

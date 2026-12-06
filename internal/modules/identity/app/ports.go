@@ -136,7 +136,7 @@ type Enqueuer interface {
 	EnqueueEmail(ctx context.Context, kind EmailKind, userID uuid.UUID, locale string) error
 }
 
-// Mailer renders and sends one email with an optional link.
+// Mailer renders and sends one email with a link, in locale.
 type Mailer interface {
-	Send(ctx context.Context, kind EmailKind, to domain.User, link string) error
+	Send(ctx context.Context, kind EmailKind, locale string, to domain.User, link string) error
 }

@@ -33,12 +33,14 @@ var (
 
 // stub implements the use cases the handler calls.
 type stub struct {
-	user      domain.User
-	err       error
-	login     app.LoginResult
-	gotEmail  string
-	gotIP     string
-	loggedOut app.Authenticated
+	identityhttp.UseCases // methods a test does not set panic
+	signup                app.SignupInput
+	user                  domain.User
+	err                   error
+	login                 app.LoginResult
+	gotEmail              string
+	gotIP                 string
+	loggedOut             app.Authenticated
 }
 
 func (s *stub) GetMe(context.Context, uuid.UUID) (domain.User, error) { return s.user, s.err }
@@ -47,6 +49,10 @@ func (s *stub) Login(_ context.Context, email, _ string, c app.Client) (app.Logi
 	return s.login, s.err
 }
 func (s *stub) Logout(_ context.Context, a app.Authenticated) error { s.loggedOut = a; return s.err }
+func (s *stub) Signup(_ context.Context, in app.SignupInput, _ app.Client) error {
+	s.signup = in
+	return s.err
+}
 
 type fixed struct{ p *auth.Principal }
 
@@ -57,7 +63,7 @@ func (f fixed) Authenticate(*http.Request) (auth.Principal, bool, error) {
 	return *f.p, true, nil
 }
 
-func serve(t *testing.T, uc identityhttp.UseCases, p *auth.Principal, secure bool, method, path, body string) *httptest.ResponseRecorder {
+func serve(t *testing.T, uc identityhttp.UseCases, p *auth.Principal, secure bool, method, path, body string, headers ...string) *httptest.ResponseRecorder {
 	t.Helper()
 	discard := slog.New(slog.NewTextHandler(io.Discard, nil))
 	r := chi.NewRouter()
@@ -71,6 +77,9 @@ func serve(t *testing.T, uc identityhttp.UseCases, p *auth.Principal, secure boo
 	req.RemoteAddr = "203.0.113.7:4000"
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
+	}
+	for i := 0; i+1 < len(headers); i += 2 {
+		req.Header.Set(headers[i], headers[i+1])
 	}
 	rec := httptest.NewRecorder()
 	r.ServeHTTP(rec, req)
@@ -179,4 +188,22 @@ func TestLogout(t *testing.T) {
 	// Without a session: also 204 (idempotent).
 	rec = serve(t, &stub{err: errors.New("must not be called")}, nil, true, http.MethodPost, "/api/v1/auth/logout", "")
 	require.Equal(t, http.StatusNoContent, rec.Code)
+}
+
+func TestSignup(t *testing.T) {
+	uc := &stub{}
+	rec := serve(t, uc, nil, true, http.MethodPost, "/api/v1/auth/signup",
+		`{"email":"ana@example.com","display_name":"Ana","password":"correct horse battery","time_zone":"Europe/Madrid"}`,
+		"Accept-Language", "en-US,en;q=0.9")
+	require.Equal(t, http.StatusAccepted, rec.Code)
+	require.JSONEq(t, `{"status":"accepted"}`, rec.Body.String())
+	require.Equal(t, app.SignupInput{Email: "ana@example.com", DisplayName: "Ana", Password: "correct horse battery", TimeZone: "Europe/Madrid", Locale: "en"}, uc.signup)
+
+	rec = serve(t, &stub{err: domain.ErrSignupDisabled}, nil, true, http.MethodPost, "/api/v1/auth/signup", `{"email":"a@example.com","display_name":"A","password":"x"}`)
+	require.Equal(t, http.StatusForbidden, rec.Code)
+	require.Equal(t, "signup_disabled", problemCode(t, rec))
+
+	rec = serve(t, &stub{err: domain.FieldErr("password", domain.CodePasswordTooShort)}, nil, true, http.MethodPost, "/api/v1/auth/signup", `{"email":"a@example.com","display_name":"A","password":"x"}`)
+	require.Equal(t, http.StatusUnprocessableEntity, rec.Code)
+	require.Contains(t, rec.Body.String(), `"errors":[{"field":"password","code":"password_too_short"}]`)
 }

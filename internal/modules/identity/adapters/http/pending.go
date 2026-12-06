@@ -12,21 +12,6 @@ import (
 
 func notImplemented() error { return httpx.NewError(http.StatusNotImplemented, "not_implemented", "") }
 
-// Signup answers 501 until T8.
-func (s *Server) Signup(context.Context, SignupRequestObject) (SignupResponseObject, error) {
-	return nil, notImplemented()
-}
-
-// VerifyEmail answers 501 until T8.
-func (s *Server) VerifyEmail(context.Context, VerifyEmailRequestObject) (VerifyEmailResponseObject, error) {
-	return nil, notImplemented()
-}
-
-// ResendVerification answers 501 until T8.
-func (s *Server) ResendVerification(context.Context, ResendVerificationRequestObject) (ResendVerificationResponseObject, error) {
-	return nil, notImplemented()
-}
-
 // ForgotPassword answers 501 until T9.
 func (s *Server) ForgotPassword(context.Context, ForgotPasswordRequestObject) (ForgotPasswordResponseObject, error) {
 	return nil, notImplemented()

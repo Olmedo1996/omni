@@ -70,7 +70,7 @@ func getWith(t *testing.T, h http.Handler, path string, cookies []*http.Cookie) 
 func TestDevUser_LoginAndMe(t *testing.T) {
 	d := testdb.NewMigrated(t)
 	cfg := loadConfig(t, config.Development)
-	h, err := bootstrap.Build(context.Background(), cfg, d.AppPool, nil, discard)
+	h, err := bootstrap.Build(context.Background(), cfg, d.AppPool, bootstrap.Infra{}, discard)
 	require.NoError(t, err)
 
 	require.Equal(t, http.StatusUnauthorized, get(t, h, "/api/v1/me").Code, "no session, no user")
@@ -97,7 +97,7 @@ func TestDevUser_LoginAndMe(t *testing.T) {
 
 	// Starting again reuses the same user and keeps the password.
 	cfg.Auth.DevUserPassword = "another-dev-password"
-	h, err = bootstrap.Build(context.Background(), cfg, d.AppPool, nil, discard)
+	h, err = bootstrap.Build(context.Background(), cfg, d.AppPool, bootstrap.Infra{}, discard)
 	require.NoError(t, err)
 	require.Equal(t, 1, countDevUsers(t, d))
 	rec, _ = login(t, h, "another-dev-password")
@@ -108,7 +108,7 @@ func TestDevUser_OnlyInDevelopment(t *testing.T) {
 	for _, env := range []config.Env{config.Production, config.Test} {
 		t.Run(string(env), func(t *testing.T) {
 			d := testdb.NewMigrated(t)
-			h, err := bootstrap.Build(context.Background(), loadConfig(t, env), d.AppPool, nil, discard)
+			h, err := bootstrap.Build(context.Background(), loadConfig(t, env), d.AppPool, bootstrap.Infra{}, discard)
 			require.NoError(t, err)
 			rec := get(t, h, "/api/v1/me")
 			require.Equal(t, http.StatusUnauthorized, rec.Code)
@@ -121,7 +121,7 @@ func TestDevUser_OnlyInDevelopment(t *testing.T) {
 // Spec 0003 §4: a revoked session answers 401 and the response deletes the cookies.
 func TestLogout_RevokesAndClearsCookies(t *testing.T) {
 	d := testdb.NewMigrated(t)
-	h, err := bootstrap.Build(context.Background(), loadConfig(t, config.Development), d.AppPool, nil, discard)
+	h, err := bootstrap.Build(context.Background(), loadConfig(t, config.Development), d.AppPool, bootstrap.Infra{}, discard)
 	require.NoError(t, err)
 	_, cookies := login(t, h, "omni-dev-password")
 
@@ -153,7 +153,7 @@ func TestLogout_RevokesAndClearsCookies(t *testing.T) {
 // Spec 0003 §5: with a session, a request that changes data needs the X-CSRF-Token.
 func TestCSRF_LogoutWithoutTokenIsForbidden(t *testing.T) {
 	d := testdb.NewMigrated(t)
-	h, err := bootstrap.Build(context.Background(), loadConfig(t, config.Development), d.AppPool, nil, discard)
+	h, err := bootstrap.Build(context.Background(), loadConfig(t, config.Development), d.AppPool, bootstrap.Infra{}, discard)
 	require.NoError(t, err)
 	_, cookies := login(t, h, "omni-dev-password")
 	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/logout", nil)

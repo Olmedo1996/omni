@@ -29,7 +29,7 @@ func timedGet(t *testing.T, h http.Handler, path string, want int) {
 func TestDatabaseDown_ProbesAndMe(t *testing.T) {
 	ctx := context.Background()
 	d := testdb.NewMigrated(t)
-	h, err := bootstrap.Build(ctx, loadConfig(t, config.Development), d.AppPool, nil, discard)
+	h, err := bootstrap.Build(ctx, loadConfig(t, config.Development), d.AppPool, bootstrap.Infra{}, discard)
 	require.NoError(t, err)
 	_, cookies := login(t, h, "omni-dev-password")
 

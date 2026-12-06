@@ -117,11 +117,11 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 
 	switch role {
 	case config.RoleWorker:
-		return work(ctx, pool, logger)
+		return work(ctx, cfg, pool, logger)
 	case config.RoleAll:
 		// API and jobs in one process; if one fails, the other stops too.
 		g, gctx := errgroup.WithContext(ctx)
-		g.Go(func() error { return work(gctx, pool, logger) })
+		g.Go(func() error { return work(gctx, cfg, pool, logger) })
 		g.Go(func() error { return api(gctx, cfg, pool, logger) })
 		return g.Wait()
 	default:
@@ -139,7 +139,14 @@ func api(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, logger *slo
 		defer func() { _ = rdb.Close() }()
 	}
 
-	handler, err := bootstrap.Build(ctx, cfg, pool, rdb, logger)
+	// Insert-only (no queues): the api role enqueues jobs, the worker role works them.
+	inserter, err := jobs.New(pool, jobs.Config{Logger: logger})
+	if err != nil {
+		logger.ErrorContext(ctx, "jobs client", "err", err)
+		return err
+	}
+
+	handler, err := bootstrap.Build(ctx, cfg, pool, bootstrap.Infra{Valkey: rdb, Jobs: inserter}, logger)
 	if err != nil {
 		logger.ErrorContext(ctx, "bootstrap failed", "err", err)
 		return err
@@ -170,8 +177,13 @@ func valkey(ctx context.Context, cfg config.Config, logger *slog.Logger) (*redis
 
 // work runs the job workers of every module until ctx is cancelled, then stops River:
 // running jobs get up to jobs.StopTimeout (10 s) and are then cancelled back to the queue.
-func work(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) error {
-	client, err := jobs.New(pool, jobs.Config{Logger: logger, Workers: bootstrap.Workers(), Queues: jobs.DefaultQueues()})
+func work(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) error {
+	workers, err := bootstrap.Workers(cfg, pool, logger)
+	if err != nil {
+		logger.ErrorContext(ctx, "workers", "err", err)
+		return err
+	}
+	client, err := jobs.New(pool, jobs.Config{Logger: logger, Workers: workers, Queues: jobs.DefaultQueues()})
 	if err != nil {
 		logger.ErrorContext(ctx, "jobs client", "err", err)
 		return err

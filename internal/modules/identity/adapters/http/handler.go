@@ -19,6 +19,9 @@ type UseCases interface {
 	GetMe(ctx context.Context, userID uuid.UUID) (domain.User, error)
 	Login(ctx context.Context, email, password string, c app.Client) (app.LoginResult, error)
 	Logout(ctx context.Context, a app.Authenticated) error
+	Signup(ctx context.Context, in app.SignupInput, c app.Client) error
+	VerifyEmail(ctx context.Context, token string, c app.Client) error
+	ResendVerification(ctx context.Context, email string, c app.Client) error
 }
 
 // Server implements the generated StrictServerInterface for the identity tag.
@@ -136,4 +139,38 @@ func (s *Server) Logout(ctx context.Context, _ LogoutRequestObject) (LogoutRespo
 		}
 	}
 	return logoutOK{cookies: s.cookies}, nil
+}
+
+var accepted = Accepted{Status: AcceptedStatusAccepted}
+
+// Signup answers 202 with the same body whether the email is new or not.
+func (s *Server) Signup(ctx context.Context, req SignupRequestObject) (SignupResponseObject, error) {
+	i := info(ctx)
+	in := app.SignupInput{
+		Email: req.Body.Email, DisplayName: req.Body.DisplayName, Password: req.Body.Password,
+		Locale: domain.LocaleFromAcceptLanguage(i.acceptLanguage),
+	}
+	if req.Body.TimeZone != nil {
+		in.TimeZone = *req.Body.TimeZone
+	}
+	if err := s.uc.Signup(ctx, in, i.client); err != nil {
+		return nil, toHTTP(err)
+	}
+	return Signup202JSONResponse(accepted), nil
+}
+
+// VerifyEmail consumes the token of the confirmation link.
+func (s *Server) VerifyEmail(ctx context.Context, req VerifyEmailRequestObject) (VerifyEmailResponseObject, error) {
+	if err := s.uc.VerifyEmail(ctx, req.Body.Token, info(ctx).client); err != nil {
+		return nil, toHTTP(err)
+	}
+	return VerifyEmail204Response{}, nil
+}
+
+// ResendVerification answers 202 whether or not an email is sent.
+func (s *Server) ResendVerification(ctx context.Context, req ResendVerificationRequestObject) (ResendVerificationResponseObject, error) {
+	if err := s.uc.ResendVerification(ctx, req.Body.Email, info(ctx).client); err != nil {
+		return nil, toHTTP(err)
+	}
+	return ResendVerification202JSONResponse(accepted), nil
 }
