@@ -177,3 +177,50 @@ func TestStop_CancelsRunningJobsWhichStayQueued(t *testing.T) {
 func TestConfig_DefaultStopTimeout(t *testing.T) {
 	require.Equal(t, 10*time.Second, jobs.StopTimeout)
 }
+
+type slowArgs struct{}
+
+func (slowArgs) Kind() string { return "test_slow" }
+
+// slowWorker takes a while but finishes well inside StopTimeout.
+type slowWorker struct {
+	river.WorkerDefaults[slowArgs]
+	started chan struct{}
+}
+
+func (w *slowWorker) Work(ctx context.Context, _ *river.Job[slowArgs]) error {
+	close(w.started)
+	select {
+	case <-time.After(time.Second):
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// SIGTERM cancels the context the client was started with. A running job that finishes
+// inside StopTimeout must still complete instead of being cancelled at once.
+func TestStop_SignalLetsRunningJobsFinish(t *testing.T) {
+	d := testdb.NewMigrated(t)
+	r := tx.NewRunner(d.AppPool, discard)
+	w := &slowWorker{started: make(chan struct{})}
+	workers := jobs.NewWorkers()
+	jobs.AddWorker(workers, w)
+	client, err := jobs.New(d.AppPool, jobs.Config{Logger: discard, Workers: workers, Queues: jobs.DefaultQueues()})
+	require.NoError(t, err)
+
+	signalCtx, signal := context.WithCancel(context.Background())
+	require.NoError(t, client.Start(signalCtx))
+	require.NoError(t, r.WithoutTenant(context.Background(), "test.enqueue", func(ctx context.Context) error {
+		_, err := client.InsertTx(ctx, slowArgs{}, nil)
+		return err
+	}))
+	<-w.started
+
+	signal() // what SIGTERM does
+	require.NoError(t, client.Stop(signalCtx))
+
+	var state string
+	require.NoError(t, d.Pool.QueryRow(context.Background(), `SELECT state::text FROM river_job WHERE kind = 'test_slow'`).Scan(&state))
+	require.Equal(t, "completed", state)
+}

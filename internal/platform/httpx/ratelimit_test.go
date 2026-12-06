@@ -80,6 +80,19 @@ func TestRateLimit_Allows(t *testing.T) {
 	require.Equal(t, []netip.Addr{netip.MustParseAddr("203.0.113.7")}, l.seen)
 }
 
+// A connection without an IP (a unix socket, a test) must not share one bucket with every
+// other such request: one noisy client would block them all.
+func TestRateLimit_SkipsRequestsWithoutIP(t *testing.T) {
+	l := &fakeLimiter{allowed: false}
+	h, _, _ := rateLimited(t, l)
+	r := httptest.NewRequest(http.MethodGet, "/api/v1/me", nil)
+	r.RemoteAddr = "@"
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, r)
+	require.Equal(t, http.StatusNoContent, rec.Code)
+	require.Empty(t, l.seen)
+}
+
 func TestRateLimit_RejectsWith429(t *testing.T) {
 	h, logs, reader := rateLimited(t, &fakeLimiter{allowed: false, retryAfter: 1500 * time.Millisecond})
 	rec := call(h)

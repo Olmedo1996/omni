@@ -41,8 +41,16 @@ func TestAppUser_HasNoOwnerPrivileges(t *testing.T) {
 	_, err := d.AppPool.Exec(ctx, `CREATE TABLE app_user_must_not_create ()`)
 	requirePGCode(t, err, "42501") // insufficient_privilege
 
-	_, err = d.AppPool.Exec(ctx, `SELECT * FROM goose_db_version`)
-	requirePGCode(t, err, "42501")
+	// Migration bookkeeping (goose and River) is the owner's alone.
+	for _, q := range []string{
+		`SELECT * FROM goose_db_version`,
+		`SELECT nextval('goose_db_version_id_seq')`,
+		`SELECT * FROM river_migration`,
+		`DELETE FROM river_migration`,
+	} {
+		_, err = d.AppPool.Exec(ctx, q)
+		requirePGCode(t, err, "42501")
+	}
 }
 
 // The application user can use the existing tables (users is global, without RLS).

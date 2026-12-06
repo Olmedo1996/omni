@@ -188,3 +188,55 @@ func waitAttempt(t *testing.T, ch chan int) int {
 		return 0
 	}
 }
+
+type uniqueArgs struct {
+	Tenant uuid.UUID `json:"tenant"`
+	N      int       `json:"n"`
+}
+
+func (uniqueArgs) Kind() string          { return "test_unique" }
+func (a uniqueArgs) TenantID() uuid.UUID { return a.Tenant }
+
+func TestInsertTx_TenantGuards(t *testing.T) {
+	ctx := context.Background()
+	d := migrated(t)
+	client, err := jobs.New(d.AppPool, jobs.Config{Logger: discard})
+	require.NoError(t, err)
+	r := tx.NewRunner(d.AppPool, discard)
+	tenantB := uuid.MustParse("0190c8a2-0000-7000-8000-00000000000b")
+	unique := &river.InsertOpts{UniqueOpts: river.UniqueOpts{ByArgs: true}}
+	insert := func(tenant uuid.UUID, args river.JobArgs, opts *river.InsertOpts) error {
+		return r.WithTenant(tenancy.WithTenantID(ctx, tenant), func(ctx context.Context) error {
+			_, err := client.InsertTx(ctx, args, opts)
+			return err
+		})
+	}
+
+	t.Run("global job cannot carry a tenant", func(t *testing.T) {
+		err := r.WithoutTenant(ctx, "test.smuggle", func(ctx context.Context) error {
+			_, err := client.InsertTx(ctx, probeArgs{}, &river.InsertOpts{Metadata: []byte(`{"tenant_id":"` + tenantA.String() + `"}`)})
+			return err
+		})
+		require.ErrorIs(t, err, jobs.ErrTenantInMetadata)
+	})
+
+	t.Run("caller tenant_id is overwritten in a tenant transaction", func(t *testing.T) {
+		require.NoError(t, insert(tenantA, probeArgs{N: 9}, &river.InsertOpts{Metadata: []byte(`{"tenant_id":"` + tenantB.String() + `"}`)}))
+		rows := jobRows(t, d.Pool)
+		require.Equal(t, tenantA.String(), rows[len(rows)-1]["tenant_id"])
+	})
+
+	t.Run("unique job needs the tenant in its args", func(t *testing.T) {
+		require.ErrorIs(t, insert(tenantA, probeArgs{N: 1}, unique), jobs.ErrUniqueWithoutTenant)
+		require.ErrorIs(t, insert(tenantA, uniqueArgs{Tenant: tenantB, N: 1}, unique), jobs.ErrUniqueWithoutTenant)
+	})
+
+	t.Run("same unique job of two tenants does not collide", func(t *testing.T) {
+		require.NoError(t, insert(tenantA, uniqueArgs{Tenant: tenantA, N: 42}, unique))
+		require.NoError(t, insert(tenantA, uniqueArgs{Tenant: tenantA, N: 42}, unique)) // duplicate of A: skipped
+		require.NoError(t, insert(tenantB, uniqueArgs{Tenant: tenantB, N: 42}, unique))
+		var n int
+		require.NoError(t, d.Pool.QueryRow(ctx, `SELECT count(*) FROM river_job WHERE kind = 'test_unique'`).Scan(&n))
+		require.Equal(t, 2, n)
+	})
+}

@@ -21,7 +21,8 @@ const migrateLockKey int64 = 0x6f6d6e695f727672
 // released when the connection closes, also if the process dies. River runs each
 // migration in its own transaction: its MigrateTx (one transaction for all) is
 // deprecated because some migrations cannot share one. The table privileges of the
-// application role come from the default privileges of the omni_app migration.
+// application role come from the default privileges of the omni_app migration, except
+// river_migration, which Migrate revokes.
 //
 // Each process calls it once: concurrent calls over the same small pool could wait on
 // the lock while holding every connection.
@@ -50,6 +51,17 @@ func Migrate(ctx context.Context, owner *pgxpool.Pool, logger *slog.Logger) erro
 	res, err := m.Migrate(ctx, rivermigrate.DirectionUp, nil)
 	if err != nil {
 		return fmt.Errorf("jobs: migrate: %w", err)
+	}
+	// river_migration is created here, after the omni_app migration, so the default
+	// privileges granted DML on it: the application never touches migration bookkeeping.
+	if _, err := conn.Exec(ctx, `DO $$
+BEGIN
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'omni_app') THEN
+        REVOKE ALL ON river_migration FROM omni_app;
+    END IF;
+END
+$$`); err != nil {
+		return fmt.Errorf("jobs: revoke river_migration: %w", err)
 	}
 	for _, v := range res.Versions {
 		logger.InfoContext(ctx, "river migration applied", slog.Int("version", v.Version), slog.String("name", v.Name))

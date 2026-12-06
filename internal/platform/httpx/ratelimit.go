@@ -24,7 +24,8 @@ const rateLimitWarnEvery = time.Minute
 // RateLimit rejects with 429 rate_limited (and Retry-After) the requests of a client IP
 // over the limit of policy. If the limiter fails (Valkey down or slow) the request goes
 // through (fail-open), omni.ratelimit.errors grows and a warning is logged at most once
-// per minute. The client IP is never logged.
+// per minute. The client IP is never logged. Requests without a client IP are not
+// limited.
 func RateLimit(l RateLimiter, policy string, trusted []netip.Prefix, logger *slog.Logger) func(http.Handler) http.Handler {
 	meter := otel.Meter("github.com/Olmedo1996/omni/internal/platform/httpx")
 	rejected, _ := meter.Int64Counter("omni.ratelimit.rejected", metric.WithDescription("Requests rejected by a rate limit policy."))
@@ -35,7 +36,13 @@ func RateLimit(l RateLimiter, policy string, trusted []netip.Prefix, logger *slo
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			ctx := r.Context()
-			allowed, retryAfter, err := l.Allow(ctx, ClientIP(r, trusted))
+			ip := ClientIP(r, trusted)
+			if !ip.IsValid() {
+				// No IP (unix socket): limiting would put every such request in one bucket.
+				next.ServeHTTP(w, r)
+				return
+			}
+			allowed, retryAfter, err := l.Allow(ctx, ip)
 			if err != nil {
 				failures.Add(ctx, 1, attrs)
 				now := time.Now().UnixNano()

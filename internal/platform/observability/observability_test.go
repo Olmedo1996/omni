@@ -86,6 +86,21 @@ func TestHTTPMiddleware_SpanNamedByRoutePattern(t *testing.T) {
 	}
 }
 
+func TestHTTPMiddleware_ClientIPsNeverReachSpans(t *testing.T) {
+	spans, _ := inMemory(t)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/things/x", nil)
+	req.RemoteAddr = "203.0.113.7:4242"
+	req.Header.Set("X-Forwarded-For", "198.51.100.9")
+	router(nil, nil).ServeHTTP(httptest.NewRecorder(), req)
+
+	ended := spans.Ended()
+	require.Len(t, ended, 1)
+	for _, a := range ended[0].Attributes() {
+		require.NotContains(t, a.Value.String(), "203.0.113.7", a.Key)
+		require.NotContains(t, a.Value.String(), "198.51.100.9", "unverified X-Forwarded-For (%s)", a.Key)
+	}
+}
+
 func TestHTTPMiddleware_MetricsUseRoutePatternOrUnmatched(t *testing.T) {
 	_, reader := inMemory(t)
 	h := router(nil, nil)

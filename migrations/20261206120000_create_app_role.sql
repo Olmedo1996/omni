@@ -27,6 +27,18 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT, INSERT, UPDATE, DELETE O
 ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT USAGE, SELECT ON SEQUENCES TO omni_app;
 -- The application never touches the migration bookkeeping.
 REVOKE ALL ON goose_db_version FROM omni_app;
+-- Its id sequence too (looked up: the name depends on the goose version).
+-- +goose StatementBegin
+DO $$
+DECLARE
+    seq text := pg_get_serial_sequence('goose_db_version', 'id');
+BEGIN
+    IF seq IS NOT NULL THEN
+        EXECUTE format('REVOKE ALL ON SEQUENCE %s FROM omni_app', seq);
+    END IF;
+END
+$$;
+-- +goose StatementEnd
 -- Nobody but the owner creates objects in public (already the default since PostgreSQL 15).
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 

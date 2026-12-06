@@ -15,6 +15,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
@@ -31,6 +32,24 @@ const StopTimeout = 10 * time.Second
 
 // metadataTenantKey is the job metadata key that carries the tenant.
 const metadataTenantKey = "tenant_id"
+
+// Errors of InsertTx.
+var (
+	// ErrTenantInMetadata means a job enqueued in a global transaction carried a
+	// tenant_id in its metadata: only InsertTx sets it, from the transaction scope.
+	ErrTenantInMetadata = errors.New("jobs: tenant_id in metadata of a global job")
+	// ErrUniqueWithoutTenant means a unique job of a tenant has args without that tenant
+	// (see TenantArgs).
+	ErrUniqueWithoutTenant = errors.New("jobs: unique job args must carry the transaction's tenant (TenantArgs)")
+)
+
+// TenantArgs is implemented by the args of unique jobs of a tenant. River computes
+// uniqueness from the args, not the metadata, so the tenant must be part of them or
+// identical jobs of two tenants would collide.
+type TenantArgs interface {
+	river.JobArgs
+	TenantID() uuid.UUID
+}
 
 // Config configures a Client.
 type Config struct {
@@ -111,31 +130,33 @@ func New(pool *pgxpool.Pool, cfg Config) (*Client, error) {
 func (c *Client) Working() bool { return c.working }
 
 // Start starts working the queues. It returns at once; jobs run in the background.
-// Without workers it does nothing.
+// Without workers it does nothing. Cancelling ctx does not stop the client (River would
+// cancel running jobs at once): call Stop, which gives them StopTimeout.
 func (c *Client) Start(ctx context.Context) error {
 	if !c.working {
 		return nil
 	}
-	if err := c.river.Start(ctx); err != nil {
+	if err := c.river.Start(context.WithoutCancel(ctx)); err != nil {
 		return fmt.Errorf("jobs: start: %w", err)
 	}
 	return nil
 }
 
-// Stop stops fetching jobs and waits up to StopTimeout for running ones; then it
-// cancels them, and River makes them available again.
+// Stop stops fetching jobs and lets running ones finish; within StopTimeout in total it
+// cancels those still running, and River makes them available again.
 func (c *Client) Stop(ctx context.Context) error {
 	if !c.working {
 		return nil
 	}
 	ctx = context.WithoutCancel(ctx)
-	soft, cancel := context.WithTimeout(ctx, c.stopTimeout)
+	hardBudget := min(2*time.Second, c.stopTimeout/4)
+	soft, cancel := context.WithTimeout(ctx, c.stopTimeout-hardBudget)
 	defer cancel()
 	err := c.river.Stop(soft)
 	if err == nil || !errors.Is(err, context.DeadlineExceeded) {
 		return err
 	}
-	hard, cancelHard := context.WithTimeout(ctx, 5*time.Second)
+	hard, cancelHard := context.WithTimeout(ctx, hardBudget)
 	defer cancelHard()
 	if err := c.river.StopAndCancel(hard); err != nil {
 		return fmt.Errorf("jobs: stop and cancel: %w", err)
@@ -156,7 +177,21 @@ func (c *Client) InsertTx(ctx context.Context, args river.JobArgs, opts *river.I
 	if opts != nil {
 		o = *opts
 	}
-	if tenant, _, global := tx.Scope(ctx); !global {
+	tenant, _, global := tx.Scope(ctx)
+	if global {
+		// Only InsertTx writes the tenant of a job: a caller cannot smuggle one in.
+		if hasMetadataKey(o.Metadata, metadataTenantKey) {
+			return nil, ErrTenantInMetadata
+		}
+	} else {
+		// River's uniqueness ignores metadata: without the tenant in the args, a job of
+		// tenant B would be dropped as a duplicate of the same job of tenant A.
+		if isUnique(args, o) {
+			ta, ok := args.(TenantArgs)
+			if !ok || ta.TenantID() != tenant {
+				return nil, ErrUniqueWithoutTenant
+			}
+		}
 		meta, err := withMetadata(o.Metadata, metadataTenantKey, tenant.String())
 		if err != nil {
 			return nil, err
@@ -185,6 +220,18 @@ func CompleteTx[T river.JobArgs](ctx context.Context, job *river.Job[T]) (*river
 	return done, nil
 }
 
+func hasMetadataKey(meta []byte, key string) bool {
+	if len(meta) == 0 {
+		return false
+	}
+	m := map[string]json.RawMessage{}
+	if err := json.Unmarshal(meta, &m); err != nil {
+		return false // InsertTx rejects it later as not an object, or River does
+	}
+	_, ok := m[key]
+	return ok
+}
+
 // withMetadata sets key in a JSON object, keeping the other keys.
 func withMetadata(meta []byte, key, value string) ([]byte, error) {
 	m := map[string]any{}
@@ -199,4 +246,22 @@ func withMetadata(meta []byte, key, value string) ([]byte, error) {
 		return nil, fmt.Errorf("jobs: metadata: %w", err)
 	}
 	return out, nil
+}
+
+// isUnique reports whether River will apply uniqueness to the insert: through opts or
+// through the args' own InsertOpts (river.JobArgsWithInsertOpts).
+func isUnique(args river.JobArgs, o river.InsertOpts) bool {
+	if !uniqueEmpty(o.UniqueOpts) {
+		return true
+	}
+	if a, ok := args.(river.JobArgsWithInsertOpts); ok {
+		return !uniqueEmpty(a.InsertOpts().UniqueOpts)
+	}
+	return false
+}
+
+// uniqueEmpty mirrors River's UniqueOpts.isEmpty (UniqueOpts holds a slice, so it is not
+// comparable with ==).
+func uniqueEmpty(u river.UniqueOpts) bool {
+	return !u.ByArgs && u.ByPeriod == 0 && !u.ByQueue && u.ByState == nil && !u.ExcludeKind
 }

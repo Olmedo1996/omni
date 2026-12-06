@@ -17,7 +17,8 @@ const unmatchedRoute = "unmatched"
 // HTTPMiddleware returns the chi middleware that creates a span and the standard HTTP
 // metrics per request. Span names and the http.route label use the chi route pattern
 // (/api/v1/things/{id}), never the raw path, so ids do not reach names or labels.
-// /healthz and /readyz are not traced. The query string is redacted from spans.
+// /healthz and /readyz are not traced. The query string and client IPs are redacted
+// from spans.
 func HTTPMiddleware() func(http.Handler) http.Handler {
 	otelMW := otelhttp.NewMiddleware("http.server",
 		otelhttp.WithPropagators(propagation.TraceContext{}),
@@ -53,10 +54,19 @@ func routeTagger(next http.Handler) http.Handler {
 			// last value wins).
 			span.SetAttributes(attribute.String("url.query", "REDACTED"))
 		}
+		// Client IPs are personal data, and client.address comes from an unverified
+		// X-Forwarded-For: keep neither in traces.
+		span.SetAttributes(redactedIPs...)
 		if labeler, ok := otelhttp.LabelerFromContext(r.Context()); ok {
 			labeler.Add(attr)
 		}
 	})
+}
+
+// redactedIPs overwrite the address attributes otelhttp records at span start.
+var redactedIPs = []attribute.KeyValue{ //nolint:gochecknoglobals // read-only
+	attribute.String("client.address", "REDACTED"),
+	attribute.String("network.peer.address", "REDACTED"),
 }
 
 // routePattern returns the chi route pattern of a routed request, or "unmatched".
