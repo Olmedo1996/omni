@@ -94,9 +94,9 @@ func TestQueries_LocalIdentityAndPasswordUpdates(t *testing.T) {
 	n, err = q.UpdatePasswordHash(ctx, sqlcgen.UpdatePasswordHashParams{PasswordHash: ptr("h3"), Now: t0.Add(3 * time.Hour), UserID: u.ID})
 	require.NoError(t, err)
 	require.EqualValues(t, 1, n)
-	changed, err := q.LockLocalIdentity(ctx, u.ID)
+	locked, err := q.LockLocalIdentity(ctx, u.ID)
 	require.NoError(t, err)
-	require.True(t, changed.Equal(t0.Add(3*time.Hour)))
+	require.Equal(t, "h3", *locked)
 }
 
 func TestQueries_SessionLifecycle(t *testing.T) {

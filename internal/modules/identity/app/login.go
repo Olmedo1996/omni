@@ -102,11 +102,11 @@ func (s *Service) login(ctx context.Context, rawEmail, password string, c Client
 	err = s.global(ctx, "login.session", func(ctx context.Context) error {
 		// Waits for a reset in progress and sees its commit: a password replaced since
 		// it was checked never gets a session (spec 0003 §6).
-		changed, err := s.d.Identities.LockLocal(ctx, user.ID)
+		current, err := s.d.Identities.LockLocal(ctx, user.ID)
 		if err != nil {
 			return err
 		}
-		if !changed.Equal(ident.PasswordChangedAt) {
+		if current != ident.PasswordHash {
 			return domain.ErrInvalidCredentials
 		}
 		if newHash != "" {

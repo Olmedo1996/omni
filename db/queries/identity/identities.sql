@@ -12,9 +12,9 @@ WHERE user_id = $1 AND provider = 'local';
 
 -- name: LockLocalIdentity :one
 -- Login: waits for a password change or reset in progress (it holds the row lock) and
--- returns password_changed_at as committed, so a session is never created with a
--- password that a concurrent reset replaced.
-SELECT password_changed_at
+-- returns the committed hash, so a session is never created with a password that a
+-- concurrent reset replaced (every new hash has a new salt: a change always shows).
+SELECT password_hash
 FROM auth_identities
 WHERE user_id = $1 AND provider = 'local'
 FOR SHARE;

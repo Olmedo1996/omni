@@ -97,7 +97,7 @@ Paralelizable sin choques: T4 y T6 entre sí y con T5; el bloque frontend T12–
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T9 (si no tocan a la vez `handler.go`: en serie en la práctica), T14
 
-## T11 · Tests de concurrencia, enumeración, aislamiento y logs  [estado: todo]
+## T11 · Tests de concurrencia, enumeración, aislamiento y logs  [estado: done]
 - Módulo dueño: identity
 - Depende de: T8, T9, T10
 - Archivos probables: `internal/modules/identity/adapters/http/{concurrency_integration_test.go,enumeration_integration_test.go,isolation_integration_test.go,logs_test.go}`.

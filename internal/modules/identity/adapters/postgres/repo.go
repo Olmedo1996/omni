@@ -172,17 +172,17 @@ func (Identities) InsertLocal(ctx context.Context, id, userID uuid.UUID, hash st
 	return err
 }
 
-// LockLocal locks the identity row (FOR SHARE) and returns password_changed_at.
-func (Identities) LockLocal(ctx context.Context, userID uuid.UUID) (time.Time, error) {
-	return run(ctx, "lock local identity", func(ctx context.Context, q *sqlcgen.Queries) (time.Time, error) {
-		t, err := q.LockLocalIdentity(ctx, userID)
+// LockLocal locks the identity row (FOR SHARE) and returns the password hash.
+func (Identities) LockLocal(ctx context.Context, userID uuid.UUID) (string, error) {
+	return run(ctx, "lock local identity", func(ctx context.Context, q *sqlcgen.Queries) (string, error) {
+		h, err := q.LockLocalIdentity(ctx, userID)
 		if err != nil {
-			return time.Time{}, notFound(err, domain.ErrUserNotFound)
+			return "", notFound(err, domain.ErrUserNotFound)
 		}
-		if t == nil {
-			return time.Time{}, nil
+		if h == nil {
+			return "", nil
 		}
-		return *t, nil
+		return *h, nil
 	})
 }
 

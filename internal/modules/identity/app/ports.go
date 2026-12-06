@@ -42,8 +42,8 @@ type Identities interface {
 	GetLocal(ctx context.Context, userID uuid.UUID) (LocalIdentity, error)
 	InsertLocal(ctx context.Context, id, userID uuid.UUID, hash string, now time.Time) error
 	// LockLocal waits for a concurrent password change (FOR SHARE) and returns the
-	// committed password_changed_at.
-	LockLocal(ctx context.Context, userID uuid.UUID) (time.Time, error)
+	// committed password hash.
+	LockLocal(ctx context.Context, userID uuid.UUID) (string, error)
 	// Rehash replaces oldHash by newHash (same password). false if the hash changed.
 	Rehash(ctx context.Context, userID uuid.UUID, oldHash, newHash string, now time.Time) (bool, error)
 	// ChangePassword replaces oldHash by newHash. false if the hash changed.
