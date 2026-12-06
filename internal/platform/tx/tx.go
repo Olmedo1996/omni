@@ -135,27 +135,32 @@ func (r *Runner) WithoutTenant(ctx context.Context, reason string, fn func(ctx c
 	return r.run(ctx, state{global: true}, func(ctx context.Context, _ pgx.Tx) error { return fn(ctx) })
 }
 
-func (r *Runner) run(ctx context.Context, s state, fn func(ctx context.Context, t pgx.Tx) error) (err error) {
+func (r *Runner) run(ctx context.Context, s state, fn func(ctx context.Context, t pgx.Tx) error) error {
 	t, err := r.db.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("tx: begin: %w", err)
 	}
 	s.tx = t
+	committed := false
+	// Rolls back on error, on panic (then re-panics) and on runtime.Goexit (t.FailNow in
+	// a test), so a transaction never stays open holding its connection and locks.
 	defer func() {
-		if p := recover(); p != nil {
-			r.rollback(ctx, t)
+		if committed {
+			return
+		}
+		p := recover()
+		r.rollback(ctx, t)
+		if p != nil {
 			panic(p)
 		}
-		if err != nil {
-			r.rollback(ctx, t)
-		}
 	}()
-	if err = fn(context.WithValue(ctx, stateKey{}, s), t); err != nil {
+	if err := fn(context.WithValue(ctx, stateKey{}, s), t); err != nil {
 		return err
 	}
-	if err = t.Commit(ctx); err != nil {
+	if err := t.Commit(ctx); err != nil {
 		return fmt.Errorf("tx: commit: %w", err)
 	}
+	committed = true
 	return nil
 }
 

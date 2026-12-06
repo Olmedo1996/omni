@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"runtime"
 	"testing"
 
 	"github.com/google/uuid"
@@ -109,6 +110,22 @@ func TestWithTenant_PanicRollsBackAndRepanics(t *testing.T) {
 	require.PanicsWithValue(t, "boom", func() {
 		_ = r.WithTenant(tenancy.WithTenantID(context.Background(), tenantA), func(context.Context) error { panic("boom") })
 	})
+	require.True(t, db.last.rolled)
+	require.False(t, db.last.committed)
+}
+
+func TestWithTenant_GoexitRollsBack(t *testing.T) {
+	db := &fakeDB{}
+	r := tx.NewRunner(db, discard)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = r.WithTenant(tenancy.WithTenantID(context.Background(), tenantA), func(context.Context) error {
+			runtime.Goexit() // what t.FailNow does
+			return nil
+		})
+	}()
+	<-done
 	require.True(t, db.last.rolled)
 	require.False(t, db.last.committed)
 }

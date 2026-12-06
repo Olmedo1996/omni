@@ -51,7 +51,7 @@ Orden: T1 → T2 → T3a → T3b → T4 → T5 → T6 → T7 → T8 → T9 → T
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T6, T11, T12
 
-## T5 · RLS probada y test de esquema  [estado: todo]
+## T5 · RLS probada y test de esquema  [estado: done]
 - Módulo dueño: platform
 - Depende de: T4
 - Archivos probables: `internal/platform/tx/{rls_integration_test.go,schema_integration_test.go}`, `.claude/skills/db-migration/SKILL.md`.
