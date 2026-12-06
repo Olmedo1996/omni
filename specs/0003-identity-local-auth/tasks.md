@@ -61,7 +61,7 @@ Paralelizable sin choques: T4 y T6 entre sí y con T5; el bloque frontend T12–
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T3, T4, T5
 
-## T7 · Login, logout, autenticación por sesión y usuario de desarrollo  [estado: todo]
+## T7 · Login, logout, autenticación por sesión y usuario de desarrollo  [estado: done]
 - Módulo dueño: identity
 - Depende de: T1, T2, T3, T5, T6
 - Archivos probables: `internal/modules/identity/app/{ports.go,login.go,logout.go,authenticate.go,ensure_dev_user.go,*_test.go}`, `internal/modules/identity/adapters/postgres/*`, `internal/modules/identity/adapters/http/{handler.go,cookies.go,handler_test.go}`, `internal/modules/identity/{identity.go,module.go}`, `internal/bootstrap/{bootstrap.go,bootstrap_test.go,bootstrap_integration_test.go}`, `internal/platform/auth/auth.go` (quitar `Anonymous` si queda sin uso).

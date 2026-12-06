@@ -10,8 +10,8 @@ import (
 	"strings"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/redis/go-redis/v9"
 
 	"github.com/Olmedo1996/omni/internal/modules/identity"
 	"github.com/Olmedo1996/omni/internal/platform/auth"
@@ -22,23 +22,36 @@ import (
 	"github.com/Olmedo1996/omni/internal/platform/httpx/health"
 	"github.com/Olmedo1996/omni/internal/platform/jobs"
 	"github.com/Olmedo1996/omni/internal/platform/observability"
+	"github.com/Olmedo1996/omni/internal/platform/ratelimit"
 )
 
-// Build returns the API handler for cfg. limiter is the general rate limit per IP of
-// /api/v1; nil disables it (no Valkey in development, or RATE_LIMIT_IP_PER_MINUTE=0).
-func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, limiter httpx.RateLimiter, logger *slog.Logger) (http.Handler, error) {
-	ident := identity.New(pool, logger)
-	authn, err := SelectAuthenticator(ctx, cfg, ident, logger)
-	if err != nil {
-		return nil, err
+// Build returns the API handler for cfg. rdb is the Valkey client of the rate limits;
+// nil disables them (development without VALKEY_URL). In development it creates or
+// completes the development user (dev@omni.local, DEV_USER_PASSWORD).
+func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, rdb *redis.Client, logger *slog.Logger) (http.Handler, error) {
+	ident := identity.New(identity.Deps{
+		Pool: pool, Logger: logger, Auth: cfg.Auth, TrustedProxies: cfg.TrustedProxies, LogKey: cfg.RateLimitKey,
+		Limiter: ratelimit.NewKeyedLimiter(rdb, cfg.RateLimitKey, identity.RateLimits(), logger),
+	})
+	if cfg.IsDevelopment() {
+		if err := ident.EnsureDevUser(ctx); err != nil {
+			return nil, fmt.Errorf("bootstrap: %w", err)
+		}
+		logger.InfoContext(ctx, "development user ready", slog.String("email", identity.DevUserEmail))
 	}
 	ping := func(ctx context.Context) error { return db.Ping(ctx, pool) }
 	var rateLimit func(http.Handler) http.Handler
-	if limiter != nil {
-		rateLimit = httpx.RateLimit(limiter, "ip", cfg.TrustedProxies, logger)
+	if rdb != nil && cfg.RateLimitIPPerMinute > 0 {
+		ipLimiter := ratelimit.NewIPLimiter(rdb, cfg.RateLimitKey, "ip", cfg.RateLimitIPPerMinute)
+		rateLimit = httpx.RateLimit(ipLimiter, "ip", cfg.TrustedProxies, logger)
 	}
 	protect := csrf.Protect(cfg.Auth.Secret, cfg.Auth.PublicOrigin(), PublicAuthRoute, logger)
-	return NewRouter(logger, ping, API{Authn: authn, RateLimit: rateLimit, CSRF: protect}, ident.Mount), nil
+	return NewRouter(logger, ping, API{
+		Authn:     ident.Authenticator(),
+		RateLimit: rateLimit,
+		AfterAuth: []func(http.Handler) http.Handler{ident.ClearInvalidSessionCookies},
+		CSRF:      protect,
+	}, ident.Mount), nil
 }
 
 // PublicAuthRoute reports the routes that work without a session (sign-up, login, the
@@ -53,27 +66,6 @@ func PublicAuthRoute(r *http.Request) bool {
 // process waits without working queues.
 func Workers() *jobs.Workers {
 	return jobs.NewWorkers()
-}
-
-// DevUserEnsurer creates or finds the development user.
-type DevUserEnsurer interface {
-	EnsureDevUser(ctx context.Context) (uuid.UUID, error)
-}
-
-// SelectAuthenticator returns the development authenticator only when APP_ENV is
-// exactly development; any other environment gets Anonymous and no development user
-// is created. Spec 0003 adds the session authenticator.
-func SelectAuthenticator(ctx context.Context, cfg config.Config, dev DevUserEnsurer, logger *slog.Logger) (auth.Authenticator, error) {
-	if !cfg.IsDevelopment() {
-		return auth.Anonymous{}, nil
-	}
-	uid, err := dev.EnsureDevUser(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("bootstrap: dev user: %w", err)
-	}
-	logger.WarnContext(ctx, "dev authenticator enabled: every request is the development user",
-		slog.String("email", identity.DevUserEmail))
-	return identity.DevAuthenticator{UserID: uid}, nil
 }
 
 // API configures the middlewares of the API group, in the order they run:

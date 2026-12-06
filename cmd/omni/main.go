@@ -20,6 +20,7 @@ import (
 	"syscall"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/redis/go-redis/v9"
 	"golang.org/x/sync/errgroup"
 
 	"github.com/Olmedo1996/omni/internal/bootstrap"
@@ -129,14 +130,16 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 }
 
 func api(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) error {
-	limiter, closeLimiter, err := rateLimiter(ctx, cfg, logger)
+	rdb, err := valkey(ctx, cfg, logger)
 	if err != nil {
 		logger.ErrorContext(ctx, "rate limit setup failed", "err", err)
 		return err
 	}
-	defer closeLimiter()
+	if rdb != nil {
+		defer func() { _ = rdb.Close() }()
+	}
 
-	handler, err := bootstrap.Build(ctx, cfg, pool, limiter, logger)
+	handler, err := bootstrap.Build(ctx, cfg, pool, rdb, logger)
 	if err != nil {
 		logger.ErrorContext(ctx, "bootstrap failed", "err", err)
 		return err
@@ -144,25 +147,25 @@ func api(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, logger *slo
 	return serve(ctx, cfg, handler, logger)
 }
 
-// rateLimiter returns the general limit per IP, or nil when it is disabled: no
-// VALKEY_URL (only allowed outside production) or RATE_LIMIT_IP_PER_MINUTE=0. Valkey is
-// not checked at startup: it is not a source of truth and the limiter lets requests
+// valkey returns the client of the rate limit counters, or nil when VALKEY_URL is not
+// set (only allowed outside production): the rate limits are then disabled. Valkey is
+// not checked at startup: it is not a source of truth and the limiters let requests
 // through while it is down.
-func rateLimiter(ctx context.Context, cfg config.Config, logger *slog.Logger) (httpx.RateLimiter, func(), error) {
-	switch {
-	case cfg.RateLimitIPPerMinute == 0:
-		logger.InfoContext(ctx, "rate limit disabled (RATE_LIMIT_IP_PER_MINUTE=0)")
-		return nil, func() {}, nil
-	case cfg.ValkeyURL == "":
-		logger.WarnContext(ctx, "rate limit disabled: VALKEY_URL is not set")
-		return nil, func() {}, nil
+func valkey(ctx context.Context, cfg config.Config, logger *slog.Logger) (*redis.Client, error) {
+	if cfg.ValkeyURL == "" {
+		logger.WarnContext(ctx, "rate limits disabled: VALKEY_URL is not set")
+		return nil, nil
 	}
 	rdb, err := ratelimit.NewValkeyClient(cfg.ValkeyURL)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	logger.InfoContext(ctx, "rate limit enabled", "per_minute", cfg.RateLimitIPPerMinute)
-	return ratelimit.NewIPLimiter(rdb, cfg.RateLimitKey, "ip", cfg.RateLimitIPPerMinute), func() { _ = rdb.Close() }, nil
+	if cfg.RateLimitIPPerMinute == 0 {
+		logger.InfoContext(ctx, "general rate limit disabled (RATE_LIMIT_IP_PER_MINUTE=0)")
+	} else {
+		logger.InfoContext(ctx, "rate limit enabled", "per_minute", cfg.RateLimitIPPerMinute)
+	}
+	return rdb, nil
 }
 
 // work runs the job workers of every module until ctx is cancelled, then stops River:
