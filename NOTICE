@@ -1,0 +1,9 @@
+omni
+Copyright (c) the omni authors.
+
+This product includes third-party material:
+
+- internal/modules/identity/domain/common-passwords.txt
+  SecLists, Passwords/Common-Credentials/10k-most-common.txt
+  https://github.com/danielmiessler/SecLists
+  MIT License, Copyright (c) 2018 Daniel Miessler

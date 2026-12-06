@@ -52,7 +52,7 @@ Paralelizable sin choques: T4 y T6 entre sí y con T5; el bloque frontend T12–
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T4, T6
 
-## T6 · Dominio de identity: contraseñas, Argon2id, sesiones y tokens  [estado: todo]
+## T6 · Dominio de identity: contraseñas, Argon2id, sesiones y tokens  [estado: done]
 - Módulo dueño: identity
 - Depende de: —
 - Archivos probables: `internal/modules/identity/domain/{password.go,password_test.go,common-passwords.txt,session.go,session_test.go,token.go,errors.go,user.go}`, `internal/modules/identity/adapters/crypto/{argon2id.go,argon2id_test.go,random.go}`, `NOTICE` o cabecera de atribución de la lista.
