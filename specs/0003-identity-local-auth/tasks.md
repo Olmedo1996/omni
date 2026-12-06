@@ -34,7 +34,7 @@ Paralelizable sin choques: T4 y T6 entre sí y con T5; el bloque frontend T12–
 - ¿Cambia contrato / migración / ADR?: configuración nueva
 - Paralelizable con: T1, T2, T6
 
-## T4 · `platform/mail`: envío SMTP  [estado: todo]
+## T4 · `platform/mail`: envío SMTP  [estado: done]
 - Módulo dueño: platform
 - Depende de: T3 (configuración SMTP)
 - Archivos probables: `internal/platform/mail/{mail.go,smtp.go,mail_test.go,smtp_integration_test.go}`, `internal/platform/mail/mailtest/sender.go`, `go.mod`.
