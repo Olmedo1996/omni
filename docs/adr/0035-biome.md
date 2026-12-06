@@ -8,7 +8,7 @@ El walking skeleton (spec 0001) empezó con ESLint + typescript-eslint. Al imple
 ## Decisión
 **Biome** (`@biomejs/biome`, configuración en `web/biome.json`) es el único linter y formateador de `web/`: `pnpm lint` = `biome check .` y `pnpm format` = `biome check --write .`. Se elimina ESLint. El tipado lo comprueba `tsc --noEmit` con **TypeScript 7**.
 
-Los límites entre features (ADR-0023) se comprobarán con la regla `noRestrictedImports` de Biome mediante `overrides` por carpeta (p. ej. `ui/` no puede importar `api/`; nadie importa el interior de otra feature, solo su `index.ts`). Se configura en la spec 0006, junto con el resto del diseño del frontend.
+Los límites entre features (ADR-0023) se comprobarán con la regla `noRestrictedImports` de Biome mediante `overrides` por carpeta (p. ej. `ui/` no puede importar `api/`; nadie importa el interior de otra feature, solo su `index.ts`). Se configura en la spec 0002 (adelantado desde la 0006 por decisión de Diego, 2026-12-06).
 
 ## Alternativas consideradas
 | Opción | Pros | Contras |
@@ -23,7 +23,7 @@ Los límites entre features (ADR-0023) se comprobarán con la regla `noRestricte
 - Riesgo: una regla que solo exista en ESLint. Mitigación: si hace falta, Biome admite plugins GritQL; si no alcanza, se reabre esta ADR.
 
 ## Cómo se verifica
-Job `frontend` del CI: `pnpm -C web lint` (Biome) y `pnpm -C web typecheck` (TypeScript 7). Desde la spec 0006, un import que cruce límites hace fallar `biome check`.
+Job `frontend` del CI: `pnpm -C web lint` (Biome) y `pnpm -C web typecheck` (TypeScript 7). Desde la spec 0002, un import que cruce límites hace fallar `biome check`.
 
 ## Referencias
 [Biome](https://biomejs.dev/) · [noRestrictedImports](https://biomejs.dev/linter/rules/no-restricted-imports/) · ADR-0023 · spec 0001 (plan §1, desviaciones).

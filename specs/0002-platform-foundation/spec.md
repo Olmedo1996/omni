@@ -1,6 +1,6 @@
 # 0002 · Fundación de plataforma
 
-**Estado:** Draft · **Módulo dueño:** platform (con `web` para los límites de features) · **Fecha:** 2026-12-06
+**Estado:** Approved (Diego, 2026-12-06) · **Módulo dueño:** platform (con `web` para los límites de features) · **Fecha:** 2026-12-06
 
 > Primera spec de la Fase 1 en el backlog de la [spec 0000](../0000-mvp-scope/spec.md#16-backlog-ordenado-de-specs). Depende de la [0001](../0001-walking-skeleton/spec.md) (implementada). Resuelve el pendiente de la 0001: con un solo rol de BD dueño de las tablas, la RLS no protege nada.
 
@@ -72,7 +72,7 @@ Cualquier error que llega al borde HTTP sale como problem+json con `code`, `requ
 - **Consulta con empresa sin transacción:** `tx.From(ctx)` sin transacción devuelve `tx.ErrNoTx`; un repositorio no puede consultar tablas con empresa "por fuera".
 - **Olvido de RLS en una tabla nueva:** el test de esquema falla en CI (§11).
 - **PostgreSQL caído:** igual que hoy (`/readyz` 503, peticiones 503 problem+json con `code: service_unavailable`).
-- **Valkey caído:** el rate limit deja pasar la petición (*fail-open*), registra un aviso como máximo una vez por minuto y suma la métrica `omni.ratelimit.errors`. `/readyz` no depende de Valkey (no es fuente de verdad, ADR-0032).
+- **Valkey caído o lento:** cada consulta a Valkey tiene un límite de 100 ms; si falla o vence, el rate limit deja pasar la petición (*fail-open*), registra un aviso como máximo una vez por minuto y suma la métrica `omni.ratelimit.errors`. `/readyz` no depende de Valkey (no es fuente de verdad, ADR-0032).
 - **Destino OTel no configurado o caído:** sin `OTEL_EXPORTER_OTLP_ENDPOINT` no se exporta nada (proveedores no-op). Si el destino cae, el exportador descarta en segundo plano: la petición nunca espera a la telemetría.
 - **Job que falla:** River reintenta con backoff; al agotar reintentos queda `discarded`. Un panic en un worker se recupera y cuenta como error.
 - **Señal de parada en `worker`/`all`:** River deja de tomar jobs y espera a los que están en curso hasta 10 s; luego los cancela (vuelven a la cola).
@@ -82,7 +82,9 @@ Cualquier error que llega al borde HTTP sale como problem+json con `code`, `requ
 
 - **La empresa nunca viene del payload.** Solo `tenancy.WithTenantID` la pone en el `ctx`, y solo la llaman el middleware de sesión (0004) y el middleware de jobs.
 - **Fallo cerrado.** Sin `app.tenant_id`, una tabla con RLS devuelve cero filas y rechaza inserciones (`WITH CHECK`).
-- **Toda tabla con columna `tenant_id`** tiene `ENABLE` y `FORCE ROW LEVEL SECURITY` y al menos una política que compara con `app.tenant_id`. Lo comprueba un test (§11).
+- **Toda tabla con columna `tenant_id`** tiene `ENABLE` y `FORCE ROW LEVEL SECURITY` y al menos una política cuyas condiciones `USING` y `WITH CHECK` usan `app.tenant_id`. Lo comprueba un test (§11).
+- **Sin atajos que se salten la RLS:** en `public` no hay vistas sin `security_invoker = true` ni funciones `SECURITY DEFINER` (ambas se ejecutan con los permisos del dueño, que se salta la RLS). Lo comprueba el mismo test.
+- **`tx.WithTenant` rechaza `uuid.Nil`** como empresa.
 - **El usuario de aplicación** no es dueño de tablas, no es superusuario, no tiene `BYPASSRLS` y no puede ejecutar DDL. Lo comprueba un test y lo comprobará `omni config check` (0034).
 - **Nada de red dentro de una transacción** (regla de CLAUDE.md): `tx.WithTenant` no lo puede impedir, pero los helpers de esta spec no hacen llamadas de red dentro (`jobs.InsertTx` escribe en PostgreSQL).
 - **IDs:** toda clave primaria es UUIDv7 generada en Go con `id.New()` (ADR-0018).
@@ -93,9 +95,10 @@ Cualquier error que llega al borde HTTP sale como problem+json con `code`, `requ
 
 - **`app.tenant_id` no se filtra entre peticiones** aunque las conexiones se reutilicen del pool: `set_config(..., true)` vive solo en la transacción. Test: con un pool de **una** conexión, una transacción de la empresa A seguida de una de la empresa B y de una sin empresa ven, cada una, solo lo suyo.
 - **Encolado atómico:** el job y el cambio de negocio se confirman o se descartan juntos (`InsertTx` en la transacción de `tx.WithTenant`). Test de integración: rollback ⇒ cero jobs; commit ⇒ un job.
+- **Job ejecutado dos veces:** River garantiza "al menos una vez". Para que un job con efectos en la BD no los duplique, la pieza expone `jobs.CompleteTx`, que marca el job como terminado **en la misma transacción** que su efecto (ADR-0008).
 - **Jobs únicos:** la pieza expone las opciones de unicidad de River (`UniqueOpts`) para que las specs que necesiten "un job por clave" las usen; esta spec no define jobs de negocio.
 - **Rate limit entre réplicas:** el contador vive en Valkey y se actualiza con una operación atómica (script Lua), así que varias réplicas comparten el mismo límite. Test de concurrencia: N peticiones simultáneas de la misma IP con límite L ⇒ exactamente L aceptadas.
-- **Migraciones concurrentes:** las de goose ya toman un bloqueo (0001); las de River se ejecutan dentro del mismo bloqueo de sesión.
+- **Migraciones concurrentes:** las de goose ya toman un bloqueo (0001); las de River se ejecutan en una transacción con su propio bloqueo (`pg_advisory_xact_lock`), así que dos `migrate` simultáneos tampoco las aplican dos veces.
 
 ## 7. Contratos
 
@@ -142,6 +145,7 @@ Ninguno (de dominio ni realtime). Formato de metadatos de job: `{"tenant_id": "<
 | `MIGRATION_DATABASE_URL` | Usuario **dueño** (`migrate`, paso de migración de `all`). | obligatoria para `migrate` y `all` |
 | `VALKEY_URL` | Contadores del rate limit. | sin valor ⇒ rate limit desactivado con aviso en el arranque; obligatoria si `APP_ENV=production` |
 | `RATE_LIMIT_IP_PER_MINUTE` | Límite general por IP. | `1200` (`0` lo desactiva) |
+| `RATE_LIMIT_KEY` | Clave para el HMAC de la IP en Valkey (igual en todas las réplicas). | obligatoria con `APP_ENV=production`; en desarrollo se genera al arrancar |
 | `TRUSTED_PROXIES` | CIDRs de proxies de confianza para leer `X-Forwarded-For`. | vacío ⇒ se usa la IP de la conexión |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` y demás `OTEL_*` estándar | Destino de trazas y métricas. | sin valor ⇒ no se exporta |
 | `OTEL_SERVICE_NAME` | Nombre del servicio. | `omni` (el rol va como atributo `omni.role`) |
@@ -150,7 +154,7 @@ Ninguno (de dominio ni realtime). Formato de metadatos de job: `{"tenant_id": "<
 
 ### Roles de PostgreSQL
 - **Rol de grupo `omni_app`** (`NOLOGIN`), creado por una migración de forma idempotente. Recibe `USAGE` en el esquema, `SELECT, INSERT, UPDATE, DELETE` en las tablas y `USAGE, SELECT` en secuencias, también por `ALTER DEFAULT PRIVILEGES` para las tablas futuras del dueño. Sin `CREATE` en el esquema.
-- **Usuario de aplicación** (en desarrollo `omni_api`): `LOGIN`, miembro de `omni_app`, `NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB`. Lo crea el operador (en desarrollo, el script de inicio del contenedor y la configuración de Testcontainers). Su contraseña no va en ninguna migración.
+- **Usuario de aplicación** (en desarrollo `omni_api`): `LOGIN`, miembro de `omni_app`, `NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB`. Lo crea el operador; en desarrollo, CI y Testcontainers, el script idempotente `scripts/db/create-app-user.sh` (`make db-app-user`) después de migrar, porque `omni_app` no existe antes. Su contraseña no va en ninguna migración.
 - **Usuario dueño** (en desarrollo `omni`): dueño de las tablas; solo lo usan las migraciones.
 
 ### Convención RLS para tablas con empresa (la aplican las specs siguientes)
@@ -195,7 +199,8 @@ Sin pantallas nuevas. Efectos visibles para el desarrollador:
   - BD: conexiones del pool (en uso, libres, esperas).
   - Jobs: duración, resultado (`ok`, `error`, `discarded`) por cola y tipo de job.
   - Rate limit: `omni.ratelimit.rejected` por `policy` y `omni.ratelimit.errors`.
-- **Logs:** cada línea dentro de una traza lleva `trace_id` y `span_id`. Los errores 5xx se registran con el error interno (sin contenido de mensajes, cuerpos ni secretos) y el `code`. `tx.WithoutTenant` registra su `reason`. La IP de un rechazo por rate limit no se registra en claro.
+- **Logs:** cada línea dentro de una traza lleva `trace_id` y `span_id`. Los errores 5xx se registran con el error interno (sin contenido de mensajes, cuerpos ni secretos) y el `code`. `tx.WithoutTenant` registra su `reason`. La IP de un rechazo por rate limit no se registra en claro. La clave en Valkey es un HMAC de la IP con una clave del proceso; las IPv6 se agrupan por /64 (cambiar de dirección dentro del mismo bloque no salta el límite).
+- **Propagación de traza desde fuera:** se acepta `traceparent` entrante para enlazar trazas, pero no `baggage` de clientes públicos.
 - **Auditoría:** ninguna en esta spec.
 
 ## 11. Tests
@@ -209,7 +214,7 @@ Sin pantallas nuevas. Efectos visibles para el desarrollador:
 - **Integración** (Testcontainers, `//go:build integration`, conectando como **usuario de aplicación**, no como dueño):
   - RLS con una tabla creada **solo por el test**: la empresa A no lee, no actualiza ni borra filas de B; insertar con `tenant_id` de B estando en A falla; sin empresa no se ve nada.
   - Pool de una conexión: A, luego B, luego sin empresa ⇒ ningún dato cruzado (§6).
-  - **Test de esquema:** recorre `information_schema` / `pg_class` y falla si alguna tabla con columna `tenant_id` no tiene `relrowsecurity` y `relforcerowsecurity` o no tiene política. Pasa hoy (ninguna tabla) y protege a todas las specs siguientes.
+  - **Test de esquema:** recorre `pg_class` / `pg_policies` y falla si alguna tabla con columna `tenant_id` no tiene `relrowsecurity` y `relforcerowsecurity`, si sus políticas no usan `app.tenant_id` en `USING` y `WITH CHECK`, o si hay vistas sin `security_invoker` o funciones `SECURITY DEFINER` en `public`. Pasa hoy (ninguna tabla) y protege a todas las specs siguientes.
   - **Test de privilegios:** el usuario de aplicación no es dueño de ninguna tabla, no tiene `BYPASSRLS` ni superusuario, y `CREATE TABLE` le falla.
   - River: migración idempotente; `InsertTx` + rollback ⇒ 0 jobs; commit ⇒ 1 job; un worker de prueba recibe la empresa del job en su `ctx`.
   - Rate limit contra Valkey real: con límite L, N peticiones concurrentes ⇒ exactamente L aceptadas; con Valkey parado ⇒ se acepta todo.
@@ -237,7 +242,7 @@ Sin pantallas nuevas. Efectos visibles para el desarrollador:
 ## 13. Rollout
 
 - **Cambio de configuración que rompe entornos existentes:** hacen falta dos URLs de BD. Pasos en el PR de implementación:
-  - Desarrollo: `infrastructure/postgres/init/` crea `omni_api`; como ese script solo corre con el volumen nuevo, el PR añade un script idempotente (`scripts/db/create-app-user.sh`, con su objetivo de `make`) para quien ya tiene el volumen. `.env.example` añade `MIGRATION_DATABASE_URL` y `VALKEY_URL`.
+  - Desarrollo: `make dev` ejecuta `omni migrate up` → `make db-app-user` (script idempotente que crea `omni_api` y lo hace miembro de `omni_app`) → `omni all`. Vale también para volúmenes ya existentes. `.env.example` añade `MIGRATION_DATABASE_URL` y `VALKEY_URL`.
   - Compose (`--profile app`): `omni-migrate` usa la URL del dueño y `omni` la de aplicación; añade el servicio `omni-worker`.
   - CI: Testcontainers crea los dos usuarios.
   - Self-hosted/SaaS: documentado en `docs/guides/LOCAL_SETUP.md` y, para producción, en la 0034.
@@ -247,7 +252,7 @@ Sin pantallas nuevas. Efectos visibles para el desarrollador:
 ## 14. Clarificaciones
 
 Decisiones del interrogatorio (Diego aceptó todas las recomendaciones, 2026-12-06):
-- P: ¿Una spec o dividirla? → R: **Una**: todo es del módulo `platform` (~11–12 tareas). (Diego, 2026-12-06)
+- P: ¿Una spec o dividirla? → R: **Una**: todo es del módulo `platform` (13 tareas tras la revisión del arquitecto). (Diego, 2026-12-06)
 - P: ¿Usuario de aplicación separado o `FORCE ROW LEVEL SECURITY`? → R: **Las dos.** Usuario de aplicación sin permisos de dueño + `FORCE` en cada tabla; las migraciones usan el usuario dueño. Sin empresa no se ve nada. (Diego, 2026-12-06)
 - P: ¿Cómo probar la RLS sin tablas con empresa? → R: Tabla creada solo por el test + test de esquema que falla si una tabla con `tenant_id` no tiene RLS activada y forzada. (Diego, 2026-12-06)
 - P: ¿Tablas globales y tareas de sistema? → R: `tx.WithoutTenant(ctx, reason, fn)` explícito, con el motivo registrado. (Diego, 2026-12-06)
@@ -259,11 +264,9 @@ Decisiones del interrogatorio (Diego aceptó todas las recomendaciones, 2026-12-
 - P: ¿Límites de módulos? → R: depguard con reglas por módulo (las añade `/new-module`) y `noRestrictedImports` de Biome ya en la 0002; se actualiza ADR-0035. (Diego, 2026-12-06)
 
 ### Clarificaciones (2026-12-06)
-> PREGUNTA: (clarify) pendientes de respuesta de Diego, ver §15.
+- P: ¿IP real detrás de un proxy? → R: `X-Forwarded-For` solo se lee si la conexión viene de una IP de `TRUSTED_PROXIES`; se toma la primera IP de derecha a izquierda que no sea de confianza. Sin la variable, IP de la conexión. (Diego, 2026-12-06)
+- P: ¿Quién crea el rol `omni_app`? → R: Una migración idempotente (`NOLOGIN`, sin contraseña); el operador crea el usuario con login y lo hace miembro. El usuario dueño necesita `CREATEROLE`. (Diego, 2026-12-06)
+- P: ¿`VALKEY_URL` obligatoria? → R: Sí con `APP_ENV=production` (el proceso no arranca sin ella); opcional en desarrollo y test. (Diego, 2026-12-06)
 
 ## 15. Preguntas abiertas
-
-Del paso `/clarify` (cada una con recomendación; "sí" la acepta):
-1. > PREGUNTA: **IP real detrás de un proxy.** En producción omni suele ir detrás de un proxy (Caddy, Nginx, Cloudflare), y entonces todas las peticiones parecen venir de la IP del proxy. Recomiendo: solo se lee `X-Forwarded-For` si la conexión viene de una IP listada en `TRUSTED_PROXIES`, y se toma la primera IP de derecha a izquierda que no sea de confianza. Sin esa variable, se usa la IP de la conexión.
-2. > PREGUNTA: **Quién crea el rol `omni_app`.** Recomiendo que lo cree una migración (idempotente, `NOLOGIN`, sin contraseña) y que el operador solo cree el usuario con login y lo haga miembro. Exige que el usuario dueño pueda crear roles (`CREATEROLE`), que en PostgreSQL gestionado (RDS, Cloud SQL, Neon) tiene por defecto. Alternativa: que el operador lo cree todo a mano con un script documentado.
-3. > PREGUNTA: **`VALKEY_URL` en producción.** Recomiendo que sea obligatoria con `APP_ENV=production` (el proceso no arranca sin ella) para que nadie despliegue sin rate limit por descuido; en desarrollo y test es opcional.
+Ninguna.
