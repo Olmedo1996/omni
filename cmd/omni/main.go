@@ -30,6 +30,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/platform/logging"
 	"github.com/Olmedo1996/omni/internal/platform/migrate"
 	"github.com/Olmedo1996/omni/internal/platform/observability"
+	"github.com/Olmedo1996/omni/internal/platform/ratelimit"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
@@ -128,12 +129,40 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 }
 
 func api(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) error {
-	handler, err := bootstrap.Build(ctx, cfg, pool, logger)
+	limiter, closeLimiter, err := rateLimiter(ctx, cfg, logger)
+	if err != nil {
+		logger.ErrorContext(ctx, "rate limit setup failed", "err", err)
+		return err
+	}
+	defer closeLimiter()
+
+	handler, err := bootstrap.Build(ctx, cfg, pool, limiter, logger)
 	if err != nil {
 		logger.ErrorContext(ctx, "bootstrap failed", "err", err)
 		return err
 	}
 	return serve(ctx, cfg, handler, logger)
+}
+
+// rateLimiter returns the general limit per IP, or nil when it is disabled: no
+// VALKEY_URL (only allowed outside production) or RATE_LIMIT_IP_PER_MINUTE=0. Valkey is
+// not checked at startup: it is not a source of truth and the limiter lets requests
+// through while it is down.
+func rateLimiter(ctx context.Context, cfg config.Config, logger *slog.Logger) (httpx.RateLimiter, func(), error) {
+	switch {
+	case cfg.RateLimitIPPerMinute == 0:
+		logger.InfoContext(ctx, "rate limit disabled (RATE_LIMIT_IP_PER_MINUTE=0)")
+		return nil, func() {}, nil
+	case cfg.ValkeyURL == "":
+		logger.WarnContext(ctx, "rate limit disabled: VALKEY_URL is not set")
+		return nil, func() {}, nil
+	}
+	rdb, err := ratelimit.NewValkeyClient(cfg.ValkeyURL)
+	if err != nil {
+		return nil, nil, err
+	}
+	logger.InfoContext(ctx, "rate limit enabled", "per_minute", cfg.RateLimitIPPerMinute)
+	return ratelimit.NewIPLimiter(rdb, cfg.RateLimitKey, "ip", cfg.RateLimitIPPerMinute), func() { _ = rdb.Close() }, nil
 }
 
 // work runs the job workers of every module until ctx is cancelled, then stops River:

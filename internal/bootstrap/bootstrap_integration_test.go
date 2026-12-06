@@ -25,7 +25,7 @@ func countDevUsers(t *testing.T, d *testdb.DB) int {
 
 func TestMe_Development(t *testing.T) {
 	d := testdb.NewMigrated(t)
-	h, err := bootstrap.Build(context.Background(), config.Config{Env: config.Development}, d.AppPool, discard)
+	h, err := bootstrap.Build(context.Background(), config.Config{Env: config.Development}, d.AppPool, nil, discard)
 	require.NoError(t, err)
 
 	rec := get(t, h, "/api/v1/me")
@@ -41,7 +41,7 @@ func TestMe_Development(t *testing.T) {
 	require.NotEmpty(t, me.ID)
 
 	// Starting again reuses the same user.
-	_, err = bootstrap.Build(context.Background(), config.Config{Env: config.Development}, d.AppPool, discard)
+	_, err = bootstrap.Build(context.Background(), config.Config{Env: config.Development}, d.AppPool, nil, discard)
 	require.NoError(t, err)
 	require.Equal(t, 1, countDevUsers(t, d))
 }
@@ -50,7 +50,7 @@ func TestMe_OutsideDevelopment(t *testing.T) {
 	for _, env := range []config.Env{config.Production, config.Test} {
 		t.Run(string(env), func(t *testing.T) {
 			d := testdb.NewMigrated(t)
-			h, err := bootstrap.Build(context.Background(), config.Config{Env: env}, d.AppPool, discard)
+			h, err := bootstrap.Build(context.Background(), config.Config{Env: env}, d.AppPool, nil, discard)
 			require.NoError(t, err)
 
 			rec := get(t, h, "/api/v1/me")

@@ -30,7 +30,7 @@ func timedGet(t *testing.T, h http.Handler, path string, want int) {
 func TestDatabaseDown_ProbesAndMe(t *testing.T) {
 	ctx := context.Background()
 	d := testdb.NewMigrated(t)
-	h, err := bootstrap.Build(ctx, config.Config{Env: config.Development}, d.AppPool, discard)
+	h, err := bootstrap.Build(ctx, config.Config{Env: config.Development}, d.AppPool, nil, discard)
 	require.NoError(t, err)
 
 	timedGet(t, h, "/readyz", http.StatusOK)
@@ -54,7 +54,7 @@ func TestDatabaseUnreachable_AnswersWithinTimeout(t *testing.T) {
 
 	ident := identity.New(pool, discard)
 	ping := func(ctx context.Context) error { return db.Ping(ctx, pool) }
-	h := bootstrap.NewRouter(discard, ping, identity.DevAuthenticator{UserID: uuid.New()}, ident.Mount)
+	h := bootstrap.NewRouter(discard, ping, identity.DevAuthenticator{UserID: uuid.New()}, nil, ident.Mount)
 
 	timedGet(t, h, "/readyz", http.StatusServiceUnavailable)
 	timedGet(t, h, "/api/v1/me", http.StatusServiceUnavailable)

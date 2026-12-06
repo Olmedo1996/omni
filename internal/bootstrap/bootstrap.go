@@ -22,15 +22,20 @@ import (
 	"github.com/Olmedo1996/omni/internal/platform/observability"
 )
 
-// Build returns the API handler for cfg.
-func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (http.Handler, error) {
+// Build returns the API handler for cfg. limiter is the general rate limit per IP of
+// /api/v1; nil disables it (no Valkey in development, or RATE_LIMIT_IP_PER_MINUTE=0).
+func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, limiter httpx.RateLimiter, logger *slog.Logger) (http.Handler, error) {
 	ident := identity.New(pool, logger)
 	authn, err := SelectAuthenticator(ctx, cfg, ident, logger)
 	if err != nil {
 		return nil, err
 	}
 	ping := func(ctx context.Context) error { return db.Ping(ctx, pool) }
-	return NewRouter(logger, ping, authn, ident.Mount), nil
+	var rateLimit func(http.Handler) http.Handler
+	if limiter != nil {
+		rateLimit = httpx.RateLimit(limiter, "ip", cfg.TrustedProxies, logger)
+	}
+	return NewRouter(logger, ping, authn, rateLimit, ident.Mount), nil
 }
 
 // Workers returns the job workers of every module, for the worker and all roles. Each
@@ -62,8 +67,9 @@ func SelectAuthenticator(ctx context.Context, cfg config.Config, dev DevUserEnsu
 }
 
 // NewRouter assembles middlewares, the public probes and the authenticated API.
-// mounts register module routes inside the authenticated group.
-func NewRouter(logger *slog.Logger, ping health.Pinger, authn auth.Authenticator, mounts ...func(chi.Router)) http.Handler {
+// mounts register module routes inside the API group, behind rateLimit (nil = none) and
+// authentication. The probes are never rate limited.
+func NewRouter(logger *slog.Logger, ping health.Pinger, authn auth.Authenticator, rateLimit func(http.Handler) http.Handler, mounts ...func(chi.Router)) http.Handler {
 	r := chi.NewRouter()
 	// The access log runs inside the request span, so its line carries trace_id.
 	r.Use(httpx.RequestID, observability.HTTPMiddleware(), httpx.AccessLog(logger), httpx.Recoverer(logger))
@@ -76,6 +82,9 @@ func NewRouter(logger *slog.Logger, ping health.Pinger, authn auth.Authenticator
 	}), health.ChiServerOptions{BaseRouter: r, ErrorHandlerFunc: httpx.RequestErrorHandler})
 
 	r.Group(func(r chi.Router) {
+		if rateLimit != nil {
+			r.Use(rateLimit)
+		}
 		r.Use(auth.Middleware(authn))
 		for _, mount := range mounts {
 			mount(r)

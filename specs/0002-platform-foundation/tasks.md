@@ -96,7 +96,7 @@ Orden: T1 → T2 → T3a → T3b → T4 → T5 → T6 → T7 → T8 → T9 → T
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T11, T12
 
-## T10 · Rate limit por IP con Valkey  [estado: todo]
+## T10 · Rate limit por IP con Valkey  [estado: done]
 - Módulo dueño: platform
 - Depende de: T2 (respuesta 429), T3b (config), T9 (orden en `main.go`)
 - Archivos probables: `internal/platform/ratelimit/{ratelimit.go,ratelimit_integration_test.go}`, `internal/platform/httpx/{clientip.go,clientip_test.go,ratelimit.go,ratelimit_test.go}`, `internal/bootstrap/bootstrap.go`, `cmd/omni/main.go` (cliente Valkey), `go.mod`.
