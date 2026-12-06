@@ -52,3 +52,20 @@ const FIELD_MESSAGES: Record<string, string> = {
 export function fieldErrorMessage(code: string): string {
   return FIELD_MESSAGES[code] ?? 'Valor no válido.';
 }
+
+/**
+ * Field messages of a ValidationError, keyed by the form's field names. `fieldMap` maps contract
+ * names (e.g. `display_name`) to form names; unmapped fields are ignored (the form error covers them).
+ */
+export function toFieldMessages<K extends string>(
+  err: unknown,
+  fieldMap: Record<string, K>,
+): Partial<Record<K, string>> {
+  const out: Partial<Record<K, string>> = {};
+  if (!(err instanceof ValidationError)) return out;
+  for (const f of err.fields) {
+    const key = fieldMap[f.field];
+    if (key && out[key] === undefined) out[key] = fieldErrorMessage(f.code);
+  }
+  return out;
+}

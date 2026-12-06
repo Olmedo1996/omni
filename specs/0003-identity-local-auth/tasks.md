@@ -115,7 +115,7 @@ Paralelizable sin choques: T4 y T6 entre sí y con T5; el bloque frontend T12–
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T2–T11
 
-## T13 · Frontend: registro, confirmación, olvido y reset  [estado: todo]
+## T13 · Frontend: registro, confirmación, olvido y reset  [estado: done]
 - Módulo dueño: web
 - Depende de: T12
 - Archivos probables: `modules/identity/presentation/pages/{signup-page,verify-email-page,forgot-password-page,reset-password-page}.tsx`, componentes y hooks, casos de uso y adaptador.
