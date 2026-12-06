@@ -49,3 +49,13 @@ Ejecuta `/analyze specs/NNNN-slug`. Corrige los hallazgos CRÍTICO y ALTO en spe
 - Commit de `specs/NNNN-slug/`, `docs/research/` y `docs/GLOSSARY.md` en una rama `spec/NNNN-slug` (igual que la carpeta de la spec; Conventional Commits, sin Co-Authored-By). Título del PR: `docs(specs): NNNN <qué define la spec>`.
 - Informa: ruta de la spec, número de tareas, cuáles son paralelizables, ADRs creadas, preguntas que siguen abiertas.
 - Siguiente paso: `/iniciar-impl NNNN` (mejor en una sesión nueva, tras `/clear`).
+- **Prompt de implementación.** Solo cuando todo esté listo (spec `Approved`, `/analyze` con "Listo para implementar: sí" y PR de la spec abierto), termina entregando un prompt listo para copiar y pegar en un hilo o sesión nueva, dentro de un bloque de código. Plantilla:
+  ````text
+  /iniciar-impl NNNN
+
+  Contexto: la spec NNNN <slug> está aprobada (PR <enlace>; hay que fusionarlo antes, o empezar desde su rama si aún no se fusionó). Haz `git switch main && git pull` y crea la rama `feat/NNNN-<slug>`.
+  Orden de tareas: <frontera y secuencia de tasks.md>. Paralelizables: <lista>. Archivos que tocan varias tareas (ir en serie): <lista>.
+  Verificar al implementar (hechos no confirmados en el plan): <lista o "ninguno">.
+  Reglas: TDD, un commit por tarea sin Co-Authored-By, `make check` en verde por tarea, `make test-int` si toca persistencia, subagente `reviewer` antes del PR. PR con título `feat(<modulo>): <qué hace> (spec NNNN)`. Escribe en español y explica los conceptos nuevos de Go la primera vez.
+  ````
+  Rellena cada `<…>` con datos reales de la spec, el plan y las tareas: el prompt debe entenderse sin haber leído esta conversación.
