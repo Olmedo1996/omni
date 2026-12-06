@@ -75,16 +75,17 @@ func PublicAuthRoute(r *http.Request) bool {
 	return strings.HasPrefix(p, "/api/v1/auth/") && p != "/api/v1/auth/logout"
 }
 
-// Workers returns the job workers of every module, for the worker and all roles. Each
-// module adds its own; identity sends its emails with SMTP (cfg.SMTP).
-func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (*jobs.Workers, error) {
+// Workers returns the jobs configuration of the worker and all roles: the workers and
+// periodic jobs of every module, on the default queues. identity sends its emails with
+// SMTP (cfg.SMTP).
+func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.Config, error) {
 	sender, err := mail.NewSMTPSender(cfg.SMTP)
 	if err != nil {
-		return nil, fmt.Errorf("bootstrap: %w", err)
+		return jobs.Config{}, fmt.Errorf("bootstrap: %w", err)
 	}
 	ws := jobs.NewWorkers()
 	identity.New(identity.Deps{Pool: pool, Logger: logger, Auth: cfg.Auth, LogKey: cfg.RateLimitKey, Mail: sender}).AddWorkers(ws)
-	return ws, nil
+	return jobs.Config{Logger: logger, Workers: ws, Queues: jobs.DefaultQueues(), PeriodicJobs: identity.PeriodicJobs()}, nil
 }
 
 // API configures the middlewares of the API group, in the order they run:

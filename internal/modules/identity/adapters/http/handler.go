@@ -24,6 +24,11 @@ type UseCases interface {
 	ResendVerification(ctx context.Context, email string, c app.Client) error
 	ForgotPassword(ctx context.Context, email string, c app.Client) error
 	ResetPassword(ctx context.Context, token, password string, c app.Client) error
+	UpdateProfile(ctx context.Context, userID uuid.UUID, ch app.ProfileChanges) (domain.User, error)
+	ChangePassword(ctx context.Context, a app.Authenticated, current, next string) error
+	ListSessions(ctx context.Context, a app.Authenticated) ([]domain.Session, error)
+	RevokeSession(ctx context.Context, a app.Authenticated, sessionID uuid.UUID) error
+	RevokeOtherSessions(ctx context.Context, a app.Authenticated) error
 }
 
 // Server implements the generated StrictServerInterface for the identity tag.
@@ -110,6 +115,11 @@ func principal(ctx context.Context) (auth.Principal, error) {
 	return p, nil
 }
 
+func authenticated(ctx context.Context) (app.Authenticated, error) {
+	p, err := principal(ctx)
+	return app.Authenticated{UserID: p.UserID, SessionID: p.SessionID}, err
+}
+
 // GetMe answers 200 with the principal's user, 401 without principal or when the user
 // no longer exists.
 func (s *Server) GetMe(ctx context.Context, _ GetMeRequestObject) (GetMeResponseObject, error) {
@@ -191,4 +201,87 @@ func (s *Server) ResetPassword(ctx context.Context, req ResetPasswordRequestObje
 		return nil, toHTTP(err)
 	}
 	return ResetPassword204Response{}, nil
+}
+
+// UpdateMe changes the fields present in the body.
+func (s *Server) UpdateMe(ctx context.Context, req UpdateMeRequestObject) (UpdateMeResponseObject, error) {
+	a, err := authenticated(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ch := app.ProfileChanges{DisplayName: req.Body.DisplayName, TimeZone: req.Body.TimeZone}
+	if req.Body.Locale != nil {
+		l := string(*req.Body.Locale)
+		ch.Locale = &l
+	}
+	u, err := s.uc.UpdateProfile(ctx, a.UserID, ch)
+	if err != nil {
+		return nil, toHTTP(err)
+	}
+	return UpdateMe200JSONResponse(toMe(u)), nil
+}
+
+// ChangePassword sets a new password and revokes the other sessions.
+func (s *Server) ChangePassword(ctx context.Context, req ChangePasswordRequestObject) (ChangePasswordResponseObject, error) {
+	a, err := authenticated(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.uc.ChangePassword(ctx, a, req.Body.CurrentPassword, req.Body.NewPassword); err != nil {
+		return nil, toHTTP(err)
+	}
+	return ChangePassword204Response{}, nil
+}
+
+// ListSessions lists the active sessions of the user.
+func (s *Server) ListSessions(ctx context.Context, _ ListSessionsRequestObject) (ListSessionsResponseObject, error) {
+	a, err := authenticated(ctx)
+	if err != nil {
+		return nil, err
+	}
+	list, err := s.uc.ListSessions(ctx, a)
+	if err != nil {
+		return nil, toHTTP(err)
+	}
+	items := make([]Session, len(list))
+	for i, x := range list {
+		items[i] = Session{Id: x.ID, CreatedAt: x.CreatedAt, LastSeenAt: x.LastSeenAt, Current: x.Current}
+		if x.UserAgent != "" {
+			ua := x.UserAgent
+			items[i].UserAgent = &ua
+		}
+		if x.IP.IsValid() {
+			ip := x.IP.String()
+			items[i].Ip = &ip
+		}
+	}
+	return ListSessions200JSONResponse(SessionList{Items: items}), nil
+}
+
+// RevokeSession revokes one session; revoking the current one is a logout and clears
+// the cookies.
+func (s *Server) RevokeSession(ctx context.Context, req RevokeSessionRequestObject) (RevokeSessionResponseObject, error) {
+	a, err := authenticated(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.uc.RevokeSession(ctx, a, req.Id); err != nil {
+		return nil, toHTTP(err)
+	}
+	if req.Id == a.SessionID {
+		return revokeCurrentOK{cookies: s.cookies}, nil
+	}
+	return RevokeSession204Response{}, nil
+}
+
+// RevokeOtherSessions revokes every session but the current one.
+func (s *Server) RevokeOtherSessions(ctx context.Context, _ RevokeOtherSessionsRequestObject) (RevokeOtherSessionsResponseObject, error) {
+	a, err := authenticated(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.uc.RevokeOtherSessions(ctx, a); err != nil {
+		return nil, toHTTP(err)
+	}
+	return RevokeOtherSessions204Response{}, nil
 }

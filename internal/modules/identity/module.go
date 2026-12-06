@@ -11,6 +11,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
 
 	"github.com/Olmedo1996/omni/internal/modules/identity/adapters/crypto"
 	identityhttp "github.com/Olmedo1996/omni/internal/modules/identity/adapters/http"
@@ -131,6 +132,13 @@ func (m *Module) Mount(r chi.Router) {
 // AddWorkers registers the module's job workers (worker and all roles).
 func (m *Module) AddWorkers(ws *jobs.Workers) {
 	identityjobs.AddEmailWorkers(ws, m.svc)
+	identityjobs.AddCleanupWorker(ws, m.svc, m.deps.Logger)
+}
+
+// PeriodicJobs are the module's scheduled jobs: the daily cleanup of sessions and
+// tokens.
+func PeriodicJobs() []*river.PeriodicJob {
+	return []*river.PeriodicJob{identityjobs.CleanupPeriodicJob()}
 }
 
 // EnsureDevUser creates or completes dev@omni.local with DEV_USER_PASSWORD.

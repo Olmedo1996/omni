@@ -207,3 +207,45 @@ func TestSignup(t *testing.T) {
 	require.Equal(t, http.StatusUnprocessableEntity, rec.Code)
 	require.Contains(t, rec.Body.String(), `"errors":[{"field":"password","code":"password_too_short"}]`)
 }
+
+type sessionsStub struct {
+	stub
+	list    []domain.Session
+	revoked uuid.UUID
+}
+
+func (s *sessionsStub) ListSessions(context.Context, app.Authenticated) ([]domain.Session, error) {
+	return s.list, s.err
+}
+
+func (s *sessionsStub) RevokeSession(_ context.Context, _ app.Authenticated, id uuid.UUID) error {
+	s.revoked = id
+	return s.err
+}
+
+func TestSessions(t *testing.T) {
+	p := &auth.Principal{UserID: uid, SessionID: sid}
+	at := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+	uc := &sessionsStub{list: []domain.Session{{ID: sid, UserAgent: "Firefox", CreatedAt: at, LastSeenAt: at, Current: true}}}
+	rec := serve(t, uc, p, true, http.MethodGet, "/api/v1/me/sessions", "")
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.JSONEq(t, `{"items":[{"id":"0193a6a4-0000-7000-8000-0000000000aa","user_agent":"Firefox","created_at":"2026-12-07T10:00:00Z","last_seen_at":"2026-12-07T10:00:00Z","current":true}]}`, rec.Body.String())
+
+	// Revoking another session keeps the cookies; revoking the current one clears them.
+	other := uuid.New()
+	rec = serve(t, uc, p, true, http.MethodDelete, "/api/v1/me/sessions/"+other.String(), "")
+	require.Equal(t, http.StatusNoContent, rec.Code)
+	require.Equal(t, other, uc.revoked)
+	require.Empty(t, rec.Result().Cookies())
+
+	rec = serve(t, uc, p, true, http.MethodDelete, "/api/v1/me/sessions/"+sid.String(), "")
+	require.Equal(t, http.StatusNoContent, rec.Code)
+	require.Len(t, rec.Result().Cookies(), 2)
+
+	rec = serve(t, &sessionsStub{stub: stub{err: domain.ErrSessionNotFound}}, p, true, http.MethodDelete, "/api/v1/me/sessions/"+other.String(), "")
+	require.Equal(t, http.StatusNotFound, rec.Code)
+	require.Equal(t, "not_found", problemCode(t, rec))
+
+	rec = serve(t, uc, nil, true, http.MethodGet, "/api/v1/me/sessions", "")
+	require.Equal(t, http.StatusUnauthorized, rec.Code)
+}

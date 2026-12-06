@@ -95,6 +95,14 @@ func (r logoutOK) VisitLogoutResponse(w http.ResponseWriter) error {
 	return nil
 }
 
+type revokeCurrentOK struct{ cookies Cookies }
+
+func (r revokeCurrentOK) VisitRevokeSessionResponse(w http.ResponseWriter) error {
+	r.cookies.Clear(w)
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
 func writeJSON(w http.ResponseWriter, status int, v any) error {
 	b, err := json.Marshal(v)
 	if err != nil {

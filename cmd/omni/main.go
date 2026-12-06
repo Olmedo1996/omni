@@ -178,12 +178,12 @@ func valkey(ctx context.Context, cfg config.Config, logger *slog.Logger) (*redis
 // work runs the job workers of every module until ctx is cancelled, then stops River:
 // running jobs get up to jobs.StopTimeout (10 s) and are then cancelled back to the queue.
 func work(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) error {
-	workers, err := bootstrap.Workers(cfg, pool, logger)
+	jobsCfg, err := bootstrap.Workers(cfg, pool, logger)
 	if err != nil {
 		logger.ErrorContext(ctx, "workers", "err", err)
 		return err
 	}
-	client, err := jobs.New(pool, jobs.Config{Logger: logger, Workers: workers, Queues: jobs.DefaultQueues()})
+	client, err := jobs.New(pool, jobsCfg)
 	if err != nil {
 		logger.ErrorContext(ctx, "jobs client", "err", err)
 		return err

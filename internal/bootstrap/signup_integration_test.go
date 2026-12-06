@@ -47,9 +47,9 @@ func TestSignup_EndToEndWithMailpit(t *testing.T) {
 	h, err := bootstrap.Build(ctx, cfg, d.AppPool, bootstrap.Infra{Jobs: inserter}, discard)
 	require.NoError(t, err)
 
-	workers, err := bootstrap.Workers(cfg, d.AppPool, discard)
+	jobsCfg, err := bootstrap.Workers(cfg, d.AppPool, discard)
 	require.NoError(t, err)
-	worker, err := jobs.New(d.AppPool, jobs.Config{Logger: discard, Workers: workers, Queues: jobs.DefaultQueues()})
+	worker, err := jobs.New(d.AppPool, jobsCfg)
 	require.NoError(t, err)
 	require.NoError(t, worker.Start(ctx))
 	t.Cleanup(func() { _ = worker.Stop(ctx) })

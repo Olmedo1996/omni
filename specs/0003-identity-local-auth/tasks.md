@@ -88,7 +88,7 @@ Paralelizable sin choques: T4 y T6 entre sí y con T5; el bloque frontend T12–
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T13, T14
 
-## T10 · Perfil, cambio de contraseña, sesiones activas y limpieza  [estado: todo]
+## T10 · Perfil, cambio de contraseña, sesiones activas y limpieza  [estado: done]
 - Módulo dueño: identity
 - Depende de: T7
 - Archivos probables: `internal/modules/identity/app/{update_profile.go,change_password.go,sessions.go,cleanup.go,*_test.go}`, `internal/modules/identity/adapters/jobs/cleanup_auth.go`, `adapters/http/handler.go`, `internal/bootstrap/bootstrap.go` (periodic job).
