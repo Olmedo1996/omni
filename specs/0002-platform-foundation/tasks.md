@@ -123,7 +123,8 @@ Orden: T1 → T2 → T3a → T3b → T4 → T5 → T6 → T7 → T8 → T9 → T
 - ¿Cambia contrato / migración / ADR?: actualiza ADR-0035 (solo la spec donde se configura)
 - Paralelizable con: todas
 
-## Cierre
+## Cierre  [estado: done]
+Revisión (subagente reviewer) aplicada en el commit `fix(platform): address review findings for spec 0002`. Criterios de §12 con su test en la spec.
 - `make check`, `make test-int`, `make test-race` y CI en verde.
 - Marcar la spec como `Implemented` y los criterios de §12 con el test que los cubre.
 - Informe según CLAUDE.md (resumen, archivos, decisiones, tests con resultado exacto, riesgos, pendientes).

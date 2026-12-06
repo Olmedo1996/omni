@@ -113,7 +113,7 @@ como `mise exec -- make dev`.
 | Comando | Qué hace |
 |---|---|
 | `go run ./cmd/omni migrate up` · `make migrate` | Aplica las migraciones pendientes (usuario dueño, `MIGRATION_DATABASE_URL`) |
-| `make db-app-user` | Crea o actualiza el usuario de BD de la aplicación (`omni_api`, miembro de `omni_app`) |
+| `make db-app-user` | Crea o actualiza el usuario de BD de la aplicación (`omni_api`, miembro de `omni_app`). Las variables del entorno ganan a `.env`; se niega a usar un rol superusuario o dueño de tablas |
 | `go run ./cmd/omni migrate status` | Lista las migraciones y su estado |
 | `go run ./cmd/omni api` | Solo la API (nunca migra) |
 | `go run ./cmd/omni worker` | Solo los jobs en segundo plano (River), sin HTTP. `omni all` hace API + jobs en un proceso |
