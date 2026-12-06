@@ -136,7 +136,7 @@ Los jobs llevan solo `user_id` y `locale`; **nunca** el token. El worker:
 
 | Operación concurrente | Qué garantiza | Mecanismo |
 |---|---|---|
-| Dos registros con el mismo email a la vez | Un solo usuario; el otro recibe "ya tienes cuenta" | `UNIQUE (email)` + `ON CONFLICT DO NOTHING RETURNING` |
+| Dos registros con el mismo email a la vez | Un solo usuario; el otro recibe la misma respuesta 202 y el correo que toque según el estado del usuario (confirmación, deduplicada por la unicidad del job, o "ya tienes cuenta") | `UNIQUE (email)` + `ON CONFLICT DO NOTHING RETURNING` |
 | Dos usos del mismo token (doble clic, dos pestañas) | Solo uno gana; el otro recibe `invalid_token` | `UPDATE … WHERE used_at IS NULL … RETURNING` en una sentencia |
 | Recuperar contraseña mientras se inicia sesión | La sesión creada antes del cambio queda revocada | Revocación por `user_id` en la misma transacción que el hash nuevo; el login crea la sesión después de leer el hash |
 | Varios "olvidé" seguidos | Como mucho un job pendiente por usuario y tipo | Job único de River por `(kind, user_id)` en estados pendientes; además rate limit |
@@ -238,7 +238,7 @@ Pantallas en `web/apps/dashboard/src/modules/identity/presentation/` (ADR-0036),
 - **Métricas OTel:** `omni_auth_login_total{result=success|invalid_credentials|not_verified|rate_limited}`, `omni_auth_signup_total{result}`, `omni_auth_password_reset_total{step=requested|completed}`, `omni_email_sent_total{kind,result}`, `omni_auth_hash_wait_seconds` (histograma de espera del semáforo).
 - **Logs de seguridad** (nivel info, estructurados, con `user_id` y `session_id`, **sin email, contraseña, token ni cookie**): `auth.login_succeeded`, `auth.login_failed` (sin `user_id` si no existe; con hash de IP), `auth.logout`, `auth.password_changed`, `auth.password_reset_completed`, `auth.session_revoked`, `auth.email_verified`.
 - **Spans:** login, registro y uso de token con atributos `auth.result`; nunca el email.
-- Valkey caído en rate limit de login → warning con contador `omni_ratelimit_fail_open_total` (ya de la 0002).
+- Valkey caído en rate limit de login → warning con contador `omni.ratelimit.errors` (OTel; `omni_ratelimit_errors_total` en Prometheus, ya de la 0002).
 
 ## 11. Tests
 
