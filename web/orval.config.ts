@@ -12,6 +12,8 @@ export default defineConfig({
       baseUrl: '',
       mock: true,
       clean: true,
+      // Credentials and X-CSRF-Token in one hand-written wrapper, outside src/ (cleaned on gen).
+      override: { mutator: { path: 'packages/api-client/custom-fetch.ts', name: 'customFetch' } },
     },
   },
 });

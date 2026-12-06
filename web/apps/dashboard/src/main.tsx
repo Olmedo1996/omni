@@ -9,7 +9,13 @@ import { createQueryClient } from './app/query-client';
 import { createAppRouter } from './app/router';
 
 const container = createContainer();
-const queryClient = createQueryClient();
+// A 401 in the middle of use (spec 0003 §9): forget everything cached and ask to log in again.
+const queryClient = createQueryClient({
+  onUnauthenticated: () => {
+    queryClient.clear();
+    void router.navigate({ to: '/login', search: { expired: 1 } });
+  },
+});
 const router = createAppRouter({ container, queryClient });
 
 const root = document.getElementById('root');

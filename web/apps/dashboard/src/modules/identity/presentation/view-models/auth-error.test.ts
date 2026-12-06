@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest';
+
+import { EmailNotVerifiedError, InvalidCredentialsError, RateLimitedError } from '../../domain/errors';
+import { fieldErrorMessage, formErrorMessage, waitText } from './auth-error';
+
+describe('formErrorMessage', () => {
+  it('names the problem of each domain error', () => {
+    expect(formErrorMessage(new InvalidCredentialsError())).toMatch(/no son correctos/);
+    expect(formErrorMessage(new EmailNotVerifiedError())).toMatch(/Confirma tu email/);
+    expect(formErrorMessage(new RateLimitedError(120))).toBe('Demasiados intentos. Vuelve a intentarlo en 2 minutos.');
+  });
+
+  it('says offline for a network failure and something generic otherwise', () => {
+    expect(formErrorMessage(new TypeError('Failed to fetch'))).toMatch(/Sin conexión/);
+    expect(formErrorMessage(new Error('boom'))).toMatch(/Algo salió mal/);
+  });
+});
+
+describe('waitText', () => {
+  it.each([
+    [1, '1 segundo'],
+    [30, '30 segundos'],
+    [60, '1 minuto'],
+    [61, '2 minutos'],
+  ])('%i seconds → %s', (secs, want) => {
+    expect(waitText(secs)).toBe(want);
+  });
+});
+
+it('fieldErrorMessage falls back for unknown codes', () => {
+  expect(fieldErrorMessage('password_too_common')).toMatch(/común/);
+  expect(fieldErrorMessage('whatever')).toBe('Valor no válido.');
+});

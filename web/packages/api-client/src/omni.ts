@@ -27,6 +27,7 @@ import type {
   ValidationFailedResponse
 } from './omni.schemas';
 
+import { customFetch } from '../custom-fetch';
 
 const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
   const seen = new Set<string>();
@@ -72,23 +73,16 @@ export const getGetHealthzUrl = () => {
  * Returns 200 while the process is alive. Never touches dependencies.
  * @summary Liveness probe
  */
-export const getHealthz = async ( options?: RequestInit): Promise<getHealthzResponse> => {
+export const getHealthz = async ( options?: Parameters<typeof customFetch>[1]): Promise<getHealthzResponse> => {
 
-  const res = await fetch(getGetHealthzUrl(),
+  return customFetch<getHealthzResponse>(getGetHealthzUrl(),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: getHealthzResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as getHealthzResponse
-}
+);}
 
 
 
@@ -123,23 +117,16 @@ export const getGetReadyzUrl = () => {
  * Returns 200 when the database answers within 2 seconds, 503 otherwise.
  * @summary Readiness probe
  */
-export const getReadyz = async ( options?: RequestInit): Promise<getReadyzResponse> => {
+export const getReadyz = async ( options?: Parameters<typeof customFetch>[1]): Promise<getReadyzResponse> => {
 
-  const res = await fetch(getGetReadyzUrl(),
+  return customFetch<getReadyzResponse>(getGetReadyzUrl(),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: getReadyzResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as getReadyzResponse
-}
+);}
 
 
 
@@ -184,23 +171,16 @@ export const getGetMeUrl = () => {
  * Returns the authenticated user.
  * @summary Current user
  */
-export const getMe = async ( options?: RequestInit): Promise<getMeResponse> => {
+export const getMe = async ( options?: Parameters<typeof customFetch>[1]): Promise<getMeResponse> => {
 
-  const res = await fetch(getGetMeUrl(),
+  return customFetch<getMeResponse>(getGetMeUrl(),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: getMeResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as getMeResponse
-}
+);}
 
 
 
@@ -255,23 +235,16 @@ export const getUpdateMeUrl = () => {
  * Changes display name, locale and time zone. Requires X-CSRF-Token.
  * @summary Update profile
  */
-export const updateMe = async (updateMeRequest: UpdateMeRequest, options?: RequestInit): Promise<updateMeResponse> => {
+export const updateMe = async (updateMeRequest: UpdateMeRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateMeResponse> => {
 
-  const res = await fetch(getUpdateMeUrl(),
+  return customFetch<updateMeResponse>(getUpdateMeUrl(),
   {
     ...options,
     method: 'PATCH',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(updateMeRequest)
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: updateMeResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as updateMeResponse
-}
+);}
 
 
 
@@ -326,23 +299,16 @@ export const getChangePasswordUrl = () => {
  * Checks the current password, sets the new one and revokes the other sessions (the current one stays). Requires X-CSRF-Token.
  * @summary Change password
  */
-export const changePassword = async (changePasswordRequest: ChangePasswordRequest, options?: RequestInit): Promise<changePasswordResponse> => {
+export const changePassword = async (changePasswordRequest: ChangePasswordRequest, options?: Parameters<typeof customFetch>[1]): Promise<changePasswordResponse> => {
 
-  const res = await fetch(getChangePasswordUrl(),
+  return customFetch<changePasswordResponse>(getChangePasswordUrl(),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(changePasswordRequest)
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: changePasswordResponse['data'] = body ? JSON.parse(body) : undefined
-  return { data, status: res.status, headers: res.headers } as changePasswordResponse
-}
+);}
 
 
 
@@ -387,23 +353,16 @@ export const getListSessionsUrl = () => {
  * Active sessions of the current user, most recent activity first.
  * @summary Active sessions
  */
-export const listSessions = async ( options?: RequestInit): Promise<listSessionsResponse> => {
+export const listSessions = async ( options?: Parameters<typeof customFetch>[1]): Promise<listSessionsResponse> => {
 
-  const res = await fetch(getListSessionsUrl(),
+  return customFetch<listSessionsResponse>(getListSessionsUrl(),
   {
     ...options,
     method: 'GET'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: listSessionsResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as listSessionsResponse
-}
+);}
 
 
 
@@ -453,23 +412,16 @@ export const getRevokeOtherSessionsUrl = () => {
  * Revokes every session of the current user except the current one. Requires X-CSRF-Token.
  * @summary Revoke the other sessions
  */
-export const revokeOtherSessions = async ( options?: RequestInit): Promise<revokeOtherSessionsResponse> => {
+export const revokeOtherSessions = async ( options?: Parameters<typeof customFetch>[1]): Promise<revokeOtherSessionsResponse> => {
 
-  const res = await fetch(getRevokeOtherSessionsUrl(),
+  return customFetch<revokeOtherSessionsResponse>(getRevokeOtherSessionsUrl(),
   {
     ...options,
     method: 'POST'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: revokeOtherSessionsResponse['data'] = body ? JSON.parse(body) : undefined
-  return { data, status: res.status, headers: res.headers } as revokeOtherSessionsResponse
-}
+);}
 
 
 
@@ -524,23 +476,16 @@ export const getRevokeSessionUrl = (id: string,) => {
  * Revokes one session of the current user. Revoking the current one is a logout. Requires X-CSRF-Token.
  * @summary Revoke a session
  */
-export const revokeSession = async (id: string, options?: RequestInit): Promise<revokeSessionResponse> => {
+export const revokeSession = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<revokeSessionResponse> => {
 
-  const res = await fetch(getRevokeSessionUrl(id),
+  return customFetch<revokeSessionResponse>(getRevokeSessionUrl(id),
   {
     ...options,
     method: 'DELETE'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: revokeSessionResponse['data'] = body ? JSON.parse(body) : undefined
-  return { data, status: res.status, headers: res.headers } as revokeSessionResponse
-}
+);}
 
 
 
@@ -590,23 +535,16 @@ export const getSignupUrl = () => {
  * Creates a user (no company) and sends a confirmation email. Always 202 with the same body: an existing email gets a new confirmation or an "account exists" email. The email language comes from Accept-Language.
  * @summary Sign up
  */
-export const signup = async (signupRequest: SignupRequest, options?: RequestInit): Promise<signupResponse> => {
+export const signup = async (signupRequest: SignupRequest, options?: Parameters<typeof customFetch>[1]): Promise<signupResponse> => {
 
-  const res = await fetch(getSignupUrl(),
+  return customFetch<signupResponse>(getSignupUrl(),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(signupRequest)
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: signupResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as signupResponse
-}
+);}
 
 
 
@@ -656,23 +594,16 @@ export const getVerifyEmailUrl = () => {
  * Consumes an email_verification token and marks the email as verified.
  * @summary Confirm email
  */
-export const verifyEmail = async (tokenRequest: TokenRequest, options?: RequestInit): Promise<verifyEmailResponse> => {
+export const verifyEmail = async (tokenRequest: TokenRequest, options?: Parameters<typeof customFetch>[1]): Promise<verifyEmailResponse> => {
 
-  const res = await fetch(getVerifyEmailUrl(),
+  return customFetch<verifyEmailResponse>(getVerifyEmailUrl(),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(tokenRequest)
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: verifyEmailResponse['data'] = body ? JSON.parse(body) : undefined
-  return { data, status: res.status, headers: res.headers } as verifyEmailResponse
-}
+);}
 
 
 
@@ -722,23 +653,16 @@ export const getResendVerificationUrl = () => {
  * Always 202. Enqueues a confirmation email only if the user exists and is not verified.
  * @summary Resend confirmation email
  */
-export const resendVerification = async (emailRequest: EmailRequest, options?: RequestInit): Promise<resendVerificationResponse> => {
+export const resendVerification = async (emailRequest: EmailRequest, options?: Parameters<typeof customFetch>[1]): Promise<resendVerificationResponse> => {
 
-  const res = await fetch(getResendVerificationUrl(),
+  return customFetch<resendVerificationResponse>(getResendVerificationUrl(),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(emailRequest)
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: resendVerificationResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as resendVerificationResponse
-}
+);}
 
 
 
@@ -793,23 +717,16 @@ export const getLoginUrl = () => {
  * Creates a new server session and sets the cookies __Host-omni_session (HttpOnly) and __Host-omni_csrf (readable, copy it into X-CSRF-Token); in development over http they are omni_session and omni_csrf without Secure.
  * @summary Log in
  */
-export const login = async (loginRequest: LoginRequest, options?: RequestInit): Promise<loginResponse> => {
+export const login = async (loginRequest: LoginRequest, options?: Parameters<typeof customFetch>[1]): Promise<loginResponse> => {
 
-  const res = await fetch(getLoginUrl(),
+  return customFetch<loginResponse>(getLoginUrl(),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(loginRequest)
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: loginResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as loginResponse
-}
+);}
 
 
 
@@ -849,23 +766,16 @@ export const getLogoutUrl = () => {
  * Revokes the current session and clears the cookies. 204 also without a session (idempotent).
  * @summary Log out
  */
-export const logout = async ( options?: RequestInit): Promise<logoutResponse> => {
+export const logout = async ( options?: Parameters<typeof customFetch>[1]): Promise<logoutResponse> => {
 
-  const res = await fetch(getLogoutUrl(),
+  return customFetch<logoutResponse>(getLogoutUrl(),
   {
     ...options,
     method: 'POST'
 
 
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: logoutResponse['data'] = body ? JSON.parse(body) : undefined
-  return { data, status: res.status, headers: res.headers } as logoutResponse
-}
+);}
 
 
 
@@ -915,23 +825,16 @@ export const getForgotPasswordUrl = () => {
  * Always 202. Enqueues a password reset email (link valid 1 hour, single use) only if the user exists.
  * @summary Forgot password
  */
-export const forgotPassword = async (emailRequest: EmailRequest, options?: RequestInit): Promise<forgotPasswordResponse> => {
+export const forgotPassword = async (emailRequest: EmailRequest, options?: Parameters<typeof customFetch>[1]): Promise<forgotPasswordResponse> => {
 
-  const res = await fetch(getForgotPasswordUrl(),
+  return customFetch<forgotPasswordResponse>(getForgotPasswordUrl(),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(emailRequest)
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: forgotPasswordResponse['data'] = body ? JSON.parse(body) : {}
-  return { data, status: res.status, headers: res.headers } as forgotPasswordResponse
-}
+);}
 
 
 
@@ -986,23 +889,16 @@ export const getResetPasswordUrl = () => {
  * Consumes a password_reset token, sets the new password, verifies the email, revokes every session of the user and invalidates other reset tokens. It does not log in.
  * @summary Reset password
  */
-export const resetPassword = async (resetPasswordRequest: ResetPasswordRequest, options?: RequestInit): Promise<resetPasswordResponse> => {
+export const resetPassword = async (resetPasswordRequest: ResetPasswordRequest, options?: Parameters<typeof customFetch>[1]): Promise<resetPasswordResponse> => {
 
-  const res = await fetch(getResetPasswordUrl(),
+  return customFetch<resetPasswordResponse>(getResetPasswordUrl(),
   {
     ...options,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(resetPasswordRequest)
   }
-)
-
-
-  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
-
-  const data: resetPasswordResponse['data'] = body ? JSON.parse(body) : undefined
-  return { data, status: res.status, headers: res.headers } as resetPasswordResponse
-}
+);}
 
 
 

@@ -1,6 +1,6 @@
 # Frontend (web/)
 
-Workspace pnpm: `apps/dashboard` (SPA agentes/admin), `apps/widget` (chat embebible, ligero), `packages/ui` (design system), `packages/api-client` (GENERADO por Orval, no editar), `packages/realtime-client`, `packages/config`.
+Workspace pnpm: `apps/dashboard` (SPA agentes/admin), `apps/widget` (chat embebible, ligero), `packages/ui` (design system), `packages/api-client` (GENERADO por Orval, no editar; única excepción escrita a mano: `custom-fetch.ts`, que añade `credentials` y `X-CSRF-Token` a todas las peticiones), `packages/realtime-client`, `packages/config`.
 
 ## Comandos (desde `web/`)
 `pnpm dev` · `pnpm gen` · `pnpm lint` · `pnpm typecheck` · `pnpm test` · `pnpm e2e`

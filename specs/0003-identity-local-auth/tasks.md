@@ -106,7 +106,7 @@ Paralelizable sin choques: T4 y T6 entre sí y con T5; el bloque frontend T12–
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T15 (parte de docs)
 
-## T12 · Frontend: base de autenticación, login, logout y guardia  [estado: todo]
+## T12 · Frontend: base de autenticación, login, logout y guardia  [estado: done]
 - Módulo dueño: web (módulo `identity` del dashboard)
 - Depende de: T1 (contrato y mocks)
 - Archivos probables: `web/orval.config.ts` (mutator), `web/packages/api-client/{custom-fetch.ts,package.json}`, `web/apps/dashboard/src/modules/identity/{domain,ports,adapters,application/use-cases}/**`, `presentation/{routes.ts,pages/login-page.tsx,components/login-form.tsx,hooks/**}`, `web/apps/dashboard/src/app/{query-client.ts,routes/*}`, `shared/di/container.ts`, `package.json` (react-hook-form, zod, @hookform/resolvers).

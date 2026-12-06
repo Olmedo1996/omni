@@ -4,11 +4,15 @@
 
 import { HttpIdentityApiAdapter } from '@/modules/identity/adapters/http-identity-api-adapter';
 import { createGetCurrentUser, type GetCurrentUser } from '@/modules/identity/application/use-cases/get-current-user';
+import { createLogin, type Login } from '@/modules/identity/application/use-cases/login';
+import { createLogout, type Logout } from '@/modules/identity/application/use-cases/logout';
 import type { IdentityApiPort } from '@/modules/identity/ports/identity-api-port';
 
 export interface Container {
   identity: {
     getCurrentUser: GetCurrentUser;
+    login: Login;
+    logout: Logout;
   };
 }
 
@@ -24,6 +28,8 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
   return {
     identity: {
       getCurrentUser: createGetCurrentUser(ports.identityApi),
+      login: createLogin(ports.identityApi),
+      logout: createLogout(ports.identityApi),
     },
   };
 }
