@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -15,6 +16,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/identity"
 	"github.com/Olmedo1996/omni/internal/platform/auth"
 	"github.com/Olmedo1996/omni/internal/platform/config"
+	"github.com/Olmedo1996/omni/internal/platform/csrf"
 	"github.com/Olmedo1996/omni/internal/platform/db"
 	"github.com/Olmedo1996/omni/internal/platform/httpx"
 	"github.com/Olmedo1996/omni/internal/platform/httpx/health"
@@ -35,7 +37,15 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, limiter h
 	if limiter != nil {
 		rateLimit = httpx.RateLimit(limiter, "ip", cfg.TrustedProxies, logger)
 	}
-	return NewRouter(logger, ping, authn, rateLimit, ident.Mount), nil
+	protect := csrf.Protect(cfg.Auth.Secret, cfg.Auth.PublicOrigin(), PublicAuthRoute, logger)
+	return NewRouter(logger, ping, API{Authn: authn, RateLimit: rateLimit, CSRF: protect}, ident.Mount), nil
+}
+
+// PublicAuthRoute reports the routes that work without a session (sign-up, login, the
+// email links): the CSRF check only verifies their Origin. Logout is not one of them.
+func PublicAuthRoute(r *http.Request) bool {
+	p := r.URL.Path
+	return strings.HasPrefix(p, "/api/v1/auth/") && p != "/api/v1/auth/logout"
 }
 
 // Workers returns the job workers of every module, for the worker and all roles. Each
@@ -66,13 +76,24 @@ func SelectAuthenticator(ctx context.Context, cfg config.Config, dev DevUserEnsu
 	return identity.DevAuthenticator{UserID: uid}, nil
 }
 
+// API configures the middlewares of the API group, in the order they run:
+// RateLimit (nil = none), authentication with Authn, then the others in AfterAuth order
+// and CSRF (nil = none), which need the principal.
+type API struct {
+	Authn     auth.Authenticator
+	RateLimit func(http.Handler) http.Handler
+	AfterAuth []func(http.Handler) http.Handler
+	CSRF      func(http.Handler) http.Handler
+}
+
 // NewRouter assembles middlewares, the public probes and the authenticated API.
-// mounts register module routes inside the API group, behind rateLimit (nil = none) and
-// authentication. The probes are never rate limited.
-func NewRouter(logger *slog.Logger, ping health.Pinger, authn auth.Authenticator, rateLimit func(http.Handler) http.Handler, mounts ...func(chi.Router)) http.Handler {
+// mounts register module routes inside the API group, behind the API middlewares. The
+// probes are never rate limited.
+func NewRouter(logger *slog.Logger, ping health.Pinger, api API, mounts ...func(chi.Router)) http.Handler {
 	r := chi.NewRouter()
 	// The access log runs inside the request span, so its line carries trace_id.
-	r.Use(httpx.RequestID, observability.HTTPMiddleware(), httpx.AccessLog(logger), httpx.Recoverer(logger))
+	r.Use(httpx.RequestID, observability.HTTPMiddleware(), httpx.AccessLog(logger), httpx.Recoverer(logger),
+		httpx.SecurityHeaders)
 	r.NotFound(httpx.NotFoundHandler(logger))
 	r.MethodNotAllowed(httpx.MethodNotAllowedHandler(logger))
 
@@ -82,10 +103,14 @@ func NewRouter(logger *slog.Logger, ping health.Pinger, authn auth.Authenticator
 	}), health.ChiServerOptions{BaseRouter: r, ErrorHandlerFunc: httpx.RequestErrorHandler})
 
 	r.Group(func(r chi.Router) {
-		if rateLimit != nil {
-			r.Use(rateLimit)
+		if api.RateLimit != nil {
+			r.Use(api.RateLimit)
 		}
-		r.Use(auth.Middleware(authn))
+		r.Use(auth.Middleware(api.Authn, logger))
+		r.Use(api.AfterAuth...)
+		if api.CSRF != nil {
+			r.Use(api.CSRF)
+		}
 		for _, mount := range mounts {
 			mount(r)
 		}

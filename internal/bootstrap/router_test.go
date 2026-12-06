@@ -38,17 +38,17 @@ func dbDown(context.Context) error { return errors.New("connection refused") }
 func dbUp(context.Context) error   { return nil }
 
 func TestHealthz_OKEvenWhenDatabaseIsDown(t *testing.T) {
-	rec := get(t, bootstrap.NewRouter(discard, dbDown, auth.Anonymous{}, nil), "/healthz")
+	rec := get(t, bootstrap.NewRouter(discard, dbDown, bootstrap.API{Authn: auth.Anonymous{}}), "/healthz")
 	require.Equal(t, http.StatusOK, rec.Code)
 	require.JSONEq(t, `{"status":"ok"}`, rec.Body.String())
 }
 
 func TestReadyz(t *testing.T) {
-	rec := get(t, bootstrap.NewRouter(discard, dbUp, auth.Anonymous{}, nil), "/readyz")
+	rec := get(t, bootstrap.NewRouter(discard, dbUp, bootstrap.API{Authn: auth.Anonymous{}}), "/readyz")
 	require.Equal(t, http.StatusOK, rec.Code)
 	require.JSONEq(t, `{"status":"ok"}`, rec.Body.String())
 
-	rec = get(t, bootstrap.NewRouter(discard, dbDown, auth.Anonymous{}, nil), "/readyz")
+	rec = get(t, bootstrap.NewRouter(discard, dbDown, bootstrap.API{Authn: auth.Anonymous{}}), "/readyz")
 	require.Equal(t, http.StatusServiceUnavailable, rec.Code)
 	require.Equal(t, "application/problem+json", rec.Header().Get("Content-Type"))
 	p := problem(t, rec)
@@ -67,20 +67,20 @@ func problem(t *testing.T, rec *httptest.ResponseRecorder) map[string]any {
 }
 
 func TestRouter_UnknownRouteIsNotFoundProblem(t *testing.T) {
-	rec := get(t, bootstrap.NewRouter(discard, dbUp, auth.Anonymous{}, nil), "/api/v1/nope")
+	rec := get(t, bootstrap.NewRouter(discard, dbUp, bootstrap.API{Authn: auth.Anonymous{}}), "/api/v1/nope")
 	require.Equal(t, http.StatusNotFound, rec.Code)
 	require.Equal(t, "not_found", problem(t, rec)["code"])
 }
 
 func TestRouter_WrongMethodIsMethodNotAllowedProblem(t *testing.T) {
 	rec := httptest.NewRecorder()
-	bootstrap.NewRouter(discard, dbUp, auth.Anonymous{}, nil).ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/healthz", nil))
+	bootstrap.NewRouter(discard, dbUp, bootstrap.API{Authn: auth.Anonymous{}}).ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/healthz", nil))
 	require.Equal(t, http.StatusMethodNotAllowed, rec.Code)
 	require.Equal(t, "method_not_allowed", problem(t, rec)["code"])
 }
 
 func TestRouter_SetsRequestID(t *testing.T) {
-	rec := get(t, bootstrap.NewRouter(discard, dbUp, auth.Anonymous{}, nil), "/healthz")
+	rec := get(t, bootstrap.NewRouter(discard, dbUp, bootstrap.API{Authn: auth.Anonymous{}}), "/healthz")
 	require.NotEmpty(t, rec.Header().Get("X-Request-Id"))
 }
 
@@ -91,7 +91,7 @@ func TestRouter_TracesRequestsAndLogsTraceID(t *testing.T) {
 	t.Cleanup(func() { otel.SetTracerProvider(prev) })
 
 	var logs bytes.Buffer
-	h := bootstrap.NewRouter(logging.New(&logs, slog.LevelInfo), dbUp, auth.Anonymous{}, nil)
+	h := bootstrap.NewRouter(logging.New(&logs, slog.LevelInfo), dbUp, bootstrap.API{Authn: auth.Anonymous{}})
 	get(t, h, "/api/v1/nope")
 
 	ended := spans.Ended()
@@ -114,7 +114,7 @@ func TestRouter_RateLimitOnlyOnTheAPI(t *testing.T) {
 	me := func(r chi.Router) {
 		r.Get("/api/v1/me", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	}
-	h := bootstrap.NewRouter(discard, dbUp, auth.Anonymous{}, limit, me)
+	h := bootstrap.NewRouter(discard, dbUp, bootstrap.API{Authn: auth.Anonymous{}, RateLimit: limit}, me)
 	require.Equal(t, http.StatusOK, get(t, h, "/healthz").Code)
 	require.Equal(t, http.StatusOK, get(t, h, "/readyz").Code)
 	rec := get(t, h, "/api/v1/me")
@@ -134,7 +134,52 @@ func TestRouter_RateLimitFailsOpen(t *testing.T) {
 	me := func(r chi.Router) {
 		r.Get("/api/v1/me", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 	}
-	h := bootstrap.NewRouter(discard, dbUp, auth.Anonymous{}, httpx.RateLimit(brokenLimiter{}, "ip", nil, discard), me)
+	h := bootstrap.NewRouter(discard, dbUp, bootstrap.API{Authn: auth.Anonymous{}, RateLimit: httpx.RateLimit(brokenLimiter{}, "ip", nil, discard)}, me)
 	require.Equal(t, http.StatusOK, get(t, h, "/api/v1/me").Code)
 	require.Equal(t, http.StatusOK, get(t, h, "/readyz").Code)
+}
+
+// Spec 0003 §7: auth and profile responses are never cached and no API response leaks
+// the URL (with a token) in Referer.
+func TestRouter_SecurityHeaders(t *testing.T) {
+	ok := func(r chi.Router) {
+		for _, p := range []string{"/api/v1/me", "/api/v1/me/sessions", "/api/v1/auth/login", "/api/v1/other"} {
+			r.Get(p, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
+		}
+	}
+	h := bootstrap.NewRouter(discard, dbUp, bootstrap.API{Authn: auth.Anonymous{}}, ok)
+	for _, p := range []string{"/api/v1/me", "/api/v1/me/sessions", "/api/v1/auth/login"} {
+		rec := get(t, h, p)
+		require.Equal(t, "no-store", rec.Header().Get("Cache-Control"), p)
+		require.Equal(t, "no-referrer", rec.Header().Get("Referrer-Policy"), p)
+	}
+	rec := get(t, h, "/api/v1/other")
+	require.Empty(t, rec.Header().Get("Cache-Control"))
+	require.Equal(t, "no-referrer", rec.Header().Get("Referrer-Policy"))
+	require.Equal(t, "no-referrer", get(t, h, "/api/v1/nope").Header().Get("Referrer-Policy"))
+}
+
+// Spec 0003 §5: the CSRF check runs after authentication, inside the API group.
+func TestRouter_CSRFAfterAuth(t *testing.T) {
+	var seen bool
+	csrfMW := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			_, seen = auth.PrincipalFrom(r.Context())
+			next.ServeHTTP(w, r)
+		})
+	}
+	me := func(r chi.Router) {
+		r.Post("/api/v1/me", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	}
+	h := bootstrap.NewRouter(discard, dbUp, bootstrap.API{Authn: always{}, CSRF: csrfMW}, me)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/me", nil))
+	require.Equal(t, http.StatusNoContent, rec.Code)
+	require.True(t, seen, "the CSRF middleware sees the principal")
+}
+
+type always struct{}
+
+func (always) Authenticate(*http.Request) (auth.Principal, bool, error) {
+	return auth.Principal{SessionID: [16]byte{1}}, true, nil
 }

@@ -25,6 +25,6 @@ type DevAuthenticator struct {
 var _ auth.Authenticator = DevAuthenticator{}
 
 // Authenticate always returns the development user.
-func (a DevAuthenticator) Authenticate(*http.Request) (auth.Principal, bool) {
-	return auth.Principal{UserID: a.UserID}, true
+func (a DevAuthenticator) Authenticate(*http.Request) (auth.Principal, bool, error) {
+	return auth.Principal{UserID: a.UserID}, true, nil
 }

@@ -1,31 +1,37 @@
 // Package auth resolves who makes a request. Authenticators put a Principal in the
-// request context; handlers read it with PrincipalFrom. Spec 0003 adds the session
-// authenticator; until then only Anonymous and the development authenticator exist.
+// request context; handlers read it with PrincipalFrom. The session authenticator lives
+// in the identity module (spec 0003).
 package auth
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 
 	"github.com/google/uuid"
+
+	"github.com/Olmedo1996/omni/internal/platform/httpx"
 )
 
-// Principal is the authenticated user.
+// Principal is the authenticated user and the session the request came with.
 type Principal struct {
-	UserID uuid.UUID
+	UserID    uuid.UUID
+	SessionID uuid.UUID
 }
 
 // Authenticator finds the principal of a request. ok=false means "not authenticated";
-// the handler decides whether that is a 401.
+// the handler decides whether that is a 401. err means it could not tell (the database
+// is down): the request is answered 503, never treated as anonymous, so an outage does
+// not log everybody out.
 type Authenticator interface {
-	Authenticate(r *http.Request) (p Principal, ok bool)
+	Authenticate(r *http.Request) (p Principal, ok bool, err error)
 }
 
-// Anonymous never authenticates anyone. It is the authenticator outside development.
+// Anonymous never authenticates anyone.
 type Anonymous struct{}
 
 // Authenticate always reports no principal.
-func (Anonymous) Authenticate(*http.Request) (Principal, bool) { return Principal{}, false }
+func (Anonymous) Authenticate(*http.Request) (Principal, bool, error) { return Principal{}, false, nil }
 
 type principalKey struct{}
 
@@ -40,11 +46,17 @@ func PrincipalFrom(ctx context.Context) (Principal, bool) {
 	return p, ok
 }
 
-// Middleware stores the principal found by a in the request context.
-func Middleware(a Authenticator) func(http.Handler) http.Handler {
+// Middleware stores the principal found by a in the request context, or answers 503
+// service_unavailable when a fails.
+func Middleware(a Authenticator, logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if p, ok := a.Authenticate(r); ok {
+			p, ok, err := a.Authenticate(r)
+			if err != nil {
+				httpx.WriteError(w, r, logger, httpx.ServiceUnavailable(err))
+				return
+			}
+			if ok {
 				r = r.WithContext(WithPrincipal(r.Context(), p))
 			}
 			next.ServeHTTP(w, r)

@@ -29,12 +29,12 @@ func (s stubGetMe) Execute(context.Context, uuid.UUID) (domain.User, error) { re
 
 type fixed struct{ p auth.Principal }
 
-func (f fixed) Authenticate(*http.Request) (auth.Principal, bool) { return f.p, true }
+func (f fixed) Authenticate(*http.Request) (auth.Principal, bool, error) { return f.p, true, nil }
 
 func serve(t *testing.T, getMe identityhttp.MeGetter, authn auth.Authenticator) *httptest.ResponseRecorder {
 	t.Helper()
 	r := chi.NewRouter()
-	r.Use(auth.Middleware(authn))
+	r.Use(auth.Middleware(authn, slog.New(slog.NewTextHandler(io.Discard, nil))))
 	identityhttp.HandlerFromMux(identityhttp.NewStrictHandlerWithOptions(identityhttp.NewServer(getMe), nil,
 		identityhttp.StrictHTTPServerOptions{
 			RequestErrorHandlerFunc:  httpx.RequestErrorHandler,

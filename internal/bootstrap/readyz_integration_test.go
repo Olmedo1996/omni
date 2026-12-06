@@ -54,7 +54,7 @@ func TestDatabaseUnreachable_AnswersWithinTimeout(t *testing.T) {
 
 	ident := identity.New(pool, discard)
 	ping := func(ctx context.Context) error { return db.Ping(ctx, pool) }
-	h := bootstrap.NewRouter(discard, ping, identity.DevAuthenticator{UserID: uuid.New()}, nil, ident.Mount)
+	h := bootstrap.NewRouter(discard, ping, bootstrap.API{Authn: identity.DevAuthenticator{UserID: uuid.New()}}, ident.Mount)
 
 	timedGet(t, h, "/readyz", http.StatusServiceUnavailable)
 	timedGet(t, h, "/api/v1/me", http.StatusServiceUnavailable)

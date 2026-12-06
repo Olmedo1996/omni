@@ -43,7 +43,7 @@ Paralelizable sin choques: T4 y T6 entre sí y con T5; el bloque frontend T12–
 - ¿Cambia contrato / migración / ADR?: dependencia nueva `go-mail` (justificar en el PR)
 - Paralelizable con: T5, T6
 
-## T5 · CSRF, `Principal` con sesión y cabeceras de seguridad  [estado: todo]
+## T5 · CSRF, `Principal` con sesión y cabeceras de seguridad  [estado: done]
 - Módulo dueño: platform
 - Depende de: T3 (`AUTH_SECRET`, `APP_PUBLIC_URL`)
 - Archivos probables: `internal/platform/csrf/{csrf.go,csrf_test.go}`, `internal/platform/auth/auth.go`, `internal/platform/httpx/headers.go`, `internal/bootstrap/bootstrap.go` (orden de middlewares), `web/apps/dashboard/index.html` (meta `referrer`).
