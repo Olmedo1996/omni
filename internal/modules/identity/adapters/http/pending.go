@@ -12,16 +12,6 @@ import (
 
 func notImplemented() error { return httpx.NewError(http.StatusNotImplemented, "not_implemented", "") }
 
-// ForgotPassword answers 501 until T9.
-func (s *Server) ForgotPassword(context.Context, ForgotPasswordRequestObject) (ForgotPasswordResponseObject, error) {
-	return nil, notImplemented()
-}
-
-// ResetPassword answers 501 until T9.
-func (s *Server) ResetPassword(context.Context, ResetPasswordRequestObject) (ResetPasswordResponseObject, error) {
-	return nil, notImplemented()
-}
-
 // UpdateMe answers 501 until T10.
 func (s *Server) UpdateMe(context.Context, UpdateMeRequestObject) (UpdateMeResponseObject, error) {
 	return nil, notImplemented()

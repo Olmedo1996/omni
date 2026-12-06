@@ -79,7 +79,7 @@ Paralelizable sin choques: T4 y T6 entre sí y con T5; el bloque frontend T12–
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T13
 
-## T9 · Recuperación de contraseña  [estado: todo]
+## T9 · Recuperación de contraseña  [estado: done]
 - Módulo dueño: identity
 - Depende de: T8
 - Archivos probables: `internal/modules/identity/app/{forgot_password.go,reset_password.go,*_test.go}`, `internal/modules/identity/adapters/jobs/send_password_reset.go`, plantillas, `adapters/http/handler.go`.

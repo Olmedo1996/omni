@@ -19,6 +19,7 @@ func counter(name, desc string) metric.Int64Counter {
 var (
 	loginTotal     = counter("omni.auth.login", "Login attempts by result.")
 	signupTotal    = counter("omni.auth.signup", "Sign-ups by result.")
+	resetTotal     = counter("omni.auth.password_reset", "Password resets by result.")
 	emailSentTotal = counter("omni.email.sent", "Emails sent by kind and result.")
 )
 

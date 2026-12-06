@@ -22,6 +22,8 @@ type UseCases interface {
 	Signup(ctx context.Context, in app.SignupInput, c app.Client) error
 	VerifyEmail(ctx context.Context, token string, c app.Client) error
 	ResendVerification(ctx context.Context, email string, c app.Client) error
+	ForgotPassword(ctx context.Context, email string, c app.Client) error
+	ResetPassword(ctx context.Context, token, password string, c app.Client) error
 }
 
 // Server implements the generated StrictServerInterface for the identity tag.
@@ -173,4 +175,20 @@ func (s *Server) ResendVerification(ctx context.Context, req ResendVerificationR
 		return nil, toHTTP(err)
 	}
 	return ResendVerification202JSONResponse(accepted), nil
+}
+
+// ForgotPassword answers 202 whether or not the account exists.
+func (s *Server) ForgotPassword(ctx context.Context, req ForgotPasswordRequestObject) (ForgotPasswordResponseObject, error) {
+	if err := s.uc.ForgotPassword(ctx, req.Body.Email, info(ctx).client); err != nil {
+		return nil, toHTTP(err)
+	}
+	return ForgotPassword202JSONResponse(accepted), nil
+}
+
+// ResetPassword sets the new password; the user logs in afterwards.
+func (s *Server) ResetPassword(ctx context.Context, req ResetPasswordRequestObject) (ResetPasswordResponseObject, error) {
+	if err := s.uc.ResetPassword(ctx, req.Body.Token, req.Body.Password, info(ctx).client); err != nil {
+		return nil, toHTTP(err)
+	}
+	return ResetPassword204Response{}, nil
 }
