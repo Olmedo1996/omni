@@ -1,6 +1,6 @@
 # 0003 · Login local con email y contraseña
 
-**Estado:** Draft · **Módulo dueño:** identity (backend `internal/modules/identity`, frontend `web/apps/dashboard/src/modules/identity`) · **Fecha:** 2026-12-06
+**Estado:** Approved (Diego, 2026-12-06) · **Módulo dueño:** identity (backend `internal/modules/identity`, frontend `web/apps/dashboard/src/modules/identity`) · **Fecha:** 2026-12-06
 
 > Segunda spec de la Fase 1 en el backlog de la [spec 0000](../0000-mvp-scope/spec.md#16-backlog-ordenado-de-specs). Depende de la [0002](../0002-platform-foundation/spec.md) (implementada) y de la estructura de frontend de [ADR-0036](../../docs/adr/0036-frontend-hexagonal-modules.md) (PR #14). Cubre I1, I5 e I6 de [chatwoot-features.md](../../docs/research/chatwoot-features.md) y el paso de login del journey A1.
 
@@ -36,7 +36,7 @@ Además, Diego quiere añadir Google y Keycloak más adelante (spec 0020) sin re
 - Avatar (necesita subida de archivos) y cambio de email (necesita su propia confirmación) → spec posterior de perfil.
 - Tokens de API para integraciones (ADR-0020) → spec que los necesite.
 - Tabla de auditoría consultable → spec de auditoría; aquí los eventos de seguridad van a logs estructurados.
-- Borrar cuentas sin confirmar → se decidirá con datos reales (§15).
+- Borrar cuentas sin confirmar → se decidirá con datos reales (§14).
 
 ## 3. Actores, tenant y permisos
 
@@ -49,12 +49,13 @@ Además, Diego quiere añadir Google y Keycloak más adelante (spec 0020) sin re
 ## 4. Flujos
 
 ### Registro
-1. El visitante envía email, nombre y contraseña (`POST /api/v1/auth/signup`). El idioma de los correos sale de `Accept-Language` (es si no hay coincidencia).
+1. El visitante envía email, nombre, contraseña y la zona horaria del navegador (`POST /api/v1/auth/signup`; `UTC` si falta o no es válida). El idioma de los correos sale de `Accept-Language` (es si no hay coincidencia).
 2. Si `SIGNUP_ENABLED=false` → 403 `signup_disabled`.
 3. Se valida el formato del email y la contraseña (§5). Error → 422 con `errors` por campo.
 4. En una transacción global: `INSERT INTO users … ON CONFLICT (email) DO NOTHING`.
    - Fila nueva → se crea su `auth_identity` `local` con el hash y se encola `identity.send_verification_email`.
-   - Email ya existente → se encola `identity.send_account_exists` al dueño (el correo le invita a iniciar sesión o recuperar la contraseña).
+   - Email ya existente y confirmado → se encola `identity.send_account_exists` al dueño (el correo le invita a iniciar sesión o recuperar la contraseña).
+   - Email ya existente sin confirmar → se encola otra vez `identity.send_verification_email` (no se cambia la contraseña guardada).
 5. Respuesta **siempre** 202 con el mismo cuerpo ("revisa tu correo"), exista o no la cuenta.
 
 ### Confirmación de email
@@ -296,10 +297,12 @@ Decisiones del interrogatorio (Diego aceptó todas las recomendaciones, 2026-12-
 - P: ¿Estructura del frontend? → R: Módulos hexagonales como ocr-system (ADR-0036, PR #14), antes de esta spec. (Diego, 2026-12-06)
 - Decididos por Claude sin objeción (2026-12-06): Argon2id con parámetros OWASP; CSRF por doble envío firmado + comprobación de `Origin`; tokens de correo y de sesión guardados solo como hash; limpieza diaria de sesiones y tokens caducados.
 
+### Clarificaciones (2026-12-06)
+- P: ¿Confirmar el email inicia sesión? → R: No: lleva al login (el enlace puede abrirse en otro dispositivo). (Diego, 2026-12-06)
+- P: Registro con un email que existe pero sin confirmar → R: se reenvía el correo de confirmación, no "ya tienes cuenta". (Diego, 2026-12-06)
+- P: ¿Zona horaria inicial? → R: La del navegador, enviada en el registro (`time_zone`); `UTC` si no es válida. (Diego, 2026-12-06)
+- P: ¿Borrar cuentas nunca confirmadas? → R: No por ahora; el dueño real recupera el control con "olvidé mi contraseña". Se revisa con datos reales. (Diego, 2026-12-06)
+- P: Instalación propia con `SIGNUP_ENABLED=false` antes de la 0004 → R: Se acepta que no pueda crear usuarios hasta la 0004 (primer admin). (Diego, 2026-12-06)
+
 ## 15. Preguntas abiertas
-Pendientes de `/clarify` (2026-12-06), con la recomendación entre paréntesis:
-> PREGUNTA 1: ¿Confirmar el email inicia sesión? (No: lleva al login; el enlace puede abrirse en otro dispositivo.)
-> PREGUNTA 2: Si alguien se registra con un email que existe pero **no está confirmado**, ¿qué correo se envía? (Otra vez el de confirmación, no "ya tienes cuenta".)
-> PREGUNTA 3: ¿Zona horaria inicial? (La del navegador, enviada en el registro; `UTC` si no es válida.)
-> PREGUNTA 4: ¿Se borran las cuentas nunca confirmadas? (No por ahora; el dueño real recupera el control con "olvidé mi contraseña". Se revisa con datos reales.)
-> PREGUNTA 5: Con `SIGNUP_ENABLED=false` y sin la 0004, una instalación propia no puede crear usuarios. (Se acepta: el primer admin llega en la 0004 y aún no hay instalaciones propias en producción.)
+Ninguna.
