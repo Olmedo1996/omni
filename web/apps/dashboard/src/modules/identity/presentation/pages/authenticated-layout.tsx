@@ -11,7 +11,7 @@ export function AuthenticatedLayout() {
     <>
       <header>
         <nav aria-label="Principal">
-          <Link to="/">Inicio</Link>
+          <Link to="/">Inicio</Link> · <Link to="/settings/profile">Perfil</Link>
         </nav>
         <button
           type="button"

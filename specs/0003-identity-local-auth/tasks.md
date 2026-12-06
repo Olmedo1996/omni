@@ -124,7 +124,7 @@ Paralelizable sin choques: T4 y T6 entre sí y con T5; el bloque frontend T12–
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T8–T11
 
-## T14 · Frontend: perfil, contraseña y sesiones activas  [estado: todo]
+## T14 · Frontend: perfil, contraseña y sesiones activas  [estado: done]
 - Módulo dueño: web
 - Depende de: T12
 - Archivos probables: `modules/identity/presentation/pages/profile-page.tsx`, componentes `profile-form`, `change-password-form`, `sessions-list`, hooks y casos de uso.

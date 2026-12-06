@@ -77,12 +77,18 @@ export function createIdentityRoutes(root: AnyRoute) {
     component: lazyRouteComponent(() => import('./pages/me-page'), 'MePage'),
   });
 
+  const profileRoute = createRoute({
+    getParentRoute: () => authenticatedRoute,
+    path: '/settings/profile',
+    component: lazyRouteComponent(() => import('./pages/profile-page'), 'ProfilePage'),
+  });
+
   return [
     loginRoute,
     signupRoute,
     verifyEmailRoute,
     forgotPasswordRoute,
     resetPasswordRoute,
-    authenticatedRoute.addChildren([meRoute]),
+    authenticatedRoute.addChildren([meRoute, profileRoute]),
   ] as const;
 }
