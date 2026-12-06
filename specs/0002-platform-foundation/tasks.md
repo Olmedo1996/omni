@@ -33,7 +33,7 @@ Orden: T1 → T2 → T3a → T3b → T4 → T5 → T6 → T7 → T8 → T9 → T
 - ¿Cambia contrato / migración / ADR?: migración nueva
 - Paralelizable con: T1, T2
 
-## T3b · Dos conexiones de BD en config, `cmd`, compose y CI  [estado: todo]
+## T3b · Dos conexiones de BD en config, `cmd`, compose y CI  [estado: done]
 - Módulo dueño: platform
 - Depende de: T3a
 - Archivos probables: `internal/platform/config/{config.go,config_test.go}`, `cmd/omni/main.go`, `Makefile` (`dev`, `app-up`, `migrate`), `docker-compose.yml`, `.env.example`, `mise.toml` si fija variables, `.github/workflows/ci.yml` (e2e), `docs/guides/LOCAL_SETUP.md`.

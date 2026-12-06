@@ -57,21 +57,35 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
 		return errUsage
 	}
-	role := args[0]
 	switch {
-	case role == "api" && len(args) == 1, role == "all" && len(args) == 1:
-	case role == "migrate" && len(args) == 2 && (args[1] == "up" || args[1] == "status"):
+	case (args[0] == "api" || args[0] == "all") && len(args) == 1:
+	case args[0] == "migrate" && len(args) == 2 && (args[1] == "up" || args[1] == "status"):
 	default:
 		return errUsage
 	}
+	role, err := config.ParseRole(args[0])
+	if err != nil {
+		return errUsage
+	}
 
-	cfg, err := config.Load()
+	cfg, err := config.Load(role)
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, err)
 		return err
 	}
-	logger := logging.New(stdout, cfg.LogLevel).With("version", version, "role", role)
+	logger := logging.New(stdout, cfg.LogLevel).With("version", version, "role", string(role))
 
+	if role == config.RoleMigrate || role == config.RoleAll {
+		status := role == config.RoleMigrate && args[1] == "status"
+		if err := runMigrations(ctx, cfg, status, stdout, logger); err != nil {
+			return err
+		}
+		if role == config.RoleMigrate {
+			return nil
+		}
+	}
+
+	// The API connects as the application user: row level security applies to it.
 	pool, err := db.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		logger.ErrorContext(ctx, "open database", "err", err)
@@ -79,29 +93,36 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	}
 	defer pool.Close()
 
-	if role == "migrate" && args[1] == "status" {
-		if err := migrate.Status(ctx, pool, stdout); err != nil {
-			logger.ErrorContext(ctx, "migrate status failed", "err", err)
-			return err
-		}
-		return nil
-	}
-	if role == "migrate" || role == "all" {
-		if err := migrate.Up(ctx, pool, logger); err != nil {
-			logger.ErrorContext(ctx, "migrate failed", "err", err)
-			return err
-		}
-		if role == "migrate" {
-			return nil
-		}
-	}
-
 	handler, err := bootstrap.Build(ctx, cfg, pool, logger)
 	if err != nil {
 		logger.ErrorContext(ctx, "bootstrap failed", "err", err)
 		return err
 	}
 	return serve(ctx, cfg, handler, logger)
+}
+
+// runMigrations connects as the owner of the tables, applies the migrations (or lists
+// them) and closes that connection before anything else runs.
+func runMigrations(ctx context.Context, cfg config.Config, status bool, stdout io.Writer, logger *slog.Logger) error {
+	owner, err := db.Open(ctx, cfg.MigrationDatabaseURL)
+	if err != nil {
+		logger.ErrorContext(ctx, "open migration database", "err", err)
+		return err
+	}
+	defer owner.Close()
+
+	if status {
+		if err := migrate.Status(ctx, owner, stdout); err != nil {
+			logger.ErrorContext(ctx, "migrate status failed", "err", err)
+			return err
+		}
+		return nil
+	}
+	if err := migrate.Up(ctx, owner, logger); err != nil {
+		logger.ErrorContext(ctx, "migrate failed", "err", err)
+		return err
+	}
+	return nil
 }
 
 func serve(ctx context.Context, cfg config.Config, handler http.Handler, logger *slog.Logger) error {

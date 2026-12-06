@@ -74,7 +74,8 @@ make infra-stop      # parar conservando datos
 
 | Servicio | URL |
 |---|---|
-| PostgreSQL | `postgres://omni:omni@localhost:5432/omni` |
+| PostgreSQL (dueño, migraciones) | `postgres://omni:omni@localhost:5432/omni` |
+| PostgreSQL (aplicación) | `postgres://omni_api:omni_api@localhost:5432/omni` (lo crea `make db-app-user`) |
 | Valkey | `redis://localhost:6379` |
 | S3 API / consola | http://localhost:9000 · http://localhost:9001/rustfs/console/ (`omni` / `omni-dev-secret`) |
 | Mailpit | http://localhost:8025 |
@@ -85,8 +86,24 @@ Para borrar los datos y empezar de cero: `docker compose down -v` (pide confirma
 ## 5b. Arrancar la aplicación
 
 ```bash
-make dev             # infra + `omni all` (migra y arranca la API en :8080) + Vite en :5173
+make dev             # infra + migraciones + usuario de BD de la app + `omni all` (API en :8080) + Vite en :5173
 ```
+
+**Dos usuarios de base de datos (desde la spec 0002).** La aplicación se conecta con `omni_api`
+(`DATABASE_URL`), que no es dueño de ninguna tabla: así la RLS (reglas de PostgreSQL que filtran filas
+por empresa) se le aplica siempre. Las migraciones usan el dueño `omni` (`MIGRATION_DATABASE_URL`).
+`make dev` crea `omni_api` con `make db-app-user` (idempotente) después de migrar.
+
+Si tu `.env` es anterior a la spec 0002, cámbialo así (o cópialo de nuevo desde `.env.example`):
+
+```bash
+APP_DB_USER=omni_api
+APP_DB_PASSWORD=omni_api
+DATABASE_URL=postgres://omni_api:omni_api@localhost:5432/omni?sslmode=disable
+MIGRATION_DATABASE_URL=postgres://omni:omni@localhost:5432/omni?sslmode=disable
+```
+
+y ejecuta `make migrate && make db-app-user` una vez (vale con el volumen de datos que ya tienes).
 
 Abre http://localhost:5173: debe decir **"Hola, Dev"**. El usuario `dev@omni.local` existe solo con
 `APP_ENV=development` (lo fija tu `.env`); sin `APP_ENV` el backend se comporta como producción y
@@ -95,10 +112,11 @@ como `mise exec -- make dev`.
 
 | Comando | Qué hace |
 |---|---|
-| `go run ./cmd/omni migrate up` · `make migrate` | Aplica las migraciones pendientes |
+| `go run ./cmd/omni migrate up` · `make migrate` | Aplica las migraciones pendientes (usuario dueño, `MIGRATION_DATABASE_URL`) |
+| `make db-app-user` | Crea o actualiza el usuario de BD de la aplicación (`omni_api`, miembro de `omni_app`) |
 | `go run ./cmd/omni migrate status` | Lista las migraciones y su estado |
 | `go run ./cmd/omni api` | Solo la API (nunca migra) |
-| `make app-up` · `make app-down` | Backend en Docker (`omni-migrate` y después `omni`, perfil `app`), publicado solo en `127.0.0.1:8080` |
+| `make app-up` · `make app-down` | Backend en Docker (`omni-migrate`, `make db-app-user` y después `omni`, perfil `app`), publicado solo en `127.0.0.1:8080` |
 | `curl localhost:8080/healthz` · `curl localhost:8080/readyz` | Vivo · listo (BD disponible) |
 | `make e2e` | Playwright contra `make dev` en marcha (`pnpm -C web/apps/dashboard exec playwright install chromium` la primera vez) |
 
@@ -155,4 +173,5 @@ claude                # /iniciar-spec <idea>  →  /iniciar-impl NNNN
 | Claude no ve las skills | Ejecútalo desde la raíz del repo; `/skills` para listarlas |
 | Claude no puede leer `../chatwoot` | Reinicia Claude tras `make chatwoot-ref`; revisa `.claude/settings.local.json` |
 | `make check` falla en "el código generado no está al día" | Ejecuta `make gen` y haz commit de lo generado (también falla si lo generado está sin commit) |
+| `config: MIGRATION_DATABASE_URL is required` o `password authentication failed for user "omni_api"` | `.env` anterior a la spec 0002: ver §5b (dos usuarios de BD) y ejecuta `make db-app-user` |
 | `/api/v1/me` responde 401 en local | Falta `APP_ENV=development` en `.env`, o el proceso no lo lee (usa `mise exec -- …`) |

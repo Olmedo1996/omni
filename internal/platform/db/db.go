@@ -23,7 +23,7 @@ func Open(ctx context.Context, url string) (*pgxpool.Pool, error) {
 	cfg, err := pgxpool.ParseConfig(url)
 	if err != nil {
 		// The parse error can include the URL with its password: do not wrap it.
-		return nil, errors.New("db: invalid DATABASE_URL")
+		return nil, errors.New("db: invalid database URL")
 	}
 	cfg.ConnConfig.ConnectTimeout = ConnectTimeout
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)

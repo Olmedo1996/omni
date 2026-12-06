@@ -2,11 +2,14 @@
 package config
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/netip"
 	"os"
 	"strconv"
+	"strings"
 )
 
 // Env is the deployment environment. Only Development enables developer conveniences
@@ -20,27 +23,73 @@ const (
 	Production  Env = "production"
 )
 
+// Role is the process role, chosen by the subcommand (ADR-0019). It decides which
+// variables are required.
+type Role string
+
+// Process roles.
+const (
+	RoleAPI     Role = "api"
+	RoleWorker  Role = "worker"
+	RoleMigrate Role = "migrate"
+	RoleAll     Role = "all"
+)
+
+// ParseRole validates a subcommand name.
+func ParseRole(s string) (Role, error) {
+	switch r := Role(s); r {
+	case RoleAPI, RoleWorker, RoleMigrate, RoleAll:
+		return r, nil
+	default:
+		return "", fmt.Errorf("config: unknown role %q", s)
+	}
+}
+
+// servesHTTP reports whether the role runs the API (and so the rate limit).
+func (r Role) servesHTTP() bool { return r == RoleAPI || r == RoleAll }
+
+// DefaultRateLimitIPPerMinute is the general limit per client IP (spec 0002 §7).
+const DefaultRateLimitIPPerMinute = 1200
+
+// minRateLimitKeyLen is the minimum RATE_LIMIT_KEY length: 32 bytes for HMAC-SHA256.
+const minRateLimitKeyLen = 32
+
 // Config is the process configuration.
 type Config struct {
-	Env         Env
+	Env Env
+	// DatabaseURL connects as the application user (api, worker, all): a member of
+	// omni_app without owner rights, so row level security applies.
 	DatabaseURL string
+	// MigrationDatabaseURL connects as the owner of the tables (migrate, and the
+	// migration step of all).
+	MigrationDatabaseURL string
 	// APIHost is the listen address. Development defaults to 127.0.0.1 so the development
 	// authenticator is never reachable from the network; other environments listen on all
 	// interfaces. Containers set API_HOST=0.0.0.0 (compose publishes only on 127.0.0.1).
 	APIHost  string
 	APIPort  int
 	LogLevel slog.Level
+	// ValkeyURL holds the rate limit counters. Empty outside production disables the
+	// rate limit (with a warning at startup).
+	ValkeyURL string
+	// RateLimitIPPerMinute is the general limit per client IP; 0 disables it.
+	RateLimitIPPerMinute int
+	// RateLimitKey is the HMAC key for client IPs in Valkey. The same on every replica;
+	// generated at startup outside production when RATE_LIMIT_KEY is empty.
+	RateLimitKey []byte
+	// TrustedProxies are the proxies whose X-Forwarded-For is believed.
+	TrustedProxies []netip.Prefix
 }
 
 // IsDevelopment reports whether developer conveniences may be enabled.
 func (c Config) IsDevelopment() bool { return c.Env == Development }
 
-// Load reads the configuration from the process environment.
-func Load() (Config, error) { return LoadFrom(os.Getenv) }
+// Load reads the configuration of role from the process environment.
+func Load(role Role) (Config, error) { return LoadFrom(role, os.Getenv) }
 
 // LoadFrom reads the configuration using getenv, so tests can inject values.
-func LoadFrom(getenv func(string) string) (Config, error) {
-	cfg := Config{APIPort: 8080, LogLevel: slog.LevelInfo}
+func LoadFrom(role Role, getenv func(string) string) (Config, error) {
+	cfg := Config{APIPort: 8080, LogLevel: slog.LevelInfo, RateLimitIPPerMinute: DefaultRateLimitIPPerMinute}
 
 	switch v := Env(getenv("APP_ENV")); v {
 	case "":
@@ -52,8 +101,12 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 	}
 
 	cfg.DatabaseURL = getenv("DATABASE_URL")
-	if cfg.DatabaseURL == "" {
-		return Config{}, errors.New("config: DATABASE_URL is required")
+	cfg.MigrationDatabaseURL = getenv("MIGRATION_DATABASE_URL")
+	if role != RoleMigrate && cfg.DatabaseURL == "" {
+		return Config{}, fmt.Errorf("config: DATABASE_URL is required for %q (application database user)", role)
+	}
+	if (role == RoleMigrate || role == RoleAll) && cfg.MigrationDatabaseURL == "" {
+		return Config{}, fmt.Errorf("config: MIGRATION_DATABASE_URL is required for %q (owner of the tables)", role)
 	}
 
 	cfg.APIHost = getenv("API_HOST")
@@ -74,5 +127,65 @@ func LoadFrom(getenv func(string) string) (Config, error) {
 			return Config{}, fmt.Errorf("config: LOG_LEVEL %q: %w", v, err)
 		}
 	}
+
+	if err := loadRateLimit(&cfg, role, getenv); err != nil {
+		return Config{}, err
+	}
 	return cfg, nil
+}
+
+func loadRateLimit(cfg *Config, role Role, getenv func(string) string) error {
+	strict := cfg.Env == Production && role.servesHTTP()
+
+	cfg.ValkeyURL = getenv("VALKEY_URL")
+	if strict && cfg.ValkeyURL == "" {
+		return errors.New("config: VALKEY_URL is required with APP_ENV=production (rate limit counters)")
+	}
+
+	if v := getenv("RATE_LIMIT_IP_PER_MINUTE"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 {
+			return fmt.Errorf("config: RATE_LIMIT_IP_PER_MINUTE %q is not a number >= 0", v)
+		}
+		cfg.RateLimitIPPerMinute = n
+	}
+
+	switch key := getenv("RATE_LIMIT_KEY"); {
+	case key == "" && strict:
+		return errors.New("config: RATE_LIMIT_KEY is required with APP_ENV=production (same value on every replica)")
+	case key == "":
+		cfg.RateLimitKey = make([]byte, minRateLimitKeyLen)
+		_, _ = rand.Read(cfg.RateLimitKey) // never fails since Go 1.24
+	case len(key) < minRateLimitKeyLen:
+		return fmt.Errorf("config: RATE_LIMIT_KEY must have at least %d characters", minRateLimitKeyLen)
+	default:
+		cfg.RateLimitKey = []byte(key)
+	}
+
+	if v := strings.TrimSpace(getenv("TRUSTED_PROXIES")); v != "" {
+		for part := range strings.SplitSeq(v, ",") {
+			p, err := parsePrefix(strings.TrimSpace(part))
+			if err != nil {
+				return fmt.Errorf("config: TRUSTED_PROXIES %q: %w", part, err)
+			}
+			cfg.TrustedProxies = append(cfg.TrustedProxies, p)
+		}
+	}
+	return nil
+}
+
+// parsePrefix accepts a CIDR or a single IP (as /32 or /128).
+func parsePrefix(s string) (netip.Prefix, error) {
+	if !strings.Contains(s, "/") {
+		a, err := netip.ParseAddr(s)
+		if err != nil {
+			return netip.Prefix{}, err
+		}
+		return netip.PrefixFrom(a, a.BitLen()), nil
+	}
+	p, err := netip.ParsePrefix(s)
+	if err != nil {
+		return netip.Prefix{}, err
+	}
+	return p.Masked(), nil
 }
