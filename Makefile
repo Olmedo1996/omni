@@ -18,7 +18,7 @@ doctor: ## Comprueba que el entorno está listo
 	@bash scripts/doctor.sh
 
 # ---------- Infraestructura local ----------
-.PHONY: infra-up infra-up-obs infra-stop infra-logs infra-ps db-shell db-shell-ro
+.PHONY: infra-up infra-up-obs infra-stop infra-logs infra-ps db-shell db-shell-ro db-app-user
 infra-up: ## Levanta PostgreSQL, Valkey, S3 y Mailpit
 	$(COMPOSE) up -d --wait postgres valkey mailpit
 	$(COMPOSE) up -d s3
@@ -31,7 +31,9 @@ infra-logs: ## Logs de la infraestructura
 	$(COMPOSE) logs -f --tail=100
 infra-ps: ## Estado de los contenedores
 	$(COMPOSE) ps -a
-db-shell: ## psql como usuario de la app
+db-app-user: ## Crea o actualiza el usuario de BD de la aplicación (omni_api, miembro de omni_app). Tras migrar
+	@bash scripts/db/create-app-user.sh
+db-shell: ## psql como usuario dueño de las tablas
 	$(COMPOSE) exec postgres psql -U omni -d omni
 db-shell-ro: ## psql como usuario de solo lectura (seguro para Claude)
 	$(COMPOSE) exec -e PGPASSWORD=omni_ro postgres psql -h localhost -U omni_ro -d omni

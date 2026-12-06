@@ -24,7 +24,7 @@ Orden: T1 → T2 → T3a → T3b → T4 → T5 → T6 → T7 → T8 → T9 → T
 - ¿Cambia contrato / migración / ADR?: contrato (compatible: solo añade campos)
 - Paralelizable con: T1, T3a
 
-## T3a · Rol `omni_app`, usuario de aplicación y `testdb`  [estado: todo]
+## T3a · Rol `omni_app`, usuario de aplicación y `testdb`  [estado: done]
 - Módulo dueño: platform
 - Depende de: —
 - Archivos probables: `migrations/<ts>_create_app_role.sql`, `scripts/db/create-app-user.sh`, `Makefile` (`db-app-user`), `internal/platform/testdb/testdb.go` (`AppPool`), tests de integración existentes (pasan a `AppPool`), `internal/platform/tx/privileges_integration_test.go`.

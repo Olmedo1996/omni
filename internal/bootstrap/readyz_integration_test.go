@@ -30,7 +30,7 @@ func timedGet(t *testing.T, h http.Handler, path string, want int) {
 func TestDatabaseDown_ProbesAndMe(t *testing.T) {
 	ctx := context.Background()
 	d := testdb.NewMigrated(t)
-	h, err := bootstrap.Build(ctx, config.Config{Env: config.Development}, d.Pool, discard)
+	h, err := bootstrap.Build(ctx, config.Config{Env: config.Development}, d.AppPool, discard)
 	require.NoError(t, err)
 
 	timedGet(t, h, "/readyz", http.StatusOK)
