@@ -23,7 +23,12 @@ components:
   schemas:
     Problem:
       $ref: "./schemas/problem.yaml#/Problem"
+    FieldError:
+      $ref: "./schemas/problem.yaml#/FieldError"
     Health:
       $ref: "./schemas/health.yaml#/Health"
     Me:
       $ref: "./schemas/me.yaml#/Me"
+  responses:
+    TooManyRequests:
+      $ref: "./responses/errors.yaml#/TooManyRequests"

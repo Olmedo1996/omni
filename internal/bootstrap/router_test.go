@@ -2,6 +2,7 @@ package bootstrap_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -41,7 +42,32 @@ func TestReadyz(t *testing.T) {
 	rec = get(t, bootstrap.NewRouter(discard, dbDown, auth.Anonymous{}), "/readyz")
 	require.Equal(t, http.StatusServiceUnavailable, rec.Code)
 	require.Equal(t, "application/problem+json", rec.Header().Get("Content-Type"))
-	require.JSONEq(t, `{"type":"about:blank","title":"Service Unavailable","status":503}`, rec.Body.String())
+	p := problem(t, rec)
+	require.Equal(t, "service_unavailable", p["code"])
+	require.Equal(t, "/readyz", p["instance"])
+	require.Equal(t, rec.Header().Get("X-Request-Id"), p["request_id"])
+	require.NotContains(t, rec.Body.String(), "connection refused")
+}
+
+func problem(t *testing.T, rec *httptest.ResponseRecorder) map[string]any {
+	t.Helper()
+	require.Equal(t, "application/problem+json", rec.Header().Get("Content-Type"))
+	var p map[string]any
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &p))
+	return p
+}
+
+func TestRouter_UnknownRouteIsNotFoundProblem(t *testing.T) {
+	rec := get(t, bootstrap.NewRouter(discard, dbUp, auth.Anonymous{}), "/api/v1/nope")
+	require.Equal(t, http.StatusNotFound, rec.Code)
+	require.Equal(t, "not_found", problem(t, rec)["code"])
+}
+
+func TestRouter_WrongMethodIsMethodNotAllowedProblem(t *testing.T) {
+	rec := httptest.NewRecorder()
+	bootstrap.NewRouter(discard, dbUp, auth.Anonymous{}).ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/healthz", nil))
+	require.Equal(t, http.StatusMethodNotAllowed, rec.Code)
+	require.Equal(t, "method_not_allowed", problem(t, rec)["code"])
 }
 
 func TestRouter_SetsRequestID(t *testing.T) {

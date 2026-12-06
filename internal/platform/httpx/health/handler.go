@@ -2,7 +2,6 @@ package health
 
 import (
 	"context"
-	"net/http"
 
 	"github.com/Olmedo1996/omni/internal/platform/httpx"
 )
@@ -28,8 +27,7 @@ func (h *Probes) GetHealthz(context.Context, GetHealthzRequestObject) (GetHealth
 // GetReadyz is readiness: 503 when the database does not answer in time.
 func (h *Probes) GetReadyz(ctx context.Context, _ GetReadyzRequestObject) (GetReadyzResponseObject, error) {
 	if err := h.ping(ctx); err != nil {
-		p := httpx.NewProblem(http.StatusServiceUnavailable)
-		return GetReadyz503ApplicationProblemPlusJSONResponse{Type: p.Type, Title: p.Title, Status: p.Status}, nil
+		return nil, httpx.ServiceUnavailable(err)
 	}
 	return GetReadyz200JSONResponse{Status: Ok}, nil
 }

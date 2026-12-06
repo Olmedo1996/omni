@@ -7,16 +7,42 @@
  *
  * OpenAPI spec version: 0.1.0
  */
+export interface FieldError {
+  /** Field in dot notation. */
+  field: string;
+  /** Stable snake_case code of the field error. */
+  code: string;
+  /** Explanation for people, in English. */
+  detail?: string;
+}
+
 /**
- * RFC 9457 problem details (minimal; spec 0002 adds detail, instance, code and trace id).
+ * RFC 9457 problem details. Every API error uses it. Clients translate by `code`, never
+ * by `title` or `detail`. Generic codes: bad_request (400), validation_failed (422),
+ * unauthorized (401), forbidden (403), not_found (404, also when the resource belongs
+ * to another tenant), method_not_allowed (405), conflict (409), rate_limited (429),
+ * internal (500), service_unavailable (503). Modules add codes with their prefix
+ * (for example identity.email_taken).
  */
 export interface Problem {
   /** URI reference that identifies the problem type. */
   type: string;
-  /** Short, human-readable summary. */
+  /** Standard text of the HTTP status. */
   title: string;
   /** HTTP status code. */
   status: number;
+  /** Stable snake_case error code. It never changes meaning once published. */
+  code: string;
+  /** Explanation for people, in English. Never present on 5xx. */
+  detail?: string;
+  /** Request path without query string. */
+  instance: string;
+  /** The X-Request-Id of the request. */
+  request_id: string;
+  /** W3C trace id, when the request was traced. */
+  trace_id?: string;
+  /** Only for validation_failed. One entry per invalid field. */
+  errors?: FieldError[];
 }
 
 export type HealthStatus = typeof HealthStatus[keyof typeof HealthStatus];
@@ -35,4 +61,9 @@ export interface Me {
   email: string;
   display_name: string;
 }
+
+/**
+ * Rate limit exceeded (code rate_limited). Retry after the given seconds.
+ */
+export type TooManyRequestsResponse = Problem;
 

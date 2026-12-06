@@ -57,11 +57,13 @@ func SelectAuthenticator(ctx context.Context, cfg config.Config, dev DevUserEnsu
 func NewRouter(logger *slog.Logger, ping health.Pinger, authn auth.Authenticator, mounts ...func(chi.Router)) http.Handler {
 	r := chi.NewRouter()
 	r.Use(httpx.RequestID, httpx.AccessLog(logger), httpx.Recoverer(logger))
+	r.NotFound(httpx.NotFoundHandler(logger))
+	r.MethodNotAllowed(httpx.MethodNotAllowedHandler(logger))
 
-	health.HandlerFromMux(health.NewStrictHandlerWithOptions(health.NewProbes(ping), nil, health.StrictHTTPServerOptions{
+	health.HandlerWithOptions(health.NewStrictHandlerWithOptions(health.NewProbes(ping), nil, health.StrictHTTPServerOptions{
 		RequestErrorHandlerFunc:  httpx.RequestErrorHandler,
 		ResponseErrorHandlerFunc: httpx.ResponseErrorHandler(logger),
-	}), r)
+	}), health.ChiServerOptions{BaseRouter: r, ErrorHandlerFunc: httpx.RequestErrorHandler})
 
 	r.Group(func(r chi.Router) {
 		r.Use(auth.Middleware(authn))

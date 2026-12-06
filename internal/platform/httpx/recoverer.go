@@ -21,7 +21,7 @@ func Recoverer(logger *slog.Logger) func(http.Handler) http.Handler {
 						slog.String("panic_type", fmt.Sprintf("%T", rec)),
 						slog.String("stack", string(debug.Stack())),
 						slog.String("request_id", RequestIDFrom(r.Context())))
-					WriteProblem(w, http.StatusInternalServerError)
+					WriteError(w, r, logger, Internal(nil))
 				}
 			}()
 			next.ServeHTTP(w, r)

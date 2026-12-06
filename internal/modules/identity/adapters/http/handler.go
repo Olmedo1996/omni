@@ -3,7 +3,6 @@ package http
 import (
 	"context"
 	"errors"
-	"net/http"
 
 	"github.com/google/uuid"
 
@@ -29,22 +28,19 @@ var _ StrictServerInterface = (*Server)(nil)
 
 // GetMe answers 200 with the principal's user, 401 without principal or when the user
 // no longer exists (an invalid session), and 503 on any other error (the database).
+// Errors are returned as *httpx.Error: httpx.ResponseErrorHandler writes the problem with
+// instance, request_id and trace_id, which the typed responses cannot know.
 func (s *Server) GetMe(ctx context.Context, _ GetMeRequestObject) (GetMeResponseObject, error) {
 	p, ok := auth.PrincipalFrom(ctx)
 	if !ok {
-		return GetMe401ApplicationProblemPlusJSONResponse(problem(http.StatusUnauthorized)), nil
+		return nil, httpx.Unauthorized()
 	}
 	u, err := s.getMe.Execute(ctx, p.UserID)
 	switch {
 	case errors.Is(err, domain.ErrUserNotFound):
-		return GetMe401ApplicationProblemPlusJSONResponse(problem(http.StatusUnauthorized)), nil
+		return nil, httpx.Unauthorized()
 	case err != nil:
-		return GetMe503ApplicationProblemPlusJSONResponse(problem(http.StatusServiceUnavailable)), nil
+		return nil, httpx.ServiceUnavailable(err)
 	}
 	return GetMe200JSONResponse{Id: u.ID, Email: u.Email, DisplayName: u.DisplayName}, nil
-}
-
-func problem(status int) Problem {
-	p := httpx.NewProblem(status)
-	return Problem{Type: p.Type, Title: p.Title, Status: p.Status}
 }

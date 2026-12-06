@@ -15,7 +15,7 @@ Orden: T1 → T2 → T3a → T3b → T4 → T5 → T6 → T7 → T8 → T9 → T
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T2, T3a
 
-## T2 · problem+json completo  [estado: todo]
+## T2 · problem+json completo  [estado: done]
 - Módulo dueño: platform
 - Depende de: —
 - Archivos probables: `contracts/openapi/schemas/problem.yaml`, `contracts/openapi/openapi.yaml` (`components/responses/TooManyRequests`), `contracts/openapi/paths/identity.yaml`, `internal/platform/httpx/{problem.go,strict.go,recoverer.go,httpx_test.go}`, `internal/platform/auth/auth.go`, `internal/platform/httpx/health/handler.go`, `internal/modules/identity/adapters/http/handler.go`, `internal/bootstrap/bootstrap.go` (NotFound/MethodNotAllowed de chi), generados (`make gen`).

@@ -35,11 +35,11 @@ func New(pool *pgxpool.Pool, logger *slog.Logger) *Module {
 
 // Mount registers the identity HTTP routes on r.
 func (m *Module) Mount(r chi.Router) {
-	identityhttp.HandlerFromMux(identityhttp.NewStrictHandlerWithOptions(
+	identityhttp.HandlerWithOptions(identityhttp.NewStrictHandlerWithOptions(
 		identityhttp.NewServer(m.getMe), nil, identityhttp.StrictHTTPServerOptions{
 			RequestErrorHandlerFunc:  httpx.RequestErrorHandler,
 			ResponseErrorHandlerFunc: httpx.ResponseErrorHandler(m.logger),
-		}), r)
+		}), identityhttp.ChiServerOptions{BaseRouter: r, ErrorHandlerFunc: httpx.RequestErrorHandler})
 }
 
 // EnsureDevUser creates or finds the development user and returns its id.

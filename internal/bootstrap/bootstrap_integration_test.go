@@ -55,8 +55,7 @@ func TestMe_OutsideDevelopment(t *testing.T) {
 
 			rec := get(t, h, "/api/v1/me")
 			require.Equal(t, http.StatusUnauthorized, rec.Code)
-			require.Equal(t, "application/problem+json", rec.Header().Get("Content-Type"))
-			require.JSONEq(t, `{"type":"about:blank","title":"Unauthorized","status":401}`, rec.Body.String())
+			require.Equal(t, "unauthorized", problem(t, rec)["code"])
 			require.Zero(t, countDevUsers(t, d), "no dev user outside development")
 		})
 	}

@@ -1,0 +1,12 @@
+TooManyRequests:
+  description: Rate limit exceeded (code rate_limited). Retry after the given seconds.
+  headers:
+    Retry-After:
+      description: Seconds to wait before retrying.
+      schema:
+        type: integer
+        minimum: 1
+  content:
+    application/problem+json:
+      schema:
+        $ref: "../schemas/problem.yaml#/Problem"

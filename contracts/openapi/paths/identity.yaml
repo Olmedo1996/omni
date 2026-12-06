@@ -17,6 +17,8 @@ me:
           application/problem+json:
             schema:
               $ref: "../schemas/problem.yaml#/Problem"
+      "429":
+        $ref: "../responses/errors.yaml#/TooManyRequests"
       "503":
         description: A dependency (the database) is not available.
         content:
