@@ -42,5 +42,7 @@ func (s *Server) GetMe(ctx context.Context, _ GetMeRequestObject) (GetMeResponse
 	case err != nil:
 		return nil, httpx.ServiceUnavailable(err)
 	}
-	return GetMe200JSONResponse{Id: u.ID, Email: u.Email, DisplayName: u.DisplayName}, nil
+	// locale, time_zone and email_verified come from the user once T7 adds them to the
+	// domain; until then they are the defaults of the users table.
+	return GetMe200JSONResponse{Id: u.ID, Email: u.Email, DisplayName: u.DisplayName, Locale: Es, TimeZone: "UTC"}, nil
 }

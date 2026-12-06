@@ -10,3 +10,33 @@ TooManyRequests:
     application/problem+json:
       schema:
         $ref: "../schemas/problem.yaml#/Problem"
+Unauthorized:
+  description: No valid session (code unauthorized). The response clears the session cookies.
+  content:
+    application/problem+json:
+      schema:
+        $ref: "../schemas/problem.yaml#/Problem"
+Forbidden:
+  description: |
+    The request failed the CSRF check (code csrf_failed): Origin is not APP_PUBLIC_URL and
+    Sec-Fetch-Site is not same-origin, or X-CSRF-Token does not match the session.
+  content:
+    application/problem+json:
+      schema:
+        $ref: "../schemas/problem.yaml#/Problem"
+ValidationFailed:
+  description: |
+    Invalid fields (code validation_failed), one entry per field in errors. Field codes:
+    invalid_email, required, too_long, password_too_short, password_too_long,
+    password_too_common, password_equals_email, invalid_locale, invalid_time_zone,
+    invalid_password (current_password does not match).
+  content:
+    application/problem+json:
+      schema:
+        $ref: "../schemas/problem.yaml#/Problem"
+ServiceUnavailable:
+  description: A dependency (the database) is not available, or too many password hashes are being computed (code service_unavailable).
+  content:
+    application/problem+json:
+      schema:
+        $ref: "../schemas/problem.yaml#/Problem"

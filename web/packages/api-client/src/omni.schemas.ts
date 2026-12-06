@@ -56,14 +56,125 @@ export interface Health {
   status: HealthStatus;
 }
 
+export type Locale = typeof Locale[keyof typeof Locale];
+
+
+export const Locale = {
+  es: 'es',
+  en: 'en',
+} as const;
+
 export interface Me {
   id: string;
   email: string;
   display_name: string;
+  locale: Locale;
+  /** IANA time zone, for example Europe/Madrid. */
+  time_zone: string;
+  email_verified: boolean;
+}
+
+export interface SignupRequest {
+  /** @maxLength 254 */
+  email: string;
+  /** @maxLength 100 */
+  display_name: string;
+  /** 10 to 128 Unicode characters, not a common password and not the email. */
+  password: string;
+  /** IANA time zone of the browser. UTC when missing or invalid. */
+  time_zone?: string;
+}
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface TokenRequest {
+  /** The one-time token from the email link. */
+  token: string;
+}
+
+export interface EmailRequest {
+  email: string;
+}
+
+export interface ResetPasswordRequest {
+  token: string;
+  password: string;
+}
+
+/**
+ * Only the fields present change.
+ */
+export interface UpdateMeRequest {
+  /** @maxLength 100 */
+  display_name?: string;
+  locale?: Locale;
+  /** Valid IANA time zone. */
+  time_zone?: string;
+}
+
+export interface ChangePasswordRequest {
+  current_password: string;
+  new_password: string;
+}
+
+export type AcceptedStatus = typeof AcceptedStatus[keyof typeof AcceptedStatus];
+
+
+export const AcceptedStatus = {
+  accepted: 'accepted',
+} as const;
+
+/**
+ * Same body whether or not the account exists (no enumeration).
+ */
+export interface Accepted {
+  status: AcceptedStatus;
+}
+
+export interface Session {
+  id: string;
+  /** Browser user agent, cut to 256 characters. */
+  user_agent?: string;
+  ip?: string;
+  created_at: string;
+  last_seen_at: string;
+  /** True for the session that made the request. */
+  current: boolean;
+}
+
+export interface SessionList {
+  items: Session[];
 }
 
 /**
  * Rate limit exceeded (code rate_limited). Retry after the given seconds.
  */
 export type TooManyRequestsResponse = Problem;
+
+/**
+ * No valid session (code unauthorized). The response clears the session cookies.
+ */
+export type UnauthorizedResponse = Problem;
+
+/**
+ * The request failed the CSRF check (code csrf_failed): Origin is not APP_PUBLIC_URL and
+ * Sec-Fetch-Site is not same-origin, or X-CSRF-Token does not match the session.
+ */
+export type ForbiddenResponse = Problem;
+
+/**
+ * Invalid fields (code validation_failed), one entry per field in errors. Field codes:
+ * invalid_email, required, too_long, password_too_short, password_too_long,
+ * password_too_common, password_equals_email, invalid_locale, invalid_time_zone,
+ * invalid_password (current_password does not match).
+ */
+export type ValidationFailedResponse = Problem;
+
+/**
+ * A dependency (the database) is not available, or too many password hashes are being computed (code service_unavailable).
+ */
+export type ServiceUnavailableResponse = Problem;
 

@@ -62,7 +62,7 @@ func TestGetMe(t *testing.T) {
 			getMe:    stubGetMe{user: domain.User{ID: uid, Email: "dev@omni.local", DisplayName: "Dev"}},
 			authn:    signedIn,
 			status:   http.StatusOK,
-			wantBody: `{"id":"0193a6a4-0000-7000-8000-000000000001","email":"dev@omni.local","display_name":"Dev"}`,
+			wantBody: `{"id":"0193a6a4-0000-7000-8000-000000000001","email":"dev@omni.local","display_name":"Dev","locale":"es","time_zone":"UTC","email_verified":false}`,
 		},
 		{
 			name:     "no principal",

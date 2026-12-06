@@ -1,0 +1,102 @@
+SignupRequest:
+  type: object
+  required: [email, display_name, password]
+  properties:
+    email:
+      type: string
+      maxLength: 254
+    display_name:
+      type: string
+      maxLength: 100
+    password:
+      type: string
+      description: 10 to 128 Unicode characters, not a common password and not the email.
+    time_zone:
+      type: string
+      description: IANA time zone of the browser. UTC when missing or invalid.
+LoginRequest:
+  type: object
+  required: [email, password]
+  properties:
+    email:
+      type: string
+    password:
+      type: string
+TokenRequest:
+  type: object
+  required: [token]
+  properties:
+    token:
+      type: string
+      description: The one-time token from the email link.
+EmailRequest:
+  type: object
+  required: [email]
+  properties:
+    email:
+      type: string
+ResetPasswordRequest:
+  type: object
+  required: [token, password]
+  properties:
+    token:
+      type: string
+    password:
+      type: string
+UpdateMeRequest:
+  type: object
+  description: Only the fields present change.
+  properties:
+    display_name:
+      type: string
+      maxLength: 100
+    locale:
+      $ref: "./me.yaml#/Locale"
+    time_zone:
+      type: string
+      description: Valid IANA time zone.
+ChangePasswordRequest:
+  type: object
+  required: [current_password, new_password]
+  properties:
+    current_password:
+      type: string
+    new_password:
+      type: string
+Accepted:
+  type: object
+  description: Same body whether or not the account exists (no enumeration).
+  required: [status]
+  properties:
+    status:
+      type: string
+      enum: [accepted]
+Session:
+  type: object
+  required: [id, created_at, last_seen_at, current]
+  properties:
+    id:
+      type: string
+      format: uuid
+    user_agent:
+      type: string
+      description: Browser user agent, cut to 256 characters.
+    ip:
+      type: string
+    created_at:
+      type: string
+      format: date-time
+    last_seen_at:
+      type: string
+      format: date-time
+    current:
+      type: boolean
+      description: True for the session that made the request.
+SessionList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/Session"

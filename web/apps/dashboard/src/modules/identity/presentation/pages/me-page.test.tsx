@@ -41,7 +41,14 @@ function renderMe() {
 describe('MePage', () => {
   it('greets the user', async () => {
     server.use(
-      getGetMeMockHandler({ id: '0193a6a4-0000-7000-8000-000000000001', email: 'dev@omni.local', display_name: 'Dev' }),
+      getGetMeMockHandler({
+        id: '0193a6a4-0000-7000-8000-000000000001',
+        email: 'dev@omni.local',
+        display_name: 'Dev',
+        locale: 'es',
+        time_zone: 'UTC',
+        email_verified: true,
+      }),
     );
     renderMe();
     expect(await screen.findByRole('heading', { name: 'Hola, Dev' })).toBeInTheDocument();
@@ -60,7 +67,14 @@ describe('MePage', () => {
     expect(await screen.findByText('No se pudo conectar con el servidor')).toBeInTheDocument();
 
     server.use(
-      getGetMeMockHandler({ id: '0193a6a4-0000-7000-8000-000000000001', email: 'dev@omni.local', display_name: 'Dev' }),
+      getGetMeMockHandler({
+        id: '0193a6a4-0000-7000-8000-000000000001',
+        email: 'dev@omni.local',
+        display_name: 'Dev',
+        locale: 'es',
+        time_zone: 'UTC',
+        email_verified: true,
+      }),
     );
     const user = userEvent.setup();
     await user.tab();

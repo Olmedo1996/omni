@@ -8,12 +8,45 @@
  * OpenAPI spec version: 0.1.0
  */
 import type {
+  Accepted,
+  ChangePasswordRequest,
+  EmailRequest,
+  ForbiddenResponse,
   Health,
+  LoginRequest,
   Me,
   Problem,
-  TooManyRequestsResponse
+  ResetPasswordRequest,
+  ServiceUnavailableResponse,
+  SessionList,
+  SignupRequest,
+  TokenRequest,
+  TooManyRequestsResponse,
+  UnauthorizedResponse,
+  UpdateMeRequest,
+  ValidationFailedResponse
 } from './omni.schemas';
 
+
+const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries = source instanceof Headers
+      ? source.entries()
+      : Symbol.iterator in source
+        ? Array.from(source as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string])
+        : Object.entries<string | number | boolean | bigint | readonly string[] | undefined>(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase())) layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<RequestInit['headers'], Record<string, unknown>>;
+};
 
 export type getHealthzResponse200 = {
   data: Health
@@ -116,7 +149,7 @@ export type getMeResponse200 = {
 }
 
 export type getMeResponse401 = {
-  data: Problem
+  data: UnauthorizedResponse
   status: 401
 }
 
@@ -126,7 +159,7 @@ export type getMeResponse429 = {
 }
 
 export type getMeResponse503 = {
-  data: Problem
+  data: ServiceUnavailableResponse
   status: 503
 }
 
@@ -148,7 +181,7 @@ export const getGetMeUrl = () => {
 }
 
 /**
- * Returns the authenticated user. 401 when there is no authenticated user.
+ * Returns the authenticated user.
  * @summary Current user
  */
 export const getMe = async ( options?: RequestInit): Promise<getMeResponse> => {
@@ -167,6 +200,808 @@ export const getMe = async ( options?: RequestInit): Promise<getMeResponse> => {
 
   const data: getMeResponse['data'] = body ? JSON.parse(body) : {}
   return { data, status: res.status, headers: res.headers } as getMeResponse
+}
+
+
+
+export type updateMeResponse200 = {
+  data: Me
+  status: 200
+}
+
+export type updateMeResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateMeResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type updateMeResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type updateMeResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type updateMeResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type updateMeResponseSuccess = (updateMeResponse200) & {
+  headers: Headers;
+};
+export type updateMeResponseError = (updateMeResponse401 | updateMeResponse403 | updateMeResponse422 | updateMeResponse429 | updateMeResponse503) & {
+  headers: Headers;
+};
+
+export type updateMeResponse = (updateMeResponseSuccess | updateMeResponseError)
+
+export const getUpdateMeUrl = () => {
+
+
+
+
+  return `/api/v1/me`
+}
+
+/**
+ * Changes display name, locale and time zone. Requires X-CSRF-Token.
+ * @summary Update profile
+ */
+export const updateMe = async (updateMeRequest: UpdateMeRequest, options?: RequestInit): Promise<updateMeResponse> => {
+
+  const res = await fetch(getUpdateMeUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateMeRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: updateMeResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as updateMeResponse
+}
+
+
+
+export type changePasswordResponse204 = {
+  data: void
+  status: 204
+}
+
+export type changePasswordResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type changePasswordResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type changePasswordResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type changePasswordResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type changePasswordResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type changePasswordResponseSuccess = (changePasswordResponse204) & {
+  headers: Headers;
+};
+export type changePasswordResponseError = (changePasswordResponse401 | changePasswordResponse403 | changePasswordResponse422 | changePasswordResponse429 | changePasswordResponse503) & {
+  headers: Headers;
+};
+
+export type changePasswordResponse = (changePasswordResponseSuccess | changePasswordResponseError)
+
+export const getChangePasswordUrl = () => {
+
+
+
+
+  return `/api/v1/me/password`
+}
+
+/**
+ * Checks the current password, sets the new one and revokes the other sessions (the current one stays). Requires X-CSRF-Token.
+ * @summary Change password
+ */
+export const changePassword = async (changePasswordRequest: ChangePasswordRequest, options?: RequestInit): Promise<changePasswordResponse> => {
+
+  const res = await fetch(getChangePasswordUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(changePasswordRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: changePasswordResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as changePasswordResponse
+}
+
+
+
+export type listSessionsResponse200 = {
+  data: SessionList
+  status: 200
+}
+
+export type listSessionsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listSessionsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listSessionsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listSessionsResponseSuccess = (listSessionsResponse200) & {
+  headers: Headers;
+};
+export type listSessionsResponseError = (listSessionsResponse401 | listSessionsResponse429 | listSessionsResponse503) & {
+  headers: Headers;
+};
+
+export type listSessionsResponse = (listSessionsResponseSuccess | listSessionsResponseError)
+
+export const getListSessionsUrl = () => {
+
+
+
+
+  return `/api/v1/me/sessions`
+}
+
+/**
+ * Active sessions of the current user, most recent activity first.
+ * @summary Active sessions
+ */
+export const listSessions = async ( options?: RequestInit): Promise<listSessionsResponse> => {
+
+  const res = await fetch(getListSessionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: listSessionsResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as listSessionsResponse
+}
+
+
+
+export type revokeOtherSessionsResponse204 = {
+  data: void
+  status: 204
+}
+
+export type revokeOtherSessionsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type revokeOtherSessionsResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type revokeOtherSessionsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type revokeOtherSessionsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type revokeOtherSessionsResponseSuccess = (revokeOtherSessionsResponse204) & {
+  headers: Headers;
+};
+export type revokeOtherSessionsResponseError = (revokeOtherSessionsResponse401 | revokeOtherSessionsResponse403 | revokeOtherSessionsResponse429 | revokeOtherSessionsResponse503) & {
+  headers: Headers;
+};
+
+export type revokeOtherSessionsResponse = (revokeOtherSessionsResponseSuccess | revokeOtherSessionsResponseError)
+
+export const getRevokeOtherSessionsUrl = () => {
+
+
+
+
+  return `/api/v1/me/sessions/revoke-others`
+}
+
+/**
+ * Revokes every session of the current user except the current one. Requires X-CSRF-Token.
+ * @summary Revoke the other sessions
+ */
+export const revokeOtherSessions = async ( options?: RequestInit): Promise<revokeOtherSessionsResponse> => {
+
+  const res = await fetch(getRevokeOtherSessionsUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: revokeOtherSessionsResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as revokeOtherSessionsResponse
+}
+
+
+
+export type revokeSessionResponse204 = {
+  data: void
+  status: 204
+}
+
+export type revokeSessionResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type revokeSessionResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type revokeSessionResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type revokeSessionResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type revokeSessionResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type revokeSessionResponseSuccess = (revokeSessionResponse204) & {
+  headers: Headers;
+};
+export type revokeSessionResponseError = (revokeSessionResponse401 | revokeSessionResponse403 | revokeSessionResponse404 | revokeSessionResponse429 | revokeSessionResponse503) & {
+  headers: Headers;
+};
+
+export type revokeSessionResponse = (revokeSessionResponseSuccess | revokeSessionResponseError)
+
+export const getRevokeSessionUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/me/sessions/${id}`
+}
+
+/**
+ * Revokes one session of the current user. Revoking the current one is a logout. Requires X-CSRF-Token.
+ * @summary Revoke a session
+ */
+export const revokeSession = async (id: string, options?: RequestInit): Promise<revokeSessionResponse> => {
+
+  const res = await fetch(getRevokeSessionUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: revokeSessionResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as revokeSessionResponse
+}
+
+
+
+export type signupResponse202 = {
+  data: Accepted
+  status: 202
+}
+
+export type signupResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type signupResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type signupResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type signupResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type signupResponseSuccess = (signupResponse202) & {
+  headers: Headers;
+};
+export type signupResponseError = (signupResponse403 | signupResponse422 | signupResponse429 | signupResponse503) & {
+  headers: Headers;
+};
+
+export type signupResponse = (signupResponseSuccess | signupResponseError)
+
+export const getSignupUrl = () => {
+
+
+
+
+  return `/api/v1/auth/signup`
+}
+
+/**
+ * Creates a user (no company) and sends a confirmation email. Always 202 with the same body: an existing email gets a new confirmation or an "account exists" email. The email language comes from Accept-Language.
+ * @summary Sign up
+ */
+export const signup = async (signupRequest: SignupRequest, options?: RequestInit): Promise<signupResponse> => {
+
+  const res = await fetch(getSignupUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(signupRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: signupResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as signupResponse
+}
+
+
+
+export type verifyEmailResponse204 = {
+  data: void
+  status: 204
+}
+
+export type verifyEmailResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type verifyEmailResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type verifyEmailResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type verifyEmailResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type verifyEmailResponseSuccess = (verifyEmailResponse204) & {
+  headers: Headers;
+};
+export type verifyEmailResponseError = (verifyEmailResponse400 | verifyEmailResponse403 | verifyEmailResponse429 | verifyEmailResponse503) & {
+  headers: Headers;
+};
+
+export type verifyEmailResponse = (verifyEmailResponseSuccess | verifyEmailResponseError)
+
+export const getVerifyEmailUrl = () => {
+
+
+
+
+  return `/api/v1/auth/email-verification`
+}
+
+/**
+ * Consumes an email_verification token and marks the email as verified.
+ * @summary Confirm email
+ */
+export const verifyEmail = async (tokenRequest: TokenRequest, options?: RequestInit): Promise<verifyEmailResponse> => {
+
+  const res = await fetch(getVerifyEmailUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(tokenRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: verifyEmailResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as verifyEmailResponse
+}
+
+
+
+export type resendVerificationResponse202 = {
+  data: Accepted
+  status: 202
+}
+
+export type resendVerificationResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type resendVerificationResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type resendVerificationResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type resendVerificationResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type resendVerificationResponseSuccess = (resendVerificationResponse202) & {
+  headers: Headers;
+};
+export type resendVerificationResponseError = (resendVerificationResponse403 | resendVerificationResponse422 | resendVerificationResponse429 | resendVerificationResponse503) & {
+  headers: Headers;
+};
+
+export type resendVerificationResponse = (resendVerificationResponseSuccess | resendVerificationResponseError)
+
+export const getResendVerificationUrl = () => {
+
+
+
+
+  return `/api/v1/auth/email-verification/resend`
+}
+
+/**
+ * Always 202. Enqueues a confirmation email only if the user exists and is not verified.
+ * @summary Resend confirmation email
+ */
+export const resendVerification = async (emailRequest: EmailRequest, options?: RequestInit): Promise<resendVerificationResponse> => {
+
+  const res = await fetch(getResendVerificationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(emailRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: resendVerificationResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as resendVerificationResponse
+}
+
+
+
+export type loginResponse200 = {
+  data: Me
+  status: 200
+}
+
+export type loginResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type loginResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type loginResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type loginResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type loginResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type loginResponseSuccess = (loginResponse200) & {
+  headers: Headers;
+};
+export type loginResponseError = (loginResponse401 | loginResponse403 | loginResponse422 | loginResponse429 | loginResponse503) & {
+  headers: Headers;
+};
+
+export type loginResponse = (loginResponseSuccess | loginResponseError)
+
+export const getLoginUrl = () => {
+
+
+
+
+  return `/api/v1/auth/login`
+}
+
+/**
+ * Creates a new server session and sets the cookies __Host-omni_session (HttpOnly) and __Host-omni_csrf (readable, copy it into X-CSRF-Token); in development over http they are omni_session and omni_csrf without Secure.
+ * @summary Log in
+ */
+export const login = async (loginRequest: LoginRequest, options?: RequestInit): Promise<loginResponse> => {
+
+  const res = await fetch(getLoginUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(loginRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: loginResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as loginResponse
+}
+
+
+
+export type logoutResponse204 = {
+  data: void
+  status: 204
+}
+
+export type logoutResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type logoutResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type logoutResponseSuccess = (logoutResponse204) & {
+  headers: Headers;
+};
+export type logoutResponseError = (logoutResponse403 | logoutResponse503) & {
+  headers: Headers;
+};
+
+export type logoutResponse = (logoutResponseSuccess | logoutResponseError)
+
+export const getLogoutUrl = () => {
+
+
+
+
+  return `/api/v1/auth/logout`
+}
+
+/**
+ * Revokes the current session and clears the cookies. 204 also without a session (idempotent).
+ * @summary Log out
+ */
+export const logout = async ( options?: RequestInit): Promise<logoutResponse> => {
+
+  const res = await fetch(getLogoutUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: logoutResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as logoutResponse
+}
+
+
+
+export type forgotPasswordResponse202 = {
+  data: Accepted
+  status: 202
+}
+
+export type forgotPasswordResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type forgotPasswordResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type forgotPasswordResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type forgotPasswordResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type forgotPasswordResponseSuccess = (forgotPasswordResponse202) & {
+  headers: Headers;
+};
+export type forgotPasswordResponseError = (forgotPasswordResponse403 | forgotPasswordResponse422 | forgotPasswordResponse429 | forgotPasswordResponse503) & {
+  headers: Headers;
+};
+
+export type forgotPasswordResponse = (forgotPasswordResponseSuccess | forgotPasswordResponseError)
+
+export const getForgotPasswordUrl = () => {
+
+
+
+
+  return `/api/v1/auth/password/forgot`
+}
+
+/**
+ * Always 202. Enqueues a password reset email (link valid 1 hour, single use) only if the user exists.
+ * @summary Forgot password
+ */
+export const forgotPassword = async (emailRequest: EmailRequest, options?: RequestInit): Promise<forgotPasswordResponse> => {
+
+  const res = await fetch(getForgotPasswordUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(emailRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: forgotPasswordResponse['data'] = body ? JSON.parse(body) : {}
+  return { data, status: res.status, headers: res.headers } as forgotPasswordResponse
+}
+
+
+
+export type resetPasswordResponse204 = {
+  data: void
+  status: 204
+}
+
+export type resetPasswordResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type resetPasswordResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type resetPasswordResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type resetPasswordResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type resetPasswordResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type resetPasswordResponseSuccess = (resetPasswordResponse204) & {
+  headers: Headers;
+};
+export type resetPasswordResponseError = (resetPasswordResponse400 | resetPasswordResponse403 | resetPasswordResponse422 | resetPasswordResponse429 | resetPasswordResponse503) & {
+  headers: Headers;
+};
+
+export type resetPasswordResponse = (resetPasswordResponseSuccess | resetPasswordResponseError)
+
+export const getResetPasswordUrl = () => {
+
+
+
+
+  return `/api/v1/auth/password/reset`
+}
+
+/**
+ * Consumes a password_reset token, sets the new password, verifies the email, revokes every session of the user and invalidates other reset tokens. It does not log in.
+ * @summary Reset password
+ */
+export const resetPassword = async (resetPasswordRequest: ResetPasswordRequest, options?: RequestInit): Promise<resetPasswordResponse> => {
+
+  const res = await fetch(getResetPasswordUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(resetPasswordRequest)
+  }
+)
+
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: resetPasswordResponse['data'] = body ? JSON.parse(body) : undefined
+  return { data, status: res.status, headers: res.headers } as resetPasswordResponse
 }
 
 

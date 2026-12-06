@@ -7,7 +7,7 @@ Orden: T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9 → T10 → T1
 Archivos que tocan varias tareas (ir **en serie**): `internal/bootstrap/bootstrap.go` y `cmd/omni/main.go` (T3, T5, T7, T8, T10), `internal/platform/config/config.go` (T3, T4), `internal/modules/identity/module.go` y `identity.go` (T7–T10), `adapters/http/handler.go` de identity (T7–T10), `shared/di/container.ts` y `modules/identity/presentation/routes.ts` del dashboard (T12–T14), `.env.example` (T3, T15).
 Paralelizable sin choques: T4 y T6 entre sí y con T5; el bloque frontend T12–T14 con todo el backend.
 
-## T1 · Contrato OpenAPI de autenticación, perfil y sesiones  [estado: todo]
+## T1 · Contrato OpenAPI de autenticación, perfil y sesiones  [estado: done]
 - Módulo dueño: identity
 - Depende de: —
 - Archivos probables: `contracts/openapi/paths/identity.yaml`, `contracts/openapi/openapi.yaml`, `contracts/openapi/schemas/{me.yaml,auth.yaml}`, `contracts/openapi/responses/errors.yaml`, generados (`make gen`), `internal/modules/identity/adapters/http/handler.go` (stubs 501 de los métodos nuevos para que compile).

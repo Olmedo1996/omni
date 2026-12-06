@@ -13,21 +13,37 @@ import {
 } from 'msw';
 import type {
   HttpResponseResolver,
+  PathParams,
   RequestHandlerOptions
 } from 'msw';
 
 import {
+  getForgotPasswordResponseMock,
   getGetHealthzResponseMock,
   getGetMeResponseMock,
-  getGetReadyzResponseMock
+  getGetReadyzResponseMock,
+  getListSessionsResponseMock,
+  getLoginResponseMock,
+  getResendVerificationResponseMock,
+  getSignupResponseMock,
+  getUpdateMeResponseMock
 } from './omni.faker';
 
 import type {
+  Accepted,
+  ChangePasswordRequest,
+  EmailRequest,
   Health,
-  Me
+  LoginRequest,
+  Me,
+  ResetPasswordRequest,
+  SessionList,
+  SignupRequest,
+  TokenRequest,
+  UpdateMeRequest
 } from './omni.schemas';
 
-export { getGetHealthzResponseMock, getGetReadyzResponseMock, getGetMeResponseMock } from './omni.faker';
+export { getGetHealthzResponseMock, getGetReadyzResponseMock, getGetMeResponseMock, getUpdateMeResponseMock, getListSessionsResponseMock, getSignupResponseMock, getResendVerificationResponseMock, getLoginResponseMock, getForgotPasswordResponseMock } from './omni.faker';
 
 
 export const getGetHealthzMockHandler = (overrideResponse?: Health | ((info: Parameters<HttpResponseResolver>[0]) => Promise<Health> | Health), options?: RequestHandlerOptions) => {
@@ -65,7 +81,151 @@ export const getGetMeMockHandler = (overrideResponse?: Me | ((info: Parameters<H
       })
   }, options)
 }
+
+export const getUpdateMeMockHandler = (overrideResponse?: Me | ((info: Parameters<HttpResponseResolver<PathParams, UpdateMeRequest>>[0]) => Promise<Me> | Me), options?: RequestHandlerOptions) => {
+  return http.patch<PathParams, UpdateMeRequest>('*/api/v1/me', async (info: Parameters<HttpResponseResolver<PathParams, UpdateMeRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUpdateMeResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getChangePasswordMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, ChangePasswordRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, ChangePasswordRequest>('*/api/v1/me/password', async (info: Parameters<HttpResponseResolver<PathParams, ChangePasswordRequest>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getListSessionsMockHandler = (overrideResponse?: SessionList | ((info: Parameters<HttpResponseResolver>[0]) => Promise<SessionList> | SessionList), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/me/sessions', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListSessionsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getRevokeOtherSessionsMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v1/me/sessions/revoke-others', async (info: Parameters<HttpResponseResolver>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getRevokeSessionMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.delete<{ id: string }>('*/api/v1/me/sessions/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getSignupMockHandler = (overrideResponse?: Accepted | ((info: Parameters<HttpResponseResolver<PathParams, SignupRequest>>[0]) => Promise<Accepted> | Accepted), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, SignupRequest>('*/api/v1/auth/signup', async (info: Parameters<HttpResponseResolver<PathParams, SignupRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getSignupResponseMock(),
+      { status: 202
+      })
+  }, options)
+}
+
+export const getVerifyEmailMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, TokenRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, TokenRequest>('*/api/v1/auth/email-verification', async (info: Parameters<HttpResponseResolver<PathParams, TokenRequest>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getResendVerificationMockHandler = (overrideResponse?: Accepted | ((info: Parameters<HttpResponseResolver<PathParams, EmailRequest>>[0]) => Promise<Accepted> | Accepted), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, EmailRequest>('*/api/v1/auth/email-verification/resend', async (info: Parameters<HttpResponseResolver<PathParams, EmailRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getResendVerificationResponseMock(),
+      { status: 202
+      })
+  }, options)
+}
+
+export const getLoginMockHandler = (overrideResponse?: Me | ((info: Parameters<HttpResponseResolver<PathParams, LoginRequest>>[0]) => Promise<Me> | Me), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, LoginRequest>('*/api/v1/auth/login', async (info: Parameters<HttpResponseResolver<PathParams, LoginRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getLoginResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getLogoutMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v1/auth/logout', async (info: Parameters<HttpResponseResolver>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getForgotPasswordMockHandler = (overrideResponse?: Accepted | ((info: Parameters<HttpResponseResolver<PathParams, EmailRequest>>[0]) => Promise<Accepted> | Accepted), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, EmailRequest>('*/api/v1/auth/password/forgot', async (info: Parameters<HttpResponseResolver<PathParams, EmailRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getForgotPasswordResponseMock(),
+      { status: 202
+      })
+  }, options)
+}
+
+export const getResetPasswordMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, ResetPasswordRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, ResetPasswordRequest>('*/api/v1/auth/password/reset', async (info: Parameters<HttpResponseResolver<PathParams, ResetPasswordRequest>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
 export const getOmniAPIMock = () => [
   getGetHealthzMockHandler(),
   getGetReadyzMockHandler(),
-  getGetMeMockHandler()]
+  getGetMeMockHandler(),
+  getUpdateMeMockHandler(),
+  getChangePasswordMockHandler(),
+  getListSessionsMockHandler(),
+  getRevokeOtherSessionsMockHandler(),
+  getRevokeSessionMockHandler(),
+  getSignupMockHandler(),
+  getVerifyEmailMockHandler(),
+  getResendVerificationMockHandler(),
+  getLoginMockHandler(),
+  getLogoutMockHandler(),
+  getForgotPasswordMockHandler(),
+  getResetPasswordMockHandler()]

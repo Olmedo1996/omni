@@ -2,26 +2,330 @@ me:
   get:
     operationId: getMe
     summary: Current user
-    description: Returns the authenticated user. 401 when there is no authenticated user.
-    tags: [identity]
+    description: Returns the authenticated user.
+    tags:
+    - identity
     responses:
-      "200":
+      '200':
         description: The authenticated user.
+        content: &id001
+          application/json:
+            schema:
+              $ref: ../schemas/me.yaml#/Me
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  patch:
+    operationId: updateMe
+    summary: Update profile
+    description: Changes display name, locale and time zone. Requires X-CSRF-Token.
+    tags:
+    - identity
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/auth.yaml#/UpdateMeRequest
+    responses:
+      '200':
+        description: The updated user.
+        content: *id001
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+signup:
+  post:
+    operationId: signup
+    summary: Sign up
+    description: 'Creates a user (no company) and sends a confirmation email. Always 202 with the same
+      body: an existing email gets a new confirmation or an "account exists" email. The email language
+      comes from Accept-Language.'
+    tags:
+    - identity
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/auth.yaml#/SignupRequest
+    responses:
+      '202': &id002
+        description: Accepted. Same body whether or not the account exists.
         content:
           application/json:
             schema:
-              $ref: "../schemas/me.yaml#/Me"
-      "401":
-        description: Not authenticated.
+              $ref: ../schemas/auth.yaml#/Accepted
+      '403':
+        description: Sign-up is disabled (code signup_disabled), or the CSRF check failed (code csrf_failed).
         content:
           application/problem+json:
             schema:
-              $ref: "../schemas/problem.yaml#/Problem"
-      "429":
-        $ref: "../responses/errors.yaml#/TooManyRequests"
-      "503":
-        description: A dependency (the database) is not available.
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+verifyEmail:
+  post:
+    operationId: verifyEmail
+    summary: Confirm email
+    description: Consumes an email_verification token and marks the email as verified.
+    tags:
+    - identity
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/auth.yaml#/TokenRequest
+    responses:
+      '204': &id003
+        description: Done.
+      '400':
+        description: The token is invalid, used, expired or of another purpose (code invalid_token).
         content:
           application/problem+json:
             schema:
-              $ref: "../schemas/problem.yaml#/Problem"
+              $ref: ../schemas/problem.yaml#/Problem
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+resendVerification:
+  post:
+    operationId: resendVerification
+    summary: Resend confirmation email
+    description: Always 202. Enqueues a confirmation email only if the user exists and is not verified.
+    tags:
+    - identity
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/auth.yaml#/EmailRequest
+    responses:
+      '202': *id002
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+login:
+  post:
+    operationId: login
+    summary: Log in
+    description: Creates a new server session and sets the cookies __Host-omni_session (HttpOnly) and
+      __Host-omni_csrf (readable, copy it into X-CSRF-Token); in development over http they are omni_session
+      and omni_csrf without Secure.
+    tags:
+    - identity
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/auth.yaml#/LoginRequest
+    responses:
+      '200':
+        description: 'Logged in: the user, with the session and CSRF cookies.'
+        content: *id001
+      '401':
+        description: Wrong email or password (code invalid_credentials). Same body and timing whether
+          or not the account exists.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '403':
+        description: Right password but the email is not verified (code email_not_verified), or the CSRF
+          check failed (code csrf_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+logout:
+  post:
+    operationId: logout
+    summary: Log out
+    description: Revokes the current session and clears the cookies. 204 also without a session (idempotent).
+    tags:
+    - identity
+    responses:
+      '204': *id003
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+forgotPassword:
+  post:
+    operationId: forgotPassword
+    summary: Forgot password
+    description: Always 202. Enqueues a password reset email (link valid 1 hour, single use) only if the
+      user exists.
+    tags:
+    - identity
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/auth.yaml#/EmailRequest
+    responses:
+      '202': *id002
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+resetPassword:
+  post:
+    operationId: resetPassword
+    summary: Reset password
+    description: Consumes a password_reset token, sets the new password, verifies the email, revokes every
+      session of the user and invalidates other reset tokens. It does not log in.
+    tags:
+    - identity
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/auth.yaml#/ResetPasswordRequest
+    responses:
+      '204': *id003
+      '400':
+        description: The token is invalid, used, expired or of another purpose (code invalid_token).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+changePassword:
+  post:
+    operationId: changePassword
+    summary: Change password
+    description: Checks the current password, sets the new one and revokes the other sessions (the current
+      one stays). Requires X-CSRF-Token.
+    tags:
+    - identity
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/auth.yaml#/ChangePasswordRequest
+    responses:
+      '204': *id003
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+sessions:
+  get:
+    operationId: listSessions
+    summary: Active sessions
+    description: Active sessions of the current user, most recent activity first.
+    tags:
+    - identity
+    responses:
+      '200':
+        description: The active sessions.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/auth.yaml#/SessionList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+session:
+  delete:
+    operationId: revokeSession
+    summary: Revoke a session
+    description: Revokes one session of the current user. Revoking the current one is a logout. Requires
+      X-CSRF-Token.
+    tags:
+    - identity
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204': *id003
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '404':
+        description: No active session of the current user with this id (code not_found).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+revokeOtherSessions:
+  post:
+    operationId: revokeOtherSessions
+    summary: Revoke the other sessions
+    description: Revokes every session of the current user except the current one. Requires X-CSRF-Token.
+    tags:
+    - identity
+    responses:
+      '204': *id003
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable

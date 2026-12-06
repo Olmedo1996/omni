@@ -75,7 +75,7 @@ Además, Diego quiere añadir Google y Keycloak más adelante (spec 0020) sin re
 1. El middleware lee la cookie de sesión, busca `sessions.token_hash = sha256(token)` y comprueba que no está revocada ni caducada (7 días sin uso o 30 días desde el login).
 2. Si es válida, pone el `Principal` (usuario y sesión) en el contexto y actualiza `last_seen_at` solo si tiene más de 1 minuto.
 3. Métodos que cambian datos (`POST`, `PUT`, `PATCH`, `DELETE`) exigen la protección CSRF (§5). Falla → 403 `csrf_failed`.
-4. Sin sesión válida en un endpoint protegido → 401 `unauthenticated` y se borran las cookies.
+4. Sin sesión válida en un endpoint protegido → 401 `unauthorized` (código genérico ya publicado por la 0002) y se borran las cookies.
 
 ### Logout
 `POST /api/v1/auth/logout` → revoca la sesión actual, borra las cookies → 204. Sin sesión también 204 (idempotente).
@@ -169,7 +169,7 @@ Todas bajo `/api/v1`. Errores en problem+json con `code` (0002).
 
 - `Me` gana `locale` (`es`|`en`), `time_zone` (string IANA) y `email_verified` (bool). Cambio compatible: solo añade campos.
 - `Session`: `id`, `user_agent`, `ip`, `created_at`, `last_seen_at`, `current`.
-- Cualquier endpoint protegido de specs posteriores responde 401 `unauthenticated` y 403 `csrf_failed` igual.
+- Cualquier endpoint protegido de specs posteriores responde 401 `unauthorized` (código genérico ya publicado por la 0002) y 403 `csrf_failed` igual.
 - Cabeceras de respuesta en `/api/v1/auth/*` y `/api/v1/me*`: `Cache-Control: no-store`.
 
 ### Eventos
