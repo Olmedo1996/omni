@@ -46,6 +46,16 @@ func Down(ctx context.Context, pool *pgxpool.Pool) error {
 	})
 }
 
+// DownTo rolls back every migration newer than version (0 = all). Used by tests.
+func DownTo(ctx context.Context, pool *pgxpool.Pool, version int64) error {
+	return withProvider(pool, func(p *goose.Provider) error {
+		if _, err := p.DownTo(ctx, version); err != nil {
+			return fmt.Errorf("migrate: down to %d: %w", version, err)
+		}
+		return nil
+	})
+}
+
 // Status writes one line per migration: version, state and file.
 func Status(ctx context.Context, pool *pgxpool.Pool, w io.Writer) error {
 	return withProvider(pool, func(p *goose.Provider) error {

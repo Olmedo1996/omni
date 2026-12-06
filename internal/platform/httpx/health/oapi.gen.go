@@ -28,6 +28,22 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// FieldError defines model for FieldError.
+type FieldError struct {
+	// Code Stable snake_case code of the field error.
+	//
+	// Example: invalid_format
+	Code string `json:"code"`
+
+	// Detail Explanation for people, in English.
+	Detail *string `json:"detail,omitempty"`
+
+	// Field Field in dot notation.
+	//
+	// Example: address.city
+	Field string `json:"field"`
+}
+
 // Health defines model for Health.
 type Health struct {
 	Status HealthStatus `json:"status"`
@@ -36,17 +52,48 @@ type Health struct {
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
 
-// Problem RFC 9457 problem details (minimal; spec 0002 adds detail, instance, code and trace id).
+// Problem RFC 9457 problem details. Every API error uses it. Clients translate by `code`, never
+// by `title` or `detail`. Generic codes: bad_request (400), validation_failed (422),
+// unauthorized (401), forbidden (403), not_found (404, also when the resource belongs
+// to another tenant), method_not_allowed (405), conflict (409), rate_limited (429),
+// internal (500), service_unavailable (503). Modules add codes with their prefix
+// (for example identity.email_taken).
 type Problem struct {
+	// Code Stable snake_case error code. It never changes meaning once published.
+	//
+	// Example: unauthorized
+	Code string `json:"code"`
+
+	// Detail Explanation for people, in English. Never present on 5xx.
+	Detail *string `json:"detail,omitempty"`
+
+	// Errors Only for validation_failed. One entry per invalid field.
+	Errors *[]FieldError `json:"errors,omitempty"`
+
+	// Instance Request path without query string.
+	//
+	// Example: /api/v1/me
+	Instance string `json:"instance"`
+
+	// RequestId The X-Request-Id of the request.
+	//
+	// Example: 0193a6a4-0000-7000-8000-000000000001
+	RequestId string `json:"request_id"`
+
 	// Status HTTP status code.
 	//
 	// Example: 401
 	Status int `json:"status"`
 
-	// Title Short, human-readable summary.
+	// Title Standard text of the HTTP status.
 	//
 	// Example: Unauthorized
 	Title string `json:"title"`
+
+	// TraceId W3C trace id, when the request was traced.
+	//
+	// Example: 4bf92f3577b34da6a3ce929d0e0e4736
+	TraceId *string `json:"trace_id,omitempty"`
 
 	// Type URI reference that identifies the problem type.
 	//

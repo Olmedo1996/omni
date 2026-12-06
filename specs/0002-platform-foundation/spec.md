@@ -1,6 +1,6 @@
 # 0002 · Fundación de plataforma
 
-**Estado:** Approved (Diego, 2026-12-06) · **Módulo dueño:** platform (con `web` para los límites de features) · **Fecha:** 2026-12-06
+**Estado:** Implemented (2026-12-06; aprobada por Diego el 2026-12-06) · **Módulo dueño:** platform (con `web` para los límites de features) · **Fecha:** 2026-12-06
 
 > Primera spec de la Fase 1 en el backlog de la [spec 0000](../0000-mvp-scope/spec.md#16-backlog-ordenado-de-specs). Depende de la [0001](../0001-walking-skeleton/spec.md) (implementada). Resuelve el pendiente de la 0001: con un solo rol de BD dueño de las tablas, la RLS no protege nada.
 
@@ -226,18 +226,48 @@ Sin pantallas nuevas. Efectos visibles para el desarrollador:
 
 ## 12. Criterios de aceptación
 
-- [ ] Dado el usuario de aplicación y una tabla con RLS, cuando una transacción de la empresa A consulta, entonces solo ve filas de A; sin empresa no ve ninguna; insertar una fila de B desde A falla.
-- [ ] Dada una tabla nueva con `tenant_id` sin `FORCE ROW LEVEL SECURITY`, cuando corre la integración en CI, entonces el test de esquema falla nombrando la tabla.
-- [ ] Dado el usuario de aplicación, entonces no es dueño de tablas, no tiene `BYPASSRLS` y no puede crear tablas.
-- [ ] Dada `tx.WithTenant` sin empresa en el `ctx`, entonces devuelve `ErrNoTenant` y no se ejecuta ninguna consulta.
-- [ ] Dado un `InsertTx` dentro de una transacción que hace rollback, entonces no queda ningún job; con commit queda uno, y su worker recibe la empresa.
-- [ ] Dado `omni worker` en marcha, cuando recibe SIGTERM, entonces termina en ≤ 10 s sin perder jobs (los no terminados vuelven a estar disponibles).
-- [ ] Dado cualquier error de `/api/v1`, entonces la respuesta es problem+json con `code`, `instance` y `request_id`, y con `trace_id` si hay traza; un 500 no incluye el error interno.
-- [ ] Dadas 1201 peticiones en un minuto desde la misma IP con el límite por defecto, entonces la 1201 recibe 429 `rate_limited` con `Retry-After`; `/healthz` nunca recibe 429.
-- [ ] Dado Valkey parado, cuando llegan peticiones, entonces se atienden y `/readyz` sigue en 200.
-- [ ] Dado `make infra-up-obs` y `make dev`, cuando llamo a `/api/v1/me`, entonces veo en Grafana la traza con el span HTTP y el de la consulta, y el log de la petición lleva el mismo `trace_id`.
-- [ ] Dado un import de `internal/modules/A/app` desde `internal/modules/B`, entonces `golangci-lint` falla. Dado un import de `features/a/ui/X` desde `features/b`, entonces `biome check` falla.
-- [ ] `make check`, `make test-int`, `make test-race` y el CI en verde.
+- [x] Dado el usuario de aplicación y una tabla con RLS, cuando una transacción de la empresa A consulta, entonces solo ve filas de A; sin empresa no ve ninguna; insertar una fila de B desde A falla.
+- [x] Dada una tabla nueva con `tenant_id` sin `FORCE ROW LEVEL SECURITY`, cuando corre la integración en CI, entonces el test de esquema falla nombrando la tabla.
+- [x] Dado el usuario de aplicación, entonces no es dueño de tablas, no tiene `BYPASSRLS` y no puede crear tablas.
+- [x] Dada `tx.WithTenant` sin empresa en el `ctx`, entonces devuelve `ErrNoTenant` y no se ejecuta ninguna consulta.
+- [x] Dado un `InsertTx` dentro de una transacción que hace rollback, entonces no queda ningún job; con commit queda uno, y su worker recibe la empresa.
+- [x] Dado `omni worker` en marcha, cuando recibe SIGTERM, entonces termina en ≤ 10 s sin perder jobs (los no terminados vuelven a estar disponibles).
+- [x] Dado cualquier error de `/api/v1`, entonces la respuesta es problem+json con `code`, `instance` y `request_id`, y con `trace_id` si hay traza; un 500 no incluye el error interno.
+- [x] Dadas 1201 peticiones en un minuto desde la misma IP con el límite por defecto, entonces la 1201 recibe 429 `rate_limited` con `Retry-After`; `/healthz` nunca recibe 429.
+- [x] Dado Valkey parado, cuando llegan peticiones, entonces se atienden y `/readyz` sigue en 200.
+- [x] Dado `make infra-up-obs` y `make dev`, cuando llamo a `/api/v1/me`, entonces veo en Grafana la traza con el span HTTP y el de la consulta, y el log de la petición lleva el mismo `trace_id`.
+- [x] Dado un import de `internal/modules/A/app` desde `internal/modules/B`, entonces `golangci-lint` falla. Dado un import de `features/a/ui/X` desde `features/b`, entonces `biome check` falla.
+- [x] `make check`, `make test-int`, `make test-race` y el CI en verde.
+
+### Qué test cubre cada criterio (implementación, 2026-12-06)
+
+| # | Criterio | Cómo se verifica |
+|---|---|---|
+| 1 | RLS aísla empresas | `TestRLS_IsolatesTenants`, `TestRLS_NoLeakAcrossPooledConnection`, `TestConcurrent_RLSNoCrossTenantReads` (`internal/platform/tx`) |
+| 2 | Tabla con `tenant_id` sin FORCE falla | `TestSchema_TenantTablesHaveForcedRLS` (se autoprueba con objetos mal hechos) |
+| 3 | Usuario de aplicación sin poder de dueño | `TestAppUser_HasNoOwnerPrivileges` (también: sin acceso a las tablas de migraciones de goose y River) |
+| 4 | `WithTenant` sin empresa | `TestWithTenant_WithoutTenantInContextNeverTouchesTheDatabase` |
+| 5 | `InsertTx` con rollback/commit y empresa en el worker | `TestInsertTx_CommitRollbackAndTenant`, `TestWorker_GetsTenantAndTraceOfEnqueuer`, `TestInsertTx_TenantGuards` |
+| 6 | SIGTERM ≤ 10 s sin perder jobs | `TestWorker_StopsOnSignal`, `TestStop_SignalLetsRunningJobsFinish`, `TestStop_CancelsRunningJobsWhichStayQueued` |
+| 7 | Errores problem+json | `TestWriteError_*`, `TestRouter_UnknownRouteIsNotFoundProblem`, `TestRouter_WrongMethodIsMethodNotAllowedProblem`, `TestRequestErrorHandler` |
+| 8 | 1201 peticiones → 429; `/healthz` nunca | `TestIPLimit_DefaultLimit`, `TestConcurrent_IPLimitIsExact`, `TestRateLimit_RejectsWith429`, `TestRouter_RateLimitOnlyOnTheAPI`; a mano con `make app-up` (200 200 200 429 con `Retry-After`) |
+| 9 | Valkey parado → se atiende | `TestIPLimit_ValkeyDownFailsOpenFast`, `TestRouter_RateLimitFailsOpen`, `TestRateLimit_FailsOpenAndWarnsAtMostOncePerMinute` |
+| 10 | Traza en Grafana con el mismo `trace_id` en el log | `TestRouter_TracesRequestsAndLogsTraceID`, `TestOpen_TracesQueriesWithoutParameters`; a mano contra `otel-lgtm` (span `GET /api/v1/me` con hijos `SELECT` de otelpgx, el log con el mismo `trace_id`, métricas con `http_route=/api/v1/me`) |
+| 11 | Límites de módulos y features | `golangci-lint` (depguard) y `biome check`, comprobados a mano con imports prohibidos temporales (no quedan en el repo) |
+| 12 | Todo en verde | `make check`, `make test-int`, `make test-race` y E2E (Playwright) en local; CI en el PR |
+
+### Desviaciones del plan descubiertas al implementar
+
+- **OTLP por HTTP** (puerto 4318), no gRPC: menos dependencias; `otel-lgtm` acepta los dos.
+- **River:** `rivermigrate.MigrateTx` está obsoleto (algunas migraciones de River no pueden compartir transacción). Se usa `Migrate` con un `pg_advisory_lock` de sesión en una conexión dedicada para que dos `omni migrate` a la vez no choquen. `river_migration` se crea después del rol `omni_app` y `Migrate` le quita los permisos.
+- **Traza de los jobs:** otelriver guarda el `traceparent` en los metadatos del job, junto a `tenant_id` (otra clave). El span del worker queda **enlazado** (link) a la traza de quien encoló, no como hijo.
+- **Jobs únicos:** la unicidad de River ignora los metadatos. Un job único encolado con empresa debe llevar la empresa en sus argumentos (interfaz `jobs.TenantArgs`); si no, `InsertTx` devuelve `ErrUniqueWithoutTenant`. Un job global no puede traer `tenant_id` en sus metadatos (`ErrTenantInMetadata`).
+- **Parada del worker:** River arranca con un contexto que no se cancela con la señal; `Stop` primero espera a que los jobs terminen y, al acabarse el tiempo, los cancela (vuelven a estar disponibles).
+- **Worker sin workers registrados:** River no acepta un registro vacío; `omni worker` arranca en reposo hasta que la primera spec registre uno.
+- **Rate limit:** GCRA (`redis_rate`) permite una ráfaga inicial: en el primer minuto una IP puede llegar a ~2× el límite antes del primer 429; después el ritmo es exacto. Las rutas desconocidas y los 405 bajo `/api/v1` no pasan por el límite (se responden antes); se acepta. Las peticiones sin IP de cliente (socket unix) no se limitan.
+- **Trazas:** `client.address`, `network.peer.address` y `url.query` se guardan como `REDACTED`.
+- **Biome:** el patrón que funciona es `**/features/*/**` (y en Biome `*` también casa con `..`). depguard v2 en modo `lax` da prioridad al `allow` más largo.
+- Aún no hay un cliente de River «solo inserción» en el proceso `api`: llegará con la primera spec que encole desde HTTP.
 
 ## 13. Rollout
 

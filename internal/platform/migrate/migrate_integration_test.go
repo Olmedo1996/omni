@@ -26,18 +26,28 @@ func tableExists(t *testing.T, d *testdb.DB, name string) bool {
 	return ok
 }
 
+func roleExists(t *testing.T, d *testdb.DB, name string) bool {
+	t.Helper()
+	var ok bool
+	err := d.Pool.QueryRow(context.Background(), "SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $1)", name).Scan(&ok)
+	require.NoError(t, err)
+	return ok
+}
+
 func TestUp_DownUp(t *testing.T) {
 	ctx := context.Background()
 	d := testdb.New(t)
 
 	require.NoError(t, migrate.Up(ctx, d.Pool, discard))
 	require.True(t, tableExists(t, d, "users"))
+	require.True(t, roleExists(t, d, "omni_app"))
 
 	// Reapplying is a no-op.
 	require.NoError(t, migrate.Up(ctx, d.Pool, discard))
 
-	require.NoError(t, migrate.Down(ctx, d.Pool))
+	require.NoError(t, migrate.DownTo(ctx, d.Pool, 0))
 	require.False(t, tableExists(t, d, "users"))
+	require.False(t, roleExists(t, d, "omni_app"))
 
 	require.NoError(t, migrate.Up(ctx, d.Pool, discard))
 	require.True(t, tableExists(t, d, "users"))

@@ -2,6 +2,7 @@ package http_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -54,6 +55,7 @@ func TestGetMe(t *testing.T) {
 		authn    auth.Authenticator
 		status   int
 		wantBody string
+		wantCode string
 	}{
 		{
 			name:     "authenticated user",
@@ -67,31 +69,37 @@ func TestGetMe(t *testing.T) {
 			getMe:    stubGetMe{err: errors.New("must not be called")},
 			authn:    auth.Anonymous{},
 			status:   http.StatusUnauthorized,
-			wantBody: `{"type":"about:blank","title":"Unauthorized","status":401}`,
+			wantCode: "unauthorized",
 		},
 		{
 			name:     "user no longer exists",
 			getMe:    stubGetMe{err: domain.ErrUserNotFound},
 			authn:    signedIn,
 			status:   http.StatusUnauthorized,
-			wantBody: `{"type":"about:blank","title":"Unauthorized","status":401}`,
+			wantCode: "unauthorized",
 		},
 		{
 			name:     "database error",
 			getMe:    stubGetMe{err: errors.New("connection refused")},
 			authn:    signedIn,
 			status:   http.StatusServiceUnavailable,
-			wantBody: `{"type":"about:blank","title":"Service Unavailable","status":503}`,
+			wantCode: "service_unavailable",
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			rec := serve(t, tt.getMe, tt.authn)
 			require.Equal(t, tt.status, rec.Code)
-			require.JSONEq(t, tt.wantBody, rec.Body.String())
-			if tt.status != http.StatusOK {
-				require.Equal(t, "application/problem+json", rec.Header().Get("Content-Type"))
+			if tt.status == http.StatusOK {
+				require.JSONEq(t, tt.wantBody, rec.Body.String())
+				return
 			}
+			require.Equal(t, "application/problem+json", rec.Header().Get("Content-Type"))
+			var p map[string]any
+			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &p))
+			require.Equal(t, tt.wantCode, p["code"])
+			require.Equal(t, "/api/v1/me", p["instance"])
+			require.NotContains(t, rec.Body.String(), "connection refused")
 		})
 	}
 }

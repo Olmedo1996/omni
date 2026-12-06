@@ -69,6 +69,8 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '503':
           description: A dependency (the database) is not available.
           content:
@@ -79,11 +81,20 @@ components:
   schemas:
     Problem:
       type: object
-      description: RFC 9457 problem details (minimal; spec 0002 adds detail, instance, code and trace id).
+      description: |
+        RFC 9457 problem details. Every API error uses it. Clients translate by `code`, never
+        by `title` or `detail`. Generic codes: bad_request (400), validation_failed (422),
+        unauthorized (401), forbidden (403), not_found (404, also when the resource belongs
+        to another tenant), method_not_allowed (405), conflict (409), rate_limited (429),
+        internal (500), service_unavailable (503). Modules add codes with their prefix
+        (for example identity.email_taken).
       required:
         - type
         - title
         - status
+        - code
+        - instance
+        - request_id
       properties:
         type:
           type: string
@@ -91,12 +102,53 @@ components:
           example: about:blank
         title:
           type: string
-          description: Short, human-readable summary.
+          description: Standard text of the HTTP status.
           example: Unauthorized
         status:
           type: integer
           description: HTTP status code.
           example: 401
+        code:
+          type: string
+          description: Stable snake_case error code. It never changes meaning once published.
+          example: unauthorized
+        detail:
+          type: string
+          description: Explanation for people, in English. Never present on 5xx.
+        instance:
+          type: string
+          description: Request path without query string.
+          example: /api/v1/me
+        request_id:
+          type: string
+          description: The X-Request-Id of the request.
+          example: 0193a6a4-0000-7000-8000-000000000001
+        trace_id:
+          type: string
+          description: W3C trace id, when the request was traced.
+          example: 4bf92f3577b34da6a3ce929d0e0e4736
+        errors:
+          type: array
+          description: Only for validation_failed. One entry per invalid field.
+          items:
+            $ref: '#/components/schemas/FieldError'
+    FieldError:
+      type: object
+      required:
+        - field
+        - code
+      properties:
+        field:
+          type: string
+          description: Field in dot notation.
+          example: address.city
+        code:
+          type: string
+          description: Stable snake_case code of the field error.
+          example: invalid_format
+        detail:
+          type: string
+          description: Explanation for people, in English.
     Health:
       type: object
       required:
@@ -120,3 +172,16 @@ components:
           type: string
         display_name:
           type: string
+  responses:
+    TooManyRequests:
+      description: Rate limit exceeded (code rate_limited). Retry after the given seconds.
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying.
+          schema:
+            type: integer
+            minimum: 1
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'

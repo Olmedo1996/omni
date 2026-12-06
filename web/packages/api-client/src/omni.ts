@@ -25,7 +25,8 @@ import type {
 import type {
   Health,
   Me,
-  Problem
+  Problem,
+  TooManyRequestsResponse
 } from './omni.schemas';
 
 
@@ -330,6 +331,11 @@ export type getMeResponse401 = {
   status: 401
 }
 
+export type getMeResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
 export type getMeResponse503 = {
   data: Problem
   status: 503
@@ -338,7 +344,7 @@ export type getMeResponse503 = {
 export type getMeResponseSuccess = (getMeResponse200) & {
   headers: Headers;
 };
-export type getMeResponseError = (getMeResponse401 | getMeResponse503) & {
+export type getMeResponseError = (getMeResponse401 | getMeResponse429 | getMeResponse503) & {
   headers: Headers;
 };
 
@@ -385,7 +391,7 @@ export const getGetMeQueryKey = () => {
     }
 
 
-export const getGetMeQueryOptions = <TData = Awaited<ReturnType<typeof getMe>>, TError = Problem>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>>, fetch?: RequestInit}
+export const getGetMeQueryOptions = <TData = Awaited<ReturnType<typeof getMe>>, TError = Problem | TooManyRequestsResponse>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>>, fetch?: RequestInit}
 ) => {
 
 const {query: queryOptions, fetch: fetchOptions} = options ?? {};
@@ -404,14 +410,14 @@ const {query: queryOptions, fetch: fetchOptions} = options ?? {};
 }
 
 export type GetMeQueryResult = NonNullable<Awaited<ReturnType<typeof getMe>>>
-export type GetMeQueryError = Problem
+export type GetMeQueryError = Problem | TooManyRequestsResponse
 
 
 /**
  * Returns the authenticated user. 401 when there is no authenticated user.
  * @summary Current user
  */
-export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = Problem>(
+export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = Problem | TooManyRequestsResponse>(
   options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getMe>>,
@@ -425,7 +431,7 @@ export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = Pro
  * Returns the authenticated user. 401 when there is no authenticated user.
  * @summary Current user
  */
-export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = Problem>(
+export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = Problem | TooManyRequestsResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getMe>>,
@@ -439,7 +445,7 @@ export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = Pro
  * Returns the authenticated user. 401 when there is no authenticated user.
  * @summary Current user
  */
-export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = Problem>(
+export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = Problem | TooManyRequestsResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>>, fetch?: RequestInit}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
@@ -447,7 +453,7 @@ export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = Pro
  * Returns the authenticated user. 401 when there is no authenticated user.
  * @summary Current user
  */
-export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = Problem>(
+export function useGetMe<TData = Awaited<ReturnType<typeof getMe>>, TError = Problem | TooManyRequestsResponse>(
   options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getMe>>, TError, TData>>, fetch?: RequestInit}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {

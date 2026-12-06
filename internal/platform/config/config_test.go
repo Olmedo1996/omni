@@ -9,8 +9,20 @@ import (
 	"github.com/Olmedo1996/omni/internal/platform/config"
 )
 
+// productionDefaults are variables production requires. env uses them unless the test
+// sets the key (also to "").
+var productionDefaults = map[string]string{
+	"VALKEY_URL":     "redis://localhost:6379/0",
+	"RATE_LIMIT_KEY": "0123456789abcdef0123456789abcdef",
+}
+
 func env(m map[string]string) func(string) string {
-	return func(k string) string { return m[k] }
+	return func(k string) string {
+		if v, ok := m[k]; ok {
+			return v
+		}
+		return productionDefaults[k]
+	}
 }
 
 func TestLoad_AppEnv(t *testing.T) {
@@ -29,7 +41,7 @@ func TestLoad_AppEnv(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cfg, err := config.LoadFrom(env(map[string]string{
+			cfg, err := config.LoadFrom(config.RoleAPI, env(map[string]string{
 				"APP_ENV":      tt.appEnv,
 				"DATABASE_URL": "postgres://u:p@localhost:5432/db",
 			}))
@@ -44,19 +56,19 @@ func TestLoad_AppEnv(t *testing.T) {
 }
 
 func TestLoad_DatabaseURLRequired(t *testing.T) {
-	_, err := config.LoadFrom(env(map[string]string{"APP_ENV": "development"}))
+	_, err := config.LoadFrom(config.RoleAPI, env(map[string]string{"APP_ENV": "development"}))
 	require.ErrorContains(t, err, "DATABASE_URL")
 }
 
 func TestLoad_Defaults(t *testing.T) {
-	cfg, err := config.LoadFrom(env(map[string]string{"DATABASE_URL": "postgres://x"}))
+	cfg, err := config.LoadFrom(config.RoleAPI, env(map[string]string{"DATABASE_URL": "postgres://x"}))
 	require.NoError(t, err)
 	require.Equal(t, 8080, cfg.APIPort)
 	require.Equal(t, slog.LevelInfo, cfg.LogLevel)
 }
 
 func TestLoad_PortAndLevel(t *testing.T) {
-	cfg, err := config.LoadFrom(env(map[string]string{
+	cfg, err := config.LoadFrom(config.RoleAPI, env(map[string]string{
 		"DATABASE_URL": "postgres://x",
 		"API_PORT":     "9090",
 		"LOG_LEVEL":    "debug",
@@ -73,7 +85,7 @@ func TestLoad_InvalidValues(t *testing.T) {
 		"unknown log level": {"DATABASE_URL": "postgres://x", "LOG_LEVEL": "loud"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, err := config.LoadFrom(env(m))
+			_, err := config.LoadFrom(config.RoleAPI, env(m))
 			require.Error(t, err)
 		})
 	}
@@ -98,7 +110,7 @@ func TestLoad_APIHost(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cfg, err := config.LoadFrom(env(map[string]string{
+			cfg, err := config.LoadFrom(config.RoleAPI, env(map[string]string{
 				"APP_ENV": tt.appEnv, "DATABASE_URL": "postgres://x", "API_HOST": tt.host,
 			}))
 			require.NoError(t, err)

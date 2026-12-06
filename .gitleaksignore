@@ -1,0 +1,3 @@
+# Falsos positivos revisados (gitleaks). Una línea por hallazgo: commit:archivo:regla:línea.
+# Clave de prueba de RATE_LIMIT_KEY en un test de config (no es un secreto real; spec 0002).
+2fb8f0b83e559102421dd230cd7751f6c02efe1b:internal/platform/config/config_test.go:generic-api-key:16

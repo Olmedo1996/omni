@@ -6,7 +6,7 @@ Orden: T1 → T2 → T3a → T3b → T4 → T5 → T6 → T7 → T8 → T9 → T
 
 `internal/bootstrap/bootstrap.go` y `cmd/omni/main.go` los tocan T2, T3b, T6, T8, T9 y T10: esas tareas van **en secuencia** (nunca dos a la vez en worktrees distintos). Lo que sí se puede paralelizar sin choques: T1 con T2/T3a, T4–T5 con T6 si se respeta el orden de esos dos archivos, y T11/T12 con todo.
 
-## T1 · `platform/id` completo y `platform/clock`  [estado: todo]
+## T1 · `platform/id` completo y `platform/clock`  [estado: done]
 - Módulo dueño: platform
 - Depende de: —
 - Archivos probables: `internal/platform/id/{id.go,id_test.go}`, `internal/platform/clock/{clock.go,clock_test.go}`, `internal/modules/identity/**` (cambiar `id.NewV7()` por `id.New()`).
@@ -15,7 +15,7 @@ Orden: T1 → T2 → T3a → T3b → T4 → T5 → T6 → T7 → T8 → T9 → T
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T2, T3a
 
-## T2 · problem+json completo  [estado: todo]
+## T2 · problem+json completo  [estado: done]
 - Módulo dueño: platform
 - Depende de: —
 - Archivos probables: `contracts/openapi/schemas/problem.yaml`, `contracts/openapi/openapi.yaml` (`components/responses/TooManyRequests`), `contracts/openapi/paths/identity.yaml`, `internal/platform/httpx/{problem.go,strict.go,recoverer.go,httpx_test.go}`, `internal/platform/auth/auth.go`, `internal/platform/httpx/health/handler.go`, `internal/modules/identity/adapters/http/handler.go`, `internal/bootstrap/bootstrap.go` (NotFound/MethodNotAllowed de chi), generados (`make gen`).
@@ -24,7 +24,7 @@ Orden: T1 → T2 → T3a → T3b → T4 → T5 → T6 → T7 → T8 → T9 → T
 - ¿Cambia contrato / migración / ADR?: contrato (compatible: solo añade campos)
 - Paralelizable con: T1, T3a
 
-## T3a · Rol `omni_app`, usuario de aplicación y `testdb`  [estado: todo]
+## T3a · Rol `omni_app`, usuario de aplicación y `testdb`  [estado: done]
 - Módulo dueño: platform
 - Depende de: —
 - Archivos probables: `migrations/<ts>_create_app_role.sql`, `scripts/db/create-app-user.sh`, `Makefile` (`db-app-user`), `internal/platform/testdb/testdb.go` (`AppPool`), tests de integración existentes (pasan a `AppPool`), `internal/platform/tx/privileges_integration_test.go`.
@@ -33,7 +33,7 @@ Orden: T1 → T2 → T3a → T3b → T4 → T5 → T6 → T7 → T8 → T9 → T
 - ¿Cambia contrato / migración / ADR?: migración nueva
 - Paralelizable con: T1, T2
 
-## T3b · Dos conexiones de BD en config, `cmd`, compose y CI  [estado: todo]
+## T3b · Dos conexiones de BD en config, `cmd`, compose y CI  [estado: done]
 - Módulo dueño: platform
 - Depende de: T3a
 - Archivos probables: `internal/platform/config/{config.go,config_test.go}`, `cmd/omni/main.go`, `Makefile` (`dev`, `app-up`, `migrate`), `docker-compose.yml`, `.env.example`, `mise.toml` si fija variables, `.github/workflows/ci.yml` (e2e), `docs/guides/LOCAL_SETUP.md`.
@@ -42,7 +42,7 @@ Orden: T1 → T2 → T3a → T3b → T4 → T5 → T6 → T7 → T8 → T9 → T
 - ¿Cambia contrato / migración / ADR?: configuración (rompe entornos locales, documentado en LOCAL_SETUP)
 - Paralelizable con: T4, T11, T12 (no con tareas que toquen `cmd/omni/main.go`)
 
-## T4 · `platform/tenancy` y `platform/tx`  [estado: todo]
+## T4 · `platform/tenancy` y `platform/tx`  [estado: done]
 - Módulo dueño: platform
 - Depende de: T3a
 - Archivos probables: `internal/platform/tenancy/{tenancy.go,tenancy_test.go}`, `internal/platform/tx/{tx.go,tx_test.go,tx_integration_test.go}`.
@@ -51,7 +51,7 @@ Orden: T1 → T2 → T3a → T3b → T4 → T5 → T6 → T7 → T8 → T9 → T
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T6, T11, T12
 
-## T5 · RLS probada y test de esquema  [estado: todo]
+## T5 · RLS probada y test de esquema  [estado: done]
 - Módulo dueño: platform
 - Depende de: T4
 - Archivos probables: `internal/platform/tx/{rls_integration_test.go,schema_integration_test.go}`, `.claude/skills/db-migration/SKILL.md`.
@@ -60,7 +60,7 @@ Orden: T1 → T2 → T3a → T3b → T4 → T5 → T6 → T7 → T8 → T9 → T
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T6, T11, T12
 
-## T6 · `platform/observability`: OTel, logs con traza y HTTP  [estado: todo]
+## T6 · `platform/observability`: OTel, logs con traza y HTTP  [estado: done]
 - Módulo dueño: platform
 - Depende de: T2, T3b (orden en `bootstrap.go` y `main.go`)
 - Archivos probables: `internal/platform/observability/{observability.go,observability_test.go}`, `internal/platform/logging/{logging.go,logging_test.go}`, `internal/platform/config/config.go` (nada propio: usa `OTEL_*` estándar), `internal/bootstrap/bootstrap.go`, `cmd/omni/main.go` (setup y shutdown), `go.mod`.
@@ -69,7 +69,7 @@ Orden: T1 → T2 → T3a → T3b → T4 → T5 → T6 → T7 → T8 → T9 → T
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T4, T5, T11, T12
 
-## T7 · Instrumentación de PostgreSQL  [estado: todo]
+## T7 · Instrumentación de PostgreSQL  [estado: done]
 - Módulo dueño: platform
 - Depende de: T6
 - Archivos probables: `internal/platform/db/{db.go,db_integration_test.go}`, `go.mod`.
@@ -78,7 +78,7 @@ Orden: T1 → T2 → T3a → T3b → T4 → T5 → T6 → T7 → T8 → T9 → T
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T8
 
-## T8 · River: migración y cliente  [estado: todo]
+## T8 · River: migración y cliente  [estado: done]
 - Módulo dueño: platform
 - Depende de: T3b, T4
 - Archivos probables: `internal/platform/jobs/{jobs.go,migrate.go,jobs_integration_test.go}`, `cmd/omni/main.go` (`migrate up/status` incluye River), `go.mod`.
@@ -87,7 +87,7 @@ Orden: T1 → T2 → T3a → T3b → T4 → T5 → T6 → T7 → T8 → T9 → T
 - ¿Cambia contrato / migración / ADR?: tablas de River (migración propia de River)
 - Paralelizable con: T11, T12
 
-## T9 · Subcomando `worker`, middleware de empresa y parada limpia  [estado: todo]
+## T9 · Subcomando `worker`, middleware de empresa y parada limpia  [estado: done]
 - Módulo dueño: platform
 - Depende de: T8, T6
 - Archivos probables: `internal/platform/jobs/{middleware.go,worker_integration_test.go}`, `cmd/omni/main.go` (`worker`, `all` con `errgroup`), `internal/bootstrap/` (registro de workers vacío), `docker-compose.yml` (`omni-worker`), `Makefile`.
@@ -96,7 +96,7 @@ Orden: T1 → T2 → T3a → T3b → T4 → T5 → T6 → T7 → T8 → T9 → T
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T11, T12
 
-## T10 · Rate limit por IP con Valkey  [estado: todo]
+## T10 · Rate limit por IP con Valkey  [estado: done]
 - Módulo dueño: platform
 - Depende de: T2 (respuesta 429), T3b (config), T9 (orden en `main.go`)
 - Archivos probables: `internal/platform/ratelimit/{ratelimit.go,ratelimit_integration_test.go}`, `internal/platform/httpx/{clientip.go,clientip_test.go,ratelimit.go,ratelimit_test.go}`, `internal/bootstrap/bootstrap.go`, `cmd/omni/main.go` (cliente Valkey), `go.mod`.
@@ -105,7 +105,7 @@ Orden: T1 → T2 → T3a → T3b → T4 → T5 → T6 → T7 → T8 → T9 → T
 - ¿Cambia contrato / migración / ADR?: no (el 429 se documenta en T2)
 - Paralelizable con: T11, T12
 
-## T11 · depguard: límites de módulos Go  [estado: todo]
+## T11 · depguard: límites de módulos Go  [estado: done]
 - Módulo dueño: platform
 - Depende de: —
 - Archivos probables: `.golangci.yml`, `.claude/skills/new-module/SKILL.md`, `internal/CLAUDE.md` (enlace a la regla).
@@ -114,7 +114,7 @@ Orden: T1 → T2 → T3a → T3b → T4 → T5 → T6 → T7 → T8 → T9 → T
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: todas
 
-## T12 · Biome: límites entre features  [estado: todo]
+## T12 · Biome: límites entre features  [estado: done]
 - Módulo dueño: web
 - Depende de: —
 - Archivos probables: `web/biome.json`, `docs/adr/0035-biome.md` (nota de la spec), `web/CLAUDE.md`.
@@ -123,7 +123,8 @@ Orden: T1 → T2 → T3a → T3b → T4 → T5 → T6 → T7 → T8 → T9 → T
 - ¿Cambia contrato / migración / ADR?: actualiza ADR-0035 (solo la spec donde se configura)
 - Paralelizable con: todas
 
-## Cierre
+## Cierre  [estado: done]
+Revisión (subagente reviewer) aplicada en el commit `fix(platform): address review findings for spec 0002`. Criterios de §12 con su test en la spec.
 - `make check`, `make test-int`, `make test-race` y CI en verde.
 - Marcar la spec como `Implemented` y los criterios de §12 con el test que los cubre.
 - Informe según CLAUDE.md (resumen, archivos, decisiones, tests con resultado exacto, riesgos, pendientes).

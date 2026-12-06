@@ -1,8 +1,9 @@
 // Command omni is the single backend binary. Subcommands choose the process role (ADR-0019):
 //
 //	omni api                 serve the HTTP API (never migrates)
-//	omni migrate up|status   apply or list the database migrations
-//	omni all                 migrate up, then serve the API (development and small installs)
+//	omni worker              work the background jobs (River), no HTTP
+//	omni migrate up|status   apply or list the database migrations (goose, then River)
+//	omni all                 migrate up, then serve the API and work jobs (development and small installs)
 package main
 
 import (
@@ -18,12 +19,18 @@ import (
 	"strconv"
 	"syscall"
 
+	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/sync/errgroup"
+
 	"github.com/Olmedo1996/omni/internal/bootstrap"
 	"github.com/Olmedo1996/omni/internal/platform/config"
 	"github.com/Olmedo1996/omni/internal/platform/db"
 	"github.com/Olmedo1996/omni/internal/platform/httpx"
+	"github.com/Olmedo1996/omni/internal/platform/jobs"
 	"github.com/Olmedo1996/omni/internal/platform/logging"
 	"github.com/Olmedo1996/omni/internal/platform/migrate"
+	"github.com/Olmedo1996/omni/internal/platform/observability"
+	"github.com/Olmedo1996/omni/internal/platform/ratelimit"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
@@ -33,9 +40,10 @@ const usage = `usage: omni <command>
 
 commands:
   api              serve the HTTP API (never migrates)
+  worker           work the background jobs (no HTTP)
   migrate up       apply pending migrations
   migrate status   list migrations and their state
-  all              migrate up, then serve the API
+  all              migrate up, then serve the API and work jobs
 `
 
 var errUsage = errors.New("usage")
@@ -57,21 +65,48 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
 		return errUsage
 	}
-	role := args[0]
 	switch {
-	case role == "api" && len(args) == 1, role == "all" && len(args) == 1:
-	case role == "migrate" && len(args) == 2 && (args[1] == "up" || args[1] == "status"):
+	case (args[0] == "api" || args[0] == "worker" || args[0] == "all") && len(args) == 1:
+	case args[0] == "migrate" && len(args) == 2 && (args[1] == "up" || args[1] == "status"):
 	default:
 		return errUsage
 	}
+	role, err := config.ParseRole(args[0])
+	if err != nil {
+		return errUsage
+	}
 
-	cfg, err := config.Load()
+	cfg, err := config.Load(role)
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, err)
 		return err
 	}
-	logger := logging.New(stdout, cfg.LogLevel).With("version", version, "role", role)
+	logger := logging.New(stdout, cfg.LogLevel).With("version", version, "role", string(role))
 
+	shutdownTelemetry, err := observability.Setup(ctx, observability.Config{
+		ServiceVersion: version, Role: string(role), Env: string(cfg.Env),
+	})
+	if err != nil {
+		logger.ErrorContext(ctx, "observability setup failed", "err", err)
+		return err
+	}
+	defer func() {
+		if err := shutdownTelemetry(ctx); err != nil {
+			logger.WarnContext(ctx, "observability shutdown", "err", err)
+		}
+	}()
+
+	if role == config.RoleMigrate || role == config.RoleAll {
+		status := role == config.RoleMigrate && args[1] == "status"
+		if err := runMigrations(ctx, cfg, status, stdout, logger); err != nil {
+			return err
+		}
+		if role == config.RoleMigrate {
+			return nil
+		}
+	}
+
+	// api, worker and all connect as the application user: row level security applies.
 	pool, err := db.Open(ctx, cfg.DatabaseURL)
 	if err != nil {
 		logger.ErrorContext(ctx, "open database", "err", err)
@@ -79,29 +114,116 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	}
 	defer pool.Close()
 
-	if role == "migrate" && args[1] == "status" {
-		if err := migrate.Status(ctx, pool, stdout); err != nil {
-			logger.ErrorContext(ctx, "migrate status failed", "err", err)
-			return err
-		}
-		return nil
+	switch role {
+	case config.RoleWorker:
+		return work(ctx, pool, logger)
+	case config.RoleAll:
+		// API and jobs in one process; if one fails, the other stops too.
+		g, gctx := errgroup.WithContext(ctx)
+		g.Go(func() error { return work(gctx, pool, logger) })
+		g.Go(func() error { return api(gctx, cfg, pool, logger) })
+		return g.Wait()
+	default:
+		return api(ctx, cfg, pool, logger)
 	}
-	if role == "migrate" || role == "all" {
-		if err := migrate.Up(ctx, pool, logger); err != nil {
-			logger.ErrorContext(ctx, "migrate failed", "err", err)
-			return err
-		}
-		if role == "migrate" {
-			return nil
-		}
-	}
+}
 
-	handler, err := bootstrap.Build(ctx, cfg, pool, logger)
+func api(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) error {
+	limiter, closeLimiter, err := rateLimiter(ctx, cfg, logger)
+	if err != nil {
+		logger.ErrorContext(ctx, "rate limit setup failed", "err", err)
+		return err
+	}
+	defer closeLimiter()
+
+	handler, err := bootstrap.Build(ctx, cfg, pool, limiter, logger)
 	if err != nil {
 		logger.ErrorContext(ctx, "bootstrap failed", "err", err)
 		return err
 	}
 	return serve(ctx, cfg, handler, logger)
+}
+
+// rateLimiter returns the general limit per IP, or nil when it is disabled: no
+// VALKEY_URL (only allowed outside production) or RATE_LIMIT_IP_PER_MINUTE=0. Valkey is
+// not checked at startup: it is not a source of truth and the limiter lets requests
+// through while it is down.
+func rateLimiter(ctx context.Context, cfg config.Config, logger *slog.Logger) (httpx.RateLimiter, func(), error) {
+	switch {
+	case cfg.RateLimitIPPerMinute == 0:
+		logger.InfoContext(ctx, "rate limit disabled (RATE_LIMIT_IP_PER_MINUTE=0)")
+		return nil, func() {}, nil
+	case cfg.ValkeyURL == "":
+		logger.WarnContext(ctx, "rate limit disabled: VALKEY_URL is not set")
+		return nil, func() {}, nil
+	}
+	rdb, err := ratelimit.NewValkeyClient(cfg.ValkeyURL)
+	if err != nil {
+		return nil, nil, err
+	}
+	logger.InfoContext(ctx, "rate limit enabled", "per_minute", cfg.RateLimitIPPerMinute)
+	return ratelimit.NewIPLimiter(rdb, cfg.RateLimitKey, "ip", cfg.RateLimitIPPerMinute), func() { _ = rdb.Close() }, nil
+}
+
+// work runs the job workers of every module until ctx is cancelled, then stops River:
+// running jobs get up to jobs.StopTimeout (10 s) and are then cancelled back to the queue.
+func work(ctx context.Context, pool *pgxpool.Pool, logger *slog.Logger) error {
+	client, err := jobs.New(pool, jobs.Config{Logger: logger, Workers: bootstrap.Workers(), Queues: jobs.DefaultQueues()})
+	if err != nil {
+		logger.ErrorContext(ctx, "jobs client", "err", err)
+		return err
+	}
+	if err := client.Start(ctx); err != nil {
+		logger.ErrorContext(ctx, "jobs start failed", "err", err)
+		return err
+	}
+	if client.Working() {
+		logger.InfoContext(ctx, "worker started")
+	} else {
+		logger.InfoContext(ctx, "worker idle: no job workers registered yet")
+	}
+	<-ctx.Done()
+	if err := client.Stop(ctx); err != nil {
+		logger.ErrorContext(ctx, "worker stopped with error", "err", err)
+		return err
+	}
+	logger.InfoContext(ctx, "worker stopped")
+	return nil
+}
+
+// runMigrations connects as the owner of the tables, applies the migrations (or lists
+// them) and closes that connection before anything else runs.
+func runMigrations(ctx context.Context, cfg config.Config, status bool, stdout io.Writer, logger *slog.Logger) error {
+	owner, err := db.Open(ctx, cfg.MigrationDatabaseURL)
+	if err != nil {
+		logger.ErrorContext(ctx, "open migration database", "err", err)
+		return err
+	}
+	defer owner.Close()
+
+	if status {
+		if err := migrate.Status(ctx, owner, stdout); err != nil {
+			logger.ErrorContext(ctx, "migrate status failed", "err", err)
+			return err
+		}
+		v, err := jobs.Version(ctx, owner)
+		if err != nil {
+			logger.ErrorContext(ctx, "river migrate status failed", "err", err)
+			return err
+		}
+		_, err = fmt.Fprintf(stdout, "river\t%d\n", v)
+		return err
+	}
+	// goose first (it creates omni_app and its default privileges), then River.
+	if err := migrate.Up(ctx, owner, logger); err != nil {
+		logger.ErrorContext(ctx, "migrate failed", "err", err)
+		return err
+	}
+	if err := jobs.Migrate(ctx, owner, logger); err != nil {
+		logger.ErrorContext(ctx, "river migrate failed", "err", err)
+		return err
+	}
+	return nil
 }
 
 func serve(ctx context.Context, cfg config.Config, handler http.Handler, logger *slog.Logger) error {

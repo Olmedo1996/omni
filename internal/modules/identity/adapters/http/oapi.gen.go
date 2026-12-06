@@ -14,6 +14,22 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// FieldError defines model for FieldError.
+type FieldError struct {
+	// Code Stable snake_case code of the field error.
+	//
+	// Example: invalid_format
+	Code string `json:"code"`
+
+	// Detail Explanation for people, in English.
+	Detail *string `json:"detail,omitempty"`
+
+	// Field Field in dot notation.
+	//
+	// Example: address.city
+	Field string `json:"field"`
+}
+
 // Me defines model for Me.
 type Me struct {
 	DisplayName string             `json:"display_name"`
@@ -21,23 +37,62 @@ type Me struct {
 	Id          openapi_types.UUID `json:"id"`
 }
 
-// Problem RFC 9457 problem details (minimal; spec 0002 adds detail, instance, code and trace id).
+// Problem RFC 9457 problem details. Every API error uses it. Clients translate by `code`, never
+// by `title` or `detail`. Generic codes: bad_request (400), validation_failed (422),
+// unauthorized (401), forbidden (403), not_found (404, also when the resource belongs
+// to another tenant), method_not_allowed (405), conflict (409), rate_limited (429),
+// internal (500), service_unavailable (503). Modules add codes with their prefix
+// (for example identity.email_taken).
 type Problem struct {
+	// Code Stable snake_case error code. It never changes meaning once published.
+	//
+	// Example: unauthorized
+	Code string `json:"code"`
+
+	// Detail Explanation for people, in English. Never present on 5xx.
+	Detail *string `json:"detail,omitempty"`
+
+	// Errors Only for validation_failed. One entry per invalid field.
+	Errors *[]FieldError `json:"errors,omitempty"`
+
+	// Instance Request path without query string.
+	//
+	// Example: /api/v1/me
+	Instance string `json:"instance"`
+
+	// RequestId The X-Request-Id of the request.
+	//
+	// Example: 0193a6a4-0000-7000-8000-000000000001
+	RequestId string `json:"request_id"`
+
 	// Status HTTP status code.
 	//
 	// Example: 401
 	Status int `json:"status"`
 
-	// Title Short, human-readable summary.
+	// Title Standard text of the HTTP status.
 	//
 	// Example: Unauthorized
 	Title string `json:"title"`
+
+	// TraceId W3C trace id, when the request was traced.
+	//
+	// Example: 4bf92f3577b34da6a3ce929d0e0e4736
+	TraceId *string `json:"trace_id,omitempty"`
 
 	// Type URI reference that identifies the problem type.
 	//
 	// Example: about:blank
 	Type string `json:"type"`
 }
+
+// TooManyRequests RFC 9457 problem details. Every API error uses it. Clients translate by `code`, never
+// by `title` or `detail`. Generic codes: bad_request (400), validation_failed (422),
+// unauthorized (401), forbidden (403), not_found (404, also when the resource belongs
+// to another tenant), method_not_allowed (405), conflict (409), rate_limited (429),
+// internal (500), service_unavailable (503). Modules add codes with their prefix
+// (for example identity.email_taken).
+type TooManyRequests = Problem
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -199,6 +254,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	return r
 }
 
+type TooManyRequestsResponseHeaders struct {
+	RetryAfter *int
+}
+type TooManyRequestsApplicationProblemPlusJSONResponse struct {
+	Body Problem
+
+	Headers TooManyRequestsResponseHeaders
+}
+
 type GetMeRequestObject struct {
 }
 
@@ -230,6 +294,31 @@ func (response GetMe401ApplicationProblemPlusJSONResponse) VisitGetMeResponse(w 
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetMe429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetMe429ApplicationProblemPlusJSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }

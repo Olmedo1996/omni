@@ -96,7 +96,10 @@ func TestRecoverer(t *testing.T) {
 
 	require.Equal(t, http.StatusInternalServerError, rec.Code)
 	require.Equal(t, "application/problem+json", rec.Header().Get("Content-Type"))
-	require.JSONEq(t, `{"type":"about:blank","title":"Internal Server Error","status":500}`, rec.Body.String())
+	var body map[string]any
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+	require.Equal(t, "internal", body["code"])
+	require.NotContains(t, rec.Body.String(), "boom")
 	require.Contains(t, buf.String(), "panic in handler")
 }
 

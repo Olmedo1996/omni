@@ -75,16 +75,20 @@ services:
 
   # ---------- Backend (perfil app: `make app-up`) ----------
   # Publicado solo en 127.0.0.1: en desarrollo /api/v1/me no pide login (usuario dev).
-  # APP_ENV no tiene valor por defecto: lo fija .env. Sin él, el proceso es production (401 en /me).
+  # APP_ENV no tiene valor por defecto: lo fija .env. Sin él, el proceso es production: entonces
+  # omni exige VALKEY_URL y RATE_LIMIT_KEY (≥ 32 caracteres) y /me responde 401.
+  # Dos usuarios de BD (spec 0002): omni-migrate usa el DUEÑO de las tablas; omni usa el usuario
+  # de aplicación (omni_api, miembro de omni_app, sin permisos de dueño: la RLS se le aplica).
+  # omni_api lo crea `make db-app-user` entre los dos (la imagen distroless no tiene shell).
   omni-migrate:
     profiles: ["app"]
     build: .
     image: omni:dev
     command: ["migrate", "up"]
-    environment: &omni-env
+    environment:
       APP_ENV: ${APP_ENV}
       LOG_LEVEL: ${LOG_LEVEL:-info}
-      DATABASE_URL: postgres://${POSTGRES_USER:-omni}:${POSTGRES_PASSWORD:-omni}@postgres:5432/${POSTGRES_DB:-omni}?sslmode=disable
+      MIGRATION_DATABASE_URL: postgres://${POSTGRES_USER:-omni}:${POSTGRES_PASSWORD:-omni}@postgres:5432/${POSTGRES_DB:-omni}?sslmode=disable
     depends_on:
       postgres: { condition: service_healthy }
     restart: "no"
@@ -94,13 +98,32 @@ services:
     image: omni:dev
     command: ["api"]
     environment:
-      <<: *omni-env
+      APP_ENV: ${APP_ENV}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DATABASE_URL: postgres://${APP_DB_USER:-omni_api}:${APP_DB_PASSWORD:-omni_api}@postgres:5432/${POSTGRES_DB:-omni}?sslmode=disable
       API_HOST: 0.0.0.0             # dentro del contenedor; fuera solo se publica en 127.0.0.1
       API_PORT: "8080"
+      VALKEY_URL: redis://valkey:6379/0
+      RATE_LIMIT_IP_PER_MINUTE: ${RATE_LIMIT_IP_PER_MINUTE:-1200}
+      RATE_LIMIT_KEY: ${RATE_LIMIT_KEY:-}   # vacía en desarrollo: se genera una al arrancar
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
     ports: ["127.0.0.1:${API_PORT:-8080}:8080"]
     depends_on:
       postgres: { condition: service_healthy }
-      omni-migrate: { condition: service_completed_successfully }
+      valkey: { condition: service_started }
+
+  # Jobs en segundo plano (River). Sin HTTP. Mismo usuario de aplicación que omni.
+  omni-worker:
+    profiles: ["app"]
+    image: omni:dev
+    command: ["worker"]
+    environment:
+      APP_ENV: ${APP_ENV}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      DATABASE_URL: postgres://${APP_DB_USER:-omni_api}:${APP_DB_PASSWORD:-omni_api}@postgres:5432/${POSTGRES_DB:-omni}?sslmode=disable
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
+    depends_on:
+      postgres: { condition: service_healthy }
 
 volumes:
   pgdata:

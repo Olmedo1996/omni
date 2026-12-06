@@ -18,15 +18,13 @@ import (
 
 func newUser(t *testing.T, email string) domain.User {
 	t.Helper()
-	uid, err := id.NewV7()
-	require.NoError(t, err)
-	return domain.User{ID: uid, Email: email, DisplayName: "Dev"}
+	return domain.User{ID: id.New(), Email: email, DisplayName: "Dev"}
 }
 
 func TestUsers_GetByID(t *testing.T) {
 	ctx := context.Background()
 	d := testdb.NewMigrated(t)
-	repo := postgres.NewUsers(d.Pool)
+	repo := postgres.NewUsers(d.AppPool)
 
 	created, err := repo.UpsertDevUser(ctx, newUser(t, "dev@omni.local"))
 	require.NoError(t, err)
@@ -42,7 +40,7 @@ func TestUsers_GetByID(t *testing.T) {
 func TestUsers_UpsertDevUserIsIdempotent(t *testing.T) {
 	ctx := context.Background()
 	d := testdb.NewMigrated(t)
-	repo := postgres.NewUsers(d.Pool)
+	repo := postgres.NewUsers(d.AppPool)
 
 	first, err := repo.UpsertDevUser(ctx, newUser(t, "dev@omni.local"))
 	require.NoError(t, err)
@@ -56,7 +54,7 @@ func TestUsers_UpsertDevUserIsIdempotent(t *testing.T) {
 func TestConcurrent_UpsertDevUserCreatesOneRow(t *testing.T) {
 	ctx := context.Background()
 	d := testdb.NewMigrated(t)
-	repo := postgres.NewUsers(d.Pool)
+	repo := postgres.NewUsers(d.AppPool)
 	const n = 20
 
 	start := make(chan struct{})

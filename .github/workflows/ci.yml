@@ -77,15 +77,19 @@ jobs:
           --health-interval 5s --health-timeout 3s --health-retries 20
     env:
       APP_ENV: development
-      DATABASE_URL: postgres://omni:omni@localhost:5432/omni?sslmode=disable
+      # Dos usuarios de BD (spec 0002): el dueño migra, omni_api (miembro de omni_app) sirve la API.
+      MIGRATION_DATABASE_URL: postgres://omni:omni@localhost:5432/omni?sslmode=disable
+      DATABASE_URL: postgres://omni_api:omni_api@localhost:5432/omni?sslmode=disable
     steps:
       - uses: actions/checkout@v5
       - run: touch .env
       - uses: jdx/mise-action@v3
       - run: pnpm -C web install --frozen-lockfile
-      - name: Backend (omni all)
+      - name: Backend (migrate, usuario de la app, omni all)
         run: |
           go build -o "$RUNNER_TEMP/omni" ./cmd/omni
+          "$RUNNER_TEMP/omni" migrate up
+          bash scripts/db/create-app-user.sh
           nohup "$RUNNER_TEMP/omni" all > "$RUNNER_TEMP/omni.log" 2>&1 &
           for _ in $(seq 1 30); do
             curl -fsS http://localhost:8080/readyz && exit 0
