@@ -20,6 +20,7 @@ import (
 	"github.com/testcontainers/testcontainers-go/modules/postgres"
 
 	"github.com/Olmedo1996/omni/internal/platform/db"
+	"github.com/Olmedo1996/omni/internal/platform/jobs"
 	"github.com/Olmedo1996/omni/internal/platform/migrate"
 )
 
@@ -64,13 +65,19 @@ func New(t testing.TB) *DB {
 	return &DB{URL: u, Pool: open(t, u), Container: ctr}
 }
 
-// NewMigrated starts a database with every migration applied (as the owner) and the
+// NewMigrated starts a database with every migration applied (goose and River, as the
+// owner) and the
 // application user created.
 func NewMigrated(t testing.TB) *DB {
 	t.Helper()
 	d := New(t)
-	if err := migrate.Up(context.Background(), d.Pool, slog.New(slog.NewTextHandler(io.Discard, nil))); err != nil {
+	// Same steps as `omni migrate up`: goose, then River.
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	if err := migrate.Up(context.Background(), d.Pool, logger); err != nil {
 		t.Fatalf("testdb: migrate: %v", err)
+	}
+	if err := jobs.Migrate(context.Background(), d.Pool, logger); err != nil {
+		t.Fatalf("testdb: river migrate: %v", err)
 	}
 	d.AppURL = CreateAppUser(t, d)
 	d.AppPool = open(t, d.AppURL)

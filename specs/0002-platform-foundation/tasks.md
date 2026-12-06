@@ -78,7 +78,7 @@ Orden: T1 → T2 → T3a → T3b → T4 → T5 → T6 → T7 → T8 → T9 → T
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T8
 
-## T8 · River: migración y cliente  [estado: todo]
+## T8 · River: migración y cliente  [estado: done]
 - Módulo dueño: platform
 - Depende de: T3b, T4
 - Archivos probables: `internal/platform/jobs/{jobs.go,migrate.go,jobs_integration_test.go}`, `cmd/omni/main.go` (`migrate up/status` incluye River), `go.mod`.

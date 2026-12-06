@@ -1,7 +1,7 @@
 // Command omni is the single backend binary. Subcommands choose the process role (ADR-0019):
 //
 //	omni api                 serve the HTTP API (never migrates)
-//	omni migrate up|status   apply or list the database migrations
+//	omni migrate up|status   apply or list the database migrations (goose, then River)
 //	omni all                 migrate up, then serve the API (development and small installs)
 package main
 
@@ -22,6 +22,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/platform/config"
 	"github.com/Olmedo1996/omni/internal/platform/db"
 	"github.com/Olmedo1996/omni/internal/platform/httpx"
+	"github.com/Olmedo1996/omni/internal/platform/jobs"
 	"github.com/Olmedo1996/omni/internal/platform/logging"
 	"github.com/Olmedo1996/omni/internal/platform/migrate"
 	"github.com/Olmedo1996/omni/internal/platform/observability"
@@ -130,10 +131,21 @@ func runMigrations(ctx context.Context, cfg config.Config, status bool, stdout i
 			logger.ErrorContext(ctx, "migrate status failed", "err", err)
 			return err
 		}
-		return nil
+		v, err := jobs.Version(ctx, owner)
+		if err != nil {
+			logger.ErrorContext(ctx, "river migrate status failed", "err", err)
+			return err
+		}
+		_, err = fmt.Fprintf(stdout, "river\t%d\n", v)
+		return err
 	}
+	// goose first (it creates omni_app and its default privileges), then River.
 	if err := migrate.Up(ctx, owner, logger); err != nil {
 		logger.ErrorContext(ctx, "migrate failed", "err", err)
+		return err
+	}
+	if err := jobs.Migrate(ctx, owner, logger); err != nil {
+		logger.ErrorContext(ctx, "river migrate failed", "err", err)
 		return err
 	}
 	return nil
