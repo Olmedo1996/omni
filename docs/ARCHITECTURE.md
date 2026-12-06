@@ -81,12 +81,9 @@ Prefer application-level facades for cross-module use cases. Use events for deco
 │   └── bootstrap/
 ├── frontend/
 │   └── src/
-│       ├── routes/
-│       ├── features/
-│       ├── components/
-│       ├── lib/
-│       ├── api/
-│       └── styles/
+│       ├── app/          # router y composición de rutas (ADR-0036)
+│       ├── modules/      # domain, application, ports, adapters, presentation
+│       └── shared/       # di (contenedor), http
 ├── contracts/
 │   ├── openapi/
 │   ├── events/

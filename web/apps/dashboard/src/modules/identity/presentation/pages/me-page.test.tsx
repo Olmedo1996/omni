@@ -6,7 +6,10 @@ import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
-import { MeContainer } from './MeContainer';
+import { createContainer } from '@/shared/di/container';
+import { ContainerProvider } from '@/shared/di/container-context';
+
+import { MePage } from './me-page';
 
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
@@ -26,13 +29,16 @@ function problem(status: number, title: string) {
 function renderMe() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   return render(
-    <QueryClientProvider client={client}>
-      <MeContainer />
-    </QueryClientProvider>,
+    <ContainerProvider container={createContainer()}>
+      <QueryClientProvider client={client}>
+        <MePage />
+      </QueryClientProvider>
+    </ContainerProvider>,
   );
 }
 
-describe('MeContainer', () => {
+// Full slice: page → hook → use case → HTTP adapter → generated client, with MSW at the network edge.
+describe('MePage', () => {
   it('greets the user', async () => {
     server.use(
       getGetMeMockHandler({ id: '0193a6a4-0000-7000-8000-000000000001', email: 'dev@omni.local', display_name: 'Dev' }),
@@ -62,6 +68,12 @@ describe('MeContainer', () => {
     await user.keyboard('{Enter}');
 
     expect(await screen.findByRole('heading', { name: 'Hola, Dev' })).toBeInTheDocument();
+  });
+
+  it('shows an error on a 200 with an unexpected body', async () => {
+    server.use(http.get('*/api/v1/me', () => HttpResponse.json({})));
+    renderMe();
+    expect(await screen.findByText('No se pudo conectar con el servidor')).toBeInTheDocument();
   });
 
   it('shows an error when the network fails', async () => {

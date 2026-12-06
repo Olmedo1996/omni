@@ -12,7 +12,6 @@
       "!**/node_modules",
       "!**/dist",
       "!packages/api-client/src",
-      "!**/routeTree.gen.ts",
       "!**/playwright-report",
       "!**/test-results",
       "!**/*.md"
@@ -67,102 +66,11 @@
       "linter": {
         "rules": {
           "style": {
-            "noRestrictedImports": {
+            "useFilenamingConvention": {
               "level": "error",
               "options": {
-                "patterns": [
-                  {
-                    "group": [
-                      "**/features/*/**",
-                      "!**/features/*/index",
-                      "!**/features/*/index.ts",
-                      "../*/api/**",
-                      "../*/containers/**",
-                      "../*/model/**",
-                      "../*/realtime/**",
-                      "../*/ui/**",
-                      "../../*/api/**",
-                      "../../*/containers/**",
-                      "../../*/model/**",
-                      "../../*/realtime/**",
-                      "../../*/ui/**",
-                      "../*/store",
-                      "../*/store.ts",
-                      "../../*/store",
-                      "../../*/store.ts",
-                      "!../../api/**",
-                      "!../../containers/**",
-                      "!../../model/**",
-                      "!../../realtime/**",
-                      "!../../ui/**",
-                      "!../../../api/**",
-                      "!../../../containers/**",
-                      "!../../../model/**",
-                      "!../../../realtime/**",
-                      "!../../../ui/**"
-                    ],
-                    "message": "Importa otra feature solo por su API pública (features/<x>, su index.ts), nunca su interior (ADR-0023, spec 0002)."
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "includes": ["apps/dashboard/src/features/*/ui/**"],
-      "linter": {
-        "rules": {
-          "style": {
-            "noRestrictedImports": {
-              "level": "error",
-              "options": {
-                "patterns": [
-                  {
-                    "group": [
-                      "**/features/*/**",
-                      "!**/features/*/index",
-                      "!**/features/*/index.ts",
-                      "../*/api/**",
-                      "../*/containers/**",
-                      "../*/model/**",
-                      "../*/realtime/**",
-                      "../*/ui/**",
-                      "../../*/api/**",
-                      "../../*/containers/**",
-                      "../../*/model/**",
-                      "../../*/realtime/**",
-                      "../../*/ui/**",
-                      "../*/store",
-                      "../*/store.ts",
-                      "../../*/store",
-                      "../../*/store.ts",
-                      "!../../api/**",
-                      "!../../containers/**",
-                      "!../../model/**",
-                      "!../../realtime/**",
-                      "!../../ui/**",
-                      "!../../../api/**",
-                      "!../../../containers/**",
-                      "!../../../model/**",
-                      "!../../../realtime/**",
-                      "!../../../ui/**"
-                    ],
-                    "message": "Importa otra feature solo por su API pública (features/<x>, su index.ts), nunca su interior (ADR-0023, spec 0002)."
-                  },
-                  {
-                    "group": [
-                      "../api",
-                      "../api/**",
-                      "../containers",
-                      "../containers/**",
-                      "@omni/api-client",
-                      "@omni/api-client/**"
-                    ],
-                    "message": "ui/ es presentacional (solo props): los datos llegan de containers/, no de api/ ni del cliente generado (ADR-0023)."
-                  }
-                ]
+                "filenameCases": ["kebab-case"],
+                "requireAscii": true
               }
             }
           }

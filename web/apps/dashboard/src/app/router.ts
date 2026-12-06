@@ -1,16 +1,19 @@
 import { createRouter } from '@tanstack/react-router';
+import { routeTree } from './routes';
+import type { RouterContext } from './routes/root-route';
 
-import { routeTree } from '../routeTree.gen';
-
-export const router = createRouter({
-  routeTree,
-  defaultPreload: 'intent',
-  // ADR-0023: navigations use View Transitions from the start.
-  defaultViewTransition: true,
-});
+export function createAppRouter(context: RouterContext) {
+  return createRouter({
+    routeTree,
+    context,
+    defaultPreload: 'intent',
+    // ADR-0023: navigations use View Transitions from the start.
+    defaultViewTransition: true,
+  });
+}
 
 declare module '@tanstack/react-router' {
   interface Register {
-    router: typeof router;
+    router: ReturnType<typeof createAppRouter>;
   }
 }
