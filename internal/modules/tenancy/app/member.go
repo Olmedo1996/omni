@@ -70,3 +70,19 @@ func (s *Service) ResolveMember(ctx context.Context, userID, tenantID uuid.UUID)
 	}
 	return Member{TenantID: tenantID, UserID: userID, Role: m.Role}, true, nil
 }
+
+// recheck reads the actor's membership again inside the use case transaction: the role the
+// middleware read is from another transaction, and an admin demoted or removed while this
+// request was in flight must not act as admin (reviewer finding of spec 0004).
+func (s *Service) recheck(ctx context.Context, m Member, p domain.Permission) error {
+	me, err := s.d.Memberships.Get(ctx, m.TenantID, m.UserID)
+	switch {
+	case errors.Is(err, domain.ErrNotFound):
+		return domain.ErrNoActiveTenant
+	case err != nil:
+		return err
+	case !me.Role.Can(p):
+		return domain.ErrForbidden
+	}
+	return nil
+}

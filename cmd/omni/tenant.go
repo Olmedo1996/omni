@@ -67,7 +67,8 @@ func tenantCreate(ctx context.Context, args []string, stdout, stderr io.Writer) 
 	ten := tenancy.New(tenancy.Deps{Pool: pool, Logger: logger, Auth: cfg.Auth, Identity: ident})
 	id, err := ten.CreateTenantCLI(ctx, in)
 	if errors.Is(err, tenancy.ErrAdminNotFound) {
-		_, _ = fmt.Fprintf(stderr, "no user with email %q: create the account first (or create the company with another admin and invite them)\n", in.AdminEmail)
+		// Not the email itself: stderr is the log stream in containers.
+		_, _ = fmt.Fprintln(stderr, "no user with that --admin-email: create the account first (or create the company with another admin and invite them)")
 		return err
 	}
 	if err != nil {

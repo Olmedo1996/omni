@@ -67,6 +67,9 @@ func (s *Service) invite(ctx context.Context, m Member, rawEmail string, role do
 	}
 	var out InvitationView
 	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+		if err := s.recheck(ctx, m, domain.PermInvitationsManage); err != nil {
+			return err
+		}
 		uid, exists, err := s.d.Identity.UserIDByEmailTx(ctx, email)
 		if err != nil {
 			return err
@@ -152,6 +155,9 @@ func (s *Service) ResendInvitation(ctx context.Context, id uuid.UUID) error {
 		return err
 	}
 	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+		if err := s.recheck(ctx, m, domain.PermInvitationsManage); err != nil {
+			return err
+		}
 		if _, err := s.openInvitation(ctx, m.TenantID, id); err != nil {
 			return err
 		}
@@ -174,6 +180,9 @@ func (s *Service) RevokeInvitation(ctx context.Context, id uuid.UUID) error {
 		return err
 	}
 	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+		if err := s.recheck(ctx, m, domain.PermInvitationsManage); err != nil {
+			return err
+		}
 		inv, err := s.d.Invitations.Get(ctx, m.TenantID, id)
 		switch {
 		case err != nil:

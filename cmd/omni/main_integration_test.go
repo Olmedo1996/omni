@@ -107,7 +107,8 @@ func TestTenantCreate_ExistingAdmin(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	err = run(ctx, []string{"tenant", "create", "--name", "Nobody Inc", "--admin-email", "zoe@example.com"}, &stdout, &stderr)
 	require.Error(t, err)
-	require.Contains(t, stderr.String(), `no user with email "zoe@example.com"`)
+	require.Contains(t, stderr.String(), "no user with that --admin-email")
+	require.NotContains(t, stderr.String(), "zoe@example.com")
 	require.Zero(t, count(`SELECT count(*) FROM tenants`))
 
 	stdout.Reset()

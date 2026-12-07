@@ -35,6 +35,9 @@ func (s *Service) UpdateTenant(ctx context.Context, ch domain.SettingsChange, ve
 	}
 	var t Tenant
 	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+		if err := s.recheck(ctx, m, domain.PermTenantUpdate); err != nil {
+			return err
+		}
 		cur, err := s.d.Tenants.Get(ctx, m.TenantID)
 		if err != nil {
 			return err

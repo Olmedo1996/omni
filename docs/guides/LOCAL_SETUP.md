@@ -133,7 +133,7 @@ sola al arrancar). Las invitaciones salen también por Mailpit; el enlace lleva 
 **Instalación propia sin empresas.** Fuera de desarrollo, si no existe ninguna empresa, la API escribe
 al arrancar un aviso `installation not configured` con `setup_url` y `setup_code`. Abre esa URL
 (`APP_PUBLIC_URL/setup`) y escribe el código para crear el primer admin y su empresa; después
-`/setup` se cierra. El código sale de `AUTH_SECRET`: si cambias el secreto, cambia el código.
+`/setup` se cierra. El código sale de `AUTH_SECRET`: si cambias el secreto, cambia el código (con `APP_ENV=test` y sin `AUTH_SECRET` cada proceso genera su secreto, así que cada réplica tendría un código distinto).
 Alternativa por línea de comandos, para un usuario que ya existe (solo necesita `DATABASE_URL`):
 `go run ./cmd/omni tenant create --name "Acme" --admin-email ana@example.com [--locale en] [--time-zone Europe/Madrid]`.
 

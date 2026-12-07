@@ -56,15 +56,17 @@ func NewService(d Deps) *Service { return &Service{d: d} }
 func (s *Service) now() time.Time { return s.d.Clock.Now() }
 
 // limit spends one event under every (policy, value) and returns a RateLimitedError with
-// the longest wait if any rejects. Empty values are skipped.
+// the longest wait if any rejects. An empty value (a client IP that could not be read)
+// shares one "unknown" bucket instead of skipping the limit.
 func (s *Service) limit(ctx context.Context, checks ...[2]string) error {
 	var worst time.Duration
 	rejected := false
 	for _, c := range checks {
-		if c[1] == "" {
-			continue
+		v := c[1]
+		if v == "" {
+			v = "unknown"
 		}
-		if ok, retry := s.d.Limiter.Allow(ctx, c[0], c[1]); !ok {
+		if ok, retry := s.d.Limiter.Allow(ctx, c[0], v); !ok {
 			rejected = true
 			worst = max(worst, retry)
 		}
