@@ -323,5 +323,11 @@ Decisiones del interrogatorio (Diego aceptó todas las recomendaciones, 2026-12-
 - P: ¿Qué queda fuera? → R: Suspender/borrar empresas, panel de plataforma, roles personalizados, tokens de API, equipos, diseño final. (Diego, 2026-12-07)
 - Decididas por Claude, presentadas en la puerta 1 sin objeción (2026-12-07): cualquier miembro ve la lista de miembros; tras el login se abre la última empresa usada (si hay una sola, se elige sola; sin ninguna, `/welcome`); 50 invitaciones por hora y empresa.
 
+### Clarificaciones (2026-12-07)
+- P: ¿Cómo se listan "mis empresas" sin empresa activa, si RLS solo deja ver la empresa fijada? → R: `tenants` es tabla global (solo configuración); `memberships` añade una política `FOR SELECT` por persona (`app.user_id`, fijado por `tx.ForUser` desde la sesión); escribir sigue exigiendo empresa. ADR-0037 aceptada. (Diego, 2026-12-07)
+- P: ¿Cómo se encuentra una invitación desde el enlace? → R: El token lleva dentro el id de la empresa; se busca el hash solo en esa empresa y un id cambiado no encuentra nada. (Diego, 2026-12-07)
+- P: ¿Código de `/setup` aleatorio guardado o derivado? → R: Derivado de `AUTH_SECRET` (HMAC), igual en todos los procesos, sin guardarlo; deja de valer al existir la primera empresa. (Diego, 2026-12-07)
+- P: Tras crear la cuenta desde una invitación, ¿entra directamente? → R: No: va al login con el email escrito, como el reset de la 0003. (Diego, 2026-12-07)
+
 ## 15. Preguntas abiertas
-- Lectura de "mis empresas" sin empresa activa: `tenants` global, política RLS de solo lectura por persona (`app.user_id`) en `memberships` y empresa dentro del token de invitación ([ADR-0037](../../docs/adr/0037-tenant-root-and-user-scoped-reads.md), Proposed). Pendiente de `/clarify`.
+Ninguna.

@@ -1,6 +1,6 @@
 # ADR-0037 · Tabla de empresas global y lectura de membresías por persona con RLS
 
-**Estado:** Proposed · **Fecha:** 2026-12-07 · Complementa [ADR-0006](0006-shared-schema-tenancy.md) y la [spec 0002](../../specs/0002-platform-foundation/spec.md) §5.
+**Estado:** Accepted (Diego, 2026-12-07) · **Fecha:** 2026-12-07 · Complementa [ADR-0006](0006-shared-schema-tenancy.md) y la [spec 0002](../../specs/0002-platform-foundation/spec.md) §5.
 
 ## Contexto
 La 0002 fuerza RLS en toda tabla con `tenant_id`: una transacción solo ve las filas de la empresa fijada con `tx.WithTenant`, y `tx.WithoutTenant` no ve ninguna. La [spec 0004](../../specs/0004-tenancy-memberships/spec.md) tiene tres casos que no encajan:
