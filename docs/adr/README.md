@@ -38,5 +38,6 @@
 | [0034](0034-horizontal-scalability.md) | Escalado horizontal como requisito de diseño | Accepted |
 | [0035](0035-biome.md) | Biome como linter y formateador del frontend (sustituye a ESLint) | Accepted (límites → ADR-0036) |
 | [0036](0036-frontend-hexagonal-modules.md) | Frontend hexagonal por módulos con puertos, casos de uso y DI manual | Accepted |
+| [0037](0037-tenant-root-and-user-scoped-reads.md) | Tabla de empresas global y lectura de membresías por persona con RLS | Accepted |
 
 Las ADR 0001–0015 vienen de `docs/DECISIONS.md`; 0016–0025 del plan (`docs/plan/03 §9`); 0026–0031 de las decisiones de Diego del 23/11/2026. Para crear una nueva: `/adr <título>`.
