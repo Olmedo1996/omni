@@ -2,6 +2,7 @@ package mail
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	netmail "net/mail"
 
@@ -80,7 +81,19 @@ func (s *SMTPSender) Send(ctx context.Context, m Message) error {
 	ctx, cancel := context.WithTimeout(ctx, s.cfg.Timeout)
 	defer cancel()
 	if err := c.DialAndSendWithContext(ctx, msg); err != nil {
-		return fmt.Errorf("mail: send: %w", err)
+		return sendError(err)
 	}
 	return nil
+}
+
+// sendError keeps what helps to operate (the failing step and the SMTP code) and drops
+// the rest: go-mail's SendError lists the affected recipients in Error(), and job
+// errors are stored by River and logged.
+func sendError(err error) error {
+	var se *gomail.SendError
+	if errors.As(err, &se) {
+		return fmt.Errorf("mail: send failed: %s (smtp %d %s, temporary %t)", se.Reason, se.ErrorCode(), se.EnhancedStatusCode(), se.IsTemp())
+	}
+	// Dial, TLS and timeout errors name the server, never the recipient.
+	return fmt.Errorf("mail: send: %w", err)
 }

@@ -58,6 +58,11 @@ func TestNormalizeDisplayName(t *testing.T) {
 	require.Equal(t, domain.CodeRequired, code(t, err))
 	_, err = domain.NormalizeDisplayName(strings.Repeat("ñ", 101))
 	require.Equal(t, domain.CodeTooLong, code(t, err))
+	n, err = domain.NormalizeDisplayName("A\x00n\x1ba\xff")
+	require.NoError(t, err)
+	require.Equal(t, "Ana", n, "no control characters or invalid UTF-8 (PostgreSQL rejects NUL)")
+	_, err = domain.NormalizeDisplayName("\x00\x00")
+	require.Equal(t, domain.CodeRequired, code(t, err))
 }
 
 func TestLocaleAndTimeZone(t *testing.T) {
@@ -104,4 +109,5 @@ func TestSessionAndTokenTimes(t *testing.T) {
 	require.Equal(t, time.Hour, domain.PurposePasswordReset.TTL())
 	require.Len(t, []rune(domain.CutUserAgent(strings.Repeat("ñ", 300))), 256)
 	require.Equal(t, "Firefox", domain.CutUserAgent("Firefox"))
+	require.Equal(t, "Firefox", domain.CutUserAgent("Fire\x00fox\xfe\n"))
 }

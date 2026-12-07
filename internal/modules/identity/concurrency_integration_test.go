@@ -13,6 +13,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/Olmedo1996/omni/internal/modules/identity/adapters/crypto"
 	"github.com/Olmedo1996/omni/internal/modules/identity/app"
 	"github.com/Olmedo1996/omni/internal/modules/identity/domain"
 )
@@ -122,4 +123,27 @@ func TestEnumeration_LoginTiming(t *testing.T) {
 	known, unknown := measure("ana@example.com"), measure("nobody@example.com")
 	ratio := float64(unknown) / float64(known)
 	require.InDelta(t, 1.0, ratio, 0.6, "known %v, unknown %v", known, unknown)
+}
+
+// Review of spec 0003: simultaneous logins of a user whose hash has old parameters all
+// succeed. Rehashing inside the FOR SHARE transaction deadlocked them (one got 503).
+func TestConcurrent_LoginsWhileRehashing(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	old := crypto.HashWith("correct horse battery", crypto.Params{Memory: 8 * 1024, Time: 1, Threads: 1})
+	ana := e.userWithHash("ana@example.com", old, true)
+
+	const n = 8
+	var failed atomic.Int32
+	together(n, func(int) {
+		if _, err := e.svc.Login(ctx, "ana@example.com", "correct horse battery", client); err != nil {
+			t.Log(err)
+			failed.Add(1)
+		}
+	})
+	require.Zero(t, failed.Load())
+	require.Equal(t, n, e.activeSessions(ana.ID))
+	var hash string
+	require.NoError(t, e.db.Pool.QueryRow(ctx, `SELECT password_hash FROM auth_identities WHERE user_id = $1`, ana.ID).Scan(&hash))
+	require.Contains(t, hash, "m=19456,t=2,p=1")
 }

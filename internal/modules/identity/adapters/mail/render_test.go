@@ -11,7 +11,7 @@ import (
 )
 
 func TestRender(t *testing.T) {
-	ana := domain.User{Email: "ana@example.com", DisplayName: `Ana <script>alert(1)</script>`}
+	ana := domain.User{Email: "ana@example.com", DisplayName: `Win a prize at evil.example`}
 	link := "https://app.example.com/verify-email?token=abc"
 	for _, kind := range []app.EmailKind{app.EmailVerification, app.EmailAccountExists, app.EmailPasswordReset} {
 		for _, locale := range []string{"es", "en", "fr"} {
@@ -21,7 +21,7 @@ func TestRender(t *testing.T) {
 			require.Equal(t, "ana@example.com", m.To)
 			require.Contains(t, m.Text, link)
 			require.Contains(t, m.HTML, `href="https://app.example.com/verify-email?token=abc"`)
-			require.NotContains(t, m.HTML, "<script>", "names are escaped in HTML")
+			require.NotContains(t, m.Text+m.HTML, "evil.example", "no text chosen by whoever signed up")
 		}
 	}
 	es, _ := identitymail.Render(app.EmailVerification, "es", ana, link)

@@ -78,7 +78,12 @@ type Enqueuer struct{ Jobs Inserter }
 var _ app.Enqueuer = Enqueuer{}
 
 // EnqueueEmail inserts the job of kind in the transaction of ctx.
+// Without a jobs client (a process built without one) it fails, and the request answers
+// 503, instead of panicking.
 func (e Enqueuer) EnqueueEmail(ctx context.Context, kind app.EmailKind, userID uuid.UUID, locale string) error {
+	if e.Jobs == nil {
+		return errors.New("identity: no jobs client to enqueue the email")
+	}
 	a := emailArgs{UserID: userID, Locale: locale}
 	var args river.JobArgs
 	switch kind {

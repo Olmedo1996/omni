@@ -56,7 +56,8 @@ func NormalizeEmail(raw string) (string, error) {
 
 // NormalizeDisplayName trims a display name and checks it is present and not too long.
 func NormalizeDisplayName(raw string) (string, error) {
-	n := strings.TrimSpace(raw)
+	// Control characters (NUL included) never belong in a name shown to people.
+	n := strings.TrimSpace(StripControl(strings.ToValidUTF8(raw, "")))
 	switch {
 	case n == "":
 		return "", fieldErr("display_name", CodeRequired)

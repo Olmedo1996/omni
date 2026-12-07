@@ -23,8 +23,9 @@ var (
 	htmls = htmltemplate.Must(htmltemplate.New("").ParseFS(files, "templates/*.html.tmpl"))
 )
 
+// data has no display name on purpose: anyone can sign up with someone else's email and
+// a name of their choosing, and our emails must not carry text an attacker wrote.
 type data struct {
-	Name string
 	Link string
 }
 
@@ -34,7 +35,7 @@ func Render(kind app.EmailKind, locale string, to domain.User, link string) (mai
 		locale = domain.LocaleES
 	}
 	base := string(kind) + "." + locale
-	d := data{Name: to.DisplayName, Link: link}
+	d := data{Link: link}
 	var subject, text, html bytes.Buffer
 	if err := texts.ExecuteTemplate(&subject, base+".subject.tmpl", d); err != nil {
 		return mail.Message{}, fmt.Errorf("identity: render %s: %w", base, err)

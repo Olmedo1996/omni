@@ -50,6 +50,9 @@ func (s *Service) Login(ctx context.Context, email, password string, c Client) (
 	return res, err
 }
 
+// errHashChanged: the password hash changed between the check and the session insert.
+var errHashChanged = errors.New("identity: password hash changed during login")
+
 func (s *Service) login(ctx context.Context, rawEmail, password string, c Client) (LoginResult, error) {
 	email, err := domain.NormalizeEmail(rawEmail)
 	if err := domain.Collect(err, required("password", password)); err != nil {
@@ -58,10 +61,22 @@ func (s *Service) login(ctx context.Context, rawEmail, password string, c Client
 	if err := s.limit(ctx, [2]string{PolicyLoginEmail, email}, [2]string{PolicyLoginIP, ipValue(c.IP)}); err != nil {
 		return LoginResult{}, err
 	}
+	res, err := s.attemptLogin(ctx, email, password, c)
+	if errors.Is(err, errHashChanged) {
+		// Usually a simultaneous login rehashed the same password: check once more against
+		// the new hash. After a reset the old password fails this second check.
+		res, err = s.attemptLogin(ctx, email, password, c)
+	}
+	if errors.Is(err, errHashChanged) {
+		err = domain.ErrInvalidCredentials
+	}
+	return res, err
+}
 
+func (s *Service) attemptLogin(ctx context.Context, email, password string, c Client) (LoginResult, error) {
 	var user domain.User
 	var ident LocalIdentity
-	err = s.global(ctx, "login.read", func(ctx context.Context) error {
+	err := s.global(ctx, "login.read", func(ctx context.Context) error {
 		var err error
 		if user, err = s.d.Users.GetByEmail(ctx, email); err != nil {
 			return err
@@ -107,17 +122,23 @@ func (s *Service) login(ctx context.Context, rawEmail, password string, c Client
 			return err
 		}
 		if current != ident.PasswordHash {
-			return domain.ErrInvalidCredentials
-		}
-		if newHash != "" {
-			if _, err := s.d.Identities.Rehash(ctx, user.ID, ident.PasswordHash, newHash, s.now()); err != nil {
-				return err
-			}
+			return errHashChanged
 		}
 		return s.d.Sessions.Insert(ctx, NewSession{ID: sessionID, TokenHash: tokenHash, UserID: user.ID, UserAgent: c.UserAgent, IP: c.IP}, s.now())
 	})
 	if err != nil {
 		return LoginResult{User: domain.User{ID: user.ID}}, err
+	}
+	if newHash != "" {
+		// Own transaction, after the session: updating inside the one that holds FOR SHARE
+		// deadlocks two simultaneous logins (both share-lock, then both want the row).
+		// Conditional on the old hash, so it never undoes a reset; the loser changes 0 rows.
+		if err := s.global(ctx, "login.rehash", func(ctx context.Context) error {
+			_, err := s.d.Identities.Rehash(ctx, user.ID, ident.PasswordHash, newHash, s.now())
+			return err
+		}); err != nil {
+			s.d.Logger.WarnContext(ctx, "password rehash failed; the next login retries", "err", err)
+		}
 	}
 	return LoginResult{User: user, SessionID: sessionID, Token: token}, nil
 }

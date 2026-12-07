@@ -120,7 +120,7 @@ Variables nuevas de la spec 0003 (todas en `.env.example`; en producción las ma
 
 | Variable | Para qué | Desarrollo |
 |---|---|---|
-| `APP_PUBLIC_URL`* | Origen del dashboard: enlaces de los correos y comprobación de `Origin` (CSRF) | `http://localhost:5173` |
+| `APP_PUBLIC_URL`* | Origen del dashboard: enlaces de los correos y comprobación de `Origin` (CSRF). En producción debe ser `https` | `http://localhost:5173` |
 | `AUTH_SECRET`* | Clave HMAC del token CSRF (32+ caracteres; genera una con `openssl rand -base64 48`) | Fija de desarrollo |
 | `SIGNUP_ENABLED` | Registro público abierto | `false` si no se define; `.env.example` lo pone a `true` |
 | `AUTH_HASH_CONCURRENCY` | Hashes Argon2id simultáneos por proceso (≈19 MiB cada uno) | `4` |

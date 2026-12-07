@@ -3,6 +3,8 @@ package bootstrap_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"regexp"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -17,10 +19,26 @@ func TestPublicAuthRoute(t *testing.T) {
 		"/api/v1/auth/password/reset":            true,
 		"/api/v1/auth/email-verification/resend": true,
 		"/api/v1/auth/logout":                    false,
+		"/api/v1/auth/anything-new":              false,
 		"/api/v1/me":                             false,
 		"/api/v1/me/password":                    false,
 	} {
 		r := httptest.NewRequest(http.MethodPost, path, nil)
 		require.Equal(t, want, bootstrap.PublicAuthRoute(r), path)
+	}
+	require.False(t, bootstrap.PublicAuthRoute(httptest.NewRequest(http.MethodDelete, "/api/v1/auth/login", nil)))
+}
+
+// Every auth route of the contract is classified: public (Origin check only) or protected
+// (logout). A new /api/v1/auth/ route makes this fail until someone decides which it is.
+func TestPublicAuthRoute_CoversTheContract(t *testing.T) {
+	protected := map[string]bool{"/api/v1/auth/logout": true}
+	raw, err := os.ReadFile("../../contracts/openapi/openapi.yaml")
+	require.NoError(t, err)
+	paths := regexp.MustCompile(`(?m)^  (/api/v1/auth/[^:]+):`).FindAllStringSubmatch(string(raw), -1)
+	require.NotEmpty(t, paths)
+	for _, m := range paths {
+		public := bootstrap.PublicAuthRoute(httptest.NewRequest(http.MethodPost, m[1], nil))
+		require.True(t, public != protected[m[1]], "classify %s in bootstrap.publicAuthRoutes or here", m[1])
 	}
 }

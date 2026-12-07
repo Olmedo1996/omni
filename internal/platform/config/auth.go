@@ -1,8 +1,10 @@
 package config
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
+	"net/netip"
 	"net/url"
 	"strconv"
 	"time"
@@ -87,14 +89,26 @@ func loadAuth(cfg *Config, role Role, getenv func(string) string) error {
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || (u.Path != "" && u.Path != "/") || u.RawQuery != "" {
 		return fmt.Errorf("config: APP_PUBLIC_URL %q must be an absolute http(s) URL without path", raw)
 	}
+	if strict && u.Scheme != "https" && !loopback(u.Hostname()) {
+		// Over http the cookies lose Secure and __Host-, and the session travels in clear.
+		// Loopback stays allowed: trying a production build on one's own machine.
+		return fmt.Errorf("config: APP_PUBLIC_URL %q must use https with APP_ENV=production", raw)
+	}
 	u.Path = ""
 	a.PublicURL = u
 
 	switch secret := getenv("AUTH_SECRET"); {
 	case secret == "" && strict:
 		return errors.New("config: AUTH_SECRET is required with APP_ENV=production")
-	case secret == "":
+	case secret == "" && dev:
 		a.Secret = []byte(devAuthSecret)
+	case secret == "":
+		// APP_ENV=test (or the migrate role): a random key per process, never the public
+		// development constant.
+		a.Secret = make([]byte, 32)
+		if _, err := rand.Read(a.Secret); err != nil {
+			return fmt.Errorf("config: AUTH_SECRET: %w", err)
+		}
 	case len(secret) < minAuthSecretLen:
 		return fmt.Errorf("config: AUTH_SECRET must have at least %d characters", minAuthSecretLen)
 	default:
@@ -164,4 +178,13 @@ func loadSMTP(cfg *Config, strict bool, getenv func(string) string) error {
 	}
 	cfg.SMTP = s
 	return nil
+}
+
+// loopback reports whether host is localhost or a loopback IP.
+func loopback(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip, err := netip.ParseAddr(host)
+	return err == nil && ip.IsLoopback()
 }

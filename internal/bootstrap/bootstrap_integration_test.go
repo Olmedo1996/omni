@@ -167,3 +167,40 @@ func TestCSRF_LogoutWithoutTokenIsForbidden(t *testing.T) {
 	require.Equal(t, "csrf_failed", problem(t, rec)["code"])
 	require.Equal(t, http.StatusOK, getWith(t, h, "/api/v1/me", cookies).Code, "the session is still valid")
 }
+
+// Spec 0003 §11: the CSRF token of another session and a foreign Origin are refused, also on
+// the public login route; the right token from the dashboard origin passes.
+func TestCSRF_OtherSessionTokenAndForeignOrigin(t *testing.T) {
+	d := testdb.NewMigrated(t)
+	h, err := bootstrap.Build(context.Background(), loadConfig(t, config.Development), d.AppPool, bootstrap.Infra{}, discard)
+	require.NoError(t, err)
+	_, a := login(t, h, "omni-dev-password")
+	_, b := login(t, h, "omni-dev-password")
+	cookie := func(cs []*http.Cookie, name string) *http.Cookie {
+		for _, c := range cs {
+			if c.Name == name {
+				return c
+			}
+		}
+		t.Fatalf("no cookie %s", name)
+		return nil
+	}
+	revokeOthers := func(origin, token string) int {
+		req := httptest.NewRequest(http.MethodPost, "/api/v1/me/sessions/revoke-others", nil)
+		req.Header.Set("Origin", origin)
+		req.Header.Set("X-CSRF-Token", token)
+		req.AddCookie(cookie(a, "omni_session"))
+		req.AddCookie(cookie(a, "omni_csrf"))
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	require.Equal(t, http.StatusForbidden, revokeOthers(devOrigin, cookie(b, "omni_csrf").Value), "token of another session")
+	require.Equal(t, http.StatusForbidden, revokeOthers("https://evil.example", cookie(a, "omni_csrf").Value), "foreign Origin")
+	require.Equal(t, http.StatusOK, getWith(t, h, "/api/v1/me", b).Code, "nothing was revoked")
+	require.Equal(t, http.StatusNoContent, revokeOthers(devOrigin, cookie(a, "omni_csrf").Value))
+	require.Equal(t, http.StatusUnauthorized, getWith(t, h, "/api/v1/me", b).Code)
+
+	rec := post(t, h, "/api/v1/auth/login", `{"email":"dev@omni.local","password":"omni-dev-password"}`, "Origin", "https://evil.example")
+	require.Equal(t, http.StatusForbidden, rec.Code, "login from a foreign origin")
+}

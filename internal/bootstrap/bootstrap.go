@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
-	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -68,11 +67,22 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	}, ident.Mount), nil
 }
 
-// PublicAuthRoute reports the routes that work without a session (sign-up, login, the
-// email links): the CSRF check only verifies their Origin. Logout is not one of them.
+// publicAuthRoutes work without a session (sign-up, login, the email links): the CSRF
+// check only verifies their Origin. An explicit list, not a prefix, so a new route under
+// /api/v1/auth/ (logout, switching tenant…) keeps the full check unless added here.
+// TestPublicAuthRoute_CoversTheContract fails when the contract gains an auth route.
+var publicAuthRoutes = map[string]bool{
+	"/api/v1/auth/signup":                    true,
+	"/api/v1/auth/email-verification":        true,
+	"/api/v1/auth/email-verification/resend": true,
+	"/api/v1/auth/login":                     true,
+	"/api/v1/auth/password/forgot":           true,
+	"/api/v1/auth/password/reset":            true,
+}
+
+// PublicAuthRoute reports whether r is a POST to one of publicAuthRoutes.
 func PublicAuthRoute(r *http.Request) bool {
-	p := r.URL.Path
-	return strings.HasPrefix(p, "/api/v1/auth/") && p != "/api/v1/auth/logout"
+	return r.Method == http.MethodPost && publicAuthRoutes[r.URL.Path]
 }
 
 // Workers returns the jobs configuration of the worker and all roles: the workers and

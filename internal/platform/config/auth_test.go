@@ -81,6 +81,7 @@ func TestLoad_AuthInvalid(t *testing.T) {
 		"relative APP_PUBLIC_URL":  {"APP_PUBLIC_URL": "/app"},
 		"APP_PUBLIC_URL with path": {"APP_PUBLIC_URL": "https://app.example.com/x"},
 		"APP_PUBLIC_URL ftp":       {"APP_PUBLIC_URL": "ftp://app.example.com"},
+		"APP_PUBLIC_URL http":      {"APP_PUBLIC_URL": "http://app.example.com"},
 		"SIGNUP_ENABLED":           {"SIGNUP_ENABLED": "maybe"},
 		"SMTP_TLS":                 {"SMTP_TLS": "ssl"},
 		"SMTP_PORT":                {"SMTP_PORT": "0"},
@@ -95,4 +96,18 @@ func TestLoad_AuthInvalid(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Review of spec 0003: only development uses the public development key.
+func TestLoad_AuthSecretOutsideDevelopmentIsRandom(t *testing.T) {
+	load := func() []byte {
+		cfg, err := config.LoadFrom(config.RoleAPI, env(map[string]string{
+			"APP_ENV": "test", "DATABASE_URL": "postgres://u@localhost/db", "AUTH_SECRET": "",
+		}))
+		require.NoError(t, err)
+		return cfg.Auth.Secret
+	}
+	a, b := load(), load()
+	require.Len(t, a, 32)
+	require.NotEqual(t, a, b)
 }
