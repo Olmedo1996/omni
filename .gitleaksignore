@@ -11,3 +11,5 @@ eea7466cbbf485cc1cefdde9d6098b2b750b4c83:internal/platform/config/auth_test.go:g
 3a020f29a6b3b3828d6833ca8ce3f64753e55b48:internal/bootstrap/bootstrap_integration_test.go:generic-api-key:29
 3a020f29a6b3b3828d6833ca8ce3f64753e55b48:internal/platform/config/config_test.go:generic-api-key:18
 3a020f29a6b3b3828d6833ca8ce3f64753e55b48:internal/platform/config/auth_test.go:generic-api-key:18
+# Claves de prueba de AUTH_SECRET y RATE_LIMIT_KEY en los tests de integración de tenancy (no son secretos reales; spec 0004).
+55157558e6a7965ac02b3506cfa62c24c196010c:internal/modules/tenancy/helpers_integration_test.go:generic-api-key:65
