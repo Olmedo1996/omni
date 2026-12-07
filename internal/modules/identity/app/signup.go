@@ -82,9 +82,11 @@ func (s *Service) signup(ctx context.Context, in SignupInput, c Client) (string,
 			}
 			return s.d.Enqueuer.EnqueueEmail(ctx, EmailVerification, u.ID, locale)
 		case !u.EmailVerified:
-			// The stored password does not change: whoever owns the inbox confirms it.
+			// Someone else may have registered this email first with their password. The
+			// inbox owner gets a link to choose the password (spec 0003 §4); the stored
+			// one does not change until then.
 			result = "existing_unverified"
-			return s.d.Enqueuer.EnqueueEmail(ctx, EmailVerification, u.ID, locale)
+			return s.d.Enqueuer.EnqueueEmail(ctx, EmailFinishSignup, u.ID, locale)
 		default:
 			result = "existing_verified"
 			return s.d.Enqueuer.EnqueueEmail(ctx, EmailAccountExists, u.ID, locale)

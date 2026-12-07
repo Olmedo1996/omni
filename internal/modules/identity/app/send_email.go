@@ -48,7 +48,7 @@ func (s *Service) sendEmail(ctx context.Context, kind EmailKind, userID uuid.UUI
 		if !ok {
 			return nil
 		}
-		if kind == EmailVerification && user.EmailVerified {
+		if (kind == EmailVerification || kind == EmailFinishSignup) && user.EmailVerified {
 			return ErrNothingToSend
 		}
 		var hash []byte
@@ -67,7 +67,7 @@ func linkPurpose(kind EmailKind) (domain.TokenPurpose, bool) {
 	switch kind {
 	case EmailVerification:
 		return domain.PurposeEmailVerification, true
-	case EmailPasswordReset:
+	case EmailPasswordReset, EmailFinishSignup:
 		return domain.PurposePasswordReset, true
 	default:
 		return "", false
@@ -76,7 +76,7 @@ func linkPurpose(kind EmailKind) (domain.TokenPurpose, bool) {
 
 // link is the dashboard page of the email: APP_PUBLIC_URL + path (+ ?token=).
 func (s *Service) link(kind EmailKind, token string) string {
-	path := map[EmailKind]string{EmailVerification: "/verify-email", EmailPasswordReset: "/reset-password", EmailAccountExists: "/login"}[kind]
+	path := map[EmailKind]string{EmailVerification: "/verify-email", EmailPasswordReset: "/reset-password", EmailFinishSignup: "/reset-password", EmailAccountExists: "/login"}[kind]
 	if token == "" {
 		return s.d.PublicURL + path
 	}

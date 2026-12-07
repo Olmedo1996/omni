@@ -27,7 +27,8 @@ export function SignupForm({ form, onSubmit, pending, passwordHint, error, sentT
       <section>
         <h1>Revisa tu correo</h1>
         <p role="status">
-          Si {sentTo} puede registrarse, te hemos enviado un enlace para confirmar la cuenta. Caduca en 24 horas.
+          Te hemos enviado un correo a {sentTo} con un enlace para continuar. Si no llega en unos minutos, revisa la
+          carpeta de spam.
         </p>
         {links}
       </section>

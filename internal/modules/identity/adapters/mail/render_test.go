@@ -13,7 +13,7 @@ import (
 func TestRender(t *testing.T) {
 	ana := domain.User{Email: "ana@example.com", DisplayName: `Win a prize at evil.example`}
 	link := "https://app.example.com/verify-email?token=abc"
-	for _, kind := range []app.EmailKind{app.EmailVerification, app.EmailAccountExists, app.EmailPasswordReset} {
+	for _, kind := range []app.EmailKind{app.EmailVerification, app.EmailAccountExists, app.EmailPasswordReset, app.EmailFinishSignup} {
 		for _, locale := range []string{"es", "en", "fr"} {
 			m, err := identitymail.Render(kind, locale, ana, link)
 			require.NoError(t, err)

@@ -9,6 +9,7 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/Olmedo1996/omni/internal/modules/identity/adapters/crypto"
 	"github.com/Olmedo1996/omni/internal/modules/identity/app"
 	"github.com/Olmedo1996/omni/internal/modules/identity/domain"
 )
@@ -16,6 +17,7 @@ import (
 const (
 	kindVerification  = "identity.send_verification_email"
 	kindAccountExists = "identity.send_account_exists"
+	kindFinishSignup  = "identity.send_finish_signup"
 )
 
 func signup(e *env, email, tz, locale string) error {
@@ -62,9 +64,9 @@ func TestSignup_InvalidTimeZoneIsUTC(t *testing.T) {
 	require.Equal(t, "UTC", u.TimeZone)
 }
 
-// An existing email gets the same answer; the owner gets the confirmation again (not
-// verified) or "you already have an account" (verified). The stored password never
-// changes.
+// An existing email gets the same answer; the owner gets a link to choose the password
+// (not verified) or "you already have an account" (verified). The stored password does
+// not change on sign-up.
 func TestSignup_ExistingEmail(t *testing.T) {
 	e := newEnv(t)
 	unverified := e.user("bob@example.com", "bob original password", false)
@@ -72,7 +74,8 @@ func TestSignup_ExistingEmail(t *testing.T) {
 
 	require.NoError(t, signup(e, "bob@example.com", "UTC", "es"))
 	require.NoError(t, signup(e, "ana@example.com", "UTC", "en"))
-	require.Equal(t, [][2]string{{unverified.ID.String(), "es"}}, e.jobsOf(kindVerification))
+	require.Equal(t, [][2]string{{unverified.ID.String(), "es"}}, e.jobsOf(kindFinishSignup))
+	require.Empty(t, e.jobsOf(kindVerification))
 	require.Equal(t, [][2]string{{verified.ID.String(), "en"}}, e.jobsOf(kindAccountExists))
 
 	_, err := e.svc.Login(context.Background(), "ana@example.com", "ana original password", client)
@@ -164,4 +167,32 @@ func TestVerifyEmail_ExpiredAndWrongPurpose(t *testing.T) {
 	reset := tokenFrom(t, e.mail.Sent()[1].Text, "https://app.example.com/reset-password")
 	require.ErrorIs(t, e.svc.VerifyEmail(ctx, reset, client), domain.ErrInvalidToken, "other purpose")
 	require.ErrorIs(t, e.svc.VerifyEmail(ctx, "", client), domain.ErrInvalidToken)
+}
+
+// Review of spec 0003 (decision of Diego, §4): someone registers the email of another
+// person first with their own password. When the owner signs up, the "choose your
+// password" link leaves the account with the owner's password, confirmed, and the
+// attacker's password stops working.
+func TestSignup_PreRegisteredEmailKeepsOwnersPassword(t *testing.T) {
+	e := newEnv(t)
+	ctx := context.Background()
+	require.NoError(t, signup(e, "victim@example.com", "UTC", "es"))
+	victim, err := e.userByEmail("victim@example.com")
+	require.NoError(t, err)
+	// signup() registers with a fixed password: make it the attacker's.
+	_, err = e.db.Pool.Exec(ctx, `UPDATE auth_identities SET password_hash = $2 WHERE user_id = $1`, victim.ID,
+		crypto.HashWith("attacker password 123", crypto.DefaultParams))
+	require.NoError(t, err)
+
+	require.NoError(t, signup(e, "victim@example.com", "UTC", "es"), "the owner signs up later")
+	require.Len(t, e.jobsOf(kindFinishSignup), 1)
+	require.NoError(t, e.svc.SendEmail(ctx, app.EmailFinishSignup, victim.ID, "es"))
+	sent := e.mail.Sent()
+	token := tokenFrom(t, sent[len(sent)-1].Text, "https://app.example.com/reset-password")
+	require.NoError(t, e.svc.ResetPassword(ctx, token, "owner chosen password", client))
+
+	_, err = e.svc.Login(ctx, "victim@example.com", "attacker password 123", client)
+	require.ErrorIs(t, err, domain.ErrInvalidCredentials)
+	_, err = e.svc.Login(ctx, "victim@example.com", "owner chosen password", client)
+	require.NoError(t, err, "confirmed, with the owner's password")
 }

@@ -67,6 +67,16 @@ func (SendPasswordResetArgs) Kind() string { return "identity.send_password_rese
 // InsertOpts puts the job in the email queue, unique per user while pending.
 func (SendPasswordResetArgs) InsertOpts() river.InsertOpts { return emailOpts() }
 
+// SendFinishSignupArgs enqueue the "choose your password" email of a sign-up on an
+// unconfirmed account.
+type SendFinishSignupArgs emailArgs
+
+// Kind is the job kind.
+func (SendFinishSignupArgs) Kind() string { return "identity.send_finish_signup" }
+
+// InsertOpts puts the job in the email queue, unique per user while pending.
+func (SendFinishSignupArgs) InsertOpts() river.InsertOpts { return emailOpts() }
+
 // Inserter enqueues jobs in the transaction of the context (*jobs.Client).
 type Inserter interface {
 	InsertTx(ctx context.Context, args river.JobArgs, opts *river.InsertOpts) (*rivertype.JobInsertResult, error)
@@ -93,6 +103,8 @@ func (e Enqueuer) EnqueueEmail(ctx context.Context, kind app.EmailKind, userID u
 		args = SendAccountExistsArgs(a)
 	case app.EmailPasswordReset:
 		args = SendPasswordResetArgs(a)
+	case app.EmailFinishSignup:
+		args = SendFinishSignupArgs(a)
 	default:
 		return fmt.Errorf("identity: unknown email kind %q", kind)
 	}
@@ -140,9 +152,19 @@ func (w *passwordResetWorker) Work(ctx context.Context, job *river.Job[SendPassw
 	return work(ctx, w.s, app.EmailPasswordReset, emailArgs(job.Args))
 }
 
+type finishSignupWorker struct {
+	river.WorkerDefaults[SendFinishSignupArgs]
+	s Sender
+}
+
+func (w *finishSignupWorker) Work(ctx context.Context, job *river.Job[SendFinishSignupArgs]) error {
+	return work(ctx, w.s, app.EmailFinishSignup, emailArgs(job.Args))
+}
+
 // AddEmailWorkers registers the email workers.
 func AddEmailWorkers(ws *jobs.Workers, s Sender) {
 	jobs.AddWorker(ws, &verificationWorker{s: s})
 	jobs.AddWorker(ws, &accountExistsWorker{s: s})
 	jobs.AddWorker(ws, &passwordResetWorker{s: s})
+	jobs.AddWorker(ws, &finishSignupWorker{s: s})
 }

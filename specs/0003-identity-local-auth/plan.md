@@ -66,7 +66,7 @@ internal/modules/identity/
   adapters/postgres/   repos sqlc (users, identities, sessions, tokens)
   adapters/crypto/     argon2id.go (Hasher con semáforo y PHC), random.go (tokens)
   adapters/http/       handler.go (strict), cookies.go, mapping de errores de dominio → httpx.Error
-  adapters/jobs/       workers de River: send_verification_email, send_password_reset, send_account_exists, cleanup_auth
+  adapters/jobs/       workers de River: send_verification_email, send_password_reset, send_account_exists, send_finish_signup, cleanup_auth
   adapters/mail/       plantillas text/html embebidas (es, en) y su render
 ```
 

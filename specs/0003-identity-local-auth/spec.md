@@ -55,7 +55,7 @@ Además, Diego quiere añadir Google y Keycloak más adelante (spec 0020) sin re
 4. En una transacción global: `INSERT INTO users … ON CONFLICT (email) DO NOTHING`.
    - Fila nueva → se crea su `auth_identity` `local` con el hash y se encola `identity.send_verification_email`.
    - Email ya existente y confirmado → se encola `identity.send_account_exists` al dueño (el correo le invita a iniciar sesión o recuperar la contraseña).
-   - Email ya existente sin confirmar → se encola otra vez `identity.send_verification_email` (no se cambia la contraseña guardada).
+   - Email ya existente sin confirmar → se encola `identity.send_finish_signup`: un enlace de "termina tu registro: elige tu contraseña" (token de propósito `password_reset`, 1 h, página `/reset-password`). Al usarlo se fija la contraseña nueva, se confirma el email y se cierran las sesiones, igual que un reset. La contraseña guardada no cambia hasta entonces. Motivo (decisión de Diego, 2026-12-07, tras la revisión): si alguien registra antes el email de otra persona con su contraseña, cuando la persona dueña del email se registra recibe este enlace y la cuenta queda con **su** contraseña, no con la del atacante. Riesgo residual aceptado: que esa persona pulse el correo de confirmación que no pidió (el del primer registro) o pida un reenvío de confirmación en vez de registrarse.
 5. Respuesta **siempre** 202 con el mismo cuerpo ("revisa tu correo"), exista o no la cuenta.
 
 ### Confirmación de email
@@ -176,7 +176,7 @@ Todas bajo `/api/v1`. Errores en problem+json con `code` (0002).
 Ninguno de dominio en esta spec (ningún otro módulo los consume todavía).
 
 ### Jobs (cola `email`, River)
-`identity.send_verification_email`, `identity.send_password_reset`, `identity.send_account_exists` con args `{user_id, locale}`; únicos por `(kind, user_id)` mientras estén pendientes. `identity.cleanup_auth` periódico (diario) en la cola `default`.
+`identity.send_verification_email`, `identity.send_password_reset`, `identity.send_account_exists`, `identity.send_finish_signup` con args `{user_id, locale}`; únicos por `(kind, user_id)` mientras estén pendientes. `identity.cleanup_auth` periódico (diario) en la cola `default`.
 
 ### Configuración (variables de entorno)
 | Variable | Uso | Obligatoria |
@@ -277,7 +277,7 @@ Pantallas en `web/apps/dashboard/src/modules/identity/presentation/` (ADR-0036),
 | # | Criterio | Cómo se verifica |
 |---|---|---|
 | 1 | Registro → 202, correo con enlace de 24 h, sin login hasta confirmar | `TestSignup_EndToEndWithMailpit` (`internal/bootstrap`), `TestSignup_VerifyAndLogin`, `TestSessionAndTokenTimes`; E2E `auth.spec.ts` |
-| 2 | Email existente: misma respuesta y correo "ya tienes cuenta" | `TestSignup_ExistingEmail`, `TestEnumeration_SameAnswers` |
+| 2 | Email existente: misma respuesta y correo "ya tienes cuenta" (o "elige tu contraseña" si no estaba confirmado) | `TestSignup_ExistingEmail`, `TestSignup_PreRegisteredEmailKeepsOwnersPassword`, `TestEnumeration_SameAnswers` |
 | 3 | Registro desactivado → 403 `signup_disabled` | `TestSignup_DisabledByDefault` |
 | 4 | Contraseña corta, común o igual al email → 422 en `password` | `TestValidatePassword`, `TestSignup_Rejections` |
 | 5 | Login → cookie HttpOnly de sesión + CSRF; `GET /me` | `TestLogin_SetsCookies`, `TestDevUser_LoginAndMe` |
@@ -299,7 +299,7 @@ Desviaciones y hallazgos:
 - La revisión encontró un bloqueo mutuo en el rehash con logins simultáneos: el rehash va en su propia transacción y un login cuyo hash cambió entre medias se comprueba una vez más (`TestConcurrent_LoginsWhileRehashing`). El test de carrera de T11 llevó a comparar el hash, no `password_changed_at` (plan §5).
 - Los correos no incluyen el nombre que escribe quien se registra (texto de un posible atacante en correos de omni).
 - `APP_PUBLIC_URL` debe ser `https` en producción (salvo loopback); la clave CSRF fija solo se usa en desarrollo.
-- Pendiente de decisión: registro sobre una cuenta sin confirmar con otra contraseña (la regla del §4 permite que alguien registre antes el email de otra persona).
+- Registro sobre una cuenta sin confirmar: ahora envía el enlace de "elige tu contraseña" (§4, decisión de Diego tras la revisión; `TestSignup_ExistingEmail`, `TestSignup_PreRegisteredEmailKeepsOwnersPassword`).
 
 ## 13. Rollout
 

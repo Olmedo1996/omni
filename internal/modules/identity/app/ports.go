@@ -129,6 +129,10 @@ const (
 	EmailVerification  EmailKind = "verification"
 	EmailAccountExists EmailKind = "account_exists"
 	EmailPasswordReset EmailKind = "password_reset"
+	// EmailFinishSignup answers a sign-up on an unconfirmed account: a link to choose
+	// the password (a password_reset token), so a pre-registration by someone else
+	// never keeps their password (spec 0003 §4).
+	EmailFinishSignup EmailKind = "finish_signup"
 )
 
 // Enqueuer enqueues the job that sends an email, in the transaction of ctx.
