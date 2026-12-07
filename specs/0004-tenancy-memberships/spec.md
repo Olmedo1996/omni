@@ -1,6 +1,6 @@
 # 0004 · Empresas, miembros, roles e invitaciones
 
-**Estado:** Approved (Diego, 2026-12-07) · **Módulo dueño:** tenancy (backend `internal/modules/tenancy`, frontend `web/apps/dashboard/src/modules/tenancy`) · **Fecha:** 2026-12-07
+**Estado:** Implemented (2026-12-07) · **Módulo dueño:** tenancy (backend `internal/modules/tenancy`, frontend `web/apps/dashboard/src/modules/tenancy`) · **Fecha:** 2026-12-07
 
 > Tercera spec de la Fase 1 en el backlog de la [spec 0000](../0000-mvp-scope/spec.md#16-backlog-ordenado-de-specs). Depende de la [0002](../0002-platform-foundation/spec.md) (`tx.WithTenant`, RLS, jobs, rate limit) y de la [0003](../0003-identity-local-auth/spec.md) (usuarios, sesiones, correo). Cubre T1–T4 y T9 de [chatwoot-features.md](../../docs/research/chatwoot-features.md) y el journey D1 de [JOURNEYS.md](../../docs/JOURNEYS.md). Investigación: [chatwoot-tenancy-memberships.md](../../docs/research/chatwoot-tenancy-memberships.md).
 
