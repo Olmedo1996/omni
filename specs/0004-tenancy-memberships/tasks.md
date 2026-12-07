@@ -101,7 +101,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T12
 
-## T12 · Instalación: `/setup`, código en el log, `omni tenant create` y empresa demo  [estado: todo]
+## T12 · Instalación: `/setup`, código en el log, `omni tenant create` y empresa demo  [estado: done]
 - Módulo dueño: tenancy (+ `cmd/omni`, `bootstrap`, `platform/config`)
 - Depende de: T7
 - Archivos probables: `app/{setup.go,dev_tenant.go}`, `adapters/http/handler.go`, `internal/bootstrap/bootstrap.go`, `internal/platform/config` (rol `cli`), `cmd/omni/{main.go,main_test.go}`, `docs/guides/LOCAL_SETUP.md`

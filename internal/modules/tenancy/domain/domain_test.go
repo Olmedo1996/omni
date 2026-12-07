@@ -155,3 +155,11 @@ func TestSetupCode(t *testing.T) {
 	require.False(t, domain.CheckSetupCode(secret, code[:len(code)-1]))
 	require.False(t, domain.CheckSetupCode([]byte("another secret, another code...."), code))
 }
+
+func TestLocaleFromAcceptLanguage(t *testing.T) {
+	for header, want := range map[string]string{
+		"": "es", "en-US,en;q=0.9": "en", "fr-FR, EN;q=0.5, es;q=0.4": "en", "de": "es", "es-AR": "es",
+	} {
+		require.Equal(t, want, domain.LocaleFromAcceptLanguage(header), header)
+	}
+}

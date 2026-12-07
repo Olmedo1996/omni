@@ -33,6 +33,8 @@ type UseCases interface {
 	PreviewInvitation(ctx context.Context, token string, ip netip.Addr) (app.InvitationPreview, error)
 	AcceptInvitation(ctx context.Context, a app.Actor, token string, ip netip.Addr) (app.ActiveTenant, error)
 	AcceptInvitationNew(ctx context.Context, in app.AcceptNewInput) error
+	SetupAvailable(ctx context.Context) (bool, error)
+	Setup(ctx context.Context, in app.SetupInput) error
 }
 
 // Server implements the generated StrictServerInterface for the tenancy tag.
@@ -47,9 +49,6 @@ type Server struct {
 func NewServer(uc UseCases) *Server { return &Server{uc: uc} }
 
 var _ StrictServerInterface = (*Server)(nil)
-
-// errNotImplemented answers the routes of later tasks of spec 0004.
-var errNotImplemented = httpx.NewError(http.StatusNotImplemented, "not_implemented", "")
 
 type requestInfoKey struct{}
 
@@ -353,11 +352,24 @@ func (s *Server) AcceptInvitationNew(ctx context.Context, req AcceptInvitationNe
 }
 
 // GetSetupStatus implements GET /api/v1/setup.
-func (s *Server) GetSetupStatus(context.Context, GetSetupStatusRequestObject) (GetSetupStatusResponseObject, error) {
-	return nil, errNotImplemented
+func (s *Server) GetSetupStatus(ctx context.Context, _ GetSetupStatusRequestObject) (GetSetupStatusResponseObject, error) {
+	ok, err := s.uc.SetupAvailable(ctx)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return GetSetupStatus200JSONResponse{Available: ok}, nil
 }
 
 // RunSetup implements POST /api/v1/setup.
-func (s *Server) RunSetup(context.Context, RunSetupRequestObject) (RunSetupResponseObject, error) {
-	return nil, errNotImplemented
+func (s *Server) RunSetup(ctx context.Context, req RunSetupRequestObject) (RunSetupResponseObject, error) {
+	i := info(ctx)
+	err := s.uc.Setup(ctx, app.SetupInput{
+		Code: req.Body.Code, Email: req.Body.Email, DisplayName: req.Body.DisplayName, Password: req.Body.Password,
+		TenantName: req.Body.TenantName, TimeZone: req.Body.TimeZone,
+		Locale: domain.LocaleFromAcceptLanguage(i.acceptLanguage), IP: i.ip,
+	})
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return RunSetup201Response{}, nil
 }

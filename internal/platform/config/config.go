@@ -33,6 +33,9 @@ const (
 	RoleWorker  Role = "worker"
 	RoleMigrate Role = "migrate"
 	RoleAll     Role = "all"
+	// RoleCLI is a one-off admin command (omni tenant create): only DATABASE_URL is
+	// required; no HTTP, SMTP, Valkey or AUTH_SECRET, and it never migrates.
+	RoleCLI Role = "cli"
 )
 
 // ParseRole validates a subcommand name.

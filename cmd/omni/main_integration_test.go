@@ -5,6 +5,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"log/slog"
 	"net"
 	"net/http"
 	"strconv"
@@ -13,7 +14,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/Olmedo1996/omni/internal/modules/identity"
 	"github.com/Olmedo1996/omni/internal/platform/testdb"
+	"github.com/Olmedo1996/omni/internal/platform/tx"
 )
 
 func freePort(t *testing.T) int {
@@ -81,4 +84,37 @@ func TestAll_ServesAndStops(t *testing.T) {
 		return resp.StatusCode == http.StatusOK
 	})
 	require.Less(t, took, 10*time.Second)
+}
+
+// Spec 0004: omni tenant create makes an existing user admin of a new company, as the
+// application user (cli role), and closes /setup; an unknown email creates nothing.
+func TestTenantCreate_ExistingAdmin(t *testing.T) {
+	d := testdb.NewMigrated(t)
+	setEnv(t, d)
+	ctx := context.Background()
+	ident := identity.New(identity.Deps{Pool: d.AppPool, Logger: slog.New(slog.DiscardHandler)})
+	p, err := ident.PreparePassword(ctx, "ana@example.com", "correct horse battery")
+	require.NoError(t, err)
+	require.NoError(t, tx.NewRunner(d.AppPool, slog.New(slog.DiscardHandler)).WithoutTenant(ctx, "test.user", func(ctx context.Context) error {
+		_, err := ident.CreateUserTx(ctx, identity.NewUser{Email: "ana@example.com", DisplayName: "Ana"}, p)
+		return err
+	}))
+	count := func(sql string) (n int) {
+		require.NoError(t, d.Pool.QueryRow(ctx, sql).Scan(&n))
+		return n
+	}
+
+	var stdout, stderr bytes.Buffer
+	err = run(ctx, []string{"tenant", "create", "--name", "Nobody Inc", "--admin-email", "zoe@example.com"}, &stdout, &stderr)
+	require.Error(t, err)
+	require.Contains(t, stderr.String(), `no user with email "zoe@example.com"`)
+	require.Zero(t, count(`SELECT count(*) FROM tenants`))
+
+	stdout.Reset()
+	err = run(ctx, []string{"tenant", "create", "--name", "Acme", "--admin-email", "ANA@example.com", "--locale", "en"}, &stdout, &stderr)
+	require.NoError(t, err, stderr.String())
+	require.Contains(t, stdout.String(), `company "Acme" created`)
+	require.Equal(t, 1, count(`SELECT count(*) FROM tenants t JOIN memberships m ON m.tenant_id = t.id
+		JOIN users u ON u.id = m.user_id WHERE t.name = 'Acme' AND t.default_locale = 'en' AND m.role = 'admin' AND u.email = 'ana@example.com'`))
+	require.Equal(t, 1, count(`SELECT count(*) FROM installation WHERE setup_completed_at IS NOT NULL`))
 }

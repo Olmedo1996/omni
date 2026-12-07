@@ -87,3 +87,15 @@ func (s Settings) Apply(ch SettingsChange) (Settings, error) {
 	}
 	return s, nil
 }
+
+// LocaleFromAcceptLanguage picks es or en from an Accept-Language header, in the order
+// the client prefers them; es when none matches (as identity does at sign-up).
+func LocaleFromAcceptLanguage(header string) string {
+	for part := range strings.SplitSeq(header, ",") {
+		tag := strings.ToLower(strings.TrimSpace(strings.SplitN(part, ";", 2)[0]))
+		if lang := strings.SplitN(tag, "-", 2)[0]; lang == LocaleES || lang == LocaleEN {
+			return lang
+		}
+	}
+	return LocaleES
+}

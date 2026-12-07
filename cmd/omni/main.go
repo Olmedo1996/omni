@@ -4,6 +4,7 @@
 //	omni worker              work the background jobs (River), no HTTP
 //	omni migrate up|status   apply or list the database migrations (goose, then River)
 //	omni all                 migrate up, then serve the API and work jobs (development and small installs)
+//	omni tenant create …     create a company whose admin is an existing user (spec 0004)
 package main
 
 import (
@@ -45,6 +46,7 @@ commands:
   migrate up       apply pending migrations
   migrate status   list migrations and their state
   all              migrate up, then serve the API and work jobs
+  tenant create    create a company whose admin is an existing user (--help)
 `
 
 var errUsage = errors.New("usage")
@@ -55,7 +57,9 @@ func main() {
 	stop()
 	if err != nil {
 		if errors.Is(err, errUsage) {
-			_, _ = fmt.Fprint(os.Stderr, usage)
+			if len(os.Args) < 2 || os.Args[1] != "tenant" { // tenant prints its own usage
+				_, _ = fmt.Fprint(os.Stderr, usage)
+			}
 			os.Exit(2)
 		}
 		os.Exit(1)
@@ -65,6 +69,9 @@ func main() {
 func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
 		return errUsage
+	}
+	if args[0] == "tenant" {
+		return tenantCreate(ctx, args[1:], stdout, stderr)
 	}
 	switch {
 	case (args[0] == "api" || args[0] == "worker" || args[0] == "all") && len(args) == 1:

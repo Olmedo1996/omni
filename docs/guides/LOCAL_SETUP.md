@@ -127,6 +127,20 @@ Variables nuevas de la spec 0003 (todas en `.env.example`; en producción las ma
 | `DEV_USER_PASSWORD` | Contraseña de `dev@omni.local` (solo desarrollo) | `omni-dev-password` |
 | `SMTP_HOST`*, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`*, `SMTP_TLS` | Correo saliente (`SMTP_TLS`: `none`, `starttls` o `tls`) | Mailpit en `localhost:1025`, `none` |
 
+**Empresas (spec 0004).** En desarrollo, `dev@omni.local` es admin de **"Empresa demo"** (se crea
+sola al arrancar). Las invitaciones salen también por Mailpit; el enlace lleva a `/invite`.
+
+**Instalación propia sin empresas.** Fuera de desarrollo, si no existe ninguna empresa, la API escribe
+al arrancar un aviso `installation not configured` con `setup_url` y `setup_code`. Abre esa URL
+(`APP_PUBLIC_URL/setup`) y escribe el código para crear el primer admin y su empresa; después
+`/setup` se cierra. El código sale de `AUTH_SECRET`: si cambias el secreto, cambia el código.
+Alternativa por línea de comandos, para un usuario que ya existe (solo necesita `DATABASE_URL`):
+`go run ./cmd/omni tenant create --name "Acme" --admin-email ana@example.com [--locale en] [--time-zone Europe/Madrid]`.
+
+| Variable | Para qué | Desarrollo |
+|---|---|---|
+| `TENANT_CREATION_ENABLED` | Quien tiene sesión puede crear empresas (`POST /api/v1/tenants`) | Igual que `SIGNUP_ENABLED` si no se define |
+
 Si tu `.env` es anterior a la spec 0003, copia esas líneas desde `.env.example`. `SMTP_FROM` va entre
 comillas porque lleva `<` y `>` (los scripts de `scripts/db/` leen `.env` con bash).
 
@@ -136,6 +150,7 @@ comillas porque lleva `<` y `>` (los scripts de `scripts/db/` leen `.env` con ba
 | `make db-app-user` | Crea o actualiza el usuario de BD de la aplicación (`omni_api`, miembro de `omni_app`). Las variables del entorno ganan a `.env`; se niega a usar un rol superusuario o dueño de tablas |
 | `go run ./cmd/omni migrate status` | Lista las migraciones y su estado |
 | `go run ./cmd/omni api` | Solo la API (nunca migra) |
+| `go run ./cmd/omni tenant create --name … --admin-email …` | Crea una empresa con un usuario existente como admin y cierra `/setup` |
 | `go run ./cmd/omni worker` | Solo los jobs en segundo plano (River), sin HTTP. `omni all` hace API + jobs en un proceso |
 | `make app-up` · `make app-down` | Backend en Docker (`omni-migrate`, `make db-app-user` y después `omni` y `omni-worker`, perfil `app`), publicado solo en `127.0.0.1:8080` |
 | `curl localhost:8080/healthz` · `curl localhost:8080/readyz` | Vivo · listo (BD disponible) |

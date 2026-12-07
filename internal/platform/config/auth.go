@@ -74,7 +74,7 @@ func (a Auth) PublicOrigin() string {
 func (a Auth) SecureCookies() bool { return a.PublicURL == nil || a.PublicURL.Scheme == "https" }
 
 // needsAuth reports whether the role serves the API or sends email.
-func (r Role) needsAuth() bool { return r != RoleMigrate }
+func (r Role) needsAuth() bool { return r != RoleMigrate && r != RoleCLI }
 
 func loadAuth(cfg *Config, role Role, getenv func(string) string) error {
 	strict := cfg.Env == Production && role.needsAuth()

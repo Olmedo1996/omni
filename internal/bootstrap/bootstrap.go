@@ -36,7 +36,8 @@ type Infra struct {
 }
 
 // Build returns the API handler for cfg. In development it creates or completes the
-// development user (dev@omni.local, DEV_USER_PASSWORD).
+// development user (dev@omni.local, DEV_USER_PASSWORD), admin of "Empresa demo". If no
+// company exists yet it logs the installation code of /setup (spec 0004).
 func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Infra, logger *slog.Logger) (http.Handler, error) {
 	rdb := infra.Valkey
 	limiter := ratelimit.NewKeyedLimiter(rdb, cfg.RateLimitKey, rateLimits(), logger)
@@ -57,10 +58,17 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	}
 	ten := tenancy.New(tdeps)
 	if cfg.IsDevelopment() {
-		if _, err := ident.EnsureDevUser(ctx); err != nil {
+		devID, err := ident.EnsureDevUser(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("bootstrap: %w", err)
+		}
+		if err := ten.EnsureDevTenant(ctx, devID); err != nil {
 			return nil, fmt.Errorf("bootstrap: %w", err)
 		}
 		logger.InfoContext(ctx, "development user ready", slog.String("email", identity.DevUserEmail))
+	}
+	if err := ten.LogSetupCodeIfPending(ctx); err != nil {
+		return nil, fmt.Errorf("bootstrap: %w", err)
 	}
 	ping := func(ctx context.Context) error { return db.Ping(ctx, pool) }
 	var rateLimit func(http.Handler) http.Handler

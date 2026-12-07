@@ -41,3 +41,32 @@ func TestRun_RequiresTheURLOfItsRole(t *testing.T) {
 		})
 	}
 }
+
+func TestTenantCreate_Arguments(t *testing.T) {
+	for _, args := range [][]string{
+		{}, {"delete"}, {"create"}, {"create", "--name", "Acme"}, {"create", "--admin-email", "a@b.c"},
+		{"create", "--name", "Acme", "--admin-email", "a@b.c", "extra"}, {"create", "--unknown"},
+	} {
+		var stderr bytes.Buffer
+		_, err := parseTenantCreate(args, &stderr)
+		require.ErrorIs(t, err, errUsage, "%v", args)
+		require.Contains(t, stderr.String(), "usage: omni tenant create", "%v", args)
+	}
+
+	in, err := parseTenantCreate([]string{"create", "--name", "Acme", "--admin-email", "ana@example.com", "--time-zone", "Europe/Madrid"}, &bytes.Buffer{})
+	require.NoError(t, err)
+	require.Equal(t, "Acme", in.Name)
+	require.Equal(t, "ana@example.com", in.AdminEmail)
+	require.Nil(t, in.Locale)
+	require.Equal(t, "Europe/Madrid", *in.TimeZone)
+}
+
+// The cli role needs only DATABASE_URL.
+func TestTenantCreate_RequiresDatabaseURL(t *testing.T) {
+	t.Setenv("APP_ENV", "production")
+	t.Setenv("DATABASE_URL", "")
+	var stderr bytes.Buffer
+	err := run(context.Background(), []string{"tenant", "create", "--name", "Acme", "--admin-email", "a@b.c"}, &bytes.Buffer{}, &stderr)
+	require.ErrorContains(t, err, "DATABASE_URL is required")
+	require.NotContains(t, stderr.String(), "AUTH_SECRET")
+}

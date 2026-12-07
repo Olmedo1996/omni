@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/Olmedo1996/omni/internal/modules/identity"
@@ -141,6 +142,33 @@ func New(d Deps) *Module {
 		LogKey:                d.LogKey,
 	})
 	return &Module{svc: svc, deps: d}
+}
+
+// DevTenantID is the fixed id of the development company ("Empresa demo").
+var DevTenantID = app.DevTenantID
+
+// ErrAdminNotFound is returned when omni tenant create names a user that does not exist.
+var ErrAdminNotFound = app.ErrAdminNotFound
+
+// LogSetupCodeIfPending writes the installation code and the /setup URL in a warning if
+// the installation is not configured (api and all roles, at startup).
+func (m *Module) LogSetupCodeIfPending(ctx context.Context) error {
+	return m.svc.LogSetupCodeIfPending(ctx)
+}
+
+// EnsureDevTenant makes the development user admin of "Empresa demo" (development only;
+// idempotent).
+func (m *Module) EnsureDevTenant(ctx context.Context, devUserID uuid.UUID) error {
+	return m.svc.EnsureDevTenant(ctx, devUserID)
+}
+
+// CLITenant is a company created with omni tenant create.
+type CLITenant = app.CLIInput
+
+// CreateTenantCLI creates a company whose admin is an existing user (omni tenant create).
+// Errors: ErrAdminNotFound, a validation error with the invalid fields.
+func (m *Module) CreateTenantCLI(ctx context.Context, in CLITenant) (uuid.UUID, error) {
+	return m.svc.CreateTenantCLI(ctx, in)
 }
 
 // randomSecrets makes the 32 random bytes of invitation tokens with crypto/rand.
