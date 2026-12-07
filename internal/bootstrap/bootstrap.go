@@ -48,10 +48,14 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		deps.Jobs = infra.Jobs
 	}
 	ident := identity.New(deps)
-	ten := tenancy.New(tenancy.Deps{
+	tdeps := tenancy.Deps{
 		Pool: pool, Logger: logger, Auth: cfg.Auth, Identity: ident, TrustedProxies: cfg.TrustedProxies,
 		LogKey: cfg.RateLimitKey, Limiter: limiter,
-	})
+	}
+	if infra.Jobs != nil {
+		tdeps.Jobs = infra.Jobs
+	}
+	ten := tenancy.New(tdeps)
 	if cfg.IsDevelopment() {
 		if _, err := ident.EnsureDevUser(ctx); err != nil {
 			return nil, fmt.Errorf("bootstrap: %w", err)

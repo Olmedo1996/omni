@@ -26,6 +26,10 @@ type UseCases interface {
 	ChangeRole(ctx context.Context, target uuid.UUID, role domain.Role) (app.MemberView, error)
 	RemoveMember(ctx context.Context, target uuid.UUID) error
 	Leave(ctx context.Context) error
+	Invite(ctx context.Context, email string, role domain.Role) (app.InvitationView, error)
+	ListInvitations(ctx context.Context) ([]app.InvitationView, error)
+	ResendInvitation(ctx context.Context, id uuid.UUID) error
+	RevokeInvitation(ctx context.Context, id uuid.UUID) error
 }
 
 // Server implements the generated StrictServerInterface for the tenancy tag.
@@ -254,24 +258,54 @@ func (s *Server) LeaveTenant(ctx context.Context, _ LeaveTenantRequestObject) (L
 	return LeaveTenant204Response{}, nil
 }
 
+func toInvitation(i app.InvitationView) Invitation {
+	return Invitation{
+		Id: i.ID, Email: i.Email, Role: Role(i.Role), Status: InvitationStatus(i.Status),
+		InvitedBy:  Inviter{UserId: i.InvitedBy, DisplayName: i.InviterName},
+		LastSentAt: i.LastSentAt, ExpiresAt: i.ExpiresAt,
+	}
+}
+
 // ListInvitations implements GET /api/v1/tenant/invitations.
-func (s *Server) ListInvitations(context.Context, ListInvitationsRequestObject) (ListInvitationsResponseObject, error) {
-	return nil, errNotImplemented
+func (s *Server) ListInvitations(ctx context.Context, _ ListInvitationsRequestObject) (ListInvitationsResponseObject, error) {
+	invs, err := s.uc.ListInvitations(ctx)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := ListInvitations200JSONResponse{Items: make([]Invitation, len(invs))}
+	for i, inv := range invs {
+		out.Items[i] = toInvitation(inv)
+	}
+	return out, nil
 }
 
 // CreateInvitation implements POST /api/v1/tenant/invitations.
-func (s *Server) CreateInvitation(context.Context, CreateInvitationRequestObject) (CreateInvitationResponseObject, error) {
-	return nil, errNotImplemented
+func (s *Server) CreateInvitation(ctx context.Context, req CreateInvitationRequestObject) (CreateInvitationResponseObject, error) {
+	role, err := domain.ParseRole(string(req.Body.Role))
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	inv, err := s.uc.Invite(ctx, req.Body.Email, role)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return CreateInvitation201JSONResponse(toInvitation(inv)), nil
 }
 
 // ResendInvitation implements POST /api/v1/tenant/invitations/{id}/resend.
-func (s *Server) ResendInvitation(context.Context, ResendInvitationRequestObject) (ResendInvitationResponseObject, error) {
-	return nil, errNotImplemented
+func (s *Server) ResendInvitation(ctx context.Context, req ResendInvitationRequestObject) (ResendInvitationResponseObject, error) {
+	if err := s.uc.ResendInvitation(ctx, req.Id); err != nil {
+		return nil, ToHTTP(err)
+	}
+	return ResendInvitation202Response{}, nil
 }
 
 // RevokeInvitation implements DELETE /api/v1/tenant/invitations/{id}.
-func (s *Server) RevokeInvitation(context.Context, RevokeInvitationRequestObject) (RevokeInvitationResponseObject, error) {
-	return nil, errNotImplemented
+func (s *Server) RevokeInvitation(ctx context.Context, req RevokeInvitationRequestObject) (RevokeInvitationResponseObject, error) {
+	if err := s.uc.RevokeInvitation(ctx, req.Id); err != nil {
+		return nil, ToHTTP(err)
+	}
+	return RevokeInvitation204Response{}, nil
 }
 
 // PreviewInvitation implements POST /api/v1/invitations/preview.

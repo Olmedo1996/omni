@@ -57,3 +57,5 @@ func errorCode(err error) string {
 }
 
 var lastAdminRejectionsTotal = counter("omni.tenancy.last_admin_rejections", "Changes rejected because they left no admin.")
+
+var invitationsTotal = counter("omni.tenancy.invitations", "Invitation events.")

@@ -18,6 +18,7 @@ import (
 
 	"github.com/Olmedo1996/omni/internal/modules/identity"
 	tenancyhttp "github.com/Olmedo1996/omni/internal/modules/tenancy/adapters/http"
+	tenancyjobs "github.com/Olmedo1996/omni/internal/modules/tenancy/adapters/jobs"
 	"github.com/Olmedo1996/omni/internal/modules/tenancy/adapters/postgres"
 	"github.com/Olmedo1996/omni/internal/modules/tenancy/app"
 	"github.com/Olmedo1996/omni/internal/modules/tenancy/domain"
@@ -93,6 +94,9 @@ type Deps struct {
 	Limiter RateLimiter
 	// LogKey is the HMAC key of client IPs in security logs (RATE_LIMIT_KEY).
 	LogKey []byte
+	// Jobs enqueues the invitation emails in the use case transaction (an insert-only
+	// client in the api role). Required by the api and all roles.
+	Jobs tenancyjobs.Inserter
 	// Clock defaults to the system clock.
 	Clock clock.Clock
 }
@@ -119,6 +123,7 @@ func New(d Deps) *Module {
 		Installation:          postgres.Installation{},
 		Identity:              identityAdapter{m: d.Identity},
 		Limiter:               d.Limiter,
+		Enqueuer:              tenancyjobs.Enqueuer{Jobs: d.Jobs},
 		Clock:                 d.Clock,
 		IDs:                   id.Random{},
 		Logger:                d.Logger,

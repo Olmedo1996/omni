@@ -74,7 +74,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T9 (comparten `handler.go` y `repo.go`: en serie si es el mismo árbol)
 
-## T9 · tenancy: gestión de invitaciones  [estado: todo]
+## T9 · tenancy: gestión de invitaciones  [estado: done]
 - Módulo dueño: tenancy
 - Depende de: T7
 - Archivos probables: `app/invitations.go`, `adapters/postgres/repo.go`, `adapters/http/handler.go`, tests
