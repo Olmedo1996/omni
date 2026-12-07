@@ -3,6 +3,7 @@ package http
 import (
 	"context"
 	"errors"
+	"math"
 	"net/http"
 	"net/netip"
 
@@ -19,6 +20,12 @@ type UseCases interface {
 	ListMyTenants(ctx context.Context, a app.Actor, active uuid.UUID) (app.MyTenants, error)
 	SetActiveTenant(ctx context.Context, a app.Actor, tenantID uuid.UUID) (app.ActiveTenant, error)
 	CreateTenant(ctx context.Context, a app.Actor, in app.CreateTenantInput) (app.ActiveTenant, error)
+	GetTenant(ctx context.Context) (app.TenantView, error)
+	UpdateTenant(ctx context.Context, ch domain.SettingsChange, version int32) (app.TenantView, error)
+	ListMembers(ctx context.Context) ([]app.MemberView, error)
+	ChangeRole(ctx context.Context, target uuid.UUID, role domain.Role) (app.MemberView, error)
+	RemoveMember(ctx context.Context, target uuid.UUID) error
+	Leave(ctx context.Context) error
 }
 
 // Server implements the generated StrictServerInterface for the tenancy tag.
@@ -168,34 +175,83 @@ func (s *Server) SetActiveTenant(ctx context.Context, req SetActiveTenantRequest
 	return SetActiveTenant200JSONResponse(toActiveTenant(t)), nil
 }
 
+func toTenant(t app.TenantView) Tenant {
+	return Tenant{
+		Id: t.ID, Name: t.Name, DefaultLocale: Locale(t.DefaultLocale), TimeZone: t.TimeZone,
+		Version: int(t.Version), MyRole: Role(t.MyRole),
+	}
+}
+
+func toMember(m app.MemberView) Member {
+	return Member{UserId: m.UserID, DisplayName: m.DisplayName, Email: m.Email, Role: Role(m.Role), JoinedAt: m.JoinedAt}
+}
+
 // GetTenant implements GET /api/v1/tenant.
-func (s *Server) GetTenant(context.Context, GetTenantRequestObject) (GetTenantResponseObject, error) {
-	return nil, errNotImplemented
+func (s *Server) GetTenant(ctx context.Context, _ GetTenantRequestObject) (GetTenantResponseObject, error) {
+	t, err := s.uc.GetTenant(ctx)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return GetTenant200JSONResponse(toTenant(t)), nil
 }
 
 // UpdateTenant implements PATCH /api/v1/tenant.
-func (s *Server) UpdateTenant(context.Context, UpdateTenantRequestObject) (UpdateTenantResponseObject, error) {
-	return nil, errNotImplemented
+func (s *Server) UpdateTenant(ctx context.Context, req UpdateTenantRequestObject) (UpdateTenantResponseObject, error) {
+	ch := domain.SettingsChange{Name: req.Body.Name, TimeZone: req.Body.TimeZone}
+	if req.Body.DefaultLocale != nil {
+		l := string(*req.Body.DefaultLocale)
+		ch.DefaultLocale = &l
+	}
+	if req.Body.Version < 1 || req.Body.Version > math.MaxInt32 {
+		return nil, ToHTTP(domain.ErrVersionConflict)
+	}
+	t, err := s.uc.UpdateTenant(ctx, ch, int32(req.Body.Version))
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return UpdateTenant200JSONResponse(toTenant(t)), nil
 }
 
 // ListMembers implements GET /api/v1/tenant/members.
-func (s *Server) ListMembers(context.Context, ListMembersRequestObject) (ListMembersResponseObject, error) {
-	return nil, errNotImplemented
+func (s *Server) ListMembers(ctx context.Context, _ ListMembersRequestObject) (ListMembersResponseObject, error) {
+	ms, err := s.uc.ListMembers(ctx)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := ListMembers200JSONResponse{Items: make([]Member, len(ms))}
+	for i, m := range ms {
+		out.Items[i] = toMember(m)
+	}
+	return out, nil
 }
 
 // UpdateMember implements PATCH /api/v1/tenant/members/{user_id}.
-func (s *Server) UpdateMember(context.Context, UpdateMemberRequestObject) (UpdateMemberResponseObject, error) {
-	return nil, errNotImplemented
+func (s *Server) UpdateMember(ctx context.Context, req UpdateMemberRequestObject) (UpdateMemberResponseObject, error) {
+	role, err := domain.ParseRole(string(req.Body.Role))
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	m, err := s.uc.ChangeRole(ctx, req.UserId, role)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return UpdateMember200JSONResponse(toMember(m)), nil
 }
 
 // RemoveMember implements DELETE /api/v1/tenant/members/{user_id}.
-func (s *Server) RemoveMember(context.Context, RemoveMemberRequestObject) (RemoveMemberResponseObject, error) {
-	return nil, errNotImplemented
+func (s *Server) RemoveMember(ctx context.Context, req RemoveMemberRequestObject) (RemoveMemberResponseObject, error) {
+	if err := s.uc.RemoveMember(ctx, req.UserId); err != nil {
+		return nil, ToHTTP(err)
+	}
+	return RemoveMember204Response{}, nil
 }
 
 // LeaveTenant implements POST /api/v1/tenant/leave.
-func (s *Server) LeaveTenant(context.Context, LeaveTenantRequestObject) (LeaveTenantResponseObject, error) {
-	return nil, errNotImplemented
+func (s *Server) LeaveTenant(ctx context.Context, _ LeaveTenantRequestObject) (LeaveTenantResponseObject, error) {
+	if err := s.uc.Leave(ctx); err != nil {
+		return nil, ToHTTP(err)
+	}
+	return LeaveTenant204Response{}, nil
 }
 
 // ListInvitations implements GET /api/v1/tenant/invitations.

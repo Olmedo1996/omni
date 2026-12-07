@@ -65,7 +65,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: —
 
-## T8 · tenancy: ajustes y miembros con último admin  [estado: todo]
+## T8 · tenancy: ajustes y miembros con último admin  [estado: done]
 - Módulo dueño: tenancy
 - Depende de: T7
 - Archivos probables: `app/{settings.go,members.go}`, `adapters/postgres/repo.go`, `adapters/http/handler.go`, tests
