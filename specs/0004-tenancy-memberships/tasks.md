@@ -38,7 +38,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T5
 
-## T5 · tenancy: dominio  [estado: todo]
+## T5 · tenancy: dominio  [estado: done]
 - Módulo dueño: tenancy
 - Depende de: —
 - Archivos probables: `internal/modules/tenancy/domain/{role.go,tenant.go,invitation.go,token.go,setup.go,errors.go}` y tests; bloque depguard del módulo (`/new-module`)
