@@ -6,12 +6,20 @@ import (
 	"net/http"
 	"net/netip"
 
+	"github.com/google/uuid"
+
+	"github.com/Olmedo1996/omni/internal/modules/tenancy/app"
 	"github.com/Olmedo1996/omni/internal/modules/tenancy/domain"
+	"github.com/Olmedo1996/omni/internal/platform/auth"
 	"github.com/Olmedo1996/omni/internal/platform/httpx"
 )
 
 // UseCases are the tenancy use cases as the handler needs them (*app.Service).
-type UseCases interface{}
+type UseCases interface {
+	ListMyTenants(ctx context.Context, a app.Actor, active uuid.UUID) (app.MyTenants, error)
+	SetActiveTenant(ctx context.Context, a app.Actor, tenantID uuid.UUID) (app.ActiveTenant, error)
+	CreateTenant(ctx context.Context, a app.Actor, in app.CreateTenantInput) (app.ActiveTenant, error)
+}
 
 // Server implements the generated StrictServerInterface for the tenancy tag.
 //
@@ -45,6 +53,14 @@ func RequestInfo(trusted []netip.Prefix) func(http.Handler) http.Handler {
 			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), requestInfoKey{}, ri)))
 		})
 	}
+}
+
+func actor(ctx context.Context) (app.Actor, error) {
+	p, ok := auth.PrincipalFrom(ctx)
+	if !ok {
+		return app.Actor{}, httpx.Unauthorized()
+	}
+	return app.Actor{UserID: p.UserID, SessionID: p.SessionID}, nil
 }
 
 // ToHTTP translates the domain errors of the use cases; anything else is a 503 (the
@@ -93,19 +109,63 @@ func ToHTTP(err error) error {
 
 // ---- routes (filled by the tasks of spec 0004) ----
 
+func toActiveTenant(t app.ActiveTenant) ActiveTenant {
+	return ActiveTenant{Id: t.ID, Name: t.Name, Role: Role(t.Role)}
+}
+
 // CreateTenant implements POST /api/v1/tenants.
-func (s *Server) CreateTenant(context.Context, CreateTenantRequestObject) (CreateTenantResponseObject, error) {
-	return nil, errNotImplemented
+func (s *Server) CreateTenant(ctx context.Context, req CreateTenantRequestObject) (CreateTenantResponseObject, error) {
+	a, err := actor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	in := app.CreateTenantInput{Name: req.Body.Name, TimeZone: req.Body.TimeZone}
+	if req.Body.DefaultLocale != nil {
+		l := string(*req.Body.DefaultLocale)
+		in.DefaultLocale = &l
+	}
+	t, err := s.uc.CreateTenant(ctx, a, in)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return CreateTenant201JSONResponse(toActiveTenant(t)), nil
 }
 
 // ListMyTenants implements GET /api/v1/me/tenants.
-func (s *Server) ListMyTenants(context.Context, ListMyTenantsRequestObject) (ListMyTenantsResponseObject, error) {
-	return nil, errNotImplemented
+func (s *Server) ListMyTenants(ctx context.Context, _ ListMyTenantsRequestObject) (ListMyTenantsResponseObject, error) {
+	a, err := actor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var active uuid.UUID
+	if m, ok := app.MemberFrom(ctx); ok {
+		active = m.TenantID
+	}
+	got, err := s.uc.ListMyTenants(ctx, a, active)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := ListMyTenants200JSONResponse{Items: make([]TenantMembership, len(got.Items))}
+	for i, m := range got.Items {
+		out.Items[i] = TenantMembership{Id: m.TenantID, Name: m.Name, Role: Role(m.Role), LastUsedAt: m.LastUsedAt}
+	}
+	if got.ActiveTenantID != uuid.Nil {
+		out.ActiveTenantId = &got.ActiveTenantID
+	}
+	return out, nil
 }
 
 // SetActiveTenant implements POST /api/v1/me/active-tenant.
-func (s *Server) SetActiveTenant(context.Context, SetActiveTenantRequestObject) (SetActiveTenantResponseObject, error) {
-	return nil, errNotImplemented
+func (s *Server) SetActiveTenant(ctx context.Context, req SetActiveTenantRequestObject) (SetActiveTenantResponseObject, error) {
+	a, err := actor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	t, err := s.uc.SetActiveTenant(ctx, a, req.Body.TenantId)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return SetActiveTenant200JSONResponse(toActiveTenant(t)), nil
 }
 
 // GetTenant implements GET /api/v1/tenant.

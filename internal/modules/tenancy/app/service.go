@@ -1,10 +1,13 @@
 package app
 
 import (
+	"context"
 	"log/slog"
+	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/Olmedo1996/omni/internal/modules/tenancy/domain"
 	"github.com/Olmedo1996/omni/internal/platform/clock"
 	"github.com/Olmedo1996/omni/internal/platform/id"
 )
@@ -49,6 +52,28 @@ type Service struct {
 
 // NewService returns the use cases over d.
 func NewService(d Deps) *Service { return &Service{d: d} }
+
+func (s *Service) now() time.Time { return s.d.Clock.Now() }
+
+// limit spends one event under every (policy, value) and returns a RateLimitedError with
+// the longest wait if any rejects. Empty values are skipped.
+func (s *Service) limit(ctx context.Context, checks ...[2]string) error {
+	var worst time.Duration
+	rejected := false
+	for _, c := range checks {
+		if c[1] == "" {
+			continue
+		}
+		if ok, retry := s.d.Limiter.Allow(ctx, c[0], c[1]); !ok {
+			rejected = true
+			worst = max(worst, retry)
+		}
+	}
+	if rejected {
+		return &domain.RateLimitedError{RetryAfter: worst}
+	}
+	return nil
+}
 
 // Actor is the authenticated user of a request and their session.
 type Actor struct {

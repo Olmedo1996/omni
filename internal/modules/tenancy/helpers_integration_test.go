@@ -15,13 +15,17 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/redis/go-redis/v9"
 	"github.com/stretchr/testify/require"
+	"github.com/testcontainers/testcontainers-go"
+	"github.com/testcontainers/testcontainers-go/modules/valkey"
 
 	"github.com/Olmedo1996/omni/internal/bootstrap"
 	"github.com/Olmedo1996/omni/internal/modules/identity"
 	"github.com/Olmedo1996/omni/internal/platform/config"
 	"github.com/Olmedo1996/omni/internal/platform/id"
 	"github.com/Olmedo1996/omni/internal/platform/jobs"
+	"github.com/Olmedo1996/omni/internal/platform/ratelimit"
 	"github.com/Olmedo1996/omni/internal/platform/testdb"
 	"github.com/Olmedo1996/omni/internal/platform/tx"
 )
@@ -48,12 +52,13 @@ func (b *syncBuffer) String() string { b.mu.Lock(); defer b.mu.Unlock(); return 
 
 // env is the whole API (bootstrap.Build) over a migrated database, as the api role.
 type env struct {
-	t     *testing.T
-	d     *testdb.DB
-	cfg   config.Config
-	h     http.Handler
-	ident *identity.Module
-	logs  *syncBuffer
+	t      *testing.T
+	valkey *redis.Client
+	d      *testdb.DB
+	cfg    config.Config
+	h      http.Handler
+	ident  *identity.Module
+	logs   *syncBuffer
 }
 
 type option func(*config.Config)
@@ -85,9 +90,24 @@ func (e *env) build() {
 	inserter, err := jobs.New(e.d.AppPool, jobs.Config{Logger: discard})
 	require.NoError(e.t, err)
 	logger := slog.New(slog.NewJSONHandler(e.logs, nil))
-	e.h, err = bootstrap.Build(context.Background(), e.cfg, e.d.AppPool, bootstrap.Infra{Jobs: inserter}, logger)
+	e.h, err = bootstrap.Build(context.Background(), e.cfg, e.d.AppPool, bootstrap.Infra{Jobs: inserter, Valkey: e.valkey}, logger)
 	require.NoError(e.t, err)
 	e.ident = identity.New(identity.Deps{Pool: e.d.AppPool, Logger: discard, Auth: e.cfg.Auth})
+}
+
+// withValkey rebuilds the API with real rate limits.
+func (e *env) withValkey() {
+	e.t.Helper()
+	ctx := context.Background()
+	ctr, err := valkey.Run(ctx, "valkey/valkey:9-alpine")
+	testcontainers.CleanupContainer(e.t, ctr)
+	require.NoError(e.t, err)
+	url, err := ctr.ConnectionString(ctx)
+	require.NoError(e.t, err)
+	e.valkey, err = ratelimit.NewValkeyClient(url)
+	require.NoError(e.t, err)
+	e.t.Cleanup(func() { _ = e.valkey.Close() })
+	e.build()
 }
 
 // user creates a confirmed user with password through identity's API.

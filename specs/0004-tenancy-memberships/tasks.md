@@ -56,7 +56,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T14 (frontend contra mocks)
 
-## T7 · tenancy: mis empresas, empresa activa y crear empresa  [estado: todo]
+## T7 · tenancy: mis empresas, empresa activa y crear empresa  [estado: done]
 - Módulo dueño: tenancy
 - Depende de: T6
 - Archivos probables: `app/{active_tenant.go,create_tenant.go}`, `adapters/postgres/repo.go`, `adapters/http/handler.go`, tests
