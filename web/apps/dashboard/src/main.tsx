@@ -15,6 +15,14 @@ const queryClient = createQueryClient({
     queryClient.clear();
     void router.navigate({ to: '/login', search: { expired: 1 } });
   },
+  // The company was taken away (spec 0004 §9): forget its data; the guard of / chooses again.
+  onNoActiveTenant: () => {
+    queryClient.clear();
+    void router.navigate({ to: '/' });
+  },
+  // Another tab switched the company (spec 0004 §4): this tab shows data of the old one, so it
+  // starts again from / with nothing kept in memory.
+  onActiveTenantChanged: () => window.location.assign('/'),
 });
 const router = createAppRouter({ container, queryClient });
 

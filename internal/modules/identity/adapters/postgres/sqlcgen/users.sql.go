@@ -117,6 +117,49 @@ func (q *Queries) InsertUserIfAbsent(ctx context.Context, arg InsertUserIfAbsent
 	return i, err
 }
 
+const listUsersByIDs = `-- name: ListUsersByIDs :many
+SELECT id, email, display_name, email_verified_at, locale, time_zone
+FROM users
+WHERE id = ANY($1::uuid[])
+`
+
+type ListUsersByIDsRow struct {
+	ID              uuid.UUID
+	Email           string
+	DisplayName     string
+	EmailVerifiedAt *time.Time
+	Locale          string
+	TimeZone        string
+}
+
+// Spec 0004: names and emails of the members of a company.
+func (q *Queries) ListUsersByIDs(ctx context.Context, ids []uuid.UUID) ([]ListUsersByIDsRow, error) {
+	rows, err := q.db.Query(ctx, listUsersByIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUsersByIDsRow
+	for rows.Next() {
+		var i ListUsersByIDsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Email,
+			&i.DisplayName,
+			&i.EmailVerifiedAt,
+			&i.Locale,
+			&i.TimeZone,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markEmailVerified = `-- name: MarkEmailVerified :exec
 UPDATE users
 SET email_verified_at = $1::timestamptz, updated_at = $1::timestamptz

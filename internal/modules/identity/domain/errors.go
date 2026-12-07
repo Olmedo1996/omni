@@ -14,6 +14,9 @@ var (
 	ErrInvalidToken       = errors.New("identity: invalid token")
 	ErrSignupDisabled     = errors.New("identity: sign-up disabled")
 	ErrSessionNotFound    = errors.New("identity: session not found")
+	// ErrAccountExists means an account with that email exists and cannot be created or
+	// claimed (spec 0004: /setup and accepting an invitation as a new account).
+	ErrAccountExists = errors.New("identity: account exists")
 	// ErrBusy means too many password hashes are being computed: answer 503.
 	ErrBusy = errors.New("identity: too many password hashes in progress")
 )

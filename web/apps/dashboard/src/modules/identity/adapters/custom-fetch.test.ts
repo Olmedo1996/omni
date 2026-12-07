@@ -1,4 +1,4 @@
-import { customFetch, readCsrfToken } from '@omni/api-client/custom-fetch';
+import { customFetch, readCsrfToken, setExpectedTenant } from '@omni/api-client/custom-fetch';
 import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -58,5 +58,22 @@ describe('customFetch', () => {
     expect(a.headers.get('Retry-After')).toBe('3');
     const b = await customFetch<{ data: unknown; status: number }>('/api/v1/y', { method: 'POST' });
     expect(b).toMatchObject({ status: 204, data: undefined });
+  });
+
+  it('sends X-Omni-Tenant with the company the tab believes is active, on every method', async () => {
+    const tenants: (string | null)[] = [];
+    server.use(
+      http.all('*/api/v1/x', ({ request }) => {
+        tenants.push(request.headers.get('X-Omni-Tenant'));
+        return HttpResponse.json({});
+      }),
+    );
+    await customFetch('/api/v1/x');
+    setExpectedTenant('t-1');
+    await customFetch('/api/v1/x');
+    await customFetch('/api/v1/x', { method: 'PATCH' });
+    setExpectedTenant(null);
+    await customFetch('/api/v1/x');
+    expect(tenants).toEqual([null, 't-1', 't-1', null]);
   });
 });

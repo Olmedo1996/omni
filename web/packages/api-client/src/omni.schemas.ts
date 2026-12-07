@@ -150,6 +150,201 @@ export interface SessionList {
 }
 
 /**
+ * Fixed role of a member in a company. Permissions per role live in the code (spec 0004 §3).
+ */
+export type Role = typeof Role[keyof typeof Role];
+
+
+export const Role = {
+  admin: 'admin',
+  supervisor: 'supervisor',
+  agent: 'agent',
+} as const;
+
+/**
+ * General settings of the active company.
+ */
+export interface Tenant {
+  id: string;
+  /** @maxLength 100 */
+  name: string;
+  default_locale: Locale;
+  /** IANA time zone, for example Europe/Madrid. */
+  time_zone: string;
+  /** Optimistic concurrency version. Send it back in PATCH /tenant. */
+  version: number;
+  my_role: Role;
+}
+
+/**
+ * Only the fields present change. version is the one the form was loaded with.
+ */
+export interface UpdateTenantRequest {
+  /** @maxLength 100 */
+  name?: string;
+  default_locale?: Locale;
+  /** Valid IANA time zone. */
+  time_zone?: string;
+  version: number;
+}
+
+/**
+ * The active company of the session and the role of the current user in it.
+ */
+export interface ActiveTenant {
+  id: string;
+  name: string;
+  role: Role;
+}
+
+export interface TenantMembership {
+  /** Company id. */
+  id: string;
+  name: string;
+  role: Role;
+  /**
+     * Last time the user made this company active. Null if never.
+     * @nullable
+     */
+  last_used_at: string | null;
+}
+
+export interface TenantMembershipList {
+  items: TenantMembership[];
+  /**
+     * Active company of the session, null when there is none.
+     * @nullable
+     */
+  active_tenant_id: string | null;
+}
+
+export interface CreateTenantRequest {
+  /** @maxLength 100 */
+  name: string;
+  default_locale?: Locale;
+  /** IANA time zone. The user's when missing. */
+  time_zone?: string;
+}
+
+export interface SetActiveTenantRequest {
+  tenant_id: string;
+}
+
+export interface Member {
+  user_id: string;
+  display_name: string;
+  email: string;
+  role: Role;
+  joined_at: string;
+}
+
+export interface MemberList {
+  items: Member[];
+}
+
+export interface UpdateMemberRequest {
+  role: Role;
+}
+
+/**
+ * pending (can be accepted) or expired (can be resent).
+ */
+export type InvitationStatus = typeof InvitationStatus[keyof typeof InvitationStatus];
+
+
+export const InvitationStatus = {
+  pending: 'pending',
+  expired: 'expired',
+} as const;
+
+/**
+ * Who sent the invitation. user_id is null and display_name empty if that user no longer exists.
+ */
+export interface Inviter {
+  /** @nullable */
+  user_id: string | null;
+  display_name: string;
+}
+
+export interface Invitation {
+  id: string;
+  email: string;
+  role: Role;
+  invited_by: Inviter;
+  status: InvitationStatus;
+  /**
+     * When the last email left. Null while it is being sent.
+     * @nullable
+     */
+  last_sent_at: string | null;
+  expires_at: string;
+}
+
+export interface InvitationList {
+  items: Invitation[];
+}
+
+export interface CreateInvitationRequest {
+  /** @maxLength 254 */
+  email: string;
+  role: Role;
+}
+
+export interface InvitationTokenRequest {
+  /** The token from the invitation link. */
+  token: string;
+}
+
+/**
+ * none (no account with the invited email), unverified (account without confirmed email) or verified.
+ */
+export type AccountState = typeof AccountState[keyof typeof AccountState];
+
+
+export const AccountState = {
+  none: 'none',
+  unverified: 'unverified',
+  verified: 'verified',
+} as const;
+
+export interface InvitationPreview {
+  tenant_name: string;
+  /** Empty if the inviter no longer exists. */
+  inviter_name: string;
+  /** The invited email. */
+  email: string;
+  role: Role;
+  account_state: AccountState;
+}
+
+export interface AcceptNewRequest {
+  token: string;
+  /** @maxLength 100 */
+  display_name: string;
+  /** 10 to 128 Unicode characters, not a common password and not the email. */
+  password: string;
+}
+
+export interface SetupStatus {
+  /** True while the installation is not configured. */
+  available: boolean;
+}
+
+export interface SetupRequest {
+  /** Installation code from the server log (groups of 4 separated by dashes; dashes and spaces are ignored). */
+  code: string;
+  /** @maxLength 254 */
+  email: string;
+  /** @maxLength 100 */
+  display_name: string;
+  password: string;
+  /** @maxLength 100 */
+  tenant_name: string;
+  /** IANA time zone of the company and the user. UTC when missing. */
+  time_zone?: string;
+}
+
+/**
  * Rate limit exceeded (code rate_limited). Retry after the given seconds.
  */
 export type TooManyRequestsResponse = Problem;
@@ -177,4 +372,34 @@ export type ValidationFailedResponse = Problem;
  * A dependency (the database) is not available, or too many password hashes are being computed (code service_unavailable).
  */
 export type ServiceUnavailableResponse = Problem;
+
+/**
+ * The resource does not exist, or it belongs to another company or user (code not_found).
+ * Both cases get the same body.
+ */
+export type NotFoundResponse = Problem;
+
+/**
+ * The session has no active company or is no longer a member of it (code no_active_tenant;
+ * the client picks a company again), the role lacks the permission (code forbidden), or
+ * the CSRF check failed (code csrf_failed).
+ */
+export type TenantForbiddenResponse = Problem;
+
+/**
+ * The operation conflicts with the current state. The code says why (see each operation).
+ */
+export type ConflictResponse = Problem;
+
+/**
+ * The invitation token is invalid, used, revoked or expired (code invalid_token). Same body in every case.
+ */
+export type InvalidInvitationTokenResponse = Problem;
+
+/**
+ * The X-Omni-Tenant header names another company than the session's active one (code
+ * active_tenant_changed): another tab switched the company. The client reloads the active
+ * company; nothing was changed.
+ */
+export type ActiveTenantChangedResponse = Problem;
 

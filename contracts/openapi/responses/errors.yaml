@@ -40,3 +40,41 @@ ServiceUnavailable:
     application/problem+json:
       schema:
         $ref: "../schemas/problem.yaml#/Problem"
+NotFound:
+  description: |
+    The resource does not exist, or it belongs to another company or user (code not_found).
+    Both cases get the same body.
+  content:
+    application/problem+json:
+      schema:
+        $ref: "../schemas/problem.yaml#/Problem"
+TenantForbidden:
+  description: |
+    The session has no active company or is no longer a member of it (code no_active_tenant;
+    the client picks a company again), the role lacks the permission (code forbidden), or
+    the CSRF check failed (code csrf_failed).
+  content:
+    application/problem+json:
+      schema:
+        $ref: "../schemas/problem.yaml#/Problem"
+ActiveTenantChanged:
+  description: |
+    The X-Omni-Tenant header names another company than the session's active one (code
+    active_tenant_changed): another tab switched the company. The client reloads the active
+    company; nothing was changed.
+  content:
+    application/problem+json:
+      schema:
+        $ref: "../schemas/problem.yaml#/Problem"
+Conflict:
+  description: The operation conflicts with the current state. The code says why (see each operation).
+  content:
+    application/problem+json:
+      schema:
+        $ref: "../schemas/problem.yaml#/Problem"
+InvalidInvitationToken:
+  description: The invitation token is invalid, used, revoked or expired (code invalid_token). Same body in every case.
+  content:
+    application/problem+json:
+      schema:
+        $ref: "../schemas/problem.yaml#/Problem"

@@ -13,6 +13,23 @@ import (
 	"github.com/google/uuid"
 )
 
+const clearActiveTenant = `-- name: ClearActiveTenant :exec
+UPDATE sessions
+SET active_tenant_id = NULL
+WHERE user_id = $1 AND active_tenant_id = $2
+`
+
+type ClearActiveTenantParams struct {
+	UserID   uuid.UUID
+	TenantID *uuid.UUID
+}
+
+// The user left or was removed from the company: no session of theirs keeps it active.
+func (q *Queries) ClearActiveTenant(ctx context.Context, arg ClearActiveTenantParams) error {
+	_, err := q.db.Exec(ctx, clearActiveTenant, arg.UserID, arg.TenantID)
+	return err
+}
+
 const deleteExpiredSessions = `-- name: DeleteExpiredSessions :execrows
 DELETE FROM sessions
 WHERE revoked_at < $1::timestamptz OR last_seen_at < $2 OR created_at < $3
@@ -34,7 +51,7 @@ func (q *Queries) DeleteExpiredSessions(ctx context.Context, arg DeleteExpiredSe
 }
 
 const getActiveSessionByTokenHash = `-- name: GetActiveSessionByTokenHash :one
-SELECT s.id, s.user_id, s.last_seen_at
+SELECT s.id, s.user_id, s.last_seen_at, s.active_tenant_id
 FROM sessions s
 WHERE s.token_hash = $1
   AND s.revoked_at IS NULL
@@ -49,16 +66,22 @@ type GetActiveSessionByTokenHashParams struct {
 }
 
 type GetActiveSessionByTokenHashRow struct {
-	ID         uuid.UUID
-	UserID     uuid.UUID
-	LastSeenAt time.Time
+	ID             uuid.UUID
+	UserID         uuid.UUID
+	LastSeenAt     time.Time
+	ActiveTenantID *uuid.UUID
 }
 
 // A session is active if not revoked, used in the last idle_ttl and younger than max_ttl.
 func (q *Queries) GetActiveSessionByTokenHash(ctx context.Context, arg GetActiveSessionByTokenHashParams) (GetActiveSessionByTokenHashRow, error) {
 	row := q.db.QueryRow(ctx, getActiveSessionByTokenHash, arg.TokenHash, arg.IdleSince, arg.CreatedSince)
 	var i GetActiveSessionByTokenHashRow
-	err := row.Scan(&i.ID, &i.UserID, &i.LastSeenAt)
+	err := row.Scan(
+		&i.ID,
+		&i.UserID,
+		&i.LastSeenAt,
+		&i.ActiveTenantID,
+	)
 	return i, err
 }
 
@@ -174,6 +197,27 @@ type RevokeUserSessionsParams struct {
 func (q *Queries) RevokeUserSessions(ctx context.Context, arg RevokeUserSessionsParams) error {
 	_, err := q.db.Exec(ctx, revokeUserSessions, arg.Now, arg.UserID, arg.Keep)
 	return err
+}
+
+const setActiveTenant = `-- name: SetActiveTenant :execrows
+UPDATE sessions
+SET active_tenant_id = $1
+WHERE id = $2 AND user_id = $3 AND revoked_at IS NULL
+`
+
+type SetActiveTenantParams struct {
+	TenantID *uuid.UUID
+	ID       uuid.UUID
+	UserID   uuid.UUID
+}
+
+// Spec 0004: only after the tenancy module checked the membership.
+func (q *Queries) SetActiveTenant(ctx context.Context, arg SetActiveTenantParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setActiveTenant, arg.TenantID, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const touchSession = `-- name: TouchSession :exec

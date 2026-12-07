@@ -18,6 +18,10 @@ export function renderApp(path: string) {
       queryClient.clear();
       void router.navigate({ to: '/login', search: { expired: 1 } });
     },
+    onNoActiveTenant: () => {
+      queryClient.clear();
+      void router.navigate({ to: '/' });
+    },
   });
   queryClient.setDefaultOptions({ queries: { ...queryClient.getDefaultOptions().queries, gcTime: 0 } });
   const router = createAppRouter({ container, queryClient }, createMemoryHistory({ initialEntries: [path] }));

@@ -1,4 +1,9 @@
-import { getChangePasswordMockHandler, getGetMeMockHandler, getUpdateMeMockHandler } from '@omni/api-client/msw';
+import {
+  getChangePasswordMockHandler,
+  getGetMeMockHandler,
+  getListMyTenantsMockHandler,
+  getUpdateMeMockHandler,
+} from '@omni/api-client/msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
@@ -62,7 +67,13 @@ function sessionsBackend() {
   return revoked;
 }
 
-const server = setupServer();
+// Since spec 0004 the home page needs an active company.
+const server = setupServer(
+  getListMyTenantsMockHandler({
+    items: [{ id: '0193a6a4-0000-7000-8000-00000000ac00', name: 'Acme', role: 'admin', last_used_at: null }],
+    active_tenant_id: '0193a6a4-0000-7000-8000-00000000ac00',
+  }),
+);
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 beforeEach(() => server.use(getGetMeMockHandler(ME)));
 afterEach(() => server.resetHandlers());

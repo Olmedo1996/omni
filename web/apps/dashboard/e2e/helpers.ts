@@ -52,3 +52,11 @@ export async function linkFromEmail(page: Page, to: string, path: string): Promi
 export function uniqueEmail(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`;
 }
+
+export const DEMO_OPTION = 'Empresa demo · Administrador/a';
+
+/** Makes "Empresa demo" the dev user's active company (other journeys may leave another one). */
+export async function useDemoCompany(page: Page) {
+  await page.getByLabel('Empresa', { exact: true }).selectOption({ label: DEMO_OPTION });
+  await expect(page.getByRole('option', { name: DEMO_OPTION, selected: true })).toBeAttached();
+}

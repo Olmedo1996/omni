@@ -25,6 +25,58 @@ import { createSignup, type Signup } from '@/modules/identity/application/use-ca
 import { createUpdateProfile, type UpdateProfile } from '@/modules/identity/application/use-cases/update-profile';
 import { createVerifyEmail, type VerifyEmail } from '@/modules/identity/application/use-cases/verify-email';
 import type { IdentityApiPort } from '@/modules/identity/ports/identity-api-port';
+import { HttpTenancyApiAdapter } from '@/modules/tenancy/adapters/http-tenancy-api-adapter';
+import { SessionStorageTokenStore } from '@/modules/tenancy/adapters/session-storage-token-store';
+import {
+  type ChangeRole,
+  createChangeRole,
+  createGetTenant,
+  createInvite,
+  createLeaveTenant,
+  createListInvitations,
+  createListMembers,
+  createRemoveMember,
+  createResendInvitation,
+  createRevokeInvitation,
+  createUpdateTenant,
+  type GetTenant,
+  type Invite,
+  type LeaveTenant,
+  type ListInvitations,
+  type ListMembers,
+  type RemoveMember,
+  type ResendInvitation,
+  type RevokeInvitation,
+  type UpdateTenant,
+} from '@/modules/tenancy/application/use-cases/company';
+import {
+  type AcceptInvitation,
+  type AcceptInvitationNew,
+  createAcceptInvitation,
+  createAcceptInvitationNew,
+  createForgetInvitation,
+  createGetSetupStatus,
+  createLogoutForInvitation,
+  createOpenInvitation,
+  createRunSetup,
+  type ForgetInvitation,
+  type GetSetupStatus,
+  type LogoutForInvitation,
+  type OpenInvitation,
+  type RunSetup,
+} from '@/modules/tenancy/application/use-cases/join';
+import {
+  type CreateTenant,
+  createCreateTenant,
+  createEnsureActiveTenant,
+  createListMyTenants,
+  createSwitchTenant,
+  type EnsureActiveTenant,
+  type ListMyTenants,
+  type SwitchTenant,
+} from '@/modules/tenancy/application/use-cases/my-tenants';
+import type { InvitationTokenStore, SessionPort } from '@/modules/tenancy/ports/session-port';
+import type { TenancyApiPort } from '@/modules/tenancy/ports/tenancy-api-port';
 
 export interface Container {
   identity: {
@@ -42,22 +94,59 @@ export interface Container {
     revokeSession: RevokeSession;
     revokeOtherSessions: RevokeOtherSessions;
   };
+  tenancy: {
+    listMyTenants: ListMyTenants;
+    ensureActiveTenant: EnsureActiveTenant;
+    switchTenant: SwitchTenant;
+    createTenant: CreateTenant;
+    getTenant: GetTenant;
+    updateTenant: UpdateTenant;
+    listMembers: ListMembers;
+    changeRole: ChangeRole;
+    removeMember: RemoveMember;
+    leaveTenant: LeaveTenant;
+    listInvitations: ListInvitations;
+    invite: Invite;
+    resendInvitation: ResendInvitation;
+    revokeInvitation: RevokeInvitation;
+    openInvitation: OpenInvitation;
+    acceptInvitation: AcceptInvitation;
+    acceptInvitationNew: AcceptInvitationNew;
+    forgetInvitation: ForgetInvitation;
+    logoutForInvitation: LogoutForInvitation;
+    getSetupStatus: GetSetupStatus;
+    runSetup: RunSetup;
+  };
 }
 
 /** Ports the container needs. Tests pass fakes for some of them; the rest use the HTTP adapters. */
 export interface ContainerPorts {
   identityApi: IdentityApiPort;
+  tenancyApi: TenancyApiPort;
+  invitationTokens: InvitationTokenStore;
 }
 
 export function createContainer(overrides: Partial<ContainerPorts> = {}): Container {
   const ports: ContainerPorts = {
     identityApi: overrides.identityApi ?? new HttpIdentityApiAdapter(),
+    tenancyApi: overrides.tenancyApi ?? new HttpTenancyApiAdapter(),
+    invitationTokens: overrides.invitationTokens ?? new SessionStorageTokenStore(),
   };
+  // tenancy reaches the session through this port, built from identity's use cases, so neither
+  // module imports the other (spec 0004 plan §7).
+  const getCurrentUser = createGetCurrentUser(ports.identityApi);
+  const logout = createLogout(ports.identityApi);
+  const session: SessionPort = {
+    hasSession: async () => (await getCurrentUser()) !== null,
+    logout: () => logout(),
+  };
+  const api = ports.tenancyApi;
+  const tokens = ports.invitationTokens;
   return {
     identity: {
-      getCurrentUser: createGetCurrentUser(ports.identityApi),
+      getCurrentUser,
       login: createLogin(ports.identityApi),
-      logout: createLogout(ports.identityApi),
+      logout,
       signup: createSignup(ports.identityApi),
       verifyEmail: createVerifyEmail(ports.identityApi),
       resendVerification: createResendVerification(ports.identityApi),
@@ -68,6 +157,29 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
       listSessions: createListSessions(ports.identityApi),
       revokeSession: createRevokeSession(ports.identityApi),
       revokeOtherSessions: createRevokeOtherSessions(ports.identityApi),
+    },
+    tenancy: {
+      listMyTenants: createListMyTenants(api),
+      ensureActiveTenant: createEnsureActiveTenant(api),
+      switchTenant: createSwitchTenant(api),
+      createTenant: createCreateTenant(api),
+      getTenant: createGetTenant(api),
+      updateTenant: createUpdateTenant(api),
+      listMembers: createListMembers(api),
+      changeRole: createChangeRole(api),
+      removeMember: createRemoveMember(api),
+      leaveTenant: createLeaveTenant(api),
+      listInvitations: createListInvitations(api),
+      invite: createInvite(api),
+      resendInvitation: createResendInvitation(api),
+      revokeInvitation: createRevokeInvitation(api),
+      openInvitation: createOpenInvitation(api, session, tokens),
+      acceptInvitation: createAcceptInvitation(api, tokens),
+      acceptInvitationNew: createAcceptInvitationNew(api, tokens),
+      forgetInvitation: createForgetInvitation(tokens),
+      logoutForInvitation: createLogoutForInvitation(session),
+      getSetupStatus: createGetSetupStatus(api),
+      runSetup: createRunSetup(api),
     },
   };
 }

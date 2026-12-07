@@ -45,12 +45,7 @@ export class SignupDisabledError extends Error {
 }
 
 /** The session ended (expired, revoked or logged out elsewhere) in the middle of use. */
-export class UnauthenticatedError extends Error {
-  constructor() {
-    super('unauthenticated');
-    this.name = 'UnauthenticatedError';
-  }
-}
+export { UnauthenticatedError } from '@/shared/http/api-error';
 
 /** The session to close no longer exists. */
 export class SessionNotFoundError extends Error {

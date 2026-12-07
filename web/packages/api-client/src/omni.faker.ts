@@ -12,13 +12,25 @@ import {
 } from '@faker-js/faker';
 
 import {
-  Locale
+  AccountState,
+  InvitationStatus,
+  Locale,
+  Role
 } from './omni.schemas';
 import type {
   Accepted,
+  ActiveTenant,
   Health,
+  Invitation,
+  InvitationList,
+  InvitationPreview,
   Me,
-  SessionList
+  Member,
+  MemberList,
+  SessionList,
+  SetupStatus,
+  Tenant,
+  TenantMembershipList
 } from './omni.schemas';
 
 
@@ -39,4 +51,28 @@ export const getResendVerificationResponseMock = (overrideResponse: Partial<Extr
 export const getLoginResponseMock = (overrideResponse: Partial<Extract<Me, object>> = {}): Me => ({id: faker.string.uuid(), email: faker.string.alpha({length: {min: 10, max: 20}}), display_name: faker.string.alpha({length: {min: 10, max: 20}}), locale: faker.helpers.arrayElement(Object.values(Locale)), time_zone: faker.string.alpha({length: {min: 10, max: 20}}), email_verified: faker.datatype.boolean(), ...overrideResponse})
 
 export const getForgotPasswordResponseMock = (overrideResponse: Partial<Extract<Accepted, object>> = {}): Accepted => ({status: faker.helpers.arrayElement(['accepted'] as const), ...overrideResponse})
+
+export const getCreateTenantResponseMock = (overrideResponse: Partial<Extract<ActiveTenant, object>> = {}): ActiveTenant => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(Role)), ...overrideResponse})
+
+export const getListMyTenantsResponseMock = (overrideResponse: Partial<Extract<TenantMembershipList, object>> = {}): TenantMembershipList => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(Role)), last_used_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null])})), active_tenant_id: faker.helpers.arrayElement([faker.string.uuid(), null]), ...overrideResponse})
+
+export const getSetActiveTenantResponseMock = (overrideResponse: Partial<Extract<ActiveTenant, object>> = {}): ActiveTenant => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(Role)), ...overrideResponse})
+
+export const getGetTenantResponseMock = (overrideResponse: Partial<Extract<Tenant, object>> = {}): Tenant => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 100}}), default_locale: faker.helpers.arrayElement(Object.values(Locale)), time_zone: faker.string.alpha({length: {min: 10, max: 20}}), version: faker.number.int(), my_role: faker.helpers.arrayElement(Object.values(Role)), ...overrideResponse})
+
+export const getUpdateTenantResponseMock = (overrideResponse: Partial<Extract<Tenant, object>> = {}): Tenant => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 100}}), default_locale: faker.helpers.arrayElement(Object.values(Locale)), time_zone: faker.string.alpha({length: {min: 10, max: 20}}), version: faker.number.int(), my_role: faker.helpers.arrayElement(Object.values(Role)), ...overrideResponse})
+
+export const getListMembersResponseMock = (overrideResponse: Partial<Extract<MemberList, object>> = {}): MemberList => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({user_id: faker.string.uuid(), display_name: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(Role)), joined_at: faker.date.past().toISOString().slice(0, 19) + 'Z'})), ...overrideResponse})
+
+export const getUpdateMemberResponseMock = (overrideResponse: Partial<Extract<Member, object>> = {}): Member => ({user_id: faker.string.uuid(), display_name: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(Role)), joined_at: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
+
+export const getListInvitationsResponseMock = (overrideResponse: Partial<Extract<InvitationList, object>> = {}): InvitationList => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), email: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(Role)), invited_by: {user_id: faker.helpers.arrayElement([faker.string.uuid(), null]), display_name: faker.string.alpha({length: {min: 10, max: 20}})}, status: faker.helpers.arrayElement(Object.values(InvitationStatus)), last_sent_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), expires_at: faker.date.past().toISOString().slice(0, 19) + 'Z'})), ...overrideResponse})
+
+export const getCreateInvitationResponseMock = (overrideResponse: Partial<Extract<Invitation, object>> = {}): Invitation => ({id: faker.string.uuid(), email: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(Role)), invited_by: {user_id: faker.helpers.arrayElement([faker.string.uuid(), null]), display_name: faker.string.alpha({length: {min: 10, max: 20}})}, status: faker.helpers.arrayElement(Object.values(InvitationStatus)), last_sent_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), expires_at: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
+
+export const getPreviewInvitationResponseMock = (overrideResponse: Partial<Extract<InvitationPreview, object>> = {}): InvitationPreview => ({tenant_name: faker.string.alpha({length: {min: 10, max: 20}}), inviter_name: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(Role)), account_state: faker.helpers.arrayElement(Object.values(AccountState)), ...overrideResponse})
+
+export const getAcceptInvitationResponseMock = (overrideResponse: Partial<Extract<ActiveTenant, object>> = {}): ActiveTenant => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(Role)), ...overrideResponse})
+
+export const getGetSetupStatusResponseMock = (overrideResponse: Partial<Extract<SetupStatus, object>> = {}): SetupStatus => ({available: faker.datatype.boolean(), ...overrideResponse})
 

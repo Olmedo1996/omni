@@ -89,15 +89,16 @@ Columnas: **Relaciones** (cardinalidad), **Invariantes** (lo que la base de dato
 |---|---|---|---|---|
 | **User** | Persona con identidad en la plataforma | 1–N AuthIdentity, Session, Membership | Email normalizado único (sin distinguir mayúsculas) | ✚ En Chatwoot `users.email` no es único en BD (CW-§2.1) |
 | **AuthIdentity** | Método de login de un usuario: `local`, `oidc`, `saml`, `ldap` | N–1 User | Único por (proveedor, sujeto externo) | ✚ Separado del usuario desde el inicio (ADR-0031); Chatwoot mezcla Devise y SAML en `users` |
-| **Session** | Sesión de servidor con cookie HttpOnly (`__Host-omni_session`) | N–1 User; el tenant activo llega con la spec 0004 | Revocable; en BD solo el SHA-256 del token; caduca a los 7 días sin uso o a los 30 desde el login; nunca token en `localStorage` | ✚ ADR-0020, spec 0003 |
+| **Session** | Sesión de servidor con cookie HttpOnly (`__Host-omni_session`) | N–1 User; empresa activa (`active_tenant_id`, spec 0004) | Revocable; en BD solo el SHA-256 del token; caduca a los 7 días sin uso o a los 30 desde el login; nunca token en `localStorage` | ✚ ADR-0020, spec 0003 |
 | **AuthToken** | Enlace de un solo uso enviado por correo: confirmar email (24 h) o recuperar contraseña (1 h) | N–1 User | En BD solo el SHA-256; un uso (`used_at`); pedir uno nuevo invalida los anteriores del mismo propósito | ✚ spec 0003 |
 
 #### tenancy
 | Entidad | Qué es | Relaciones | Invariantes | Mejora respecto a Chatwoot |
 |---|---|---|---|---|
-| **Tenant** | Organización cliente; frontera de aislamiento | 1–N de todo lo de negocio | Toda tabla de negocio lleva `tenant_id`; RLS activa (ADR-0006) | ✚ Chatwoot no tiene `account_id` en tablas puente (CW-F9) |
-| **Membership** | Usuario dentro de un tenant con un rol (`admin`, `supervisor`, `agent`) | N–1 User, N–1 Tenant | Única por (tenant, usuario) | ✚ Rol `supervisor` base (ADR-0030) |
-| **Invitation** | Invitación pendiente a un tenant | N–1 Tenant | Un solo uso, con caducidad | — |
+| **Tenant** | Organización cliente (empresa); frontera de aislamiento | 1–N de todo lo de negocio | Toda tabla de negocio lleva `tenant_id`; RLS activa (ADR-0006). La tabla `tenants` es global (como `users`); ajustes con `version` (spec 0004) | ✚ Chatwoot no tiene `account_id` en tablas puente (CW-F9) |
+| **Membership** | Usuario dentro de un tenant con un rol (`admin`, `supervisor`, `agent`) | N–1 User, N–1 Tenant | Única por (tenant, usuario); siempre queda al menos un `admin` (bloqueo de la fila del tenant); RLS por tenant y lectura de las propias con `app.user_id` (ADR-0037) | ✚ Rol `supervisor` base (ADR-0030) |
+| **Invitation** | Invitación de un email a un tenant con un rol | N–1 Tenant | Una abierta por (tenant, email); 7 días; un solo uso; en BD solo el SHA-256 del enlace, que cambia en cada envío (spec 0004) | ✚ Chatwoot crea un usuario sin confirmar |
+| **Installation** | Fila única: si la instalación ya tiene su primera empresa | — | `/setup` solo con el código del log y mientras no exista ninguna empresa (spec 0004) | — |
 | **TenantAuthProvider** | Configuración OIDC/SAML/LDAP del tenant | N–1 Tenant | Secretos cifrados | ✚ Por tenant (ADR-0031) |
 | **TenantFeature** | Feature activada para el tenant | N–1 Tenant | Legible por nombre | ✚ Chatwoot usa bitmask (CW-§2.1) |
 

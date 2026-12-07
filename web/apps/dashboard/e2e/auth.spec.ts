@@ -29,10 +29,11 @@ test('sign up, confirm by email, log in, close other sessions and log out', asyn
   const other = await browser.newContext();
   const otherPage = await other.newPage();
   await login(otherPage, email, password);
-  await expect(otherPage.getByRole('heading', { name: 'Hola, Ana E2E' })).toBeVisible();
+  // A new account has no company yet (spec 0004): it lands on /welcome.
+  await expect(otherPage.getByRole('heading', { name: 'Bienvenido/a' })).toBeVisible();
 
   await login(page, email, password);
-  await expect(page.getByRole('heading', { name: 'Hola, Ana E2E' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bienvenido/a' })).toBeVisible();
   await page.getByRole('link', { name: 'Perfil' }).click();
   const sessions = page.getByRole('region', { name: 'Sesiones activas' });
   await expect(sessions.getByRole('listitem')).toHaveCount(2);
@@ -83,5 +84,5 @@ test('forgot password, reset by email and log in with the new password', async (
   await login(page, email, first);
   await expect(page.getByText('El email o la contraseña no son correctos.')).toBeVisible();
   await login(page, email, second);
-  await expect(page.getByRole('heading', { name: 'Hola, Reset E2E' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bienvenido/a' })).toBeVisible();
 });

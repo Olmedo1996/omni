@@ -40,7 +40,9 @@ type Deps struct {
 	Logger     *slog.Logger
 	// DummyHash is a hash of a random password: logins of unknown emails verify against
 	// it, so they take as long as real ones (no enumeration by timing).
-	DummyHash string
+	// A function, so it is computed on the first unknown-email login and building the
+	// module (the CLI) costs no Argon2id hash.
+	DummyHash func() string
 	// SignupEnabled allows public sign-up (SIGNUP_ENABLED).
 	SignupEnabled bool
 	// PublicURL is the base of the email links (APP_PUBLIC_URL), without trailing slash.

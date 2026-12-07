@@ -141,3 +141,16 @@ func clone(m map[string]string) map[string]string {
 	}
 	return out
 }
+
+// omni tenant create (spec 0004): in production only DATABASE_URL is required.
+func TestLoad_CLIRoleNeedsOnlyTheDatabase(t *testing.T) {
+	cfg, err := config.LoadFrom(config.RoleCLI, env(map[string]string{"APP_ENV": "production", "DATABASE_URL": appURL}))
+	require.NoError(t, err)
+	require.Equal(t, appURL, cfg.DatabaseURL)
+
+	_, err = config.LoadFrom(config.RoleCLI, env(map[string]string{"APP_ENV": "production"}))
+	require.ErrorContains(t, err, "DATABASE_URL is required")
+
+	_, err = config.ParseRole("cli")
+	require.Error(t, err, "cli is not a subcommand")
+}

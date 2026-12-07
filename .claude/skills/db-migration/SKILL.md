@@ -21,6 +21,12 @@ Cambio: $ARGUMENTS
        WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
      ```
      `NULLIF(..., '')` evita el error de convertir `''` a `uuid`: sin empresa no pasa ninguna fila. Nada de políticas extra que no usen `app.tenant_id`, vistas sin `WITH (security_invoker = true)` ni funciones `SECURITY DEFINER` en `public`.
+     Única excepción (ADR-0037): una política **solo de lectura por persona**, para tablas que aparecen en `userScopedTables` del test de esquema (hoy `memberships`). Se consulta dentro de `tx.ForUser`, que fija `app.user_id` desde la sesión:
+     ```sql
+     CREATE POLICY <t>_read_own ON <t> FOR SELECT
+       USING (user_id = NULLIF(current_setting('app.user_id', true), '')::uuid);
+     ```
+     Nunca `FOR ALL`/`INSERT`/`UPDATE`/`DELETE` ni `WITH CHECK` por persona: escribir sigue exigiendo empresa. Añadir una tabla a `userScopedTables` necesita una ADR.
    - Permisos: no hagas `GRANT` a mano. `ALTER DEFAULT PRIVILEGES` (migración del rol `omni_app`) ya da `SELECT, INSERT, UPDATE, DELETE` al usuario de la aplicación sobre las tablas nuevas que crea el dueño.
    - Los repositorios de tablas con empresa consultan siempre dentro de `tx.WithTenant` (toman la transacción con `tx.From(ctx)`).
    - Compatible hacia atrás (expand → migrate → contract): añadir columnas como NULL o con DEFAULT; renombrar/borrar en una migración posterior.

@@ -7,9 +7,11 @@ import (
 	"net/http"
 	"net/netip"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 
@@ -68,8 +70,7 @@ type randomTokens struct{}
 func (randomTokens) New() (string, []byte, error) { return crypto.NewToken() }
 func (randomTokens) Hash(t string) []byte         { return crypto.HashToken(t) }
 
-// New builds the module. It computes one Argon2id hash (the dummy hash of unknown
-// emails).
+// New builds the module. The dummy hash of unknown emails is computed on first use.
 func New(d Deps) *Module {
 	if d.Clock == nil {
 		d.Clock = clock.System{}
@@ -78,7 +79,10 @@ func New(d Deps) *Module {
 		d.Limiter = ratelimit.NewKeyedLimiter(nil, nil, RateLimits(), d.Logger) // allows everything
 	}
 	hasher := crypto.NewHasher(max(d.Auth.HashConcurrency, 1), hashMaxWait)
-	dummy, _, _ := crypto.NewToken()
+	dummyHash := sync.OnceValue(func() string {
+		dummy, _, _ := crypto.NewToken()
+		return crypto.HashWith(dummy, crypto.DefaultParams)
+	})
 	svc := app.NewService(app.Deps{
 		Tx:              tx.NewRunner(d.Pool, d.Logger),
 		Users:           postgres.Users{},
@@ -93,7 +97,7 @@ func New(d Deps) *Module {
 		Clock:           d.Clock,
 		IDs:             id.Random{},
 		Logger:          d.Logger,
-		DummyHash:       crypto.HashWith(dummy, crypto.DefaultParams),
+		DummyHash:       dummyHash,
 		SignupEnabled:   d.Auth.SignupEnabled,
 		PublicURL:       strings.TrimSuffix(d.Auth.PublicOrigin(), "/"),
 		DevUserPassword: d.Auth.DevUserPassword,
@@ -141,11 +145,13 @@ func PeriodicJobs() []*river.PeriodicJob {
 	return []*river.PeriodicJob{identityjobs.CleanupPeriodicJob()}
 }
 
-// EnsureDevUser creates or completes dev@omni.local with DEV_USER_PASSWORD.
+// EnsureDevUser creates or completes dev@omni.local with DEV_USER_PASSWORD and returns
+// its id (tenancy makes it the admin of the demo company).
 // DEVELOPMENT ONLY: bootstrap calls it only when APP_ENV=development.
-func (m *Module) EnsureDevUser(ctx context.Context) error {
-	if _, err := m.svc.EnsureDevUser(ctx); err != nil {
-		return fmt.Errorf("identity: dev user: %w", err)
+func (m *Module) EnsureDevUser(ctx context.Context) (uuid.UUID, error) {
+	u, err := m.svc.EnsureDevUser(ctx)
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("identity: dev user: %w", err)
 	}
-	return nil
+	return u.ID, nil
 }

@@ -143,18 +143,22 @@ func TestRouter_RateLimitFailsOpen(t *testing.T) {
 // the URL (with a token) in Referer.
 func TestRouter_SecurityHeaders(t *testing.T) {
 	ok := func(r chi.Router) {
-		for _, p := range []string{"/api/v1/me", "/api/v1/me/sessions", "/api/v1/auth/login", "/api/v1/other"} {
+		for _, p := range []string{"/api/v1/me", "/api/v1/me/sessions", "/api/v1/auth/login", "/api/v1/other",
+			"/api/v1/tenant", "/api/v1/tenant/members", "/api/v1/tenants", "/api/v1/invitations/preview", "/api/v1/setup", "/api/v1/tenantsx"} {
 			r.Get(p, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 		}
 	}
 	h := bootstrap.NewRouter(discard, dbUp, bootstrap.API{Authn: auth.Anonymous{}}, ok)
-	for _, p := range []string{"/api/v1/me", "/api/v1/me/sessions", "/api/v1/auth/login"} {
+	for _, p := range []string{"/api/v1/me", "/api/v1/me/sessions", "/api/v1/auth/login",
+		"/api/v1/tenant", "/api/v1/tenant/members", "/api/v1/tenants", "/api/v1/invitations/preview", "/api/v1/setup"} {
 		rec := get(t, h, p)
 		require.Equal(t, "no-store", rec.Header().Get("Cache-Control"), p)
 		require.Equal(t, "no-referrer", rec.Header().Get("Referrer-Policy"), p)
 	}
+	for _, p := range []string{"/api/v1/other", "/api/v1/tenantsx"} {
+		require.Empty(t, get(t, h, p).Header().Get("Cache-Control"), p)
+	}
 	rec := get(t, h, "/api/v1/other")
-	require.Empty(t, rec.Header().Get("Cache-Control"))
 	require.Equal(t, "no-referrer", rec.Header().Get("Referrer-Policy"))
 	require.Equal(t, "no-referrer", get(t, h, "/api/v1/nope").Header().Get("Referrer-Policy"))
 }
@@ -182,4 +186,33 @@ type always struct{}
 
 func (always) Authenticate(*http.Request) (auth.Principal, bool, error) {
 	return auth.Principal{SessionID: [16]byte{1}}, true, nil
+}
+
+// Plan 0004 §6: the company middleware runs after CSRF, so a request rejected by CSRF
+// never reaches it.
+func TestRouter_AfterCSRFRunsAfterCSRF(t *testing.T) {
+	var order []string
+	mw := func(name string, stop bool) func(http.Handler) http.Handler {
+		return func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				order = append(order, name)
+				if stop {
+					w.WriteHeader(http.StatusForbidden)
+					return
+				}
+				next.ServeHTTP(w, r)
+			})
+		}
+	}
+	me := func(r chi.Router) {
+		r.Post("/api/v1/me", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	}
+	h := bootstrap.NewRouter(discard, dbUp, bootstrap.API{Authn: always{}, CSRF: mw("csrf", false), AfterCSRF: []func(http.Handler) http.Handler{mw("tenant", false)}}, me)
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/v1/me", nil))
+	require.Equal(t, []string{"csrf", "tenant"}, order)
+
+	order = nil
+	h = bootstrap.NewRouter(discard, dbUp, bootstrap.API{Authn: always{}, CSRF: mw("csrf", true), AfterCSRF: []func(http.Handler) http.Handler{mw("tenant", false)}}, me)
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/api/v1/me", nil))
+	require.Equal(t, []string{"csrf"}, order)
 }

@@ -11,6 +11,6 @@ export const loginSchema: z.ZodType<LoginValues, LoginValues> = z.object({
   password: z.string().min(1, 'Escribe tu contraseña.'),
 });
 
-export function useLoginForm() {
-  return useForm<LoginValues>({ resolver: zodResolver(loginSchema), defaultValues: { email: '', password: '' } });
+export function useLoginForm(email = '') {
+  return useForm<LoginValues>({ resolver: zodResolver(loginSchema), defaultValues: { email, password: '' } });
 }

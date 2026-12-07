@@ -1,0 +1,52 @@
+package domain
+
+// Role is the fixed role of a member in a company (spec 0004 §3).
+type Role string
+
+// Roles.
+const (
+	RoleAdmin      Role = "admin"
+	RoleSupervisor Role = "supervisor"
+	RoleAgent      Role = "agent"
+)
+
+// ParseRole validates a role from a request (field "role").
+func ParseRole(s string) (Role, error) {
+	switch r := Role(s); r {
+	case RoleAdmin, RoleSupervisor, RoleAgent:
+		return r, nil
+	}
+	return "", FieldErr("role", CodeInvalidRole)
+}
+
+// Permission is something a role may do. Later specs add permissions to this list
+// (conversations.reassign…); custom roles (Fase 5) will reuse them without migrating.
+type Permission string
+
+// Permissions of spec 0004 §3.
+const (
+	PermTenantRead        Permission = "tenant.read"
+	PermMembersRead       Permission = "members.read"
+	PermTenantUpdate      Permission = "tenant.update"
+	PermMembersManage     Permission = "members.manage"
+	PermInvitationsManage Permission = "invitations.manage"
+)
+
+var permissions = map[Role]map[Permission]bool{
+	RoleAdmin: {
+		PermTenantRead: true, PermMembersRead: true, PermTenantUpdate: true,
+		PermMembersManage: true, PermInvitationsManage: true,
+	},
+	RoleSupervisor: {PermTenantRead: true, PermMembersRead: true},
+	RoleAgent:      {PermTenantRead: true, PermMembersRead: true},
+}
+
+// Can reports whether r has permission p. Unknown roles have none.
+func (r Role) Can(p Permission) bool { return permissions[r][p] }
+
+// LeavesNoAdmin reports whether changing a member whose role is current to next ("" =
+// removed or left) would leave the company with no admin, given admins, the number of
+// admins counted while the company row is locked (spec 0004 §5).
+func LeavesNoAdmin(current, next Role, admins int64) bool {
+	return current == RoleAdmin && next != RoleAdmin && admins <= 1
+}

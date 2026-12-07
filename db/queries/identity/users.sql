@@ -34,3 +34,9 @@ RETURNING id, email, display_name, email_verified_at, locale, time_zone;
 UPDATE users
 SET email_verified_at = @now::timestamptz, updated_at = @now::timestamptz
 WHERE id = @id AND email_verified_at IS NULL;
+
+-- name: ListUsersByIDs :many
+-- Spec 0004: names and emails of the members of a company.
+SELECT id, email, display_name, email_verified_at, locale, time_zone
+FROM users
+WHERE id = ANY(@ids::uuid[]);

@@ -8,22 +8,43 @@
  * OpenAPI spec version: 0.1.0
  */
 import type {
+  AcceptNewRequest,
   Accepted,
+  ActiveTenant,
+  ActiveTenantChangedResponse,
   ChangePasswordRequest,
+  CreateInvitationRequest,
+  CreateTenantRequest,
   EmailRequest,
   ForbiddenResponse,
   Health,
+  InvalidInvitationTokenResponse,
+  Invitation,
+  InvitationList,
+  InvitationPreview,
+  InvitationTokenRequest,
   LoginRequest,
   Me,
+  Member,
+  MemberList,
+  NotFoundResponse,
   Problem,
   ResetPasswordRequest,
   ServiceUnavailableResponse,
   SessionList,
+  SetActiveTenantRequest,
+  SetupRequest,
+  SetupStatus,
   SignupRequest,
+  Tenant,
+  TenantForbiddenResponse,
+  TenantMembershipList,
   TokenRequest,
   TooManyRequestsResponse,
   UnauthorizedResponse,
   UpdateMeRequest,
+  UpdateMemberRequest,
+  UpdateTenantRequest,
   ValidationFailedResponse
 } from './omni.schemas';
 
@@ -897,6 +918,1164 @@ export const resetPassword = async (resetPasswordRequest: ResetPasswordRequest, 
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(resetPasswordRequest)
+  }
+);}
+
+
+
+export type createTenantResponse201 = {
+  data: ActiveTenant
+  status: 201
+}
+
+export type createTenantResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type createTenantResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type createTenantResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type createTenantResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type createTenantResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type createTenantResponseSuccess = (createTenantResponse201) & {
+  headers: Headers;
+};
+export type createTenantResponseError = (createTenantResponse401 | createTenantResponse403 | createTenantResponse422 | createTenantResponse429 | createTenantResponse503) & {
+  headers: Headers;
+};
+
+export type createTenantResponse = (createTenantResponseSuccess | createTenantResponseError)
+
+export const getCreateTenantUrl = () => {
+
+
+
+
+  return `/api/v1/tenants`
+}
+
+/**
+ * Creates a company with the current user as its admin and makes it the active company of the session. Requires a confirmed email and X-CSRF-Token. At most 5 per user and day.
+ * @summary Create a company
+ */
+export const createTenant = async (createTenantRequest: CreateTenantRequest, options?: Parameters<typeof customFetch>[1]): Promise<createTenantResponse> => {
+
+  return customFetch<createTenantResponse>(getCreateTenantUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createTenantRequest)
+  }
+);}
+
+
+
+export type listMyTenantsResponse200 = {
+  data: TenantMembershipList
+  status: 200
+}
+
+export type listMyTenantsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listMyTenantsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listMyTenantsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listMyTenantsResponseSuccess = (listMyTenantsResponse200) & {
+  headers: Headers;
+};
+export type listMyTenantsResponseError = (listMyTenantsResponse401 | listMyTenantsResponse429 | listMyTenantsResponse503) & {
+  headers: Headers;
+};
+
+export type listMyTenantsResponse = (listMyTenantsResponseSuccess | listMyTenantsResponseError)
+
+export const getListMyTenantsUrl = () => {
+
+
+
+
+  return `/api/v1/me/tenants`
+}
+
+/**
+ * Companies the current user is a member of, with the role and last use, and the active company of the session. Works without an active company.
+ * @summary My companies
+ */
+export const listMyTenants = async ( options?: Parameters<typeof customFetch>[1]): Promise<listMyTenantsResponse> => {
+
+  return customFetch<listMyTenantsResponse>(getListMyTenantsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type setActiveTenantResponse200 = {
+  data: ActiveTenant
+  status: 200
+}
+
+export type setActiveTenantResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type setActiveTenantResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type setActiveTenantResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type setActiveTenantResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type setActiveTenantResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type setActiveTenantResponseSuccess = (setActiveTenantResponse200) & {
+  headers: Headers;
+};
+export type setActiveTenantResponseError = (setActiveTenantResponse401 | setActiveTenantResponse403 | setActiveTenantResponse404 | setActiveTenantResponse429 | setActiveTenantResponse503) & {
+  headers: Headers;
+};
+
+export type setActiveTenantResponse = (setActiveTenantResponseSuccess | setActiveTenantResponseError)
+
+export const getSetActiveTenantUrl = () => {
+
+
+
+
+  return `/api/v1/me/active-tenant`
+}
+
+/**
+ * Makes a company the active one of the session after checking the membership. Updates last_used_at. Requires X-CSRF-Token.
+ * @summary Set the active company
+ */
+export const setActiveTenant = async (setActiveTenantRequest: SetActiveTenantRequest, options?: Parameters<typeof customFetch>[1]): Promise<setActiveTenantResponse> => {
+
+  return customFetch<setActiveTenantResponse>(getSetActiveTenantUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(setActiveTenantRequest)
+  }
+);}
+
+
+
+export type getTenantResponse200 = {
+  data: Tenant
+  status: 200
+}
+
+export type getTenantResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getTenantResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getTenantResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getTenantResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getTenantResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getTenantResponseSuccess = (getTenantResponse200) & {
+  headers: Headers;
+};
+export type getTenantResponseError = (getTenantResponse401 | getTenantResponse403 | getTenantResponse409 | getTenantResponse429 | getTenantResponse503) & {
+  headers: Headers;
+};
+
+export type getTenantResponse = (getTenantResponseSuccess | getTenantResponseError)
+
+export const getGetTenantUrl = () => {
+
+
+
+
+  return `/api/v1/tenant`
+}
+
+/**
+ * General settings of the active company and the role of the current user. Permission tenant.read.
+ * @summary Active company settings
+ */
+export const getTenant = async ( options?: Parameters<typeof customFetch>[1]): Promise<getTenantResponse> => {
+
+  return customFetch<getTenantResponse>(getGetTenantUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type updateTenantResponse200 = {
+  data: Tenant
+  status: 200
+}
+
+export type updateTenantResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateTenantResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type updateTenantResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type updateTenantResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type updateTenantResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type updateTenantResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type updateTenantResponseSuccess = (updateTenantResponse200) & {
+  headers: Headers;
+};
+export type updateTenantResponseError = (updateTenantResponse401 | updateTenantResponse403 | updateTenantResponse409 | updateTenantResponse422 | updateTenantResponse429 | updateTenantResponse503) & {
+  headers: Headers;
+};
+
+export type updateTenantResponse = (updateTenantResponseSuccess | updateTenantResponseError)
+
+export const getUpdateTenantUrl = () => {
+
+
+
+
+  return `/api/v1/tenant`
+}
+
+/**
+ * Changes name, default locale and time zone. Permission tenant.update. Requires X-CSRF- Token.
+ * @summary Update company settings
+ */
+export const updateTenant = async (updateTenantRequest: UpdateTenantRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateTenantResponse> => {
+
+  return customFetch<updateTenantResponse>(getUpdateTenantUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateTenantRequest)
+  }
+);}
+
+
+
+export type listMembersResponse200 = {
+  data: MemberList
+  status: 200
+}
+
+export type listMembersResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listMembersResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listMembersResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listMembersResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listMembersResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listMembersResponseSuccess = (listMembersResponse200) & {
+  headers: Headers;
+};
+export type listMembersResponseError = (listMembersResponse401 | listMembersResponse403 | listMembersResponse409 | listMembersResponse429 | listMembersResponse503) & {
+  headers: Headers;
+};
+
+export type listMembersResponse = (listMembersResponseSuccess | listMembersResponseError)
+
+export const getListMembersUrl = () => {
+
+
+
+
+  return `/api/v1/tenant/members`
+}
+
+/**
+ * Every member of the active company. Permission members.read.
+ * @summary Members
+ */
+export const listMembers = async ( options?: Parameters<typeof customFetch>[1]): Promise<listMembersResponse> => {
+
+  return customFetch<listMembersResponse>(getListMembersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type updateMemberResponse200 = {
+  data: Member
+  status: 200
+}
+
+export type updateMemberResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateMemberResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type updateMemberResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type updateMemberResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type updateMemberResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type updateMemberResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type updateMemberResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type updateMemberResponseSuccess = (updateMemberResponse200) & {
+  headers: Headers;
+};
+export type updateMemberResponseError = (updateMemberResponse401 | updateMemberResponse403 | updateMemberResponse404 | updateMemberResponse409 | updateMemberResponse422 | updateMemberResponse429 | updateMemberResponse503) & {
+  headers: Headers;
+};
+
+export type updateMemberResponse = (updateMemberResponseSuccess | updateMemberResponseError)
+
+export const getUpdateMemberUrl = (userId: string,) => {
+
+
+
+
+  return `/api/v1/tenant/members/${userId}`
+}
+
+/**
+ * Permission members.manage. Requires X-CSRF-Token.
+ * @summary Change a member's role
+ */
+export const updateMember = async (userId: string,
+    updateMemberRequest: UpdateMemberRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateMemberResponse> => {
+
+  return customFetch<updateMemberResponse>(getUpdateMemberUrl(userId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateMemberRequest)
+  }
+);}
+
+
+
+export type removeMemberResponse204 = {
+  data: void
+  status: 204
+}
+
+export type removeMemberResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type removeMemberResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type removeMemberResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type removeMemberResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type removeMemberResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type removeMemberResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type removeMemberResponseSuccess = (removeMemberResponse204) & {
+  headers: Headers;
+};
+export type removeMemberResponseError = (removeMemberResponse401 | removeMemberResponse403 | removeMemberResponse404 | removeMemberResponse409 | removeMemberResponse429 | removeMemberResponse503) & {
+  headers: Headers;
+};
+
+export type removeMemberResponse = (removeMemberResponseSuccess | removeMemberResponseError)
+
+export const getRemoveMemberUrl = (userId: string,) => {
+
+
+
+
+  return `/api/v1/tenant/members/${userId}`
+}
+
+/**
+ * Deletes the membership (never the user) and clears the company from that user's sessions. Permission members.manage. Requires X-CSRF-Token.
+ * @summary Remove a member
+ */
+export const removeMember = async (userId: string, options?: Parameters<typeof customFetch>[1]): Promise<removeMemberResponse> => {
+
+  return customFetch<removeMemberResponse>(getRemoveMemberUrl(userId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type leaveTenantResponse204 = {
+  data: void
+  status: 204
+}
+
+export type leaveTenantResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type leaveTenantResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type leaveTenantResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type leaveTenantResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type leaveTenantResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type leaveTenantResponseSuccess = (leaveTenantResponse204) & {
+  headers: Headers;
+};
+export type leaveTenantResponseError = (leaveTenantResponse401 | leaveTenantResponse403 | leaveTenantResponse409 | leaveTenantResponse429 | leaveTenantResponse503) & {
+  headers: Headers;
+};
+
+export type leaveTenantResponse = (leaveTenantResponseSuccess | leaveTenantResponseError)
+
+export const getLeaveTenantUrl = () => {
+
+
+
+
+  return `/api/v1/tenant/leave`
+}
+
+/**
+ * Deletes the current user's membership and clears the active company of the session. Requires X-CSRF-Token.
+ * @summary Leave the active company
+ */
+export const leaveTenant = async ( options?: Parameters<typeof customFetch>[1]): Promise<leaveTenantResponse> => {
+
+  return customFetch<leaveTenantResponse>(getLeaveTenantUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type listInvitationsResponse200 = {
+  data: InvitationList
+  status: 200
+}
+
+export type listInvitationsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listInvitationsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listInvitationsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listInvitationsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listInvitationsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listInvitationsResponseSuccess = (listInvitationsResponse200) & {
+  headers: Headers;
+};
+export type listInvitationsResponseError = (listInvitationsResponse401 | listInvitationsResponse403 | listInvitationsResponse409 | listInvitationsResponse429 | listInvitationsResponse503) & {
+  headers: Headers;
+};
+
+export type listInvitationsResponse = (listInvitationsResponseSuccess | listInvitationsResponseError)
+
+export const getListInvitationsUrl = () => {
+
+
+
+
+  return `/api/v1/tenant/invitations`
+}
+
+/**
+ * Invitations neither accepted nor revoked (pending and expired). Permission invitations.manage.
+ * @summary Open invitations
+ */
+export const listInvitations = async ( options?: Parameters<typeof customFetch>[1]): Promise<listInvitationsResponse> => {
+
+  return customFetch<listInvitationsResponse>(getListInvitationsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createInvitationResponse201 = {
+  data: Invitation
+  status: 201
+}
+
+export type createInvitationResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type createInvitationResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type createInvitationResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type createInvitationResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type createInvitationResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type createInvitationResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type createInvitationResponseSuccess = (createInvitationResponse201) & {
+  headers: Headers;
+};
+export type createInvitationResponseError = (createInvitationResponse401 | createInvitationResponse403 | createInvitationResponse409 | createInvitationResponse422 | createInvitationResponse429 | createInvitationResponse503) & {
+  headers: Headers;
+};
+
+export type createInvitationResponse = (createInvitationResponseSuccess | createInvitationResponseError)
+
+export const getCreateInvitationUrl = () => {
+
+
+
+
+  return `/api/v1/tenant/invitations`
+}
+
+/**
+ * Creates an invitation valid for 7 days and enqueues its email. Permission invitations.manage. At most 50 per hour and company. Requires X-CSRF-Token.
+ * @summary Invite someone
+ */
+export const createInvitation = async (createInvitationRequest: CreateInvitationRequest, options?: Parameters<typeof customFetch>[1]): Promise<createInvitationResponse> => {
+
+  return customFetch<createInvitationResponse>(getCreateInvitationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createInvitationRequest)
+  }
+);}
+
+
+
+export type revokeInvitationResponse204 = {
+  data: void
+  status: 204
+}
+
+export type revokeInvitationResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type revokeInvitationResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type revokeInvitationResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type revokeInvitationResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type revokeInvitationResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type revokeInvitationResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type revokeInvitationResponseSuccess = (revokeInvitationResponse204) & {
+  headers: Headers;
+};
+export type revokeInvitationResponseError = (revokeInvitationResponse401 | revokeInvitationResponse403 | revokeInvitationResponse404 | revokeInvitationResponse409 | revokeInvitationResponse429 | revokeInvitationResponse503) & {
+  headers: Headers;
+};
+
+export type revokeInvitationResponse = (revokeInvitationResponseSuccess | revokeInvitationResponseError)
+
+export const getRevokeInvitationUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/tenant/invitations/${id}`
+}
+
+/**
+ * Idempotent. Permission invitations.manage. Requires X-CSRF-Token.
+ * @summary Revoke an invitation
+ */
+export const revokeInvitation = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<revokeInvitationResponse> => {
+
+  return customFetch<revokeInvitationResponse>(getRevokeInvitationUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type resendInvitationResponse202 = {
+  data: void
+  status: 202
+}
+
+export type resendInvitationResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type resendInvitationResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type resendInvitationResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type resendInvitationResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type resendInvitationResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type resendInvitationResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type resendInvitationResponseSuccess = (resendInvitationResponse202) & {
+  headers: Headers;
+};
+export type resendInvitationResponseError = (resendInvitationResponse401 | resendInvitationResponse403 | resendInvitationResponse404 | resendInvitationResponse409 | resendInvitationResponse429 | resendInvitationResponse503) & {
+  headers: Headers;
+};
+
+export type resendInvitationResponse = (resendInvitationResponseSuccess | resendInvitationResponseError)
+
+export const getResendInvitationUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/tenant/invitations/${id}/resend`
+}
+
+/**
+ * Pending or expired invitations only: expires 7 days from now and a new link is sent; the previous link stops working when it leaves. Permission invitations.manage. Requires X-CSRF-Token.
+ * @summary Resend an invitation
+ */
+export const resendInvitation = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<resendInvitationResponse> => {
+
+  return customFetch<resendInvitationResponse>(getResendInvitationUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type previewInvitationResponse200 = {
+  data: InvitationPreview
+  status: 200
+}
+
+export type previewInvitationResponse400 = {
+  data: InvalidInvitationTokenResponse
+  status: 400
+}
+
+export type previewInvitationResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type previewInvitationResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type previewInvitationResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type previewInvitationResponseSuccess = (previewInvitationResponse200) & {
+  headers: Headers;
+};
+export type previewInvitationResponseError = (previewInvitationResponse400 | previewInvitationResponse403 | previewInvitationResponse429 | previewInvitationResponse503) & {
+  headers: Headers;
+};
+
+export type previewInvitationResponse = (previewInvitationResponseSuccess | previewInvitationResponseError)
+
+export const getPreviewInvitationUrl = () => {
+
+
+
+
+  return `/api/v1/invitations/preview`
+}
+
+/**
+ * Company, inviter, invited email, role and whether an account exists for that email. No session needed.
+ * @summary Preview an invitation
+ */
+export const previewInvitation = async (invitationTokenRequest: InvitationTokenRequest, options?: Parameters<typeof customFetch>[1]): Promise<previewInvitationResponse> => {
+
+  return customFetch<previewInvitationResponse>(getPreviewInvitationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(invitationTokenRequest)
+  }
+);}
+
+
+
+export type acceptInvitationResponse200 = {
+  data: ActiveTenant
+  status: 200
+}
+
+export type acceptInvitationResponse400 = {
+  data: InvalidInvitationTokenResponse
+  status: 400
+}
+
+export type acceptInvitationResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type acceptInvitationResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type acceptInvitationResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type acceptInvitationResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type acceptInvitationResponseSuccess = (acceptInvitationResponse200) & {
+  headers: Headers;
+};
+export type acceptInvitationResponseError = (acceptInvitationResponse400 | acceptInvitationResponse401 | acceptInvitationResponse403 | acceptInvitationResponse429 | acceptInvitationResponse503) & {
+  headers: Headers;
+};
+
+export type acceptInvitationResponse = (acceptInvitationResponseSuccess | acceptInvitationResponseError)
+
+export const getAcceptInvitationUrl = () => {
+
+
+
+
+  return `/api/v1/invitations/accept`
+}
+
+/**
+ * Accepts with the current account, whose email must be the invited one, creates the membership (an existing one keeps its role) and makes the company active. Requires X-CSRF- Token.
+ * @summary Accept an invitation
+ */
+export const acceptInvitation = async (invitationTokenRequest: InvitationTokenRequest, options?: Parameters<typeof customFetch>[1]): Promise<acceptInvitationResponse> => {
+
+  return customFetch<acceptInvitationResponse>(getAcceptInvitationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(invitationTokenRequest)
+  }
+);}
+
+
+
+export type acceptInvitationNewResponse204 = {
+  data: void
+  status: 204
+}
+
+export type acceptInvitationNewResponse400 = {
+  data: InvalidInvitationTokenResponse
+  status: 400
+}
+
+export type acceptInvitationNewResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type acceptInvitationNewResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type acceptInvitationNewResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type acceptInvitationNewResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type acceptInvitationNewResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type acceptInvitationNewResponseSuccess = (acceptInvitationNewResponse204) & {
+  headers: Headers;
+};
+export type acceptInvitationNewResponseError = (acceptInvitationNewResponse400 | acceptInvitationNewResponse403 | acceptInvitationNewResponse409 | acceptInvitationNewResponse422 | acceptInvitationNewResponse429 | acceptInvitationNewResponse503) & {
+  headers: Headers;
+};
+
+export type acceptInvitationNewResponse = (acceptInvitationNewResponseSuccess | acceptInvitationNewResponseError)
+
+export const getAcceptInvitationNewUrl = () => {
+
+
+
+
+  return `/api/v1/invitations/accept-new`
+}
+
+/**
+ * Creates a confirmed account for the invited email (or sets the password of an unconfirmed one and confirms it) and the membership. Works with sign-up disabled. No session is created: log in next.
+ * @summary Create an account from an invitation
+ */
+export const acceptInvitationNew = async (acceptNewRequest: AcceptNewRequest, options?: Parameters<typeof customFetch>[1]): Promise<acceptInvitationNewResponse> => {
+
+  return customFetch<acceptInvitationNewResponse>(getAcceptInvitationNewUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(acceptNewRequest)
+  }
+);}
+
+
+
+export type getSetupStatusResponse200 = {
+  data: SetupStatus
+  status: 200
+}
+
+export type getSetupStatusResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getSetupStatusResponseSuccess = (getSetupStatusResponse200) & {
+  headers: Headers;
+};
+export type getSetupStatusResponseError = (getSetupStatusResponse503) & {
+  headers: Headers;
+};
+
+export type getSetupStatusResponse = (getSetupStatusResponseSuccess | getSetupStatusResponseError)
+
+export const getGetSetupStatusUrl = () => {
+
+
+
+
+  return `/api/v1/setup`
+}
+
+/**
+ * Whether the first-admin setup is available.
+ * @summary Installation status
+ */
+export const getSetupStatus = async ( options?: Parameters<typeof customFetch>[1]): Promise<getSetupStatusResponse> => {
+
+  return customFetch<getSetupStatusResponse>(getGetSetupStatusUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type runSetupResponse201 = {
+  data: void
+  status: 201
+}
+
+export type runSetupResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type runSetupResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type runSetupResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type runSetupResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type runSetupResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type runSetupResponseSuccess = (runSetupResponse201) & {
+  headers: Headers;
+};
+export type runSetupResponseError = (runSetupResponse403 | runSetupResponse409 | runSetupResponse422 | runSetupResponse429 | runSetupResponse503) & {
+  headers: Headers;
+};
+
+export type runSetupResponse = (runSetupResponseSuccess | runSetupResponseError)
+
+export const getRunSetupUrl = () => {
+
+
+
+
+  return `/api/v1/setup`
+}
+
+/**
+ * Creates the first admin, with a confirmed email, and the first company of a self-hosted installation, using the installation code of the server log. No session is created: log in next.
+ * @summary First-admin setup
+ */
+export const runSetup = async (setupRequest: SetupRequest, options?: Parameters<typeof customFetch>[1]): Promise<runSetupResponse> => {
+
+  return customFetch<runSetupResponse>(getRunSetupUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(setupRequest)
   }
 );}
 

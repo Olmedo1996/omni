@@ -65,6 +65,23 @@ linters:
           deny:
             - pkg: github.com/Olmedo1996/omni/internal/modules/identity/adapters
               desc: los casos de uso dependen de puertos (app/ports.go), no de adaptadores
+        # ---- módulo tenancy ----
+        tenancy-internals:
+          list-mode: lax
+          files: ["**/internal/modules/**", "!**/internal/modules/tenancy/**"]
+          deny:
+            - pkg: github.com/Olmedo1996/omni/internal/modules/tenancy/domain
+              desc: importa solo el paquete raíz del módulo (tenancy)
+            - pkg: github.com/Olmedo1996/omni/internal/modules/tenancy/app
+              desc: importa solo el paquete raíz del módulo (tenancy)
+            - pkg: github.com/Olmedo1996/omni/internal/modules/tenancy/adapters
+              desc: importa solo el paquete raíz del módulo (tenancy)
+        tenancy-app-no-adapters:
+          list-mode: lax
+          files: ["**/internal/modules/tenancy/app/**"]
+          deny:
+            - pkg: github.com/Olmedo1996/omni/internal/modules/tenancy/adapters
+              desc: los casos de uso dependen de puertos (app/ports.go), no de adaptadores
   exclusions:
     generated: strict
     paths:

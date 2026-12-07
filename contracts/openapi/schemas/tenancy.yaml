@@ -1,0 +1,253 @@
+Role:
+  type: string
+  description: Fixed role of a member in a company. Permissions per role live in the code (spec 0004 §3).
+  enum: [admin, supervisor, agent]
+Tenant:
+  type: object
+  description: General settings of the active company.
+  required: [id, name, default_locale, time_zone, version, my_role]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+      maxLength: 100
+    default_locale:
+      $ref: "./me.yaml#/Locale"
+    time_zone:
+      type: string
+      description: IANA time zone, for example Europe/Madrid.
+    version:
+      type: integer
+      description: Optimistic concurrency version. Send it back in PATCH /tenant.
+    my_role:
+      $ref: "#/Role"
+UpdateTenantRequest:
+  type: object
+  description: Only the fields present change. version is the one the form was loaded with.
+  required: [version]
+  properties:
+    name:
+      type: string
+      maxLength: 100
+    default_locale:
+      $ref: "./me.yaml#/Locale"
+    time_zone:
+      type: string
+      description: Valid IANA time zone.
+    version:
+      type: integer
+ActiveTenant:
+  type: object
+  description: The active company of the session and the role of the current user in it.
+  required: [id, name, role]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    role:
+      $ref: "#/Role"
+TenantMembership:
+  type: object
+  required: [id, name, role, last_used_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+      description: Company id.
+    name:
+      type: string
+    role:
+      $ref: "#/Role"
+    last_used_at:
+      type: string
+      format: date-time
+      nullable: true
+      description: Last time the user made this company active. Null if never.
+TenantMembershipList:
+  type: object
+  required: [items, active_tenant_id]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/TenantMembership"
+    active_tenant_id:
+      type: string
+      format: uuid
+      nullable: true
+      description: Active company of the session, null when there is none.
+CreateTenantRequest:
+  type: object
+  required: [name]
+  properties:
+    name:
+      type: string
+      maxLength: 100
+    default_locale:
+      $ref: "./me.yaml#/Locale"
+    time_zone:
+      type: string
+      description: IANA time zone. The user's when missing.
+SetActiveTenantRequest:
+  type: object
+  required: [tenant_id]
+  properties:
+    tenant_id:
+      type: string
+      format: uuid
+Member:
+  type: object
+  required: [user_id, display_name, email, role, joined_at]
+  properties:
+    user_id:
+      type: string
+      format: uuid
+    display_name:
+      type: string
+    email:
+      type: string
+    role:
+      $ref: "#/Role"
+    joined_at:
+      type: string
+      format: date-time
+MemberList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/Member"
+UpdateMemberRequest:
+  type: object
+  required: [role]
+  properties:
+    role:
+      $ref: "#/Role"
+InvitationStatus:
+  type: string
+  description: pending (can be accepted) or expired (can be resent).
+  enum: [pending, expired]
+Inviter:
+  type: object
+  description: Who sent the invitation. user_id is null and display_name empty if that user no longer exists.
+  required: [user_id, display_name]
+  properties:
+    user_id:
+      type: string
+      format: uuid
+      nullable: true
+    display_name:
+      type: string
+Invitation:
+  type: object
+  required: [id, email, role, invited_by, status, last_sent_at, expires_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    email:
+      type: string
+    role:
+      $ref: "#/Role"
+    invited_by:
+      $ref: "#/Inviter"
+    status:
+      $ref: "#/InvitationStatus"
+    last_sent_at:
+      type: string
+      format: date-time
+      nullable: true
+      description: When the last email left. Null while it is being sent.
+    expires_at:
+      type: string
+      format: date-time
+InvitationList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/Invitation"
+CreateInvitationRequest:
+  type: object
+  required: [email, role]
+  properties:
+    email:
+      type: string
+      maxLength: 254
+    role:
+      $ref: "#/Role"
+InvitationTokenRequest:
+  type: object
+  required: [token]
+  properties:
+    token:
+      type: string
+      description: The token from the invitation link.
+AccountState:
+  type: string
+  description: none (no account with the invited email), unverified (account without confirmed email) or verified.
+  enum: [none, unverified, verified]
+InvitationPreview:
+  type: object
+  required: [tenant_name, inviter_name, email, role, account_state]
+  properties:
+    tenant_name:
+      type: string
+    inviter_name:
+      type: string
+      description: Empty if the inviter no longer exists.
+    email:
+      type: string
+      description: The invited email.
+    role:
+      $ref: "#/Role"
+    account_state:
+      $ref: "#/AccountState"
+AcceptNewRequest:
+  type: object
+  required: [token, display_name, password]
+  properties:
+    token:
+      type: string
+    display_name:
+      type: string
+      maxLength: 100
+    password:
+      type: string
+      description: 10 to 128 Unicode characters, not a common password and not the email.
+SetupStatus:
+  type: object
+  required: [available]
+  properties:
+    available:
+      type: boolean
+      description: True while the installation is not configured.
+SetupRequest:
+  type: object
+  required: [code, email, display_name, password, tenant_name]
+  properties:
+    code:
+      type: string
+      description: Installation code from the server log (groups of 4 separated by dashes; dashes and spaces are ignored).
+    email:
+      type: string
+      maxLength: 254
+    display_name:
+      type: string
+      maxLength: 100
+    password:
+      type: string
+    tenant_name:
+      type: string
+      maxLength: 100
+    time_zone:
+      type: string
+      description: IANA time zone of the company and the user. UTC when missing.

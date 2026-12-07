@@ -2,7 +2,7 @@
 
 Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit, `make check` en verde; `make test-int` si toca persistencia.
 
-## T1 · Contrato OpenAPI de tenancy  [estado: todo]
+## T1 · Contrato OpenAPI de tenancy  [estado: done]
 - Módulo dueño: tenancy (contrato)
 - Depende de: —
 - Archivos probables: `contracts/openapi/paths/tenancy.yaml`, `contracts/openapi/schemas/tenancy.yaml`, `contracts/openapi/openapi.yaml`, `contracts/openapi/responses/errors.yaml`, `internal/modules/tenancy/adapters/http/{cfg.yaml,generate.go}`, `internal/bootstrap/bootstrap.go` (`publicAuthRoutes`), `internal/bootstrap/router_test.go`
@@ -11,7 +11,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: contrato sí
 - Paralelizable con: T2, T5
 
-## T2 · Plataforma: `tx.ForUser`, excepción del test de esquema y empresa activa en el Principal  [estado: todo]
+## T2 · Plataforma: `tx.ForUser`, excepción del test de esquema y empresa activa en el Principal  [estado: done]
 - Módulo dueño: platform
 - Depende de: —
 - Archivos probables: `internal/platform/tx/tx.go`, `tx_test.go`, `tx_integration_test.go`, `schema_integration_test.go`, `internal/platform/auth/auth.go`, `.claude/skills/db-migration/SKILL.md` (plantilla de la política por persona)
@@ -20,7 +20,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no (aplica ADR-0037)
 - Paralelizable con: T1, T5
 
-## T3 · Migración y consultas sqlc  [estado: todo]
+## T3 · Migración y consultas sqlc  [estado: done]
 - Módulo dueño: tenancy (+ consultas de sesión de identity)
 - Depende de: T2
 - Archivos probables: `migrations/<ts>_create_tenancy_tables.sql`, `db/queries/tenancy/{tenants,memberships,invitations,installation}.sql`, `db/queries/identity/sessions.sql`, `sqlc.yaml`, generados sqlc
@@ -29,7 +29,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: migración sí
 - Paralelizable con: T5
 
-## T4 · identity: API en la transacción del llamador y empresa activa  [estado: todo]
+## T4 · identity: API en la transacción del llamador y empresa activa  [estado: done]
 - Módulo dueño: identity
 - Depende de: T3
 - Archivos probables: `internal/modules/identity/identity.go`, `app/{tenancy_support.go,ports.go,service.go}`, `adapters/postgres/repo.go`, tests
@@ -38,7 +38,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T5
 
-## T5 · tenancy: dominio  [estado: todo]
+## T5 · tenancy: dominio  [estado: done]
 - Módulo dueño: tenancy
 - Depende de: —
 - Archivos probables: `internal/modules/tenancy/domain/{role.go,tenant.go,invitation.go,token.go,setup.go,errors.go}` y tests; bloque depguard del módulo (`/new-module`)
@@ -47,7 +47,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T1, T2, T3, T4
 
-## T6 · tenancy: esqueleto del módulo, middleware de empresa y `Authorize`  [estado: todo]
+## T6 · tenancy: esqueleto del módulo, middleware de empresa y `Authorize`  [estado: done]
 - Módulo dueño: tenancy
 - Depende de: T1, T3, T4, T5
 - Archivos probables: `internal/modules/tenancy/{tenancy.go,module.go}`, `app/{ports.go,security_log.go,metrics.go}`, `adapters/postgres/repo.go` (membresías), `adapters/http/handler.go` (esqueleto), `internal/bootstrap/bootstrap.go`, `internal/platform/httpx/headers.go` (`no-store` para las rutas nuevas), `internal/platform/config` (`TENANT_CREATION_ENABLED`), `.env.example`, `.golangci.yml` (depguard)
@@ -56,7 +56,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T14 (frontend contra mocks)
 
-## T7 · tenancy: mis empresas, empresa activa y crear empresa  [estado: todo]
+## T7 · tenancy: mis empresas, empresa activa y crear empresa  [estado: done]
 - Módulo dueño: tenancy
 - Depende de: T6
 - Archivos probables: `app/{active_tenant.go,create_tenant.go}`, `adapters/postgres/repo.go`, `adapters/http/handler.go`, tests
@@ -65,7 +65,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: —
 
-## T8 · tenancy: ajustes y miembros con último admin  [estado: todo]
+## T8 · tenancy: ajustes y miembros con último admin  [estado: done]
 - Módulo dueño: tenancy
 - Depende de: T7
 - Archivos probables: `app/{settings.go,members.go}`, `adapters/postgres/repo.go`, `adapters/http/handler.go`, tests
@@ -74,7 +74,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T9 (comparten `handler.go` y `repo.go`: en serie si es el mismo árbol)
 
-## T9 · tenancy: gestión de invitaciones  [estado: todo]
+## T9 · tenancy: gestión de invitaciones  [estado: done]
 - Módulo dueño: tenancy
 - Depende de: T7
 - Archivos probables: `app/invitations.go`, `adapters/postgres/repo.go`, `adapters/http/handler.go`, tests
@@ -83,7 +83,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T8
 
-## T10 · tenancy: envío del correo de invitación  [estado: todo]
+## T10 · tenancy: envío del correo de invitación  [estado: done]
 - Módulo dueño: tenancy
 - Depende de: T9
 - Archivos probables: `app/send_invitation.go`, `adapters/jobs/send_invitation.go`, `adapters/mail/{render.go,templates/}`, `internal/bootstrap/bootstrap.go` (`Workers`), tests
@@ -92,7 +92,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T8, T12
 
-## T11 · tenancy: ver y aceptar invitaciones  [estado: todo]
+## T11 · tenancy: ver y aceptar invitaciones  [estado: done]
 - Módulo dueño: tenancy
 - Depende de: T4, T10
 - Archivos probables: `app/accept.go`, `adapters/http/handler.go`, tests
@@ -101,7 +101,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T12
 
-## T12 · Instalación: `/setup`, código en el log, `omni tenant create` y empresa demo  [estado: todo]
+## T12 · Instalación: `/setup`, código en el log, `omni tenant create` y empresa demo  [estado: done]
 - Módulo dueño: tenancy (+ `cmd/omni`, `bootstrap`, `platform/config`)
 - Depende de: T7
 - Archivos probables: `app/{setup.go,dev_tenant.go}`, `adapters/http/handler.go`, `internal/bootstrap/bootstrap.go`, `internal/platform/config` (rol `cli`), `cmd/omni/{main.go,main_test.go}`, `docs/guides/LOCAL_SETUP.md`
@@ -110,7 +110,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T11
 
-## T13 · Concurrencia y aislamiento entre empresas  [estado: todo]
+## T13 · Concurrencia y aislamiento entre empresas  [estado: done]
 - Módulo dueño: tenancy
 - Depende de: T8, T10, T11, T12
 - Archivos probables: `internal/modules/tenancy/{concurrency_integration_test.go,isolation_integration_test.go}`
@@ -119,7 +119,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T15, T16
 
-## T14 · Frontend: módulo tenancy, guardia de empresa, selector y `/welcome`  [estado: todo]
+## T14 · Frontend: módulo tenancy, guardia de empresa, selector y `/welcome`  [estado: done]
 - Módulo dueño: web (tenancy)
 - Depende de: T1
 - Archivos probables: `web/apps/dashboard/src/modules/tenancy/{domain,ports,adapters,application,presentation}/**`, `src/modules/tenancy/index.ts`, `src/modules/identity/presentation/{routes.ts,pages/authenticated-layout.tsx}` (padre configurable para `/`, layout exportado con `headerSlot`), `src/app/routes/index.ts`, `src/app/query-client.ts`, `src/shared/di/container.ts`
@@ -128,7 +128,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T2–T13
 
-## T15 · Frontend: ajustes generales y miembros/invitaciones  [estado: todo]
+## T15 · Frontend: ajustes generales y miembros/invitaciones  [estado: done]
 - Módulo dueño: web (tenancy)
 - Depende de: T14
 - Archivos probables: `src/modules/tenancy/presentation/pages/{general-settings-page,members-page}.tsx`, componentes, hooks, tests
@@ -137,7 +137,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T16 (archivos distintos; `routes.ts` en serie)
 
-## T16 · Frontend: `/invite` y `/setup`  [estado: todo]
+## T16 · Frontend: `/invite` y `/setup`  [estado: done]
 - Módulo dueño: web (tenancy)
 - Depende de: T14
 - Archivos probables: `src/modules/tenancy/presentation/pages/{invite-page,setup-page}.tsx`, hooks, tests
@@ -146,7 +146,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T15
 
-## T17 · E2E, documentación y verificación de la spec  [estado: todo]
+## T17 · E2E, documentación y verificación de la spec  [estado: done]
 - Módulo dueño: tenancy (+ docs)
 - Depende de: T13, T15, T16
 - Archivos probables: `web/apps/dashboard/e2e/tenancy.spec.ts`, E2E existentes, `docs/DOMAIN_MODEL.md`, `docs/MULTITENANCY_SECURITY.md` §2, `docs/guides/LOCAL_SETUP.md`, `.env.example`, `specs/0004-tenancy-memberships/spec.md` (estado Implemented + tabla de verificación)

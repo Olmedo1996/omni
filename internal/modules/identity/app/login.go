@@ -86,7 +86,7 @@ func (s *Service) attemptLogin(ctx context.Context, email, password string, c Cl
 	})
 	if errors.Is(err, domain.ErrUserNotFound) {
 		// Same work as a real check, so the answer time does not reveal the account.
-		_, _, _ = s.d.Hasher.Verify(ctx, password, s.d.DummyHash)
+		_, _, _ = s.d.Hasher.Verify(ctx, password, s.d.DummyHash())
 		return LoginResult{}, domain.ErrInvalidCredentials
 	}
 	if err != nil {

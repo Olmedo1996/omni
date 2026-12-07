@@ -32,16 +32,57 @@ type AuthToken struct {
 	CreatedAt time.Time
 }
 
-type Session struct {
+type Installation struct {
+	ID               bool
+	SetupCompletedAt *time.Time
+}
+
+type Invitation struct {
 	ID         uuid.UUID
+	TenantID   uuid.UUID
+	Email      string
+	Role       string
+	InvitedBy  *uuid.UUID
 	TokenHash  []byte
-	UserID     uuid.UUID
-	AuthMethod string
-	UserAgent  *string
-	Ip         *netip.Addr
-	CreatedAt  time.Time
-	LastSeenAt time.Time
+	ExpiresAt  time.Time
+	LastSentAt *time.Time
+	AcceptedAt *time.Time
+	AcceptedBy *uuid.UUID
 	RevokedAt  *time.Time
+	CreatedAt  time.Time
+}
+
+type Membership struct {
+	TenantID   uuid.UUID
+	UserID     uuid.UUID
+	Role       string
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+	LastUsedAt *time.Time
+}
+
+type Session struct {
+	ID             uuid.UUID
+	TokenHash      []byte
+	UserID         uuid.UUID
+	AuthMethod     string
+	UserAgent      *string
+	Ip             *netip.Addr
+	CreatedAt      time.Time
+	LastSeenAt     time.Time
+	RevokedAt      *time.Time
+	ActiveTenantID *uuid.UUID
+}
+
+type Tenant struct {
+	ID            uuid.UUID
+	Name          string
+	DefaultLocale string
+	TimeZone      string
+	Version       int32
+	CreatedBy     *uuid.UUID
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 type User struct {

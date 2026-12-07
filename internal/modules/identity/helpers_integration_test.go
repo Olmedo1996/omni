@@ -90,7 +90,7 @@ func newEnv(t *testing.T, mutate ...func(*app.Deps)) *env {
 		Users: postgres.Users{}, Identities: postgres.Identities{}, Sessions: postgres.Sessions{}, Tokens: postgres.Tokens{},
 		Hasher: e.hasher, Limiter: e.limiter, Random: randomTokens{}, Clock: e.clock, IDs: id.Random{}, Logger: logger,
 		Enqueuer: identityjobs.Enqueuer{Jobs: client}, Mailer: identitymail.Mailer{Sender: e.mail},
-		DummyHash: crypto.HashWith("dummy-password", crypto.DefaultParams), SignupEnabled: true,
+		DummyHash: sync.OnceValue(func() string { return crypto.HashWith("dummy-password", crypto.DefaultParams) }), SignupEnabled: true,
 		PublicURL: "https://app.example.com", DevUserPassword: "omni-dev-password", LogKey: []byte("log-key"),
 	}
 	for _, m := range mutate {

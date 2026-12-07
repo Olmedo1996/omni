@@ -49,6 +49,7 @@ func TestLoad_AuthProduction(t *testing.T) {
 	require.Equal(t, "https://app.example.com", cfg.Auth.PublicURL.String())
 	require.Equal(t, "https://app.example.com", cfg.Auth.PublicOrigin())
 	require.True(t, cfg.Auth.SignupEnabled)
+	require.True(t, cfg.Auth.TenantCreationEnabled, "defaults to SIGNUP_ENABLED")
 	require.Equal(t, 8, cfg.Auth.HashConcurrency)
 	require.True(t, cfg.Auth.SecureCookies())
 	require.Equal(t, config.SMTP{Host: "smtp.example.com", Port: 465, Username: "u", Password: "p", From: "omni <no-reply@example.com>", TLS: config.SMTPTLS, Timeout: 10 * time.Second}, cfg.SMTP)
@@ -63,6 +64,7 @@ func TestLoad_AuthDevelopmentDefaults(t *testing.T) {
 	require.Equal(t, "http://localhost:5173", cfg.Auth.PublicURL.String())
 	require.Len(t, cfg.Auth.Secret, 32, "a fixed, known development secret")
 	require.False(t, cfg.Auth.SignupEnabled)
+	require.False(t, cfg.Auth.TenantCreationEnabled)
 	require.Equal(t, 4, cfg.Auth.HashConcurrency)
 	require.Equal(t, "omni-dev-password", cfg.Auth.DevUserPassword)
 	require.False(t, cfg.Auth.SecureCookies(), "http://localhost has no Secure cookies")
@@ -110,4 +112,14 @@ func TestLoad_AuthSecretOutsideDevelopmentIsRandom(t *testing.T) {
 	a, b := load(), load()
 	require.Len(t, a, 32)
 	require.NotEqual(t, a, b)
+}
+
+// Spec 0004 §7: TENANT_CREATION_ENABLED overrides the SIGNUP_ENABLED default.
+func TestLoad_TenantCreationEnabled(t *testing.T) {
+	cfg, err := config.LoadFrom(config.RoleAPI, env(prodAuth(map[string]string{"SIGNUP_ENABLED": "true", "TENANT_CREATION_ENABLED": "false"})))
+	require.NoError(t, err)
+	require.True(t, cfg.Auth.SignupEnabled)
+	require.False(t, cfg.Auth.TenantCreationEnabled)
+	_, err = config.LoadFrom(config.RoleAPI, env(prodAuth(map[string]string{"TENANT_CREATION_ENABLED": "maybe"})))
+	require.ErrorContains(t, err, "TENANT_CREATION_ENABLED")
 }

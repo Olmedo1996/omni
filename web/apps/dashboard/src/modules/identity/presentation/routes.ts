@@ -1,9 +1,11 @@
 import { type AnyRoute, createRoute, lazyRouteComponent, redirect } from '@tanstack/react-router';
+import { type ComponentType, createElement } from 'react';
 import { z } from 'zod';
 
 import type { Container } from '@/shared/di/container';
 
 import { currentUserQueryOptions } from './hooks/queries/use-current-user';
+import { AuthenticatedLayout } from './pages/authenticated-layout';
 
 /** What beforeLoad needs from the router context (app/ defines the full RouterContext). */
 interface Ctx {
@@ -14,6 +16,8 @@ interface Ctx {
 const loginSearch = z.object({
   redirect: z.string().optional().catch(undefined),
   expired: z.literal(1).optional().catch(undefined),
+  /** Prefills the email, e.g. after creating the account from an invitation. */
+  email: z.string().max(254).optional().catch(undefined),
 });
 
 const tokenSearch = z.object({ token: z.string().optional().catch(undefined) });
@@ -21,8 +25,18 @@ const tokenSearch = z.object({ token: z.string().optional().catch(undefined) });
 /** The signed-in user: from the cache when present, otherwise GET /me (null on 401). */
 const currentUser = (ctx: Ctx) => ctx.queryClient.ensureQueryData(currentUserQueryOptions(ctx.container));
 
-/** Route tree of the identity module. app/routes composes it under the root (ADR-0036). */
-export function createIdentityRoutes(root: AnyRoute) {
+export interface IdentityRoutesOptions {
+  /** Rendered in the header of the authenticated layout (app/ puts the company switcher here). */
+  headerSlot?: ComponentType;
+}
+
+/**
+ * Route tree of the identity module. app/routes composes it under the root (ADR-0036):
+ * `public` under the root, `authenticated` (the guard) with `accountChildren` and whatever other
+ * modules hang under it, and `home(parent)` builds `/` under the parent app/ chooses (since spec
+ * 0004 the company guard).
+ */
+export function createIdentityRoutes(root: AnyRoute, { headerSlot }: IdentityRoutesOptions = {}) {
   const loginRoute = createRoute({
     getParentRoute: () => root,
     path: '/login',
@@ -68,14 +82,16 @@ export function createIdentityRoutes(root: AnyRoute) {
       if (!user) throw redirect({ to: '/login', search: { redirect: location.href } });
       return { user };
     },
-    component: lazyRouteComponent(() => import('./pages/authenticated-layout'), 'AuthenticatedLayout'),
+    // Not lazy: the layout is small and wraps every page behind the login.
+    component: () => createElement(AuthenticatedLayout, { headerSlot }),
   });
 
-  const meRoute = createRoute({
-    getParentRoute: () => authenticatedRoute,
-    path: '/',
-    component: lazyRouteComponent(() => import('./pages/me-page'), 'MePage'),
-  });
+  const home = (parent: AnyRoute) =>
+    createRoute({
+      getParentRoute: () => parent,
+      path: '/',
+      component: lazyRouteComponent(() => import('./pages/me-page'), 'MePage'),
+    });
 
   const profileRoute = createRoute({
     getParentRoute: () => authenticatedRoute,
@@ -83,12 +99,10 @@ export function createIdentityRoutes(root: AnyRoute) {
     component: lazyRouteComponent(() => import('./pages/profile-page'), 'ProfilePage'),
   });
 
-  return [
-    loginRoute,
-    signupRoute,
-    verifyEmailRoute,
-    forgotPasswordRoute,
-    resetPasswordRoute,
-    authenticatedRoute.addChildren([meRoute, profileRoute]),
-  ] as const;
+  return {
+    public: [loginRoute, signupRoute, verifyEmailRoute, forgotPasswordRoute, resetPasswordRoute] as const,
+    authenticated: authenticatedRoute,
+    accountChildren: [profileRoute] as const,
+    home,
+  };
 }

@@ -13,6 +13,9 @@ import (
 type Authenticated struct {
 	UserID    uuid.UUID
 	SessionID uuid.UUID
+	// ActiveTenantID is the active company stored in the session (spec 0004), uuid.Nil
+	// if none. The tenancy module checks the membership.
+	ActiveTenantID uuid.UUID
 }
 
 // Authenticate resolves a session token (spec 0003 §4 "Petición autenticada"): one
@@ -29,7 +32,7 @@ func (s *Service) Authenticate(ctx context.Context, token string) (Authenticated
 		if err != nil {
 			return err
 		}
-		a = Authenticated{UserID: sess.UserID, SessionID: sess.ID}
+		a = Authenticated{UserID: sess.UserID, SessionID: sess.ID, ActiveTenantID: sess.ActiveTenantID}
 		if now.Sub(sess.LastSeenAt) >= domain.SessionTouchEvery {
 			return s.d.Sessions.Touch(ctx, sess.ID, now)
 		}

@@ -241,7 +241,11 @@ func (Sessions) GetActiveByTokenHash(ctx context.Context, hash []byte, now time.
 	return run(ctx, "get session", func(ctx context.Context, q *sqlcgen.Queries) (app.ActiveSession, error) {
 		idle, created := domain.ActiveSince(now)
 		r, err := q.GetActiveSessionByTokenHash(ctx, sqlcgen.GetActiveSessionByTokenHashParams{TokenHash: hash, IdleSince: idle, CreatedSince: created})
-		return app.ActiveSession{ID: r.ID, UserID: r.UserID, LastSeenAt: r.LastSeenAt}, notFound(err, domain.ErrSessionNotFound)
+		s := app.ActiveSession{ID: r.ID, UserID: r.UserID, LastSeenAt: r.LastSeenAt}
+		if r.ActiveTenantID != nil {
+			s.ActiveTenantID = *r.ActiveTenantID
+		}
+		return s, notFound(err, domain.ErrSessionNotFound)
 	})
 }
 
@@ -338,5 +342,36 @@ func (Tokens) InvalidateUnused(ctx context.Context, userID uuid.UUID, purpose do
 func (Tokens) DeleteOld(ctx context.Context, now time.Time) (int64, error) {
 	return run(ctx, "delete tokens", func(ctx context.Context, q *sqlcgen.Queries) (int64, error) {
 		return q.DeleteOldTokens(ctx, now.Add(-domain.TokenRetention))
+	})
+}
+
+// SetActiveTenant stores the active company of an active session of userID.
+func (Sessions) SetActiveTenant(ctx context.Context, sessionID, userID, tenantID uuid.UUID) (bool, error) {
+	return run(ctx, "set active tenant", func(ctx context.Context, q *sqlcgen.Queries) (bool, error) {
+		n, err := q.SetActiveTenant(ctx, sqlcgen.SetActiveTenantParams{ID: sessionID, UserID: userID, TenantID: &tenantID})
+		return n == 1, err
+	})
+}
+
+// ClearActiveTenant removes tenantID from every session of userID.
+func (Sessions) ClearActiveTenant(ctx context.Context, userID, tenantID uuid.UUID) error {
+	_, err := run(ctx, "clear active tenant", func(ctx context.Context, q *sqlcgen.Queries) (struct{}, error) {
+		return struct{}{}, q.ClearActiveTenant(ctx, sqlcgen.ClearActiveTenantParams{UserID: userID, TenantID: &tenantID})
+	})
+	return err
+}
+
+// ListByIDs returns the existing users of ids.
+func (Users) ListByIDs(ctx context.Context, ids []uuid.UUID) ([]domain.User, error) {
+	return run(ctx, "list users", func(ctx context.Context, q *sqlcgen.Queries) ([]domain.User, error) {
+		rows, err := q.ListUsersByIDs(ctx, ids)
+		if err != nil {
+			return nil, err
+		}
+		out := make([]domain.User, len(rows))
+		for i, r := range rows {
+			out[i] = toUser(userRow(r))
+		}
+		return out, nil
 	})
 }
