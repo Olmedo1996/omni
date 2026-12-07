@@ -7,3 +7,7 @@ eb8a0e28ee044b43d2bf4a96cfe501b510352295:internal/platform/config/config_test.go
 97ea6e02812510dc3a109602c4db48a76fb86691:internal/bootstrap/bootstrap_integration_test.go:generic-api-key:29
 eea7466cbbf485cc1cefdde9d6098b2b750b4c83:internal/platform/config/config_test.go:generic-api-key:18
 eea7466cbbf485cc1cefdde9d6098b2b750b4c83:internal/platform/config/auth_test.go:generic-api-key:18
+3a020f29a6b3b3828d6833ca8ce3f64753e55b48:internal/bootstrap/bootstrap_integration_test.go:generic-api-key:28
+3a020f29a6b3b3828d6833ca8ce3f64753e55b48:internal/bootstrap/bootstrap_integration_test.go:generic-api-key:29
+3a020f29a6b3b3828d6833ca8ce3f64753e55b48:internal/platform/config/config_test.go:generic-api-key:18
+3a020f29a6b3b3828d6833ca8ce3f64753e55b48:internal/platform/config/auth_test.go:generic-api-key:18
