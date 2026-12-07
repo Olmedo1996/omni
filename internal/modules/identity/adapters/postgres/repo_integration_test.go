@@ -4,6 +4,8 @@ package postgres_test
 
 import (
 	"context"
+	"io"
+	"log/slog"
 	"sync"
 	"testing"
 
@@ -14,47 +16,54 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/identity/domain"
 	"github.com/Olmedo1996/omni/internal/platform/id"
 	"github.com/Olmedo1996/omni/internal/platform/testdb"
+	"github.com/Olmedo1996/omni/internal/platform/tx"
 )
 
-func newUser(t *testing.T, email string) domain.User {
-	t.Helper()
+func devUser(email string) domain.User {
 	return domain.User{ID: id.New(), Email: email, DisplayName: "Dev"}
 }
 
-func TestUsers_GetByID(t *testing.T) {
-	ctx := context.Background()
-	d := testdb.NewMigrated(t)
-	repo := postgres.NewUsers(d.AppPool)
-
-	created, err := repo.UpsertDevUser(ctx, newUser(t, "dev@omni.local"))
-	require.NoError(t, err)
-
-	got, err := repo.GetByID(ctx, created.ID)
-	require.NoError(t, err)
-	require.Equal(t, created, got)
-
-	_, err = repo.GetByID(ctx, uuid.New())
-	require.ErrorIs(t, err, domain.ErrUserNotFound)
+func upsert(t *testing.T, r *tx.Runner, u domain.User) (domain.User, error) {
+	t.Helper()
+	var got domain.User
+	err := r.WithoutTenant(context.Background(), "test", func(ctx context.Context) error {
+		var err error
+		got, err = postgres.Users{}.UpsertDevUser(ctx, u, t0)
+		return err
+	})
+	return got, err
 }
 
-func TestUsers_UpsertDevUserIsIdempotent(t *testing.T) {
-	ctx := context.Background()
+func TestUsers_UpsertDevUserIsIdempotentAndVerified(t *testing.T) {
 	d := testdb.NewMigrated(t)
-	repo := postgres.NewUsers(d.AppPool)
+	r := tx.NewRunner(d.AppPool, slog.New(slog.NewTextHandler(io.Discard, nil)))
 
-	first, err := repo.UpsertDevUser(ctx, newUser(t, "dev@omni.local"))
+	first, err := upsert(t, r, devUser("dev@omni.local"))
 	require.NoError(t, err)
+	require.True(t, first.EmailVerified)
 	// Different id and email case: still the same row.
-	second, err := repo.UpsertDevUser(ctx, newUser(t, "DEV@omni.local"))
+	second, err := upsert(t, r, devUser("DEV@omni.local"))
 	require.NoError(t, err)
 	require.Equal(t, first.ID, second.ID)
+
+	err = r.WithoutTenant(context.Background(), "test", func(ctx context.Context) error {
+		got, err := postgres.Users{}.GetByID(ctx, first.ID)
+		require.Equal(t, first, got)
+		return err
+	})
+	require.NoError(t, err)
+}
+
+func TestRepos_NeedATransaction(t *testing.T) {
+	_, err := postgres.Users{}.GetByID(context.Background(), uuid.New())
+	require.ErrorIs(t, err, tx.ErrNoTx)
 }
 
 // 20 processes starting at once must end with exactly one dev user (spec 0001 §6).
 func TestConcurrent_UpsertDevUserCreatesOneRow(t *testing.T) {
 	ctx := context.Background()
 	d := testdb.NewMigrated(t)
-	repo := postgres.NewUsers(d.AppPool)
+	r := tx.NewRunner(d.AppPool, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	const n = 20
 
 	start := make(chan struct{})
@@ -62,10 +71,10 @@ func TestConcurrent_UpsertDevUserCreatesOneRow(t *testing.T) {
 	ids := make(chan uuid.UUID, n)
 	errs := make(chan error, n)
 	for range n {
-		u := newUser(t, "dev@omni.local") // each "process" brings its own new id
+		u := devUser("dev@omni.local") // each "process" brings its own new id
 		wg.Go(func() {
 			<-start
-			got, err := repo.UpsertDevUser(ctx, u)
+			got, err := upsert(t, r, u)
 			errs <- err
 			ids <- got.ID
 		})
@@ -78,7 +87,6 @@ func TestConcurrent_UpsertDevUserCreatesOneRow(t *testing.T) {
 		require.NoError(t, err)
 	}
 
-	// Invariant checked in the database.
 	var rows int
 	require.NoError(t, d.Pool.QueryRow(ctx, `SELECT count(*) FROM users WHERE email = 'dev@omni.local'`).Scan(&rows))
 	require.Equal(t, 1, rows)

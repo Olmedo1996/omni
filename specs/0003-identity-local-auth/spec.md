@@ -1,6 +1,6 @@
 # 0003 · Login local con email y contraseña
 
-**Estado:** Approved (Diego, 2026-12-06) · **Módulo dueño:** identity (backend `internal/modules/identity`, frontend `web/apps/dashboard/src/modules/identity`) · **Fecha:** 2026-12-06
+**Estado:** Implemented (2026-12-07; aprobada por Diego el 2026-12-06) · **Módulo dueño:** identity (backend `internal/modules/identity`, frontend `web/apps/dashboard/src/modules/identity`) · **Fecha:** 2026-12-06
 
 > Segunda spec de la Fase 1 en el backlog de la [spec 0000](../0000-mvp-scope/spec.md#16-backlog-ordenado-de-specs). Depende de la [0002](../0002-platform-foundation/spec.md) (implementada) y de la estructura de frontend de [ADR-0036](../../docs/adr/0036-frontend-hexagonal-modules.md) (PR #14). Cubre I1, I5 e I6 de [chatwoot-features.md](../../docs/research/chatwoot-features.md) y el paso de login del journey A1.
 
@@ -55,7 +55,7 @@ Además, Diego quiere añadir Google y Keycloak más adelante (spec 0020) sin re
 4. En una transacción global: `INSERT INTO users … ON CONFLICT (email) DO NOTHING`.
    - Fila nueva → se crea su `auth_identity` `local` con el hash y se encola `identity.send_verification_email`.
    - Email ya existente y confirmado → se encola `identity.send_account_exists` al dueño (el correo le invita a iniciar sesión o recuperar la contraseña).
-   - Email ya existente sin confirmar → se encola otra vez `identity.send_verification_email` (no se cambia la contraseña guardada).
+   - Email ya existente sin confirmar → se encola `identity.send_finish_signup`: un enlace de "termina tu registro: elige tu contraseña" (token de propósito `password_reset`, 1 h, página `/reset-password`). Al usarlo se fija la contraseña nueva, se confirma el email y se cierran las sesiones, igual que un reset. La contraseña guardada no cambia hasta entonces. Motivo (decisión de Diego, 2026-12-07, tras la revisión): si alguien registra antes el email de otra persona con su contraseña, cuando la persona dueña del email se registra recibe este enlace y la cuenta queda con **su** contraseña, no con la del atacante. Riesgo residual aceptado: que esa persona pulse el correo de confirmación que no pidió (el del primer registro) o pida un reenvío de confirmación en vez de registrarse.
 5. Respuesta **siempre** 202 con el mismo cuerpo ("revisa tu correo"), exista o no la cuenta.
 
 ### Confirmación de email
@@ -75,7 +75,7 @@ Además, Diego quiere añadir Google y Keycloak más adelante (spec 0020) sin re
 1. El middleware lee la cookie de sesión, busca `sessions.token_hash = sha256(token)` y comprueba que no está revocada ni caducada (7 días sin uso o 30 días desde el login).
 2. Si es válida, pone el `Principal` (usuario y sesión) en el contexto y actualiza `last_seen_at` solo si tiene más de 1 minuto.
 3. Métodos que cambian datos (`POST`, `PUT`, `PATCH`, `DELETE`) exigen la protección CSRF (§5). Falla → 403 `csrf_failed`.
-4. Sin sesión válida en un endpoint protegido → 401 `unauthenticated` y se borran las cookies.
+4. Sin sesión válida en un endpoint protegido → 401 `unauthorized` (código genérico ya publicado por la 0002) y se borran las cookies.
 
 ### Logout
 `POST /api/v1/auth/logout` → revoca la sesión actual, borra las cookies → 204. Sin sesión también 204 (idempotente).
@@ -136,7 +136,7 @@ Los jobs llevan solo `user_id` y `locale`; **nunca** el token. El worker:
 
 | Operación concurrente | Qué garantiza | Mecanismo |
 |---|---|---|
-| Dos registros con el mismo email a la vez | Un solo usuario; el otro recibe "ya tienes cuenta" | `UNIQUE (email)` + `ON CONFLICT DO NOTHING RETURNING` |
+| Dos registros con el mismo email a la vez | Un solo usuario; el otro recibe la misma respuesta 202 y el correo que toque según el estado del usuario (confirmación, deduplicada por la unicidad del job, o "ya tienes cuenta") | `UNIQUE (email)` + `ON CONFLICT DO NOTHING RETURNING` |
 | Dos usos del mismo token (doble clic, dos pestañas) | Solo uno gana; el otro recibe `invalid_token` | `UPDATE … WHERE used_at IS NULL … RETURNING` en una sentencia |
 | Recuperar contraseña mientras se inicia sesión | La sesión creada antes del cambio queda revocada | Revocación por `user_id` en la misma transacción que el hash nuevo; el login crea la sesión después de leer el hash |
 | Varios "olvidé" seguidos | Como mucho un job pendiente por usuario y tipo | Job único de River por `(kind, user_id)` en estados pendientes; además rate limit |
@@ -169,14 +169,14 @@ Todas bajo `/api/v1`. Errores en problem+json con `code` (0002).
 
 - `Me` gana `locale` (`es`|`en`), `time_zone` (string IANA) y `email_verified` (bool). Cambio compatible: solo añade campos.
 - `Session`: `id`, `user_agent`, `ip`, `created_at`, `last_seen_at`, `current`.
-- Cualquier endpoint protegido de specs posteriores responde 401 `unauthenticated` y 403 `csrf_failed` igual.
+- Cualquier endpoint protegido de specs posteriores responde 401 `unauthorized` (código genérico ya publicado por la 0002) y 403 `csrf_failed` igual.
 - Cabeceras de respuesta en `/api/v1/auth/*` y `/api/v1/me*`: `Cache-Control: no-store`.
 
 ### Eventos
 Ninguno de dominio en esta spec (ningún otro módulo los consume todavía).
 
 ### Jobs (cola `email`, River)
-`identity.send_verification_email`, `identity.send_password_reset`, `identity.send_account_exists` con args `{user_id, locale}`; únicos por `(kind, user_id)` mientras estén pendientes. `identity.cleanup_auth` periódico (diario) en la cola `default`.
+`identity.send_verification_email`, `identity.send_password_reset`, `identity.send_account_exists`, `identity.send_finish_signup` con args `{user_id, locale}`; únicos por `(kind, user_id)` mientras estén pendientes. `identity.cleanup_auth` periódico (diario) en la cola `default`.
 
 ### Configuración (variables de entorno)
 | Variable | Uso | Obligatoria |
@@ -238,7 +238,7 @@ Pantallas en `web/apps/dashboard/src/modules/identity/presentation/` (ADR-0036),
 - **Métricas OTel:** `omni_auth_login_total{result=success|invalid_credentials|not_verified|rate_limited}`, `omni_auth_signup_total{result}`, `omni_auth_password_reset_total{step=requested|completed}`, `omni_email_sent_total{kind,result}`, `omni_auth_hash_wait_seconds` (histograma de espera del semáforo).
 - **Logs de seguridad** (nivel info, estructurados, con `user_id` y `session_id`, **sin email, contraseña, token ni cookie**): `auth.login_succeeded`, `auth.login_failed` (sin `user_id` si no existe; con hash de IP), `auth.logout`, `auth.password_changed`, `auth.password_reset_completed`, `auth.session_revoked`, `auth.email_verified`.
 - **Spans:** login, registro y uso de token con atributos `auth.result`; nunca el email.
-- Valkey caído en rate limit de login → warning con contador `omni_ratelimit_fail_open_total` (ya de la 0002).
+- Valkey caído en rate limit de login → warning con contador `omni.ratelimit.errors` (OTel; `omni_ratelimit_errors_total` en Prometheus, ya de la 0002).
 
 ## 11. Tests
 
@@ -271,6 +271,35 @@ Pantallas en `web/apps/dashboard/src/modules/identity/presentation/` (ADR-0036),
 - [ ] Sin sesión, cualquier ruta del dashboard salvo las públicas lleva a `/login?redirect=…`.
 - [ ] 20 registros simultáneos con el mismo email crean 1 usuario; 10 usos simultáneos del mismo token tienen 1 éxito.
 - [ ] `make check` y `make test-int` en verde.
+
+### Verificación (implementación, 2026-12-07)
+
+| # | Criterio | Cómo se verifica |
+|---|---|---|
+| 1 | Registro → 202, correo con enlace de 24 h, sin login hasta confirmar | `TestSignup_EndToEndWithMailpit` (`internal/bootstrap`), `TestSignup_VerifyAndLogin`, `TestSessionAndTokenTimes`; E2E `auth.spec.ts` |
+| 2 | Email existente: misma respuesta y correo "ya tienes cuenta" (o "elige tu contraseña" si no estaba confirmado) | `TestSignup_ExistingEmail`, `TestSignup_PreRegisteredEmailKeepsOwnersPassword`, `TestEnumeration_SameAnswers` |
+| 3 | Registro desactivado → 403 `signup_disabled` | `TestSignup_DisabledByDefault` |
+| 4 | Contraseña corta, común o igual al email → 422 en `password` | `TestValidatePassword`, `TestSignup_Rejections` |
+| 5 | Login → cookie HttpOnly de sesión + CSRF; `GET /me` | `TestLogin_SetsCookies`, `TestDevUser_LoginAndMe` |
+| 6 | Email inexistente o contraseña mala → 401 idéntico | `TestLogin_Failures`, `TestEnumeration_SameAnswers`, `TestEnumeration_LoginTiming` |
+| 7 | 10 fallos en 15 min → 429 con `Retry-After` | `TestLoginRateLimit_PerEmail` (Valkey real), `TestLogin_RateLimited` |
+| 8 | Sin token CSRF válido u `Origin` ajeno → 403 `csrf_failed` | `TestProtect`, `TestCSRF_LogoutWithoutTokenIsForbidden`, `TestCSRF_OtherSessionTokenAndForeignOrigin`, `TestPublicAuthRoute_CoversTheContract` |
+| 9 | Sesión 7 días sin uso o 30 días → 401 | `TestAuthenticate_ExpiryAndTouch` |
+| 10 | Reset revoca todas las sesiones; enlace de un uso | `TestResetPassword`, `TestResetPassword_Expired`, `TestConcurrent_ConsumeTokenOnce`; E2E `auth.spec.ts` |
+| 11 | Cambio de contraseña revoca las demás, la actual sigue | `TestChangePassword`; `profile-page.test.tsx` |
+| 12 | Ver y cerrar sesiones; las de otro usuario → 404 | `TestSessions_ListAndRevoke`; `profile-page.test.tsx`; E2E `auth.spec.ts` |
+| 13 | Editar nombre, idioma, zona horaria; zona inválida → 422 | `TestUpdateProfile`; `profile-page.test.tsx` |
+| 14 | Nada en claro en BD; logs sin PII | `TestLogin` (solo hash del token), `TestQueries_SessionLifecycle`, `TestLogin_LogsWithoutPII`, `TestSMTPSender_ErrorHasNoRecipient` |
+| 15 | Sin `DevAuthenticator`; `dev@omni.local` solo en desarrollo | `TestDevUser_OnlyInDevelopment`, `TestEnsureDevUser`; E2E `me.spec.ts` |
+| 16 | Sin sesión → `/login?redirect=…` | `login-flow.test.tsx`; E2E `me.spec.ts`, `auth.spec.ts` |
+| 17 | 20 registros → 1 usuario; 10 usos del token → 1 éxito | `TestConcurrent_SignupSameEmail`, `TestConcurrent_VerifySameToken`, `TestConcurrent_ConsumeTokenOnce` |
+| 18 | `make check` y `make test-int` en verde | Ejecutados en la rama; también `make test-race`, integración con `-race` y `make e2e` |
+
+Desviaciones y hallazgos:
+- La revisión encontró un bloqueo mutuo en el rehash con logins simultáneos: el rehash va en su propia transacción y un login cuyo hash cambió entre medias se comprueba una vez más (`TestConcurrent_LoginsWhileRehashing`). El test de carrera de T11 llevó a comparar el hash, no `password_changed_at` (plan §5).
+- Los correos no incluyen el nombre que escribe quien se registra (texto de un posible atacante en correos de omni).
+- `APP_PUBLIC_URL` debe ser `https` en producción (salvo loopback); la clave CSRF fija solo se usa en desarrollo.
+- Registro sobre una cuenta sin confirmar: ahora envía el enlace de "elige tu contraseña" (§4, decisión de Diego tras la revisión; `TestSignup_ExistingEmail`, `TestSignup_PreRegisteredEmailKeepsOwnersPassword`).
 
 ## 13. Rollout
 

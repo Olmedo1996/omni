@@ -1,11 +1,13 @@
-import { createRouter } from '@tanstack/react-router';
+import { createRouter, type RouterHistory } from '@tanstack/react-router';
 import { routeTree } from './routes';
 import type { RouterContext } from './routes/root-route';
 
-export function createAppRouter(context: RouterContext) {
+/** `history` is for tests (memory history); the app uses the browser's. */
+export function createAppRouter(context: RouterContext, history?: RouterHistory) {
   return createRouter({
     routeTree,
     context,
+    history,
     defaultPreload: 'intent',
     // ADR-0023: navigations use View Transitions from the start.
     defaultViewTransition: true,

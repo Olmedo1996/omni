@@ -75,8 +75,14 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U omni -d omni"
           --health-interval 5s --health-timeout 3s --health-retries 20
+      # SMTP falso: el worker envía ahí los correos y el E2E lee los enlaces por su API (spec 0003).
+      mailpit:
+        image: axllent/mailpit:v1.34   # la misma imagen que docker-compose.yml
+        ports: ["1025:1025", "8025:8025"]
     env:
       APP_ENV: development
+      # El E2E se registra (spec 0003); en desarrollo SMTP va a localhost:1025 y APP_PUBLIC_URL es :5173.
+      SIGNUP_ENABLED: "true"
       # Dos usuarios de BD (spec 0002): el dueño migra, omni_api (miembro de omni_app) sirve la API.
       MIGRATION_DATABASE_URL: postgres://omni:omni@localhost:5432/omni?sslmode=disable
       DATABASE_URL: postgres://omni_api:omni_api@localhost:5432/omni?sslmode=disable

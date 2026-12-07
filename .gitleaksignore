@@ -2,3 +2,8 @@
 # Clave de prueba de RATE_LIMIT_KEY en un test de config (no es un secreto real; spec 0002).
 2fb8f0b83e559102421dd230cd7751f6c02efe1b:internal/platform/config/config_test.go:generic-api-key:16
 eb8a0e28ee044b43d2bf4a96cfe501b510352295:internal/platform/config/config_test.go:generic-api-key:16
+# Claves de prueba de AUTH_SECRET y RATE_LIMIT_KEY en tests de config y de bootstrap (no son secretos reales; spec 0003).
+97ea6e02812510dc3a109602c4db48a76fb86691:internal/bootstrap/bootstrap_integration_test.go:generic-api-key:28
+97ea6e02812510dc3a109602c4db48a76fb86691:internal/bootstrap/bootstrap_integration_test.go:generic-api-key:29
+eea7466cbbf485cc1cefdde9d6098b2b750b4c83:internal/platform/config/config_test.go:generic-api-key:18
+eea7466cbbf485cc1cefdde9d6098b2b750b4c83:internal/platform/config/auth_test.go:generic-api-key:18

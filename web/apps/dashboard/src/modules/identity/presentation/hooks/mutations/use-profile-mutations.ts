@@ -1,0 +1,46 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+
+import { useContainer } from '@/shared/di/container-context';
+
+import type { UpdateProfile } from '../../../application/use-cases/update-profile';
+import { CURRENT_USER_QUERY_KEY } from '../queries/use-current-user';
+import { SESSIONS_QUERY_KEY } from '../queries/use-sessions';
+
+export function useUpdateProfile() {
+  const { identity } = useContainer();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (changes: Parameters<UpdateProfile>[0]) => identity.updateProfile(changes),
+    onSuccess: (user) => queryClient.setQueryData(CURRENT_USER_QUERY_KEY, user),
+  });
+}
+
+export function useChangePassword() {
+  const { identity } = useContainer();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ current, next }: { current: string; next: string }) => identity.changePassword(current, next),
+    // The backend closed every other session.
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: SESSIONS_QUERY_KEY }),
+  });
+}
+
+/** Closes a session. For the current one this is a logout: the cache is cleared. */
+export function useRevokeSession() {
+  const { identity } = useContainer();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id }: { id: string; current: boolean }) => identity.revokeSession(id),
+    onSuccess: (_void, { current }) =>
+      current ? queryClient.clear() : queryClient.invalidateQueries({ queryKey: SESSIONS_QUERY_KEY }),
+  });
+}
+
+export function useRevokeOtherSessions() {
+  const { identity } = useContainer();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => identity.revokeOtherSessions(),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: SESSIONS_QUERY_KEY }),
+  });
+}

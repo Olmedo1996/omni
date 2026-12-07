@@ -11,7 +11,7 @@ tags:
   - name: platform
     description: Process health (liveness and readiness).
   - name: identity
-    description: Users and the current session.
+    description: Users, login, sessions, email verification and password recovery.
 paths:
   /healthz:
     get:
@@ -53,7 +53,7 @@ paths:
     get:
       operationId: getMe
       summary: Current user
-      description: Returns the authenticated user. 401 when there is no authenticated user.
+      description: Returns the authenticated user.
       tags:
         - identity
       responses:
@@ -64,7 +64,127 @@ paths:
               schema:
                 $ref: '#/components/schemas/Me'
         '401':
-          description: Not authenticated.
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    patch:
+      operationId: updateMe
+      summary: Update profile
+      description: Changes display name, locale and time zone. Requires X-CSRF-Token.
+      tags:
+        - identity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMeRequest'
+      responses:
+        '200':
+          description: The updated user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/me/password:
+    post:
+      operationId: changePassword
+      summary: Change password
+      description: Checks the current password, sets the new one and revokes the other sessions (the current one stays). Requires X-CSRF-Token.
+      tags:
+        - identity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '204':
+          description: Done.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/me/sessions:
+    get:
+      operationId: listSessions
+      summary: Active sessions
+      description: Active sessions of the current user, most recent activity first.
+      tags:
+        - identity
+      responses:
+        '200':
+          description: The active sessions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/me/sessions/revoke-others:
+    post:
+      operationId: revokeOtherSessions
+      summary: Revoke the other sessions
+      description: Revokes every session of the current user except the current one. Requires X-CSRF-Token.
+      tags:
+        - identity
+      responses:
+        '204':
+          description: Done.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/me/sessions/{id}:
+    delete:
+      operationId: revokeSession
+      summary: Revoke a session
+      description: Revokes one session of the current user. Revoking the current one is a logout. Requires X-CSRF-Token.
+      tags:
+        - identity
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Done.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No active session of the current user with this id (code not_found).
           content:
             application/problem+json:
               schema:
@@ -72,11 +192,205 @@ paths:
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
-          description: A dependency (the database) is not available.
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/auth/signup:
+    post:
+      operationId: signup
+      summary: Sign up
+      description: 'Creates a user (no company) and sends a confirmation email. Always 202 with the same body: an existing email gets a new confirmation or an "account exists" email. The email language comes from Accept-Language.'
+      tags:
+        - identity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignupRequest'
+      responses:
+        '202':
+          description: Accepted. Same body whether or not the account exists.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Accepted'
+        '403':
+          description: Sign-up is disabled (code signup_disabled), or the CSRF check failed (code csrf_failed).
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/auth/email-verification:
+    post:
+      operationId: verifyEmail
+      summary: Confirm email
+      description: Consumes an email_verification token and marks the email as verified.
+      tags:
+        - identity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TokenRequest'
+      responses:
+        '204':
+          description: Done.
+        '400':
+          description: The token is invalid, used, expired or of another purpose (code invalid_token).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/auth/email-verification/resend:
+    post:
+      operationId: resendVerification
+      summary: Resend confirmation email
+      description: Always 202. Enqueues a confirmation email only if the user exists and is not verified.
+      tags:
+        - identity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailRequest'
+      responses:
+        '202':
+          description: Accepted. Same body whether or not the account exists.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Accepted'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      summary: Log in
+      description: Creates a new server session and sets the cookies __Host-omni_session (HttpOnly) and __Host-omni_csrf (readable, copy it into X-CSRF-Token); in development over http they are omni_session and omni_csrf without Secure.
+      tags:
+        - identity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: 'Logged in: the user, with the session and CSRF cookies.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          description: Wrong email or password (code invalid_credentials). Same body and timing whether or not the account exists.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Right password but the email is not verified (code email_not_verified), or the CSRF check failed (code csrf_failed).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/auth/logout:
+    post:
+      operationId: logout
+      summary: Log out
+      description: Revokes the current session and clears the cookies. 204 also without a session (idempotent).
+      tags:
+        - identity
+      responses:
+        '204':
+          description: Done.
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/auth/password/forgot:
+    post:
+      operationId: forgotPassword
+      summary: Forgot password
+      description: Always 202. Enqueues a password reset email (link valid 1 hour, single use) only if the user exists.
+      tags:
+        - identity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EmailRequest'
+      responses:
+        '202':
+          description: Accepted. Same body whether or not the account exists.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Accepted'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/auth/password/reset:
+    post:
+      operationId: resetPassword
+      summary: Reset password
+      description: Consumes a password_reset token, sets the new password, verifies the email, revokes every session of the user and invalidates other reset tokens. It does not log in.
+      tags:
+        - identity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetPasswordRequest'
+      responses:
+        '204':
+          description: Done.
+        '400':
+          description: The token is invalid, used, expired or of another purpose (code invalid_token).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 components:
   schemas:
     Problem:
@@ -164,6 +478,9 @@ components:
         - id
         - email
         - display_name
+        - locale
+        - time_zone
+        - email_verified
       properties:
         id:
           type: string
@@ -172,6 +489,138 @@ components:
           type: string
         display_name:
           type: string
+        locale:
+          $ref: '#/components/schemas/Locale'
+        time_zone:
+          type: string
+          description: IANA time zone, for example Europe/Madrid.
+        email_verified:
+          type: boolean
+    Locale:
+      type: string
+      enum:
+        - es
+        - en
+    SignupRequest:
+      type: object
+      required:
+        - email
+        - display_name
+        - password
+      properties:
+        email:
+          type: string
+          maxLength: 254
+        display_name:
+          type: string
+          maxLength: 100
+        password:
+          type: string
+          description: 10 to 128 Unicode characters, not a common password and not the email.
+        time_zone:
+          type: string
+          description: IANA time zone of the browser. UTC when missing or invalid.
+    LoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+    TokenRequest:
+      type: object
+      required:
+        - token
+      properties:
+        token:
+          type: string
+          description: The one-time token from the email link.
+    EmailRequest:
+      type: object
+      required:
+        - email
+      properties:
+        email:
+          type: string
+    ResetPasswordRequest:
+      type: object
+      required:
+        - token
+        - password
+      properties:
+        token:
+          type: string
+        password:
+          type: string
+    UpdateMeRequest:
+      type: object
+      description: Only the fields present change.
+      properties:
+        display_name:
+          type: string
+          maxLength: 100
+        locale:
+          $ref: '#/components/schemas/Locale'
+        time_zone:
+          type: string
+          description: Valid IANA time zone.
+    ChangePasswordRequest:
+      type: object
+      required:
+        - current_password
+        - new_password
+      properties:
+        current_password:
+          type: string
+        new_password:
+          type: string
+    Accepted:
+      type: object
+      description: Same body whether or not the account exists (no enumeration).
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - accepted
+    Session:
+      type: object
+      required:
+        - id
+        - created_at
+        - last_seen_at
+        - current
+      properties:
+        id:
+          type: string
+          format: uuid
+        user_agent:
+          type: string
+          description: Browser user agent, cut to 256 characters.
+        ip:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        last_seen_at:
+          type: string
+          format: date-time
+        current:
+          type: boolean
+          description: True for the session that made the request.
+    SessionList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Session'
   responses:
     TooManyRequests:
       description: Rate limit exceeded (code rate_limited). Retry after the given seconds.
@@ -181,6 +630,36 @@ components:
           schema:
             type: integer
             minimum: 1
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Unauthorized:
+      description: No valid session (code unauthorized). The response clears the session cookies.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: |
+        The request failed the CSRF check (code csrf_failed): Origin is not APP_PUBLIC_URL and
+        Sec-Fetch-Site is not same-origin, or X-CSRF-Token does not match the session.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ValidationFailed:
+      description: |
+        Invalid fields (code validation_failed), one entry per field in errors. Field codes:
+        invalid_email, required, too_long, password_too_short, password_too_long,
+        password_too_common, password_equals_email, invalid_locale, invalid_time_zone,
+        invalid_password (current_password does not match).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ServiceUnavailable:
+      description: A dependency (the database) is not available, or too many password hashes are being computed (code service_unavailable).
       content:
         application/problem+json:
           schema:

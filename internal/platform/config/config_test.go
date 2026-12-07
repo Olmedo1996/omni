@@ -14,6 +14,10 @@ import (
 var productionDefaults = map[string]string{
 	"VALKEY_URL":     "redis://localhost:6379/0",
 	"RATE_LIMIT_KEY": "0123456789abcdef0123456789abcdef",
+	"APP_PUBLIC_URL": "https://app.example.com",
+	"AUTH_SECRET":    "0123456789abcdef0123456789abcdef",
+	"SMTP_HOST":      "smtp.example.com",
+	"SMTP_FROM":      "no-reply@example.com",
 }
 
 func env(m map[string]string) func(string) string {

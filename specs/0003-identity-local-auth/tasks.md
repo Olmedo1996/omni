@@ -7,7 +7,7 @@ Orden: T1 → T2 → T3 → T4 → T5 → T6 → T7 → T8 → T9 → T10 → T1
 Archivos que tocan varias tareas (ir **en serie**): `internal/bootstrap/bootstrap.go` y `cmd/omni/main.go` (T3, T5, T7, T8, T10), `internal/platform/config/config.go` (T3, T4), `internal/modules/identity/module.go` y `identity.go` (T7–T10), `adapters/http/handler.go` de identity (T7–T10), `shared/di/container.ts` y `modules/identity/presentation/routes.ts` del dashboard (T12–T14), `.env.example` (T3, T15).
 Paralelizable sin choques: T4 y T6 entre sí y con T5; el bloque frontend T12–T14 con todo el backend.
 
-## T1 · Contrato OpenAPI de autenticación, perfil y sesiones  [estado: todo]
+## T1 · Contrato OpenAPI de autenticación, perfil y sesiones  [estado: done]
 - Módulo dueño: identity
 - Depende de: —
 - Archivos probables: `contracts/openapi/paths/identity.yaml`, `contracts/openapi/openapi.yaml`, `contracts/openapi/schemas/{me.yaml,auth.yaml}`, `contracts/openapi/responses/errors.yaml`, generados (`make gen`), `internal/modules/identity/adapters/http/handler.go` (stubs 501 de los métodos nuevos para que compile).
@@ -16,7 +16,7 @@ Paralelizable sin choques: T4 y T6 entre sí y con T5; el bloque frontend T12–
 - ¿Cambia contrato / migración / ADR?: contrato (compatible: añade endpoints y campos)
 - Paralelizable con: T2
 
-## T2 · Migración de tablas de autenticación y consultas sqlc  [estado: todo]
+## T2 · Migración de tablas de autenticación y consultas sqlc  [estado: done]
 - Módulo dueño: identity
 - Depende de: —
 - Archivos probables: `migrations/<ts>_create_auth_tables.sql`, `db/queries/identity/{users,identities,sessions,tokens}.sql`, `internal/modules/identity/adapters/postgres/sqlcgen/*` (generado), `internal/modules/identity/adapters/postgres/repo_integration_test.go`.
@@ -25,7 +25,7 @@ Paralelizable sin choques: T4 y T6 entre sí y con T5; el bloque frontend T12–
 - ¿Cambia contrato / migración / ADR?: migración nueva
 - Paralelizable con: T1
 
-## T3 · Plataforma: configuración, rate limit por clave y colas  [estado: todo]
+## T3 · Plataforma: configuración, rate limit por clave y colas  [estado: done]
 - Módulo dueño: platform
 - Depende de: —
 - Archivos probables: `internal/platform/config/{config.go,config_test.go}`, `internal/platform/ratelimit/{ratelimit.go,ratelimit_test.go,ratelimit_integration_test.go}`, `internal/platform/jobs/{jobs.go,jobs_test.go}`, `cmd/omni/main.go`, `.env.example`.
@@ -34,7 +34,7 @@ Paralelizable sin choques: T4 y T6 entre sí y con T5; el bloque frontend T12–
 - ¿Cambia contrato / migración / ADR?: configuración nueva
 - Paralelizable con: T1, T2, T6
 
-## T4 · `platform/mail`: envío SMTP  [estado: todo]
+## T4 · `platform/mail`: envío SMTP  [estado: done]
 - Módulo dueño: platform
 - Depende de: T3 (configuración SMTP)
 - Archivos probables: `internal/platform/mail/{mail.go,smtp.go,mail_test.go,smtp_integration_test.go}`, `internal/platform/mail/mailtest/sender.go`, `go.mod`.
@@ -43,7 +43,7 @@ Paralelizable sin choques: T4 y T6 entre sí y con T5; el bloque frontend T12–
 - ¿Cambia contrato / migración / ADR?: dependencia nueva `go-mail` (justificar en el PR)
 - Paralelizable con: T5, T6
 
-## T5 · CSRF, `Principal` con sesión y cabeceras de seguridad  [estado: todo]
+## T5 · CSRF, `Principal` con sesión y cabeceras de seguridad  [estado: done]
 - Módulo dueño: platform
 - Depende de: T3 (`AUTH_SECRET`, `APP_PUBLIC_URL`)
 - Archivos probables: `internal/platform/csrf/{csrf.go,csrf_test.go}`, `internal/platform/auth/auth.go`, `internal/platform/httpx/headers.go`, `internal/bootstrap/bootstrap.go` (orden de middlewares), `web/apps/dashboard/index.html` (meta `referrer`).
@@ -52,7 +52,7 @@ Paralelizable sin choques: T4 y T6 entre sí y con T5; el bloque frontend T12–
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T4, T6
 
-## T6 · Dominio de identity: contraseñas, Argon2id, sesiones y tokens  [estado: todo]
+## T6 · Dominio de identity: contraseñas, Argon2id, sesiones y tokens  [estado: done]
 - Módulo dueño: identity
 - Depende de: —
 - Archivos probables: `internal/modules/identity/domain/{password.go,password_test.go,common-passwords.txt,session.go,session_test.go,token.go,errors.go,user.go}`, `internal/modules/identity/adapters/crypto/{argon2id.go,argon2id_test.go,random.go}`, `NOTICE` o cabecera de atribución de la lista.
@@ -61,16 +61,16 @@ Paralelizable sin choques: T4 y T6 entre sí y con T5; el bloque frontend T12–
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T3, T4, T5
 
-## T7 · Login, logout, autenticación por sesión y usuario de desarrollo  [estado: todo]
+## T7 · Login, logout, autenticación por sesión y usuario de desarrollo  [estado: done]
 - Módulo dueño: identity
 - Depende de: T1, T2, T3, T5, T6
 - Archivos probables: `internal/modules/identity/app/{ports.go,login.go,logout.go,authenticate.go,ensure_dev_user.go,*_test.go}`, `internal/modules/identity/adapters/postgres/*`, `internal/modules/identity/adapters/http/{handler.go,cookies.go,handler_test.go}`, `internal/modules/identity/{identity.go,module.go}`, `internal/bootstrap/{bootstrap.go,bootstrap_test.go,bootstrap_integration_test.go}`, `internal/platform/auth/auth.go` (quitar `Anonymous` si queda sin uso).
-- Criterios de aceptación: flujos "Login", "Petición autenticada" y "Logout" de spec §4; rate limit de login por email e IP; hash ficticio para emails inexistentes; rehash si cambian parámetros; cookies de spec §5 (nombres de desarrollo sin `Secure`); `TouchSession` condicional; `DevAuthenticator` eliminado; `dev@omni.local` confirmado con `DEV_USER_PASSWORD` solo en desarrollo; `GET /me` con campos nuevos; logs de seguridad sin PII; métricas `omni_auth_login_total`; con Valkey caído el login deja pasar y cuenta `omni_ratelimit_fail_open_total`.
+- Criterios de aceptación: flujos "Login", "Petición autenticada" y "Logout" de spec §4; rate limit de login por email e IP; hash ficticio para emails inexistentes; rehash si cambian parámetros; cookies de spec §5 (nombres de desarrollo sin `Secure`); `TouchSession` condicional; `DevAuthenticator` eliminado; `dev@omni.local` confirmado con `DEV_USER_PASSWORD` solo en desarrollo; `GET /me` con campos nuevos; logs de seguridad sin PII; métricas `omni_auth_login_total`; con Valkey caído el login deja pasar y cuenta `omni.ratelimit.errors`.
 - Tests a ejecutar: `go test ./internal/modules/identity/... ./internal/bootstrap/...`; `make test-int`
 - ¿Cambia contrato / migración / ADR?: no (implementa T1)
 - Paralelizable con: T12
 
-## T8 · Registro, confirmación de email y correos  [estado: todo]
+## T8 · Registro, confirmación de email y correos  [estado: done]
 - Módulo dueño: identity
 - Depende de: T4, T7
 - Archivos probables: `internal/modules/identity/app/{signup.go,verify_email.go,resend_verification.go,send_email.go,*_test.go}`, `internal/modules/identity/adapters/jobs/*`, `internal/modules/identity/adapters/mail/{templates/*.tmpl,render.go,render_test.go}`, `internal/modules/identity/adapters/http/handler.go`, `internal/bootstrap/bootstrap.go` (`Workers()`).
@@ -79,7 +79,7 @@ Paralelizable sin choques: T4 y T6 entre sí y con T5; el bloque frontend T12–
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T13
 
-## T9 · Recuperación de contraseña  [estado: todo]
+## T9 · Recuperación de contraseña  [estado: done]
 - Módulo dueño: identity
 - Depende de: T8
 - Archivos probables: `internal/modules/identity/app/{forgot_password.go,reset_password.go,*_test.go}`, `internal/modules/identity/adapters/jobs/send_password_reset.go`, plantillas, `adapters/http/handler.go`.
@@ -88,7 +88,7 @@ Paralelizable sin choques: T4 y T6 entre sí y con T5; el bloque frontend T12–
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T13, T14
 
-## T10 · Perfil, cambio de contraseña, sesiones activas y limpieza  [estado: todo]
+## T10 · Perfil, cambio de contraseña, sesiones activas y limpieza  [estado: done]
 - Módulo dueño: identity
 - Depende de: T7
 - Archivos probables: `internal/modules/identity/app/{update_profile.go,change_password.go,sessions.go,cleanup.go,*_test.go}`, `internal/modules/identity/adapters/jobs/cleanup_auth.go`, `adapters/http/handler.go`, `internal/bootstrap/bootstrap.go` (periodic job).
@@ -97,7 +97,7 @@ Paralelizable sin choques: T4 y T6 entre sí y con T5; el bloque frontend T12–
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T9 (si no tocan a la vez `handler.go`: en serie en la práctica), T14
 
-## T11 · Tests de concurrencia, enumeración, aislamiento y logs  [estado: todo]
+## T11 · Tests de concurrencia, enumeración, aislamiento y logs  [estado: done]
 - Módulo dueño: identity
 - Depende de: T8, T9, T10
 - Archivos probables: `internal/modules/identity/adapters/http/{concurrency_integration_test.go,enumeration_integration_test.go,isolation_integration_test.go,logs_test.go}`.
@@ -106,7 +106,7 @@ Paralelizable sin choques: T4 y T6 entre sí y con T5; el bloque frontend T12–
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T15 (parte de docs)
 
-## T12 · Frontend: base de autenticación, login, logout y guardia  [estado: todo]
+## T12 · Frontend: base de autenticación, login, logout y guardia  [estado: done]
 - Módulo dueño: web (módulo `identity` del dashboard)
 - Depende de: T1 (contrato y mocks)
 - Archivos probables: `web/orval.config.ts` (mutator), `web/packages/api-client/{custom-fetch.ts,package.json}`, `web/apps/dashboard/src/modules/identity/{domain,ports,adapters,application/use-cases}/**`, `presentation/{routes.ts,pages/login-page.tsx,components/login-form.tsx,hooks/**}`, `web/apps/dashboard/src/app/{query-client.ts,routes/*}`, `shared/di/container.ts`, `package.json` (react-hook-form, zod, @hookform/resolvers).
@@ -115,7 +115,7 @@ Paralelizable sin choques: T4 y T6 entre sí y con T5; el bloque frontend T12–
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T2–T11
 
-## T13 · Frontend: registro, confirmación, olvido y reset  [estado: todo]
+## T13 · Frontend: registro, confirmación, olvido y reset  [estado: done]
 - Módulo dueño: web
 - Depende de: T12
 - Archivos probables: `modules/identity/presentation/pages/{signup-page,verify-email-page,forgot-password-page,reset-password-page}.tsx`, componentes y hooks, casos de uso y adaptador.
@@ -124,7 +124,7 @@ Paralelizable sin choques: T4 y T6 entre sí y con T5; el bloque frontend T12–
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T8–T11
 
-## T14 · Frontend: perfil, contraseña y sesiones activas  [estado: todo]
+## T14 · Frontend: perfil, contraseña y sesiones activas  [estado: done]
 - Módulo dueño: web
 - Depende de: T12
 - Archivos probables: `modules/identity/presentation/pages/profile-page.tsx`, componentes `profile-form`, `change-password-form`, `sessions-list`, hooks y casos de uso.
@@ -133,7 +133,7 @@ Paralelizable sin choques: T4 y T6 entre sí y con T5; el bloque frontend T12–
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T13 (si no tocan a la vez `routes.ts`), T9–T11
 
-## T15 · E2E y documentación  [estado: todo]
+## T15 · E2E y documentación  [estado: done]
 - Módulo dueño: identity / platform
 - Depende de: T7–T14
 - Archivos probables: `web/apps/dashboard/e2e/{me.spec.ts,auth.spec.ts}`, `.github/workflows/ci.yml` (Mailpit en el job e2e), `.env.example`, `docs/guides/LOCAL_SETUP.md`, `docs/MULTITENANCY_SECURITY.md` §5, `docs/DOMAIN_MODEL.md` (Session, AuthIdentity), `specs/0003-identity-local-auth/spec.md` (estado Implemented y tabla criterio → test).

@@ -224,3 +224,39 @@ func TestStop_SignalLetsRunningJobsFinish(t *testing.T) {
 	require.NoError(t, d.Pool.QueryRow(context.Background(), `SELECT state::text FROM river_job WHERE kind = 'test_slow'`).Scan(&state))
 	require.Equal(t, "completed", state)
 }
+
+type periodicArgs struct{}
+
+func (periodicArgs) Kind() string { return "test_periodic" }
+
+type periodicWorker struct {
+	river.WorkerDefaults[periodicArgs]
+	ran chan struct{}
+}
+
+func (w *periodicWorker) Work(context.Context, *river.Job[periodicArgs]) error {
+	w.ran <- struct{}{}
+	return nil
+}
+
+// Spec 0003: Config.PeriodicJobs schedules jobs (cleanup_auth runs daily).
+func TestPeriodicJobs(t *testing.T) {
+	d := testdb.NewMigrated(t)
+	w := &periodicWorker{ran: make(chan struct{}, 1)}
+	workers := jobs.NewWorkers()
+	jobs.AddWorker(workers, w)
+	client, err := jobs.New(d.AppPool, jobs.Config{
+		Logger: discard, Workers: workers, Queues: jobs.DefaultQueues(),
+		PeriodicJobs: []*river.PeriodicJob{river.NewPeriodicJob(river.PeriodicInterval(24*time.Hour),
+			func() (river.JobArgs, *river.InsertOpts) { return periodicArgs{}, nil },
+			&river.PeriodicJobOpts{RunOnStart: true})},
+	})
+	require.NoError(t, err)
+	require.NoError(t, client.Start(context.Background()))
+	t.Cleanup(func() { _ = client.Stop(context.Background()) })
+	select {
+	case <-w.ran:
+	case <-time.After(15 * time.Second):
+		t.Fatal("the periodic job did not run on start")
+	}
+}

@@ -9,70 +9,113 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/redis/go-redis/v9"
 
 	"github.com/Olmedo1996/omni/internal/modules/identity"
 	"github.com/Olmedo1996/omni/internal/platform/auth"
 	"github.com/Olmedo1996/omni/internal/platform/config"
+	"github.com/Olmedo1996/omni/internal/platform/csrf"
 	"github.com/Olmedo1996/omni/internal/platform/db"
 	"github.com/Olmedo1996/omni/internal/platform/httpx"
 	"github.com/Olmedo1996/omni/internal/platform/httpx/health"
 	"github.com/Olmedo1996/omni/internal/platform/jobs"
+	"github.com/Olmedo1996/omni/internal/platform/mail"
 	"github.com/Olmedo1996/omni/internal/platform/observability"
+	"github.com/Olmedo1996/omni/internal/platform/ratelimit"
 )
 
-// Build returns the API handler for cfg. limiter is the general rate limit per IP of
-// /api/v1; nil disables it (no Valkey in development, or RATE_LIMIT_IP_PER_MINUTE=0).
-func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, limiter httpx.RateLimiter, logger *slog.Logger) (http.Handler, error) {
-	ident := identity.New(pool, logger)
-	authn, err := SelectAuthenticator(ctx, cfg, ident, logger)
-	if err != nil {
-		return nil, err
+// Infra are the shared clients the API needs.
+type Infra struct {
+	// Valkey holds the rate limit counters; nil disables the rate limits (development
+	// without VALKEY_URL).
+	Valkey *redis.Client
+	// Jobs enqueues jobs in the use case transactions (insert-only in the api role).
+	Jobs *jobs.Client
+}
+
+// Build returns the API handler for cfg. In development it creates or completes the
+// development user (dev@omni.local, DEV_USER_PASSWORD).
+func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Infra, logger *slog.Logger) (http.Handler, error) {
+	rdb := infra.Valkey
+	deps := identity.Deps{
+		Pool: pool, Logger: logger, Auth: cfg.Auth, TrustedProxies: cfg.TrustedProxies, LogKey: cfg.RateLimitKey,
+		Limiter: ratelimit.NewKeyedLimiter(rdb, cfg.RateLimitKey, identity.RateLimits(), logger),
+	}
+	if infra.Jobs != nil {
+		deps.Jobs = infra.Jobs
+	}
+	ident := identity.New(deps)
+	if cfg.IsDevelopment() {
+		if err := ident.EnsureDevUser(ctx); err != nil {
+			return nil, fmt.Errorf("bootstrap: %w", err)
+		}
+		logger.InfoContext(ctx, "development user ready", slog.String("email", identity.DevUserEmail))
 	}
 	ping := func(ctx context.Context) error { return db.Ping(ctx, pool) }
 	var rateLimit func(http.Handler) http.Handler
-	if limiter != nil {
-		rateLimit = httpx.RateLimit(limiter, "ip", cfg.TrustedProxies, logger)
+	if rdb != nil && cfg.RateLimitIPPerMinute > 0 {
+		ipLimiter := ratelimit.NewIPLimiter(rdb, cfg.RateLimitKey, "ip", cfg.RateLimitIPPerMinute)
+		rateLimit = httpx.RateLimit(ipLimiter, "ip", cfg.TrustedProxies, logger)
 	}
-	return NewRouter(logger, ping, authn, rateLimit, ident.Mount), nil
+	protect := csrf.Protect(cfg.Auth.Secret, cfg.Auth.PublicOrigin(), PublicAuthRoute, logger)
+	return NewRouter(logger, ping, API{
+		Authn:     ident.Authenticator(),
+		RateLimit: rateLimit,
+		AfterAuth: []func(http.Handler) http.Handler{ident.ClearInvalidSessionCookies},
+		CSRF:      protect,
+	}, ident.Mount), nil
 }
 
-// Workers returns the job workers of every module, for the worker and all roles. Each
-// module adds its own with jobs.AddWorker; spec 0002 has none, and then the worker
-// process waits without working queues.
-func Workers() *jobs.Workers {
-	return jobs.NewWorkers()
+// publicAuthRoutes work without a session (sign-up, login, the email links): the CSRF
+// check only verifies their Origin. An explicit list, not a prefix, so a new route under
+// /api/v1/auth/ (logout, switching tenant…) keeps the full check unless added here.
+// TestPublicAuthRoute_CoversTheContract fails when the contract gains an auth route.
+var publicAuthRoutes = map[string]bool{
+	"/api/v1/auth/signup":                    true,
+	"/api/v1/auth/email-verification":        true,
+	"/api/v1/auth/email-verification/resend": true,
+	"/api/v1/auth/login":                     true,
+	"/api/v1/auth/password/forgot":           true,
+	"/api/v1/auth/password/reset":            true,
 }
 
-// DevUserEnsurer creates or finds the development user.
-type DevUserEnsurer interface {
-	EnsureDevUser(ctx context.Context) (uuid.UUID, error)
+// PublicAuthRoute reports whether r is a POST to one of publicAuthRoutes.
+func PublicAuthRoute(r *http.Request) bool {
+	return r.Method == http.MethodPost && publicAuthRoutes[r.URL.Path]
 }
 
-// SelectAuthenticator returns the development authenticator only when APP_ENV is
-// exactly development; any other environment gets Anonymous and no development user
-// is created. Spec 0003 adds the session authenticator.
-func SelectAuthenticator(ctx context.Context, cfg config.Config, dev DevUserEnsurer, logger *slog.Logger) (auth.Authenticator, error) {
-	if !cfg.IsDevelopment() {
-		return auth.Anonymous{}, nil
-	}
-	uid, err := dev.EnsureDevUser(ctx)
+// Workers returns the jobs configuration of the worker and all roles: the workers and
+// periodic jobs of every module, on the default queues. identity sends its emails with
+// SMTP (cfg.SMTP).
+func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.Config, error) {
+	sender, err := mail.NewSMTPSender(cfg.SMTP)
 	if err != nil {
-		return nil, fmt.Errorf("bootstrap: dev user: %w", err)
+		return jobs.Config{}, fmt.Errorf("bootstrap: %w", err)
 	}
-	logger.WarnContext(ctx, "dev authenticator enabled: every request is the development user",
-		slog.String("email", identity.DevUserEmail))
-	return identity.DevAuthenticator{UserID: uid}, nil
+	ws := jobs.NewWorkers()
+	identity.New(identity.Deps{Pool: pool, Logger: logger, Auth: cfg.Auth, LogKey: cfg.RateLimitKey, Mail: sender}).AddWorkers(ws)
+	return jobs.Config{Logger: logger, Workers: ws, Queues: jobs.DefaultQueues(), PeriodicJobs: identity.PeriodicJobs()}, nil
+}
+
+// API configures the middlewares of the API group, in the order they run:
+// RateLimit (nil = none), authentication with Authn, then the others in AfterAuth order
+// and CSRF (nil = none), which need the principal.
+type API struct {
+	Authn     auth.Authenticator
+	RateLimit func(http.Handler) http.Handler
+	AfterAuth []func(http.Handler) http.Handler
+	CSRF      func(http.Handler) http.Handler
 }
 
 // NewRouter assembles middlewares, the public probes and the authenticated API.
-// mounts register module routes inside the API group, behind rateLimit (nil = none) and
-// authentication. The probes are never rate limited.
-func NewRouter(logger *slog.Logger, ping health.Pinger, authn auth.Authenticator, rateLimit func(http.Handler) http.Handler, mounts ...func(chi.Router)) http.Handler {
+// mounts register module routes inside the API group, behind the API middlewares. The
+// probes are never rate limited.
+func NewRouter(logger *slog.Logger, ping health.Pinger, api API, mounts ...func(chi.Router)) http.Handler {
 	r := chi.NewRouter()
 	// The access log runs inside the request span, so its line carries trace_id.
-	r.Use(httpx.RequestID, observability.HTTPMiddleware(), httpx.AccessLog(logger), httpx.Recoverer(logger))
+	r.Use(httpx.RequestID, observability.HTTPMiddleware(), httpx.AccessLog(logger), httpx.Recoverer(logger),
+		httpx.SecurityHeaders)
 	r.NotFound(httpx.NotFoundHandler(logger))
 	r.MethodNotAllowed(httpx.MethodNotAllowedHandler(logger))
 
@@ -82,10 +125,14 @@ func NewRouter(logger *slog.Logger, ping health.Pinger, authn auth.Authenticator
 	}), health.ChiServerOptions{BaseRouter: r, ErrorHandlerFunc: httpx.RequestErrorHandler})
 
 	r.Group(func(r chi.Router) {
-		if rateLimit != nil {
-			r.Use(rateLimit)
+		if api.RateLimit != nil {
+			r.Use(api.RateLimit)
 		}
-		r.Use(auth.Middleware(authn))
+		r.Use(auth.Middleware(api.Authn, logger))
+		r.Use(api.AfterAuth...)
+		if api.CSRF != nil {
+			r.Use(api.CSRF)
+		}
 		for _, mount := range mounts {
 			mount(r)
 		}

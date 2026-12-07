@@ -1,0 +1,43 @@
+-- name: InsertSession :exec
+INSERT INTO sessions (id, token_hash, user_id, auth_method, user_agent, ip, created_at, last_seen_at)
+VALUES (@id, @token_hash, @user_id, 'local', @user_agent, @ip, @now::timestamptz, @now::timestamptz);
+
+-- name: GetActiveSessionByTokenHash :one
+-- A session is active if not revoked, used in the last idle_ttl and younger than max_ttl.
+SELECT s.id, s.user_id, s.last_seen_at
+FROM sessions s
+WHERE s.token_hash = @token_hash
+  AND s.revoked_at IS NULL
+  AND s.last_seen_at > @idle_since
+  AND s.created_at > @created_since;
+
+-- name: TouchSession :exec
+-- At most one write per session and minute, whatever the number of requests.
+UPDATE sessions
+SET last_seen_at = @now::timestamptz
+WHERE id = @id AND last_seen_at < @touch_before;
+
+-- name: RevokeSession :execrows
+UPDATE sessions
+SET revoked_at = @now::timestamptz
+WHERE id = @id AND user_id = @user_id AND revoked_at IS NULL;
+
+-- name: RevokeUserSessions :exec
+-- Every session of the user, except keep (uuid.Nil keeps none).
+UPDATE sessions
+SET revoked_at = @now::timestamptz
+WHERE user_id = @user_id AND revoked_at IS NULL AND id <> @keep;
+
+-- name: ListActiveSessions :many
+SELECT id, user_agent, ip, created_at, last_seen_at
+FROM sessions
+WHERE user_id = @user_id
+  AND revoked_at IS NULL
+  AND last_seen_at > @idle_since
+  AND created_at > @created_since
+ORDER BY last_seen_at DESC, id DESC;
+
+-- name: DeleteExpiredSessions :execrows
+-- Sessions revoked, idle or past their maximum age before @before (retention, spec §8).
+DELETE FROM sessions
+WHERE revoked_at < @before::timestamptz OR last_seen_at < @idle_before OR created_at < @created_before;

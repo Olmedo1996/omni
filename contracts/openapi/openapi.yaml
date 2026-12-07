@@ -11,7 +11,7 @@ tags:
   - name: platform
     description: Process health (liveness and readiness).
   - name: identity
-    description: Users and the current session.
+    description: Users, login, sessions, email verification and password recovery.
 paths:
   /healthz:
     $ref: "./paths/platform.yaml#/healthz"
@@ -19,6 +19,28 @@ paths:
     $ref: "./paths/platform.yaml#/readyz"
   /api/v1/me:
     $ref: "./paths/identity.yaml#/me"
+  /api/v1/me/password:
+    $ref: "./paths/identity.yaml#/changePassword"
+  /api/v1/me/sessions:
+    $ref: "./paths/identity.yaml#/sessions"
+  /api/v1/me/sessions/revoke-others:
+    $ref: "./paths/identity.yaml#/revokeOtherSessions"
+  /api/v1/me/sessions/{id}:
+    $ref: "./paths/identity.yaml#/session"
+  /api/v1/auth/signup:
+    $ref: "./paths/identity.yaml#/signup"
+  /api/v1/auth/email-verification:
+    $ref: "./paths/identity.yaml#/verifyEmail"
+  /api/v1/auth/email-verification/resend:
+    $ref: "./paths/identity.yaml#/resendVerification"
+  /api/v1/auth/login:
+    $ref: "./paths/identity.yaml#/login"
+  /api/v1/auth/logout:
+    $ref: "./paths/identity.yaml#/logout"
+  /api/v1/auth/password/forgot:
+    $ref: "./paths/identity.yaml#/forgotPassword"
+  /api/v1/auth/password/reset:
+    $ref: "./paths/identity.yaml#/resetPassword"
 components:
   schemas:
     Problem:
@@ -29,6 +51,36 @@ components:
       $ref: "./schemas/health.yaml#/Health"
     Me:
       $ref: "./schemas/me.yaml#/Me"
+    Locale:
+      $ref: "./schemas/me.yaml#/Locale"
+    SignupRequest:
+      $ref: "./schemas/auth.yaml#/SignupRequest"
+    LoginRequest:
+      $ref: "./schemas/auth.yaml#/LoginRequest"
+    TokenRequest:
+      $ref: "./schemas/auth.yaml#/TokenRequest"
+    EmailRequest:
+      $ref: "./schemas/auth.yaml#/EmailRequest"
+    ResetPasswordRequest:
+      $ref: "./schemas/auth.yaml#/ResetPasswordRequest"
+    UpdateMeRequest:
+      $ref: "./schemas/auth.yaml#/UpdateMeRequest"
+    ChangePasswordRequest:
+      $ref: "./schemas/auth.yaml#/ChangePasswordRequest"
+    Accepted:
+      $ref: "./schemas/auth.yaml#/Accepted"
+    Session:
+      $ref: "./schemas/auth.yaml#/Session"
+    SessionList:
+      $ref: "./schemas/auth.yaml#/SessionList"
   responses:
     TooManyRequests:
       $ref: "./responses/errors.yaml#/TooManyRequests"
+    Unauthorized:
+      $ref: "./responses/errors.yaml#/Unauthorized"
+    Forbidden:
+      $ref: "./responses/errors.yaml#/Forbidden"
+    ValidationFailed:
+      $ref: "./responses/errors.yaml#/ValidationFailed"
+    ServiceUnavailable:
+      $ref: "./responses/errors.yaml#/ServiceUnavailable"

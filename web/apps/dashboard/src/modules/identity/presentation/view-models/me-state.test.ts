@@ -12,7 +12,14 @@ describe('toMeState', () => {
       toMeState({
         status: 'success',
         isFetching: false,
-        user: { id: 'x', email: 'dev@omni.local', displayName: 'Dev' },
+        user: {
+          id: 'x',
+          email: 'dev@omni.local',
+          displayName: 'Dev',
+          locale: 'es',
+          timeZone: 'UTC',
+          emailVerified: true,
+        },
       }),
     ).toEqual({ kind: 'ok', displayName: 'Dev', email: 'dev@omni.local' });
   });

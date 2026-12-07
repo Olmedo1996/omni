@@ -10,9 +10,6 @@ package ratelimit
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"net/netip"
 	"time"
@@ -71,8 +68,6 @@ func Key(key []byte, policy string, ip netip.Addr) string {
 	if ip.Is6() {
 		ip = netip.PrefixFrom(ip, 64).Masked().Addr()
 	}
-	mac := hmac.New(sha256.New, key)
 	b, _ := ip.MarshalBinary()
-	mac.Write(b)
-	return "rl:" + policy + ":" + hex.EncodeToString(mac.Sum(nil))[:32]
+	return HashKey(key, policy, string(b))
 }

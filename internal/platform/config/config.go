@@ -79,6 +79,10 @@ type Config struct {
 	RateLimitKey []byte
 	// TrustedProxies are the proxies whose X-Forwarded-For is believed.
 	TrustedProxies []netip.Prefix
+	// Auth configures login and the email links (spec 0003).
+	Auth Auth
+	// SMTP configures outgoing email (spec 0003).
+	SMTP SMTP
 }
 
 // IsDevelopment reports whether developer conveniences may be enabled.
@@ -129,6 +133,9 @@ func LoadFrom(role Role, getenv func(string) string) (Config, error) {
 	}
 
 	if err := loadRateLimit(&cfg, role, getenv); err != nil {
+		return Config{}, err
+	}
+	if err := loadAuth(&cfg, role, getenv); err != nil {
 		return Config{}, err
 	}
 	return cfg, nil

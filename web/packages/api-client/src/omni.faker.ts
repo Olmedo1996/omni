@@ -11,9 +11,14 @@ import {
   faker
 } from '@faker-js/faker';
 
+import {
+  Locale
+} from './omni.schemas';
 import type {
+  Accepted,
   Health,
-  Me
+  Me,
+  SessionList
 } from './omni.schemas';
 
 
@@ -21,5 +26,17 @@ export const getGetHealthzResponseMock = (overrideResponse: Partial<Extract<Heal
 
 export const getGetReadyzResponseMock = (overrideResponse: Partial<Extract<Health, object>> = {}): Health => ({status: faker.helpers.arrayElement(['ok'] as const), ...overrideResponse})
 
-export const getGetMeResponseMock = (overrideResponse: Partial<Extract<Me, object>> = {}): Me => ({id: faker.string.uuid(), email: faker.string.alpha({length: {min: 10, max: 20}}), display_name: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getGetMeResponseMock = (overrideResponse: Partial<Extract<Me, object>> = {}): Me => ({id: faker.string.uuid(), email: faker.string.alpha({length: {min: 10, max: 20}}), display_name: faker.string.alpha({length: {min: 10, max: 20}}), locale: faker.helpers.arrayElement(Object.values(Locale)), time_zone: faker.string.alpha({length: {min: 10, max: 20}}), email_verified: faker.datatype.boolean(), ...overrideResponse})
+
+export const getUpdateMeResponseMock = (overrideResponse: Partial<Extract<Me, object>> = {}): Me => ({id: faker.string.uuid(), email: faker.string.alpha({length: {min: 10, max: 20}}), display_name: faker.string.alpha({length: {min: 10, max: 20}}), locale: faker.helpers.arrayElement(Object.values(Locale)), time_zone: faker.string.alpha({length: {min: 10, max: 20}}), email_verified: faker.datatype.boolean(), ...overrideResponse})
+
+export const getListSessionsResponseMock = (overrideResponse: Partial<Extract<SessionList, object>> = {}): SessionList => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), user_agent: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), ip: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), created_at: faker.date.past().toISOString().slice(0, 19) + 'Z', last_seen_at: faker.date.past().toISOString().slice(0, 19) + 'Z', current: faker.datatype.boolean()})), ...overrideResponse})
+
+export const getSignupResponseMock = (overrideResponse: Partial<Extract<Accepted, object>> = {}): Accepted => ({status: faker.helpers.arrayElement(['accepted'] as const), ...overrideResponse})
+
+export const getResendVerificationResponseMock = (overrideResponse: Partial<Extract<Accepted, object>> = {}): Accepted => ({status: faker.helpers.arrayElement(['accepted'] as const), ...overrideResponse})
+
+export const getLoginResponseMock = (overrideResponse: Partial<Extract<Me, object>> = {}): Me => ({id: faker.string.uuid(), email: faker.string.alpha({length: {min: 10, max: 20}}), display_name: faker.string.alpha({length: {min: 10, max: 20}}), locale: faker.helpers.arrayElement(Object.values(Locale)), time_zone: faker.string.alpha({length: {min: 10, max: 20}}), email_verified: faker.datatype.boolean(), ...overrideResponse})
+
+export const getForgotPasswordResponseMock = (overrideResponse: Partial<Extract<Accepted, object>> = {}): Accepted => ({status: faker.helpers.arrayElement(['accepted'] as const), ...overrideResponse})
 

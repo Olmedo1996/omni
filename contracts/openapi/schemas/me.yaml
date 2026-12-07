@@ -1,6 +1,6 @@
 Me:
   type: object
-  required: [id, email, display_name]
+  required: [id, email, display_name, locale, time_zone, email_verified]
   properties:
     id:
       type: string
@@ -9,3 +9,13 @@ Me:
       type: string
     display_name:
       type: string
+    locale:
+      $ref: "#/Locale"
+    time_zone:
+      type: string
+      description: IANA time zone, for example Europe/Madrid.
+    email_verified:
+      type: boolean
+Locale:
+  type: string
+  enum: [es, en]

@@ -7,54 +7,217 @@ package sqlcgen
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 )
 
+const getUserByEmail = `-- name: GetUserByEmail :one
+SELECT id, email, display_name, email_verified_at, locale, time_zone
+FROM users
+WHERE email = $1
+`
+
+type GetUserByEmailRow struct {
+	ID              uuid.UUID
+	Email           string
+	DisplayName     string
+	EmailVerifiedAt *time.Time
+	Locale          string
+	TimeZone        string
+}
+
+func (q *Queries) GetUserByEmail(ctx context.Context, email string) (GetUserByEmailRow, error) {
+	row := q.db.QueryRow(ctx, getUserByEmail, email)
+	var i GetUserByEmailRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.DisplayName,
+		&i.EmailVerifiedAt,
+		&i.Locale,
+		&i.TimeZone,
+	)
+	return i, err
+}
+
 const getUserByID = `-- name: GetUserByID :one
-SELECT id, email, display_name
+SELECT id, email, display_name, email_verified_at, locale, time_zone
 FROM users
 WHERE id = $1
 `
 
 type GetUserByIDRow struct {
-	ID          uuid.UUID
-	Email       string
-	DisplayName string
+	ID              uuid.UUID
+	Email           string
+	DisplayName     string
+	EmailVerifiedAt *time.Time
+	Locale          string
+	TimeZone        string
 }
 
 func (q *Queries) GetUserByID(ctx context.Context, id uuid.UUID) (GetUserByIDRow, error) {
 	row := q.db.QueryRow(ctx, getUserByID, id)
 	var i GetUserByIDRow
-	err := row.Scan(&i.ID, &i.Email, &i.DisplayName)
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.DisplayName,
+		&i.EmailVerifiedAt,
+		&i.Locale,
+		&i.TimeZone,
+	)
+	return i, err
+}
+
+const insertUserIfAbsent = `-- name: InsertUserIfAbsent :one
+INSERT INTO users (id, email, display_name, locale, time_zone, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6::timestamptz, $6::timestamptz)
+ON CONFLICT (email) DO NOTHING
+RETURNING id, email, display_name, email_verified_at, locale, time_zone
+`
+
+type InsertUserIfAbsentParams struct {
+	ID          uuid.UUID
+	Email       string
+	DisplayName string
+	Locale      string
+	TimeZone    string
+	Now         time.Time
+}
+
+type InsertUserIfAbsentRow struct {
+	ID              uuid.UUID
+	Email           string
+	DisplayName     string
+	EmailVerifiedAt *time.Time
+	Locale          string
+	TimeZone        string
+}
+
+// Sign-up: returns the new row, or no row (pgx.ErrNoRows) if the email already exists.
+func (q *Queries) InsertUserIfAbsent(ctx context.Context, arg InsertUserIfAbsentParams) (InsertUserIfAbsentRow, error) {
+	row := q.db.QueryRow(ctx, insertUserIfAbsent,
+		arg.ID,
+		arg.Email,
+		arg.DisplayName,
+		arg.Locale,
+		arg.TimeZone,
+		arg.Now,
+	)
+	var i InsertUserIfAbsentRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.DisplayName,
+		&i.EmailVerifiedAt,
+		&i.Locale,
+		&i.TimeZone,
+	)
+	return i, err
+}
+
+const markEmailVerified = `-- name: MarkEmailVerified :exec
+UPDATE users
+SET email_verified_at = $1::timestamptz, updated_at = $1::timestamptz
+WHERE id = $2 AND email_verified_at IS NULL
+`
+
+type MarkEmailVerifiedParams struct {
+	Now time.Time
+	ID  uuid.UUID
+}
+
+func (q *Queries) MarkEmailVerified(ctx context.Context, arg MarkEmailVerifiedParams) error {
+	_, err := q.db.Exec(ctx, markEmailVerified, arg.Now, arg.ID)
+	return err
+}
+
+const updateProfile = `-- name: UpdateProfile :one
+UPDATE users
+SET display_name = $1, locale = $2, time_zone = $3, updated_at = $4::timestamptz
+WHERE id = $5
+RETURNING id, email, display_name, email_verified_at, locale, time_zone
+`
+
+type UpdateProfileParams struct {
+	DisplayName string
+	Locale      string
+	TimeZone    string
+	Now         time.Time
+	ID          uuid.UUID
+}
+
+type UpdateProfileRow struct {
+	ID              uuid.UUID
+	Email           string
+	DisplayName     string
+	EmailVerifiedAt *time.Time
+	Locale          string
+	TimeZone        string
+}
+
+func (q *Queries) UpdateProfile(ctx context.Context, arg UpdateProfileParams) (UpdateProfileRow, error) {
+	row := q.db.QueryRow(ctx, updateProfile,
+		arg.DisplayName,
+		arg.Locale,
+		arg.TimeZone,
+		arg.Now,
+		arg.ID,
+	)
+	var i UpdateProfileRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.DisplayName,
+		&i.EmailVerifiedAt,
+		&i.Locale,
+		&i.TimeZone,
+	)
 	return i, err
 }
 
 const upsertDevUser = `-- name: UpsertDevUser :one
-INSERT INTO users (id, email, display_name)
-VALUES ($1, $2, $3)
-ON CONFLICT (email) DO UPDATE SET email = users.email
-RETURNING id, email, display_name
+INSERT INTO users (id, email, display_name, email_verified_at)
+VALUES ($1, $2, $3, $4::timestamptz)
+ON CONFLICT (email) DO UPDATE SET email_verified_at = coalesce(users.email_verified_at, excluded.email_verified_at)
+RETURNING id, email, display_name, email_verified_at, locale, time_zone
 `
 
 type UpsertDevUserParams struct {
 	ID          uuid.UUID
 	Email       string
 	DisplayName string
+	Now         time.Time
 }
 
 type UpsertDevUserRow struct {
-	ID          uuid.UUID
-	Email       string
-	DisplayName string
+	ID              uuid.UUID
+	Email           string
+	DisplayName     string
+	EmailVerifiedAt *time.Time
+	Locale          string
+	TimeZone        string
 }
 
-// ONLY for the development user (spec 0001). Concurrent callers get the same row in a
-// single statement: the no-op DO UPDATE makes RETURNING yield the existing row.
-// Do NOT reuse it for real sign-up (spec 0003): it would silently link to an existing account.
+// ONLY for the development user (spec 0001, completed in 0003). Concurrent callers get the
+// same row in a single statement; the user is marked as verified.
+// Do NOT reuse it for real sign-up: it would silently link to an existing account.
 func (q *Queries) UpsertDevUser(ctx context.Context, arg UpsertDevUserParams) (UpsertDevUserRow, error) {
-	row := q.db.QueryRow(ctx, upsertDevUser, arg.ID, arg.Email, arg.DisplayName)
+	row := q.db.QueryRow(ctx, upsertDevUser,
+		arg.ID,
+		arg.Email,
+		arg.DisplayName,
+		arg.Now,
+	)
 	var i UpsertDevUserRow
-	err := row.Scan(&i.ID, &i.Email, &i.DisplayName)
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.DisplayName,
+		&i.EmailVerifiedAt,
+		&i.Locale,
+		&i.TimeZone,
+	)
 	return i, err
 }

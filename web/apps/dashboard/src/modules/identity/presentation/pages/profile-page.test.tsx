@@ -1,0 +1,176 @@
+import { getChangePasswordMockHandler, getGetMeMockHandler, getUpdateMeMockHandler } from '@omni/api-client/msw';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
+import { setupServer } from 'msw/node';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { renderApp } from '@/test/render-app';
+
+const ME = {
+  id: '0193a6a4-0000-7000-8000-000000000001',
+  email: 'dev@omni.local',
+  display_name: 'Dev',
+  locale: 'es' as const,
+  time_zone: 'Europe/Madrid',
+  email_verified: true,
+};
+
+const FIREFOX = 'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0';
+const CHROME_MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/537.36 Chrome/140.0 Safari/537.36';
+
+function problem(status: number, code: string, extra: Record<string, unknown> = {}) {
+  return HttpResponse.json(
+    { type: 'about:blank', title: 'x', status, code, instance: '/x', request_id: 'r', ...extra },
+    { status, headers: { 'Content-Type': 'application/problem+json' } },
+  );
+}
+
+/** A small in-memory backend for the sessions endpoints. */
+function sessionsBackend() {
+  let sessions = [
+    {
+      id: 's-me',
+      user_agent: FIREFOX,
+      created_at: '2026-12-01T10:00:00Z',
+      last_seen_at: '2026-12-06T10:00:00Z',
+      current: true,
+    },
+    {
+      id: 's-mac',
+      user_agent: CHROME_MAC,
+      created_at: '2026-12-02T10:00:00Z',
+      last_seen_at: '2026-12-05T10:00:00Z',
+      current: false,
+    },
+    { id: 's-old', created_at: '2026-11-20T10:00:00Z', last_seen_at: '2026-11-21T10:00:00Z', current: false },
+  ];
+  const revoked: string[] = [];
+  server.use(
+    http.get('*/api/v1/me/sessions', () => HttpResponse.json({ items: sessions })),
+    http.delete('*/api/v1/me/sessions/:id', ({ params }) => {
+      revoked.push(String(params.id));
+      sessions = sessions.filter((s) => s.id !== params.id);
+      return new HttpResponse(null, { status: 204 });
+    }),
+    http.post('*/api/v1/me/sessions/revoke-others', () => {
+      revoked.push('others');
+      sessions = sessions.filter((s) => s.current);
+      return new HttpResponse(null, { status: 204 });
+    }),
+  );
+  return revoked;
+}
+
+const server = setupServer();
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
+beforeEach(() => server.use(getGetMeMockHandler(ME)));
+afterEach(() => server.resetHandlers());
+afterAll(() => server.close());
+
+describe('/settings/profile', () => {
+  it('is reachable from the navigation and saves the profile', async () => {
+    sessionsBackend();
+    let body: unknown;
+    server.use(
+      getUpdateMeMockHandler(async ({ request }) => {
+        body = await request.json();
+        return { ...ME, display_name: 'Dev Ops', time_zone: 'America/Bogota' };
+      }),
+    );
+    renderApp('/');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('link', { name: 'Perfil' }));
+
+    const name = await screen.findByLabelText('Nombre');
+    expect(name).toHaveValue('Dev');
+    expect(screen.getByLabelText('Zona horaria')).toHaveValue('Europe/Madrid');
+    await user.clear(name);
+    await user.type(name, 'Dev Ops');
+    await user.selectOptions(screen.getByLabelText('Zona horaria'), 'America/Bogota');
+    await user.click(screen.getByRole('button', { name: 'Guardar perfil' }));
+
+    expect(await screen.findByText('Guardado.')).toBeInTheDocument();
+    expect(body).toEqual({ display_name: 'Dev Ops', locale: 'es', time_zone: 'America/Bogota' });
+  });
+
+  it('shows a wrong current password next to its field', async () => {
+    sessionsBackend();
+    server.use(
+      http.post('*/api/v1/me/password', () =>
+        problem(422, 'validation_failed', { errors: [{ field: 'current_password', code: 'invalid_password' }] }),
+      ),
+    );
+    renderApp('/settings/profile');
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Contraseña actual'), 'not-my-password');
+    await user.type(screen.getByLabelText('Contraseña nueva'), 'brand-new-password');
+    await user.click(screen.getByRole('button', { name: 'Cambiar contraseña' }));
+    expect(await screen.findByText('La contraseña no es correcta.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Contraseña actual')).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('changes the password and says the other sessions were closed', async () => {
+    sessionsBackend();
+    let body: unknown;
+    server.use(
+      getChangePasswordMockHandler(async ({ request }) => {
+        body = await request.json();
+      }),
+    );
+    renderApp('/settings/profile');
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Contraseña actual'), 'omni-dev-password');
+    await user.type(screen.getByLabelText('Contraseña nueva'), 'brand-new-password');
+    await user.click(screen.getByRole('button', { name: 'Cambiar contraseña' }));
+    expect(await screen.findByText(/Hemos cerrado tus otras sesiones/)).toBeInTheDocument();
+    expect(body).toEqual({ current_password: 'omni-dev-password', new_password: 'brand-new-password' });
+    expect(screen.getByLabelText('Contraseña actual')).toHaveValue('');
+  });
+
+  it('lists sessions with this browser first and closes one or the others', async () => {
+    const revoked = sessionsBackend();
+    renderApp('/settings/profile');
+    const list = await screen.findByRole('list');
+    const items = await within(list).findAllByRole('listitem');
+    expect(items.map((li) => li.textContent)).toEqual([
+      expect.stringMatching(/^Firefox en Linux \(este navegador\)/),
+      expect.stringMatching(/^Chrome en macOS/),
+      expect.stringMatching(/^Dispositivo desconocido/),
+    ]);
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Cerrar la sesión de Chrome en macOS' }));
+    await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(2));
+    await user.click(screen.getByRole('button', { name: 'Cerrar las demás sesiones' }));
+    await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(1));
+    expect(screen.queryByRole('button', { name: 'Cerrar las demás sesiones' })).not.toBeInTheDocument();
+    expect(revoked).toEqual(['s-mac', 'others']);
+  });
+
+  it('closing this browser session is a logout', async () => {
+    const revoked = sessionsBackend();
+    const { router } = renderApp('/settings/profile');
+    // After the session is closed, /me answers 401.
+    const user = userEvent.setup();
+    const button = await screen.findByRole('button', { name: 'Cerrar esta sesión' });
+    server.use(http.get('*/api/v1/me', () => problem(401, 'unauthorized')));
+    await user.click(button);
+    expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/login');
+    expect(revoked).toEqual(['s-me']);
+  });
+
+  it('goes to /login?expired=1 when the session ended elsewhere', async () => {
+    // The session is revoked from another browser after the page loaded the user.
+    server.use(
+      http.get('*/api/v1/me/sessions', () => {
+        server.use(http.get('*/api/v1/me', () => problem(401, 'unauthorized')));
+        return problem(401, 'unauthorized');
+      }),
+    );
+    const { router } = renderApp('/settings/profile');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+    expect(router.state.location.search).toEqual({ expired: 1 });
+  });
+});

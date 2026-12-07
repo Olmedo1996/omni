@@ -105,10 +105,30 @@ MIGRATION_DATABASE_URL=postgres://omni:omni@localhost:5432/omni?sslmode=disable
 
 y ejecuta `make migrate && make db-app-user` una vez (vale con el volumen de datos que ya tienes).
 
-Abre http://localhost:5173: debe decir **"Hola, Dev"**. El usuario `dev@omni.local` existe solo con
-`APP_ENV=development` (lo fija tu `.env`); sin `APP_ENV` el backend se comporta como producción y
-`/api/v1/me` responde `401`. En desarrollo la API escucha solo en `127.0.0.1` (variable `API_HOST`). `make dev` lee `.env` a través de mise: si no usas `mise activate`, ejecútalo
-como `mise exec -- make dev`.
+Abre http://localhost:5173: te lleva a **/login** (desde la spec 0003 todo está detrás del login).
+Entra con el usuario de desarrollo **`dev@omni.local`** y la contraseña de `DEV_USER_PASSWORD`
+(`omni-dev-password` por defecto); debe decir **"Hola, Dev"**. Ese usuario solo existe con
+`APP_ENV=development` (lo fija tu `.env`); sin `APP_ENV` el backend se comporta como producción. En
+desarrollo la API escucha solo en `127.0.0.1` (variable `API_HOST`). `make dev` lee `.env` a través de
+mise: si no usas `mise activate`, ejecútalo como `mise exec -- make dev`.
+
+**Correos (registro, confirmación, recuperar contraseña).** En desarrollo salen por SMTP a Mailpit:
+ábrelo en http://localhost:8025 y pulsa el enlace del correo. Los envía el worker de River, así que
+hace falta `omni all` (lo que arranca `make dev`) o `omni worker` además de `omni api`.
+
+Variables nuevas de la spec 0003 (todas en `.env.example`; en producción las marcadas con * son obligatorias):
+
+| Variable | Para qué | Desarrollo |
+|---|---|---|
+| `APP_PUBLIC_URL`* | Origen del dashboard: enlaces de los correos y comprobación de `Origin` (CSRF). En producción debe ser `https` | `http://localhost:5173` |
+| `AUTH_SECRET`* | Clave HMAC del token CSRF (32+ caracteres; genera una con `openssl rand -base64 48`) | Fija de desarrollo |
+| `SIGNUP_ENABLED` | Registro público abierto | `false` si no se define; `.env.example` lo pone a `true` |
+| `AUTH_HASH_CONCURRENCY` | Hashes Argon2id simultáneos por proceso (≈19 MiB cada uno) | `4` |
+| `DEV_USER_PASSWORD` | Contraseña de `dev@omni.local` (solo desarrollo) | `omni-dev-password` |
+| `SMTP_HOST`*, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM`*, `SMTP_TLS` | Correo saliente (`SMTP_TLS`: `none`, `starttls` o `tls`) | Mailpit en `localhost:1025`, `none` |
+
+Si tu `.env` es anterior a la spec 0003, copia esas líneas desde `.env.example`. `SMTP_FROM` va entre
+comillas porque lleva `<` y `>` (los scripts de `scripts/db/` leen `.env` con bash).
 
 | Comando | Qué hace |
 |---|---|
@@ -119,7 +139,7 @@ como `mise exec -- make dev`.
 | `go run ./cmd/omni worker` | Solo los jobs en segundo plano (River), sin HTTP. `omni all` hace API + jobs en un proceso |
 | `make app-up` · `make app-down` | Backend en Docker (`omni-migrate`, `make db-app-user` y después `omni` y `omni-worker`, perfil `app`), publicado solo en `127.0.0.1:8080` |
 | `curl localhost:8080/healthz` · `curl localhost:8080/readyz` | Vivo · listo (BD disponible) |
-| `make e2e` | Playwright contra `make dev` en marcha (`pnpm -C web/apps/dashboard exec playwright install chromium` la primera vez) |
+| `make e2e` | Playwright contra `make dev` en marcha (`pnpm -C web/apps/dashboard exec playwright install chromium` la primera vez). Necesita Mailpit y `SIGNUP_ENABLED=true`: se registra y lee los enlaces de los correos |
 
 ## 6. Referencia de Chatwoot (opcional, recomendado)
 

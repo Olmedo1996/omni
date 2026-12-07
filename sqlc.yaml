@@ -15,3 +15,15 @@ sql:
             go_type: github.com/google/uuid.UUID
           - db_type: citext
             go_type: string
+          - db_type: timestamptz
+            go_type: time.Time
+          - db_type: timestamptz
+            go_type:
+              type: time.Time
+              pointer: true
+            nullable: true
+          - db_type: text
+            go_type:
+              type: string
+              pointer: true
+            nullable: true
