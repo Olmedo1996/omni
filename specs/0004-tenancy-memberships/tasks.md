@@ -110,7 +110,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T11
 
-## T13 · Concurrencia y aislamiento entre empresas  [estado: todo]
+## T13 · Concurrencia y aislamiento entre empresas  [estado: done]
 - Módulo dueño: tenancy
 - Depende de: T8, T10, T11, T12
 - Archivos probables: `internal/modules/tenancy/{concurrency_integration_test.go,isolation_integration_test.go}`
