@@ -1,6 +1,6 @@
 # 0003 · Login local con email y contraseña
 
-**Estado:** Approved (Diego, 2026-12-06) · **Módulo dueño:** identity (backend `internal/modules/identity`, frontend `web/apps/dashboard/src/modules/identity`) · **Fecha:** 2026-12-06
+**Estado:** Implemented (2026-12-07; aprobada por Diego el 2026-12-06) · **Módulo dueño:** identity (backend `internal/modules/identity`, frontend `web/apps/dashboard/src/modules/identity`) · **Fecha:** 2026-12-06
 
 > Segunda spec de la Fase 1 en el backlog de la [spec 0000](../0000-mvp-scope/spec.md#16-backlog-ordenado-de-specs). Depende de la [0002](../0002-platform-foundation/spec.md) (implementada) y de la estructura de frontend de [ADR-0036](../../docs/adr/0036-frontend-hexagonal-modules.md) (PR #14). Cubre I1, I5 e I6 de [chatwoot-features.md](../../docs/research/chatwoot-features.md) y el paso de login del journey A1.
 
@@ -271,6 +271,35 @@ Pantallas en `web/apps/dashboard/src/modules/identity/presentation/` (ADR-0036),
 - [ ] Sin sesión, cualquier ruta del dashboard salvo las públicas lleva a `/login?redirect=…`.
 - [ ] 20 registros simultáneos con el mismo email crean 1 usuario; 10 usos simultáneos del mismo token tienen 1 éxito.
 - [ ] `make check` y `make test-int` en verde.
+
+### Verificación (implementación, 2026-12-07)
+
+| # | Criterio | Cómo se verifica |
+|---|---|---|
+| 1 | Registro → 202, correo con enlace de 24 h, sin login hasta confirmar | `TestSignup_EndToEndWithMailpit` (`internal/bootstrap`), `TestSignup_VerifyAndLogin`, `TestSessionAndTokenTimes`; E2E `auth.spec.ts` |
+| 2 | Email existente: misma respuesta y correo "ya tienes cuenta" | `TestSignup_ExistingEmail`, `TestEnumeration_SameAnswers` |
+| 3 | Registro desactivado → 403 `signup_disabled` | `TestSignup_DisabledByDefault` |
+| 4 | Contraseña corta, común o igual al email → 422 en `password` | `TestValidatePassword`, `TestSignup_Rejections` |
+| 5 | Login → cookie HttpOnly de sesión + CSRF; `GET /me` | `TestLogin_SetsCookies`, `TestDevUser_LoginAndMe` |
+| 6 | Email inexistente o contraseña mala → 401 idéntico | `TestLogin_Failures`, `TestEnumeration_SameAnswers`, `TestEnumeration_LoginTiming` |
+| 7 | 10 fallos en 15 min → 429 con `Retry-After` | `TestLoginRateLimit_PerEmail` (Valkey real), `TestLogin_RateLimited` |
+| 8 | Sin token CSRF válido u `Origin` ajeno → 403 `csrf_failed` | `TestProtect`, `TestCSRF_LogoutWithoutTokenIsForbidden`, `TestCSRF_OtherSessionTokenAndForeignOrigin`, `TestPublicAuthRoute_CoversTheContract` |
+| 9 | Sesión 7 días sin uso o 30 días → 401 | `TestAuthenticate_ExpiryAndTouch` |
+| 10 | Reset revoca todas las sesiones; enlace de un uso | `TestResetPassword`, `TestResetPassword_Expired`, `TestConcurrent_ConsumeTokenOnce`; E2E `auth.spec.ts` |
+| 11 | Cambio de contraseña revoca las demás, la actual sigue | `TestChangePassword`; `profile-page.test.tsx` |
+| 12 | Ver y cerrar sesiones; las de otro usuario → 404 | `TestSessions_ListAndRevoke`; `profile-page.test.tsx`; E2E `auth.spec.ts` |
+| 13 | Editar nombre, idioma, zona horaria; zona inválida → 422 | `TestUpdateProfile`; `profile-page.test.tsx` |
+| 14 | Nada en claro en BD; logs sin PII | `TestLogin` (solo hash del token), `TestQueries_SessionLifecycle`, `TestLogin_LogsWithoutPII`, `TestSMTPSender_ErrorHasNoRecipient` |
+| 15 | Sin `DevAuthenticator`; `dev@omni.local` solo en desarrollo | `TestDevUser_OnlyInDevelopment`, `TestEnsureDevUser`; E2E `me.spec.ts` |
+| 16 | Sin sesión → `/login?redirect=…` | `login-flow.test.tsx`; E2E `me.spec.ts`, `auth.spec.ts` |
+| 17 | 20 registros → 1 usuario; 10 usos del token → 1 éxito | `TestConcurrent_SignupSameEmail`, `TestConcurrent_VerifySameToken`, `TestConcurrent_ConsumeTokenOnce` |
+| 18 | `make check` y `make test-int` en verde | Ejecutados en la rama; también `make test-race`, integración con `-race` y `make e2e` |
+
+Desviaciones y hallazgos:
+- La revisión encontró un bloqueo mutuo en el rehash con logins simultáneos: el rehash va en su propia transacción y un login cuyo hash cambió entre medias se comprueba una vez más (`TestConcurrent_LoginsWhileRehashing`). El test de carrera de T11 llevó a comparar el hash, no `password_changed_at` (plan §5).
+- Los correos no incluyen el nombre que escribe quien se registra (texto de un posible atacante en correos de omni).
+- `APP_PUBLIC_URL` debe ser `https` en producción (salvo loopback); la clave CSRF fija solo se usa en desarrollo.
+- Pendiente de decisión: registro sobre una cuenta sin confirmar con otra contraseña (la regla del §4 permite que alguien registre antes el email de otra persona).
 
 ## 13. Rollout
 
