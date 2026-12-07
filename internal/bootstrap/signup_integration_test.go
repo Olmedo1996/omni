@@ -61,12 +61,20 @@ func TestSignup_EndToEndWithMailpit(t *testing.T) {
 	require.Equal(t, http.StatusAccepted, again.Code)
 	require.Equal(t, rec.Body.String(), again.Body.String())
 
-	msgs := mp.WaitFor(t, 1)
-	require.Equal(t, "ana@example.com", msgs[0].To)
-	require.Equal(t, "Confirm your email for omni", msgs[0].Subject)
-	i := strings.Index(msgs[0].Text, devOrigin+"/verify-email?token=")
-	require.GreaterOrEqual(t, i, 0, msgs[0].Text)
-	token := strings.Fields(msgs[0].Text[i+len(devOrigin+"/verify-email?token="):])[0]
+	// Two emails, in any order: the confirmation of the first sign-up and, for the second
+	// one on the still unconfirmed account, the link to choose the password (spec §4).
+	msgs := mp.WaitFor(t, 2)
+	subjects := map[string]string{}
+	for _, m := range msgs {
+		require.Equal(t, "ana@example.com", m.To)
+		subjects[m.Subject] = m.Text
+	}
+	require.Contains(t, subjects["Termina tu registro en omni"], devOrigin+"/reset-password?token=")
+	verify, ok := subjects["Confirm your email for omni"]
+	require.True(t, ok, "subjects: %v", subjects)
+	i := strings.Index(verify, devOrigin+"/verify-email?token=")
+	require.GreaterOrEqual(t, i, 0, verify)
+	token := strings.Fields(verify[i+len(devOrigin+"/verify-email?token="):])[0]
 
 	rec = post(t, h, "/api/v1/auth/login", `{"email":"ana@example.com","password":"correct horse battery"}`)
 	require.Equal(t, http.StatusForbidden, rec.Code)
