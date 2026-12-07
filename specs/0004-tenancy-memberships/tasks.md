@@ -29,7 +29,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: migración sí
 - Paralelizable con: T5
 
-## T4 · identity: API en la transacción del llamador y empresa activa  [estado: todo]
+## T4 · identity: API en la transacción del llamador y empresa activa  [estado: done]
 - Módulo dueño: identity
 - Depende de: T3
 - Archivos probables: `internal/modules/identity/identity.go`, `app/{tenancy_support.go,ports.go,service.go}`, `adapters/postgres/repo.go`, tests

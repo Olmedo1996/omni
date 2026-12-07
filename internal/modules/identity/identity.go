@@ -8,7 +8,10 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/Olmedo1996/omni/internal/modules/identity/app"
+	"github.com/Olmedo1996/omni/internal/modules/identity/domain"
 	"github.com/Olmedo1996/omni/internal/platform/auth"
 	"github.com/Olmedo1996/omni/internal/platform/db"
 	"github.com/Olmedo1996/omni/internal/platform/ratelimit"
@@ -52,5 +55,104 @@ func (a SessionAuthenticator) Authenticate(r *http.Request) (auth.Principal, boo
 	if err != nil || !ok {
 		return auth.Principal{}, false, err
 	}
-	return auth.Principal{UserID: got.UserID, SessionID: got.SessionID}, true, nil
+	return auth.Principal{UserID: got.UserID, SessionID: got.SessionID, ActiveTenantID: got.ActiveTenantID}, true, nil
+}
+
+// ---- API for the tenancy module (spec 0004) ----
+//
+// The methods ending in Tx run in the transaction of ctx and never open their own:
+// identity tables are global, so they work inside the caller's tx.WithTenant.
+
+// Errors of the tenancy API. Validation errors are *ValidationError (422 with the field
+// codes of spec 0003).
+var (
+	// ErrAccountExists: an account with that email exists (409 account_exists).
+	ErrAccountExists = domain.ErrAccountExists
+	// ErrBusy: too many password hashes in progress (503).
+	ErrBusy = domain.ErrBusy
+	// ErrSessionNotFound: the session is no longer active.
+	ErrSessionNotFound = domain.ErrSessionNotFound
+)
+
+// ValidationError lists invalid fields.
+type ValidationError = domain.ValidationError
+
+// FieldError is one invalid field of a ValidationError.
+type FieldError = domain.FieldError
+
+// PreparedPassword is a checked and hashed password (PreparePassword).
+type PreparedPassword = app.PreparedPassword
+
+// NewUser is a user to create from /setup or an invitation.
+type NewUser = app.NewUser
+
+// AccountState says whether an account exists for an email and is confirmed.
+type AccountState = app.AccountState
+
+// Account states.
+const (
+	AccountNone       = app.AccountNone
+	AccountUnverified = app.AccountUnverified
+	AccountVerified   = app.AccountVerified
+)
+
+// UserSummary is what other modules may know of a user.
+type UserSummary struct {
+	ID            uuid.UUID
+	Email         string
+	DisplayName   string
+	Locale        string
+	TimeZone      string
+	EmailVerified bool
+}
+
+// PreparePassword checks password with the policy of spec 0003 (email may be empty when
+// not known yet) and hashes it. Call it outside any transaction.
+func (m *Module) PreparePassword(ctx context.Context, email, password string) (PreparedPassword, error) {
+	return m.svc.PreparePassword(ctx, email, password)
+}
+
+// CreateUserTx creates a confirmed user with a local identity; an existing email returns
+// ErrAccountExists.
+func (m *Module) CreateUserTx(ctx context.Context, u NewUser, p PreparedPassword) (uuid.UUID, error) {
+	return m.svc.CreateUserTx(ctx, u, p)
+}
+
+// CreateOrClaimUserTx is CreateUserTx that also claims an unconfirmed account (new
+// password, confirmed, sessions revoked). A confirmed one returns ErrAccountExists.
+func (m *Module) CreateOrClaimUserTx(ctx context.Context, u NewUser, p PreparedPassword) (uuid.UUID, error) {
+	return m.svc.CreateOrClaimUserTx(ctx, u, p)
+}
+
+// AccountState runs in its own global transaction.
+func (m *Module) AccountState(ctx context.Context, email string) (AccountState, error) {
+	return m.svc.AccountState(ctx, email)
+}
+
+// UsersByIDsTx returns the existing users of ids.
+func (m *Module) UsersByIDsTx(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]UserSummary, error) {
+	users, err := m.svc.UsersByIDsTx(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]UserSummary, len(users))
+	for id, u := range users {
+		out[id] = UserSummary{ID: u.ID, Email: u.Email, DisplayName: u.DisplayName, Locale: u.Locale, TimeZone: u.TimeZone, EmailVerified: u.EmailVerified}
+	}
+	return out, nil
+}
+
+// UserIDByEmailTx returns the id of the user with that email, if any.
+func (m *Module) UserIDByEmailTx(ctx context.Context, email string) (uuid.UUID, bool, error) {
+	return m.svc.UserIDByEmailTx(ctx, email)
+}
+
+// SetActiveTenantTx stores the active company of a session (membership already checked).
+func (m *Module) SetActiveTenantTx(ctx context.Context, sessionID, userID, tenantID uuid.UUID) error {
+	return m.svc.SetActiveTenantTx(ctx, sessionID, userID, tenantID)
+}
+
+// ClearActiveTenantTx removes tenantID from every session of userID.
+func (m *Module) ClearActiveTenantTx(ctx context.Context, userID, tenantID uuid.UUID) error {
+	return m.svc.ClearActiveTenantTx(ctx, userID, tenantID)
 }

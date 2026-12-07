@@ -47,7 +47,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	}
 	ident := identity.New(deps)
 	if cfg.IsDevelopment() {
-		if err := ident.EnsureDevUser(ctx); err != nil {
+		if _, err := ident.EnsureDevUser(ctx); err != nil {
 			return nil, fmt.Errorf("bootstrap: %w", err)
 		}
 		logger.InfoContext(ctx, "development user ready", slog.String("email", identity.DevUserEmail))

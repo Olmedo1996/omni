@@ -26,6 +26,8 @@ type Users interface {
 	MarkEmailVerified(ctx context.Context, id uuid.UUID, now time.Time) error
 	// UpsertDevUser creates or returns the verified development user.
 	UpsertDevUser(ctx context.Context, u domain.User, now time.Time) (domain.User, error)
+	// ListByIDs returns the users of ids that exist, in no particular order.
+	ListByIDs(ctx context.Context, ids []uuid.UUID) ([]domain.User, error)
 }
 
 // LocalIdentity is the email + password login method of a user.
@@ -66,6 +68,8 @@ type ActiveSession struct {
 	ID         uuid.UUID
 	UserID     uuid.UUID
 	LastSeenAt time.Time
+	// ActiveTenantID is the active company of the session (spec 0004), uuid.Nil if none.
+	ActiveTenantID uuid.UUID
 }
 
 // Sessions is the sessions repository. Every method runs in the transaction of ctx.
@@ -83,6 +87,11 @@ type Sessions interface {
 	ListActive(ctx context.Context, userID uuid.UUID, now time.Time) ([]domain.Session, error)
 	// DeleteExpired applies the retention of spec 0003 §8.
 	DeleteExpired(ctx context.Context, now time.Time) (int64, error)
+	// SetActiveTenant stores the active company of a session of userID. false if the
+	// session is not active.
+	SetActiveTenant(ctx context.Context, sessionID, userID, tenantID uuid.UUID) (bool, error)
+	// ClearActiveTenant removes tenantID as active company of every session of userID.
+	ClearActiveTenant(ctx context.Context, userID, tenantID uuid.UUID) error
 }
 
 // Tokens is the one-time tokens repository. Every method runs in the transaction of ctx.
