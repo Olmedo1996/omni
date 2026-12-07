@@ -13,7 +13,12 @@ tags:
   - name: identity
     description: Users, login, sessions, email verification and password recovery.
   - name: tenancy
-    description: Companies, memberships with roles, the active company, invitations and the first-admin setup.
+    description: |
+      Companies, memberships with roles, the active company, invitations and the first-admin setup.
+      The active company comes from the session, never from the request. A client may send
+      X-Omni-Tenant with the company it believes is active: every operation on the active
+      company then answers 409 active_tenant_changed when it is another one (a tab left on
+      the previous company). Listing and switching companies ignore it.
 paths:
   /healthz:
     get:
@@ -495,6 +500,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
@@ -523,7 +530,7 @@ paths:
         '403':
           $ref: '#/components/responses/TenantForbidden'
         '409':
-          description: Someone saved the settings since version was read (code version_conflict); reload.
+          description: 'Someone saved the settings since version was read (code version_conflict); reload. Also code active_tenant_changed: X-Omni-Tenant names another company than the session''s active one (another tab switched it).'
           content:
             application/problem+json:
               schema:
@@ -552,6 +559,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
@@ -590,7 +599,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: The company would be left without an admin (code last_admin).
+          description: 'The company would be left without an admin (code last_admin). Also code active_tenant_changed: X-Omni-Tenant names another company than the session''s active one (another tab switched it).'
           content:
             application/problem+json:
               schema:
@@ -624,7 +633,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: The member is the last admin (code last_admin).
+          description: 'The member is the last admin (code last_admin). Also code active_tenant_changed: X-Omni-Tenant names another company than the session''s active one (another tab switched it).'
           content:
             application/problem+json:
               schema:
@@ -648,7 +657,7 @@ paths:
         '403':
           $ref: '#/components/responses/TenantForbidden'
         '409':
-          description: The current user is the last admin (code last_admin).
+          description: 'The current user is the last admin (code last_admin). Also code active_tenant_changed: X-Omni-Tenant names another company than the session''s active one (another tab switched it).'
           content:
             application/problem+json:
               schema:
@@ -675,6 +684,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
@@ -703,7 +714,7 @@ paths:
         '403':
           $ref: '#/components/responses/TenantForbidden'
         '409':
-          description: The email is already a member (code already_member) or has a pending invitation (code invitation_pending).
+          description: 'The email is already a member (code already_member) or has a pending invitation (code invitation_pending). Also code active_tenant_changed: X-Omni-Tenant names another company than the session''s active one (another tab switched it).'
           content:
             application/problem+json:
               schema:
@@ -738,7 +749,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: The invitation was accepted (code invitation_not_pending).
+          description: 'The invitation was accepted (code invitation_not_pending). Also code active_tenant_changed: X-Omni-Tenant names another company than the session''s active one (another tab switched it).'
           content:
             application/problem+json:
               schema:
@@ -771,7 +782,7 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
         '409':
-          description: The invitation was accepted or revoked (code invitation_not_pending).
+          description: 'The invitation was accepted or revoked (code invitation_not_pending). Also code active_tenant_changed: X-Omni-Tenant names another company than the session''s active one (another tab switched it).'
           content:
             application/problem+json:
               schema:
@@ -1534,6 +1545,15 @@ components:
             $ref: '#/components/schemas/Problem'
     InvalidInvitationToken:
       description: The invitation token is invalid, used, revoked or expired (code invalid_token). Same body in every case.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    ActiveTenantChanged:
+      description: |
+        The X-Omni-Tenant header names another company than the session's active one (code
+        active_tenant_changed): another tab switched the company. The client reloads the active
+        company; nothing was changed.
       content:
         application/problem+json:
           schema:

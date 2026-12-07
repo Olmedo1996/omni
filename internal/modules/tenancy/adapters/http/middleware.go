@@ -14,6 +14,11 @@ import (
 	"github.com/Olmedo1996/omni/internal/platform/httpx"
 )
 
+// ExpectedTenantHeader carries the company a browser tab believes is active. When present,
+// tenancy.Authorize answers 409 active_tenant_changed if it is not the session's active
+// company (spec 0004 §4). It is only compared, never used to choose the company.
+const ExpectedTenantHeader = "X-Omni-Tenant"
+
 // MemberResolver checks that the user is still a member of the session's company
 // (*app.Service).
 type MemberResolver interface {
@@ -25,10 +30,19 @@ type MemberResolver interface {
 // runs after authentication and CSRF. Without a session or an active company the request
 // goes on without a company (the handlers that need one answer 403 no_active_tenant).
 // When the membership is gone the request goes on without a company and with a
-// Principal whose ActiveTenantID is cleared. A database error is a 503.
+// Principal whose ActiveTenantID is cleared. A database error is a 503. A malformed
+// ExpectedTenantHeader is a 400.
 func TenantMiddleware(r MemberResolver, logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			if v := req.Header.Get(ExpectedTenantHeader); v != "" {
+				want, err := uuid.Parse(v)
+				if err != nil {
+					httpx.WriteError(w, req, logger, httpx.BadRequest("Invalid "+ExpectedTenantHeader+" header."))
+					return
+				}
+				req = req.WithContext(app.WithExpectedTenant(req.Context(), want))
+			}
 			p, ok := auth.PrincipalFrom(req.Context())
 			if !ok || p.ActiveTenantID == uuid.Nil {
 				next.ServeHTTP(w, req)

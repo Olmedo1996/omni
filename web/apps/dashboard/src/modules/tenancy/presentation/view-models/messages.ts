@@ -2,6 +2,7 @@ import { ApiError, UnauthenticatedError } from '@/shared/http/api-error';
 
 import {
   AccountExistsError,
+  ActiveTenantChangedError,
   AlreadyMemberError,
   EmailMismatchError,
   EmailNotVerifiedError,
@@ -48,6 +49,8 @@ export function errorMessage(err: unknown): string {
   if (err instanceof ForbiddenError) return 'Tu rol no permite hacer esto.';
   if (err instanceof NotFoundError) return 'No existe o ya no tienes acceso.';
   if (err instanceof NoActiveTenantError) return 'Ya no tienes acceso a esta empresa.';
+  if (err instanceof ActiveTenantChangedError)
+    return 'Cambiaste de empresa en otra pestaña. No se guardó nada: te mostramos la empresa activa.';
   if (err instanceof UnauthenticatedError) return 'Tu sesión terminó. Vuelve a iniciar sesión.';
   if (err instanceof RateLimitedError)
     return `Demasiados intentos. Prueba de nuevo en ${Math.ceil(err.retryAfterSeconds / 60)} min.`;

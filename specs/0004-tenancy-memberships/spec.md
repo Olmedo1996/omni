@@ -79,6 +79,7 @@ En Chatwoot ([investigación](../../docs/research/chatwoot-tenancy-memberships.m
 2. El middleware de empresa, dentro de una transacción con esa empresa, lee la membresía `(tenant_id, user_id)`.
 3. Hay membresía → pone la empresa (`tenancy.WithTenantID`) y el rol en el `ctx`. Un cambio de rol o una baja se notan en la siguiente petición.
 4. No hay empresa activa, o ya no es miembro → 403 `no_active_tenant`; si ya no es miembro, además se borra la empresa activa de la sesión. El dashboard lleva al selector.
+5. Pestaña que se quedó en otra empresa: el dashboard manda en cada petición la cabecera `X-Omni-Tenant` con la empresa que cree activa (la última que le dio el servidor). Si no coincide con la empresa activa de la sesión (otra pestaña cambió de empresa) → 409 `active_tenant_changed` y no se cambia nada; el dashboard olvida lo que tenía en caché y vuelve a cargar la empresa activa. La cabecera solo se compara, nunca elige la empresa; sin ella no hay comprobación (scripts, CLI). Listar y cambiar de empresa no la miran. Malformada → 400.
 
 ### Invitar
 1. Un admin envía email y rol (`POST /api/v1/tenant/invitations`). Rate limit 50 por hora y empresa.
@@ -172,7 +173,7 @@ Jobs encolados con `jobs.InsertTx` dentro de la transacción del cambio. Nada de
 ## 7. Contratos
 
 ### API (OpenAPI, `contracts/openapi/paths/tenancy.yaml`)
-Todas bajo `/api/v1`, problem+json con `code` (0002). Escrituras con CSRF (0003). `Cache-Control: no-store` en todas.
+Todas bajo `/api/v1`, problem+json con `code` (0002). Escrituras con CSRF (0003). `Cache-Control: no-store` en todas. Las rutas "sesión + empresa" responden además 409 `active_tenant_changed` cuando `X-Omni-Tenant` nombra otra empresa (§4).
 
 | Método y ruta | Auth | Permiso | Éxito | Errores |
 |---|---|---|---|---|
@@ -298,6 +299,7 @@ Pantallas en `web/apps/dashboard/src/modules/tenancy/presentation/` (ADR-0036), 
 - [x] En desarrollo `dev@omni.local` entra directamente en "Empresa demo" como admin.
 - [x] Ningún admin de la empresa A ve ni modifica datos de la empresa B (tests A/B de cada endpoint).
 - [x] La BD no guarda tokens de invitación en claro y los logs no contienen emails, tokens ni el código fuera del warn de arranque.
+- [x] Una pestaña que se quedó en otra empresa (otra pestaña cambió la activa) recibe 409 `active_tenant_changed`, no cambia nada y vuelve a cargar la empresa activa.
 - [x] `make check` y `make test-int` en verde.
 
 ### Verificación (implementación, 2026-12-07)
@@ -322,6 +324,7 @@ Tests de integración en `internal/modules/tenancy` salvo que se indique otro pa
 | 14 | En desarrollo `dev@omni.local` entra en "Empresa demo" como admin | `TestDevelopment_DemoCompany`; E2E `tenancy.spec.ts` |
 | 15 | Ningún admin de A ve ni toca datos de B | `TestIsolation_AdminOfAGetsNothingOfB`, `TestIsolation_TokenOfBInAIsInvalid`, `TestIsolation_ForUserSeesOnlyOwnMemberships`, `TestQueries_ForUserReadsOnlyOwnMembershipsAndCannotWrite`, `TestSchema_TenantTablesHaveForcedRLS` (`internal/platform/tx`) |
 | 16 | Sin tokens en claro en BD; logs sin emails, tokens ni código (salvo el warn) | `TestInvitationEmail_SentWithLinkInCompanyLanguage` (solo el SHA-256), `TestAcceptNew_NewAccountFromTheEmailLink`, `TestSetup_FirstAdmin` (el código aparece una vez) |
+| 18 | Una pestaña que se quedó en otra empresa recibe 409 `active_tenant_changed`, no cambia nada y vuelve a cargar la empresa activa (§4) | `TestIsolation_StaleTabGetsActiveTenantChanged`, `TestTenantMiddleware_ExpectedTenantHeader`, `TestAuthorize_ExpectedTenant`; Vitest `custom-fetch.test.ts`, `query-client.test.ts`; E2E `tenancy.spec.ts` |
 | 17 | `make check` y `make test-int` en verde | Ejecutados al cerrar cada tarea y en la verificación final |
 
 ## 13. Rollout
@@ -353,6 +356,7 @@ Decisiones del interrogatorio (Diego aceptó todas las recomendaciones, 2026-12-
 - P: ¿Cómo se encuentra una invitación desde el enlace? → R: El token lleva dentro el id de la empresa; se busca el hash solo en esa empresa y un id cambiado no encuentra nada. (Diego, 2026-12-07)
 - P: ¿Código de `/setup` aleatorio guardado o derivado? → R: Derivado de `AUTH_SECRET` (HMAC), igual en todos los procesos, sin guardarlo; deja de valer al existir la primera empresa. (Diego, 2026-12-07)
 - P: Tras crear la cuenta desde una invitación, ¿entra directamente? → R: No: va al login con el email escrito, como el reset de la 0003. (Diego, 2026-12-07)
+- P: (revisión de la implementación) Una pestaña que se quedó en la empresa A, después de que otra pestaña cambiara a B, actuaría sobre B creyendo estar en A. ¿Se bloquea? → R: Sí, en este PR: cabecera `X-Omni-Tenant` con la empresa esperada y 409 `active_tenant_changed` si no coincide (§4). (Diego, 2026-12-07)
 
 ## 15. Preguntas abiertas
 Ninguna.

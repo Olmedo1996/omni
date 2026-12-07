@@ -103,6 +103,7 @@ func ToHTTP(err error) error {
 		detail string
 	}{
 		{domain.ErrNoActiveTenant, http.StatusForbidden, "no_active_tenant", "Choose a company."},
+		{domain.ErrActiveTenantChanged, http.StatusConflict, "active_tenant_changed", "The active company changed in another tab."},
 		{domain.ErrForbidden, http.StatusForbidden, httpx.CodeForbidden, "Your role does not allow this."},
 		{domain.ErrNotFound, http.StatusNotFound, httpx.CodeNotFound, ""},
 		{domain.ErrLastAdmin, http.StatusConflict, "last_admin", "The company would be left without an admin."},

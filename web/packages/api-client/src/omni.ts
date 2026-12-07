@@ -11,6 +11,7 @@ import type {
   AcceptNewRequest,
   Accepted,
   ActiveTenant,
+  ActiveTenantChangedResponse,
   ChangePasswordRequest,
   CreateInvitationRequest,
   CreateTenantRequest,
@@ -1119,6 +1120,11 @@ export type getTenantResponse403 = {
   status: 403
 }
 
+export type getTenantResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
 export type getTenantResponse429 = {
   data: TooManyRequestsResponse
   status: 429
@@ -1132,7 +1138,7 @@ export type getTenantResponse503 = {
 export type getTenantResponseSuccess = (getTenantResponse200) & {
   headers: Headers;
 };
-export type getTenantResponseError = (getTenantResponse401 | getTenantResponse403 | getTenantResponse429 | getTenantResponse503) & {
+export type getTenantResponseError = (getTenantResponse401 | getTenantResponse403 | getTenantResponse409 | getTenantResponse429 | getTenantResponse503) & {
   headers: Headers;
 };
 
@@ -1247,6 +1253,11 @@ export type listMembersResponse403 = {
   status: 403
 }
 
+export type listMembersResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
 export type listMembersResponse429 = {
   data: TooManyRequestsResponse
   status: 429
@@ -1260,7 +1271,7 @@ export type listMembersResponse503 = {
 export type listMembersResponseSuccess = (listMembersResponse200) & {
   headers: Headers;
 };
-export type listMembersResponseError = (listMembersResponse401 | listMembersResponse403 | listMembersResponse429 | listMembersResponse503) & {
+export type listMembersResponseError = (listMembersResponse401 | listMembersResponse403 | listMembersResponse409 | listMembersResponse429 | listMembersResponse503) & {
   headers: Headers;
 };
 
@@ -1514,6 +1525,11 @@ export type listInvitationsResponse403 = {
   status: 403
 }
 
+export type listInvitationsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
 export type listInvitationsResponse429 = {
   data: TooManyRequestsResponse
   status: 429
@@ -1527,7 +1543,7 @@ export type listInvitationsResponse503 = {
 export type listInvitationsResponseSuccess = (listInvitationsResponse200) & {
   headers: Headers;
 };
-export type listInvitationsResponseError = (listInvitationsResponse401 | listInvitationsResponse403 | listInvitationsResponse429 | listInvitationsResponse503) & {
+export type listInvitationsResponseError = (listInvitationsResponse401 | listInvitationsResponse403 | listInvitationsResponse409 | listInvitationsResponse429 | listInvitationsResponse503) & {
   headers: Headers;
 };
 

@@ -32,15 +32,39 @@ func MemberFrom(ctx context.Context) (Member, bool) {
 	return m, ok
 }
 
+type expectedKey struct{}
+
+// WithExpectedTenant returns ctx with the company the client believes is active (the
+// X-Omni-Tenant header). It never chooses the company: Authorize only compares it with
+// the session's.
+func WithExpectedTenant(ctx context.Context, id uuid.UUID) context.Context {
+	return context.WithValue(ctx, expectedKey{}, id)
+}
+
 // Authorize returns the membership of the request if its role has p: without an active
-// company domain.ErrNoActiveTenant, without the permission domain.ErrForbidden.
+// company domain.ErrNoActiveTenant; when the client expected another company (a tab left
+// on the previous one) domain.ErrActiveTenantChanged; without the permission
+// domain.ErrForbidden.
 func Authorize(ctx context.Context, p domain.Permission) (Member, error) {
+	m, err := ActiveMember(ctx)
+	if err != nil {
+		return Member{}, err
+	}
+	if !m.Role.Can(p) {
+		return Member{}, domain.ErrForbidden
+	}
+	return m, nil
+}
+
+// ActiveMember is Authorize without a permission, for actions every role may take on the
+// active company (leaving it).
+func ActiveMember(ctx context.Context) (Member, error) {
 	m, ok := MemberFrom(ctx)
 	if !ok {
 		return Member{}, domain.ErrNoActiveTenant
 	}
-	if !m.Role.Can(p) {
-		return Member{}, domain.ErrForbidden
+	if want, set := ctx.Value(expectedKey{}).(uuid.UUID); set && want != m.TenantID {
+		return Member{}, domain.ErrActiveTenantChanged
 	}
 	return m, nil
 }

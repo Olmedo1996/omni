@@ -11,7 +11,10 @@ import (
 
 // Errors of the tenancy use cases. The HTTP adapter maps each one to a status and code.
 var (
-	ErrNoActiveTenant         = errors.New("tenancy: no active tenant")
+	ErrNoActiveTenant = errors.New("tenancy: no active tenant")
+	// ErrActiveTenantChanged means the client expected another company than the session's
+	// active one: another tab switched it (spec 0004 §4).
+	ErrActiveTenantChanged    = errors.New("tenancy: active tenant changed")
 	ErrForbidden              = errors.New("tenancy: forbidden")
 	ErrNotFound               = errors.New("tenancy: not found")
 	ErrLastAdmin              = errors.New("tenancy: last admin")

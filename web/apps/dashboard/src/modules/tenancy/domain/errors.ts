@@ -14,6 +14,12 @@ export class NoActiveTenantError extends TenancyError {
     super('NoActiveTenantError', 'no active tenant');
   }
 }
+/** Another tab switched the session's company: reload the active one (409 active_tenant_changed). */
+export class ActiveTenantChangedError extends TenancyError {
+  constructor() {
+    super('ActiveTenantChangedError', 'active tenant changed');
+  }
+}
 /** The role does not allow the action. */
 export class ForbiddenError extends TenancyError {
   constructor() {

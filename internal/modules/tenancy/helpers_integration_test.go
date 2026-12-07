@@ -172,6 +172,8 @@ type client struct {
 	cookies []*http.Cookie
 	csrf    string
 	userID  uuid.UUID
+	// expect is the company the tab believes is active (X-Omni-Tenant), if set.
+	expect uuid.UUID
 }
 
 // anon is a browser without session.
@@ -209,6 +211,9 @@ func (c *client) do(method, path, body string) *httptest.ResponseRecorder {
 	req.Header.Set("Origin", origin)
 	if c.csrf != "" {
 		req.Header.Set("X-CSRF-Token", c.csrf)
+	}
+	if c.expect != uuid.Nil {
+		req.Header.Set("X-Omni-Tenant", c.expect.String())
 	}
 	for _, k := range c.cookies {
 		req.AddCookie(k)

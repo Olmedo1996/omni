@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiError, UnauthenticatedError } from '@/shared/http/api-error';
 
 import {
+  ActiveTenantChangedError,
   EmailMismatchError,
   InvalidInvitationError,
   LastAdminError,
@@ -22,6 +23,7 @@ const res = (status: number, data: unknown, headers: Record<string, string> = {}
 describe('toError', () => {
   it.each([
     ['no_active_tenant', 403, NoActiveTenantError],
+    ['active_tenant_changed', 409, ActiveTenantChangedError],
     ['last_admin', 409, LastAdminError],
     ['version_conflict', 409, VersionConflictError],
     ['invalid_token', 400, InvalidInvitationError],

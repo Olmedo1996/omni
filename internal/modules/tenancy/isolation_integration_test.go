@@ -134,3 +134,32 @@ func TestIsolation_ForUserSeesOnlyOwnMemberships(t *testing.T) {
 	}))
 	require.Equal(t, []uuid.UUID{tm.ana}, rows)
 }
+
+// A tab left on company A while another tab switched the session to B gets 409
+// active_tenant_changed and changes nothing of B; switching companies is never blocked.
+func TestIsolation_StaleTabGetsActiveTenantChanged(t *testing.T) {
+	tm := newTeam(t)
+	a := tm.admin
+	acme := tm.id
+	beta := tm.e.company("Beta", map[uuid.UUID]string{a.userID: "admin"})
+
+	other := *a // a second tab of the same session
+	other.expect = uuid.Nil
+	require.Equal(t, http.StatusOK, other.do(http.MethodPost, "/api/v1/me/active-tenant", `{"tenant_id":"`+beta.String()+`"}`).Code)
+
+	a.expect = acme
+	require.Equal(t, "active_tenant_changed", code(t, a.do(http.MethodGet, "/api/v1/tenant/members", ""), http.StatusConflict))
+	require.Equal(t, "active_tenant_changed", code(t, a.do(http.MethodPatch, "/api/v1/tenant", `{"name":"Oops","version":1}`), http.StatusConflict))
+	require.Equal(t, "active_tenant_changed", code(t, a.do(http.MethodPost, "/api/v1/tenant/leave", ""), http.StatusConflict))
+	require.Equal(t, 1, tm.e.count(`SELECT count(*) FROM tenants WHERE id = $1 AND name = 'Beta' AND version = 1`, beta))
+	require.Equal(t, 1, tm.e.count(`SELECT count(*) FROM memberships WHERE tenant_id = $1 AND user_id = $2`, beta, a.userID))
+
+	// Listing and switching companies do not depend on the active one.
+	require.Equal(t, http.StatusOK, a.do(http.MethodGet, "/api/v1/me/tenants", "").Code)
+	a.expect = beta
+	require.Equal(t, http.StatusOK, a.do(http.MethodGet, "/api/v1/tenant", "").Code)
+	require.Equal(t, http.StatusOK, a.do(http.MethodPost, "/api/v1/me/active-tenant", `{"tenant_id":"`+acme.String()+`"}`).Code)
+
+	a.expect = uuid.Nil
+	require.Equal(t, http.StatusOK, a.do(http.MethodGet, "/api/v1/tenant", "").Code, "without the header there is no check")
+}

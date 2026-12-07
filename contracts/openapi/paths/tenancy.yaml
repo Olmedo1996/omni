@@ -110,6 +110,8 @@ tenant:
         $ref: ../responses/errors.yaml#/Unauthorized
       '403':
         $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
       '429':
         $ref: ../responses/errors.yaml#/TooManyRequests
       '503':
@@ -141,7 +143,7 @@ tenant:
         $ref: ../responses/errors.yaml#/TenantForbidden
       '409':
         description: >-
-          Someone saved the settings since version was read (code version_conflict); reload.
+          Someone saved the settings since version was read (code version_conflict); reload. Also code active_tenant_changed: X-Omni-Tenant names another company than the session's active one (another tab switched it).
         content:
           application/problem+json:
             schema:
@@ -171,6 +173,8 @@ members:
         $ref: ../responses/errors.yaml#/Unauthorized
       '403':
         $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
       '429':
         $ref: ../responses/errors.yaml#/TooManyRequests
       '503':
@@ -211,7 +215,7 @@ member:
         $ref: ../responses/errors.yaml#/NotFound
       '409':
         description: >-
-          The company would be left without an admin (code last_admin).
+          The company would be left without an admin (code last_admin). Also code active_tenant_changed: X-Omni-Tenant names another company than the session's active one (another tab switched it).
         content:
           application/problem+json:
             schema:
@@ -248,7 +252,7 @@ member:
         $ref: ../responses/errors.yaml#/NotFound
       '409':
         description: >-
-          The member is the last admin (code last_admin).
+          The member is the last admin (code last_admin). Also code active_tenant_changed: X-Omni-Tenant names another company than the session's active one (another tab switched it).
         content:
           application/problem+json:
             schema:
@@ -275,7 +279,7 @@ leave:
         $ref: ../responses/errors.yaml#/TenantForbidden
       '409':
         description: >-
-          The current user is the last admin (code last_admin).
+          The current user is the last admin (code last_admin). Also code active_tenant_changed: X-Omni-Tenant names another company than the session's active one (another tab switched it).
         content:
           application/problem+json:
             schema:
@@ -304,6 +308,8 @@ invitations:
         $ref: ../responses/errors.yaml#/Unauthorized
       '403':
         $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
       '429':
         $ref: ../responses/errors.yaml#/TooManyRequests
       '503':
@@ -336,7 +342,7 @@ invitations:
       '409':
         description: >-
           The email is already a member (code already_member) or has a pending invitation (code
-          invitation_pending).
+          invitation_pending). Also code active_tenant_changed: X-Omni-Tenant names another company than the session's active one (another tab switched it).
         content:
           application/problem+json:
             schema:
@@ -375,7 +381,7 @@ resendInvitation:
         $ref: ../responses/errors.yaml#/NotFound
       '409':
         description: >-
-          The invitation was accepted or revoked (code invitation_not_pending).
+          The invitation was accepted or revoked (code invitation_not_pending). Also code active_tenant_changed: X-Omni-Tenant names another company than the session's active one (another tab switched it).
         content:
           application/problem+json:
             schema:
@@ -410,7 +416,7 @@ invitation:
         $ref: ../responses/errors.yaml#/NotFound
       '409':
         description: >-
-          The invitation was accepted (code invitation_not_pending).
+          The invitation was accepted (code invitation_not_pending). Also code active_tenant_changed: X-Omni-Tenant names another company than the session's active one (another tab switched it).
         content:
           application/problem+json:
             schema:

@@ -57,6 +57,15 @@ TenantForbidden:
     application/problem+json:
       schema:
         $ref: "../schemas/problem.yaml#/Problem"
+ActiveTenantChanged:
+  description: |
+    The X-Omni-Tenant header names another company than the session's active one (code
+    active_tenant_changed): another tab switched the company. The client reloads the active
+    company; nothing was changed.
+  content:
+    application/problem+json:
+      schema:
+        $ref: "../schemas/problem.yaml#/Problem"
 Conflict:
   description: The operation conflicts with the current state. The code says why (see each operation).
   content:

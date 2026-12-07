@@ -13,7 +13,12 @@ tags:
   - name: identity
     description: Users, login, sessions, email verification and password recovery.
   - name: tenancy
-    description: Companies, memberships with roles, the active company, invitations and the first-admin setup.
+    description: |
+      Companies, memberships with roles, the active company, invitations and the first-admin setup.
+      The active company comes from the session, never from the request. A client may send
+      X-Omni-Tenant with the company it believes is active: every operation on the active
+      company then answers 409 active_tenant_changed when it is another one (a tab left on
+      the previous company). Listing and switching companies ignore it.
 paths:
   /healthz:
     $ref: "./paths/platform.yaml#/healthz"

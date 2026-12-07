@@ -161,11 +161,11 @@ func (s *Service) deleteMember(ctx context.Context, tenantID, userID uuid.UUID) 
 // Leave deletes the current user's membership of the active company and clears it from
 // their sessions. Any role may leave, except the last admin.
 func (s *Service) Leave(ctx context.Context) error {
-	m, ok := MemberFrom(ctx)
-	if !ok {
-		return domain.ErrNoActiveTenant
+	m, err := ActiveMember(ctx)
+	if err != nil {
+		return err
 	}
-	err := s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
 		if _, err := s.lockForAdminChange(ctx, m, false); err != nil {
 			return err
 		}

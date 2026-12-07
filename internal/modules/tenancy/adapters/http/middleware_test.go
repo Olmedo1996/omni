@@ -41,17 +41,30 @@ type seen struct {
 	member    app.Member
 	isMember  bool
 	principal auth.Principal
+	authErr   error
 }
 
 func serve(t *testing.T, r tenancyhttp.MemberResolver, p *auth.Principal) (*httptest.ResponseRecorder, seen) {
+	t.Helper()
+	return serveWith(t, r, p, "")
+}
+
+func serveWith(t *testing.T, r tenancyhttp.MemberResolver, p *auth.Principal, expected string) (*httptest.ResponseRecorder, seen) {
 	t.Helper()
 	var s seen
 	h := tenancyhttp.TenantMiddleware(r, discard)(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		s.tenant, _ = ptenancy.TenantID(r.Context())
 		s.member, s.isMember = app.MemberFrom(r.Context())
 		s.principal, _ = auth.PrincipalFrom(r.Context())
+		s.authErr = nil
+		if s.isMember {
+			_, s.authErr = app.Authorize(r.Context(), domain.PermTenantRead)
+		}
 	}))
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/tenant", nil)
+	if expected != "" {
+		req.Header.Set(tenancyhttp.ExpectedTenantHeader, expected)
+	}
 	if p != nil {
 		req = req.WithContext(auth.WithPrincipal(req.Context(), *p))
 	}
@@ -89,4 +102,20 @@ func TestTenantMiddleware_NoLongerMember(t *testing.T) {
 func TestTenantMiddleware_DatabaseError(t *testing.T) {
 	rec, _ := serve(t, &fakeResolver{err: errors.New("db down")}, &auth.Principal{UserID: userA, ActiveTenantID: acme})
 	require.Equal(t, http.StatusServiceUnavailable, rec.Code)
+}
+
+func TestTenantMiddleware_ExpectedTenantHeader(t *testing.T) {
+	p := &auth.Principal{UserID: userA, ActiveTenantID: acme}
+
+	_, s := serveWith(t, &fakeResolver{member: true}, p, acme.String())
+	require.NoError(t, s.authErr, "same company as the session")
+
+	_, s = serveWith(t, &fakeResolver{member: true}, p, uuid.NewString())
+	require.ErrorIs(t, s.authErr, domain.ErrActiveTenantChanged, "a stale tab")
+
+	_, s = serve(t, &fakeResolver{member: true}, p)
+	require.NoError(t, s.authErr, "no header: no check (scripts, the CLI)")
+
+	rec, _ := serveWith(t, &fakeResolver{member: true}, p, "not-a-uuid")
+	require.Equal(t, http.StatusBadRequest, rec.Code)
 }

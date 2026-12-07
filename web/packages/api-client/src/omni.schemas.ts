@@ -396,3 +396,10 @@ export type ConflictResponse = Problem;
  */
 export type InvalidInvitationTokenResponse = Problem;
 
+/**
+ * The X-Omni-Tenant header names another company than the session's active one (code
+ * active_tenant_changed): another tab switched the company. The client reloads the active
+ * company; nothing was changed.
+ */
+export type ActiveTenantChangedResponse = Problem;
+

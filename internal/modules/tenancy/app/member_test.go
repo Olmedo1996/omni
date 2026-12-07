@@ -28,3 +28,17 @@ func TestAuthorize(t *testing.T) {
 	_, err = app.Authorize(ctx, domain.PermMembersManage)
 	require.ErrorIs(t, err, domain.ErrForbidden)
 }
+
+func TestAuthorize_ExpectedTenant(t *testing.T) {
+	tid := uuid.New()
+	ctx := app.WithMember(context.Background(), app.Member{TenantID: tid, UserID: uuid.New(), Role: domain.RoleAdmin})
+
+	_, err := app.Authorize(app.WithExpectedTenant(ctx, tid), domain.PermTenantRead)
+	require.NoError(t, err, "the tab expects the session's company")
+
+	_, err = app.Authorize(app.WithExpectedTenant(ctx, uuid.New()), domain.PermTenantRead)
+	require.ErrorIs(t, err, domain.ErrActiveTenantChanged, "another tab switched the company")
+
+	_, err = app.Authorize(app.WithExpectedTenant(context.Background(), tid), domain.PermTenantRead)
+	require.ErrorIs(t, err, domain.ErrNoActiveTenant, "without a company the old answer stays")
+}
