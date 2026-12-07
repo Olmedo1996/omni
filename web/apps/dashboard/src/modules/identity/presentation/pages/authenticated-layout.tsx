@@ -18,7 +18,8 @@ export function AuthenticatedLayout({ headerSlot: HeaderSlot }: AuthenticatedLay
       <header>
         {HeaderSlot ? <HeaderSlot /> : null}
         <nav aria-label="Principal">
-          <Link to="/">Inicio</Link> · <Link to="/settings/profile">Perfil</Link>
+          <Link to="/">Inicio</Link> · <Link to="/settings/profile">Perfil</Link> ·{' '}
+          <Link to="/settings/general">Empresa</Link> · <Link to="/settings/members">Miembros</Link>
         </nav>
         <button
           type="button"

@@ -42,10 +42,21 @@ export function createTenancyRoutes({ root: _root, authenticated }: { root: AnyR
     },
   });
 
+  const generalRoute = createRoute({
+    getParentRoute: () => tenantLayout,
+    path: '/settings/general',
+    component: lazyRouteComponent(() => import('./pages/general-settings-page'), 'GeneralSettingsPage'),
+  });
+  const membersRoute = createRoute({
+    getParentRoute: () => tenantLayout,
+    path: '/settings/members',
+    component: lazyRouteComponent(() => import('./pages/members-page'), 'MembersPage'),
+  });
+
   return {
     public: [] as const,
     authenticated: [welcomeRoute] as const,
     tenantLayout,
-    tenantChildren: [] as const,
+    tenantChildren: [generalRoute, membersRoute] as const,
   };
 }

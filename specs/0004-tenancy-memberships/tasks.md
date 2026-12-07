@@ -128,7 +128,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T2–T13
 
-## T15 · Frontend: ajustes generales y miembros/invitaciones  [estado: todo]
+## T15 · Frontend: ajustes generales y miembros/invitaciones  [estado: done]
 - Módulo dueño: web (tenancy)
 - Depende de: T14
 - Archivos probables: `src/modules/tenancy/presentation/pages/{general-settings-page,members-page}.tsx`, componentes, hooks, tests

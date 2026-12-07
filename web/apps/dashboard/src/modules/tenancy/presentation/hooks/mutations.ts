@@ -54,7 +54,12 @@ export function useChangeRole() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ userId, role }: { userId: string; role: Role }) => c.tenancy.changeRole(userId, role),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: MEMBERS_KEY }),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: MEMBERS_KEY });
+      // My own role may have changed (what the pages show depends on it).
+      void queryClient.invalidateQueries({ queryKey: ['tenancy', 'active'] });
+      void queryClient.invalidateQueries({ queryKey: ['tenancy', 'mine'] });
+    },
   });
 }
 
