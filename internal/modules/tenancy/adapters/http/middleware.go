@@ -1,0 +1,54 @@
+package http
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+
+	"github.com/google/uuid"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
+
+	"github.com/Olmedo1996/omni/internal/modules/tenancy/app"
+	"github.com/Olmedo1996/omni/internal/platform/auth"
+	"github.com/Olmedo1996/omni/internal/platform/httpx"
+)
+
+// MemberResolver checks that the user is still a member of the session's company
+// (*app.Service).
+type MemberResolver interface {
+	ResolveMember(ctx context.Context, userID, tenantID uuid.UUID) (app.Member, bool, error)
+}
+
+// TenantMiddleware puts the active company and the role in the context of every request
+// whose session has an active company the user is still a member of (spec 0004 §4). It
+// runs after authentication and CSRF. Without a session or an active company the request
+// goes on without a company (the handlers that need one answer 403 no_active_tenant).
+// When the membership is gone the request goes on without a company and with a
+// Principal whose ActiveTenantID is cleared. A database error is a 503.
+func TenantMiddleware(r MemberResolver, logger *slog.Logger) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+			p, ok := auth.PrincipalFrom(req.Context())
+			if !ok || p.ActiveTenantID == uuid.Nil {
+				next.ServeHTTP(w, req)
+				return
+			}
+			m, member, err := r.ResolveMember(req.Context(), p.UserID, p.ActiveTenantID)
+			if err != nil {
+				httpx.WriteError(w, req, logger, httpx.ServiceUnavailable(err))
+				return
+			}
+			ctx := req.Context()
+			if !member {
+				p.ActiveTenantID = uuid.Nil
+				ctx = auth.WithPrincipal(ctx, p)
+			} else {
+				ctx = app.WithMember(ctx, m)
+				trace.SpanFromContext(ctx).SetAttributes(
+					attribute.String("omni.tenant_id", m.TenantID.String()), attribute.String("omni.role", string(m.Role)))
+			}
+			next.ServeHTTP(w, req.WithContext(ctx))
+		})
+	}
+}

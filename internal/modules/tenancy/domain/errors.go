@@ -26,6 +26,8 @@ var (
 	ErrEmailNotVerified       = errors.New("tenancy: email not verified")
 	ErrInvalidSetupCode       = errors.New("tenancy: invalid setup code")
 	ErrSetupDone              = errors.New("tenancy: setup done")
+	// ErrBusy means too many password hashes are being computed (503).
+	ErrBusy = errors.New("tenancy: too many password hashes in progress")
 )
 
 // Field error codes (problem+json errors[].code), the same as identity's.

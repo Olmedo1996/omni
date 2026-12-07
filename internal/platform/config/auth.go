@@ -52,6 +52,9 @@ type Auth struct {
 	Secret []byte
 	// SignupEnabled allows public sign-up.
 	SignupEnabled bool
+	// TenantCreationEnabled lets people with a session create companies (spec 0004,
+	// TENANT_CREATION_ENABLED). Defaults to SignupEnabled.
+	TenantCreationEnabled bool
 	// HashConcurrency caps the Argon2id hashes computed at once by the process.
 	HashConcurrency int
 	// DevUserPassword is the password of dev@omni.local. Only set in development.
@@ -121,6 +124,14 @@ func loadAuth(cfg *Config, role Role, getenv func(string) string) error {
 			return fmt.Errorf("config: SIGNUP_ENABLED %q is not true or false", v)
 		}
 		a.SignupEnabled = b
+	}
+	a.TenantCreationEnabled = a.SignupEnabled
+	if v := getenv("TENANT_CREATION_ENABLED"); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return fmt.Errorf("config: TENANT_CREATION_ENABLED %q is not true or false", v)
+		}
+		a.TenantCreationEnabled = b
 	}
 
 	if v := getenv("AUTH_HASH_CONCURRENCY"); v != "" {

@@ -13,6 +13,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"github.com/Olmedo1996/omni/internal/modules/identity"
+	"github.com/Olmedo1996/omni/internal/modules/tenancy"
 	"github.com/Olmedo1996/omni/internal/platform/auth"
 	"github.com/Olmedo1996/omni/internal/platform/config"
 	"github.com/Olmedo1996/omni/internal/platform/csrf"
@@ -38,14 +39,19 @@ type Infra struct {
 // development user (dev@omni.local, DEV_USER_PASSWORD).
 func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Infra, logger *slog.Logger) (http.Handler, error) {
 	rdb := infra.Valkey
+	limiter := ratelimit.NewKeyedLimiter(rdb, cfg.RateLimitKey, rateLimits(), logger)
 	deps := identity.Deps{
 		Pool: pool, Logger: logger, Auth: cfg.Auth, TrustedProxies: cfg.TrustedProxies, LogKey: cfg.RateLimitKey,
-		Limiter: ratelimit.NewKeyedLimiter(rdb, cfg.RateLimitKey, identity.RateLimits(), logger),
+		Limiter: limiter,
 	}
 	if infra.Jobs != nil {
 		deps.Jobs = infra.Jobs
 	}
 	ident := identity.New(deps)
+	ten := tenancy.New(tenancy.Deps{
+		Pool: pool, Logger: logger, Auth: cfg.Auth, Identity: ident, TrustedProxies: cfg.TrustedProxies,
+		LogKey: cfg.RateLimitKey, Limiter: limiter,
+	})
 	if cfg.IsDevelopment() {
 		if _, err := ident.EnsureDevUser(ctx); err != nil {
 			return nil, fmt.Errorf("bootstrap: %w", err)
@@ -64,7 +70,17 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		RateLimit: rateLimit,
 		AfterAuth: []func(http.Handler) http.Handler{ident.ClearInvalidSessionCookies},
 		CSRF:      protect,
-	}, ident.Mount), nil
+		AfterCSRF: []func(http.Handler) http.Handler{ten.Middleware()},
+	}, ident.Mount, ten.Mount), nil
+}
+
+// rateLimits are the policies of every module, for one keyed limiter.
+func rateLimits() map[string]ratelimit.Limit {
+	all := identity.RateLimits()
+	for k, v := range tenancy.RateLimits() {
+		all[k] = v
+	}
+	return all
 }
 
 // publicAuthRoutes work without a session (sign-up, login, the email links, the
@@ -104,13 +120,15 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 }
 
 // API configures the middlewares of the API group, in the order they run:
-// RateLimit (nil = none), authentication with Authn, then the others in AfterAuth order
-// and CSRF (nil = none), which need the principal.
+// RateLimit (nil = none), authentication with Authn, then the others in AfterAuth order,
+// CSRF (nil = none), which need the principal, and AfterCSRF (the company of the
+// session: a request rejected by CSRF never reaches the database for it).
 type API struct {
 	Authn     auth.Authenticator
 	RateLimit func(http.Handler) http.Handler
 	AfterAuth []func(http.Handler) http.Handler
 	CSRF      func(http.Handler) http.Handler
+	AfterCSRF []func(http.Handler) http.Handler
 }
 
 // NewRouter assembles middlewares, the public probes and the authenticated API.
@@ -138,6 +156,7 @@ func NewRouter(logger *slog.Logger, ping health.Pinger, api API, mounts ...func(
 		if api.CSRF != nil {
 			r.Use(api.CSRF)
 		}
+		r.Use(api.AfterCSRF...)
 		for _, mount := range mounts {
 			mount(r)
 		}

@@ -1,0 +1,149 @@
+// Package tenancy is the public API of the tenancy module: companies, memberships with
+// roles, the active company of each request, invitations and the first-admin setup (spec
+// 0004). Other packages import only this package, never domain/, app/ or adapters/.
+//
+// Inside the module the platform package of the same name is imported as ptenancy.
+package tenancy
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"net/netip"
+	"strings"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/Olmedo1996/omni/internal/modules/identity"
+	tenancyhttp "github.com/Olmedo1996/omni/internal/modules/tenancy/adapters/http"
+	"github.com/Olmedo1996/omni/internal/modules/tenancy/adapters/postgres"
+	"github.com/Olmedo1996/omni/internal/modules/tenancy/app"
+	"github.com/Olmedo1996/omni/internal/modules/tenancy/domain"
+	"github.com/Olmedo1996/omni/internal/platform/clock"
+	"github.com/Olmedo1996/omni/internal/platform/config"
+	"github.com/Olmedo1996/omni/internal/platform/httpx"
+	"github.com/Olmedo1996/omni/internal/platform/id"
+	"github.com/Olmedo1996/omni/internal/platform/ratelimit"
+	"github.com/Olmedo1996/omni/internal/platform/tx"
+)
+
+// Role is the fixed role of a member in a company.
+type Role = domain.Role
+
+// Roles.
+const (
+	RoleAdmin      = domain.RoleAdmin
+	RoleSupervisor = domain.RoleSupervisor
+	RoleAgent      = domain.RoleAgent
+)
+
+// Permission is something a role may do. Later specs add theirs to the domain list.
+type Permission = domain.Permission
+
+// Permissions of spec 0004 §3.
+const (
+	PermTenantRead        = domain.PermTenantRead
+	PermMembersRead       = domain.PermMembersRead
+	PermTenantUpdate      = domain.PermTenantUpdate
+	PermMembersManage     = domain.PermMembersManage
+	PermInvitationsManage = domain.PermInvitationsManage
+)
+
+// Member is the validated membership of a request: active company, user and role.
+type Member = app.Member
+
+// Authorize returns the membership of the request if its role has p. Without an active
+// company it returns a 403 no_active_tenant *httpx.Error, without the permission a 403
+// forbidden one: handlers of every module return it as is.
+func Authorize(ctx context.Context, p Permission) (Member, error) {
+	m, err := app.Authorize(ctx, p)
+	if err != nil {
+		return Member{}, tenancyhttp.ToHTTP(err)
+	}
+	return m, nil
+}
+
+// MemberFrom returns the validated membership of the request, if any.
+func MemberFrom(ctx context.Context) (Member, bool) { return app.MemberFrom(ctx) }
+
+// RateLimits are the rate limit policies of the module (spec 0004 §4 and §7).
+func RateLimits() map[string]ratelimit.Limit {
+	return map[string]ratelimit.Limit{
+		app.PolicyCreatePerUser:   {Rate: 5, Period: 24 * time.Hour},
+		app.PolicyInvitePerTenant: {Rate: 50, Period: time.Hour},
+		app.PolicyInvitationIP:    {Rate: 20, Period: 15 * time.Minute},
+		app.PolicySetupIP:         {Rate: 10, Period: 15 * time.Minute},
+	}
+}
+
+// RateLimiter is the keyed limiter of the module's policies (*ratelimit.KeyedLimiter).
+type RateLimiter = app.RateLimiter
+
+// Deps are what the module needs from the process.
+type Deps struct {
+	Pool     *pgxpool.Pool
+	Logger   *slog.Logger
+	Auth     config.Auth
+	Identity *identity.Module
+	// TrustedProxies are the proxies whose X-Forwarded-For is believed.
+	TrustedProxies []netip.Prefix
+	// Limiter applies RateLimits().
+	Limiter RateLimiter
+	// LogKey is the HMAC key of client IPs in security logs (RATE_LIMIT_KEY).
+	LogKey []byte
+	// Clock defaults to the system clock.
+	Clock clock.Clock
+}
+
+// Module wires the tenancy use cases and adapters.
+type Module struct {
+	svc  *app.Service
+	deps Deps
+}
+
+// New builds the module.
+func New(d Deps) *Module {
+	if d.Clock == nil {
+		d.Clock = clock.System{}
+	}
+	if d.Limiter == nil {
+		d.Limiter = ratelimit.NewKeyedLimiter(nil, nil, RateLimits(), d.Logger) // allows everything
+	}
+	svc := app.NewService(app.Deps{
+		Tx:                    tx.NewRunner(d.Pool, d.Logger),
+		Tenants:               postgres.Tenants{},
+		Memberships:           postgres.Memberships{},
+		Invitations:           postgres.Invitations{},
+		Installation:          postgres.Installation{},
+		Identity:              identityAdapter{m: d.Identity},
+		Limiter:               d.Limiter,
+		Clock:                 d.Clock,
+		IDs:                   id.Random{},
+		Logger:                d.Logger,
+		TenantCreationEnabled: d.Auth.TenantCreationEnabled,
+		SetupSecret:           d.Auth.Secret,
+		PublicURL:             strings.TrimSuffix(d.Auth.PublicOrigin(), "/"),
+		LogKey:                d.LogKey,
+	})
+	return &Module{svc: svc, deps: d}
+}
+
+// Middleware puts the active company and the role in the context of each request after
+// checking the membership. Mount it after authentication and CSRF.
+func (m *Module) Middleware() func(http.Handler) http.Handler {
+	return tenancyhttp.TenantMiddleware(m.svc, m.deps.Logger)
+}
+
+// Mount registers the tenancy HTTP routes on r.
+func (m *Module) Mount(r chi.Router) {
+	r.Group(func(r chi.Router) {
+		r.Use(tenancyhttp.RequestInfo(m.deps.TrustedProxies))
+		tenancyhttp.HandlerWithOptions(tenancyhttp.NewStrictHandlerWithOptions(
+			tenancyhttp.NewServer(m.svc), nil, tenancyhttp.StrictHTTPServerOptions{
+				RequestErrorHandlerFunc:  httpx.RequestErrorHandler,
+				ResponseErrorHandlerFunc: httpx.ResponseErrorHandler(m.deps.Logger),
+			}), tenancyhttp.ChiServerOptions{BaseRouter: r, ErrorHandlerFunc: httpx.RequestErrorHandler})
+	})
+}

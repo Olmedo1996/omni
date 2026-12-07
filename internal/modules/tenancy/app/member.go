@@ -1,0 +1,72 @@
+package app
+
+import (
+	"context"
+	"errors"
+
+	"github.com/google/uuid"
+
+	"github.com/Olmedo1996/omni/internal/modules/tenancy/domain"
+	ptenancy "github.com/Olmedo1996/omni/internal/platform/tenancy"
+)
+
+// Member is the membership the tenancy middleware validated for a request: the active
+// company and the role of the user in it.
+type Member struct {
+	TenantID uuid.UUID
+	UserID   uuid.UUID
+	Role     domain.Role
+}
+
+type memberKey struct{}
+
+// WithMember returns ctx with the validated membership and its company
+// (ptenancy.WithTenantID). Only the middleware calls it, after reading the membership.
+func WithMember(ctx context.Context, m Member) context.Context {
+	return context.WithValue(ptenancy.WithTenantID(ctx, m.TenantID), memberKey{}, m)
+}
+
+// MemberFrom returns the validated membership of the request, if any.
+func MemberFrom(ctx context.Context) (Member, bool) {
+	m, ok := ctx.Value(memberKey{}).(Member)
+	return m, ok
+}
+
+// Authorize returns the membership of the request if its role has p: without an active
+// company domain.ErrNoActiveTenant, without the permission domain.ErrForbidden.
+func Authorize(ctx context.Context, p domain.Permission) (Member, error) {
+	m, ok := MemberFrom(ctx)
+	if !ok {
+		return Member{}, domain.ErrNoActiveTenant
+	}
+	if !m.Role.Can(p) {
+		return Member{}, domain.ErrForbidden
+	}
+	return m, nil
+}
+
+// ResolveMember checks, in a transaction of the session's active company, that the user
+// is still a member (spec 0004 §4 "Petición con empresa"). ok=false when not: the
+// company is then cleared from the user's sessions (best effort: without a membership
+// there is no access anyway).
+func (s *Service) ResolveMember(ctx context.Context, userID, tenantID uuid.UUID) (Member, bool, error) {
+	var m Membership
+	err := s.d.Tx.WithTenant(ptenancy.WithTenantID(ctx, tenantID), func(ctx context.Context) error {
+		var err error
+		m, err = s.d.Memberships.Get(ctx, tenantID, userID)
+		return err
+	})
+	switch {
+	case errors.Is(err, domain.ErrNotFound):
+		cerr := s.d.Tx.WithoutTenant(ctx, "tenancy.clear_stale_active_tenant", func(ctx context.Context) error {
+			return s.d.Identity.ClearActiveTenantTx(ctx, userID, tenantID)
+		})
+		if cerr != nil {
+			s.d.Logger.WarnContext(ctx, "clear stale active tenant failed", "err", cerr.Error())
+		}
+		return Member{}, false, nil
+	case err != nil:
+		return Member{}, false, err
+	}
+	return Member{TenantID: tenantID, UserID: userID, Role: m.Role}, true, nil
+}

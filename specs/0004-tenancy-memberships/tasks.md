@@ -47,7 +47,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T1, T2, T3, T4
 
-## T6 · tenancy: esqueleto del módulo, middleware de empresa y `Authorize`  [estado: todo]
+## T6 · tenancy: esqueleto del módulo, middleware de empresa y `Authorize`  [estado: done]
 - Módulo dueño: tenancy
 - Depende de: T1, T3, T4, T5
 - Archivos probables: `internal/modules/tenancy/{tenancy.go,module.go}`, `app/{ports.go,security_log.go,metrics.go}`, `adapters/postgres/repo.go` (membresías), `adapters/http/handler.go` (esqueleto), `internal/bootstrap/bootstrap.go`, `internal/platform/httpx/headers.go` (`no-store` para las rutas nuevas), `internal/platform/config` (`TENANT_CREATION_ENABLED`), `.env.example`, `.golangci.yml` (depguard)
