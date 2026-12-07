@@ -4,11 +4,13 @@
 package identity
 
 import (
+	"context"
 	"net/http"
 	"time"
 
 	"github.com/Olmedo1996/omni/internal/modules/identity/app"
 	"github.com/Olmedo1996/omni/internal/platform/auth"
+	"github.com/Olmedo1996/omni/internal/platform/db"
 	"github.com/Olmedo1996/omni/internal/platform/ratelimit"
 )
 
@@ -36,10 +38,17 @@ type SessionAuthenticator struct{ m *Module }
 
 var _ auth.Authenticator = SessionAuthenticator{}
 
+// authenticateTimeout bounds the session lookup of each request (db.PingTimeout).
+const authenticateTimeout = db.PingTimeout
+
 // Authenticate returns the user and session of the cookie; an error only when the
 // database fails (the API then answers 503).
 func (a SessionAuthenticator) Authenticate(r *http.Request) (auth.Principal, bool, error) {
-	got, ok, err := a.m.svc.Authenticate(r.Context(), a.m.cookies.SessionToken(r))
+	// Bounded like the readiness ping: with the database unreachable (packets dropped)
+	// every request would otherwise wait for the 5 s connect timeout before its 503.
+	ctx, cancel := context.WithTimeout(r.Context(), authenticateTimeout)
+	defer cancel()
+	got, ok, err := a.m.svc.Authenticate(ctx, a.m.cookies.SessionToken(r))
 	if err != nil || !ok {
 		return auth.Principal{}, false, err
 	}
