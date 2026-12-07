@@ -4,7 +4,7 @@ VALUES (@id, @token_hash, @user_id, 'local', @user_agent, @ip, @now::timestamptz
 
 -- name: GetActiveSessionByTokenHash :one
 -- A session is active if not revoked, used in the last idle_ttl and younger than max_ttl.
-SELECT s.id, s.user_id, s.last_seen_at
+SELECT s.id, s.user_id, s.last_seen_at, s.active_tenant_id
 FROM sessions s
 WHERE s.token_hash = @token_hash
   AND s.revoked_at IS NULL
@@ -41,3 +41,15 @@ ORDER BY last_seen_at DESC, id DESC;
 -- Sessions revoked, idle or past their maximum age before @before (retention, spec §8).
 DELETE FROM sessions
 WHERE revoked_at < @before::timestamptz OR last_seen_at < @idle_before OR created_at < @created_before;
+
+-- name: SetActiveTenant :execrows
+-- Spec 0004: only after the tenancy module checked the membership.
+UPDATE sessions
+SET active_tenant_id = @tenant_id
+WHERE id = @id AND user_id = @user_id AND revoked_at IS NULL;
+
+-- name: ClearActiveTenant :exec
+-- The user left or was removed from the company: no session of theirs keeps it active.
+UPDATE sessions
+SET active_tenant_id = NULL
+WHERE user_id = @user_id AND active_tenant_id = @tenant_id;

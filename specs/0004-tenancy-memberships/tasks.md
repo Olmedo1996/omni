@@ -20,7 +20,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no (aplica ADR-0037)
 - Paralelizable con: T1, T5
 
-## T3 · Migración y consultas sqlc  [estado: todo]
+## T3 · Migración y consultas sqlc  [estado: done]
 - Módulo dueño: tenancy (+ consultas de sesión de identity)
 - Depende de: T2
 - Archivos probables: `migrations/<ts>_create_tenancy_tables.sql`, `db/queries/tenancy/{tenants,memberships,invitations,installation}.sql`, `db/queries/identity/sessions.sql`, `sqlc.yaml`, generados sqlc
