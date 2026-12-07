@@ -92,7 +92,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T8, T12
 
-## T11 · tenancy: ver y aceptar invitaciones  [estado: todo]
+## T11 · tenancy: ver y aceptar invitaciones  [estado: done]
 - Módulo dueño: tenancy
 - Depende de: T4, T10
 - Archivos probables: `app/accept.go`, `adapters/http/handler.go`, tests

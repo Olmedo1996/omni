@@ -30,6 +30,9 @@ type UseCases interface {
 	ListInvitations(ctx context.Context) ([]app.InvitationView, error)
 	ResendInvitation(ctx context.Context, id uuid.UUID) error
 	RevokeInvitation(ctx context.Context, id uuid.UUID) error
+	PreviewInvitation(ctx context.Context, token string, ip netip.Addr) (app.InvitationPreview, error)
+	AcceptInvitation(ctx context.Context, a app.Actor, token string, ip netip.Addr) (app.ActiveTenant, error)
+	AcceptInvitationNew(ctx context.Context, in app.AcceptNewInput) error
 }
 
 // Server implements the generated StrictServerInterface for the tenancy tag.
@@ -64,6 +67,11 @@ func RequestInfo(trusted []netip.Prefix) func(http.Handler) http.Handler {
 			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), requestInfoKey{}, ri)))
 		})
 	}
+}
+
+func info(ctx context.Context) requestInfo {
+	i, _ := ctx.Value(requestInfoKey{}).(requestInfo)
+	return i
 }
 
 func actor(ctx context.Context) (app.Actor, error) {
@@ -309,18 +317,39 @@ func (s *Server) RevokeInvitation(ctx context.Context, req RevokeInvitationReque
 }
 
 // PreviewInvitation implements POST /api/v1/invitations/preview.
-func (s *Server) PreviewInvitation(context.Context, PreviewInvitationRequestObject) (PreviewInvitationResponseObject, error) {
-	return nil, errNotImplemented
+func (s *Server) PreviewInvitation(ctx context.Context, req PreviewInvitationRequestObject) (PreviewInvitationResponseObject, error) {
+	p, err := s.uc.PreviewInvitation(ctx, req.Body.Token, info(ctx).ip)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return PreviewInvitation200JSONResponse{
+		TenantName: p.TenantName, InviterName: p.InviterName, Email: p.Email, Role: Role(p.Role),
+		AccountState: AccountState(p.AccountState),
+	}, nil
 }
 
 // AcceptInvitation implements POST /api/v1/invitations/accept.
-func (s *Server) AcceptInvitation(context.Context, AcceptInvitationRequestObject) (AcceptInvitationResponseObject, error) {
-	return nil, errNotImplemented
+func (s *Server) AcceptInvitation(ctx context.Context, req AcceptInvitationRequestObject) (AcceptInvitationResponseObject, error) {
+	a, err := actor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	t, err := s.uc.AcceptInvitation(ctx, a, req.Body.Token, info(ctx).ip)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return AcceptInvitation200JSONResponse(toActiveTenant(t)), nil
 }
 
 // AcceptInvitationNew implements POST /api/v1/invitations/accept-new.
-func (s *Server) AcceptInvitationNew(context.Context, AcceptInvitationNewRequestObject) (AcceptInvitationNewResponseObject, error) {
-	return nil, errNotImplemented
+func (s *Server) AcceptInvitationNew(ctx context.Context, req AcceptInvitationNewRequestObject) (AcceptInvitationNewResponseObject, error) {
+	err := s.uc.AcceptInvitationNew(ctx, app.AcceptNewInput{
+		Token: req.Body.Token, DisplayName: req.Body.DisplayName, Password: req.Body.Password, IP: info(ctx).ip,
+	})
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return AcceptInvitationNew204Response{}, nil
 }
 
 // GetSetupStatus implements GET /api/v1/setup.
