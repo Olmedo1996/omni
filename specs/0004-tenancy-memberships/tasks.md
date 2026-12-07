@@ -137,7 +137,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T16 (archivos distintos; `routes.ts` en serie)
 
-## T16 · Frontend: `/invite` y `/setup`  [estado: todo]
+## T16 · Frontend: `/invite` y `/setup`  [estado: done]
 - Módulo dueño: web (tenancy)
 - Depende de: T14
 - Archivos probables: `src/modules/tenancy/presentation/pages/{invite-page,setup-page}.tsx`, hooks, tests

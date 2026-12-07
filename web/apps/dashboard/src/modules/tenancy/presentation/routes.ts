@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { type AnyRoute, createRoute, lazyRouteComponent, redirect } from '@tanstack/react-router';
+import { z } from 'zod';
 
 import type { Container } from '@/shared/di/container';
 
@@ -11,6 +12,8 @@ interface Ctx {
   queryClient: QueryClient;
 }
 
+const tokenSearch = z.object({ token: z.string().max(200).optional().catch(undefined) });
+
 const activeTenant = (ctx: Ctx) => ctx.queryClient.ensureQueryData(activeTenantQueryOptions(ctx.container));
 
 /**
@@ -21,7 +24,19 @@ const activeTenant = (ctx: Ctx) => ctx.queryClient.ensureQueryData(activeTenantQ
  * - `tenantLayout`: a layout route without path that requires an active company (choosing the most
  *   recent one, or /welcome); `tenantChildren` go under it, and app/ puts identity's home there.
  */
-export function createTenancyRoutes({ root: _root, authenticated }: { root: AnyRoute; authenticated: AnyRoute }) {
+export function createTenancyRoutes({ root, authenticated }: { root: AnyRoute; authenticated: AnyRoute }) {
+  const inviteRoute = createRoute({
+    getParentRoute: () => root,
+    path: '/invite',
+    validateSearch: (search: Record<string, unknown>) => tokenSearch.parse(search),
+    component: lazyRouteComponent(() => import('./pages/invite-page'), 'InvitePage'),
+  });
+  const setupRoute = createRoute({
+    getParentRoute: () => root,
+    path: '/setup',
+    component: lazyRouteComponent(() => import('./pages/setup-page'), 'SetupPage'),
+  });
+
   const welcomeRoute = createRoute({
     getParentRoute: () => authenticated,
     path: '/welcome',
@@ -54,7 +69,7 @@ export function createTenancyRoutes({ root: _root, authenticated }: { root: AnyR
   });
 
   return {
-    public: [] as const,
+    public: [inviteRoute, setupRoute] as const,
     authenticated: [welcomeRoute] as const,
     tenantLayout,
     tenantChildren: [generalRoute, membersRoute] as const,
