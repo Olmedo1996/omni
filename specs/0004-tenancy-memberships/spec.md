@@ -1,6 +1,6 @@
 # 0004 · Empresas, miembros, roles e invitaciones
 
-**Estado:** Draft · **Módulo dueño:** tenancy (backend `internal/modules/tenancy`, frontend `web/apps/dashboard/src/modules/tenancy`) · **Fecha:** 2026-12-07
+**Estado:** Approved (Diego, 2026-12-07) · **Módulo dueño:** tenancy (backend `internal/modules/tenancy`, frontend `web/apps/dashboard/src/modules/tenancy`) · **Fecha:** 2026-12-07
 
 > Tercera spec de la Fase 1 en el backlog de la [spec 0000](../0000-mvp-scope/spec.md#16-backlog-ordenado-de-specs). Depende de la [0002](../0002-platform-foundation/spec.md) (`tx.WithTenant`, RLS, jobs, rate limit) y de la [0003](../0003-identity-local-auth/spec.md) (usuarios, sesiones, correo). Cubre T1–T4 y T9 de [chatwoot-features.md](../../docs/research/chatwoot-features.md) y el journey D1 de [JOURNEYS.md](../../docs/JOURNEYS.md). Investigación: [chatwoot-tenancy-memberships.md](../../docs/research/chatwoot-tenancy-memberships.md).
 
@@ -87,7 +87,7 @@ En Chatwoot ([investigación](../../docs/research/chatwoot-tenancy-memberships.m
 4. **Worker:** en una transacción de la empresa genera el token (§5), guarda solo su hash en la invitación (el anterior deja de valer) y hace commit; fuera de la transacción envía el correo en el idioma de la empresa. Si la invitación ya no está pendiente, termina sin enviar. Reintentos de SMTP: como la 0003 (solo vale el último enlace enviado).
 
 ### Reenviar y revocar
-- `POST /api/v1/tenant/invitations/{id}/resend` → solo pendientes (aunque hayan caducado): nueva caducidad a 7 días desde ahora y se encola el envío → 202. Aceptada o revocada → 409 `invitation_not_pending`.
+- `POST /api/v1/tenant/invitations/{id}/resend` → solo pendientes (aunque hayan caducado): nueva caducidad a 7 días desde ahora y se encola el envío → 202. El enlace anterior deja de valer cuando se envía el nuevo. Aceptada o revocada → 409 `invitation_not_pending`.
 - `DELETE /api/v1/tenant/invitations/{id}` → marca revocada → 204. Repetir → 204. Aceptada → 409 `invitation_not_pending`.
 
 ### Aceptar una invitación
@@ -144,7 +144,7 @@ Con `APP_ENV=development`, el arranque asegura la empresa "Empresa demo" con `de
 - **Token de invitación:** `base64url(tenant_id 16 bytes ‖ 32 bytes aleatorios)`. En la BD solo el SHA-256 del token completo. Para buscarlo, el servidor lee el id de empresa del token, abre `tx.WithTenant` con él y busca el hash; un id de empresa inventado no encuentra nada (`invalid_token`). Los jobs nunca llevan el token.
 - **Aceptar:** el email de quien acepta debe ser igual al invitado. Aceptar con una cuenta nueva o sin confirmar confirma el email (el enlace llegó a ese buzón).
 - **Quitar o salir** borra solo la membresía (y vacía `active_tenant_id` en sus sesiones con esa empresa). `users` nunca se borra por esto.
-- **Empresa activa:** `sessions.active_tenant_id`. Solo la fija `POST /me/active-tenant`, crear empresa, aceptar invitación o `/setup`; siempre tras comprobar la membresía. Cerrar sesión la descarta con la sesión.
+- **Empresa activa:** `sessions.active_tenant_id`. Solo la fijan `POST /me/active-tenant`, crear empresa y aceptar una invitación con sesión; siempre tras comprobar la membresía. `/setup` y `accept-new` no crean sesión (llevan al login). Cerrar sesión la descarta con la sesión.
 - **Código de instalación:** `HMAC-SHA256(AUTH_SECRET, "omni-setup-v1")` en base32, primeros 20 caracteres, mostrados en grupos de 4. Todos los procesos calculan el mismo sin guardarlo. Se compara en tiempo constante. Solo vale mientras `installation.setup_completed_at IS NULL`.
 - **Instalación configurada:** `setup_completed_at` se fija con `/setup`, con `omni tenant create` o al crear la primera empresa por cualquier vía (incluida la de desarrollo). Así el SaaS nunca deja `/setup` abierto después de la primera empresa.
 - **Errores:** no se distingue "no existe" de "no eres miembro" (404 `not_found`) en ninguna ruta que reciba un id de empresa.
@@ -163,6 +163,7 @@ Con `APP_ENV=development`, el arranque asegura la empresa "Empresa demo" con `de
 | Dos admins guardan ajustes a la vez | Ninguno pisa al otro; el segundo 409 `version_conflict` | `version` en el `WHERE` |
 | Membresía nueva para alguien que ya es miembro (aceptar tras una invitación antigua) | Una membresía; se mantiene el rol existente | `INSERT … ON CONFLICT (tenant_id, user_id) DO NOTHING` |
 | Reintento del job de invitación | Solo el último enlace enviado vale | Cada intento reemplaza el hash |
+| Reenviar con un envío todavía pendiente | Sale un solo correo; el enlace anterior deja de valer cuando se guarda el nuevo (al enviarse), no al pulsar "reenviar" | Job único + el worker reemplaza el hash |
 | Reenviar varias veces seguidas | Como mucho un job pendiente por invitación | Job único de River por `(kind, tenant_id, invitation_id)` + rate limit |
 | Quitar a alguien mientras hace una petición | La petición en curso termina; la siguiente recibe 403 | Membresía leída por petición |
 
@@ -229,7 +230,7 @@ Una migración nueva. Plantilla RLS de la 0002 en las tablas con `tenant_id`.
 - `invitations` (RLS): `id uuid PK`, `tenant_id uuid NOT NULL REFERENCES tenants ON DELETE CASCADE`, `email citext NOT NULL`, `role text NOT NULL CHECK (…)`, `invited_by uuid NULL REFERENCES users ON DELETE SET NULL`, `token_hash bytea NULL UNIQUE` (vacío hasta el primer envío), `expires_at`, `last_sent_at NULL`, `accepted_at NULL`, `accepted_by uuid NULL REFERENCES users ON DELETE SET NULL`, `revoked_at NULL`, `created_at`. `UNIQUE (tenant_id, id)` para FKs compuestas futuras. Índice único parcial `(tenant_id, email) WHERE accepted_at IS NULL AND revoked_at IS NULL`.
 - `installation` (global, una fila): `id boolean PRIMARY KEY DEFAULT true CHECK (id)`, `setup_completed_at timestamptz NULL`. La migración inserta la fila; si ya hubiera empresas, la marca configurada.
 - `sessions` (de identity) + `active_tenant_id uuid NULL REFERENCES tenants ON DELETE SET NULL`.
-- **Retención:** invitaciones aceptadas o revocadas se borran a los 90 días (job diario `tenancy.cleanup_invitations`). Membresías borradas no dejan rastro en la tabla (sí en los logs de seguridad).
+- **Retención:** las invitaciones aceptadas o revocadas se conservan (tabla pequeña, sirven de historial) hasta la spec de auditoría; un job global no podría borrarlas porque RLS no le deja ver ninguna empresa. Membresías borradas no dejan rastro en la tabla (sí en los logs de seguridad).
 
 ### Referencia Chatwoot y mejoras
 | Concepto | Chatwoot (v4.20.3) | omni | Por qué cambia |
