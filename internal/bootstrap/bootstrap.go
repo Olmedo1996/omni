@@ -67,10 +67,11 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	}, ident.Mount), nil
 }
 
-// publicAuthRoutes work without a session (sign-up, login, the email links): the CSRF
-// check only verifies their Origin. An explicit list, not a prefix, so a new route under
-// /api/v1/auth/ (logout, switching tenant…) keeps the full check unless added here.
-// TestPublicAuthRoute_CoversTheContract fails when the contract gains an auth route.
+// publicAuthRoutes work without a session (sign-up, login, the email links, the
+// invitation page, the first-admin setup): the CSRF check only verifies their Origin. An
+// explicit list, not a prefix, so a new route under /api/v1/auth/ or /api/v1/invitations/
+// (logout, accepting with a session…) keeps the full check unless added here.
+// TestPublicAuthRoute_CoversTheContract fails when the contract gains such a route.
 var publicAuthRoutes = map[string]bool{
 	"/api/v1/auth/signup":                    true,
 	"/api/v1/auth/email-verification":        true,
@@ -78,6 +79,10 @@ var publicAuthRoutes = map[string]bool{
 	"/api/v1/auth/login":                     true,
 	"/api/v1/auth/password/forgot":           true,
 	"/api/v1/auth/password/reset":            true,
+	// Spec 0004: the invitation page without a session and the first-admin setup.
+	"/api/v1/invitations/preview":    true,
+	"/api/v1/invitations/accept-new": true,
+	"/api/v1/setup":                  true,
 }
 
 // PublicAuthRoute reports whether r is a POST to one of publicAuthRoutes.

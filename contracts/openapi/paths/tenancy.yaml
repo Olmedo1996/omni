@@ -1,0 +1,583 @@
+createTenant:
+  post:
+    operationId: createTenant
+    summary: Create a company
+    description: >-
+      Creates a company with the current user as its admin and makes it the active company of
+      the session. Requires a confirmed email and X-CSRF-Token. At most 5 per user and day.
+    tags:
+    - tenancy
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/tenancy.yaml#/CreateTenantRequest
+    responses:
+      '201':
+        description: The new company, now active.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/tenancy.yaml#/ActiveTenant
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        description: >-
+          Creating companies is disabled (code tenant_creation_disabled), the email is not
+          confirmed (code email_not_verified), or the CSRF check failed (code csrf_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+myTenants:
+  get:
+    operationId: listMyTenants
+    summary: My companies
+    description: >-
+      Companies the current user is a member of, with the role and last use, and the active
+      company of the session. Works without an active company.
+    tags:
+    - tenancy
+    responses:
+      '200':
+        description: Memberships of the current user.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/tenancy.yaml#/TenantMembershipList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+activeTenant:
+  post:
+    operationId: setActiveTenant
+    summary: Set the active company
+    description: >-
+      Makes a company the active one of the session after checking the membership. Updates
+      last_used_at. Requires X-CSRF-Token.
+    tags:
+    - tenancy
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/tenancy.yaml#/SetActiveTenantRequest
+    responses:
+      '200':
+        description: The active company and the role.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/tenancy.yaml#/ActiveTenant
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+tenant:
+  get:
+    operationId: getTenant
+    summary: Active company settings
+    description: >-
+      General settings of the active company and the role of the current user. Permission
+      tenant.read.
+    tags:
+    - tenancy
+    responses:
+      '200':
+        description: The settings.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/tenancy.yaml#/Tenant
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  patch:
+    operationId: updateTenant
+    summary: Update company settings
+    description: >-
+      Changes name, default locale and time zone. Permission tenant.update. Requires X-CSRF-
+      Token.
+    tags:
+    - tenancy
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/tenancy.yaml#/UpdateTenantRequest
+    responses:
+      '200':
+        description: The updated settings.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/tenancy.yaml#/Tenant
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        description: >-
+          Someone saved the settings since version was read (code version_conflict); reload.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+members:
+  get:
+    operationId: listMembers
+    summary: Members
+    description: >-
+      Every member of the active company. Permission members.read.
+    tags:
+    - tenancy
+    responses:
+      '200':
+        description: The members.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/tenancy.yaml#/MemberList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+member:
+  patch:
+    operationId: updateMember
+    summary: Change a member's role
+    description: >-
+      Permission members.manage. Requires X-CSRF-Token.
+    tags:
+    - tenancy
+    parameters:
+    - name: user_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/tenancy.yaml#/UpdateMemberRequest
+    responses:
+      '200':
+        description: The member with the new role.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/tenancy.yaml#/Member
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: >-
+          The company would be left without an admin (code last_admin).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  delete:
+    operationId: removeMember
+    summary: Remove a member
+    description: >-
+      Deletes the membership (never the user) and clears the company from that user's sessions.
+      Permission members.manage. Requires X-CSRF-Token.
+    tags:
+    - tenancy
+    parameters:
+    - name: user_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204':
+        description: Removed.
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: >-
+          The member is the last admin (code last_admin).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+leave:
+  post:
+    operationId: leaveTenant
+    summary: Leave the active company
+    description: >-
+      Deletes the current user's membership and clears the active company of the session.
+      Requires X-CSRF-Token.
+    tags:
+    - tenancy
+    responses:
+      '204':
+        description: Left.
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        description: >-
+          The current user is the last admin (code last_admin).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+invitations:
+  get:
+    operationId: listInvitations
+    summary: Open invitations
+    description: >-
+      Invitations neither accepted nor revoked (pending and expired). Permission
+      invitations.manage.
+    tags:
+    - tenancy
+    responses:
+      '200':
+        description: The invitations.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/tenancy.yaml#/InvitationList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  post:
+    operationId: createInvitation
+    summary: Invite someone
+    description: >-
+      Creates an invitation valid for 7 days and enqueues its email. Permission
+      invitations.manage. At most 50 per hour and company. Requires X-CSRF-Token.
+    tags:
+    - tenancy
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/tenancy.yaml#/CreateInvitationRequest
+    responses:
+      '201':
+        description: The invitation (its email is being sent).
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/tenancy.yaml#/Invitation
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        description: >-
+          The email is already a member (code already_member) or has a pending invitation (code
+          invitation_pending).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+resendInvitation:
+  post:
+    operationId: resendInvitation
+    summary: Resend an invitation
+    description: >-
+      Pending or expired invitations only: expires 7 days from now and a new link is sent; the
+      previous link stops working when it leaves. Permission invitations.manage. Requires
+      X-CSRF-Token.
+    tags:
+    - tenancy
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '202':
+        description: The email is being sent.
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: >-
+          The invitation was accepted or revoked (code invitation_not_pending).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+invitation:
+  delete:
+    operationId: revokeInvitation
+    summary: Revoke an invitation
+    description: >-
+      Idempotent. Permission invitations.manage. Requires X-CSRF-Token.
+    tags:
+    - tenancy
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204':
+        description: Revoked.
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: >-
+          The invitation was accepted (code invitation_not_pending).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+previewInvitation:
+  post:
+    operationId: previewInvitation
+    summary: Preview an invitation
+    description: >-
+      Company, inviter, invited email, role and whether an account exists for that email. No
+      session needed.
+    tags:
+    - tenancy
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/tenancy.yaml#/InvitationTokenRequest
+    responses:
+      '200':
+        description: The invitation.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/tenancy.yaml#/InvitationPreview
+      '400':
+        $ref: ../responses/errors.yaml#/InvalidInvitationToken
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+acceptInvitation:
+  post:
+    operationId: acceptInvitation
+    summary: Accept an invitation
+    description: >-
+      Accepts with the current account, whose email must be the invited one, creates the
+      membership (an existing one keeps its role) and makes the company active. Requires X-CSRF-
+      Token.
+    tags:
+    - tenancy
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/tenancy.yaml#/InvitationTokenRequest
+    responses:
+      '200':
+        description: The company, now active.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/tenancy.yaml#/ActiveTenant
+      '400':
+        $ref: ../responses/errors.yaml#/InvalidInvitationToken
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        description: >-
+          The current user's email is not the invited one (code invitation_email_mismatch), or the
+          CSRF check failed (code csrf_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+acceptInvitationNew:
+  post:
+    operationId: acceptInvitationNew
+    summary: Create an account from an invitation
+    description: >-
+      Creates a confirmed account for the invited email (or sets the password of an unconfirmed
+      one and confirms it) and the membership. Works with sign-up disabled. No session is
+      created: log in next.
+    tags:
+    - tenancy
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/tenancy.yaml#/AcceptNewRequest
+    responses:
+      '204':
+        description: Account and membership created.
+      '400':
+        $ref: ../responses/errors.yaml#/InvalidInvitationToken
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '409':
+        description: >-
+          A confirmed account with that email exists (code account_exists): log in and accept.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+setup:
+  get:
+    operationId: getSetupStatus
+    summary: Installation status
+    description: >-
+      Whether the first-admin setup is available.
+    tags:
+    - tenancy
+    responses:
+      '200':
+        description: Status.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/tenancy.yaml#/SetupStatus
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  post:
+    operationId: runSetup
+    summary: First-admin setup
+    description: >-
+      Creates the first admin, with a confirmed email, and the first company of a self-hosted
+      installation, using the installation code of the server log. No session is created: log in
+      next.
+    tags:
+    - tenancy
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/tenancy.yaml#/SetupRequest
+    responses:
+      '201':
+        description: Done.
+      '403':
+        description: >-
+          Wrong installation code (code invalid_setup_code), or the CSRF check failed (code
+          csrf_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '409':
+        description: >-
+          The installation is already configured (code setup_done) or the email has an account
+          (code account_exists).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable

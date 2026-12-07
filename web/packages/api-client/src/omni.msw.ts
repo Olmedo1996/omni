@@ -18,32 +18,61 @@ import type {
 } from 'msw';
 
 import {
+  getAcceptInvitationResponseMock,
+  getCreateInvitationResponseMock,
+  getCreateTenantResponseMock,
   getForgotPasswordResponseMock,
   getGetHealthzResponseMock,
   getGetMeResponseMock,
   getGetReadyzResponseMock,
+  getGetSetupStatusResponseMock,
+  getGetTenantResponseMock,
+  getListInvitationsResponseMock,
+  getListMembersResponseMock,
+  getListMyTenantsResponseMock,
   getListSessionsResponseMock,
   getLoginResponseMock,
+  getPreviewInvitationResponseMock,
   getResendVerificationResponseMock,
+  getSetActiveTenantResponseMock,
   getSignupResponseMock,
-  getUpdateMeResponseMock
+  getUpdateMeResponseMock,
+  getUpdateMemberResponseMock,
+  getUpdateTenantResponseMock
 } from './omni.faker';
 
 import type {
+  AcceptNewRequest,
   Accepted,
+  ActiveTenant,
   ChangePasswordRequest,
+  CreateInvitationRequest,
+  CreateTenantRequest,
   EmailRequest,
   Health,
+  Invitation,
+  InvitationList,
+  InvitationPreview,
+  InvitationTokenRequest,
   LoginRequest,
   Me,
+  Member,
+  MemberList,
   ResetPasswordRequest,
   SessionList,
+  SetActiveTenantRequest,
+  SetupRequest,
+  SetupStatus,
   SignupRequest,
+  Tenant,
+  TenantMembershipList,
   TokenRequest,
-  UpdateMeRequest
+  UpdateMeRequest,
+  UpdateMemberRequest,
+  UpdateTenantRequest
 } from './omni.schemas';
 
-export { getGetHealthzResponseMock, getGetReadyzResponseMock, getGetMeResponseMock, getUpdateMeResponseMock, getListSessionsResponseMock, getSignupResponseMock, getResendVerificationResponseMock, getLoginResponseMock, getForgotPasswordResponseMock } from './omni.faker';
+export { getGetHealthzResponseMock, getGetReadyzResponseMock, getGetMeResponseMock, getUpdateMeResponseMock, getListSessionsResponseMock, getSignupResponseMock, getResendVerificationResponseMock, getLoginResponseMock, getForgotPasswordResponseMock, getCreateTenantResponseMock, getListMyTenantsResponseMock, getSetActiveTenantResponseMock, getGetTenantResponseMock, getUpdateTenantResponseMock, getListMembersResponseMock, getUpdateMemberResponseMock, getListInvitationsResponseMock, getCreateInvitationResponseMock, getPreviewInvitationResponseMock, getAcceptInvitationResponseMock, getGetSetupStatusResponseMock } from './omni.faker';
 
 
 export const getGetHealthzMockHandler = (overrideResponse?: Health | ((info: Parameters<HttpResponseResolver>[0]) => Promise<Health> | Health), options?: RequestHandlerOptions) => {
@@ -213,6 +242,210 @@ export const getResetPasswordMockHandler = (overrideResponse?: void | ((info: Pa
       })
   }, options)
 }
+
+export const getCreateTenantMockHandler = (overrideResponse?: ActiveTenant | ((info: Parameters<HttpResponseResolver<PathParams, CreateTenantRequest>>[0]) => Promise<ActiveTenant> | ActiveTenant), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, CreateTenantRequest>('*/api/v1/tenants', async (info: Parameters<HttpResponseResolver<PathParams, CreateTenantRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCreateTenantResponseMock(),
+      { status: 201
+      })
+  }, options)
+}
+
+export const getListMyTenantsMockHandler = (overrideResponse?: TenantMembershipList | ((info: Parameters<HttpResponseResolver>[0]) => Promise<TenantMembershipList> | TenantMembershipList), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/me/tenants', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListMyTenantsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getSetActiveTenantMockHandler = (overrideResponse?: ActiveTenant | ((info: Parameters<HttpResponseResolver<PathParams, SetActiveTenantRequest>>[0]) => Promise<ActiveTenant> | ActiveTenant), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, SetActiveTenantRequest>('*/api/v1/me/active-tenant', async (info: Parameters<HttpResponseResolver<PathParams, SetActiveTenantRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getSetActiveTenantResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetTenantMockHandler = (overrideResponse?: Tenant | ((info: Parameters<HttpResponseResolver>[0]) => Promise<Tenant> | Tenant), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/tenant', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetTenantResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUpdateTenantMockHandler = (overrideResponse?: Tenant | ((info: Parameters<HttpResponseResolver<PathParams, UpdateTenantRequest>>[0]) => Promise<Tenant> | Tenant), options?: RequestHandlerOptions) => {
+  return http.patch<PathParams, UpdateTenantRequest>('*/api/v1/tenant', async (info: Parameters<HttpResponseResolver<PathParams, UpdateTenantRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUpdateTenantResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getListMembersMockHandler = (overrideResponse?: MemberList | ((info: Parameters<HttpResponseResolver>[0]) => Promise<MemberList> | MemberList), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/tenant/members', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListMembersResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUpdateMemberMockHandler = (overrideResponse?: Member | ((info: Parameters<HttpResponseResolver<{ userId: string }, UpdateMemberRequest>>[0]) => Promise<Member> | Member), options?: RequestHandlerOptions) => {
+  return http.patch<{ userId: string }, UpdateMemberRequest>('*/api/v1/tenant/members/:userId', async (info: Parameters<HttpResponseResolver<{ userId: string }, UpdateMemberRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUpdateMemberResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getRemoveMemberMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ userId: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.delete<{ userId: string }>('*/api/v1/tenant/members/:userId', async (info: Parameters<HttpResponseResolver<{ userId: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getLeaveTenantMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post('*/api/v1/tenant/leave', async (info: Parameters<HttpResponseResolver>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getListInvitationsMockHandler = (overrideResponse?: InvitationList | ((info: Parameters<HttpResponseResolver>[0]) => Promise<InvitationList> | InvitationList), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/tenant/invitations', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListInvitationsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getCreateInvitationMockHandler = (overrideResponse?: Invitation | ((info: Parameters<HttpResponseResolver<PathParams, CreateInvitationRequest>>[0]) => Promise<Invitation> | Invitation), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, CreateInvitationRequest>('*/api/v1/tenant/invitations', async (info: Parameters<HttpResponseResolver<PathParams, CreateInvitationRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCreateInvitationResponseMock(),
+      { status: 201
+      })
+  }, options)
+}
+
+export const getRevokeInvitationMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.delete<{ id: string }>('*/api/v1/tenant/invitations/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getResendInvitationMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }>('*/api/v1/tenant/invitations/:id/resend', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 202
+      })
+  }, options)
+}
+
+export const getPreviewInvitationMockHandler = (overrideResponse?: InvitationPreview | ((info: Parameters<HttpResponseResolver<PathParams, InvitationTokenRequest>>[0]) => Promise<InvitationPreview> | InvitationPreview), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, InvitationTokenRequest>('*/api/v1/invitations/preview', async (info: Parameters<HttpResponseResolver<PathParams, InvitationTokenRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getPreviewInvitationResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getAcceptInvitationMockHandler = (overrideResponse?: ActiveTenant | ((info: Parameters<HttpResponseResolver<PathParams, InvitationTokenRequest>>[0]) => Promise<ActiveTenant> | ActiveTenant), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, InvitationTokenRequest>('*/api/v1/invitations/accept', async (info: Parameters<HttpResponseResolver<PathParams, InvitationTokenRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getAcceptInvitationResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getAcceptInvitationNewMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, AcceptNewRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, AcceptNewRequest>('*/api/v1/invitations/accept-new', async (info: Parameters<HttpResponseResolver<PathParams, AcceptNewRequest>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getGetSetupStatusMockHandler = (overrideResponse?: SetupStatus | ((info: Parameters<HttpResponseResolver>[0]) => Promise<SetupStatus> | SetupStatus), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/setup', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetSetupStatusResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getRunSetupMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<PathParams, SetupRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, SetupRequest>('*/api/v1/setup', async (info: Parameters<HttpResponseResolver<PathParams, SetupRequest>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 201
+      })
+  }, options)
+}
 export const getOmniAPIMock = () => [
   getGetHealthzMockHandler(),
   getGetReadyzMockHandler(),
@@ -228,4 +461,22 @@ export const getOmniAPIMock = () => [
   getLoginMockHandler(),
   getLogoutMockHandler(),
   getForgotPasswordMockHandler(),
-  getResetPasswordMockHandler()]
+  getResetPasswordMockHandler(),
+  getCreateTenantMockHandler(),
+  getListMyTenantsMockHandler(),
+  getSetActiveTenantMockHandler(),
+  getGetTenantMockHandler(),
+  getUpdateTenantMockHandler(),
+  getListMembersMockHandler(),
+  getUpdateMemberMockHandler(),
+  getRemoveMemberMockHandler(),
+  getLeaveTenantMockHandler(),
+  getListInvitationsMockHandler(),
+  getCreateInvitationMockHandler(),
+  getRevokeInvitationMockHandler(),
+  getResendInvitationMockHandler(),
+  getPreviewInvitationMockHandler(),
+  getAcceptInvitationMockHandler(),
+  getAcceptInvitationNewMockHandler(),
+  getGetSetupStatusMockHandler(),
+  getRunSetupMockHandler()]

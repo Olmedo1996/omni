@@ -12,6 +12,8 @@ tags:
     description: Process health (liveness and readiness).
   - name: identity
     description: Users, login, sessions, email verification and password recovery.
+  - name: tenancy
+    description: Companies, memberships with roles, the active company, invitations and the first-admin setup.
 paths:
   /healthz:
     $ref: "./paths/platform.yaml#/healthz"
@@ -41,6 +43,34 @@ paths:
     $ref: "./paths/identity.yaml#/forgotPassword"
   /api/v1/auth/password/reset:
     $ref: "./paths/identity.yaml#/resetPassword"
+  /api/v1/tenants:
+    $ref: "./paths/tenancy.yaml#/createTenant"
+  /api/v1/me/tenants:
+    $ref: "./paths/tenancy.yaml#/myTenants"
+  /api/v1/me/active-tenant:
+    $ref: "./paths/tenancy.yaml#/activeTenant"
+  /api/v1/tenant:
+    $ref: "./paths/tenancy.yaml#/tenant"
+  /api/v1/tenant/members:
+    $ref: "./paths/tenancy.yaml#/members"
+  /api/v1/tenant/members/{user_id}:
+    $ref: "./paths/tenancy.yaml#/member"
+  /api/v1/tenant/leave:
+    $ref: "./paths/tenancy.yaml#/leave"
+  /api/v1/tenant/invitations:
+    $ref: "./paths/tenancy.yaml#/invitations"
+  /api/v1/tenant/invitations/{id}:
+    $ref: "./paths/tenancy.yaml#/invitation"
+  /api/v1/tenant/invitations/{id}/resend:
+    $ref: "./paths/tenancy.yaml#/resendInvitation"
+  /api/v1/invitations/preview:
+    $ref: "./paths/tenancy.yaml#/previewInvitation"
+  /api/v1/invitations/accept:
+    $ref: "./paths/tenancy.yaml#/acceptInvitation"
+  /api/v1/invitations/accept-new:
+    $ref: "./paths/tenancy.yaml#/acceptInvitationNew"
+  /api/v1/setup:
+    $ref: "./paths/tenancy.yaml#/setup"
 components:
   schemas:
     Problem:
@@ -73,6 +103,50 @@ components:
       $ref: "./schemas/auth.yaml#/Session"
     SessionList:
       $ref: "./schemas/auth.yaml#/SessionList"
+    Role:
+      $ref: "./schemas/tenancy.yaml#/Role"
+    Tenant:
+      $ref: "./schemas/tenancy.yaml#/Tenant"
+    UpdateTenantRequest:
+      $ref: "./schemas/tenancy.yaml#/UpdateTenantRequest"
+    ActiveTenant:
+      $ref: "./schemas/tenancy.yaml#/ActiveTenant"
+    TenantMembership:
+      $ref: "./schemas/tenancy.yaml#/TenantMembership"
+    TenantMembershipList:
+      $ref: "./schemas/tenancy.yaml#/TenantMembershipList"
+    CreateTenantRequest:
+      $ref: "./schemas/tenancy.yaml#/CreateTenantRequest"
+    SetActiveTenantRequest:
+      $ref: "./schemas/tenancy.yaml#/SetActiveTenantRequest"
+    Member:
+      $ref: "./schemas/tenancy.yaml#/Member"
+    MemberList:
+      $ref: "./schemas/tenancy.yaml#/MemberList"
+    UpdateMemberRequest:
+      $ref: "./schemas/tenancy.yaml#/UpdateMemberRequest"
+    InvitationStatus:
+      $ref: "./schemas/tenancy.yaml#/InvitationStatus"
+    Inviter:
+      $ref: "./schemas/tenancy.yaml#/Inviter"
+    Invitation:
+      $ref: "./schemas/tenancy.yaml#/Invitation"
+    InvitationList:
+      $ref: "./schemas/tenancy.yaml#/InvitationList"
+    CreateInvitationRequest:
+      $ref: "./schemas/tenancy.yaml#/CreateInvitationRequest"
+    InvitationTokenRequest:
+      $ref: "./schemas/tenancy.yaml#/InvitationTokenRequest"
+    AccountState:
+      $ref: "./schemas/tenancy.yaml#/AccountState"
+    InvitationPreview:
+      $ref: "./schemas/tenancy.yaml#/InvitationPreview"
+    AcceptNewRequest:
+      $ref: "./schemas/tenancy.yaml#/AcceptNewRequest"
+    SetupStatus:
+      $ref: "./schemas/tenancy.yaml#/SetupStatus"
+    SetupRequest:
+      $ref: "./schemas/tenancy.yaml#/SetupRequest"
   responses:
     TooManyRequests:
       $ref: "./responses/errors.yaml#/TooManyRequests"
@@ -84,3 +158,11 @@ components:
       $ref: "./responses/errors.yaml#/ValidationFailed"
     ServiceUnavailable:
       $ref: "./responses/errors.yaml#/ServiceUnavailable"
+    NotFound:
+      $ref: "./responses/errors.yaml#/NotFound"
+    TenantForbidden:
+      $ref: "./responses/errors.yaml#/TenantForbidden"
+    Conflict:
+      $ref: "./responses/errors.yaml#/Conflict"
+    InvalidInvitationToken:
+      $ref: "./responses/errors.yaml#/InvalidInvitationToken"

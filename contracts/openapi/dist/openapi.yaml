@@ -12,6 +12,8 @@ tags:
     description: Process health (liveness and readiness).
   - name: identity
     description: Users, login, sessions, email verification and password recovery.
+  - name: tenancy
+    description: Companies, memberships with roles, the active company, invitations and the first-admin setup.
 paths:
   /healthz:
     get:
@@ -391,6 +393,536 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/tenants:
+    post:
+      operationId: createTenant
+      summary: Create a company
+      description: Creates a company with the current user as its admin and makes it the active company of the session. Requires a confirmed email and X-CSRF-Token. At most 5 per user and day.
+      tags:
+        - tenancy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTenantRequest'
+      responses:
+        '201':
+          description: The new company, now active.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActiveTenant'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Creating companies is disabled (code tenant_creation_disabled), the email is not confirmed (code email_not_verified), or the CSRF check failed (code csrf_failed).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/me/tenants:
+    get:
+      operationId: listMyTenants
+      summary: My companies
+      description: Companies the current user is a member of, with the role and last use, and the active company of the session. Works without an active company.
+      tags:
+        - tenancy
+      responses:
+        '200':
+          description: Memberships of the current user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantMembershipList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/me/active-tenant:
+    post:
+      operationId: setActiveTenant
+      summary: Set the active company
+      description: Makes a company the active one of the session after checking the membership. Updates last_used_at. Requires X-CSRF-Token.
+      tags:
+        - tenancy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetActiveTenantRequest'
+      responses:
+        '200':
+          description: The active company and the role.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActiveTenant'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/tenant:
+    get:
+      operationId: getTenant
+      summary: Active company settings
+      description: General settings of the active company and the role of the current user. Permission tenant.read.
+      tags:
+        - tenancy
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tenant'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    patch:
+      operationId: updateTenant
+      summary: Update company settings
+      description: Changes name, default locale and time zone. Permission tenant.update. Requires X-CSRF- Token.
+      tags:
+        - tenancy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTenantRequest'
+      responses:
+        '200':
+          description: The updated settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tenant'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          description: Someone saved the settings since version was read (code version_conflict); reload.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/tenant/members:
+    get:
+      operationId: listMembers
+      summary: Members
+      description: Every member of the active company. Permission members.read.
+      tags:
+        - tenancy
+      responses:
+        '200':
+          description: The members.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MemberList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/tenant/members/{user_id}:
+    patch:
+      operationId: updateMember
+      summary: Change a member's role
+      description: Permission members.manage. Requires X-CSRF-Token.
+      tags:
+        - tenancy
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMemberRequest'
+      responses:
+        '200':
+          description: The member with the new role.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Member'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The company would be left without an admin (code last_admin).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: removeMember
+      summary: Remove a member
+      description: Deletes the membership (never the user) and clears the company from that user's sessions. Permission members.manage. Requires X-CSRF-Token.
+      tags:
+        - tenancy
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Removed.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The member is the last admin (code last_admin).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/tenant/leave:
+    post:
+      operationId: leaveTenant
+      summary: Leave the active company
+      description: Deletes the current user's membership and clears the active company of the session. Requires X-CSRF-Token.
+      tags:
+        - tenancy
+      responses:
+        '204':
+          description: Left.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          description: The current user is the last admin (code last_admin).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/tenant/invitations:
+    get:
+      operationId: listInvitations
+      summary: Open invitations
+      description: Invitations neither accepted nor revoked (pending and expired). Permission invitations.manage.
+      tags:
+        - tenancy
+      responses:
+        '200':
+          description: The invitations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      operationId: createInvitation
+      summary: Invite someone
+      description: Creates an invitation valid for 7 days and enqueues its email. Permission invitations.manage. At most 50 per hour and company. Requires X-CSRF-Token.
+      tags:
+        - tenancy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateInvitationRequest'
+      responses:
+        '201':
+          description: The invitation (its email is being sent).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Invitation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          description: The email is already a member (code already_member) or has a pending invitation (code invitation_pending).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/tenant/invitations/{id}:
+    delete:
+      operationId: revokeInvitation
+      summary: Revoke an invitation
+      description: Idempotent. Permission invitations.manage. Requires X-CSRF-Token.
+      tags:
+        - tenancy
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Revoked.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The invitation was accepted (code invitation_not_pending).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/tenant/invitations/{id}/resend:
+    post:
+      operationId: resendInvitation
+      summary: Resend an invitation
+      description: 'Pending or expired invitations only: expires 7 days from now and a new link is sent; the previous link stops working when it leaves. Permission invitations.manage. Requires X-CSRF-Token.'
+      tags:
+        - tenancy
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '202':
+          description: The email is being sent.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The invitation was accepted or revoked (code invitation_not_pending).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/invitations/preview:
+    post:
+      operationId: previewInvitation
+      summary: Preview an invitation
+      description: Company, inviter, invited email, role and whether an account exists for that email. No session needed.
+      tags:
+        - tenancy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationTokenRequest'
+      responses:
+        '200':
+          description: The invitation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationPreview'
+        '400':
+          $ref: '#/components/responses/InvalidInvitationToken'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/invitations/accept:
+    post:
+      operationId: acceptInvitation
+      summary: Accept an invitation
+      description: Accepts with the current account, whose email must be the invited one, creates the membership (an existing one keeps its role) and makes the company active. Requires X-CSRF- Token.
+      tags:
+        - tenancy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvitationTokenRequest'
+      responses:
+        '200':
+          description: The company, now active.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActiveTenant'
+        '400':
+          $ref: '#/components/responses/InvalidInvitationToken'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The current user's email is not the invited one (code invitation_email_mismatch), or the CSRF check failed (code csrf_failed).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/invitations/accept-new:
+    post:
+      operationId: acceptInvitationNew
+      summary: Create an account from an invitation
+      description: 'Creates a confirmed account for the invited email (or sets the password of an unconfirmed one and confirms it) and the membership. Works with sign-up disabled. No session is created: log in next.'
+      tags:
+        - tenancy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptNewRequest'
+      responses:
+        '204':
+          description: Account and membership created.
+        '400':
+          $ref: '#/components/responses/InvalidInvitationToken'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: 'A confirmed account with that email exists (code account_exists): log in and accept.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/setup:
+    get:
+      operationId: getSetupStatus
+      summary: Installation status
+      description: Whether the first-admin setup is available.
+      tags:
+        - tenancy
+      responses:
+        '200':
+          description: Status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SetupStatus'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      operationId: runSetup
+      summary: First-admin setup
+      description: 'Creates the first admin, with a confirmed email, and the first company of a self-hosted installation, using the installation code of the server log. No session is created: log in next.'
+      tags:
+        - tenancy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetupRequest'
+      responses:
+        '201':
+          description: Done.
+        '403':
+          description: Wrong installation code (code invalid_setup_code), or the CSRF check failed (code csrf_failed).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: The installation is already configured (code setup_done) or the email has an account (code account_exists).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 components:
   schemas:
     Problem:
@@ -621,6 +1153,319 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Session'
+    Role:
+      type: string
+      description: Fixed role of a member in a company. Permissions per role live in the code (spec 0004 §3).
+      enum:
+        - admin
+        - supervisor
+        - agent
+    Tenant:
+      type: object
+      description: General settings of the active company.
+      required:
+        - id
+        - name
+        - default_locale
+        - time_zone
+        - version
+        - my_role
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 100
+        default_locale:
+          $ref: '#/components/schemas/Locale'
+        time_zone:
+          type: string
+          description: IANA time zone, for example Europe/Madrid.
+        version:
+          type: integer
+          description: Optimistic concurrency version. Send it back in PATCH /tenant.
+        my_role:
+          $ref: '#/components/schemas/Role'
+    UpdateTenantRequest:
+      type: object
+      description: Only the fields present change. version is the one the form was loaded with.
+      required:
+        - version
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        default_locale:
+          $ref: '#/components/schemas/Locale'
+        time_zone:
+          type: string
+          description: Valid IANA time zone.
+        version:
+          type: integer
+    ActiveTenant:
+      type: object
+      description: The active company of the session and the role of the current user in it.
+      required:
+        - id
+        - name
+        - role
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+    TenantMembership:
+      type: object
+      required:
+        - id
+        - name
+        - role
+        - last_used_at
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Company id.
+        name:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        last_used_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: Last time the user made this company active. Null if never.
+    TenantMembershipList:
+      type: object
+      required:
+        - items
+        - active_tenant_id
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TenantMembership'
+        active_tenant_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: Active company of the session, null when there is none.
+    CreateTenantRequest:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        default_locale:
+          $ref: '#/components/schemas/Locale'
+        time_zone:
+          type: string
+          description: IANA time zone. The user's when missing.
+    SetActiveTenantRequest:
+      type: object
+      required:
+        - tenant_id
+      properties:
+        tenant_id:
+          type: string
+          format: uuid
+    Member:
+      type: object
+      required:
+        - user_id
+        - display_name
+        - email
+        - role
+        - joined_at
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+        email:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        joined_at:
+          type: string
+          format: date-time
+    MemberList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Member'
+    UpdateMemberRequest:
+      type: object
+      required:
+        - role
+      properties:
+        role:
+          $ref: '#/components/schemas/Role'
+    InvitationStatus:
+      type: string
+      description: pending (can be accepted) or expired (can be resent).
+      enum:
+        - pending
+        - expired
+    Inviter:
+      type: object
+      description: Who sent the invitation. user_id is null and display_name empty if that user no longer exists.
+      required:
+        - user_id
+        - display_name
+      properties:
+        user_id:
+          type: string
+          format: uuid
+          nullable: true
+        display_name:
+          type: string
+    Invitation:
+      type: object
+      required:
+        - id
+        - email
+        - role
+        - invited_by
+        - status
+        - last_sent_at
+        - expires_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        invited_by:
+          $ref: '#/components/schemas/Inviter'
+        status:
+          $ref: '#/components/schemas/InvitationStatus'
+        last_sent_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the last email left. Null while it is being sent.
+        expires_at:
+          type: string
+          format: date-time
+    InvitationList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Invitation'
+    CreateInvitationRequest:
+      type: object
+      required:
+        - email
+        - role
+      properties:
+        email:
+          type: string
+          maxLength: 254
+        role:
+          $ref: '#/components/schemas/Role'
+    InvitationTokenRequest:
+      type: object
+      required:
+        - token
+      properties:
+        token:
+          type: string
+          description: The token from the invitation link.
+    AccountState:
+      type: string
+      description: none (no account with the invited email), unverified (account without confirmed email) or verified.
+      enum:
+        - none
+        - unverified
+        - verified
+    InvitationPreview:
+      type: object
+      required:
+        - tenant_name
+        - inviter_name
+        - email
+        - role
+        - account_state
+      properties:
+        tenant_name:
+          type: string
+        inviter_name:
+          type: string
+          description: Empty if the inviter no longer exists.
+        email:
+          type: string
+          description: The invited email.
+        role:
+          $ref: '#/components/schemas/Role'
+        account_state:
+          $ref: '#/components/schemas/AccountState'
+    AcceptNewRequest:
+      type: object
+      required:
+        - token
+        - display_name
+        - password
+      properties:
+        token:
+          type: string
+        display_name:
+          type: string
+          maxLength: 100
+        password:
+          type: string
+          description: 10 to 128 Unicode characters, not a common password and not the email.
+    SetupStatus:
+      type: object
+      required:
+        - available
+      properties:
+        available:
+          type: boolean
+          description: True while the installation is not configured.
+    SetupRequest:
+      type: object
+      required:
+        - code
+        - email
+        - display_name
+        - password
+        - tenant_name
+      properties:
+        code:
+          type: string
+          description: Installation code from the server log (groups of 4 separated by dashes; dashes and spaces are ignored).
+        email:
+          type: string
+          maxLength: 254
+        display_name:
+          type: string
+          maxLength: 100
+        password:
+          type: string
+        tenant_name:
+          type: string
+          maxLength: 100
+        time_zone:
+          type: string
+          description: IANA time zone of the company and the user. UTC when missing.
   responses:
     TooManyRequests:
       description: Rate limit exceeded (code rate_limited). Retry after the given seconds.
@@ -660,6 +1505,35 @@ components:
             $ref: '#/components/schemas/Problem'
     ServiceUnavailable:
       description: A dependency (the database) is not available, or too many password hashes are being computed (code service_unavailable).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    NotFound:
+      description: |
+        The resource does not exist, or it belongs to another company or user (code not_found).
+        Both cases get the same body.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    TenantForbidden:
+      description: |
+        The session has no active company or is no longer a member of it (code no_active_tenant;
+        the client picks a company again), the role lacks the permission (code forbidden), or
+        the CSRF check failed (code csrf_failed).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    Conflict:
+      description: The operation conflicts with the current state. The code says why (see each operation).
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    InvalidInvitationToken:
+      description: The invitation token is invalid, used, revoked or expired (code invalid_token). Same body in every case.
       content:
         application/problem+json:
           schema:

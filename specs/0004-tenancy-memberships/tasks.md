@@ -2,7 +2,7 @@
 
 Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit, `make check` en verde; `make test-int` si toca persistencia.
 
-## T1 · Contrato OpenAPI de tenancy  [estado: todo]
+## T1 · Contrato OpenAPI de tenancy  [estado: done]
 - Módulo dueño: tenancy (contrato)
 - Depende de: —
 - Archivos probables: `contracts/openapi/paths/tenancy.yaml`, `contracts/openapi/schemas/tenancy.yaml`, `contracts/openapi/openapi.yaml`, `contracts/openapi/responses/errors.yaml`, `internal/modules/tenancy/adapters/http/{cfg.yaml,generate.go}`, `internal/bootstrap/bootstrap.go` (`publicAuthRoutes`), `internal/bootstrap/router_test.go`
