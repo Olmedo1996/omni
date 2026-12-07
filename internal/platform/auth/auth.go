@@ -17,6 +17,10 @@ import (
 type Principal struct {
 	UserID    uuid.UUID
 	SessionID uuid.UUID
+	// ActiveTenantID is the active company stored in the session (spec 0004), uuid.Nil
+	// when there is none. Not validated: the tenancy middleware checks the membership
+	// before putting the tenant in the context.
+	ActiveTenantID uuid.UUID
 }
 
 // Authenticator finds the principal of a request. ok=false means "not authenticated";

@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 
+	"github.com/Olmedo1996/omni/internal/platform/auth"
 	"github.com/Olmedo1996/omni/internal/platform/tenancy"
 	"github.com/Olmedo1996/omni/internal/platform/testdb"
 	"github.com/Olmedo1996/omni/internal/platform/tx"
@@ -99,4 +100,33 @@ func TestWithoutTenant_CommitAndRollback(t *testing.T) {
 	}
 	require.NoError(t, rows.Err())
 	require.Equal(t, []string{"kept@example.com"}, emails)
+}
+
+func userSetting(ctx context.Context, t *testing.T) string {
+	t.Helper()
+	q, err := tx.From(ctx)
+	require.NoError(t, err)
+	var v *string
+	require.NoError(t, q.QueryRow(ctx, `SELECT current_setting('app.user_id', true)`).Scan(&v))
+	if v == nil {
+		return ""
+	}
+	return *v
+}
+
+// ADR-0037: app.user_id comes from the principal and lives only in its transaction.
+func TestForUser_SettingLivesOnlyInItsTransaction(t *testing.T) {
+	d := testdb.NewMigrated(t)
+	r := tx.NewRunner(singleConnPool(t, d), discard)
+	ctx := auth.WithPrincipal(context.Background(), auth.Principal{UserID: userA})
+
+	require.NoError(t, r.ForUser(ctx, "test.mine", func(ctx context.Context) error {
+		require.Equal(t, userA.String(), userSetting(ctx, t))
+		require.Empty(t, setting(ctx, t), "no tenant")
+		return nil
+	}))
+	require.NoError(t, r.WithoutTenant(ctx, "test.after", func(ctx context.Context) error {
+		require.Empty(t, userSetting(ctx, t), "the same connection no longer has a user")
+		return nil
+	}))
 }

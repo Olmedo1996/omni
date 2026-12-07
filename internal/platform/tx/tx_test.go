@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/stretchr/testify/require"
 
+	"github.com/Olmedo1996/omni/internal/platform/auth"
 	"github.com/Olmedo1996/omni/internal/platform/tenancy"
 	"github.com/Olmedo1996/omni/internal/platform/tx"
 )
@@ -198,4 +199,67 @@ func TestFrom_WithoutTransaction(t *testing.T) {
 	require.ErrorIs(t, err, tx.ErrNoTx)
 	_, inTx, _ := tx.Scope(context.Background())
 	require.False(t, inTx)
+}
+
+var (
+	userA = uuid.MustParse("0190c8a2-0000-7000-8000-0000000000a1")
+	userB = uuid.MustParse("0190c8a2-0000-7000-8000-0000000000b1")
+)
+
+func TestForUser_WithoutPrincipalNeverTouchesTheDatabase(t *testing.T) {
+	db := &fakeDB{}
+	r := tx.NewRunner(db, discard)
+	called := false
+	err := r.ForUser(context.Background(), "test.mine", func(context.Context) error { called = true; return nil })
+	require.ErrorIs(t, err, tx.ErrNoPrincipal)
+	require.False(t, called)
+	err = r.ForUser(auth.WithPrincipal(context.Background(), auth.Principal{}), "test.mine", noop)
+	require.ErrorIs(t, err, tx.ErrNoPrincipal, "a principal without user is no principal")
+	require.Zero(t, db.begins)
+}
+
+func TestForUser_SetsTheUserOfThePrincipal(t *testing.T) {
+	db := &fakeDB{}
+	r := tx.NewRunner(db, discard)
+	// A tenant in the context does not matter: the transaction is global plus the user.
+	ctx := tenancy.WithTenantID(auth.WithPrincipal(context.Background(), auth.Principal{UserID: userA}), tenantA)
+
+	err := r.ForUser(ctx, "test.mine", func(ctx context.Context) error {
+		id, inTx, global := tx.Scope(ctx)
+		require.Equal(t, uuid.Nil, id)
+		require.True(t, inTx)
+		require.True(t, global)
+		// Same user: reused.
+		require.NoError(t, r.ForUser(ctx, "test.nested", noop))
+		// Another user, a plain global or a tenant transaction inside: refused.
+		other := auth.WithPrincipal(ctx, auth.Principal{UserID: userB})
+		require.ErrorIs(t, r.ForUser(other, "test.other", noop), tx.ErrScopeMismatch)
+		require.ErrorIs(t, r.WithoutTenant(ctx, "test.global", noop), tx.ErrScopeMismatch)
+		require.ErrorIs(t, r.WithTenant(ctx, noop), tx.ErrScopeMismatch)
+		return nil
+	})
+	require.NoError(t, err)
+	require.Equal(t, 1, db.begins)
+	require.Equal(t, []string{"SELECT set_config('app.user_id', $1, true)"}, db.last.execs)
+	require.True(t, db.last.committed)
+}
+
+func TestForUser_RefusedInsideOtherScopes(t *testing.T) {
+	db := &fakeDB{}
+	r := tx.NewRunner(db, discard)
+	ctx := tenancy.WithTenantID(auth.WithPrincipal(context.Background(), auth.Principal{UserID: userA}), tenantA)
+	require.NoError(t, r.WithTenant(ctx, func(ctx context.Context) error {
+		require.ErrorIs(t, r.ForUser(ctx, "test.mine", noop), tx.ErrScopeMismatch)
+		return nil
+	}))
+	require.NoError(t, r.WithoutTenant(ctx, "test.global", func(ctx context.Context) error {
+		require.ErrorIs(t, r.ForUser(ctx, "test.mine", noop), tx.ErrScopeMismatch)
+		return nil
+	}))
+}
+
+func TestForUser_RequiresReason(t *testing.T) {
+	r := tx.NewRunner(&fakeDB{}, discard)
+	ctx := auth.WithPrincipal(context.Background(), auth.Principal{UserID: userA})
+	require.Error(t, r.ForUser(ctx, "", noop))
 }

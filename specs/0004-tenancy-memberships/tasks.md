@@ -11,7 +11,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: contrato sí
 - Paralelizable con: T2, T5
 
-## T2 · Plataforma: `tx.ForUser`, excepción del test de esquema y empresa activa en el Principal  [estado: todo]
+## T2 · Plataforma: `tx.ForUser`, excepción del test de esquema y empresa activa en el Principal  [estado: done]
 - Módulo dueño: platform
 - Depende de: —
 - Archivos probables: `internal/platform/tx/tx.go`, `tx_test.go`, `tx_integration_test.go`, `schema_integration_test.go`, `internal/platform/auth/auth.go`, `.claude/skills/db-migration/SKILL.md` (plantilla de la política por persona)

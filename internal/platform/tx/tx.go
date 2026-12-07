@@ -5,6 +5,10 @@
 // Inside WithTenant the transaction runs `set_config('app.tenant_id', <id>, true)`: the
 // row level security policies of tenant tables filter by that setting, which lives only
 // until the transaction ends, so a pooled connection never keeps another tenant's id.
+//
+// ForUser opens a global transaction that also sets app.user_id to the authenticated user
+// of the request (ADR-0037): the read-only per-user policies (memberships) let it list
+// that user's rows of every tenant, and nothing else.
 package tx
 
 import (
@@ -19,6 +23,7 @@ import (
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 
+	"github.com/Olmedo1996/omni/internal/platform/auth"
 	"github.com/Olmedo1996/omni/internal/platform/tenancy"
 )
 
@@ -31,6 +36,8 @@ var (
 	ErrTenantMismatch = errors.New("tx: nested transaction for another tenant")
 	// ErrScopeMismatch means WithTenant and WithoutTenant were nested inside each other.
 	ErrScopeMismatch = errors.New("tx: tenant and global transactions cannot be nested")
+	// ErrNoPrincipal means ForUser found no authenticated user in the context.
+	ErrNoPrincipal = errors.New("tx: no authenticated user in context")
 )
 
 // rollbackTimeout bounds the rollback, which runs even when the caller's context is
@@ -57,6 +64,8 @@ type state struct {
 	tx     pgx.Tx
 	tenant uuid.UUID
 	global bool
+	// user is set in a global transaction opened by ForUser (app.user_id).
+	user uuid.UUID
 }
 
 type stateKey struct{}
@@ -122,7 +131,7 @@ func (r *Runner) WithoutTenant(ctx context.Context, reason string, fn func(ctx c
 		return errors.New("tx: WithoutTenant needs a reason")
 	}
 	if s, ok := current(ctx); ok {
-		if !s.global {
+		if !s.global || s.user != uuid.Nil {
 			return ErrScopeMismatch
 		}
 		return fn(ctx)
@@ -133,6 +142,40 @@ func (r *Runner) WithoutTenant(ctx context.Context, reason string, fn func(ctx c
 	r.logger.DebugContext(ctx, "global transaction", slog.String("reason", reason))
 
 	return r.run(ctx, state{global: true}, func(ctx context.Context, _ pgx.Tx) error { return fn(ctx) })
+}
+
+// ForUser runs fn in a global transaction with app.user_id set to the user of the
+// authenticated principal of ctx (ADR-0037), for the per-user read-only policies ("my
+// companies" without an active company). The user always comes from auth.PrincipalFrom,
+// never from a parameter. Without a principal it returns ErrNoPrincipal before touching
+// the database. reason is logged like in WithoutTenant. Nested inside a ForUser of the
+// same user it reuses it; inside any other transaction, or with another user, it returns
+// ErrScopeMismatch, and so do WithTenant and WithoutTenant inside it.
+func (r *Runner) ForUser(ctx context.Context, reason string, fn func(ctx context.Context) error) error {
+	if reason == "" {
+		return errors.New("tx: ForUser needs a reason")
+	}
+	p, ok := auth.PrincipalFrom(ctx)
+	if !ok || p.UserID == uuid.Nil {
+		return ErrNoPrincipal
+	}
+	if s, ok := current(ctx); ok {
+		if !s.global || s.user != p.UserID {
+			return ErrScopeMismatch
+		}
+		return fn(ctx)
+	}
+	ctx, span := otel.Tracer("github.com/Olmedo1996/omni/internal/platform/tx").Start(ctx, "tx.for_user")
+	defer span.End()
+	span.SetAttributes(attribute.String("omni.tx.reason", reason))
+	r.logger.DebugContext(ctx, "per-user transaction", slog.String("reason", reason))
+
+	return r.run(ctx, state{global: true, user: p.UserID}, func(ctx context.Context, t pgx.Tx) error {
+		if _, err := t.Exec(ctx, "SELECT set_config('app.user_id', $1, true)", p.UserID.String()); err != nil {
+			return fmt.Errorf("tx: set user: %w", err)
+		}
+		return fn(ctx)
+	})
 }
 
 func (r *Runner) run(ctx context.Context, s state, fn func(ctx context.Context, t pgx.Tx) error) error {
