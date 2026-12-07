@@ -25,6 +25,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/platform/config"
 	"github.com/Olmedo1996/omni/internal/platform/id"
 	"github.com/Olmedo1996/omni/internal/platform/jobs"
+	"github.com/Olmedo1996/omni/internal/platform/mail/mailtest"
 	"github.com/Olmedo1996/omni/internal/platform/ratelimit"
 	"github.com/Olmedo1996/omni/internal/platform/testdb"
 	"github.com/Olmedo1996/omni/internal/platform/tx"
@@ -59,6 +60,7 @@ type env struct {
 	h      http.Handler
 	ident  *identity.Module
 	logs   *syncBuffer
+	mp     *mailtest.Mailpit
 }
 
 type option func(*config.Config)
@@ -108,6 +110,21 @@ func (e *env) withValkey() {
 	require.NoError(e.t, err)
 	e.t.Cleanup(func() { _ = e.valkey.Close() })
 	e.build()
+}
+
+// withMailpit sends the email jobs to a Mailpit through a worker.
+func (e *env) withMailpit() *mailtest.Mailpit {
+	e.t.Helper()
+	ctx := context.Background()
+	e.mp = mailtest.StartMailpit(e.t)
+	e.cfg.SMTP = e.mp.SMTP
+	jobsCfg, err := bootstrap.Workers(e.cfg, e.d.AppPool, discard)
+	require.NoError(e.t, err)
+	worker, err := jobs.New(e.d.AppPool, jobsCfg)
+	require.NoError(e.t, err)
+	require.NoError(e.t, worker.Start(ctx))
+	e.t.Cleanup(func() { _ = worker.Stop(ctx) })
+	return e.mp
 }
 
 // user creates a confirmed user with password through identity's API.

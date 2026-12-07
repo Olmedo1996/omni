@@ -7,6 +7,7 @@ package tenancy
 
 import (
 	"context"
+	"crypto/rand"
 	"log/slog"
 	"net/http"
 	"net/netip"
@@ -19,6 +20,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/identity"
 	tenancyhttp "github.com/Olmedo1996/omni/internal/modules/tenancy/adapters/http"
 	tenancyjobs "github.com/Olmedo1996/omni/internal/modules/tenancy/adapters/jobs"
+	tenancymail "github.com/Olmedo1996/omni/internal/modules/tenancy/adapters/mail"
 	"github.com/Olmedo1996/omni/internal/modules/tenancy/adapters/postgres"
 	"github.com/Olmedo1996/omni/internal/modules/tenancy/app"
 	"github.com/Olmedo1996/omni/internal/modules/tenancy/domain"
@@ -26,6 +28,8 @@ import (
 	"github.com/Olmedo1996/omni/internal/platform/config"
 	"github.com/Olmedo1996/omni/internal/platform/httpx"
 	"github.com/Olmedo1996/omni/internal/platform/id"
+	"github.com/Olmedo1996/omni/internal/platform/jobs"
+	"github.com/Olmedo1996/omni/internal/platform/mail"
 	"github.com/Olmedo1996/omni/internal/platform/ratelimit"
 	"github.com/Olmedo1996/omni/internal/platform/tx"
 )
@@ -97,6 +101,8 @@ type Deps struct {
 	// Jobs enqueues the invitation emails in the use case transaction (an insert-only
 	// client in the api role). Required by the api and all roles.
 	Jobs tenancyjobs.Inserter
+	// Mail sends the invitation emails. Required by the worker and all roles.
+	Mail mail.Sender
 	// Clock defaults to the system clock.
 	Clock clock.Clock
 }
@@ -124,6 +130,8 @@ func New(d Deps) *Module {
 		Identity:              identityAdapter{m: d.Identity},
 		Limiter:               d.Limiter,
 		Enqueuer:              tenancyjobs.Enqueuer{Jobs: d.Jobs},
+		Mailer:                tenancymail.Mailer{Sender: d.Mail},
+		Secrets:               randomSecrets{},
 		Clock:                 d.Clock,
 		IDs:                   id.Random{},
 		Logger:                d.Logger,
@@ -134,6 +142,20 @@ func New(d Deps) *Module {
 	})
 	return &Module{svc: svc, deps: d}
 }
+
+// randomSecrets makes the 32 random bytes of invitation tokens with crypto/rand.
+type randomSecrets struct{}
+
+func (randomSecrets) New() ([]byte, error) {
+	b := make([]byte, 32)
+	if _, err := rand.Read(b); err != nil {
+		return nil, err
+	}
+	return b, nil
+}
+
+// AddWorkers registers the invitation email worker (worker and all roles).
+func (m *Module) AddWorkers(ws *jobs.Workers) { tenancyjobs.AddWorkers(ws, m.svc) }
 
 // Middleware puts the active company and the role in the context of each request after
 // checking the membership. Mount it after authentication and CSRF.

@@ -111,15 +111,17 @@ func PublicAuthRoute(r *http.Request) bool {
 }
 
 // Workers returns the jobs configuration of the worker and all roles: the workers and
-// periodic jobs of every module, on the default queues. identity sends its emails with
-// SMTP (cfg.SMTP).
+// periodic jobs of every module, on the default queues. identity and tenancy send their
+// emails with SMTP (cfg.SMTP).
 func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.Config, error) {
 	sender, err := mail.NewSMTPSender(cfg.SMTP)
 	if err != nil {
 		return jobs.Config{}, fmt.Errorf("bootstrap: %w", err)
 	}
 	ws := jobs.NewWorkers()
-	identity.New(identity.Deps{Pool: pool, Logger: logger, Auth: cfg.Auth, LogKey: cfg.RateLimitKey, Mail: sender}).AddWorkers(ws)
+	ident := identity.New(identity.Deps{Pool: pool, Logger: logger, Auth: cfg.Auth, LogKey: cfg.RateLimitKey, Mail: sender})
+	ident.AddWorkers(ws)
+	tenancy.New(tenancy.Deps{Pool: pool, Logger: logger, Auth: cfg.Auth, Identity: ident, LogKey: cfg.RateLimitKey, Mail: sender}).AddWorkers(ws)
 	return jobs.Config{Logger: logger, Workers: ws, Queues: jobs.DefaultQueues(), PeriodicJobs: identity.PeriodicJobs()}, nil
 }
 

@@ -83,7 +83,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T8
 
-## T10 · tenancy: envío del correo de invitación  [estado: todo]
+## T10 · tenancy: envío del correo de invitación  [estado: done]
 - Módulo dueño: tenancy
 - Depende de: T9
 - Archivos probables: `app/send_invitation.go`, `adapters/jobs/send_invitation.go`, `adapters/mail/{render.go,templates/}`, `internal/bootstrap/bootstrap.go` (`Workers`), tests

@@ -65,3 +65,31 @@ func (e Enqueuer) EnqueueInvitation(ctx context.Context, tenantID, invitationID 
 	_, err := e.Jobs.InsertTx(ctx, SendInvitationArgs{Tenant: tenantID, InvitationID: invitationID}, nil)
 	return err
 }
+
+// Sender is the invitation email use case as the worker needs it (*app.Service).
+type Sender interface {
+	SendInvitation(ctx context.Context, tenantID, invitationID uuid.UUID) error
+}
+
+type invitationWorker struct {
+	river.WorkerDefaults[SendInvitationArgs]
+	s Sender
+}
+
+// Work sends the email. The jobs middleware put the company of the job's metadata in
+// ctx; if it does not match the args the job is cancelled (no retries).
+func (w *invitationWorker) Work(ctx context.Context, job *river.Job[SendInvitationArgs]) error {
+	err := w.s.SendInvitation(ctx, job.Args.Tenant, job.Args.InvitationID)
+	switch {
+	case errors.Is(err, app.ErrNothingToSend):
+		return nil
+	case errors.Is(err, app.ErrJobTenantMismatch):
+		return river.JobCancel(err)
+	}
+	return err
+}
+
+// AddWorkers registers the invitation worker.
+func AddWorkers(ws *jobs.Workers, s Sender) {
+	jobs.AddWorker(ws, &invitationWorker{s: s})
+}
