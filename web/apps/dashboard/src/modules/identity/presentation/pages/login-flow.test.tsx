@@ -1,4 +1,9 @@
-import { getGetMeMockHandler, getLoginMockHandler, getLogoutMockHandler } from '@omni/api-client/msw';
+import {
+  getGetMeMockHandler,
+  getListMyTenantsMockHandler,
+  getLoginMockHandler,
+  getLogoutMockHandler,
+} from '@omni/api-client/msw';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
@@ -17,7 +22,13 @@ const ME = {
   email_verified: true,
 };
 
-const server = setupServer();
+// Since spec 0004 the home page needs an active company.
+const server = setupServer(
+  getListMyTenantsMockHandler({
+    items: [{ id: '0193a6a4-0000-7000-8000-00000000ac00', name: 'Acme', role: 'admin', last_used_at: null }],
+    active_tenant_id: '0193a6a4-0000-7000-8000-00000000ac00',
+  }),
+);
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterEach(() => {
   server.resetHandlers();

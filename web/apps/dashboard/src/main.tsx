@@ -15,6 +15,11 @@ const queryClient = createQueryClient({
     queryClient.clear();
     void router.navigate({ to: '/login', search: { expired: 1 } });
   },
+  // The company was taken away (spec 0004 §9): forget its data; the guard of / chooses again.
+  onNoActiveTenant: () => {
+    queryClient.clear();
+    void router.navigate({ to: '/' });
+  },
 });
 const router = createAppRouter({ container, queryClient });
 

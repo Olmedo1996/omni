@@ -119,7 +119,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T15, T16
 
-## T14 · Frontend: módulo tenancy, guardia de empresa, selector y `/welcome`  [estado: todo]
+## T14 · Frontend: módulo tenancy, guardia de empresa, selector y `/welcome`  [estado: done]
 - Módulo dueño: web (tenancy)
 - Depende de: T1
 - Archivos probables: `web/apps/dashboard/src/modules/tenancy/{domain,ports,adapters,application,presentation}/**`, `src/modules/tenancy/index.ts`, `src/modules/identity/presentation/{routes.ts,pages/authenticated-layout.tsx}` (padre configurable para `/`, layout exportado con `headerSlot`), `src/app/routes/index.ts`, `src/app/query-client.ts`, `src/shared/di/container.ts`

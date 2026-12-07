@@ -13,7 +13,7 @@ const route = getRouteApi('/login');
 export function LoginPage() {
   const search = route.useSearch();
   const router = useRouter();
-  const form = useLoginForm();
+  const form = useLoginForm(search.email);
   const login = useLogin();
   const resend = useResendVerification();
 
