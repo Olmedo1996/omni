@@ -146,7 +146,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T15
 
-## T17 · E2E, documentación y verificación de la spec  [estado: todo]
+## T17 · E2E, documentación y verificación de la spec  [estado: done]
 - Módulo dueño: tenancy (+ docs)
 - Depende de: T13, T15, T16
 - Archivos probables: `web/apps/dashboard/e2e/tenancy.spec.ts`, E2E existentes, `docs/DOMAIN_MODEL.md`, `docs/MULTITENANCY_SECURITY.md` §2, `docs/guides/LOCAL_SETUP.md`, `.env.example`, `specs/0004-tenancy-memberships/spec.md` (estado Implemented + tabla de verificación)

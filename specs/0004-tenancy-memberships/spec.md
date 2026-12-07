@@ -282,23 +282,47 @@ Pantallas en `web/apps/dashboard/src/modules/tenancy/presentation/` (ADR-0036), 
 
 ## 12. Criterios de aceptación
 
-- [ ] Dada una persona con email confirmado y la creación permitida, cuando crea una empresa, entonces queda como admin, es su empresa activa y `GET /tenant` la devuelve.
-- [ ] Dada la creación desactivada, cuando alguien crea una empresa, entonces 403 `tenant_creation_disabled`; la sexta del día → 429.
-- [ ] Cuando una petición a `/tenant/...` llega sin empresa activa o de alguien que ya no es miembro, entonces 403 `no_active_tenant`.
-- [ ] Cuando alguien fija como activa una empresa de la que no es miembro o que no existe, entonces recibe el mismo 404.
-- [ ] Un agent o supervisor que intenta cambiar ajustes, roles o invitaciones recibe 403 `forbidden`.
-- [ ] Ningún cambio de rol, baja ni salida (ni dos a la vez) deja una empresa sin admin; el que fallaría recibe 409 `last_admin`.
-- [ ] Un cambio de rol o una baja se aplican en la siguiente petición de la persona afectada, sin cerrar su sesión.
-- [ ] Una invitación llega por correo, caduca a los 7 días, sirve una sola vez, se puede reenviar (el enlace anterior deja de valer) y revocar.
-- [ ] Una persona con cuenta solo entra en la empresa si acepta, con el mismo email; una sin cuenta la crea desde la invitación aunque el registro esté apagado, y queda con el email confirmado.
-- [ ] Quitar a alguien o que salga no borra su usuario.
-- [ ] Dos admins que guardan ajustes con la misma `version`: uno gana y el otro recibe 409 `version_conflict`.
-- [ ] En una instalación sin configurar, `/setup` con el código del log crea la persona admin y la empresa; después `/setup` responde `setup_done` y `GET /setup` da `available: false`; 5 envíos simultáneos crean una sola empresa.
-- [ ] `omni tenant create` crea una empresa con un usuario existente como admin y falla claro si no existe.
-- [ ] En desarrollo `dev@omni.local` entra directamente en "Empresa demo" como admin.
-- [ ] Ningún admin de la empresa A ve ni modifica datos de la empresa B (tests A/B de cada endpoint).
-- [ ] La BD no guarda tokens de invitación en claro y los logs no contienen emails, tokens ni el código fuera del warn de arranque.
-- [ ] `make check` y `make test-int` en verde.
+- [x] Dada una persona con email confirmado y la creación permitida, cuando crea una empresa, entonces queda como admin, es su empresa activa y `GET /tenant` la devuelve.
+- [x] Dada la creación desactivada, cuando alguien crea una empresa, entonces 403 `tenant_creation_disabled`; la sexta del día → 429.
+- [x] Cuando una petición a `/tenant/...` llega sin empresa activa o de alguien que ya no es miembro, entonces 403 `no_active_tenant`.
+- [x] Cuando alguien fija como activa una empresa de la que no es miembro o que no existe, entonces recibe el mismo 404.
+- [x] Un agent o supervisor que intenta cambiar ajustes, roles o invitaciones recibe 403 `forbidden`.
+- [x] Ningún cambio de rol, baja ni salida (ni dos a la vez) deja una empresa sin admin; el que fallaría recibe 409 `last_admin`.
+- [x] Un cambio de rol o una baja se aplican en la siguiente petición de la persona afectada, sin cerrar su sesión.
+- [x] Una invitación llega por correo, caduca a los 7 días, sirve una sola vez, se puede reenviar (el enlace anterior deja de valer) y revocar.
+- [x] Una persona con cuenta solo entra en la empresa si acepta, con el mismo email; una sin cuenta la crea desde la invitación aunque el registro esté apagado, y queda con el email confirmado.
+- [x] Quitar a alguien o que salga no borra su usuario.
+- [x] Dos admins que guardan ajustes con la misma `version`: uno gana y el otro recibe 409 `version_conflict`.
+- [x] En una instalación sin configurar, `/setup` con el código del log crea la persona admin y la empresa; después `/setup` responde `setup_done` y `GET /setup` da `available: false`; 5 envíos simultáneos crean una sola empresa.
+- [x] `omni tenant create` crea una empresa con un usuario existente como admin y falla claro si no existe.
+- [x] En desarrollo `dev@omni.local` entra directamente en "Empresa demo" como admin.
+- [x] Ningún admin de la empresa A ve ni modifica datos de la empresa B (tests A/B de cada endpoint).
+- [x] La BD no guarda tokens de invitación en claro y los logs no contienen emails, tokens ni el código fuera del warn de arranque.
+- [x] `make check` y `make test-int` en verde.
+
+### Verificación (implementación, 2026-12-07)
+
+Tests de integración en `internal/modules/tenancy` salvo que se indique otro paquete.
+
+| # | Criterio | Cómo se verifica |
+|---|---|---|
+| 1 | Crear empresa → admin, activa, `GET /tenant` | `TestCreateTenant_AdminAndActive`, `TestCreateTenant_DefaultsFromProfileAndValidation`; Vitest `tenant-guard.test.tsx` |
+| 2 | Creación desactivada → 403; sexta del día → 429 | `TestCreateTenant_DisabledAndDailyLimit` |
+| 3 | Sin empresa activa o ya no miembro → 403 `no_active_tenant` | `TestSettings_WithoutActiveCompany`, `TestMiddleware_NoLongerMemberClearsTheSession` |
+| 4 | Empresa ajena o inexistente → el mismo 404 | `TestSetActiveTenant`, `TestIsolation_ActiveTenantForeignOrMissingIsTheSame404` |
+| 5 | agent/supervisor → 403 `forbidden` en ajustes, roles e invitaciones | `TestSettings_ReadAndOptimisticUpdate`, `TestMembers_ListAndRoles`, `TestInvite_*`; Vitest `settings-pages.test.tsx` (acciones ocultas) |
+| 6 | Nunca sin admin, también a la vez → 409 `last_admin` | `TestMembers_LastAdmin`, `TestConcurrent_TwoDemotionsLeaveOneAdmin` (falla sin el bloqueo de la fila del tenant), `TestConcurrent_DemoteAndLeaveLeaveOneAdmin` |
+| 7 | Cambio de rol o baja en la siguiente petición sin cerrar sesión | `TestMiddleware_ActiveCompanyAndRole`, `TestMiddleware_NoLongerMemberClearsTheSession`; E2E `tenancy.spec.ts` |
+| 8 | Invitación por correo, 7 días, un uso, reenviar invalida, revocar | `TestInvite_CreatesAndEnqueues`, `TestInvitationEmail_SentWithLinkInCompanyLanguage` (Mailpit), `TestInvite_ExpiredIsListedResentAndReplaced`, `TestInvite_RevokeAndNotPending`, `TestInvitationToken_InvalidIsUniform`, `TestConcurrent_TenAcceptsSameToken`, `TestConcurrent_AcceptWhileRevoking` |
+| 9 | Aceptar solo con el mismo email; cuenta nueva aunque el registro esté apagado, confirmada | `TestAccept_WithSessionJoinsAndActivates`, `TestAccept_OtherEmailIsRejectedAndInvitationStaysOpen`, `TestAcceptNew_NewAccountFromTheEmailLink` (`SIGNUP_ENABLED=false`), `TestAcceptNew_ClaimsUnconfirmedAccount`, `TestAcceptNew_ConfirmedAccountKeepsInvitationOpen`; E2E `tenancy.spec.ts` |
+| 10 | Quitar o salir no borra el usuario | `TestMembers_RemoveAndLeave` |
+| 11 | Misma `version` → uno gana, otro 409 `version_conflict` | `TestSettings_ReadAndOptimisticUpdate`, `TestQueries_UpdateTenantVersionAndActiveTenantCleared`; Vitest `settings-pages.test.tsx` |
+| 12 | `/setup` con el código del log; después `setup_done` y `available: false`; 5 a la vez → 1 empresa | `TestSetup_FirstAdmin`, `TestSetup_ExistingEmailRollsBack`, `TestSetup_ClosedByAnyCompany`, `TestConcurrent_FiveSetups`; Vitest `join-pages.test.tsx`. El E2E solo comprueba `/setup` cerrado: el backend del E2E corre en desarrollo y ya tiene "Empresa demo" |
+| 13 | `omni tenant create` con usuario existente; error claro si no existe | `TestTenantCreate_ExistingAdmin` (`cmd/omni`), `TestTenantCreate_Arguments` |
+| 14 | En desarrollo `dev@omni.local` entra en "Empresa demo" como admin | `TestDevelopment_DemoCompany`; E2E `tenancy.spec.ts` |
+| 15 | Ningún admin de A ve ni toca datos de B | `TestIsolation_AdminOfAGetsNothingOfB`, `TestIsolation_TokenOfBInAIsInvalid`, `TestIsolation_ForUserSeesOnlyOwnMemberships`, `TestQueries_ForUserReadsOnlyOwnMembershipsAndCannotWrite`, `TestSchema_TenantTablesHaveForcedRLS` (`internal/platform/tx`) |
+| 16 | Sin tokens en claro en BD; logs sin emails, tokens ni código (salvo el warn) | `TestInvitationEmail_SentWithLinkInCompanyLanguage` (solo el SHA-256), `TestAcceptNew_NewAccountFromTheEmailLink`, `TestSetup_FirstAdmin` (el código aparece una vez) |
+| 17 | `make check` y `make test-int` en verde | Ejecutados al cerrar cada tarea y en la verificación final |
 
 ## 13. Rollout
 

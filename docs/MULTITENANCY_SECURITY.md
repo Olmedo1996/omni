@@ -14,6 +14,13 @@ This reduces operational complexity while the product and data model evolve. It 
 - Background events must carry a validated tenant reference.
 - System-level jobs must use an explicit privileged context and audited purpose.
 
+How it works since spec 0004 (ADR-0037):
+- The active company lives in the server session (`sessions.active_tenant_id`), never in the URL or the payload. It changes only through `POST /api/v1/me/active-tenant`, creating a company or accepting an invitation, always after checking the membership.
+- The tenancy middleware runs after authentication and CSRF: on every request it reads the membership of (active company, user) in a `tx.WithTenant` transaction and puts the company and the role in the context; a membership that no longer exists clears the session's company and the request continues without one (`403 no_active_tenant` on `/tenant/*`). A role change applies on the next request.
+- Handlers of every module call `tenancy.Authorize(ctx, permission)`; roles are fixed (`admin`, `supervisor`, `agent`) and their permissions are a list in the code.
+- "My companies" (the switcher) reads `memberships` in a `tx.ForUser` transaction: `app.user_id` comes from the authenticated principal and a read-only policy shows only that person's rows. `ForUser` never writes and is never nested in another scope.
+- A company id that comes from outside (choosing the active company, an invitation token) is only a filter or a hint: a foreign or missing company gives the same `404 not_found` or `400 invalid_token`.
+
 ## 3. Database protections
 
 - Add `tenant_id` to tenant-owned tables.
