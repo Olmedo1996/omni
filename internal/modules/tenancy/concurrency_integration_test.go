@@ -46,20 +46,20 @@ type adminPair struct {
 
 func newAdminPair(t *testing.T) adminPair {
 	e := newEnv(t)
-	e.user("ana@example.com")
-	e.user("sam@example.com")
-	return adminPair{e: e, ana: e.login("ana@example.com"), sam: e.login("sam@example.com")}
+	e.User("ana@example.com")
+	e.User("sam@example.com")
+	return adminPair{e: e, ana: e.Login("ana@example.com"), sam: e.Login("sam@example.com")}
 }
 
 func (p adminPair) round() uuid.UUID {
-	tid := p.e.company("Acme", map[uuid.UUID]string{p.ana.userID: "admin", p.sam.userID: "admin"})
-	p.ana.activate(tid)
-	p.sam.activate(tid)
+	tid := p.e.Company("Acme", map[uuid.UUID]string{p.ana.UserID: "admin", p.sam.UserID: "admin"})
+	p.ana.Activate(tid)
+	p.sam.Activate(tid)
 	return tid
 }
 
 func (p adminPair) admins(tid uuid.UUID) int {
-	return p.e.count(`SELECT count(*) FROM memberships WHERE tenant_id = $1 AND role = 'admin'`, tid)
+	return p.e.Count(`SELECT count(*) FROM memberships WHERE tenant_id = $1 AND role = 'admin'`, tid)
 }
 
 const rounds = 40
@@ -71,9 +71,9 @@ func TestConcurrent_TwoDemotionsLeaveOneAdmin(t *testing.T) {
 		tid := p.round()
 		codes := race(2, func(i int) int {
 			if i == 0 {
-				return p.ana.do(http.MethodPatch, "/api/v1/tenant/members/"+p.sam.userID.String(), `{"role":"agent"}`).Code
+				return p.ana.Do(http.MethodPatch, "/api/v1/tenant/members/"+p.sam.UserID.String(), `{"role":"agent"}`).Code
 			}
-			return p.sam.do(http.MethodPatch, "/api/v1/tenant/members/"+p.ana.userID.String(), `{"role":"agent"}`).Code
+			return p.sam.Do(http.MethodPatch, "/api/v1/tenant/members/"+p.ana.UserID.String(), `{"role":"agent"}`).Code
 		})
 		require.Equal(t, 1, p.admins(tid), "%v", codes)
 		// The loser gets 409 last_admin, or 403 if it was demoted before acting.
@@ -88,9 +88,9 @@ func TestConcurrent_DemoteAndLeaveLeaveOneAdmin(t *testing.T) {
 		tid := p.round()
 		codes := race(2, func(i int) int {
 			if i == 0 {
-				return p.ana.do(http.MethodPost, "/api/v1/tenant/leave", "").Code
+				return p.ana.Do(http.MethodPost, "/api/v1/tenant/leave", "").Code
 			}
-			return p.sam.do(http.MethodPatch, "/api/v1/tenant/members/"+p.ana.userID.String(), `{"role":"agent"}`).Code
+			return p.sam.Do(http.MethodPatch, "/api/v1/tenant/members/"+p.ana.UserID.String(), `{"role":"agent"}`).Code
 		})
 		require.Equal(t, 1, p.admins(tid), "%v", codes)
 	}
@@ -100,25 +100,25 @@ func TestConcurrent_DemoteAndLeaveLeaveOneAdmin(t *testing.T) {
 func TestConcurrent_TenInvitationsSameEmail(t *testing.T) {
 	tm := newTeam(t)
 	codes := race(10, func(int) int {
-		return tm.admin.do(http.MethodPost, "/api/v1/tenant/invitations", `{"email":"zoe@example.com","role":"agent"}`).Code
+		return tm.admin.Do(http.MethodPost, "/api/v1/tenant/invitations", `{"email":"zoe@example.com","role":"agent"}`).Code
 	})
 	require.Equal(t, map[int]int{http.StatusCreated: 1, http.StatusConflict: 9}, tally(codes))
-	require.Equal(t, 1, tm.e.count(`SELECT count(*) FROM invitations WHERE tenant_id = $1`, tm.id))
-	require.Equal(t, 1, tm.e.count(`SELECT count(*) FROM river_job WHERE kind = 'tenancy.send_invitation'`))
+	require.Equal(t, 1, tm.e.Count(`SELECT count(*) FROM invitations WHERE tenant_id = $1`, tm.id))
+	require.Equal(t, 1, tm.e.Count(`SELECT count(*) FROM river_job WHERE kind = 'tenancy.send_invitation'`))
 }
 
 // Ten accepts of the same link (double click, tabs) → one membership.
 func TestConcurrent_TenAcceptsSameToken(t *testing.T) {
 	tm := newTeam(t)
-	zid := tm.e.user("zoe@example.com")
-	zoe := tm.e.login("zoe@example.com")
+	zid := tm.e.User("zoe@example.com")
+	zoe := tm.e.Login("zoe@example.com")
 	tok := tm.linkToken(tm.invite("zoe@example.com", "agent").ID)
 
 	codes := race(10, func(int) int {
-		return zoe.do(http.MethodPost, "/api/v1/invitations/accept", tokenBody(tok)).Code
+		return zoe.Do(http.MethodPost, "/api/v1/invitations/accept", tokenBody(tok)).Code
 	})
 	require.Equal(t, map[int]int{http.StatusOK: 1, http.StatusBadRequest: 9}, tally(codes))
-	require.Equal(t, 1, tm.e.count(`SELECT count(*) FROM memberships WHERE user_id = $1`, zid))
+	require.Equal(t, 1, tm.e.Count(`SELECT count(*) FROM memberships WHERE user_id = $1`, zid))
 }
 
 // Ten accept-new of the same link → one user and one membership.
@@ -127,30 +127,30 @@ func TestConcurrent_TenAcceptNewSameToken(t *testing.T) {
 	tok := tm.linkToken(tm.invite("zoe@example.com", "agent").ID)
 
 	codes := race(10, func(i int) int {
-		return tm.e.anon().do(http.MethodPost, "/api/v1/invitations/accept-new", acceptNewBody(tok, fmt.Sprintf("Zoe %d", i))).Code
+		return tm.e.Anon().Do(http.MethodPost, "/api/v1/invitations/accept-new", acceptNewBody(tok, fmt.Sprintf("Zoe %d", i))).Code
 	})
 	require.Equal(t, 1, tally(codes)[http.StatusNoContent], "%v", codes)
-	require.Equal(t, 1, tm.e.count(`SELECT count(*) FROM users WHERE email = 'zoe@example.com'`))
-	require.Equal(t, 1, tm.e.count(`SELECT count(*) FROM memberships m JOIN users u ON u.id = m.user_id WHERE u.email = 'zoe@example.com'`))
+	require.Equal(t, 1, tm.e.Count(`SELECT count(*) FROM users WHERE email = 'zoe@example.com'`))
+	require.Equal(t, 1, tm.e.Count(`SELECT count(*) FROM memberships m JOIN users u ON u.id = m.user_id WHERE u.email = 'zoe@example.com'`))
 }
 
 // Accepting while an admin revokes: one of them wins, never both.
 func TestConcurrent_AcceptWhileRevoking(t *testing.T) {
 	tm := newTeam(t)
-	tm.e.user("zoe@example.com")
-	zoe := tm.e.login("zoe@example.com")
+	tm.e.User("zoe@example.com")
+	zoe := tm.e.Login("zoe@example.com")
 	for i := range 5 {
 		inv := tm.invite(fmt.Sprintf("zoe+%d@example.com", i), "agent")
-		tm.e.exec(`UPDATE invitations SET email = 'zoe@example.com' WHERE id = $1`, inv.ID)
+		tm.e.Exec(`UPDATE invitations SET email = 'zoe@example.com' WHERE id = $1`, inv.ID)
 		tok := tm.linkToken(inv.ID)
 		race(2, func(i int) int {
 			if i == 0 {
-				return zoe.do(http.MethodPost, "/api/v1/invitations/accept", tokenBody(tok)).Code
+				return zoe.Do(http.MethodPost, "/api/v1/invitations/accept", tokenBody(tok)).Code
 			}
-			return tm.admin.do(http.MethodDelete, "/api/v1/tenant/invitations/"+inv.ID.String(), "").Code
+			return tm.admin.Do(http.MethodDelete, "/api/v1/tenant/invitations/"+inv.ID.String(), "").Code
 		})
-		require.Equal(t, 1, tm.e.count(`SELECT count(*) FROM invitations WHERE id = $1 AND (accepted_at IS NULL) <> (revoked_at IS NULL)`, inv.ID))
-		tm.e.exec(`DELETE FROM memberships WHERE tenant_id = $1 AND user_id = $2`, tm.id, zoe.userID)
+		require.Equal(t, 1, tm.e.Count(`SELECT count(*) FROM invitations WHERE id = $1 AND (accepted_at IS NULL) <> (revoked_at IS NULL)`, inv.ID))
+		tm.e.Exec(`DELETE FROM memberships WHERE tenant_id = $1 AND user_id = $2`, tm.id, zoe.UserID)
 	}
 }
 
@@ -159,10 +159,10 @@ func TestConcurrent_FiveSetups(t *testing.T) {
 	e := newEnv(t)
 	sc := e.setupCode()
 	codes := race(5, func(i int) int {
-		return e.anon().do(http.MethodPost, "/api/v1/setup", setupBody(sc, fmt.Sprintf("admin%d@example.com", i), password)).Code
+		return e.Anon().Do(http.MethodPost, "/api/v1/setup", setupBody(sc, fmt.Sprintf("admin%d@example.com", i), password)).Code
 	})
 	require.Equal(t, map[int]int{http.StatusCreated: 1, http.StatusConflict: 4}, tally(codes))
-	require.Equal(t, 1, e.count(`SELECT count(*) FROM tenants`))
-	require.Equal(t, 1, e.count(`SELECT count(*) FROM users`))
-	require.Equal(t, 1, e.count(`SELECT count(*) FROM memberships WHERE role = 'admin'`))
+	require.Equal(t, 1, e.Count(`SELECT count(*) FROM tenants`))
+	require.Equal(t, 1, e.Count(`SELECT count(*) FROM users`))
+	require.Equal(t, 1, e.Count(`SELECT count(*) FROM memberships WHERE role = 'admin'`))
 }

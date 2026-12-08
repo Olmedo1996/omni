@@ -2,7 +2,7 @@
 
 Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md)
 
-## T1 · Ayudas de test compartidas en `tests/testkit`  [estado: todo]
+## T1 · Ayudas de test compartidas en `tests/testkit`  [estado: done]
 - Módulo dueño: platform
 - Depende de: —
 - Archivos probables: `tests/testkit/*.go`; `internal/modules/tenancy/*_test.go` (usan testkit); `internal/platform/testdb/testdb.go` y `internal/platform/mail/mailtest/mailpit.go` (sin build tag)

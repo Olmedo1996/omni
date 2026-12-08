@@ -1,0 +1,79 @@
+package testkit
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+)
+
+// Client is a browser with the cookies of one login.
+type Client struct {
+	Env     *Env
+	Cookies []*http.Cookie
+	CSRF    string
+	UserID  uuid.UUID
+	// Expect is the company the tab believes is active (X-Omni-Tenant), if set.
+	Expect uuid.UUID
+}
+
+// Anon is a browser without session.
+func (e *Env) Anon() *Client { return &Client{Env: e} }
+
+// Login is a browser with the session of a user created by Env.User.
+func (e *Env) Login(email string) *Client {
+	e.T.Helper()
+	c := e.Anon()
+	rec := c.Do(http.MethodPost, "/api/v1/auth/login", `{"email":"`+email+`","password":"`+Password+`"}`)
+	require.Equal(e.T, http.StatusOK, rec.Code, rec.Body.String())
+	c.Cookies = rec.Result().Cookies()
+	for _, k := range c.Cookies {
+		if k.Name == "omni_csrf" {
+			c.CSRF = k.Value
+		}
+	}
+	var me struct {
+		ID uuid.UUID `json:"id"`
+	}
+	require.NoError(e.T, json.Unmarshal(c.Do(http.MethodGet, "/api/v1/me", "").Body.Bytes(), &me))
+	c.UserID = me.ID
+	return c
+}
+
+// Do serves one request from the client's browser. An empty body means no body.
+func (c *Client) Do(method, path, body string) *httptest.ResponseRecorder {
+	c.Env.T.Helper()
+	var r io.Reader
+	if body != "" {
+		r = strings.NewReader(body)
+	}
+	req := httptest.NewRequestWithContext(context.Background(), method, path, r)
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	req.Header.Set("Origin", Origin)
+	if c.CSRF != "" {
+		req.Header.Set("X-CSRF-Token", c.CSRF)
+	}
+	if c.Expect != uuid.Nil {
+		req.Header.Set("X-Omni-Tenant", c.Expect.String())
+	}
+	for _, k := range c.Cookies {
+		req.AddCookie(k)
+	}
+	rec := httptest.NewRecorder()
+	c.Env.Handler.ServeHTTP(rec, req)
+	return rec
+}
+
+// Activate sets the active company of every session of the client's user, directly in the
+// database.
+func (c *Client) Activate(tenantID uuid.UUID) {
+	c.Env.T.Helper()
+	c.Env.Exec(`UPDATE sessions SET active_tenant_id = $1 WHERE user_id = $2`, tenantID, c.UserID)
+}

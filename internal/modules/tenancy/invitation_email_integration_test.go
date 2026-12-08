@@ -25,15 +25,15 @@ func tokenOf(t *testing.T, body string) string {
 
 // storedHash is the token hash of the invitation in the database (nil until sent).
 func (e *env) storedHash(invitationID uuid.UUID) []byte {
-	e.t.Helper()
+	e.T.Helper()
 	var h []byte
-	require.NoError(e.t, e.d.Pool.QueryRow(e.t.Context(), `SELECT token_hash FROM invitations WHERE id = $1`, invitationID).Scan(&h))
+	require.NoError(e.T, e.DB.Pool.QueryRow(e.T.Context(), `SELECT token_hash FROM invitations WHERE id = $1`, invitationID).Scan(&h))
 	return h
 }
 
 func TestInvitationEmail_SentWithLinkInCompanyLanguage(t *testing.T) {
 	tm := newTeam(t)
-	mp := tm.e.withMailpit()
+	mp := tm.e.WithMailpit()
 	inv := tm.invite("zoe@example.com", "supervisor")
 
 	msgs := mp.WaitFor(t, 1)
@@ -51,7 +51,7 @@ func TestInvitationEmail_SentWithLinkInCompanyLanguage(t *testing.T) {
 	// A resend makes a new link: the previous one stops working. (A resend while the
 	// job still runs is absorbed by its uniqueness: the email in flight is the open one.)
 	require.Eventually(t, func() bool { return tm.e.pendingJobs(inv.ID) == 0 }, 10*time.Second, 50*time.Millisecond)
-	require.Equal(t, http.StatusAccepted, tm.admin.do(http.MethodPost, "/api/v1/tenant/invitations/"+inv.ID.String()+"/resend", "").Code)
+	require.Equal(t, http.StatusAccepted, tm.admin.Do(http.MethodPost, "/api/v1/tenant/invitations/"+inv.ID.String()+"/resend", "").Code)
 	msgs = mp.WaitFor(t, 2)
 	tok2 := tokenOf(t, msgs[0].Text)
 	require.NotEqual(t, tok, tok2)
@@ -59,16 +59,16 @@ func TestInvitationEmail_SentWithLinkInCompanyLanguage(t *testing.T) {
 	require.Equal(t, h2[:], tm.e.storedHash(inv.ID))
 
 	// Neither the email nor the token reach the logs.
-	require.NotContains(t, tm.e.logs.String(), "zoe@example.com")
-	require.NotContains(t, tm.e.logs.String(), tok)
+	require.NotContains(t, tm.e.Logs.String(), "zoe@example.com")
+	require.NotContains(t, tm.e.Logs.String(), tok)
 }
 
 func TestInvitationEmail_RevokedIsNotSent(t *testing.T) {
 	tm := newTeam(t)
 	inv := tm.invite("zoe@example.com", "agent")
-	require.Equal(t, http.StatusNoContent, tm.admin.do(http.MethodDelete, "/api/v1/tenant/invitations/"+inv.ID.String(), "").Code)
+	require.Equal(t, http.StatusNoContent, tm.admin.Do(http.MethodDelete, "/api/v1/tenant/invitations/"+inv.ID.String(), "").Code)
 
-	mp := tm.e.withMailpit()
+	mp := tm.e.WithMailpit()
 	other := tm.invite("max@example.com", "agent").ID
 	msgs := mp.WaitFor(t, 1)
 	require.Len(t, msgs, 1)
