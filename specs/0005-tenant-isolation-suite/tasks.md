@@ -47,7 +47,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md)
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T3
 
-## T6 · Ataques a las referencias de empresa en usuario y públicas  [estado: todo]
+## T6 · Ataques a las referencias de empresa en usuario y públicas  [estado: done]
 - Módulo dueño: platform
 - Depende de: T5
 - Archivos probables: `tests/isolation/{tenancy.go,references_integration_test.go}`

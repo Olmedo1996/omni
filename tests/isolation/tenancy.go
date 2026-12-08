@@ -1,12 +1,18 @@
 package isolation
 
 import (
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
+	"github.com/stretchr/testify/require"
 
 	"github.com/Olmedo1996/omni/internal/modules/tenancy"
 	"github.com/Olmedo1996/omni/internal/platform/id"
@@ -41,12 +47,12 @@ func tenancyModule() Module {
 
 			{ID: "createTenant", Class: User, CompanyRef: NoCompanyRef, Body: body(map[string]any{"name": "Another company"})},
 			{ID: "listMyTenants", Class: User, CompanyRef: NoCompanyRef},
-			{ID: "setActiveTenant", Class: User, CompanyRef: HasCompanyRef, Attack: attackPending,
+			{ID: "setActiveTenant", Class: User, CompanyRef: HasCompanyRef, Attack: attackSetActiveTenant,
 				Body: func(c Company) map[string]any { return map[string]any{"tenant_id": c.ID} }},
-			{ID: "acceptInvitation", Class: User, CompanyRef: HasCompanyRef, Attack: attackPending, Body: token},
+			{ID: "acceptInvitation", Class: User, CompanyRef: HasCompanyRef, Attack: attackAcceptInvitation, Body: token},
 
-			{ID: "previewInvitation", Class: Public, CompanyRef: HasCompanyRef, Attack: attackPending, Body: token},
-			{ID: "acceptInvitationNew", Class: Public, CompanyRef: HasCompanyRef, Attack: attackPending,
+			{ID: "previewInvitation", Class: Public, CompanyRef: HasCompanyRef, Attack: attackPreviewInvitation, Body: token},
+			{ID: "acceptInvitationNew", Class: Public, CompanyRef: HasCompanyRef, Attack: attackAcceptInvitationNew,
 				Body: body(map[string]any{"token": strings.Repeat("A", 64), "display_name": "Newcomer", "password": testkit.Password})},
 			{ID: "getSetupStatus", Class: Public, CompanyRef: NoCompanyRef},
 			{ID: "runSetup", Class: Public, CompanyRef: NoCompanyRef, Body: body(map[string]any{
@@ -65,10 +71,106 @@ func tenancyModule() Module {
 // seedTenancy adds a pending invitation (memberships come with the company).
 func seedTenancy(e *testkit.Env, c *Company) {
 	c.InvitationID = id.New()
+	c.InvitationEmail = fmt.Sprintf("%s-invitee-%s@example.com", c.Mark, c.InvitationID)
 	e.Exec(`INSERT INTO invitations (id, tenant_id, email, role, invited_by, expires_at)
 		VALUES ($1, $2, $3, 'agent', $4, now() + interval '7 days')`,
-		c.InvitationID, c.ID, fmt.Sprintf("%s-invitee-%s@example.com", c.Mark, c.InvitationID), c.AdminID)
+		c.InvitationID, c.ID, c.InvitationEmail, c.AdminID)
 }
 
-// attackPending stands for an attack still to be written: it fails if it ever runs.
-func attackPending(t *testing.T, _ *World) { t.Fatal("attack not written yet (spec 0005, task T6)") }
+// A company id of B is answered like an id that does not exist, and the session stays in
+// its company.
+func attackSetActiveTenant(t *testing.T, w *World) {
+	a := w.NewA()
+	admin := w.Admin(a)
+	choose := func(tenant uuid.UUID) *httptest.ResponseRecorder {
+		return admin.Do(http.MethodPost, "/api/v1/me/active-tenant", fmt.Sprintf(`{"tenant_id":%q}`, tenant))
+	}
+	before := w.Snapshot(w.B)
+
+	foreign, missing := choose(w.B.ID), choose(id.New())
+	require.Equal(t, "not_found", testkit.Code(t, foreign, http.StatusNotFound))
+	require.Equal(t, "not_found", testkit.Code(t, missing, http.StatusNotFound))
+	require.Equal(t, testkit.ProblemDetail(t, missing), testkit.ProblemDetail(t, foreign))
+	require.Empty(t, Leaks(foreign, w.B))
+	active := testkit.Decode[struct {
+		ID uuid.UUID `json:"id"`
+	}](t, admin.Do(http.MethodGet, "/api/v1/tenant", ""), http.StatusOK)
+	require.Equal(t, a.ID, active.ID, "A stays active")
+	require.Equal(t, before, w.Snapshot(w.B))
+
+	require.Equal(t, http.StatusOK, choose(a.ID).Code, "control: its own company can be chosen")
+}
+
+// linkToken gives an invitation the link token that names company tenant, as the worker
+// does (without email): base64url(tenant + secret), stored as its SHA-256. With another
+// company than the invitation's it is a forgery whose hash does match a row, so only
+// isolation can reject it: changing the prefix of an existing token would fail anyway,
+// because the hash covers the whole token.
+func (w *World) linkToken(tenant, invitationID uuid.UUID) string {
+	secret := make([]byte, 32)
+	_, err := rand.Read(secret)
+	require.NoError(w.Env.T, err)
+	token := base64.RawURLEncoding.EncodeToString(append(tenant[:], secret...))
+	hash := sha256.Sum256([]byte(token))
+	w.Env.Exec(`UPDATE invitations SET token_hash = $1, last_sent_at = now() WHERE id = $2`, hash[:], invitationID)
+	return token
+}
+
+func tokenJSON(token string) string { return fmt.Sprintf(`{"token":%q}`, token) }
+
+func acceptNewJSON(token string) string {
+	return fmt.Sprintf(`{"token":%q,"display_name":"Newcomer","password":%q}`, token, testkit.Password)
+}
+
+// rejectsForgery sends, with a token that names A and matches the invitation of B, the
+// request of one operation: invalid_token, nothing of B shown or changed.
+func (w *World) rejectsForgery(c *testkit.Client, path string, body func(token string) string) {
+	t := w.Env.T
+	t.Helper()
+	forged := w.linkToken(w.A.ID, w.B.InvitationID)
+	before := w.Snapshot(w.B)
+	rec := c.Do(http.MethodPost, path, body(forged))
+	require.Equal(t, "invalid_token", testkit.Code(t, rec, http.StatusBadRequest))
+	require.Empty(t, Leaks(rec, w.B))
+	require.Equal(t, before, w.Snapshot(w.B))
+}
+
+func attackPreviewInvitation(t *testing.T, w *World) {
+	const path = "/api/v1/invitations/preview"
+	w.rejectsForgery(w.Env.Anon(), path, tokenJSON)
+
+	// Control: the real token of B shows B (it is the link of its email).
+	rec := w.Env.Anon().Do(http.MethodPost, path, tokenJSON(w.linkToken(w.B.ID, w.B.InvitationID)))
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	require.NotEmpty(t, Leaks(rec, w.B))
+}
+
+func attackAcceptInvitation(t *testing.T, w *World) {
+	const path = "/api/v1/invitations/accept"
+	admin := w.Admin(w.A)
+	w.rejectsForgery(admin, path, tokenJSON)
+
+	// The real token of B in the hands of a person of A: it is for another email.
+	token := w.linkToken(w.B.ID, w.B.InvitationID)
+	before := w.Snapshot(w.B)
+	rec := admin.Do(http.MethodPost, path, tokenJSON(token))
+	require.Equal(t, "invitation_email_mismatch", testkit.Code(t, rec, http.StatusForbidden))
+	require.Empty(t, Leaks(rec, w.B))
+	require.Equal(t, before, w.Snapshot(w.B))
+
+	// Control: the invited person accepts (a disposable company: it consumes the token).
+	c := w.NewA()
+	w.Env.User(c.InvitationEmail)
+	rec = w.Env.Login(c.InvitationEmail).Do(http.MethodPost, path, tokenJSON(w.linkToken(c.ID, c.InvitationID)))
+	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+}
+
+func attackAcceptInvitationNew(t *testing.T, w *World) {
+	const path = "/api/v1/invitations/accept-new"
+	w.rejectsForgery(w.Env.Anon(), path, acceptNewJSON)
+
+	// Control on a disposable company: it consumes the invitation.
+	c := w.NewA()
+	rec := w.Env.Anon().Do(http.MethodPost, path, acceptNewJSON(w.linkToken(c.ID, c.InvitationID)))
+	require.Equal(t, http.StatusNoContent, rec.Code, rec.Body.String())
+}

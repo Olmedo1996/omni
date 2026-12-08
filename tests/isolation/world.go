@@ -36,8 +36,9 @@ type Company struct {
 	AdminID, SecondAdmin uuid.UUID
 	// AgentID is a member that is not an admin.
 	AgentID uuid.UUID
-	// InvitationID is a pending invitation.
-	InvitationID uuid.UUID
+	// InvitationID is a pending invitation, sent to InvitationEmail.
+	InvitationID    uuid.UUID
+	InvitationEmail string
 }
 
 // IDs are the ids that belong to the company only.
