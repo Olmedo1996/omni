@@ -74,7 +74,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md)
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T7, T9
 
-## T9 · Prueba paralela H1  [estado: todo]
+## T9 · Prueba paralela H1  [estado: done]
 - Módulo dueño: platform
 - Depende de: T5
 - Archivos probables: `tests/isolation/parallel_integration_test.go`, `tests/testkit/env.go`
