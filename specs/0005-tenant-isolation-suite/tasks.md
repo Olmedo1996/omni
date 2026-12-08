@@ -11,7 +11,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md)
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T3
 
-## T2 · Sin sesión, las operaciones de empresa responden 401  [estado: todo]
+## T2 · Sin sesión, las operaciones de empresa responden 401  [estado: done]
 - Módulo dueño: tenancy
 - Depende de: T1 (el test de integración usa testkit)
 - Archivos probables: `internal/modules/tenancy/{domain/errors.go,app/member.go,app/member_test.go,adapters/http/handler.go,tenancy.go}`, un test de integración

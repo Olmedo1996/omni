@@ -60,9 +60,10 @@ const (
 // Member is the validated membership of a request: active company, user and role.
 type Member = app.Member
 
-// Authorize returns the membership of the request if its role has p. Without an active
-// company it returns a 403 no_active_tenant *httpx.Error, without the permission a 403
-// forbidden one: handlers of every module return it as is.
+// Authorize returns the membership of the request if its role has p. Otherwise it returns
+// an *httpx.Error: 401 without a session, 403 no_active_tenant without an active company,
+// 409 active_tenant_changed if the tab expected another one and 403 forbidden without the
+// permission. Handlers of every module return it as is.
 func Authorize(ctx context.Context, p Permission) (Member, error) {
 	m, err := app.Authorize(ctx, p)
 	if err != nil {

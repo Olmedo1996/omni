@@ -11,7 +11,9 @@ import (
 
 // Errors of the tenancy use cases. The HTTP adapter maps each one to a status and code.
 var (
-	ErrNoActiveTenant = errors.New("tenancy: no active tenant")
+	// ErrUnauthenticated means the request has no session (401).
+	ErrUnauthenticated = errors.New("tenancy: unauthenticated")
+	ErrNoActiveTenant  = errors.New("tenancy: no active tenant")
 	// ErrActiveTenantChanged means the client expected another company than the session's
 	// active one: another tab switched it (spec 0004 §4).
 	ErrActiveTenantChanged    = errors.New("tenancy: active tenant changed")

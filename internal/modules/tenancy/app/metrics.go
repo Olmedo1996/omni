@@ -41,7 +41,7 @@ func errorCode(err error) string {
 		err  error
 		code string
 	}{
-		{domain.ErrForbidden, "forbidden"}, {domain.ErrNoActiveTenant, "no_active_tenant"}, {domain.ErrNotFound, "not_found"},
+		{domain.ErrUnauthenticated, "unauthorized"}, {domain.ErrForbidden, "forbidden"}, {domain.ErrNoActiveTenant, "no_active_tenant"}, {domain.ErrNotFound, "not_found"},
 		{domain.ErrLastAdmin, "last_admin"}, {domain.ErrVersionConflict, "version_conflict"},
 		{domain.ErrAlreadyMember, "already_member"}, {domain.ErrInvitationPending, "invitation_pending"},
 		{domain.ErrInvitationNotPending, "invitation_not_pending"}, {domain.ErrInvalidToken, "invalid_token"},
