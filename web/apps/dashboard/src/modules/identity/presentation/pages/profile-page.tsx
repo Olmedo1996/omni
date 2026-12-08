@@ -1,13 +1,14 @@
+import { PageContainer, PageHeader } from '@omni/ui/components/page-header';
 import { useNavigate } from '@tanstack/react-router';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useTranslateMessage } from '@/shared/i18n/message';
-import { LIMITS } from '@/shared/limits';
+import { useDocumentTitle } from '@/shared/i18n/use-document-title';
 
 import { ValidationError } from '../../domain/errors';
 import type { User } from '../../domain/user';
 import { ChangePasswordForm } from '../components/change-password-form';
-import { ProfileForm } from '../components/profile-form';
+import { ProfileForm, type ProfileValues } from '../components/profile-form';
 import { SessionsList } from '../components/sessions-list';
 import { useChangePasswordForm, useProfileForm } from '../hooks/forms/use-profile-forms';
 import {
@@ -25,11 +26,23 @@ import { timeZoneOptions, toSessionRows } from '../view-models/profile';
 const nonFieldError = (err: Error | null) =>
   err && !(err instanceof ValidationError) ? formErrorMessage(err) : undefined;
 
+/** Only what the person touched: the rest may have changed elsewhere meanwhile. */
+function changedFields(values: ProfileValues, dirty: Partial<Record<keyof ProfileValues, boolean>>) {
+  return {
+    ...(dirty.displayName ? { displayName: values.displayName } : {}),
+    ...(dirty.locale ? { locale: values.locale } : {}),
+    ...(dirty.timeZone ? { timeZone: values.timeZone } : {}),
+  };
+}
+
 function ProfileSection({ user }: { user: User }) {
   const translate = useTranslateMessage();
   const form = useProfileForm(user);
   const update = useUpdateProfile();
   const timeZones = useMemo(() => timeZoneOptions(user.timeZone), [user.timeZone]);
+  // The language also changes from the menu: the form follows it, so saving cannot undo it.
+  const { resetField } = form;
+  useEffect(() => resetField('locale', { defaultValue: user.locale }), [user.locale, resetField]);
   return (
     <ProfileForm
       form={form}
@@ -39,7 +52,7 @@ function ProfileSection({ user }: { user: User }) {
       saved={update.isSuccess && !form.formState.isDirty}
       error={translate(nonFieldError(update.error))}
       onSubmit={(values) =>
-        update.mutate(values, {
+        update.mutate(changedFields(values, form.formState.dirtyFields), {
           onSuccess: (saved) =>
             form.reset({ displayName: saved.displayName, locale: saved.locale, timeZone: saved.timeZone }),
           onError: (err) => {
@@ -58,14 +71,12 @@ function ProfileSection({ user }: { user: User }) {
 }
 
 function PasswordSection() {
-  const { t } = useTranslation();
   const translate = useTranslateMessage();
   const form = useChangePasswordForm();
   const change = useChangePassword();
   return (
     <ChangePasswordForm
       form={form}
-      passwordHint={t('identity.fields.passwordHint', { passwordMin: LIMITS.passwordMin })}
       pending={change.isPending}
       done={change.isSuccess}
       error={translate(nonFieldError(change.error))}
@@ -84,14 +95,15 @@ function PasswordSection() {
 }
 
 function SessionsSection({ timeZone }: { timeZone: string }) {
+  const { i18n } = useTranslation();
   const translate = useTranslateMessage();
   const sessions = useSessions();
   const revoke = useRevokeSession();
   const revokeOthers = useRevokeOtherSessions();
   const navigate = useNavigate();
   const rows = useMemo(
-    () => (sessions.data ? toSessionRows(sessions.data, timeZone) : undefined),
-    [sessions.data, timeZone],
+    () => (sessions.data ? toSessionRows(sessions.data, i18n.language, timeZone) : undefined),
+    [sessions.data, i18n.language, timeZone],
   );
   const actionError = revoke.error ?? revokeOthers.error;
   return (
@@ -115,13 +127,15 @@ function SessionsSection({ timeZone }: { timeZone: string }) {
 export function ProfilePage() {
   // The guard already loaded the user; this reads the cache.
   const { data: user } = useCurrentUser();
+  const { t } = useTranslation();
+  useDocumentTitle('identity.profile.title');
   if (!user) return null;
   return (
-    <>
-      <h1>Tu cuenta</h1>
+    <PageContainer>
+      <PageHeader title={t('identity.profile.pageTitle')} />
       <ProfileSection user={user} />
       <PasswordSection />
       <SessionsSection timeZone={user.timeZone} />
-    </>
+    </PageContainer>
   );
 }

@@ -1,4 +1,31 @@
 export const identity = {
+  profile: {
+    title: 'Perfil',
+    pageTitle: 'Tu cuenta',
+    email: 'Email: {{email}}',
+    timeZone: 'Zona horaria',
+    save: 'Guardar perfil',
+    saving: 'Guardando…',
+    saved: 'Guardado.',
+  },
+  password: {
+    title: 'Cambiar contraseña',
+    current: 'Contraseña actual',
+    submit: 'Cambiar contraseña',
+    changing: 'Cambiando…',
+    done: 'Contraseña cambiada. Hemos cerrado tus otras sesiones.',
+  },
+  sessions: {
+    title: 'Sesiones activas',
+    thisBrowser: 'Este navegador',
+    unknownDevice: 'Dispositivo desconocido',
+    browserOnSystem: '{{browser}} en {{system}}',
+    lastActivity: 'Última actividad: {{date}}',
+    close: 'Cerrar',
+    closeThis: 'Cerrar esta sesión',
+    closeOf: 'Cerrar la sesión de {{device}}',
+    closeOthers: 'Cerrar las demás sesiones',
+  },
   errors: {
     invalidCredentials: 'El email o la contraseña no son correctos.',
     emailNotVerified: 'Confirma tu email antes de iniciar sesión.',

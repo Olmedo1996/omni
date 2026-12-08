@@ -2,6 +2,33 @@ import type { Translation } from '../../translation';
 import type { identity as es } from '../es/identity';
 
 export const identity = {
+  profile: {
+    title: 'Profile',
+    pageTitle: 'Your account',
+    email: 'Email: {{email}}',
+    timeZone: 'Time zone',
+    save: 'Save profile',
+    saving: 'Saving…',
+    saved: 'Saved.',
+  },
+  password: {
+    title: 'Change password',
+    current: 'Current password',
+    submit: 'Change password',
+    changing: 'Changing…',
+    done: 'Password changed. We closed your other sessions.',
+  },
+  sessions: {
+    title: 'Active sessions',
+    thisBrowser: 'This browser',
+    unknownDevice: 'Unknown device',
+    browserOnSystem: '{{browser}} on {{system}}',
+    lastActivity: 'Last activity: {{date}}',
+    close: 'Close',
+    closeThis: 'Close this session',
+    closeOf: 'Close the session of {{device}}',
+    closeOthers: 'Close the other sessions',
+  },
   errors: {
     invalidCredentials: 'The email or the password is not correct.',
     emailNotVerified: 'Confirm your email before logging in.',

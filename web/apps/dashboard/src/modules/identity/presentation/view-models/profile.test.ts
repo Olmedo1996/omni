@@ -22,15 +22,19 @@ describe('timeZoneOptions', () => {
 });
 
 describe('sessions', () => {
-  it('names browser and system', () => {
-    expect(describeDevice('Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0')).toBe(
-      'Firefox en Linux',
-    );
-    expect(describeDevice(undefined)).toBe('Dispositivo desconocido');
-    expect(describeDevice('curl/8.0')).toBe('curl/8.0');
+  it('tells browser and system apart', () => {
+    expect(describeDevice('Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0')).toEqual({
+      browser: 'Firefox',
+      system: 'Linux',
+    });
+    expect(describeDevice(undefined)).toEqual({});
+    expect(describeDevice('curl/8.0')).toEqual({ userAgent: 'curl/8.0' });
   });
 
-  it('formats the last activity in the user time zone', () => {
+  it.each([
+    ['es', '7 dic 2026, 0:30'],
+    ['en', 'Dec 7, 2026, 12:30 AM'],
+  ])('formats the last activity in %s and the user time zone', (locale, expected) => {
     const [row] = toSessionRows(
       [
         {
@@ -41,9 +45,10 @@ describe('sessions', () => {
           current: true,
         },
       ],
+      locale,
       'Europe/Madrid',
     );
-    expect(row).toMatchObject({ id: 's1', current: true });
-    expect(row?.detail).toMatch(/^203\.0\.113\.7 · Última actividad: 7 dic 2026, 0:30$/);
+    expect(row).toMatchObject({ id: 's1', current: true, ip: '203.0.113.7' });
+    expect(row?.lastActivity.replace(/\s/g, ' ')).toBe(expected);
   });
 });

@@ -67,7 +67,7 @@ Todas van en la misma rama y PR. El código que genera la CLI de shadcn puede su
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T1
 
-## T8 · Perfil  [estado: todo]
+## T8 · Perfil  [estado: done]
 - Módulo dueño: web (identity)
 - Depende de: T7
 - Archivos probables: `src/modules/identity/presentation/{pages/profile-page.tsx,components/{profile-form,change-password-form,sessions-list}.tsx,view-models/profile.ts}`, `locales/*/identity.ts`, `profile-page.test.tsx`

@@ -1,5 +1,7 @@
 // Pure helpers of the profile page (no React).
 
+import { formatDateTime } from '@/shared/i18n/format';
+
 import type { Session } from '../../domain/session';
 
 /** IANA time zones of the browser, with `current` included even if the browser does not list it. */
@@ -18,13 +20,21 @@ export function timeZoneOptions(
   return [...all].sort((a, b) => (a === 'UTC' ? -1 : b === 'UTC' ? 1 : a.localeCompare(b)));
 }
 
+/** What can be told from a user agent; the component words it in the active language. */
+export interface Device {
+  browser?: string;
+  system?: string;
+  /** The raw user agent, when neither of the two is recognised. */
+  userAgent?: string;
+}
+
 export interface SessionRow {
   id: string;
   current: boolean;
-  /** "Firefox en Linux"-like text; the raw user agent when it cannot be shortened. */
-  device: string;
-  /** "Última actividad: …" in the user's time zone. */
-  detail: string;
+  device: Device;
+  ip?: string;
+  /** Already formatted in the active language and the person's time zone. */
+  lastActivity: string;
 }
 
 const BROWSERS: [RegExp, string][] = [
@@ -42,25 +52,19 @@ const SYSTEMS: [RegExp, string][] = [
   [/Linux/, 'Linux'],
 ];
 
-export function describeDevice(userAgent: string | undefined): string {
-  if (!userAgent) return 'Dispositivo desconocido';
+export function describeDevice(userAgent: string | undefined): Device {
+  if (!userAgent) return {};
   const browser = BROWSERS.find(([re]) => re.test(userAgent))?.[1];
   const system = SYSTEMS.find(([re]) => re.test(userAgent))?.[1];
-  if (browser && system) return `${browser} en ${system}`;
-  return browser ?? system ?? userAgent;
+  return browser || system ? { browser, system } : { userAgent };
 }
 
-export function toSessionRows(sessions: Session[], timeZone: string): SessionRow[] {
-  let fmt: Intl.DateTimeFormat;
-  try {
-    fmt = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short', timeZone });
-  } catch {
-    fmt = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' });
-  }
+export function toSessionRows(sessions: Session[], locale: string, timeZone: string): SessionRow[] {
   return sessions.map((s) => ({
     id: s.id,
     current: s.current,
     device: describeDevice(s.userAgent),
-    detail: [s.ip, `Última actividad: ${fmt.format(s.lastSeenAt)}`].filter(Boolean).join(' · '),
+    ip: s.ip,
+    lastActivity: formatDateTime(s.lastSeenAt, locale, timeZone),
   }));
 }

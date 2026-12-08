@@ -14,3 +14,8 @@ export function PageHeader({ title, description }: PageHeaderProps) {
     </header>
   );
 }
+
+/** The column of a settings page inside the shell. */
+export function PageContainer({ children }: { children: React.ReactNode }) {
+  return <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 p-4">{children}</div>;
+}
