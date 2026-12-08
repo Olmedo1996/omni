@@ -56,7 +56,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md)
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T7, T9
 
-## T7 · Ataques a cada tabla con `tenant_id`  [estado: todo]
+## T7 · Ataques a cada tabla con `tenant_id`  [estado: done]
 - Módulo dueño: platform
 - Depende de: T5
 - Archivos probables: `tests/isolation/tables_integration_test.go`
