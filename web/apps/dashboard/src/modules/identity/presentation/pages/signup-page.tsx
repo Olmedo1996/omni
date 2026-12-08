@@ -1,9 +1,10 @@
+import { TEXT_LINK } from '@omni/ui/lib/utils';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
-
+import { useTranslation } from 'react-i18next';
+import { useDocumentTitle } from '@/shared/i18n/use-document-title';
 import { ValidationError } from '../../domain/errors';
 import { SignupForm, type SignupValues } from '../components/signup-form';
-import { PASSWORD_HINT } from '../hooks/forms/schemas';
 import { useSignupForm } from '../hooks/forms/use-account-forms';
 import { useSignup } from '../hooks/mutations/use-account-mutations';
 import { formErrorMessage, toFieldMessages } from '../view-models/auth-error';
@@ -20,9 +21,11 @@ function browserTimeZone(): string | undefined {
 }
 
 export function SignupPage() {
+  const { t } = useTranslation();
   const form = useSignupForm();
   const signup = useSignup();
   const [sentTo, setSentTo] = useState<string>();
+  useDocumentTitle('identity.signup.title');
 
   const onSubmit = (values: SignupValues) =>
     signup.mutate(
@@ -45,12 +48,14 @@ export function SignupPage() {
       form={form}
       onSubmit={onSubmit}
       pending={signup.isPending}
-      passwordHint={PASSWORD_HINT}
       error={error}
       sentTo={sentTo}
       links={
-        <p>
-          ¿Ya tienes cuenta? <Link to="/login">Inicia sesión</Link>
+        <p className="mt-6">
+          {t('identity.signup.haveAccount')}{' '}
+          <Link to="/login" className={TEXT_LINK}>
+            {t('identity.signup.login')}
+          </Link>
         </p>
       }
     />

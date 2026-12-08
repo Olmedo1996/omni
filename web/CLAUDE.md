@@ -22,6 +22,17 @@ Fuera de los módulos: `app/` (router, `RouterContext { container, queryClient }
 Los límites los comprueba `src/test/architecture.test.ts` (en `pnpm test` y `make check`). Si falla por un import, cambia el diseño, no la regla.
 Lint y formato: Biome (`pnpm lint`, `pnpm format`), no ESLint ni Prettier. Tipos: TypeScript 7 (`pnpm typecheck`).
 
+## Textos (i18n, spec 0006)
+- Cada texto vive en `shared/i18n/locales/es/<módulo>.ts` y en su par `en/`. `es` es la referencia: si `en` no tiene las mismas claves, no compila.
+- En un componente: `const { t } = useTranslation()`. Los view-models y esquemas Zod devuelven claves (`msg('…')` o `Message`), nunca texto; se traducen con `useTranslateMessage()`.
+- Cada página llama a `useDocumentTitle('…')`. Fechas y números: `shared/i18n/format.ts` con el idioma activo y la zona de la persona.
+- `src/test/hardcoded-text.test.ts` falla ante un texto literal en un `.tsx` del dashboard o de `packages/ui`: los componentes de `ui` reciben sus textos por props.
+
+## Componentes (`packages/ui`)
+- Antes de escribir uno, mira los que hay. Los de shadcn se añaden desde `web/packages/ui` con `npx shadcn@4.24.1 add <nombre>`; responde `n` si ofrece sobrescribir uno existente.
+- Después de añadirlo: fija las versiones exactas en `package.json` (la CLI pone `^`), quita `"use client"` y el código que no se use, pasa sus textos a props y ejecuta `pnpm format`.
+- Si `pnpm install` añade `minimumReleaseAgeExclude` a `pnpm-workspace.yaml`, deshazlo y elige una versión publicada hace más tiempo.
+
 ## Reglas
 - Server state = TanStack Query. Filtros/paginación = search params de TanStack Router. UI efímera = useState/Zustand.
 - Formularios con React Hook Form + Zod. Mismo esquema para validar respuestas de red cuando haga falta.
@@ -33,3 +44,4 @@ Lint y formato: Biome (`pnpm lint`, `pnpm format`), no ESLint ni Prettier. Tipos
 - La autorización real está en el backend; las guardas de ruta solo son UX.
 - Tests: Vitest + Testing Library con MSW (mocks generados por Orval). E2E Playwright para journeys críticos.
 - Fluidez y recursos (ADR-0023): navegaciones con View Transitions (`defaultViewTransition` de TanStack Router), animaciones solo CSS (`transform`/`opacity`), sin librerías de animación, respeta `prefers-reduced-motion`. Rutas con lazy loading; caché de Query con `gcTime` acotado; nada de dependencias pesadas sin justificarlo en el PR.
+- Los E2E gastan límites de intentos reales (5 registros cada 30 min por IP). Para repetirlos en local: `docker exec omni-dev-valkey-1 sh -c "valkey-cli --scan --pattern 'rate:rl:*' | xargs -r valkey-cli del"`.

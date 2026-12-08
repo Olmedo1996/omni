@@ -1,15 +1,24 @@
 import { expect, test } from '@playwright/test';
 
-import { DEMO_OPTION, DEV_EMAIL, linkFromEmail, login, uniqueEmail, useDemoCompany } from './helpers';
+import {
+  companyBlock,
+  createCompany,
+  DEMO_COMPANY,
+  DEV_EMAIL,
+  linkFromEmail,
+  login,
+  uniqueEmail,
+  useDemoCompany,
+} from './helpers';
 
 // Journeys of spec 0004 §11 against the real backend, worker and Mailpit. The backend runs with
 // APP_ENV=development, so the installation already has "Empresa demo" (dev@omni.local is admin).
 
 test('the development user enters "Empresa demo" as admin', async ({ page }) => {
   await login(page);
-  await expect(page.getByRole('heading', { name: 'Hola, Dev' })).toBeVisible();
-  await expect(page.getByLabel('Empresa')).toHaveValue(/.+/);
-  await expect(page.getByRole('option', { name: 'Empresa demo · Administrador/a' })).toBeAttached();
+  await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
+  await useDemoCompany(page);
+  await expect(companyBlock(page).getByText('Administrador/a')).toBeVisible();
 });
 
 test('invite by email, create the account from the link, then remove the member', async ({ page, browser }) => {
@@ -18,7 +27,7 @@ test('invite by email, create the account from the link, then remove the member'
 
   // The admin invites.
   await login(page);
-  await expect(page.getByRole('heading', { name: 'Hola, Dev' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
   await useDemoCompany(page);
   await page.getByRole('link', { name: 'Miembros' }).click();
   await page.getByLabel('Email').fill(email);
@@ -42,8 +51,9 @@ test('invite by email, create the account from the link, then remove the member'
   await expect(other.getByLabel('Email')).toHaveValue(email);
   await other.getByLabel('Contraseña', { exact: true }).fill(password);
   await other.getByRole('button', { name: 'Entrar' }).click();
-  await expect(other.getByRole('heading', { name: 'Hola, Zoe E2E' })).toBeVisible();
-  await expect(other.getByRole('option', { name: 'Empresa demo · Agente' })).toBeAttached();
+  await expect(other.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
+  await expect(companyBlock(other).getByText(DEMO_COMPANY)).toBeVisible();
+  await expect(companyBlock(other).getByText('Agente')).toBeVisible();
 
   // An agent sees the members but no admin actions.
   await other.getByRole('link', { name: 'Miembros' }).click();
@@ -76,7 +86,7 @@ test('/setup only works on an installation without companies', async ({ page }) 
 
 test('a tab left on another company saves nothing there and reloads the active one', async ({ page, context }) => {
   await login(page);
-  await expect(page.getByRole('heading', { name: 'Hola, Dev' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
   await useDemoCompany(page);
   await page.getByRole('link', { name: 'Empresa', exact: true }).click();
   await expect(page.getByLabel('Nombre')).toHaveValue('Empresa demo');
@@ -84,20 +94,13 @@ test('a tab left on another company saves nothing there and reloads the active o
   // Another tab of the same browser creates a company, which becomes the session's active one.
   const other = await context.newPage();
   await other.goto('/');
-  const csrf = (await context.cookies()).find((c) => c.name.endsWith('omni_csrf'))?.value ?? '';
   const name = `Otra E2E ${Date.now()}`;
-  const created = await other.request.post('/api/v1/tenants', {
-    headers: { 'X-CSRF-Token': csrf, Origin: new URL(other.url()).origin },
-    data: { name, time_zone: 'Europe/Madrid' },
-  });
-  expect(created.status()).toBe(201);
-  const { id } = (await created.json()) as { id: string };
+  await createCompany(other, name);
 
   // The first tab still shows "Empresa demo": saving is refused and it moves to the active company.
   await page.getByLabel('Nombre').fill('No debería guardarse');
   await page.getByRole('button', { name: 'Guardar' }).click();
-  await expect(page.getByLabel('Empresa', { exact: true })).toHaveValue(id);
-  await expect(page.getByRole('option', { name: DEMO_OPTION })).toBeAttached();
+  await expect(companyBlock(page).getByText(name)).toBeVisible();
 
   // Back to "Empresa demo", the last used company the other journeys expect.
   await useDemoCompany(page);

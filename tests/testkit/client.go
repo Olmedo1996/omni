@@ -20,6 +20,8 @@ type Client struct {
 	UserID  uuid.UUID
 	// Expect is the company the tab believes is active (X-Omni-Tenant), if set.
 	Expect uuid.UUID
+	// Language is the Accept-Language of the browser, if set.
+	Language string
 }
 
 // Anon is a browser without session.
@@ -62,6 +64,9 @@ func (c *Client) Do(method, path, body string) *httptest.ResponseRecorder {
 	}
 	if c.Expect != uuid.Nil {
 		req.Header.Set("X-Omni-Tenant", c.Expect.String())
+	}
+	if c.Language != "" {
+		req.Header.Set("Accept-Language", c.Language)
 	}
 	for _, k := range c.Cookies {
 		req.AddCookie(k)

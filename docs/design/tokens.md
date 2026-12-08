@@ -63,6 +63,6 @@ Solo `transform` y `opacity`, 150–200 ms, sin librerías de animación; con `p
 
 ## 6. Componentes base de `packages/ui`
 De shadcn/ui: Button, Input, Label, Field, Select, Card, Alert, Badge, DropdownMenu, Sidebar (usa Sheet en móvil), Sheet, Tooltip, Skeleton, Separator, Table, AlertDialog, Avatar, Empty.
-Propios: `AppColumns` (lista, conversación, panel), `PageHeader`.
+Propios: `AppColumns` (lista, conversación, panel), `PageHeader` y `PageContainer`, `SectionCard` (bloque de ajustes con su título), `TextField` y `SelectField` (campo con etiqueta y error enlazados), `FormError` y `FormStatus`, `ConfirmDialog`.
 
 Un componente nuevo entra cuando una pantalla lo necesita, no antes.

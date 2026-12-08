@@ -61,11 +61,14 @@ const ALLOWED_LAYERS: Record<Layer, Layer[]> = {
 
 /** Packages forbidden per layer: the inner layers stay framework-free. */
 const FORBIDDEN_PACKAGES: Partial<Record<Layer, RegExp>> = {
-  domain: /^(react|react-dom|@tanstack\/|@omni\/)/,
-  application: /^(react|react-dom|@tanstack\/|@omni\/)/,
-  ports: /^(react|react-dom|@tanstack\/|@omni\/)/,
-  adapters: /^(react|react-dom|@tanstack\/)/,
+  domain: /^(react|react-dom|react-i18next|i18next|@tanstack\/|@omni\/)/,
+  application: /^(react|react-dom|react-i18next|i18next|@tanstack\/|@omni\/)/,
+  ports: /^(react|react-dom|react-i18next|i18next|@tanstack\/|@omni\/)/,
+  adapters: /^(react|react-dom|react-i18next|i18next|@tanstack\/)/,
 };
+
+/** Primitives come from `@omni/ui` only (ADR-0038, spec 0006 §5.9). */
+const isRadix = (spec: string) => /^(radix-ui($|\/)|@radix-ui\/)/.test(spec);
 
 function violations(): string[] {
   const found: string[] = [];
@@ -79,12 +82,17 @@ function violations(): string[] {
         if (!(isTest(file) && spec === '@omni/api-client/msw')) fail('only adapters/ use @omni/api-client');
       }
       if (isPackage(spec)) {
+        if (isRadix(spec)) fail('the app uses @omni/ui, never Radix');
         const banned = from.layer && !isTest(file) ? FORBIDDEN_PACKAGES[from.layer] : undefined;
         if (banned?.test(spec)) fail(`${from.layer}/ must not depend on ${spec}`);
         continue;
       }
 
       const to = locate(target);
+      // Texts belong to presentation/: the inner layers return codes (spec 0006 §5.4).
+      if (from.layer && from.layer !== 'presentation' && target.startsWith('shared/i18n') && !isTest(file)) {
+        fail(`${from.layer}/ must not translate`);
+      }
       // Another module (or app/, shared/) only through the module's public API: modules/<x>/index.
       if (to.module && to.module !== from.module) {
         const publicApi = to.layer === undefined && (to.rest === '' || /^index(\.tsx?)?$/.test(to.rest));
@@ -120,6 +128,11 @@ function violations(): string[] {
 describe('architecture (ADR-0036)', () => {
   it('respects module boundaries and hexagonal layers', () => {
     expect(violations()).toEqual([]);
+  });
+
+  it('recognises every way of importing Radix', () => {
+    expect(['radix-ui', 'radix-ui/internal', '@radix-ui/react-slot'].every(isRadix)).toBe(true);
+    expect(['@omni/ui/components/button', 'react'].some(isRadix)).toBe(false);
   });
 
   it('finds the source files and their imports', () => {

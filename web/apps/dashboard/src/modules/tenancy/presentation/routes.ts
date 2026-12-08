@@ -17,28 +17,36 @@ const tokenSearch = z.object({ token: z.string().max(200).optional().catch(undef
 const activeTenant = (ctx: Ctx) => ctx.queryClient.ensureQueryData(activeTenantQueryOptions(ctx.container));
 
 /**
- * Route tree of the tenancy module (spec 0004 plan §7). `root` is the root route; `authenticated`
- * is identity's guard (session required). app/routes composes the result:
- * - `public`: /invite and /setup, with or without a session;
- * - `authenticated`: /welcome, under identity's guard;
- * - `tenantLayout`: a layout route without path that requires an active company (choosing the most
- *   recent one, or /welcome); `tenantChildren` go under it, and app/ puts identity's home there.
+ * Route tree of the tenancy module (spec 0004 plan §7). The parents are layouts without path that
+ * app/routes composes:
+ * - `public`: /invite and /setup, with or without a session, under `publicLayout`;
+ * - `centred`: /welcome, behind the guard and without menu;
+ * - `tenantLayout`: under `shell`, requires an active company (choosing the most recent one, or
+ *   /welcome); `tenantChildren` go under it, and app/ puts the inbox there.
  */
-export function createTenancyRoutes({ root, authenticated }: { root: AnyRoute; authenticated: AnyRoute }) {
+export function createTenancyRoutes({
+  publicLayout,
+  centred,
+  shell,
+}: {
+  publicLayout: AnyRoute;
+  centred: AnyRoute;
+  shell: AnyRoute;
+}) {
   const inviteRoute = createRoute({
-    getParentRoute: () => root,
+    getParentRoute: () => publicLayout,
     path: '/invite',
     validateSearch: (search: Record<string, unknown>) => tokenSearch.parse(search),
     component: lazyRouteComponent(() => import('./pages/invite-page'), 'InvitePage'),
   });
   const setupRoute = createRoute({
-    getParentRoute: () => root,
+    getParentRoute: () => publicLayout,
     path: '/setup',
     component: lazyRouteComponent(() => import('./pages/setup-page'), 'SetupPage'),
   });
 
   const welcomeRoute = createRoute({
-    getParentRoute: () => authenticated,
+    getParentRoute: () => centred,
     path: '/welcome',
     // With a company, there is nothing to welcome to.
     beforeLoad: async ({ context }) => {
@@ -48,7 +56,7 @@ export function createTenancyRoutes({ root, authenticated }: { root: AnyRoute; a
   });
 
   const tenantLayout = createRoute({
-    getParentRoute: () => authenticated,
+    getParentRoute: () => shell,
     id: 'tenant',
     beforeLoad: async ({ context }) => {
       const tenant = await activeTenant(context as Ctx);
@@ -70,7 +78,7 @@ export function createTenancyRoutes({ root, authenticated }: { root: AnyRoute; a
 
   return {
     public: [inviteRoute, setupRoute] as const,
-    authenticated: [welcomeRoute] as const,
+    centred: [welcomeRoute] as const,
     tenantLayout,
     tenantChildren: [generalRoute, membersRoute] as const,
   };

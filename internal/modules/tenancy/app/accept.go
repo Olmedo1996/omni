@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"net/netip"
 	"strings"
@@ -127,7 +128,9 @@ type AcceptNewInput struct {
 	Token       string
 	DisplayName string
 	Password    string
-	IP          netip.Addr
+	// Locale is the language the person was seeing (es or en); empty takes the company's.
+	Locale string
+	IP     netip.Addr
 }
 
 // AcceptInvitationNew accepts an invitation without a session: it creates the account of
@@ -170,10 +173,11 @@ func (s *Service) AcceptInvitationNew(ctx context.Context, in AcceptNewInput) er
 		if err != nil {
 			return err
 		}
-		// The new account takes the company's language and time zone: the email that
-		// brought the person here was in that language.
+		// The new account speaks the language the person was seeing, or the company's
+		// (the one of the invitation email), and takes the company's time zone. A claimed
+		// account keeps its own.
 		uid, err = s.d.Identity.CreateOrClaimUserTx(ctx, NewUser{
-			Email: inv.Email, DisplayName: in.DisplayName, Locale: t.DefaultLocale, TimeZone: t.TimeZone,
+			Email: inv.Email, DisplayName: in.DisplayName, Locale: cmp.Or(in.Locale, t.DefaultLocale), TimeZone: t.TimeZone,
 		}, p)
 		if err != nil {
 			return err

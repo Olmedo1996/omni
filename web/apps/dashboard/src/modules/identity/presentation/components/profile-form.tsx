@@ -1,6 +1,15 @@
+import { Button } from '@omni/ui/components/button';
+import { FieldGroup } from '@omni/ui/components/field';
+import { FormError, FormStatus } from '@omni/ui/components/form-alert';
+import { NativeSelectOption } from '@omni/ui/components/native-select';
+import { SectionCard } from '@omni/ui/components/section-card';
+import { SelectField } from '@omni/ui/components/select-field';
+import { TextField } from '@omni/ui/components/text-field';
 import type { UseFormReturn } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
 
-import { Field } from './field';
+import { useTranslateMessage } from '@/shared/i18n/message';
+import { LOCALES } from '@/shared/preferences/locale';
 
 export interface ProfileValues {
   displayName: string;
@@ -19,52 +28,52 @@ export interface ProfileFormProps {
 }
 
 export function ProfileForm({ form, onSubmit, timeZones, email, pending, saved, error }: ProfileFormProps) {
-  const { errors } = form.formState;
+  const { t } = useTranslation();
+  const translate = useTranslateMessage();
+  const { errors, isDirty } = form.formState;
   return (
-    <section aria-labelledby="profile-title">
-      <h2 id="profile-title">Perfil</h2>
+    <SectionCard title={t('identity.profile.title')}>
       <form noValidate onSubmit={form.handleSubmit(onSubmit)}>
-        <p>Email: {email}</p>
-        <Field
-          id="profile-name"
-          label="Nombre"
-          autoComplete="name"
-          error={errors.displayName?.message}
-          {...form.register('displayName')}
-        />
-        <div>
-          <label htmlFor="profile-locale">Idioma</label>
-          <select id="profile-locale" {...form.register('locale')}>
-            <option value="es">Español</option>
-            <option value="en">English</option>
-          </select>
-        </div>
-        <div>
-          <label htmlFor="profile-tz">Zona horaria</label>
-          <select
+        <FieldGroup>
+          <p className="break-all text-muted-foreground">{t('identity.profile.email', { email })}</p>
+          <TextField
+            id="profile-name"
+            label={t('identity.fields.name')}
+            autoComplete="name"
+            error={translate(errors.displayName?.message)}
+            {...form.register('displayName')}
+          />
+          <SelectField
+            id="profile-locale"
+            label={t('common.language')}
+            error={translate(errors.locale?.message)}
+            {...form.register('locale')}
+          >
+            {LOCALES.map((locale) => (
+              <NativeSelectOption key={locale} value={locale}>
+                {t(`common.languages.${locale}`)}
+              </NativeSelectOption>
+            ))}
+          </SelectField>
+          <SelectField
             id="profile-tz"
-            aria-invalid={errors.timeZone ? true : undefined}
-            aria-describedby={errors.timeZone ? 'profile-tz-error' : undefined}
+            label={t('identity.profile.timeZone')}
+            error={translate(errors.timeZone?.message)}
             {...form.register('timeZone')}
           >
             {timeZones.map((tz) => (
-              <option key={tz} value={tz}>
+              <NativeSelectOption key={tz} value={tz}>
                 {tz}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
-          {errors.timeZone ? (
-            <p id="profile-tz-error" role="alert">
-              {errors.timeZone.message}
-            </p>
-          ) : null}
-        </div>
-        {saved ? <p role="status">Guardado.</p> : null}
-        {error ? <p role="alert">{error}</p> : null}
-        <button type="submit" disabled={pending}>
-          {pending ? 'Guardando…' : 'Guardar perfil'}
-        </button>
+          </SelectField>
+          {saved ? <FormStatus>{t('identity.profile.saved')}</FormStatus> : null}
+          <FormError message={error} />
+          <Button type="submit" disabled={pending || !isDirty}>
+            {pending ? t('identity.profile.saving') : t('identity.profile.save')}
+          </Button>
+        </FieldGroup>
       </form>
-    </section>
+    </SectionCard>
   );
 }

@@ -1,5 +1,8 @@
-// Turns the errors of the identity use cases into what the forms show. Fixed Spanish texts
-// until spec 0006 adds i18n.
+// Turns the errors of the identity use cases into what the forms show: message keys.
+
+import type { PlainMessageKey } from '@/shared/i18n';
+import { fieldErrorMessage, rateLimitedMessage } from '@/shared/i18n/errors';
+import { type Message, msg } from '@/shared/i18n/message';
 
 import {
   EmailNotVerifiedError,
@@ -11,46 +14,26 @@ import {
   ValidationError,
 } from '../../domain/errors';
 
-/** "2 minutos", "30 segundos": rounded up, so the user never retries too early. */
-export function waitText(seconds: number): string {
-  if (seconds < 60) return seconds === 1 ? '1 segundo' : `${seconds} segundos`;
-  const minutes = Math.ceil(seconds / 60);
-  return minutes === 1 ? '1 minuto' : `${minutes} minutos`;
-}
-
 /** A fetch that never reached the server (offline, DNS, CORS) rejects with a TypeError. */
 export const isOffline = (err: unknown) => err instanceof TypeError;
 
+export { fieldErrorMessage, rateLimitedMessage };
+
 /** Message for an error the form cannot attach to one field. */
-export function formErrorMessage(err: unknown): string {
-  if (err instanceof InvalidCredentialsError) return 'El email o la contraseña no son correctos.';
-  if (err instanceof EmailNotVerifiedError) return 'Confirma tu email antes de iniciar sesión.';
-  if (err instanceof RateLimitedError)
-    return `Demasiados intentos. Vuelve a intentarlo en ${waitText(err.retryAfterSeconds)}.`;
-  if (err instanceof InvalidTokenError) return 'El enlace no es válido, ya se usó o caducó.';
-  if (err instanceof SignupDisabledError) return 'El registro está desactivado. Pide una invitación.';
-  if (err instanceof UnauthenticatedError) return 'Tu sesión terminó. Vuelve a iniciar sesión.';
-  if (err instanceof ValidationError) return 'Revisa los campos marcados.';
-  if (isOffline(err)) return 'Sin conexión. Revisa tu red e inténtalo de nuevo.';
-  return 'Algo salió mal. Inténtalo de nuevo en unos minutos.';
+export function formErrorMessage(err: unknown): Message {
+  if (err instanceof RateLimitedError) return rateLimitedMessage(err.retryAfterSeconds);
+  return { key: formErrorKey(err) };
 }
 
-const FIELD_MESSAGES: Record<string, string> = {
-  required: 'Este campo es obligatorio.',
-  too_long: 'Es demasiado largo.',
-  invalid_email: 'Escribe un email válido.',
-  invalid_locale: 'Idioma no válido.',
-  invalid_time_zone: 'Zona horaria no válida.',
-  password_too_short: 'Mínimo 10 caracteres.',
-  password_too_long: 'Máximo 128 caracteres.',
-  password_too_common: 'Es una contraseña demasiado común. Elige otra.',
-  password_equals_email: 'La contraseña no puede ser tu email.',
-  invalid_password: 'La contraseña no es correcta.',
-};
-
-/** Message for a field error code of the backend. */
-export function fieldErrorMessage(code: string): string {
-  return FIELD_MESSAGES[code] ?? 'Valor no válido.';
+function formErrorKey(err: unknown): PlainMessageKey {
+  if (err instanceof InvalidCredentialsError) return msg('identity.errors.invalidCredentials');
+  if (err instanceof EmailNotVerifiedError) return msg('identity.errors.emailNotVerified');
+  if (err instanceof InvalidTokenError) return msg('identity.errors.invalidToken');
+  if (err instanceof SignupDisabledError) return msg('identity.errors.signupDisabled');
+  if (err instanceof UnauthenticatedError) return msg('common.errors.sessionEnded');
+  if (err instanceof ValidationError) return msg('common.errors.checkFields');
+  if (isOffline(err)) return msg('common.errors.offline');
+  return msg('common.errors.generic');
 }
 
 /**
@@ -60,8 +43,8 @@ export function fieldErrorMessage(code: string): string {
 export function toFieldMessages<K extends string>(
   err: unknown,
   fieldMap: Record<string, K>,
-): Partial<Record<K, string>> {
-  const out: Partial<Record<K, string>> = {};
+): Partial<Record<K, PlainMessageKey>> {
+  const out: Partial<Record<K, PlainMessageKey>> = {};
   if (!(err instanceof ValidationError)) return out;
   for (const f of err.fields) {
     const key = fieldMap[f.field];

@@ -53,10 +53,59 @@ export function uniqueEmail(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`;
 }
 
-export const DEMO_OPTION = 'Empresa demo · Administrador/a';
+export const DEMO_COMPANY = 'Empresa demo';
+export const DEMO_OPTION = `${DEMO_COMPANY} · Administrador/a`;
+
+/** The company block at the top of the menu. */
+export const companyBlock = (page: Page) => page.locator('[data-slot="sidebar-header"]');
+
+/** The button of the user menu, at the bottom of the menu. */
+export const userMenu = (page: Page) => page.locator('[data-slot="sidebar-footer"]').getByRole('button');
+
+export async function logout(page: Page) {
+  await userMenu(page).click();
+  await page.getByRole('menuitem', { name: 'Cerrar sesión' }).click();
+}
 
 /** Makes "Empresa demo" the dev user's active company (other journeys may leave another one). */
 export async function useDemoCompany(page: Page) {
-  await page.getByLabel('Empresa', { exact: true }).selectOption({ label: DEMO_OPTION });
-  await expect(page.getByRole('option', { name: DEMO_OPTION, selected: true })).toBeAttached();
+  const block = companyBlock(page);
+  await expect(block.getByText(/Administrador|Supervisor|Agente/)).toBeVisible();
+  const demo = block.getByText(DEMO_COMPANY, { exact: true });
+  // With a single company there is nothing to choose.
+  if (!(await demo.isVisible())) {
+    await block.getByRole('button').click();
+    await page.getByRole('menuitemradio', { name: DEMO_OPTION }).click();
+  }
+  await expect(demo).toBeVisible();
+}
+
+/** Signs up and confirms a new account, in Spanish. */
+export async function newAccount(page: Page, name: string, password: string): Promise<string> {
+  const email = uniqueEmail(name.toLowerCase().replaceAll(' ', '-'));
+  await page.goto('/signup');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Nombre').fill(name);
+  await page.getByLabel('Contraseña').fill(password);
+  await page.getByRole('button', { name: 'Crear cuenta' }).click();
+  await page.goto(await linkFromEmail(page, email, '/verify-email'));
+  await expect(page.getByRole('heading', { name: 'Email confirmado' })).toBeVisible();
+  return email;
+}
+
+/** Creates a company with the session of the page, as /welcome would. */
+export async function createCompany(page: Page, name: string): Promise<string> {
+  const csrf = (await page.context().cookies()).find((c) => c.name.endsWith('omni_csrf'))?.value ?? '';
+  const created = await page.request.post('/api/v1/tenants', {
+    headers: { 'X-CSRF-Token': csrf, Origin: new URL(page.url()).origin },
+    data: { name, time_zone: 'Europe/Madrid' },
+  });
+  expect(created.status()).toBe(201);
+  return ((await created.json()) as { id: string }).id;
+}
+
+/** The subject of the newest email to `to`. */
+export async function subjectOfEmail(page: Page, to: string): Promise<string> {
+  const list = await page.request.get(`${MAILPIT}/api/v1/search`, { params: { query: `to:"${to}"` } });
+  return ((await list.json()) as MailpitList).messages[0]?.Subject ?? '';
 }

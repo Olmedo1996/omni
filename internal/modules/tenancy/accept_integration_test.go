@@ -92,10 +92,37 @@ func TestAcceptNew_ClaimsUnconfirmedAccount(t *testing.T) {
 	tok := tm.linkToken(inv.ID)
 	require.Equal(t, "unverified", tm.preview(tok).AccountState)
 
-	require.Equal(t, http.StatusNoContent, tm.e.Anon().Do(http.MethodPost, "/api/v1/invitations/accept-new", acceptNewBody(tok, "Zoe")).Code)
+	// Claiming keeps the language of the account (spec 0006 §4).
+	browser := tm.e.Anon()
+	browser.Language = "en"
+	require.Equal(t, http.StatusNoContent, browser.Do(http.MethodPost, "/api/v1/invitations/accept-new", acceptNewBody(tok, "Zoe")).Code)
+	require.Equal(t, 1, tm.e.Count(`SELECT count(*) FROM users WHERE email = 'zoe@example.com' AND locale = 'es'`))
 	zoe := tm.e.Login("zoe@example.com") // with the new password
 	require.Equal(t, 1, tm.e.Count(`SELECT count(*) FROM memberships WHERE user_id = $1 AND tenant_id = $2 AND role = 'agent'`, zoe.UserID, tm.id))
 	require.Equal(t, 1, tm.e.Count(`SELECT count(*) FROM users WHERE id = $1 AND email_verified_at IS NOT NULL`, zoe.UserID))
+}
+
+// Spec 0006 §4: the new account speaks the language the person was seeing; the company's
+// when the browser asks for neither es nor en.
+func TestAcceptNew_LocaleOfTheNewAccount(t *testing.T) {
+	for _, c := range []struct{ name, company, header, want string }{
+		{"english browser", "es", "en-US,en;q=0.9", "en"},
+		{"spanish browser", "en", "es-AR", "es"},
+		{"no header", "en", "", "en"},
+		{"unsupported language", "en", "fr-FR", "en"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			tm := newTeam(t)
+			tm.e.Exec(`UPDATE tenants SET default_locale = $1 WHERE id = $2`, c.company, tm.id)
+			tok := tm.linkToken(tm.invite("zoe@example.com", "agent").ID)
+
+			zoe := tm.e.Anon()
+			zoe.Language = c.header
+			rec := zoe.Do(http.MethodPost, "/api/v1/invitations/accept-new", acceptNewBody(tok, "Zoe"))
+			require.Equal(t, http.StatusNoContent, rec.Code, rec.Body.String())
+			require.Equal(t, 1, tm.e.Count(`SELECT count(*) FROM users WHERE email = 'zoe@example.com' AND locale = $1`, c.want))
+		})
+	}
 }
 
 // A confirmed account must log in and accept: 409 and the invitation stays open.

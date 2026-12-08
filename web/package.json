@@ -15,7 +15,8 @@
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",
     "e2e": "pnpm --filter @omni/dashboard e2e",
-    "format": "biome check --write ."
+    "format": "biome check --write .",
+    "check:bundle": "pnpm -r --if-present check:bundle"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.10",

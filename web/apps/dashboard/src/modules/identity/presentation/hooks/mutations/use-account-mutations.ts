@@ -1,8 +1,9 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { useContainer } from '@/shared/di/container-context';
 
 import type { Signup } from '../../../application/use-cases/signup';
+import { CURRENT_USER_QUERY_KEY } from '../queries/use-current-user';
 
 export function useSignup() {
   const { identity } = useContainer();
@@ -26,7 +27,10 @@ export function useForgotPassword() {
 
 export function useResetPassword() {
   const { identity } = useContainer();
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ token, password }: { token: string; password: string }) => identity.resetPassword(token, password),
+    // The backend closed every session: a remembered user would skip the login.
+    onSuccess: () => queryClient.resetQueries({ queryKey: CURRENT_USER_QUERY_KEY }),
   });
 }

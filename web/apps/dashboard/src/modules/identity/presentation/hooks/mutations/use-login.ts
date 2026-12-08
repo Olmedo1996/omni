@@ -10,6 +10,10 @@ export function useLogin() {
   return useMutation({
     mutationFn: ({ email, password }: { email: string; password: string }) => container.identity.login(email, password),
     // The guard reads the current user from the cache: fill it so it does not ask again.
-    onSuccess: (user) => queryClient.setQueryData(CURRENT_USER_QUERY_KEY, user),
+    onSuccess: async (user) => {
+      // The language selector of the page may have an anonymous GET /me on its way.
+      await queryClient.cancelQueries({ queryKey: CURRENT_USER_QUERY_KEY });
+      queryClient.setQueryData(CURRENT_USER_QUERY_KEY, user);
+    },
   });
 }

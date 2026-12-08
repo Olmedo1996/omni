@@ -7,21 +7,29 @@
     "build": "tsc -b && vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
-    "e2e": "playwright test"
+    "e2e": "playwright test",
+    "check:bundle": "vite build && node scripts/check-bundle.mjs"
   },
   "dependencies": {
     "@hookform/resolvers": "7.0.12",
     "@omni/api-client": "workspace:*",
+    "@omni/ui": "workspace:*",
     "@tanstack/react-query": "5.108.5",
     "@tanstack/react-router": "1.170.46",
+    "i18next": "27.2.11",
+    "lucide-react": "1.84.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-hook-form": "7.92.0",
+    "react-i18next": "18.0.3",
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@babel/parser": "8.1.5",
     "@faker-js/faker": "10.6.0",
     "@playwright/test": "1.65.2",
+    "@tailwindcss/vite": "4.3.5",
     "@testing-library/jest-dom": "8.0.0",
     "@testing-library/react": "16.3.3",
     "@testing-library/user-event": "14.6.14",
@@ -30,6 +38,7 @@
     "@vitejs/plugin-react": "6.3.1",
     "jsdom": "31.0.1",
     "msw": "3.0.9",
+    "tailwindcss": "4.3.5",
     "typescript": "7.0.2",
     "vite": "8.4.1",
     "vitest": "5.1.2"

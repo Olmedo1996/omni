@@ -5,11 +5,16 @@ import { useContainer } from '@/shared/di/container-context';
 import type { UpdateProfile } from '../../../application/use-cases/update-profile';
 import { CURRENT_USER_QUERY_KEY } from '../queries/use-current-user';
 import { SESSIONS_QUERY_KEY } from '../queries/use-sessions';
+import { PROFILE_SCOPE } from './use-change-locale';
 
 export function useUpdateProfile() {
   const { identity } = useContainer();
   const queryClient = useQueryClient();
   return useMutation({
+    // One at a time with the language changes of the menu, in the order they were made.
+    scope: PROFILE_SCOPE,
+    // Offline it must fail, not wait paused and hold the language changes behind it.
+    networkMode: 'always',
     mutationFn: (changes: Parameters<UpdateProfile>[0]) => identity.updateProfile(changes),
     onSuccess: (user) => queryClient.setQueryData(CURRENT_USER_QUERY_KEY, user),
   });

@@ -1,5 +1,12 @@
+import { Button } from '@omni/ui/components/button';
+import { FormError, FormStatus } from '@omni/ui/components/form-alert';
+import { TEXT_LINK } from '@omni/ui/lib/utils';
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { useTranslateMessage } from '@/shared/i18n/message';
+import { useDocumentTitle } from '@/shared/i18n/use-document-title';
 
 import { EmailMismatchError } from '../../domain/errors';
 import { InvitationLayout, InvitationSummary, NewAccountForm } from '../components/invitation-card';
@@ -7,7 +14,7 @@ import { useAcceptInvitation, useAcceptInvitationNew, useLogoutForInvitation } f
 import { useInvitation } from '../hooks/queries';
 import { errorMessage, fieldErrors } from '../view-models/messages';
 
-const route = getRouteApi('/invite');
+const route = getRouteApi('/public/invite');
 
 /**
  * /invite?token= (spec 0004 §4 and §9). The token is kept in the tab's storage and removed from
@@ -15,6 +22,9 @@ const route = getRouteApi('/invite');
  * (confirmed account) or to create the account.
  */
 export function InvitePage() {
+  const { t } = useTranslation();
+  const translate = useTranslateMessage();
+  useDocumentTitle('tenancy.invite.title');
   const { token } = route.useSearch();
   const navigate = useNavigate();
   const invitation = useInvitation(token);
@@ -27,11 +37,11 @@ export function InvitePage() {
     if (token && !invitation.isPending) void navigate({ to: '/invite', search: {}, replace: true });
   }, [token, invitation.isPending, navigate]);
 
-  if (invitation.isPending) return <InvitationLayout>Cargando…</InvitationLayout>;
+  if (invitation.isPending) return <InvitationLayout>{t('common.loading')}</InvitationLayout>;
   if (invitation.isError)
     return (
       <InvitationLayout>
-        <p role="alert">{errorMessage(invitation.error)}</p>
+        <FormError message={translate(errorMessage(invitation.error))} />
       </InvitationLayout>
     );
 
@@ -41,40 +51,41 @@ export function InvitePage() {
     body =
       accept.error instanceof EmailMismatchError ? (
         <>
-          <p role="alert">Esta invitación es para {preview.email}. Cierra la sesión para aceptarla con esa cuenta.</p>
-          <button
+          <FormError message={t('tenancy.invite.otherEmail', { email: preview.email })} />
+          <Button
             type="button"
+            variant="outline"
             disabled={logout.isPending}
             onClick={() => logout.mutate(undefined, { onSuccess: () => accept.reset() })}
           >
-            Cerrar sesión
-          </button>
+            {t('common.logout')}
+          </Button>
         </>
       ) : (
         <>
-          <button type="button" disabled={accept.isPending} onClick={() => accept.mutate()}>
-            {accept.isPending ? 'Aceptando…' : 'Aceptar la invitación'}
-          </button>
-          {accept.error ? <p role="alert">{errorMessage(accept.error)}</p> : null}
+          <Button type="button" disabled={accept.isPending} onClick={() => accept.mutate()}>
+            {accept.isPending ? t('tenancy.invite.accepting') : t('tenancy.invite.accept')}
+          </Button>
+          <FormError message={accept.error ? translate(errorMessage(accept.error)) : undefined} />
         </>
       );
   } else if (preview.accountState === 'verified') {
     body = (
       <p>
-        Ya tienes una cuenta con ese email.{' '}
-        <Link to="/login" search={{ redirect: '/invite', email: preview.email }}>
-          Inicia sesión para aceptar
+        {t('tenancy.invite.hasAccount')}{' '}
+        <Link to="/login" search={{ redirect: '/invite', email: preview.email }} className={TEXT_LINK}>
+          {t('tenancy.invite.loginToAccept')}
         </Link>
       </p>
     );
   } else if (acceptNew.isSuccess) {
     body = (
-      <p role="status">
-        Cuenta creada.{' '}
-        <Link to="/login" search={{ email: preview.email }}>
-          Inicia sesión
+      <FormStatus>
+        {t('tenancy.invite.created')}{' '}
+        <Link to="/login" search={{ email: preview.email }} className={TEXT_LINK}>
+          {t('tenancy.invite.login')}
         </Link>
-      </p>
+      </FormStatus>
     );
   } else {
     body = (

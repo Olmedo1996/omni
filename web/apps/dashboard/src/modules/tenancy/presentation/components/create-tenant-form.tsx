@@ -1,33 +1,44 @@
+import { Button } from '@omni/ui/components/button';
+import { FieldGroup } from '@omni/ui/components/field';
+import { FormError } from '@omni/ui/components/form-alert';
+import { TextField } from '@omni/ui/components/text-field';
 import type { FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 
-import { Field } from './field';
+import { type Message, useTranslateMessage } from '@/shared/i18n/message';
+import { LIMITS } from '@/shared/limits';
 
 export interface CreateTenantFormProps {
   pending: boolean;
-  error?: string;
+  error?: Message;
+  /** Field name → message key. */
   fieldErrors: Record<string, string>;
   onSubmit: (name: string) => void;
 }
 
 export function CreateTenantForm({ pending, error, fieldErrors, onSubmit }: CreateTenantFormProps) {
+  const { t } = useTranslation();
+  const translate = useTranslateMessage();
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     onSubmit(String(new FormData(e.currentTarget).get('name') ?? ''));
   };
   return (
-    <form noValidate onSubmit={submit} aria-label="Crear empresa">
-      <Field
-        id="tenant-name"
-        name="name"
-        label="Nombre de la empresa"
-        required
-        maxLength={100}
-        error={fieldErrors.name}
-      />
-      {error ? <p role="alert">{error}</p> : null}
-      <button type="submit" disabled={pending}>
-        {pending ? 'Creando…' : 'Crear empresa'}
-      </button>
+    <form noValidate onSubmit={submit} aria-label={t('tenancy.welcome.create')}>
+      <FieldGroup>
+        <TextField
+          id="tenant-name"
+          name="name"
+          label={t('tenancy.fields.companyName')}
+          required
+          maxLength={LIMITS.nameMax}
+          error={translate(fieldErrors.name)}
+        />
+        <FormError message={translate(error)} />
+        <Button type="submit" disabled={pending}>
+          {pending ? t('tenancy.welcome.creating') : t('tenancy.welcome.create')}
+        </Button>
+      </FieldGroup>
     </form>
   );
 }

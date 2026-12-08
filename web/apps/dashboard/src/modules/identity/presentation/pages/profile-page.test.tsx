@@ -102,7 +102,47 @@ describe('/settings/profile', () => {
     await user.click(screen.getByRole('button', { name: 'Guardar perfil' }));
 
     expect(await screen.findByText('Guardado.')).toBeInTheDocument();
-    expect(body).toEqual({ display_name: 'Dev Ops', locale: 'es', time_zone: 'America/Bogota' });
+    // Only what was touched.
+    expect(body).toEqual({ display_name: 'Dev Ops', time_zone: 'America/Bogota' });
+  });
+
+  it('does not undo a language chosen from the menu while the profile is being saved', async () => {
+    sessionsBackend();
+    let saved = { ...ME } as Omit<typeof ME, 'locale'> & { locale: 'es' | 'en' };
+    const bodies: unknown[] = [];
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.get('*/api/v1/me', () => HttpResponse.json(saved)),
+      http.patch('*/api/v1/me', async ({ request }) => {
+        const body = (await request.json()) as Partial<typeof saved>;
+        bodies.push(body);
+        if (body.display_name) await gate;
+        saved = { ...saved, ...body };
+        return HttpResponse.json(saved);
+      }),
+    );
+    renderApp('/settings/profile');
+    const user = userEvent.setup();
+    const name = await screen.findByLabelText('Nombre');
+    expect(screen.getByRole('button', { name: 'Guardar perfil' })).toBeDisabled();
+    await user.type(name, ' Ops');
+    await user.click(screen.getByRole('button', { name: 'Guardar perfil' }));
+    await user.click(screen.getByRole('button', { name: /Dev/ }));
+    await user.click(screen.getByRole('menuitemradio', { name: 'English' }));
+    release();
+
+    await waitFor(() => expect(bodies).toEqual([{ display_name: 'Dev Ops' }, { locale: 'en' }]));
+    await waitFor(() => expect(screen.getByLabelText('Language')).toHaveValue('en'));
+    expect(screen.getByRole('heading', { name: 'Your account' })).toBeInTheDocument();
+
+    // Saving again sends only the name: the language of the menu stays.
+    await user.type(screen.getByLabelText('Name'), '!');
+    await user.click(screen.getByRole('button', { name: 'Save profile' }));
+    await waitFor(() => expect(bodies[2]).toEqual({ display_name: 'Dev Ops!' }));
+    expect(saved.locale).toBe('en');
   });
 
   it('shows a wrong current password next to its field', async () => {
@@ -142,10 +182,10 @@ describe('/settings/profile', () => {
   it('lists sessions with this browser first and closes one or the others', async () => {
     const revoked = sessionsBackend();
     renderApp('/settings/profile');
-    const list = await screen.findByRole('list');
+    const list = await screen.findByRole('list', { name: 'Sesiones activas' });
     const items = await within(list).findAllByRole('listitem');
     expect(items.map((li) => li.textContent)).toEqual([
-      expect.stringMatching(/^Firefox en Linux \(este navegador\)/),
+      expect.stringMatching(/^Firefox en LinuxEste navegador/),
       expect.stringMatching(/^Chrome en macOS/),
       expect.stringMatching(/^Dispositivo desconocido/),
     ]);

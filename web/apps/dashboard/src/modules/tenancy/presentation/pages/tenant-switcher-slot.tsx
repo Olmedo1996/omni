@@ -14,7 +14,10 @@ export function TenantSwitcherSlot() {
       tenants={mine.data?.items ?? []}
       pending={switchTenant.isPending}
       error={switchTenant.error ? errorMessage(switchTenant.error) : undefined}
-      onSwitch={(id) => switchTenant.mutate(id)}
+      // The menu also reports the one already chosen: switching to it would empty the screen.
+      onSwitch={(id) => {
+        if (id !== active.data?.id) switchTenant.mutate(id);
+      }}
     />
   );
 }

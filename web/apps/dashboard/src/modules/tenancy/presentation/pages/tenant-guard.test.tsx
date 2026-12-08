@@ -79,7 +79,7 @@ describe('company guard (spec 0004 §9)', () => {
     const user = userEvent.setup();
     await user.type(screen.getByLabelText('Nombre de la empresa'), '  Acme ');
     await user.click(screen.getByRole('button', { name: 'Crear empresa' }));
-    expect(await screen.findByRole('heading', { name: 'Hola, Dev' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Bandeja' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
   });
 
@@ -105,11 +105,31 @@ describe('company guard (spec 0004 §9)', () => {
       null,
     );
     renderApp('/');
-    expect(await screen.findByRole('heading', { name: 'Hola, Dev' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Bandeja' })).toBeInTheDocument();
     expect(state.calls).toEqual([BETA.id]);
   });
 
-  it('switches company from the header and forgets the cache', async () => {
+  it('choosing the company already active changes nothing', async () => {
+    const state = companiesBackend(
+      [
+        { ...ACME, last_used_at: '2026-12-06T10:00:00Z' },
+        { ...BETA, last_used_at: null },
+      ],
+      ACME.id,
+    );
+    server.use(http.get('*/api/v1/me/sessions', () => HttpResponse.json({ items: [] })));
+    const { router } = renderApp('/settings/profile');
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Nombre'), ' sin guardar');
+    await user.click(await screen.findByRole('button', { name: /Acme/ }));
+    await user.click(screen.getByRole('menuitemradio', { name: /Acme/ }));
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+    expect(state.calls).toEqual([]);
+    expect(router.state.location.pathname).toBe('/settings/profile');
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Dev sin guardar');
+  });
+
+  it('switches company from the menu and forgets the cache', async () => {
     const state = companiesBackend(
       [
         { ...ACME, last_used_at: '2026-12-06T10:00:00Z' },
@@ -118,14 +138,17 @@ describe('company guard (spec 0004 §9)', () => {
       ACME.id,
     );
     const { queryClient } = renderApp('/');
-    const select = await screen.findByLabelText('Empresa');
-    await waitFor(() => expect(select).toHaveValue(ACME.id));
-    expect(screen.getByRole('option', { name: 'Beta · Agente' })).toBeInTheDocument();
+    const user = userEvent.setup();
+    const switcher = await screen.findByRole('button', { name: /Acme/ });
+    // Kept without observers (the tests otherwise drop it at once, and the check would be empty).
+    queryClient.setQueryDefaults(['tenancy', 'members'], { gcTime: Infinity });
     queryClient.setQueryData(['tenancy', 'members'], ['of Acme']);
 
-    await userEvent.setup().selectOptions(select, BETA.id);
+    await user.click(switcher);
+    await user.click(screen.getByRole('menuitemradio', { name: 'Beta · Agente' }));
     await waitFor(() => expect(state.calls).toEqual([BETA.id]));
-    await waitFor(() => expect(screen.getByLabelText('Empresa')).toHaveValue(BETA.id));
+    expect(await screen.findByRole('button', { name: /Beta/ })).toBeInTheDocument();
+    expect(screen.queryByText('Acme')).not.toBeInTheDocument();
     expect(queryClient.getQueryData(['tenancy', 'members'])).toBeUndefined();
   });
 });

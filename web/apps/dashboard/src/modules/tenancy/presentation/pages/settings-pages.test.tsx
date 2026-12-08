@@ -11,6 +11,7 @@ import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
+import { setLocale } from '@/shared/i18n';
 import { renderApp } from '@/test/render-app';
 
 const ME = {
@@ -124,8 +125,14 @@ describe('/settings/members', () => {
     expect(await screen.findByText(/necesita al menos un administrador/)).toBeInTheDocument();
     expect(screen.getByText('No hay invitaciones pendientes.')).toBeInTheDocument();
 
+    // Cancelling keeps the member and returns the focus to the button.
     await user.click(screen.getByRole('button', { name: 'Quitar a Eva' }));
-    expect(screen.getByText('¿Quitar a Eva?')).toBeInTheDocument();
+    expect(screen.getByRole('alertdialog', { name: '¿Quitar a Eva?' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Quitar a Eva' })).toHaveFocus());
+    expect(removed).toBe(false);
+
+    await user.click(screen.getByRole('button', { name: 'Quitar a Eva' }));
     await user.click(screen.getByRole('button', { name: 'Sí, quitar' }));
     await waitFor(() => expect(screen.queryByText('eva@example.com')).not.toBeInTheDocument());
   });
@@ -203,5 +210,31 @@ describe('/settings/members', () => {
     await user.click(screen.getByRole('button', { name: 'Reenviar a zoe@example.com' }));
     await user.click(screen.getByRole('button', { name: 'Revocar la invitación de zoe@example.com' }));
     await waitFor(() => expect(calls).toEqual(['invite max@example.com', 'resend', 'revoke']));
+  });
+
+  it('in English shows the dates in the language and time zone of the person looking', async () => {
+    server.use(
+      // The first handler of a call wins: this one goes before the defaults.
+      getGetMeMockHandler({ ...ME, locale: 'en', time_zone: 'Europe/Madrid' }),
+      ...as('admin'),
+      getListMembersMockHandler({ items: [ANA] }),
+      getListInvitationsMockHandler({
+        items: [
+          {
+            id: 'i1',
+            email: 'zoe@example.com',
+            role: 'agent',
+            status: 'pending',
+            invited_by: { user_id: ME.id, display_name: 'Ana' },
+            expires_at: '2026-12-14T23:30:00Z',
+            last_sent_at: '2026-12-07T10:00:00Z',
+          },
+        ],
+      }),
+    );
+    await setLocale('en');
+    renderApp('/settings/members');
+    const list = await screen.findByRole('list', { name: 'Open invitations' });
+    await waitFor(() => expect(list).toHaveTextContent('expires on Dec 15, 2026, 12:30'));
   });
 });

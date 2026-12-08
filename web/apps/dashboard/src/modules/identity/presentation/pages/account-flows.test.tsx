@@ -166,6 +166,36 @@ describe('forgot and reset password', () => {
     expect(sent).toEqual({ token: 'reset-tok', password: 'brand-new-password' });
   });
 
+  it('with a session open, forgets it: the login does not say the session ended', async () => {
+    let signedIn = true;
+    server.use(
+      http.get('*/api/v1/me', () =>
+        signedIn
+          ? HttpResponse.json({
+              id: '0193a6a4-0000-7000-8000-000000000001',
+              email: 'dev@omni.local',
+              display_name: 'Dev',
+              locale: 'es',
+              time_zone: 'UTC',
+              email_verified: true,
+            })
+          : problem(401, 'unauthorized'),
+      ),
+      http.post('*/api/v1/auth/password/reset', () => {
+        signedIn = false; // the backend closes every session
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { router } = renderApp('/reset-password?token=abc');
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Contraseña nueva'), 'brand-new-password');
+    await user.click(screen.getByRole('button', { name: 'Guardar contraseña' }));
+    await screen.findByRole('heading', { name: 'Contraseña cambiada' });
+    await user.click(screen.getByRole('link', { name: 'Iniciar sesión' }));
+    expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument();
+    expect(router.state.location.href).toBe('/login');
+  });
+
   it('links to a new request when the link is invalid', async () => {
     server.use(http.post('*/api/v1/auth/password/reset', () => problem(400, 'invalid_token')));
     renderApp('/reset-password?token=old');
