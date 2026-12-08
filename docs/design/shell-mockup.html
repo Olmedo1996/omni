@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>omni · boceto del shell</title>
+<meta name="claude:search" content="Boceto estático de la estructura de una aplicación de atención al cliente: bandeja, ajustes, inicio de sesión y menú móvil. Se puede alternar entre tema claro y oscuro.">
+<style>
+:root{--bg:oklch(1 0 0);--fg:oklch(.145 0 0);--card:oklch(1 0 0);--muted:oklch(.97 0 0);--mfg:oklch(.51 0 0);--primary:oklch(.511 .262 276.966);--pfg:oklch(.985 0 0);--accent:oklch(.95 .025 277);--afg:oklch(.40 .18 277);--border:oklch(.922 0 0);--input:oklch(.62 0 0);--side:oklch(.985 0 0)}
+.dark{--bg:oklch(.145 0 0);--fg:oklch(.985 0 0);--card:oklch(.205 0 0);--muted:oklch(.269 0 0);--mfg:oklch(.72 0 0);--primary:oklch(.673 .182 276.935);--pfg:oklch(.145 0 0);--accent:oklch(.30 .07 277);--afg:oklch(.90 .05 277);--border:oklch(1 0 0 / 10%);--input:oklch(.52 0 0);--side:oklch(.205 0 0)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:400 14px/20px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--fg);padding:16px}
+h1{font-size:20px;line-height:28px}h2{font-size:16px;line-height:24px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+button{font:inherit;height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--input);background:var(--card);color:var(--fg);cursor:pointer}
+button[aria-pressed=true],button.primary{background:var(--primary);border-color:var(--primary);color:var(--pfg)}
+button:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.frame{border:1px solid var(--border);border-radius:12px;overflow:hidden;background:var(--bg);margin-bottom:8px}
+.scroll{overflow-x:auto}
+.app{display:flex;height:520px;min-width:880px}
+.side{width:232px;background:var(--side);border-right:1px solid var(--border);display:flex;flex-direction:column;padding:8px;gap:2px}
+.side.min{width:52px;align-items:center}
+.min .t{display:none}
+.org{border:1px solid var(--border);border-radius:8px;padding:6px 8px;margin-bottom:8px;background:var(--card)}
+.min .org{padding:6px 0;width:36px;text-align:center}
+small{display:block;font-size:12px;line-height:16px;color:var(--mfg)}
+.item{display:flex;gap:8px;align-items:center;height:32px;padding:0 8px;border-radius:8px}
+.min .item{width:36px;justify-content:center;padding:0}
+.item.on{background:var(--accent);color:var(--afg);font-weight:600}
+.item.sub{padding-left:32px}.min .item.sub{display:none}
+.ico{width:16px;text-align:center}
+.grow{flex:1}
+.me{display:flex;gap:8px;align-items:center;border-top:1px solid var(--border);padding-top:8px}
+.av{width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--afg);display:grid;place-items:center;font-size:12px;font-weight:600;flex:none}
+.list{width:340px;border-right:1px solid var(--border);display:flex;flex-direction:column}
+.head{height:48px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;padding:0 16px}
+.empty{flex:1;display:grid;place-content:center;text-align:center;gap:4px;padding:24px;color:var(--mfg)}
+.main{flex:1;display:flex;flex-direction:column}
+.page{flex:1;padding:24px;max-width:720px}
+table{width:100%;border-collapse:collapse;margin-top:16px}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--border)}
+th{font-size:12px;color:var(--mfg);font-weight:600}
+.badge{font-size:12px;border-radius:6px;padding:2px 8px;background:var(--muted)}
+.login{display:grid;place-items:center;padding:32px 16px;background:var(--muted)}
+.card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:24px;width:100%;max-width:360px;display:grid;gap:12px}
+input{font:inherit;width:100%;height:40px;border:1px solid var(--input);border-radius:8px;padding:0 12px;background:var(--bg);color:var(--fg)}
+.card button{height:40px}
+.phone{width:320px;height:480px;position:relative;margin:0 auto}
+.drawer{position:absolute;inset:0 auto 0 0;width:240px;background:var(--side);border-right:1px solid var(--border);padding:8px;display:flex;flex-direction:column;gap:2px;box-shadow:0 0 24px rgb(0 0 0/.35)}
+.veil{position:absolute;inset:0;background:rgb(0 0 0/.4)}
+h2.cap{margin:24px 0 8px}
+</style>
+</head>
+<body>
+<h1>omni · boceto del shell (spec 0006)</h1>
+<small>Orientativo: mandan la spec y docs/design/tokens.md.</small>
+<div class="bar" style="margin-top:12px">
+  <button id="light" aria-pressed="true">Claro</button>
+  <button id="dark" aria-pressed="false">Oscuro</button>
+</div>
+
+<h2 class="cap">1. Bandeja (menú desplegado)</h2>
+<div class="frame scroll"><div class="app">
+  <nav class="side">
+    <div class="org">Empresa demo ▾<small>Administrador/a</small></div>
+    <div class="item on"><span class="ico">▤</span><span class="t">Bandeja</span></div>
+    <div class="item"><span class="ico">⚙</span><span class="t">Ajustes</span></div>
+    <div class="item sub">Empresa</div><div class="item sub">Miembros</div><div class="item sub">Perfil</div>
+    <div class="grow"></div>
+    <div class="me"><span class="av">AN</span><div class="t">Ana Núñez<small>ana@example.com</small></div></div>
+  </nav>
+  <section class="list">
+    <div class="head"><h2>Bandeja</h2><button title="Plegar menú">⇤</button></div>
+    <div class="empty"><b style="color:var(--fg)">Aún no hay conversaciones</b><span>Aparecerán aquí cuando conectes un canal.</span></div>
+  </section>
+  <section class="main"><div class="head"></div><div class="empty">Aquí se verá la conversación.</div></section>
+</div></div>
+
+<h2 class="cap">2. Ajustes · Miembros (menú plegado)</h2>
+<div class="frame scroll"><div class="app" style="height:340px">
+  <nav class="side min">
+    <div class="org">E</div>
+    <div class="item" title="Bandeja"><span class="ico">▤</span></div>
+    <div class="item on" title="Ajustes"><span class="ico">⚙</span></div>
+    <div class="grow"></div>
+    <div class="me"><span class="av">AN</span></div>
+  </nav>
+  <section class="main"><div class="page">
+    <h1>Miembros</h1><small>Personas con acceso a Empresa demo.</small>
+    <table>
+      <tr><th>Persona</th><th>Rol</th><th></th></tr>
+      <tr><td>Ana Núñez<small>ana@example.com</small></td><td><span class="badge">Administrador/a</span></td><td><button>⋯</button></td></tr>
+      <tr><td>Luis Pérez<small>luis@example.com</small></td><td><span class="badge">Agente</span></td><td><button>⋯</button></td></tr>
+    </table>
+    <p style="margin-top:16px"><button class="primary">Invitar</button></p>
+  </div></section>
+</div></div>
+
+<h2 class="cap">3. Inicio de sesión</h2>
+<div class="frame login">
+  <div class="card">
+    <h1>omni</h1><h2>Iniciar sesión</h2>
+    <label>Email<input value="ana@example.com"></label>
+    <label>Contraseña<input type="password" value="password-demo"></label>
+    <button class="primary">Entrar</button>
+    <small>Crear una cuenta · He olvidado mi contraseña</small>
+  </div>
+  <div class="bar" style="margin:16px 0 0"><button>Español ▾</button><button>Tema: sistema ▾</button></div>
+</div>
+
+<h2 class="cap">4. Móvil (menú abierto como cajón)</h2>
+<div class="frame phone">
+  <div class="head"><button>☰</button><h2>Bandeja</h2><span></span></div>
+  <div class="empty" style="height:420px">Aún no hay conversaciones</div>
+  <div class="veil"></div>
+  <nav class="drawer">
+    <div class="org">Empresa demo ▾<small>Administrador/a</small></div>
+    <div class="item on"><span class="ico">▤</span>Bandeja</div>
+    <div class="item"><span class="ico">⚙</span>Ajustes</div>
+    <div class="grow"></div>
+    <div class="me"><span class="av">AN</span><div>Ana Núñez<small>ana@example.com</small></div></div>
+  </nav>
+</div>
+
+<script>
+const set = dark => {
+  document.documentElement.classList.toggle('dark', dark);
+  document.getElementById('dark').setAttribute('aria-pressed', dark);
+  document.getElementById('light').setAttribute('aria-pressed', !dark);
+};
+document.getElementById('light').onclick = () => set(false);
+document.getElementById('dark').onclick = () => set(true);
+if (matchMedia('(prefers-color-scheme: dark)').matches) set(true);
+</script>
+</body>
+</html>
