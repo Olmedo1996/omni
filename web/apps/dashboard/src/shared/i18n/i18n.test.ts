@@ -21,8 +21,9 @@ describe('language', () => {
   });
 
   it('picks the plural of a count', () => {
-    expect(i18n.t('common.retrySeconds', { count: 1 })).toBe('Vuelve a intentarlo en 1 segundo.');
-    expect(i18n.t('common.retrySeconds', { count: 30 })).toBe('Vuelve a intentarlo en 30 segundos.');
+    const key = 'common.errors.rateLimitedSeconds';
+    expect(i18n.t(key, { count: 1 })).toBe('Demasiados intentos. Vuelve a intentarlo en 1 segundo.');
+    expect(i18n.t(key, { count: 30 })).toBe('Demasiados intentos. Vuelve a intentarlo en 30 segundos.');
   });
 
   it('titles the tab and follows the language', async () => {

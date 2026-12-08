@@ -1,6 +1,7 @@
+import { TextField } from '@omni/ui/components/text-field';
 import type { UseFormReturn } from 'react-hook-form';
 
-import { Field } from './field';
+import { useTranslateMessage } from '@/shared/i18n/message';
 
 export interface ChangePasswordValues {
   current: string;
@@ -17,26 +18,27 @@ export interface ChangePasswordFormProps {
 }
 
 export function ChangePasswordForm({ form, onSubmit, passwordHint, pending, done, error }: ChangePasswordFormProps) {
+  const translate = useTranslateMessage();
   const { errors } = form.formState;
   return (
     <section aria-labelledby="password-title">
       <h2 id="password-title">Cambiar contraseña</h2>
       <form noValidate onSubmit={form.handleSubmit(onSubmit)}>
-        <Field
+        <TextField
           id="password-current"
           label="Contraseña actual"
           type="password"
           autoComplete="current-password"
-          error={errors.current?.message}
+          error={translate(errors.current?.message)}
           {...form.register('current')}
         />
-        <Field
+        <TextField
           id="password-next"
           label="Contraseña nueva"
           type="password"
           autoComplete="new-password"
           hint={passwordHint}
-          error={errors.next?.message}
+          error={translate(errors.next?.message)}
           {...form.register('next')}
         />
         {done ? <p role="status">Contraseña cambiada. Hemos cerrado tus otras sesiones.</p> : null}

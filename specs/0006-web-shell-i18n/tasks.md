@@ -40,7 +40,7 @@ Todas van en la misma rama y PR. El código que genera la CLI de shadcn puede su
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T1
 
-## T5 · Pantallas de acceso de identity  [estado: todo]
+## T5 · Pantallas de acceso de identity  [estado: done]
 - Módulo dueño: web (identity)
 - Depende de: T4
 - Archivos probables: `src/modules/identity/presentation/{pages,components,view-models,hooks/forms}` de login, signup, verify-email, forgot y reset; `pages/profile-page.tsx` y `hooks/forms/use-profile-forms.ts` (consumen los mismos view-models); `locales/*/identity.ts`; sus tests

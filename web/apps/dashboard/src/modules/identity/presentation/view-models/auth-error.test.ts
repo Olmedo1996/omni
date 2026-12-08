@@ -1,35 +1,38 @@
 import { describe, expect, it } from 'vitest';
 
 import { EmailNotVerifiedError, InvalidCredentialsError, RateLimitedError, ValidationError } from '../../domain/errors';
-import { fieldErrorMessage, formErrorMessage, toFieldMessages, waitText } from './auth-error';
+import { fieldErrorMessage, formErrorMessage, rateLimitedMessage, toFieldMessages } from './auth-error';
 
 describe('formErrorMessage', () => {
   it('names the problem of each domain error', () => {
-    expect(formErrorMessage(new InvalidCredentialsError())).toMatch(/no son correctos/);
-    expect(formErrorMessage(new EmailNotVerifiedError())).toMatch(/Confirma tu email/);
-    expect(formErrorMessage(new RateLimitedError(120))).toBe('Demasiados intentos. Vuelve a intentarlo en 2 minutos.');
+    expect(formErrorMessage(new InvalidCredentialsError())).toEqual({ key: 'identity.errors.invalidCredentials' });
+    expect(formErrorMessage(new EmailNotVerifiedError())).toEqual({ key: 'identity.errors.emailNotVerified' });
+    expect(formErrorMessage(new RateLimitedError(120))).toEqual({
+      key: 'common.errors.rateLimitedMinutes',
+      values: { count: 2 },
+    });
   });
 
   it('says offline for a network failure and something generic otherwise', () => {
-    expect(formErrorMessage(new TypeError('Failed to fetch'))).toMatch(/Sin conexión/);
-    expect(formErrorMessage(new Error('boom'))).toMatch(/Algo salió mal/);
+    expect(formErrorMessage(new TypeError('Failed to fetch'))).toEqual({ key: 'common.errors.offline' });
+    expect(formErrorMessage(new Error('boom'))).toEqual({ key: 'common.errors.generic' });
   });
 });
 
-describe('waitText', () => {
+describe('rateLimitedMessage', () => {
   it.each([
-    [1, '1 segundo'],
-    [30, '30 segundos'],
-    [60, '1 minuto'],
-    [61, '2 minutos'],
-  ])('%i seconds → %s', (secs, want) => {
-    expect(waitText(secs)).toBe(want);
+    [1, 'Seconds', 1],
+    [30, 'Seconds', 30],
+    [60, 'Minutes', 1],
+    [61, 'Minutes', 2],
+  ])('%i seconds → %s %i', (secs, unit, count) => {
+    expect(rateLimitedMessage(secs)).toEqual({ key: `common.errors.rateLimited${unit}`, values: { count } });
   });
 });
 
 it('fieldErrorMessage falls back for unknown codes', () => {
-  expect(fieldErrorMessage('password_too_common')).toMatch(/común/);
-  expect(fieldErrorMessage('whatever')).toBe('Valor no válido.');
+  expect(fieldErrorMessage('password_too_common')).toBe('common.fieldErrors.password_too_common');
+  expect(fieldErrorMessage('whatever')).toBe('common.fieldErrors.invalid');
 });
 
 it('toFieldMessages maps contract fields to form fields', () => {
@@ -39,8 +42,8 @@ it('toFieldMessages maps contract fields to form fields', () => {
     { field: 'unknown', code: 'required' },
   ]);
   expect(toFieldMessages(err, { display_name: 'displayName', password: 'password' })).toEqual({
-    displayName: 'Es demasiado largo.',
-    password: 'Es una contraseña demasiado común. Elige otra.',
+    displayName: 'common.fieldErrors.too_long',
+    password: 'common.fieldErrors.password_too_common',
   });
   expect(toFieldMessages(new Error('x'), { password: 'password' })).toEqual({});
 });

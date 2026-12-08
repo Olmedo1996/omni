@@ -1,7 +1,14 @@
+import { Button } from '@omni/ui/components/button';
+import { FieldGroup } from '@omni/ui/components/field';
+import { PageHeader } from '@omni/ui/components/page-header';
+import { TextField } from '@omni/ui/components/text-field';
 import type { ReactNode } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
+import { useTranslation } from 'react-i18next';
+import { type Message, useTranslateMessage } from '@/shared/i18n/message';
+import { LIMITS } from '@/shared/limits';
 
-import { Field } from './field';
+import { FormError, FormStatus } from './form-alert';
 
 export interface SignupValues {
   email: string;
@@ -13,60 +20,60 @@ export interface SignupFormProps {
   form: UseFormReturn<SignupValues>;
   onSubmit: (values: SignupValues) => void;
   pending: boolean;
-  passwordHint: string;
-  error?: string;
-  /** The account request was accepted: show "revisa tu correo" instead of the form. */
+  error?: Message;
+  /** The account request was accepted: show "check your email" instead of the form. */
   sentTo?: string;
   links?: ReactNode;
 }
 
-export function SignupForm({ form, onSubmit, pending, passwordHint, error, sentTo, links }: SignupFormProps) {
+export function SignupForm({ form, onSubmit, pending, error, sentTo, links }: SignupFormProps) {
+  const { t } = useTranslation();
+  const translate = useTranslateMessage();
   const { errors } = form.formState;
   if (sentTo !== undefined) {
     return (
       <section>
-        <h1>Revisa tu correo</h1>
-        <p role="status">
-          Te hemos enviado un correo a {sentTo} con un enlace para continuar. Si no llega en unos minutos, revisa la
-          carpeta de spam.
-        </p>
+        <PageHeader title={t('identity.signup.sentTitle')} />
+        <FormStatus>{t('identity.signup.sentBody', { email: sentTo })}</FormStatus>
         {links}
       </section>
     );
   }
   return (
     <section>
-      <h1>Crear una cuenta</h1>
+      <PageHeader title={t('identity.signup.title')} />
       <form noValidate onSubmit={form.handleSubmit(onSubmit)}>
-        <Field
-          id="signup-email"
-          label="Email"
-          type="email"
-          autoComplete="email"
-          autoFocus
-          error={errors.email?.message}
-          {...form.register('email')}
-        />
-        <Field
-          id="signup-name"
-          label="Nombre"
-          autoComplete="name"
-          error={errors.displayName?.message}
-          {...form.register('displayName')}
-        />
-        <Field
-          id="signup-password"
-          label="Contraseña"
-          type="password"
-          autoComplete="new-password"
-          hint={passwordHint}
-          error={errors.password?.message}
-          {...form.register('password')}
-        />
-        {error ? <p role="alert">{error}</p> : null}
-        <button type="submit" disabled={pending}>
-          {pending ? 'Creando…' : 'Crear cuenta'}
-        </button>
+        <FieldGroup>
+          <TextField
+            id="signup-email"
+            label={t('identity.fields.email')}
+            type="email"
+            autoComplete="email"
+            autoFocus
+            error={translate(errors.email?.message)}
+            {...form.register('email')}
+          />
+          <TextField
+            id="signup-name"
+            label={t('identity.fields.name')}
+            autoComplete="name"
+            error={translate(errors.displayName?.message)}
+            {...form.register('displayName')}
+          />
+          <TextField
+            id="signup-password"
+            label={t('identity.fields.password')}
+            type="password"
+            autoComplete="new-password"
+            hint={t('identity.fields.passwordHint', { passwordMin: LIMITS.passwordMin })}
+            error={translate(errors.password?.message)}
+            {...form.register('password')}
+          />
+          <FormError message={error} />
+          <Button type="submit" disabled={pending}>
+            {pending ? t('identity.signup.submitting') : t('identity.signup.submit')}
+          </Button>
+        </FieldGroup>
       </form>
       {links}
     </section>

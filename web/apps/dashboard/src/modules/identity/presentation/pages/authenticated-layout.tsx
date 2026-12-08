@@ -1,6 +1,8 @@
 import { Link, Outlet, useNavigate } from '@tanstack/react-router';
 import type { ComponentType } from 'react';
 
+import { useTranslateMessage } from '@/shared/i18n/message';
+
 import { useLogout } from '../hooks/mutations/use-logout';
 import { formErrorMessage } from '../view-models/auth-error';
 
@@ -11,6 +13,7 @@ export interface AuthenticatedLayoutProps {
 
 /** Layout of every page behind the guard: navigation and "cerrar sesión". */
 export function AuthenticatedLayout({ headerSlot: HeaderSlot }: AuthenticatedLayoutProps) {
+  const translate = useTranslateMessage();
   const logout = useLogout();
   const navigate = useNavigate();
   return (
@@ -28,7 +31,7 @@ export function AuthenticatedLayout({ headerSlot: HeaderSlot }: AuthenticatedLay
         >
           Cerrar sesión
         </button>
-        {logout.error ? <p role="alert">{formErrorMessage(logout.error)}</p> : null}
+        {logout.error ? <p role="alert">{translate(formErrorMessage(logout.error))}</p> : null}
       </header>
       <main>
         <Outlet />

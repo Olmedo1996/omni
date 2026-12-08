@@ -16,7 +16,7 @@ export function PublicLayout({ actions }: { actions?: ReactNode }) {
         </div>
       </header>
       {/* Taller controls on the access pages (docs/design/tokens.md §3). */}
-      <main className="mx-auto w-full max-w-sm flex-1 px-4 py-8 **:data-[slot=input]:h-10">
+      <main className="mx-auto w-full max-w-sm flex-1 px-4 py-8 **:data-[slot=button]:h-10 **:data-[slot=input]:h-10">
         <Outlet />
       </main>
     </div>

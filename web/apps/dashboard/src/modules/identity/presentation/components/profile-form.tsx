@@ -1,6 +1,7 @@
+import { TextField } from '@omni/ui/components/text-field';
 import type { UseFormReturn } from 'react-hook-form';
 
-import { Field } from './field';
+import { useTranslateMessage } from '@/shared/i18n/message';
 
 export interface ProfileValues {
   displayName: string;
@@ -19,17 +20,18 @@ export interface ProfileFormProps {
 }
 
 export function ProfileForm({ form, onSubmit, timeZones, email, pending, saved, error }: ProfileFormProps) {
+  const translate = useTranslateMessage();
   const { errors } = form.formState;
   return (
     <section aria-labelledby="profile-title">
       <h2 id="profile-title">Perfil</h2>
       <form noValidate onSubmit={form.handleSubmit(onSubmit)}>
         <p>Email: {email}</p>
-        <Field
+        <TextField
           id="profile-name"
           label="Nombre"
           autoComplete="name"
-          error={errors.displayName?.message}
+          error={translate(errors.displayName?.message)}
           {...form.register('displayName')}
         />
         <div>
@@ -55,7 +57,7 @@ export function ProfileForm({ form, onSubmit, timeZones, email, pending, saved, 
           </select>
           {errors.timeZone ? (
             <p id="profile-tz-error" role="alert">
-              {errors.timeZone.message}
+              {translate(errors.timeZone.message)}
             </p>
           ) : null}
         </div>

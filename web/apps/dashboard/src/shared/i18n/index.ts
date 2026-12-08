@@ -3,6 +3,7 @@
 import i18n, { type ParseKeys, type ParseKeysWithoutVariables } from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
+import { LIMITS } from '@/shared/limits';
 import { type Locale, rememberLocale, resolveLocale, storedLocale } from '@/shared/preferences/locale';
 
 import { en } from './locales/en';
@@ -31,7 +32,7 @@ void i18n.use(initReactI18next).init({
   fallbackLng: 'es',
   initAsync: false,
   // React already escapes what it renders.
-  interpolation: { escapeValue: false },
+  interpolation: { escapeValue: false, defaultVariables: LIMITS },
 });
 
 /** Shows the interface in `locale` and remembers it on this device (spec 0006 §5.1). */

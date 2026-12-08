@@ -1,12 +1,14 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useTranslateMessage } from '@/shared/i18n/message';
+import { LIMITS } from '@/shared/limits';
 
 import { ValidationError } from '../../domain/errors';
 import type { User } from '../../domain/user';
 import { ChangePasswordForm } from '../components/change-password-form';
 import { ProfileForm } from '../components/profile-form';
 import { SessionsList } from '../components/sessions-list';
-import { PASSWORD_HINT } from '../hooks/forms/schemas';
 import { useChangePasswordForm, useProfileForm } from '../hooks/forms/use-profile-forms';
 import {
   useChangePassword,
@@ -24,6 +26,7 @@ const nonFieldError = (err: Error | null) =>
   err && !(err instanceof ValidationError) ? formErrorMessage(err) : undefined;
 
 function ProfileSection({ user }: { user: User }) {
+  const translate = useTranslateMessage();
   const form = useProfileForm(user);
   const update = useUpdateProfile();
   const timeZones = useMemo(() => timeZoneOptions(user.timeZone), [user.timeZone]);
@@ -34,7 +37,7 @@ function ProfileSection({ user }: { user: User }) {
       timeZones={timeZones}
       pending={update.isPending}
       saved={update.isSuccess && !form.formState.isDirty}
-      error={nonFieldError(update.error)}
+      error={translate(nonFieldError(update.error))}
       onSubmit={(values) =>
         update.mutate(values, {
           onSuccess: (saved) =>
@@ -55,15 +58,17 @@ function ProfileSection({ user }: { user: User }) {
 }
 
 function PasswordSection() {
+  const { t } = useTranslation();
+  const translate = useTranslateMessage();
   const form = useChangePasswordForm();
   const change = useChangePassword();
   return (
     <ChangePasswordForm
       form={form}
-      passwordHint={PASSWORD_HINT}
+      passwordHint={t('identity.fields.passwordHint', { passwordMin: LIMITS.passwordMin })}
       pending={change.isPending}
       done={change.isSuccess}
-      error={nonFieldError(change.error)}
+      error={translate(nonFieldError(change.error))}
       onSubmit={(values) =>
         change.mutate(values, {
           onSuccess: () => form.reset(),
@@ -79,6 +84,7 @@ function PasswordSection() {
 }
 
 function SessionsSection({ timeZone }: { timeZone: string }) {
+  const translate = useTranslateMessage();
   const sessions = useSessions();
   const revoke = useRevokeSession();
   const revokeOthers = useRevokeOtherSessions();
@@ -91,8 +97,8 @@ function SessionsSection({ timeZone }: { timeZone: string }) {
   return (
     <SessionsList
       rows={rows}
-      loadError={sessions.error ? formErrorMessage(sessions.error) : undefined}
-      actionError={actionError ? formErrorMessage(actionError) : undefined}
+      loadError={sessions.error ? translate(formErrorMessage(sessions.error)) : undefined}
+      actionError={actionError ? translate(formErrorMessage(actionError)) : undefined}
       pending={revoke.isPending || revokeOthers.isPending}
       onRevoke={(row) =>
         revoke.mutate(
