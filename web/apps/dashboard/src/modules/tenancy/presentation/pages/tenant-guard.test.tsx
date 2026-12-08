@@ -109,6 +109,26 @@ describe('company guard (spec 0004 §9)', () => {
     expect(state.calls).toEqual([BETA.id]);
   });
 
+  it('choosing the company already active changes nothing', async () => {
+    const state = companiesBackend(
+      [
+        { ...ACME, last_used_at: '2026-12-06T10:00:00Z' },
+        { ...BETA, last_used_at: null },
+      ],
+      ACME.id,
+    );
+    server.use(http.get('*/api/v1/me/sessions', () => HttpResponse.json({ items: [] })));
+    const { router } = renderApp('/settings/profile');
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('Nombre'), ' sin guardar');
+    await user.click(await screen.findByRole('button', { name: /Acme/ }));
+    await user.click(screen.getByRole('menuitemradio', { name: /Acme/ }));
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+    expect(state.calls).toEqual([]);
+    expect(router.state.location.pathname).toBe('/settings/profile');
+    expect(screen.getByLabelText('Nombre')).toHaveValue('Dev sin guardar');
+  });
+
   it('switches company from the menu and forgets the cache', async () => {
     const state = companiesBackend(
       [
@@ -120,6 +140,8 @@ describe('company guard (spec 0004 §9)', () => {
     const { queryClient } = renderApp('/');
     const user = userEvent.setup();
     const switcher = await screen.findByRole('button', { name: /Acme/ });
+    // Kept without observers (the tests otherwise drop it at once, and the check would be empty).
+    queryClient.setQueryDefaults(['tenancy', 'members'], { gcTime: Infinity });
     queryClient.setQueryData(['tenancy', 'members'], ['of Acme']);
 
     await user.click(switcher);

@@ -191,6 +191,23 @@ function SidebarInset({ className, ...props }: React.ComponentProps<'div'>) {
   );
 }
 
+/**
+ * An error next to what failed. With the menu collapsed there is no room inside it, so it floats
+ * beside the icons: `className` says from which edge when the default would leave the screen.
+ */
+function SidebarError({ className, ...props }: React.ComponentProps<'p'>) {
+  return (
+    <p
+      role="alert"
+      className={cn(
+        'px-2 py-1 text-xs text-destructive group-data-[collapsible=icon]:fixed group-data-[collapsible=icon]:left-[calc(var(--sidebar-width-icon)+0.5rem)] group-data-[collapsible=icon]:z-50 group-data-[collapsible=icon]:w-56 group-data-[collapsible=icon]:rounded-md group-data-[collapsible=icon]:border group-data-[collapsible=icon]:bg-popover group-data-[collapsible=icon]:shadow-md',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
 function SidebarHeader({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
@@ -353,7 +370,8 @@ function SidebarMenuButton({
   return (
     <Tooltip>
       <TooltipTrigger asChild>{button}</TooltipTrigger>
-      <TooltipContent side="right" align="center" hidden={state !== 'collapsed' || isMobile} {...tooltip} />
+      {/* Not mounted unless it shows: a hidden one would still take the Escape of the drawer. */}
+      {state === 'collapsed' && !isMobile ? <TooltipContent side="right" align="center" {...tooltip} /> : null}
     </Tooltip>
   );
 }
@@ -361,6 +379,7 @@ function SidebarMenuButton({
 export {
   Sidebar,
   SidebarContent,
+  SidebarError,
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,

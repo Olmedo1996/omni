@@ -108,6 +108,24 @@ test('the dark theme and the collapsed menu survive reloading, with and without 
   expect((await page.context().cookies()).map((c) => c.name)).not.toContain('sidebar_state');
 });
 
+test('with the menu collapsed its buttons are named and its errors are seen', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('omni.sidebar', 'collapsed'));
+  await login(page);
+  await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
+  await userMenu(page).focus();
+  await expect(page.getByRole('tooltip')).toContainText('Dev');
+
+  // Aborted before reaching the backend: the shared account keeps its language.
+  await page.route('**/api/v1/me', (route) =>
+    route.request().method() === 'PATCH' ? route.abort() : route.continue(),
+  );
+  await userMenu(page).click();
+  await page.getByRole('menuitemradio', { name: 'English' }).click();
+  const alert = page.getByRole('alert').filter({ hasText: 'No se pudo guardar el idioma' });
+  await expect(alert).toBeInViewport({ ratio: 1 });
+  expect((await alert.boundingBox())?.width).toBeGreaterThan(150);
+});
+
 test('with reduced motion nothing animates', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await login(page);

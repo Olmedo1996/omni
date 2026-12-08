@@ -15,7 +15,7 @@ export const PROFILE_SCOPE = { id: 'identity-profile' };
 export function useChangeLocale() {
   const { identity } = useContainer();
   const queryClient = useQueryClient();
-  const { data: user, isPending } = useCurrentUser();
+  const { isPending } = useCurrentUser();
   // Callbacks live in useMutation, not in mutate(): the menu unmounts as soon as it closes.
   const save = useMutation({
     mutationKey: LOCALE_MUTATION_KEY,
@@ -48,7 +48,8 @@ export function useChangeLocale() {
     failed: statuses.at(-1) === 'error',
     change: (locale: Locale) => {
       void setLocale(locale);
-      if (user) save.mutate(locale);
+      // Asked now, not at the last render: emptying the cache (logout) does not re-render this.
+      if (queryClient.getQueryData(CURRENT_USER_QUERY_KEY)) save.mutate(locale);
     },
   };
 }

@@ -9,7 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@omni/ui/components/dropdown-menu';
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@omni/ui/components/sidebar';
+import { SidebarError, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@omni/ui/components/sidebar';
 import { Link } from '@tanstack/react-router';
 import { ChevronsUpDownIcon, LogOutIcon, UserIcon } from 'lucide-react';
 
@@ -57,7 +57,7 @@ export function UserMenu<L extends string, T extends string>(props: UserMenuProp
       <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <SidebarMenuButton size="lg">
+            <SidebarMenuButton size="lg" tooltip={props.name}>
               <Avatar aria-hidden="true">
                 <AvatarFallback>{props.name.slice(0, 1).toUpperCase()}</AvatarFallback>
               </Avatar>
@@ -86,9 +86,7 @@ export function UserMenu<L extends string, T extends string>(props: UserMenuProp
           </DropdownMenuContent>
         </DropdownMenu>
         {props.error ? (
-          <p role="alert" className="px-2 py-1 text-xs text-destructive group-data-[collapsible=icon]:sr-only">
-            {props.error}
-          </p>
+          <SidebarError className="group-data-[collapsible=icon]:bottom-2">{props.error}</SidebarError>
         ) : null}
       </SidebarMenuItem>
     </SidebarMenu>

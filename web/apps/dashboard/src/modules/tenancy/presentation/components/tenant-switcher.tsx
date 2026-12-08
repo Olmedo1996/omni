@@ -6,7 +6,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@omni/ui/components/dropdown-menu';
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@omni/ui/components/sidebar';
+import { SidebarError, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@omni/ui/components/sidebar';
 import { ChevronsUpDownIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
@@ -46,11 +46,16 @@ export function TenantSwitcher({ activeId, tenants, pending, error, onSwitch }: 
     <SidebarMenu>
       <SidebarMenuItem>
         {tenants.length === 1 ? (
-          <div className="flex items-center gap-2 overflow-hidden p-2 group-data-[collapsible=icon]:p-0">{current}</div>
+          <div
+            title={`${active.name} · ${t(`tenancy.roles.${active.role}`)}`}
+            className="flex items-center gap-2 overflow-hidden p-2 group-data-[collapsible=icon]:p-0"
+          >
+            {current}
+          </div>
         ) : (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <SidebarMenuButton size="lg" disabled={pending} aria-busy={pending || undefined}>
+              <SidebarMenuButton size="lg" tooltip={active.name} disabled={pending} aria-busy={pending || undefined}>
                 {current}
                 <ChevronsUpDownIcon aria-hidden="true" />
               </SidebarMenuButton>
@@ -70,11 +75,7 @@ export function TenantSwitcher({ activeId, tenants, pending, error, onSwitch }: 
             </DropdownMenuContent>
           </DropdownMenu>
         )}
-        {error ? (
-          <p role="alert" className="px-2 py-1 text-xs text-destructive group-data-[collapsible=icon]:sr-only">
-            {translate(error)}
-          </p>
-        ) : null}
+        {error ? <SidebarError>{translate(error)}</SidebarError> : null}
       </SidebarMenuItem>
     </SidebarMenu>
   );

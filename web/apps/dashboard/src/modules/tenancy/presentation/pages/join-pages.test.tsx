@@ -147,6 +147,37 @@ describe('/invite', () => {
     expect(sessionStorage.getItem('omni.invite_token')).toBe(TOKEN);
   });
 
+  it('after logging out there, choosing a language does not touch any account', async () => {
+    let signedIn = true;
+    let saves = 0;
+    server.use(
+      http.get('*/api/v1/me', () =>
+        signedIn ? HttpResponse.json({ ...ZOE, email: 'max@example.com' }) : problem(401, 'unauthorized'),
+      ),
+      http.patch('*/api/v1/me', () => {
+        saves++;
+        return problem(401, 'unauthorized');
+      }),
+      getPreviewInvitationMockHandler(PREVIEW),
+      http.post('*/api/v1/invitations/accept', () => problem(403, 'invitation_email_mismatch')),
+      http.post('*/api/v1/auth/logout', () => {
+        signedIn = false;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { router } = renderApp(`/invite?token=${TOKEN}`);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Aceptar la invitación' }));
+    await user.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
+    await screen.findByRole('button', { name: 'Crear cuenta y aceptar' });
+
+    await user.click(screen.getByRole('button', { name: 'Idioma' }));
+    await user.click(screen.getByRole('menuitemradio', { name: 'English' }));
+    expect(await screen.findByRole('button', { name: 'Create account and accept' })).toBeInTheDocument();
+    expect(saves).toBe(0);
+    expect(router.state.location.pathname).toBe('/invite');
+  });
+
   it('an invalid link says so and forgets the token', async () => {
     server.use(
       noSession(),
