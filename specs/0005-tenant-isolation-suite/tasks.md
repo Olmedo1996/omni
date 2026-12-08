@@ -38,7 +38,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md)
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T2, T3
 
-## T5 · Mundo A/B y ataques a las operaciones de empresa  [estado: todo]
+## T5 · Mundo A/B y ataques a las operaciones de empresa  [estado: done]
 - Módulo dueño: platform
 - Depende de: T2, T4
 - Archivos probables: `tests/isolation/{world.go,tenancy.go,operations_integration_test.go,routes_integration_test.go}`

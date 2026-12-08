@@ -1,6 +1,7 @@
 package isolation
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -8,6 +9,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/Olmedo1996/omni/internal/modules/tenancy"
+	"github.com/Olmedo1996/omni/internal/platform/id"
 	"github.com/Olmedo1996/omni/tests/testkit"
 )
 
@@ -22,6 +24,7 @@ func tenancyModule() Module {
 
 	return Module{
 		Name: "tenancy",
+		Seed: seedTenancy,
 		Operations: []Operation{
 			{ID: "getTenant", Class: Tenant},
 			{ID: "updateTenant", Class: Tenant, Body: body(map[string]any{"name": "Renamed", "version": 1})},
@@ -57,6 +60,14 @@ func tenancyModule() Module {
 				}},
 		},
 	}
+}
+
+// seedTenancy adds a pending invitation (memberships come with the company).
+func seedTenancy(e *testkit.Env, c *Company) {
+	c.InvitationID = id.New()
+	e.Exec(`INSERT INTO invitations (id, tenant_id, email, role, invited_by, expires_at)
+		VALUES ($1, $2, $3, 'agent', $4, now() + interval '7 days')`,
+		c.InvitationID, c.ID, fmt.Sprintf("%s-invitee-%s@example.com", c.Mark, c.InvitationID), c.AdminID)
 }
 
 // attackPending stands for an attack still to be written: it fails if it ever runs.
