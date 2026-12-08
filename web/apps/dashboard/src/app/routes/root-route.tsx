@@ -10,9 +10,6 @@ export interface RouterContext {
 }
 
 export const rootRoute = createRootRouteWithContext<RouterContext>()({
-  component: () => (
-    <main>
-      <Outlet />
-    </main>
-  ),
+  // Each layout brings its own <main>.
+  component: Outlet,
 });

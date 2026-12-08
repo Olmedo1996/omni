@@ -31,7 +31,7 @@ Todas van en la misma rama y PR. El código que genera la CLI de shadcn puede su
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T1, T2
 
-## T4 · Tema, selectores, idioma de la cuenta y layout público  [estado: todo]
+## T4 · Tema, selectores, idioma de la cuenta y layout público  [estado: done]
 - Módulo dueño: web (identity)
 - Depende de: T2, T3
 - Archivos probables: `public/theme-init.js`, `index.html`, `src/shared/preferences/theme.ts`, `src/app/{connect-locale.ts,layout/public-layout.tsx,routes/index.ts}`, `src/modules/identity/{index.ts,presentation/{components/{locale-switcher,theme-switcher}.tsx,pages/{locale-switcher-slot,login-page,reset-password-page,verify-email-page}.tsx,hooks/mutations/use-change-locale.ts,routes.ts}}`, `src/modules/tenancy/presentation/{routes.ts,pages/invite-page.tsx}`, `@omni/ui` (DropdownMenu), tests que ahora piden `/me`

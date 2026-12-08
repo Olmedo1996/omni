@@ -1,11 +1,10 @@
-import { type AnyRoute, createRoute, lazyRouteComponent, redirect } from '@tanstack/react-router';
-import { type ComponentType, createElement } from 'react';
+import { type AnyRoute, createRoute, lazyRouteComponent, Outlet, redirect } from '@tanstack/react-router';
+import { createElement } from 'react';
 import { z } from 'zod';
 
 import type { Container } from '@/shared/di/container';
 
 import { currentUserQueryOptions } from './hooks/queries/use-current-user';
-import { AuthenticatedLayout } from './pages/authenticated-layout';
 
 /** What beforeLoad needs from the router context (app/ defines the full RouterContext). */
 interface Ctx {
@@ -25,20 +24,15 @@ const tokenSearch = z.object({ token: z.string().optional().catch(undefined) });
 /** The signed-in user: from the cache when present, otherwise GET /me (null on 401). */
 const currentUser = (ctx: Ctx) => ctx.queryClient.ensureQueryData(currentUserQueryOptions(ctx.container));
 
-export interface IdentityRoutesOptions {
-  /** Rendered in the header of the authenticated layout (app/ puts the company switcher here). */
-  headerSlot?: ComponentType;
-}
-
 /**
- * Route tree of the identity module. app/routes composes it under the root (ADR-0036):
- * `public` under the root, `authenticated` (the guard) with `accountChildren` and whatever other
- * modules hang under it, and `home(parent)` builds `/` under the parent app/ chooses (since spec
- * 0004 the company guard).
+ * Route tree of the identity module. app/routes composes it (ADR-0036): `public` under
+ * `publicLayout`, `authenticated` (the guard, under the root) with the layouts app/ hangs from
+ * it, `account(parent)` the pages of the account, and `home(parent)` builds `/` under the parent
+ * app/ chooses (since spec 0004 the company guard).
  */
-export function createIdentityRoutes(root: AnyRoute, { headerSlot }: IdentityRoutesOptions = {}) {
+export function createIdentityRoutes({ root, publicLayout }: { root: AnyRoute; publicLayout: AnyRoute }) {
   const loginRoute = createRoute({
-    getParentRoute: () => root,
+    getParentRoute: () => publicLayout,
     path: '/login',
     validateSearch: (search: Record<string, unknown>) => loginSearch.parse(search),
     // With a session, /login has nothing to do.
@@ -51,23 +45,23 @@ export function createIdentityRoutes(root: AnyRoute, { headerSlot }: IdentityRou
 
   // Public pages of the account journeys (spec 0003 §9).
   const signupRoute = createRoute({
-    getParentRoute: () => root,
+    getParentRoute: () => publicLayout,
     path: '/signup',
     component: lazyRouteComponent(() => import('./pages/signup-page'), 'SignupPage'),
   });
   const verifyEmailRoute = createRoute({
-    getParentRoute: () => root,
+    getParentRoute: () => publicLayout,
     path: '/verify-email',
     validateSearch: (search: Record<string, unknown>) => tokenSearch.parse(search),
     component: lazyRouteComponent(() => import('./pages/verify-email-page'), 'VerifyEmailPage'),
   });
   const forgotPasswordRoute = createRoute({
-    getParentRoute: () => root,
+    getParentRoute: () => publicLayout,
     path: '/forgot-password',
     component: lazyRouteComponent(() => import('./pages/forgot-password-page'), 'ForgotPasswordPage'),
   });
   const resetPasswordRoute = createRoute({
-    getParentRoute: () => root,
+    getParentRoute: () => publicLayout,
     path: '/reset-password',
     validateSearch: (search: Record<string, unknown>) => tokenSearch.parse(search),
     component: lazyRouteComponent(() => import('./pages/reset-password-page'), 'ResetPasswordPage'),
@@ -82,8 +76,7 @@ export function createIdentityRoutes(root: AnyRoute, { headerSlot }: IdentityRou
       if (!user) throw redirect({ to: '/login', search: { redirect: location.href } });
       return { user };
     },
-    // Not lazy: the layout is small and wraps every page behind the login.
-    component: () => createElement(AuthenticatedLayout, { headerSlot }),
+    component: () => createElement(Outlet),
   });
 
   const home = (parent: AnyRoute) =>
@@ -93,16 +86,18 @@ export function createIdentityRoutes(root: AnyRoute, { headerSlot }: IdentityRou
       component: lazyRouteComponent(() => import('./pages/me-page'), 'MePage'),
     });
 
-  const profileRoute = createRoute({
-    getParentRoute: () => authenticatedRoute,
-    path: '/settings/profile',
-    component: lazyRouteComponent(() => import('./pages/profile-page'), 'ProfilePage'),
-  });
+  const account = (parent: AnyRoute) => [
+    createRoute({
+      getParentRoute: () => parent,
+      path: '/settings/profile',
+      component: lazyRouteComponent(() => import('./pages/profile-page'), 'ProfilePage'),
+    }),
+  ];
 
   return {
     public: [loginRoute, signupRoute, verifyEmailRoute, forgotPasswordRoute, resetPasswordRoute] as const,
     authenticated: authenticatedRoute,
-    accountChildren: [profileRoute] as const,
+    account,
     home,
   };
 }

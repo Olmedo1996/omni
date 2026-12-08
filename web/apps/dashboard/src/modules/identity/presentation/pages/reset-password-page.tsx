@@ -8,7 +8,7 @@ import { useResetPassword } from '../hooks/mutations/use-account-mutations';
 import { useTokenFromUrl } from '../hooks/use-token-from-url';
 import { formErrorMessage, toFieldMessages } from '../view-models/auth-error';
 
-const route = getRouteApi('/reset-password');
+const route = getRouteApi('/public/reset-password');
 
 function InvalidLink() {
   return (

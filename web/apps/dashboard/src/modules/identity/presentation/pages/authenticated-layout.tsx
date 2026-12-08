@@ -30,7 +30,9 @@ export function AuthenticatedLayout({ headerSlot: HeaderSlot }: AuthenticatedLay
         </button>
         {logout.error ? <p role="alert">{formErrorMessage(logout.error)}</p> : null}
       </header>
-      <Outlet />
+      <main>
+        <Outlet />
+      </main>
     </>
   );
 }

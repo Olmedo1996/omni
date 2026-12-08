@@ -8,7 +8,7 @@ import { useResendVerification, useVerifyEmail } from '../hooks/mutations/use-ac
 import { useTokenFromUrl } from '../hooks/use-token-from-url';
 import { formErrorMessage } from '../view-models/auth-error';
 
-const route = getRouteApi('/verify-email');
+const route = getRouteApi('/public/verify-email');
 
 function ResendForm() {
   const form = useEmailForm();

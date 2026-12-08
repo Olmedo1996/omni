@@ -8,7 +8,7 @@ import { useLogin } from '../hooks/mutations/use-login';
 import { formErrorMessage } from '../view-models/auth-error';
 import { safeRedirect } from '../view-models/redirect';
 
-const route = getRouteApi('/login');
+const route = getRouteApi('/public/login');
 
 export function LoginPage() {
   const search = route.useSearch();

@@ -7,7 +7,7 @@ import { useAcceptInvitation, useAcceptInvitationNew, useLogoutForInvitation } f
 import { useInvitation } from '../hooks/queries';
 import { errorMessage, fieldErrors } from '../view-models/messages';
 
-const route = getRouteApi('/invite');
+const route = getRouteApi('/public/invite');
 
 /**
  * /invite?token= (spec 0004 §4 and §9). The token is kept in the tab's storage and removed from
