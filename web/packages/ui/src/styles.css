@@ -151,3 +151,24 @@
     @apply bg-background font-sans text-sm text-foreground antialiased;
   }
 }
+
+/* ADR-0023: no motion for who asks for none. Durations stay above zero so that the
+   `animationend` events components wait for still fire. */
+/* biome-ignore-start lint/complexity/noImportantStyles: it has to win over every utility. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+/* biome-ignore-end lint/complexity/noImportantStyles: end of the reduced motion rules. */

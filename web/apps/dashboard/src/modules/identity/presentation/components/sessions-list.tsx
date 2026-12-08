@@ -17,7 +17,7 @@ export function SessionsList({ rows, loadError, actionError, pending, onRevoke, 
       {loadError ? <p role="alert">{loadError}</p> : null}
       {rows === undefined && !loadError ? <p role="status">Cargando…</p> : null}
       {rows ? (
-        <ul>
+        <ul aria-labelledby="sessions-title">
           {rows.map((row) => (
             <li key={row.id}>
               <strong>{row.device}</strong>

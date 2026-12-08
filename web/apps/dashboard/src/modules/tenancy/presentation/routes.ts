@@ -22,7 +22,7 @@ const activeTenant = (ctx: Ctx) => ctx.queryClient.ensureQueryData(activeTenantQ
  * - `public`: /invite and /setup, with or without a session, under `publicLayout`;
  * - `centred`: /welcome, behind the guard and without menu;
  * - `tenantLayout`: under `shell`, requires an active company (choosing the most recent one, or
- *   /welcome); `tenantChildren` go under it, and app/ puts identity's home there.
+ *   /welcome); `tenantChildren` go under it, and app/ puts the inbox there.
  */
 export function createTenancyRoutes({
   publicLayout,

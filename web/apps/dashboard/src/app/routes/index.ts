@@ -1,16 +1,17 @@
-import { createRoute } from '@tanstack/react-router';
+import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
 import { createElement } from 'react';
 
-import { AuthenticatedLayout, createIdentityRoutes } from '@/modules/identity';
-import { createTenancyRoutes, TenantSwitcherSlot } from '@/modules/tenancy';
+import { createConversationsRoutes } from '@/modules/conversations';
+import { createIdentityRoutes } from '@/modules/identity';
+import { createTenancyRoutes } from '@/modules/tenancy';
 
 import { CentredLayout, PublicLayout } from '../layout/public-layout';
 import { rootRoute } from './root-route';
 
 /**
  * Composes the route trees each module exposes with the layouts of the app: no logic here.
- * Without session: `public`. Behind identity's guard: `centred` (no menu) and `shell`, where
- * tenancy's switcher fills the header and identity's home goes under tenancy's company guard.
+ * Without session: `public`. Behind identity's guard: `centred` (no menu) and `shell`, where the
+ * inbox of conversations goes under tenancy's company guard.
  */
 const publicLayout = createRoute({
   getParentRoute: () => rootRoute,
@@ -22,7 +23,8 @@ const centred = createRoute({ getParentRoute: () => identity.authenticated, id: 
 const shell = createRoute({
   getParentRoute: () => identity.authenticated,
   id: 'shell',
-  component: () => createElement(AuthenticatedLayout, { headerSlot: TenantSwitcherSlot }),
+  // Lazy: only who has a session needs the menu (ADR-0023).
+  component: lazyRouteComponent(() => import('../layout/app-shell'), 'AppShell'),
 });
 const tenancy = createTenancyRoutes({ publicLayout, centred, shell });
 
@@ -32,7 +34,7 @@ export const routeTree = rootRoute.addChildren([
     centred.addChildren([...tenancy.centred]),
     shell.addChildren([
       ...identity.account(shell),
-      tenancy.tenantLayout.addChildren([identity.home(tenancy.tenantLayout), ...tenancy.tenantChildren]),
+      tenancy.tenantLayout.addChildren([...createConversationsRoutes(tenancy.tenantLayout), ...tenancy.tenantChildren]),
     ]),
   ]),
 ]);

@@ -120,7 +120,7 @@ describe('/invite', () => {
     sessionStorage.setItem('omni.invite_token', TOKEN); // back from the login
     const { router } = renderApp('/invite');
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Aceptar la invitación' }));
-    expect(await screen.findByRole('heading', { name: 'Hola, Zoe' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Bandeja' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
     expect(sessionStorage.getItem('omni.invite_token')).toBeNull();
   });

@@ -2,6 +2,7 @@ import type { Translation } from '../../translation';
 import type { tenancy as es } from '../es/tenancy';
 
 export const tenancy = {
+  switcher: { label: 'Company' },
   roles: { admin: 'Administrator', supervisor: 'Supervisor', agent: 'Agent' },
   errors: {
     lastAdmin: 'The company needs at least one administrator. Make someone else an administrator first.',

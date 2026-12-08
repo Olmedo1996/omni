@@ -1,0 +1,96 @@
+import { Avatar, AvatarFallback } from '@omni/ui/components/avatar';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@omni/ui/components/dropdown-menu';
+import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@omni/ui/components/sidebar';
+import { Link } from '@tanstack/react-router';
+import { ChevronsUpDownIcon, LogOutIcon, UserIcon } from 'lucide-react';
+
+export interface Choice<T extends string> {
+  label: string;
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (value: T) => void;
+  disabled?: boolean;
+}
+
+export interface UserMenuProps<L extends string, T extends string> {
+  name: string;
+  email: string;
+  language: Choice<L>;
+  theme: Choice<T>;
+  profileLabel: string;
+  logoutLabel: string;
+  logoutPending: boolean;
+  onLogout: () => void;
+  /** What could not be done (save the language, log out), shown under the button. */
+  error?: string;
+}
+
+function Choices<T extends string>({ label, value, options, onChange, disabled }: Choice<T>) {
+  return (
+    <>
+      <DropdownMenuSeparator />
+      <DropdownMenuLabel>{label}</DropdownMenuLabel>
+      <DropdownMenuRadioGroup value={value} onValueChange={(next) => onChange(next as T)} aria-label={label}>
+        {options.map((option) => (
+          <DropdownMenuRadioItem key={option.value} value={option.value} disabled={disabled}>
+            {option.label}
+          </DropdownMenuRadioItem>
+        ))}
+      </DropdownMenuRadioGroup>
+    </>
+  );
+}
+
+/** Who is signed in, their preferences, the profile and the way out (spec 0006 §9). */
+export function UserMenu<L extends string, T extends string>(props: UserMenuProps<L, T>) {
+  return (
+    <SidebarMenu>
+      <SidebarMenuItem>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <SidebarMenuButton size="lg">
+              <Avatar aria-hidden="true">
+                <AvatarFallback>{props.name.slice(0, 1).toUpperCase()}</AvatarFallback>
+              </Avatar>
+              <span className="min-w-0 flex-1 truncate">{props.name}</span>
+              <ChevronsUpDownIcon aria-hidden="true" />
+            </SidebarMenuButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="top" align="start" className="min-w-56">
+            <DropdownMenuLabel>
+              <span className="block truncate">{props.name}</span>
+              <span className="block truncate font-normal text-muted-foreground">{props.email}</span>
+            </DropdownMenuLabel>
+            <Choices {...props.language} />
+            <Choices {...props.theme} />
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link to="/settings/profile">
+                <UserIcon aria-hidden="true" />
+                {props.profileLabel}
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={props.logoutPending} onSelect={props.onLogout}>
+              <LogOutIcon aria-hidden="true" />
+              {props.logoutLabel}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {props.error ? (
+          <p role="alert" className="px-2 py-1 text-xs text-destructive group-data-[collapsible=icon]:sr-only">
+            {props.error}
+          </p>
+        ) : null}
+      </SidebarMenuItem>
+    </SidebarMenu>
+  );
+}

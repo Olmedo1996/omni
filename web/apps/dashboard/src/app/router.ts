@@ -1,4 +1,6 @@
 import { createRouter, type RouterHistory } from '@tanstack/react-router';
+import { NotFound } from './layout/not-found';
+import { RouteError, RoutePending } from './layout/route-error';
 import { routeTree } from './routes';
 import type { RouterContext } from './routes/root-route';
 
@@ -11,6 +13,9 @@ export function createAppRouter(context: RouterContext, history?: RouterHistory)
     defaultPreload: 'intent',
     // ADR-0023: navigations use View Transitions from the start.
     defaultViewTransition: true,
+    defaultNotFoundComponent: NotFound,
+    defaultErrorComponent: RouteError,
+    defaultPendingComponent: RoutePending,
   });
 }
 

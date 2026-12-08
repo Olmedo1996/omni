@@ -1,4 +1,5 @@
 export const tenancy = {
+  switcher: { label: 'Empresa' },
   roles: { admin: 'Administrador/a', supervisor: 'Supervisor/a', agent: 'Agente' },
   errors: {
     lastAdmin: 'La empresa necesita al menos un administrador. Nombra a otra persona administradora antes.',

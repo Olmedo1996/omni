@@ -2,7 +2,14 @@
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 let systemDark = false;
+let narrow = false;
 const listeners = new Set<() => void>();
+
+/** Plays a window narrower than the `md` breakpoint (768 px). */
+export function setNarrowScreen(value: boolean): void {
+  narrow = value;
+  for (const listener of listeners) listener();
+}
 
 /** Plays the operating system changing its colour preference. */
 export function setSystemDark(dark: boolean): void {
@@ -14,7 +21,7 @@ window.matchMedia = (query: string) =>
   ({
     media: query,
     get matches() {
-      return query === DARK_QUERY && systemDark;
+      return query === DARK_QUERY ? systemDark : query.startsWith('(max-width') && narrow;
     },
     addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
     removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),

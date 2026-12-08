@@ -58,7 +58,7 @@ Todas van en la misma rama y PR. El código que genera la CLI de shadcn puede su
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T1, T5
 
-## T7 · Shell, selector de empresa y bandeja vacía  [estado: todo]
+## T7 · Shell, selector de empresa y bandeja vacía  [estado: done]
 - Módulo dueño: web
 - Depende de: T5, T6
 - Archivos probables: `me-page.test.tsx` (se traslada), `login-flow.test.tsx`, `tenant-guard.test.tsx`, `join-pages.test.tsx` (esperan el saludo o el `select` actuales), `@omni/ui` (Sidebar, Sheet, Tooltip, Skeleton, Avatar, Empty, `app-columns`), `src/app/{layout/{app-shell,not-found,route-error}.tsx,routes/index.ts,router.ts}`, `src/modules/conversations/**`, `src/modules/identity/**` (user-menu; se borran me-page, me-card, me-state, authenticated-layout), `src/modules/tenancy/presentation/{components/tenant-switcher.tsx,pages/tenant-switcher-slot.tsx}`, `locales/*/{common,conversations}.ts`

@@ -27,8 +27,7 @@ const currentUser = (ctx: Ctx) => ctx.queryClient.ensureQueryData(currentUserQue
 /**
  * Route tree of the identity module. app/routes composes it (ADR-0036): `public` under
  * `publicLayout`, `authenticated` (the guard, under the root) with the layouts app/ hangs from
- * it, `account(parent)` the pages of the account, and `home(parent)` builds `/` under the parent
- * app/ chooses (since spec 0004 the company guard).
+ * it, and `account(parent)` the pages of the account.
  */
 export function createIdentityRoutes({ root, publicLayout }: { root: AnyRoute; publicLayout: AnyRoute }) {
   const loginRoute = createRoute({
@@ -79,13 +78,6 @@ export function createIdentityRoutes({ root, publicLayout }: { root: AnyRoute; p
     component: () => createElement(Outlet),
   });
 
-  const home = (parent: AnyRoute) =>
-    createRoute({
-      getParentRoute: () => parent,
-      path: '/',
-      component: lazyRouteComponent(() => import('./pages/me-page'), 'MePage'),
-    });
-
   const account = (parent: AnyRoute) => [
     createRoute({
       getParentRoute: () => parent,
@@ -98,6 +90,5 @@ export function createIdentityRoutes({ root, publicLayout }: { root: AnyRoute; p
     public: [loginRoute, signupRoute, verifyEmailRoute, forgotPasswordRoute, resetPasswordRoute] as const,
     authenticated: authenticatedRoute,
     account,
-    home,
   };
 }

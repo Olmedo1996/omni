@@ -1,3 +1,13 @@
+import { Avatar, AvatarFallback } from '@omni/ui/components/avatar';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '@omni/ui/components/dropdown-menu';
+import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@omni/ui/components/sidebar';
+import { ChevronsUpDownIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { type Message, useTranslateMessage } from '@/shared/i18n/message';
@@ -12,28 +22,60 @@ export interface TenantSwitcherProps {
   onSwitch: (id: string) => void;
 }
 
-/** The active company and the others with the role in each (spec 0004 §9). */
+/** The active company with the role; a menu only when there are others (spec 0006 §9). */
 export function TenantSwitcher({ activeId, tenants, pending, error, onSwitch }: TenantSwitcherProps) {
   const { t } = useTranslation();
   const translate = useTranslateMessage();
-  if (tenants.length === 0) return null;
+  const active = tenants.find((company) => company.id === activeId);
+  if (!active) return null;
+
+  const current = (
+    <>
+      <Avatar aria-hidden="true">
+        <AvatarFallback>{active.name.slice(0, 1).toUpperCase()}</AvatarFallback>
+      </Avatar>
+      <span className="grid min-w-0 flex-1">
+        <span className="sr-only">{t('tenancy.switcher.label')}</span>
+        <span className="truncate font-medium">{active.name}</span>
+        <span className="truncate text-xs text-muted-foreground">{t(`tenancy.roles.${active.role}`)}</span>
+      </span>
+    </>
+  );
+
   return (
-    <div>
-      <label htmlFor="tenant-switcher">Empresa</label>{' '}
-      <select
-        id="tenant-switcher"
-        value={activeId ?? ''}
-        disabled={pending}
-        aria-busy={pending || undefined}
-        onChange={(e) => onSwitch(e.target.value)}
-      >
-        {tenants.map((company) => (
-          <option key={company.id} value={company.id}>
-            {company.name} · {t(`tenancy.roles.${company.role}`)}
-          </option>
-        ))}
-      </select>
-      {error ? <p role="alert">{translate(error)}</p> : null}
-    </div>
+    <SidebarMenu>
+      <SidebarMenuItem>
+        {tenants.length === 1 ? (
+          <div className="flex items-center gap-2 overflow-hidden p-2 group-data-[collapsible=icon]:p-0">{current}</div>
+        ) : (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <SidebarMenuButton size="lg" disabled={pending} aria-busy={pending || undefined}>
+                {current}
+                <ChevronsUpDownIcon aria-hidden="true" />
+              </SidebarMenuButton>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="min-w-56">
+              <DropdownMenuRadioGroup
+                value={active.id}
+                onValueChange={onSwitch}
+                aria-label={t('tenancy.switcher.label')}
+              >
+                {tenants.map((company) => (
+                  <DropdownMenuRadioItem key={company.id} value={company.id}>
+                    {company.name} · {t(`tenancy.roles.${company.role}`)}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+        {error ? (
+          <p role="alert" className="px-2 py-1 text-xs text-destructive group-data-[collapsible=icon]:sr-only">
+            {translate(error)}
+          </p>
+        ) : null}
+      </SidebarMenuItem>
+    </SidebarMenu>
   );
 }

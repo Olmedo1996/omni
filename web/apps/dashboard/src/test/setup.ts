@@ -5,7 +5,7 @@ import { afterEach } from 'vitest';
 import i18n from '@/shared/i18n';
 import { clearMemoryPreferences } from '@/shared/preferences/storage';
 
-import { setSystemDark } from './browser-apis';
+import { setNarrowScreen, setSystemDark } from './browser-apis';
 
 // jsdom announces en-US; the tests read the interface in Spanish unless they change it.
 Object.defineProperty(navigator, 'languages', { value: ['es-ES'], configurable: true });
@@ -17,6 +17,7 @@ afterEach(async () => {
   localStorage.clear();
   clearMemoryPreferences();
   setSystemDark(false);
+  setNarrowScreen(false);
   document.documentElement.className = '';
   await i18n.changeLanguage('es');
 });

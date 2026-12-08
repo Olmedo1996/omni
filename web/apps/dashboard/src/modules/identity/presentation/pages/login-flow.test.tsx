@@ -75,7 +75,7 @@ describe('guard and login', () => {
     expect(screen.getByLabelText('Email')).toHaveFocus();
 
     await fillLogin();
-    expect(await screen.findByRole('heading', { name: 'Hola, Dev' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Bandeja' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
   });
 
@@ -83,14 +83,14 @@ describe('guard and login', () => {
     sessionBackend();
     const { router } = renderApp('/login?redirect=%22https%3A%2F%2Fevil.example%22');
     await fillLogin();
-    expect(await screen.findByRole('heading', { name: 'Hola, Dev' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Bandeja' })).toBeInTheDocument();
     expect(router.state.location.href).toBe('/');
   });
 
   it('sends a signed-in user away from /login', async () => {
     server.use(getGetMeMockHandler(ME));
     const { router } = renderApp('/login');
-    expect(await screen.findByRole('heading', { name: 'Hola, Dev' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Bandeja' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/');
   });
 
@@ -146,7 +146,8 @@ describe('logout and expired sessions', () => {
     document.cookie = 'omni_csrf=tok';
     const { router } = renderApp('/');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: 'Cerrar sesión' }));
+    await user.click(await screen.findByRole('button', { name: /Dev/ }));
+    await user.click(screen.getByRole('menuitem', { name: 'Cerrar sesión' }));
     expect(await screen.findByRole('heading', { name: 'Iniciar sesión' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/login');
     expect(csrf).toBe('tok');
@@ -155,7 +156,7 @@ describe('logout and expired sessions', () => {
   it('goes to /login?expired=1 when a protected request answers 401', async () => {
     server.use(getGetMeMockHandler(ME));
     const { router, queryClient } = renderApp('/');
-    expect(await screen.findByRole('heading', { name: 'Hola, Dev' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Bandeja' })).toBeInTheDocument();
 
     server.use(http.get('*/api/v1/me', () => problem(401, 'unauthorized')));
     // A protected call (sessions, profile…) whose adapter throws UnauthenticatedError.

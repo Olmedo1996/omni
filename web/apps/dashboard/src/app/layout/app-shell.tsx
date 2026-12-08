@@ -1,0 +1,141 @@
+// The shell of the pages with menu (spec 0006 §9): it composes what the modules export.
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarTrigger,
+  useSidebar,
+} from '@omni/ui/components/sidebar';
+import { TooltipProvider } from '@omni/ui/components/tooltip';
+import { Link, Outlet, useRouter } from '@tanstack/react-router';
+import { Building2Icon, InboxIcon, type LucideIcon, UserIcon, UsersIcon } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { UserMenuSlot } from '@/modules/identity';
+import { TenantSwitcherSlot, useActiveTenant } from '@/modules/tenancy';
+import { useSidebarOpen } from '@/shared/preferences/sidebar';
+
+interface Entry {
+  to: '/' | '/settings/general' | '/settings/members' | '/settings/profile';
+  label: string;
+  icon: LucideIcon;
+}
+
+function Entries({ entries }: { entries: Entry[] }) {
+  return (
+    <SidebarMenu>
+      {entries.map(({ to, label, icon: Icon }) => (
+        <SidebarMenuItem key={to}>
+          <SidebarMenuButton
+            asChild
+            tooltip={label}
+            className="aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-sidebar-accent-foreground"
+          >
+            {/* The router marks the current one with aria-current. */}
+            <Link to={to} activeOptions={{ exact: true }}>
+              <Icon aria-hidden="true" />
+              <span>{label}</span>
+            </Link>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      ))}
+    </SidebarMenu>
+  );
+}
+
+function AppSidebar() {
+  const { t } = useTranslation();
+  // Without a company there is nothing of a company to go to.
+  const hasCompany = Boolean(useActiveTenant().data);
+  const profile: Entry = { to: '/settings/profile', label: t('common.shell.profile'), icon: UserIcon };
+  const settings: Entry[] = hasCompany
+    ? [
+        { to: '/settings/general', label: t('common.shell.company'), icon: Building2Icon },
+        { to: '/settings/members', label: t('common.shell.members'), icon: UsersIcon },
+        profile,
+      ]
+    : [profile];
+  return (
+    <Sidebar
+      title={t('common.shell.menu')}
+      description={t('common.shell.menuDescription')}
+      closeLabel={t('common.shell.closeMenu')}
+    >
+      <SidebarHeader>
+        <TenantSwitcherSlot />
+      </SidebarHeader>
+      <SidebarContent>
+        <nav aria-label={t('common.shell.mainNav')}>
+          {hasCompany ? (
+            <SidebarGroup>
+              <SidebarGroupContent>
+                <Entries entries={[{ to: '/', label: t('common.shell.inbox'), icon: InboxIcon }]} />
+              </SidebarGroupContent>
+            </SidebarGroup>
+          ) : null}
+          <SidebarGroup>
+            <SidebarGroupLabel>{t('common.shell.settings')}</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <Entries entries={settings} />
+            </SidebarGroupContent>
+          </SidebarGroup>
+        </nav>
+      </SidebarContent>
+      <SidebarFooter>
+        <UserMenuSlot />
+      </SidebarFooter>
+    </Sidebar>
+  );
+}
+
+/** The drawer closes when the user goes somewhere. */
+function CloseDrawerOnNavigation() {
+  const router = useRouter();
+  const { setOpenMobile } = useSidebar();
+  useEffect(() => router.subscribe('onBeforeNavigate', () => setOpenMobile(false)), [router, setOpenMobile]);
+  return null;
+}
+
+export function AppShell() {
+  const { t } = useTranslation();
+  const [open, setOpen] = useSidebarOpen();
+  const content = useRef<HTMLElement>(null);
+  return (
+    <TooltipProvider>
+      <SidebarProvider open={open} onOpenChange={setOpen}>
+        {/* biome-ignore lint/a11y/useValidAnchor: a skip link is a link to a section of the page. */}
+        <a
+          href="#content"
+          className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-primary-foreground"
+          onClick={(event) => {
+            // Focus the content without adding "#content" to the address.
+            event.preventDefault();
+            content.current?.focus();
+          }}
+        >
+          {t('common.shell.skipToContent')}
+        </a>
+        <CloseDrawerOnNavigation />
+        <AppSidebar />
+        <SidebarInset>
+          <header className="flex h-12 shrink-0 items-center gap-2 border-b px-2">
+            <SidebarTrigger label={t('common.shell.toggleMenu')} />
+          </header>
+          <main id="content" ref={content} tabIndex={-1} className="flex min-w-0 flex-1 flex-col">
+            <Outlet />
+          </main>
+        </SidebarInset>
+      </SidebarProvider>
+    </TooltipProvider>
+  );
+}

@@ -142,7 +142,7 @@ describe('/settings/profile', () => {
   it('lists sessions with this browser first and closes one or the others', async () => {
     const revoked = sessionsBackend();
     renderApp('/settings/profile');
-    const list = await screen.findByRole('list');
+    const list = await screen.findByRole('list', { name: 'Sesiones activas' });
     const items = await within(list).findAllByRole('listitem');
     expect(items.map((li) => li.textContent)).toEqual([
       expect.stringMatching(/^Firefox en Linux \(este navegador\)/),
