@@ -2,7 +2,7 @@
 
 Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md)
 
-## T1 · Ayudas de test compartidas en `tests/testkit`  [estado: todo]
+## T1 · Ayudas de test compartidas en `tests/testkit`  [estado: done]
 - Módulo dueño: platform
 - Depende de: —
 - Archivos probables: `tests/testkit/*.go`; `internal/modules/tenancy/*_test.go` (usan testkit); `internal/platform/testdb/testdb.go` y `internal/platform/mail/mailtest/mailpit.go` (sin build tag)
@@ -11,7 +11,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md)
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T3
 
-## T2 · Sin sesión, las operaciones de empresa responden 401  [estado: todo]
+## T2 · Sin sesión, las operaciones de empresa responden 401  [estado: done]
 - Módulo dueño: tenancy
 - Depende de: T1 (el test de integración usa testkit)
 - Archivos probables: `internal/modules/tenancy/{domain/errors.go,app/member.go,app/member_test.go,adapters/http/handler.go,tenancy.go}`, un test de integración
@@ -20,7 +20,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md)
 - ¿Cambia contrato / migración / ADR?: no (cumple el contrato publicado)
 - Paralelizable con: T3, T4
 
-## T3 · Reglas de esquema: tablas globales y FK con `tenant_id`  [estado: todo]
+## T3 · Reglas de esquema: tablas globales y FK con `tenant_id`  [estado: done]
 - Módulo dueño: platform
 - Depende de: —
 - Archivos probables: `internal/platform/tx/schema_integration_test.go`
@@ -29,7 +29,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md)
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T1, T2
 
-## T4 · Registro y declaración obligatoria (sin Docker)  [estado: todo]
+## T4 · Registro y declaración obligatoria (sin Docker)  [estado: done]
 - Módulo dueño: platform
 - Depende de: T1
 - Archivos probables: `tests/isolation/{registry,contract,check,world,platform,identity,tenancy}.go` (`world.go` solo con los tipos), `declarations_test.go`, `internal/platform/jobs/jobs.go` (+test), `internal/modules/tenancy/tenancy.go` (alias de args), `go.mod`
@@ -38,7 +38,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md)
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T2, T3
 
-## T5 · Mundo A/B y ataques a las operaciones de empresa  [estado: todo]
+## T5 · Mundo A/B y ataques a las operaciones de empresa  [estado: done]
 - Módulo dueño: platform
 - Depende de: T2, T4
 - Archivos probables: `tests/isolation/{world.go,tenancy.go,operations_integration_test.go,routes_integration_test.go}`
@@ -47,7 +47,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md)
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T3
 
-## T6 · Ataques a las referencias de empresa en usuario y públicas  [estado: todo]
+## T6 · Ataques a las referencias de empresa en usuario y públicas  [estado: done]
 - Módulo dueño: platform
 - Depende de: T5
 - Archivos probables: `tests/isolation/{tenancy.go,references_integration_test.go}`
@@ -56,7 +56,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md)
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T7, T9
 
-## T7 · Ataques a cada tabla con `tenant_id`  [estado: todo]
+## T7 · Ataques a cada tabla con `tenant_id`  [estado: done]
 - Módulo dueño: platform
 - Depende de: T5
 - Archivos probables: `tests/isolation/tables_integration_test.go`
@@ -65,7 +65,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md)
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T6, T8, T9
 
-## T8 · Claves de Valkey y jobs de empresa  [estado: todo]
+## T8 · Claves de Valkey y jobs de empresa  [estado: done]
 - Módulo dueño: platform
 - Depende de: T5
 - Archivos probables: `tests/isolation/{keys_integration_test.go,jobs_integration_test.go,tenancy.go}`
@@ -74,7 +74,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md)
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T7, T9
 
-## T9 · Prueba paralela H1  [estado: todo]
+## T9 · Prueba paralela H1  [estado: done]
 - Módulo dueño: platform
 - Depende de: T5
 - Archivos probables: `tests/isolation/parallel_integration_test.go`, `tests/testkit/env.go`
@@ -83,7 +83,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md)
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T6, T7, T8
 
-## T10 · Documentación  [estado: todo]
+## T10 · Documentación  [estado: done]
 - Módulo dueño: platform
 - Depende de: T6–T9
 - Archivos probables: `docs/MULTITENANCY_SECURITY.md` (§2: 401; §9: tabla de la spec §5.6 y cómo declarar), `internal/CLAUDE.md`, `docs/plan/04_ESTRUCTURA_REPO_MODULAR.md`, `specs/_template/spec.md`, `.claude/skills/new-module/SKILL.md`, `specs/0005-tenant-isolation-suite/spec.md` (estado y verificación)

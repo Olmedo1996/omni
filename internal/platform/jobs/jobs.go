@@ -13,6 +13,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -83,20 +84,33 @@ func DefaultQueues() map[string]river.QueueConfig {
 // AddWorker from bootstrap.
 type Workers struct {
 	river *river.Workers
-	n     int
+	kinds []KindInfo
+}
+
+// KindInfo describes a registered job kind.
+type KindInfo struct {
+	Kind string
+	// TenantScoped means its args carry a company (TenantArgs).
+	TenantScoped bool
 }
 
 // NewWorkers returns an empty registry.
 func NewWorkers() *Workers { return &Workers{river: river.NewWorkers()} }
 
 // Len is the number of registered workers.
-func (w *Workers) Len() int { return w.n }
+func (w *Workers) Len() int { return len(w.kinds) }
+
+// Registered lists the registered kinds, in the order they were added. The isolation
+// suite uses it so that no job goes without saying how it is isolated (spec 0005).
+func (w *Workers) Registered() []KindInfo { return slices.Clone(w.kinds) }
 
 // AddWorker registers the worker of one job kind. It panics if the kind is already
 // registered (a programming error found at startup).
 func AddWorker[T river.JobArgs](ws *Workers, w river.Worker[T]) {
 	river.AddWorker(ws.river, w)
-	ws.n++
+	var args T // the zero value is enough to ask for the kind, as River itself does
+	_, scoped := any(args).(TenantArgs)
+	ws.kinds = append(ws.kinds, KindInfo{Kind: args.Kind(), TenantScoped: scoped})
 }
 
 // Client enqueues jobs and, when it has queues and workers, works them.

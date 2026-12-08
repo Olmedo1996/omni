@@ -1,0 +1,34 @@
+//go:build integration
+
+package isolation_test
+
+import (
+	"net/http"
+	"slices"
+	"testing"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/stretchr/testify/require"
+
+	"github.com/Olmedo1996/omni/tests/testkit"
+)
+
+// The server serves exactly the routes of the contract: a route written by hand would
+// escape every attack (spec 0005 §5.1).
+func TestServedRoutesAreTheContract(t *testing.T) {
+	e := testkit.New(t)
+	routes, ok := e.Handler.(chi.Routes)
+	require.True(t, ok)
+	var served []string
+	require.NoError(t, chi.Walk(routes, func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
+		served = append(served, method+" "+route)
+		return nil
+	}))
+	var contract []string
+	for _, op := range realContract(t) {
+		contract = append(contract, op.Method+" "+op.Path)
+	}
+	slices.Sort(served)
+	slices.Sort(contract)
+	require.Equal(t, contract, served)
+}

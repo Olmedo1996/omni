@@ -1,5 +1,3 @@
-//go:build integration
-
 // Package testdb starts a disposable PostgreSQL (Testcontainers) for integration tests.
 //
 // Like production, a migrated database has two users: the owner of the tables ("omni",

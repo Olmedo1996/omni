@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/tenancy/domain"
+	"github.com/Olmedo1996/omni/internal/platform/auth"
 	ptenancy "github.com/Olmedo1996/omni/internal/platform/tenancy"
 )
 
@@ -41,8 +42,8 @@ func WithExpectedTenant(ctx context.Context, id uuid.UUID) context.Context {
 	return context.WithValue(ctx, expectedKey{}, id)
 }
 
-// Authorize returns the membership of the request if its role has p: without an active
-// company domain.ErrNoActiveTenant; when the client expected another company (a tab left
+// Authorize returns the membership of the request if its role has p: without a session
+// domain.ErrUnauthenticated; without an active company domain.ErrNoActiveTenant; when the client expected another company (a tab left
 // on the previous one) domain.ErrActiveTenantChanged; without the permission
 // domain.ErrForbidden.
 func Authorize(ctx context.Context, p domain.Permission) (Member, error) {
@@ -61,6 +62,9 @@ func Authorize(ctx context.Context, p domain.Permission) (Member, error) {
 func ActiveMember(ctx context.Context) (Member, error) {
 	m, ok := MemberFrom(ctx)
 	if !ok {
+		if _, signedIn := auth.PrincipalFrom(ctx); !signedIn {
+			return Member{}, domain.ErrUnauthenticated
+		}
 		return Member{}, domain.ErrNoActiveTenant
 	}
 	if want, set := ctx.Value(expectedKey{}).(uuid.UUID); set && want != m.TenantID {

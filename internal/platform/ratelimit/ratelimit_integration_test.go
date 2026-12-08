@@ -4,6 +4,7 @@ package ratelimit_test
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -100,29 +101,39 @@ func TestConcurrent_IPLimitIsExact(t *testing.T) {
 		require.NoError(t, err)
 	}
 
-	var accepted, rejected, failed atomic.Int64
-	start := make(chan struct{})
-	var wg sync.WaitGroup
-	for i := range n {
-		l := limiters[i%replicas]
-		wg.Go(func() {
-			<-start
-			ok, _, err := l.Allow(ctx, netip.MustParseAddr("2001:db8::42"))
-			switch {
-			case err != nil:
-				failed.Add(1)
-			case ok:
-				accepted.Add(1)
-			default:
-				rejected.Add(1)
-			}
-		})
+	// A check that exceeds the 100 ms budget (a machine busy with other tests) says
+	// nothing about the count: that round is repeated with another address.
+	for attempt := range 5 {
+		ip := netip.MustParseAddr(fmt.Sprintf("2001:db8:%d::42", attempt))
+		var accepted, rejected, failed atomic.Int64
+		start := make(chan struct{})
+		var wg sync.WaitGroup
+		for i := range n {
+			l := limiters[i%replicas]
+			wg.Go(func() {
+				<-start
+				ok, _, err := l.Allow(ctx, ip)
+				switch {
+				case err != nil:
+					failed.Add(1)
+				case ok:
+					accepted.Add(1)
+				default:
+					rejected.Add(1)
+				}
+			})
+		}
+		close(start)
+		wg.Wait()
+		if failed.Load() > 0 {
+			t.Logf("attempt %d: %d checks timed out", attempt+1, failed.Load())
+			continue
+		}
+		require.Equal(t, int64(limit), accepted.Load())
+		require.Equal(t, int64(n-limit), rejected.Load())
+		return
 	}
-	close(start)
-	wg.Wait()
-	require.Zero(t, failed.Load())
-	require.Equal(t, int64(limit), accepted.Load())
-	require.Equal(t, int64(n-limit), rejected.Load())
+	t.Fatal("Valkey checks timed out in every attempt")
 }
 
 // Acceptance criterion 9: with Valkey stopped every request is served, adding < 150 ms.

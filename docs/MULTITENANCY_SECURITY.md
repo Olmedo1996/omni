@@ -16,7 +16,7 @@ This reduces operational complexity while the product and data model evolve. It 
 
 How it works since spec 0004 (ADR-0037):
 - The active company lives in the server session (`sessions.active_tenant_id`), never in the URL or the payload. It changes only through `POST /api/v1/me/active-tenant`, creating a company or accepting an invitation, always after checking the membership.
-- The tenancy middleware runs after authentication and CSRF: on every request it reads the membership of (active company, user) in a `tx.WithTenant` transaction and puts the company and the role in the context; a membership that no longer exists clears the session's company and the request continues without one (`403 no_active_tenant` on `/tenant/*`). A role change applies on the next request.
+- The tenancy middleware runs after authentication and CSRF: on every request it reads the membership of (active company, user) in a `tx.WithTenant` transaction and puts the company and the role in the context; a membership that no longer exists clears the session's company and the request continues without one (`403 no_active_tenant` on `/tenant/*`; without a session those operations answer `401`). A role change applies on the next request.
 - The browser sends `X-Omni-Tenant` with the company the tab believes is active. It is only compared, never used to choose: when another tab switched the session's company, `tenancy.Authorize` answers `409 active_tenant_changed` and nothing changes, so a stale tab never acts on a company it is not showing. Without the header there is no check.
 - Handlers of every module call `tenancy.Authorize(ctx, permission)`; roles are fixed (`admin`, `supervisor`, `agent`) and their permissions are a list in the code.
 - "My companies" (the switcher) reads `memberships` in a `tx.ForUser` transaction: `app.user_id` comes from the authenticated principal and a read-only policy shows only that person's rows. `ForUser` never writes and is never nested in another scope.
@@ -95,15 +95,30 @@ Implemented for local login in spec 0003 (`specs/0003-identity-local-auth/`):
 
 ## 9. Isolation tests
 
-Create adversarial tests:
-- Tenant A cannot fetch Tenant B contact by guessed UUID.
-- Tenant A cannot send a message to Tenant B conversation.
-- Tenant A cannot download Tenant B attachment.
-- A worker cannot process event with mismatched connection and tenant.
-- Cross-tenant foreign key insertion fails.
-- Cache keys cannot collide across tenants.
-- Vector retrieval never returns another tenant's knowledge.
-- Search, exports, analytics and websocket subscriptions are tenant-scoped.
+The suite of spec 0005 lives in `tests/isolation`. It attacks, from an admin of one company, every operation on the active company, every table with `tenant_id`, every job of a company and the Valkey keys, and runs two companies in parallel. Operations come from the OpenAPI contract, jobs from the real workers and tables from the PostgreSQL catalog: none is listed by hand.
+
+### Adding something new
+- **Operation or job:** declare it in the registry file of its module (`tests/isolation/<module>.go`; a new module adds its file to `Modules()` in `registry.go`). An operation is `Tenant`, `User` or `Public`; a `User` or `Public` one says whether it receives a company and, if so, brings its own `Attack`; if it has other ids, `NotACompany` says why. An operation on the active company uses the `TenantForbidden` response for its 403 in the contract (or lives under `/api/v1/tenant`): that is how a wrong classification is caught. A job is `TenantJob` (with `Args`) or `SystemJob`. `make check` fails and names what is missing, without Docker.
+- **Example data:** `Body` is a valid request; `PathIDs` and `BodyIDs` say which object goes in each id.
+- **Table with `tenant_id`:** seed rows in the module's `Seed`, or `make test-int` fails and names the table. Foreign keys between tenant tables include `tenant_id`.
+- **Table without `tenant_id`:** add it with its reason to `globalTables` in `internal/platform/tx/schema_integration_test.go`.
+- **Valkey:** keys are rate limit counters or start with `t:<tenant_id>:`.
+
+### Adversarial cases
+Each spec that makes one of the pending cases possible adds it and updates this table.
+
+| Case | State | Added by |
+|---|---|---|
+| Tenant A cannot fetch a Tenant B contact by guessed UUID | The general rule for ids will require it | 0007 `contacts` |
+| Tenant A cannot send a message to a Tenant B conversation | Same | 0012 `messaging` |
+| Tenant A cannot download a Tenant B attachment | No attachments yet | 0012 `messaging` |
+| A worker cannot process a job with mismatched tenant and data | **Covered** | — |
+| Cross-tenant foreign key insertion fails | **Covered** (schema rule) | — |
+| Cache keys cannot collide across tenants | **Covered** | — |
+| Vector retrieval never returns another tenant's knowledge | No AI (out of the MVP) | The AI spec (phase 5+) |
+| Search is tenant-scoped | No search yet | 0031 `search` |
+| Exports and analytics are tenant-scoped | None yet | 0032 `basic-reports` |
+| Websocket subscriptions are tenant-scoped | No realtime yet | 0013 `realtime-gateway` |
 
 ## 10. SaaS evolution
 

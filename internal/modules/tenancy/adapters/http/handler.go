@@ -95,6 +95,8 @@ func ToHTTP(err error) error {
 		return httpx.Validation(fields...)
 	case errors.As(err, &rl):
 		return httpx.RateLimited(rl.RetryAfter)
+	case errors.Is(err, domain.ErrUnauthenticated):
+		return httpx.Unauthorized()
 	}
 	for _, m := range []struct {
 		err    error
