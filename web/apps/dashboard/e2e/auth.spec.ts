@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { linkFromEmail, login, uniqueEmail } from './helpers';
+import { linkFromEmail, login, logout, uniqueEmail } from './helpers';
 
 // Journeys of spec 0003 §11 against the real backend, worker and Mailpit.
 
@@ -39,14 +39,14 @@ test('sign up, confirm by email, log in, close other sessions and log out', asyn
   await expect(sessions.getByRole('listitem')).toHaveCount(2);
   await sessions.getByRole('button', { name: 'Cerrar las demás sesiones' }).click();
   await expect(sessions.getByRole('listitem')).toHaveCount(1);
-  await expect(sessions.getByText('(este navegador)')).toBeVisible();
+  await expect(sessions.getByText('Este navegador')).toBeVisible();
 
   // The other browser lost its session: its next request goes back to /login.
   await otherPage.reload();
   await expect(otherPage).toHaveURL(/\/login/);
   await other.close();
 
-  await page.getByRole('button', { name: 'Cerrar sesión' }).click();
+  await logout(page);
   await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
   await page.goto('/settings/profile');
   await expect(page).toHaveURL(/\/login\?redirect=/);

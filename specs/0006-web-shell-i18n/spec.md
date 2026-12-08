@@ -1,6 +1,6 @@
 # 0006 · Shell de la aplicación, componentes base, tema e idiomas
 
-**Estado:** Approved (Diego, 2026-12-08) · **Módulo dueño:** web (cambio puntual en `tenancy`) · **Fecha:** 2026-12-08
+**Estado:** Implemented (aprobada por Diego, 2026-12-08) · **Módulo dueño:** web (cambio puntual en `tenancy`) · **Fecha:** 2026-12-08
 
 ## 1. Problema
 Las pantallas de las specs 0003 y 0004 funcionan pero no son un producto: sin estilo, sin estructura de bandeja y con los textos en español dentro del código. La spec 0000 exige interfaz en español e inglés, y la bandeja (0015) necesita un esqueleto y componentes sobre los que construirse.
@@ -30,7 +30,7 @@ Chatwoot muestra qué evitar ([chatwoot-web-shell.md](../../docs/research/chatwo
 
 ## 3. Actores, tenant y permisos
 - **Visitante sin sesión:** pantallas de acceso, con selector de idioma y de tema.
-- **Persona con sesión sin empresa:** `/welcome` y su perfil; el menú no muestra entradas de empresa.
+- **Persona con sesión sin empresa:** `/welcome` y su perfil; el menú no muestra entradas de empresa, solo "Inicio" para volver a `/welcome`.
 - **`admin`, `supervisor`, `agent`:** ven las mismas entradas del menú. Lo que cada rol puede editar no cambia respecto a la spec 0004: la autorización está en el backend.
 - La empresa activa sigue saliendo de la sesión (spec 0004). Al cambiarla se vacía la caché antes de pintar datos de la nueva.
 
@@ -102,7 +102,7 @@ Según `UX_PRINCIPLES.md` y `tokens.md`. Boceto: [shell-mockup.html](../../docs/
 ### Pantallas
 | Pantalla | Presentación |
 |---|---|
-| `/login`, `/signup`, `/verify-email`, `/forgot-password`, `/reset-password`, `/invite`, `/setup`, `/welcome` | Centrada, sin menú, con "omni" en texto y selectores de idioma y tema (`/welcome`, además, cerrar sesión) |
+| `/login`, `/signup`, `/verify-email`, `/forgot-password`, `/reset-password`, `/invite`, `/setup`, `/welcome` | Centrada, sin menú, con "omni" en texto y selectores de idioma y tema (`/welcome`, además, enlace al perfil y cerrar sesión) |
 | `/` | Shell + bandeja |
 | `/settings/profile`, `/settings/general`, `/settings/members` | Shell + contenido de ajustes |
 | Ruta desconocida y fallo al cargar una pantalla | Mensaje traducido con enlace al inicio o botón de reintentar |
@@ -125,23 +125,23 @@ Sin métricas, logs ni auditoría nuevos: no hay operaciones nuevas en el backen
 - **Aislamiento de tenant (`tests/isolation`):** no hay operaciones, jobs ni tablas nuevas que declarar. La suite debe seguir en verde y un test de flujo comprueba que tras cambiar de empresa no queda ningún dato de la anterior.
 
 ## 12. Criterios de aceptación
-- [ ] Dado un navegador en inglés sin preferencia guardada, cuando abre `/login`, entonces lo ve en inglés y `<html lang="en">`.
-- [ ] Dado un navegador en francés, entonces `/login` sale en español.
-- [ ] Dado `/login` con el email escrito, cuando cambia el idioma, entonces los textos cambian sin recargar y el email sigue ahí.
-- [ ] Dada una cuenta en español en un dispositivo en inglés, cuando inicia sesión, entonces ve español; al cerrar sesión, el login sigue en español.
-- [ ] Dado el cambio de idioma desde el menú de usuario, entonces se aplica sin recargar y sigue así en otro navegador tras iniciar sesión.
-- [ ] Dado que guardar el idioma falla, entonces la interfaz vuelve al anterior y avisa.
-- [ ] Dado el registro hecho con la interfaz en inglés, entonces la cuenta queda en inglés y el correo llega en inglés.
-- [ ] Dada una invitación de una empresa en español abierta con la interfaz en inglés, cuando crea la cuenta, entonces la cuenta queda en inglés; sin `Accept-Language` válido, en español.
-- [ ] Dado el tema oscuro elegido, cuando recarga cualquier pantalla (con o sin sesión), entonces se pinta oscuro desde el principio.
-- [ ] Dada la opción "sistema", cuando cambia la preferencia del sistema, entonces la interfaz cambia sin recargar.
-- [ ] Dado el menú plegado, cuando recarga, entonces sigue plegado; estrechar la ventana no cambia la preferencia.
-- [ ] Dada una ventana de 375 px, entonces las pantallas de §9 se usan sin desplazamiento horizontal y el menú cerrado no recibe foco.
-- [ ] Dada una persona con una sola empresa, entonces ve su nombre y rol sin desplegable; con dos, puede cambiar y no queda ningún dato de la anterior.
-- [ ] Solo con teclado se puede iniciar sesión, cambiar de empresa, idioma y tema, invitar a alguien y cerrar sesión.
-- [ ] Cada pantalla de §9 está disponible en `es` y en `en`, sin claves a la vista.
-- [ ] Dada una clave presente en un solo idioma o una carga inicial de más de 250 KB gzip, entonces `make check` falla.
-- [ ] axe no encuentra infracciones graves o críticas en las pantallas de §11, en los dos temas.
+- [x] Dado un navegador en inglés sin preferencia guardada, cuando abre `/login`, entonces lo ve en inglés y `<html lang="en">`.
+- [x] Dado un navegador en francés, entonces `/login` sale en español.
+- [x] Dado `/login` con el email escrito, cuando cambia el idioma, entonces los textos cambian sin recargar y el email sigue ahí.
+- [x] Dada una cuenta en español en un dispositivo en inglés, cuando inicia sesión, entonces ve español; al cerrar sesión, el login sigue en español.
+- [x] Dado el cambio de idioma desde el menú de usuario, entonces se aplica sin recargar y sigue así en otro navegador tras iniciar sesión.
+- [x] Dado que guardar el idioma falla, entonces la interfaz vuelve al anterior y avisa.
+- [x] Dado el registro hecho con la interfaz en inglés, entonces la cuenta queda en inglés y el correo llega en inglés.
+- [x] Dada una invitación de una empresa en español abierta con la interfaz en inglés, cuando crea la cuenta, entonces la cuenta queda en inglés; sin `Accept-Language` válido, en español.
+- [x] Dado el tema oscuro elegido, cuando recarga cualquier pantalla (con o sin sesión), entonces se pinta oscuro desde el principio.
+- [x] Dada la opción "sistema", cuando cambia la preferencia del sistema, entonces la interfaz cambia sin recargar.
+- [x] Dado el menú plegado, cuando recarga, entonces sigue plegado; estrechar la ventana no cambia la preferencia.
+- [x] Dada una ventana de 375 px, entonces las pantallas de §9 se usan sin desplazamiento horizontal y el menú cerrado no recibe foco.
+- [x] Dada una persona con una sola empresa, entonces ve su nombre y rol sin desplegable; con dos, puede cambiar y no queda ningún dato de la anterior.
+- [x] Solo con teclado se puede iniciar sesión, cambiar de empresa, idioma y tema, invitar a alguien y cerrar sesión.
+- [x] Cada pantalla de §9 está disponible en `es` y en `en`, sin claves a la vista.
+- [x] Dada una clave presente en un solo idioma o una carga inicial de más de 250 KB gzip, entonces `make check` falla.
+- [x] axe no encuentra infracciones graves o críticas en las pantallas de §11, en los dos temas.
 
 ## 13. Rollout
 Sin feature flag ni migración: sustituye a las pantallas actuales. Las preferencias del dispositivo empiezan vacías. `make dev` y el build del dashboard incluyen `packages/ui` (la imagen Docker actual es solo del backend).

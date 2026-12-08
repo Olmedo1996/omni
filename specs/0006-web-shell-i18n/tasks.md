@@ -85,7 +85,7 @@ Todas van en la misma rama y PR. El código que genera la CLI de shadcn puede su
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T8
 
-## T10 · Texto fuera de i18n, E2E, accesibilidad y docs  [estado: todo]
+## T10 · Texto fuera de i18n, E2E, accesibilidad y docs  [estado: done]
 - Módulo dueño: web
 - Depende de: T1, T8, T9
 - Archivos probables: `src/test/hardcoded-text.test.ts`, `web/apps/dashboard/{e2e/**,playwright.config.ts,package.json}`, `web/CLAUDE.md`, `docs/design/tokens.md`, `specs/0006-web-shell-i18n/spec.md`
