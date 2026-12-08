@@ -31,6 +31,7 @@ export const common = {
     password_too_long: 'At most {{passwordMax}} characters.',
     password_too_common: 'That password is too common. Choose another.',
     password_equals_email: 'The password cannot be your email.',
+    invalid_role: 'Invalid role.',
     invalid_password: 'The password is not correct.',
   },
 } satisfies Translation<typeof es>;

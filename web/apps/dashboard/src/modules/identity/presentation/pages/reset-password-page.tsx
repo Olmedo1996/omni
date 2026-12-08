@@ -1,13 +1,12 @@
+import { FormError, FormStatus } from '@omni/ui/components/form-alert';
 import { PageHeader } from '@omni/ui/components/page-header';
+import { TEXT_LINK } from '@omni/ui/lib/utils';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-
+import { useTranslateMessage } from '@/shared/i18n/message';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
-
 import { InvalidTokenError, ValidationError } from '../../domain/errors';
-import { FormError, FormStatus } from '../components/form-alert';
 import { ResetPasswordForm } from '../components/reset-password-form';
-import { TEXT_LINK } from '../components/text-link';
 import { useResetPasswordForm } from '../hooks/forms/use-account-forms';
 import { useResetPassword } from '../hooks/mutations/use-account-mutations';
 import { useTokenFromUrl } from '../hooks/use-token-from-url';
@@ -17,10 +16,11 @@ const route = getRouteApi('/public/reset-password');
 
 function InvalidLink() {
   const { t } = useTranslation();
+  const translate = useTranslateMessage();
   return (
     <section>
       <PageHeader title={t('identity.verify.invalidTitle')} />
-      <FormError message={formErrorMessage(new InvalidTokenError())} />
+      <FormError message={translate(formErrorMessage(new InvalidTokenError()))} />
       <p className="mt-6">
         <Link to="/forgot-password" className={TEXT_LINK}>
           {t('identity.reset.newLink')}

@@ -5,6 +5,7 @@ import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
+import { setLocale } from '@/shared/i18n';
 import { renderApp } from '@/test/render-app';
 
 const ACME = '0193a6a4-0000-7000-8000-00000000ac00';
@@ -70,6 +71,26 @@ describe('/invite', () => {
     expect(accepted).toEqual({ token: TOKEN, display_name: 'Zoe', password: 'correct horse battery' });
     expect(sessionStorage.getItem('omni.invite_token')).toBeNull();
     expect(await screen.findByLabelText('Email')).toHaveValue('zoe@example.com');
+  });
+
+  it('in English shows it in English and creates the account in that language', async () => {
+    let language: string | null = null;
+    server.use(
+      noSession(),
+      getPreviewInvitationMockHandler(PREVIEW),
+      http.post('*/api/v1/invitations/accept-new', ({ request }) => {
+        language = request.headers.get('Accept-Language');
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    await setLocale('en');
+    renderApp(`/invite?token=${TOKEN}`);
+    expect(await screen.findByText('Ana invites you to Acme as Supervisor (zoe@example.com).')).toBeInTheDocument();
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText('Your name'), 'Zoe');
+    await user.type(screen.getByLabelText('Password'), 'correct horse battery');
+    await user.click(screen.getByRole('button', { name: 'Create account and accept' }));
+    await waitFor(() => expect(language).toBe('en'));
   });
 
   it('with a confirmed account asks to log in and comes back to accept', async () => {

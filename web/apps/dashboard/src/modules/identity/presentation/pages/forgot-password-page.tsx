@@ -1,11 +1,9 @@
 import { PageHeader } from '@omni/ui/components/page-header';
+import { TEXT_LINK } from '@omni/ui/lib/utils';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
-
 import { EmailForm } from '../components/email-form';
-import { TEXT_LINK } from '../components/text-link';
 import { useEmailForm } from '../hooks/forms/use-account-forms';
 import { useForgotPassword } from '../hooks/mutations/use-account-mutations';
 import { formErrorMessage } from '../view-models/auth-error';

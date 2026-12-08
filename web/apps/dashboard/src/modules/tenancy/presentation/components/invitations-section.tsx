@@ -1,19 +1,21 @@
+import { TextField } from '@omni/ui/components/text-field';
 import type { FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { type Message, useTranslateMessage } from '@/shared/i18n/message';
 
 import type { Invitation } from '../../domain/member';
 import { ROLES, type Role } from '../../domain/role';
-import { ROLE_LABELS } from '../view-models/messages';
-import { Field } from './field';
 
 export interface InvitationsSectionProps {
   invitations: Invitation[];
   invitePending: boolean;
-  inviteError?: string;
+  inviteError?: Message;
   inviteFieldErrors: Record<string, string>;
   /** Changes on each success, so the form clears. */
   inviteKey: number;
   busyId?: string;
-  actionError?: string;
+  actionError?: Message;
   onInvite: (email: string, role: Role) => void;
   onResend: (id: string) => void;
   onRevoke: (id: string) => void;
@@ -24,6 +26,8 @@ const dateTime = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle:
 /** Admins invite by email and manage the open invitations (spec 0004 §9). */
 export function InvitationsSection(props: InvitationsSectionProps) {
   const { invitations, invitePending, inviteError, inviteFieldErrors, inviteKey, busyId, actionError } = props;
+  const { t } = useTranslation();
+  const translate = useTranslateMessage();
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -33,23 +37,30 @@ export function InvitationsSection(props: InvitationsSectionProps) {
     <section aria-labelledby="invitations-title">
       <h2 id="invitations-title">Invitaciones</h2>
       <form key={inviteKey} noValidate onSubmit={submit} aria-label="Invitar">
-        <Field id="invite-email" name="email" type="email" label="Email" required error={inviteFieldErrors.email} />
+        <TextField
+          id="invite-email"
+          name="email"
+          type="email"
+          label="Email"
+          required
+          error={translate(inviteFieldErrors.email)}
+        />
         <div>
           <label htmlFor="invite-role">Rol</label>
           <select id="invite-role" name="role" defaultValue="agent">
             {ROLES.map((r) => (
               <option key={r} value={r}>
-                {ROLE_LABELS[r]}
+                {t(`tenancy.roles.${r}`)}
               </option>
             ))}
           </select>
         </div>
-        {inviteError ? <p role="alert">{inviteError}</p> : null}
+        {inviteError ? <p role="alert">{translate(inviteError)}</p> : null}
         <button type="submit" disabled={invitePending}>
           {invitePending ? 'Invitando…' : 'Invitar'}
         </button>
       </form>
-      {actionError ? <p role="alert">{actionError}</p> : null}
+      {actionError ? <p role="alert">{translate(actionError)}</p> : null}
       {invitations.length === 0 ? (
         <p>No hay invitaciones pendientes.</p>
       ) : (
@@ -57,7 +68,8 @@ export function InvitationsSection(props: InvitationsSectionProps) {
           {invitations.map((i) => (
             <li key={i.id}>
               <span>
-                {i.email} · {ROLE_LABELS[i.role]} · invitado/a por {i.invitedBy.displayName || 'una cuenta borrada'} ·{' '}
+                {i.email} · {t(`tenancy.roles.${i.role}`)} · invitado/a por{' '}
+                {i.invitedBy.displayName || 'una cuenta borrada'} ·{' '}
                 {i.status === 'expired'
                   ? 'caducada'
                   : i.lastSentAt

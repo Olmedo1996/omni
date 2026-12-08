@@ -49,7 +49,7 @@ Todas van en la misma rama y PR. El código que genera la CLI de shadcn puede su
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T1, T6
 
-## T6 · Pantallas de acceso de tenancy  [estado: todo]
+## T6 · Pantallas de acceso de tenancy  [estado: done]
 - Módulo dueño: web (tenancy)
 - Depende de: T4
 - Archivos probables: `src/modules/tenancy/presentation/{pages/{invite,setup,welcome}-page.tsx,components/{invitation-card,setup-form,create-tenant-form}.tsx,view-models/messages.ts}`, todos los consumidores de `errorMessage`, `fieldErrors` y `ROLE_LABELS` (miembros, empresa, selector), `locales/*/tenancy.ts`, `join-pages.test.tsx`, `settings-pages.test.tsx`

@@ -1,16 +1,21 @@
+import { useTranslation } from 'react-i18next';
+
+import { type Message, useTranslateMessage } from '@/shared/i18n/message';
+
 import type { TenantSummary } from '../../domain/tenant';
-import { ROLE_LABELS } from '../view-models/messages';
 
 export interface TenantSwitcherProps {
   activeId: string | undefined;
   tenants: TenantSummary[];
   pending: boolean;
-  error?: string;
+  error?: Message;
   onSwitch: (id: string) => void;
 }
 
 /** The active company and the others with the role in each (spec 0004 §9). */
 export function TenantSwitcher({ activeId, tenants, pending, error, onSwitch }: TenantSwitcherProps) {
+  const { t } = useTranslation();
+  const translate = useTranslateMessage();
   if (tenants.length === 0) return null;
   return (
     <div>
@@ -22,13 +27,13 @@ export function TenantSwitcher({ activeId, tenants, pending, error, onSwitch }: 
         aria-busy={pending || undefined}
         onChange={(e) => onSwitch(e.target.value)}
       >
-        {tenants.map((t) => (
-          <option key={t.id} value={t.id}>
-            {t.name} · {ROLE_LABELS[t.role]}
+        {tenants.map((company) => (
+          <option key={company.id} value={company.id}>
+            {company.name} · {t(`tenancy.roles.${company.role}`)}
           </option>
         ))}
       </select>
-      {error ? <p role="alert">{error}</p> : null}
+      {error ? <p role="alert">{translate(error)}</p> : null}
     </div>
   );
 }

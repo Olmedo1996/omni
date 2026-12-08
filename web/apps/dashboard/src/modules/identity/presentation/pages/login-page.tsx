@@ -1,13 +1,11 @@
 import { Button } from '@omni/ui/components/button';
+import { TEXT_LINK } from '@omni/ui/lib/utils';
 import { getRouteApi, Link, useRouter } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-
 import { useTranslateMessage } from '@/shared/i18n/message';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
-
 import { EmailNotVerifiedError } from '../../domain/errors';
 import { LoginForm } from '../components/login-form';
-import { TEXT_LINK } from '../components/text-link';
 import { useLoginForm } from '../hooks/forms/use-login-form';
 import { useResendVerification } from '../hooks/mutations/use-account-mutations';
 import { useLogin } from '../hooks/mutations/use-login';

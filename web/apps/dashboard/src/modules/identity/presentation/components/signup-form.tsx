@@ -1,5 +1,6 @@
 import { Button } from '@omni/ui/components/button';
 import { FieldGroup } from '@omni/ui/components/field';
+import { FormError, FormStatus } from '@omni/ui/components/form-alert';
 import { PageHeader } from '@omni/ui/components/page-header';
 import { TextField } from '@omni/ui/components/text-field';
 import type { ReactNode } from 'react';
@@ -7,8 +8,6 @@ import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { type Message, useTranslateMessage } from '@/shared/i18n/message';
 import { LIMITS } from '@/shared/limits';
-
-import { FormError, FormStatus } from './form-alert';
 
 export interface SignupValues {
   email: string;
@@ -69,7 +68,7 @@ export function SignupForm({ form, onSubmit, pending, error, sentTo, links }: Si
             error={translate(errors.password?.message)}
             {...form.register('password')}
           />
-          <FormError message={error} />
+          <FormError message={translate(error)} />
           <Button type="submit" disabled={pending}>
             {pending ? t('identity.signup.submitting') : t('identity.signup.submit')}
           </Button>

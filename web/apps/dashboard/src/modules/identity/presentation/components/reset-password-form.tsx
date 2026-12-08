@@ -1,13 +1,12 @@
 import { Button } from '@omni/ui/components/button';
 import { FieldGroup } from '@omni/ui/components/field';
+import { FormError } from '@omni/ui/components/form-alert';
 import { PageHeader } from '@omni/ui/components/page-header';
 import { TextField } from '@omni/ui/components/text-field';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { type Message, useTranslateMessage } from '@/shared/i18n/message';
 import { LIMITS } from '@/shared/limits';
-
-import { FormError } from './form-alert';
 
 export interface ResetPasswordValues {
   password: string;
@@ -39,7 +38,7 @@ export function ResetPasswordForm({ form, onSubmit, pending, error }: ResetPassw
             error={translate(errors.password?.message)}
             {...form.register('password')}
           />
-          <FormError message={error} />
+          <FormError message={translate(error)} />
           <Button type="submit" disabled={pending}>
             {pending ? t('identity.reset.submitting') : t('identity.reset.submit')}
           </Button>

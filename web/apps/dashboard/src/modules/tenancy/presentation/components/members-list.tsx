@@ -1,8 +1,8 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import type { Member } from '../../domain/member';
 import { ROLES, type Role } from '../../domain/role';
-import { ROLE_LABELS } from '../view-models/messages';
 
 export interface MembersListProps {
   members: Member[];
@@ -16,6 +16,7 @@ export interface MembersListProps {
 /** Members with their role; admins change roles and remove (asking first). */
 export function MembersList({ members, canManage, busyId, onChangeRole, onRemove }: MembersListProps) {
   // Local UI state only: which row asks "¿seguro?".
+  const { t } = useTranslation();
   const [confirming, setConfirming] = useState<string | null>(null);
   return (
     <table>
@@ -43,12 +44,12 @@ export function MembersList({ members, canManage, busyId, onChangeRole, onRemove
                 >
                   {ROLES.map((r) => (
                     <option key={r} value={r}>
-                      {ROLE_LABELS[r]}
+                      {t(`tenancy.roles.${r}`)}
                     </option>
                   ))}
                 </select>
               ) : (
-                ROLE_LABELS[m.role]
+                t(`tenancy.roles.${m.role}`)
               )}
             </td>
             {canManage ? (

@@ -1,7 +1,7 @@
+import { TextField } from '@omni/ui/components/text-field';
 import type { FormEvent } from 'react';
-
+import { type Message, useTranslateMessage } from '@/shared/i18n/message';
 import type { Locale, SettingsChanges, TenantSettings } from '../../domain/tenant';
-import { Field } from './field';
 
 export interface GeneralSettingsFormProps {
   settings: TenantSettings;
@@ -10,7 +10,7 @@ export interface GeneralSettingsFormProps {
   timeZones: string[];
   pending: boolean;
   saved: boolean;
-  error?: string;
+  error?: Message;
   /** Someone else saved in between: offer to reload. */
   conflict: boolean;
   fieldErrors: Record<string, string>;
@@ -20,6 +20,7 @@ export interface GeneralSettingsFormProps {
 
 export function GeneralSettingsForm(props: GeneralSettingsFormProps) {
   const { settings, canEdit, timeZones, pending, saved, error, conflict, fieldErrors, onSubmit, onReload } = props;
+  const translate = useTranslateMessage();
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -34,13 +35,13 @@ export function GeneralSettingsForm(props: GeneralSettingsFormProps) {
     // key: a reload shows the new values in the uncontrolled inputs.
     <form key={settings.version} noValidate onSubmit={submit} aria-label="Ajustes generales">
       <fieldset disabled={!canEdit || pending}>
-        <Field
+        <TextField
           id="settings-name"
           name="name"
           label="Nombre"
           defaultValue={settings.name}
           maxLength={100}
-          error={fieldErrors.name}
+          error={translate(fieldErrors.name)}
         />
         <div>
           <label htmlFor="settings-locale">Idioma</label>
@@ -58,7 +59,7 @@ export function GeneralSettingsForm(props: GeneralSettingsFormProps) {
               </option>
             ))}
           </select>
-          {fieldErrors.time_zone ? <p role="alert">{fieldErrors.time_zone}</p> : null}
+          {fieldErrors.time_zone ? <p role="alert">{translate(fieldErrors.time_zone)}</p> : null}
         </div>
       </fieldset>
       {canEdit ? (
@@ -69,7 +70,7 @@ export function GeneralSettingsForm(props: GeneralSettingsFormProps) {
         <p>Solo un administrador puede cambiar estos ajustes.</p>
       )}
       {saved ? <p role="status">Guardado.</p> : null}
-      {error ? <p role="alert">{error}</p> : null}
+      {error ? <p role="alert">{translate(error)}</p> : null}
       {conflict ? (
         <button type="button" onClick={onReload}>
           Recargar

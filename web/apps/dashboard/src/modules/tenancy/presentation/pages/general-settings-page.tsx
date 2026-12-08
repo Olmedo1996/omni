@@ -1,3 +1,5 @@
+import { useTranslateMessage } from '@/shared/i18n/message';
+
 import { VersionConflictError } from '../../domain/errors';
 import { can } from '../../domain/role';
 import { GeneralSettingsForm } from '../components/general-settings-form';
@@ -15,6 +17,7 @@ function timeZones(): string[] {
 
 /** /settings/general (spec 0004 §9): name, language and time zone of the company. */
 export function GeneralSettingsPage() {
+  const translate = useTranslateMessage();
   const query = useTenantSettings();
   const update = useUpdateTenant();
   return (
@@ -39,7 +42,7 @@ export function GeneralSettingsPage() {
           }}
         />
       ) : query.isError ? (
-        <p role="alert">{errorMessage(query.error)}</p>
+        <p role="alert">{translate(errorMessage(query.error))}</p>
       ) : (
         <p>Cargando…</p>
       )}

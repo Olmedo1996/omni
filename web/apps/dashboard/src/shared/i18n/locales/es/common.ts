@@ -29,6 +29,7 @@ export const common = {
     password_too_long: 'Máximo {{passwordMax}} caracteres.',
     password_too_common: 'Es una contraseña demasiado común. Elige otra.',
     password_equals_email: 'La contraseña no puede ser tu email.',
+    invalid_role: 'Rol no válido.',
     invalid_password: 'La contraseña no es correcta.',
   },
 } as const;

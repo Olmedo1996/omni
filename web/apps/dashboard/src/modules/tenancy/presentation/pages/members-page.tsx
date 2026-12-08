@@ -1,5 +1,7 @@
 import { useState } from 'react';
 
+import { useTranslateMessage } from '@/shared/i18n/message';
+
 import { can } from '../../domain/role';
 import { InvitationsSection } from '../components/invitations-section';
 import { MembersList } from '../components/members-list';
@@ -16,6 +18,7 @@ import { errorMessage, fieldErrors } from '../view-models/messages';
 
 /** /settings/members (spec 0004 §9): members and, for admins, invitations. */
 export function MembersPage() {
+  const translate = useTranslateMessage();
   const active = useActiveTenant();
   const role = active.data?.role ?? 'agent';
   const canManage = can(role, 'members.manage');
@@ -50,11 +53,11 @@ export function MembersPage() {
           }}
         />
       ) : members.isError ? (
-        <p role="alert">{errorMessage(members.error)}</p>
+        <p role="alert">{translate(errorMessage(members.error))}</p>
       ) : (
         <p>Cargando…</p>
       )}
-      {memberError ? <p role="alert">{errorMessage(memberError)}</p> : null}
+      {memberError ? <p role="alert">{translate(errorMessage(memberError))}</p> : null}
 
       {confirmLeave ? (
         <p>
@@ -71,7 +74,7 @@ export function MembersPage() {
           Salir de la empresa
         </button>
       )}
-      {leave.error ? <p role="alert">{errorMessage(leave.error)}</p> : null}
+      {leave.error ? <p role="alert">{translate(errorMessage(leave.error))}</p> : null}
 
       {invitations.data ? (
         <InvitationsSection

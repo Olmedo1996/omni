@@ -1,12 +1,10 @@
+import { TEXT_LINK } from '@omni/ui/lib/utils';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
-
 import { ValidationError } from '../../domain/errors';
 import { SignupForm, type SignupValues } from '../components/signup-form';
-import { TEXT_LINK } from '../components/text-link';
 import { useSignupForm } from '../hooks/forms/use-account-forms';
 import { useSignup } from '../hooks/mutations/use-account-mutations';
 import { formErrorMessage, toFieldMessages } from '../view-models/auth-error';

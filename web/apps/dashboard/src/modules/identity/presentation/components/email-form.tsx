@@ -1,13 +1,11 @@
 import { Button } from '@omni/ui/components/button';
 import { FieldGroup } from '@omni/ui/components/field';
+import { FormError, FormStatus } from '@omni/ui/components/form-alert';
 import { TextField } from '@omni/ui/components/text-field';
 import type { ReactNode } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-
 import { type Message, useTranslateMessage } from '@/shared/i18n/message';
-
-import { FormError, FormStatus } from './form-alert';
 
 export interface EmailValues {
   email: string;
@@ -55,7 +53,7 @@ export function EmailForm({
           {...form.register('email')}
         />
         {done ? <FormStatus>{done}</FormStatus> : null}
-        <FormError message={error} />
+        <FormError message={translate(error)} />
         <Button type="submit" disabled={pending}>
           {submitLabel}
         </Button>

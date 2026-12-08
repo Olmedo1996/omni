@@ -1,14 +1,12 @@
 import { Button } from '@omni/ui/components/button';
 import { FieldGroup } from '@omni/ui/components/field';
+import { FormError, FormStatus } from '@omni/ui/components/form-alert';
 import { PageHeader } from '@omni/ui/components/page-header';
 import { TextField } from '@omni/ui/components/text-field';
 import type { ReactNode } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-
 import { type Message, useTranslateMessage } from '@/shared/i18n/message';
-
-import { FormError, FormStatus } from './form-alert';
 
 export interface LoginValues {
   email: string;
@@ -55,7 +53,7 @@ export function LoginForm({ form, onSubmit, pending, error, expired, errorAction
             error={translate(errors.password?.message)}
             {...form.register('password')}
           />
-          <FormError message={error}>{errorAction}</FormError>
+          <FormError message={translate(error)}>{errorAction}</FormError>
           <Button type="submit" disabled={pending}>
             {pending ? t('identity.login.submitting') : t('identity.login.submit')}
           </Button>

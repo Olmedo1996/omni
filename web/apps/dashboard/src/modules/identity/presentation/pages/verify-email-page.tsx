@@ -1,15 +1,14 @@
 import { Button } from '@omni/ui/components/button';
+import { FormError, FormStatus } from '@omni/ui/components/form-alert';
 import { PageHeader } from '@omni/ui/components/page-header';
+import { TEXT_LINK } from '@omni/ui/lib/utils';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-
+import { useTranslateMessage } from '@/shared/i18n/message';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
-
 import { InvalidTokenError } from '../../domain/errors';
 import { EmailForm } from '../components/email-form';
-import { FormError, FormStatus } from '../components/form-alert';
-import { TEXT_LINK } from '../components/text-link';
 import { useEmailForm } from '../hooks/forms/use-account-forms';
 import { useResendVerification, useVerifyEmail } from '../hooks/mutations/use-account-mutations';
 import { useTokenFromUrl } from '../hooks/use-token-from-url';
@@ -39,6 +38,7 @@ function ResendForm() {
 /** Confirms on open (the link from the email), then removes the token from the URL. */
 export function VerifyEmailPage() {
   const { t } = useTranslation();
+  const translate = useTranslateMessage();
   const verify = useVerifyEmail();
   const { mutate } = verify;
   const token = useTokenFromUrl(
@@ -64,7 +64,7 @@ export function VerifyEmailPage() {
     return (
       <section className="flex flex-col gap-5">
         <PageHeader title={t('identity.verify.invalidTitle')} />
-        <FormError message={formErrorMessage(new InvalidTokenError())} />
+        <FormError message={translate(formErrorMessage(new InvalidTokenError()))} />
         <ResendForm />
       </section>
     );
@@ -73,7 +73,7 @@ export function VerifyEmailPage() {
     return (
       <section className="flex flex-col gap-5">
         <PageHeader title={t('identity.verify.title')} />
-        <FormError message={formErrorMessage(verify.error)} />
+        <FormError message={translate(formErrorMessage(verify.error))} />
         <Button type="button" onClick={() => mutate(token)}>
           {t('common.retry')}
         </Button>

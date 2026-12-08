@@ -1,16 +1,13 @@
 import { Alert, AlertDescription } from '@omni/ui/components/alert';
-import type { ReactNode } from 'react';
-
-import { type Message, useTranslateMessage } from '@/shared/i18n/message';
+import type * as React from 'react';
 
 /** The error of a whole form, announced to screen readers; `children` is what to do about it. */
-export function FormError({ message, children }: { message?: Message; children?: ReactNode }) {
-  const translate = useTranslateMessage();
+export function FormError({ message, children }: { message?: string; children?: React.ReactNode }) {
   if (!message) return null;
   return (
     <Alert variant="destructive">
       <AlertDescription>
-        <p>{translate(message)}</p>
+        <p>{message}</p>
         {children}
       </AlertDescription>
     </Alert>
@@ -18,7 +15,7 @@ export function FormError({ message, children }: { message?: Message; children?:
 }
 
 /** Good news, announced politely. */
-export function FormStatus({ children }: { children: ReactNode }) {
+export function FormStatus({ children }: { children: React.ReactNode }) {
   return (
     <Alert role="status">
       <AlertDescription>{children}</AlertDescription>
