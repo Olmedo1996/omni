@@ -76,7 +76,7 @@ Todas van en la misma rama y PR. El código que genera la CLI de shadcn puede su
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T9
 
-## T9 · Ajustes de empresa y miembros  [estado: todo]
+## T9 · Ajustes de empresa y miembros  [estado: done]
 - Módulo dueño: web (tenancy)
 - Depende de: T7
 - Archivos probables: `src/modules/tenancy/presentation/{pages/{general-settings,members}-page.tsx,components/{general-settings-form,members-list,invitations-section}.tsx}`, `@omni/ui` (Table, Badge, AlertDialog, `page-header`), `locales/*/tenancy.ts`, `settings-pages.test.tsx`

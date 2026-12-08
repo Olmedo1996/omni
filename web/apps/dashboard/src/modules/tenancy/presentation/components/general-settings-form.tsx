@@ -1,7 +1,17 @@
+import { Button } from '@omni/ui/components/button';
+import { FieldGroup, FieldSet } from '@omni/ui/components/field';
+import { FormError, FormStatus } from '@omni/ui/components/form-alert';
+import { NativeSelectOption } from '@omni/ui/components/native-select';
+import { SelectField } from '@omni/ui/components/select-field';
 import { TextField } from '@omni/ui/components/text-field';
 import type { FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+
 import { type Message, useTranslateMessage } from '@/shared/i18n/message';
-import type { Locale, SettingsChanges, TenantSettings } from '../../domain/tenant';
+import { LIMITS } from '@/shared/limits';
+import { LOCALES } from '@/shared/preferences/locale';
+
+import type { SettingsChanges, TenantSettings } from '../../domain/tenant';
 
 export interface GeneralSettingsFormProps {
   settings: TenantSettings;
@@ -13,6 +23,7 @@ export interface GeneralSettingsFormProps {
   error?: Message;
   /** Someone else saved in between: offer to reload. */
   conflict: boolean;
+  /** Field name → message key. */
   fieldErrors: Record<string, string>;
   onSubmit: (changes: SettingsChanges) => void;
   onReload: () => void;
@@ -20,6 +31,7 @@ export interface GeneralSettingsFormProps {
 
 export function GeneralSettingsForm(props: GeneralSettingsFormProps) {
   const { settings, canEdit, timeZones, pending, saved, error, conflict, fieldErrors, onSubmit, onReload } = props;
+  const { t } = useTranslation();
   const translate = useTranslateMessage();
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -33,49 +45,60 @@ export function GeneralSettingsForm(props: GeneralSettingsFormProps) {
   const zones = timeZones.includes(settings.timeZone) ? timeZones : [settings.timeZone, ...timeZones];
   return (
     // key: a reload shows the new values in the uncontrolled inputs.
-    <form key={settings.version} noValidate onSubmit={submit} aria-label="Ajustes generales">
-      <fieldset disabled={!canEdit || pending}>
-        <TextField
-          id="settings-name"
-          name="name"
-          label="Nombre"
-          defaultValue={settings.name}
-          maxLength={100}
-          error={translate(fieldErrors.name)}
-        />
-        <div>
-          <label htmlFor="settings-locale">Idioma</label>
-          <select id="settings-locale" name="default_locale" defaultValue={settings.defaultLocale satisfies Locale}>
-            <option value="es">Español</option>
-            <option value="en">English</option>
-          </select>
-        </div>
-        <div>
-          <label htmlFor="settings-tz">Zona horaria</label>
-          <select id="settings-tz" name="time_zone" defaultValue={settings.timeZone}>
-            {zones.map((z) => (
-              <option key={z} value={z}>
-                {z}
-              </option>
+    <form key={settings.version} noValidate onSubmit={submit} aria-label={t('tenancy.settings.title')}>
+      <FieldGroup>
+        <FieldSet disabled={!canEdit || pending}>
+          <TextField
+            id="settings-name"
+            name="name"
+            label={t('tenancy.settings.name')}
+            defaultValue={settings.name}
+            maxLength={LIMITS.nameMax}
+            error={translate(fieldErrors.name)}
+          />
+          <SelectField
+            id="settings-locale"
+            name="default_locale"
+            label={t('common.language')}
+            defaultValue={settings.defaultLocale}
+            error={translate(fieldErrors.default_locale)}
+          >
+            {LOCALES.map((locale) => (
+              <NativeSelectOption key={locale} value={locale}>
+                {t(`common.languages.${locale}`)}
+              </NativeSelectOption>
             ))}
-          </select>
-          {fieldErrors.time_zone ? <p role="alert">{translate(fieldErrors.time_zone)}</p> : null}
-        </div>
-      </fieldset>
-      {canEdit ? (
-        <button type="submit" disabled={pending}>
-          {pending ? 'Guardando…' : 'Guardar'}
-        </button>
-      ) : (
-        <p>Solo un administrador puede cambiar estos ajustes.</p>
-      )}
-      {saved ? <p role="status">Guardado.</p> : null}
-      {error ? <p role="alert">{translate(error)}</p> : null}
-      {conflict ? (
-        <button type="button" onClick={onReload}>
-          Recargar
-        </button>
-      ) : null}
+          </SelectField>
+          <SelectField
+            id="settings-tz"
+            name="time_zone"
+            label={t('tenancy.settings.timeZone')}
+            defaultValue={settings.timeZone}
+            error={translate(fieldErrors.time_zone)}
+          >
+            {zones.map((z) => (
+              <NativeSelectOption key={z} value={z}>
+                {z}
+              </NativeSelectOption>
+            ))}
+          </SelectField>
+        </FieldSet>
+        {saved ? <FormStatus>{t('tenancy.settings.saved')}</FormStatus> : null}
+        <FormError message={translate(error)}>
+          {conflict ? (
+            <Button type="button" variant="outline" onClick={onReload}>
+              {t('tenancy.settings.reload')}
+            </Button>
+          ) : null}
+        </FormError>
+        {canEdit ? (
+          <Button type="submit" disabled={pending}>
+            {pending ? t('tenancy.settings.saving') : t('tenancy.settings.save')}
+          </Button>
+        ) : (
+          <p className="text-muted-foreground">{t('tenancy.settings.adminOnly')}</p>
+        )}
+      </FieldGroup>
     </form>
   );
 }

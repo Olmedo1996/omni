@@ -1,4 +1,8 @@
-import { useState } from 'react';
+import { Badge } from '@omni/ui/components/badge';
+import { Button } from '@omni/ui/components/button';
+import { ConfirmDialog } from '@omni/ui/components/confirm-dialog';
+import { NativeSelect, NativeSelectOption } from '@omni/ui/components/native-select';
+import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@omni/ui/components/table';
 import { useTranslation } from 'react-i18next';
 
 import type { Member } from '../../domain/member';
@@ -15,71 +19,67 @@ export interface MembersListProps {
 
 /** Members with their role; admins change roles and remove (asking first). */
 export function MembersList({ members, canManage, busyId, onChangeRole, onRemove }: MembersListProps) {
-  // Local UI state only: which row asks "¿seguro?".
   const { t } = useTranslation();
-  const [confirming, setConfirming] = useState<string | null>(null);
   return (
-    <table>
-      <caption>Miembros</caption>
-      <thead>
-        <tr>
-          <th scope="col">Nombre</th>
-          <th scope="col">Email</th>
-          <th scope="col">Rol</th>
-          {canManage ? <th scope="col">Acciones</th> : null}
-        </tr>
-      </thead>
-      <tbody>
+    <Table>
+      <TableCaption className="sr-only">{t('tenancy.members.title')}</TableCaption>
+      <TableHeader>
+        <TableRow>
+          <TableHead scope="col">{t('tenancy.members.member')}</TableHead>
+          <TableHead scope="col">{t('tenancy.members.role')}</TableHead>
+          {canManage ? <TableHead scope="col">{t('tenancy.members.actions')}</TableHead> : null}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {members.map((m) => (
-          <tr key={m.userId}>
-            <td>{m.displayName}</td>
-            <td>{m.email}</td>
-            <td>
+          <TableRow key={m.userId}>
+            {/* Name and email share the cell, which wraps: the table fits narrow screens. */}
+            <TableCell className="whitespace-normal">
+              <span className="block font-medium wrap-anywhere">{m.displayName}</span>
+              <span className="block text-muted-foreground wrap-anywhere">{m.email}</span>
+            </TableCell>
+            <TableCell>
               {canManage ? (
-                <select
-                  aria-label={`Rol de ${m.displayName}`}
+                <NativeSelect
+                  aria-label={t('tenancy.members.roleOf', { name: m.displayName })}
                   value={m.role}
                   disabled={busyId === m.userId}
                   onChange={(e) => onChangeRole(m.userId, e.target.value as Role)}
                 >
                   {ROLES.map((r) => (
-                    <option key={r} value={r}>
+                    <NativeSelectOption key={r} value={r}>
                       {t(`tenancy.roles.${r}`)}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </select>
+                </NativeSelect>
               ) : (
-                t(`tenancy.roles.${m.role}`)
+                <Badge variant="secondary">{t(`tenancy.roles.${m.role}`)}</Badge>
               )}
-            </td>
+            </TableCell>
             {canManage ? (
-              <td>
-                {confirming === m.userId ? (
-                  <>
-                    <span>¿Quitar a {m.displayName}?</span>{' '}
-                    <button
+              <TableCell>
+                <ConfirmDialog
+                  trigger={
+                    <Button
                       type="button"
-                      onClick={() => {
-                        setConfirming(null);
-                        onRemove(m.userId);
-                      }}
+                      variant="outline"
+                      disabled={busyId === m.userId}
+                      aria-label={t('tenancy.members.removeNamed', { name: m.displayName })}
                     >
-                      Sí, quitar
-                    </button>{' '}
-                    <button type="button" onClick={() => setConfirming(null)}>
-                      Cancelar
-                    </button>
-                  </>
-                ) : (
-                  <button type="button" disabled={busyId === m.userId} onClick={() => setConfirming(m.userId)}>
-                    Quitar a {m.displayName}
-                  </button>
-                )}
-              </td>
+                      {t('tenancy.members.remove')}
+                    </Button>
+                  }
+                  title={t('tenancy.members.removeConfirm', { name: m.displayName })}
+                  description={t('tenancy.members.removeDescription')}
+                  confirmLabel={t('tenancy.members.yesRemove')}
+                  cancelLabel={t('tenancy.members.cancel')}
+                  onConfirm={() => onRemove(m.userId)}
+                />
+              </TableCell>
             ) : null}
-          </tr>
+          </TableRow>
         ))}
-      </tbody>
-    </table>
+      </TableBody>
+    </Table>
   );
 }

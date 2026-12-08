@@ -1,6 +1,15 @@
+import { Button } from '@omni/ui/components/button';
+import { ConfirmDialog } from '@omni/ui/components/confirm-dialog';
+import { FormError } from '@omni/ui/components/form-alert';
+import { PageContainer, PageHeader } from '@omni/ui/components/page-header';
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
+import { currentUserQueryOptions } from '@/modules/identity';
+import { useContainer } from '@/shared/di/container-context';
 import { useTranslateMessage } from '@/shared/i18n/message';
+import { useDocumentTitle } from '@/shared/i18n/use-document-title';
 
 import { can } from '../../domain/role';
 import { InvitationsSection } from '../components/invitations-section';
@@ -19,6 +28,9 @@ import { errorMessage, fieldErrors } from '../view-models/messages';
 /** /settings/members (spec 0004 §9): members and, for admins, invitations. */
 export function MembersPage() {
   const translate = useTranslateMessage();
+  const { t } = useTranslation();
+  useDocumentTitle('tenancy.members.title');
+  const me = useQuery(currentUserQueryOptions(useContainer()));
   const active = useActiveTenant();
   const role = active.data?.role ?? 'agent';
   const canManage = can(role, 'members.manage');
@@ -30,14 +42,13 @@ export function MembersPage() {
   const invite = useInvite();
   const resend = useResendInvitation();
   const revoke = useRevokeInvitation();
-  const [confirmLeave, setConfirmLeave] = useState(false);
   const [inviteKey, setInviteKey] = useState(0);
 
   const memberError = changeRole.error ?? remove.error;
   const invitationError = resend.error ?? revoke.error;
   return (
-    <section>
-      <h1>Miembros</h1>
+    <PageContainer>
+      <PageHeader title={t('tenancy.members.title')} />
       {members.data ? (
         <MembersList
           members={members.data}
@@ -53,32 +64,32 @@ export function MembersPage() {
           }}
         />
       ) : members.isError ? (
-        <p role="alert">{translate(errorMessage(members.error))}</p>
+        <FormError message={translate(errorMessage(members.error))} />
       ) : (
-        <p>Cargando…</p>
+        <p role="status">{t('common.loading')}</p>
       )}
-      {memberError ? <p role="alert">{translate(errorMessage(memberError))}</p> : null}
+      <FormError message={memberError ? translate(errorMessage(memberError)) : undefined} />
 
-      {confirmLeave ? (
-        <p>
-          ¿Seguro que quieres salir de {active.data?.name}? Perderás el acceso.{' '}
-          <button type="button" disabled={leave.isPending} onClick={() => leave.mutate()}>
-            Sí, salir
-          </button>{' '}
-          <button type="button" onClick={() => setConfirmLeave(false)}>
-            Cancelar
-          </button>
-        </p>
-      ) : (
-        <button type="button" onClick={() => setConfirmLeave(true)}>
-          Salir de la empresa
-        </button>
-      )}
-      {leave.error ? <p role="alert">{translate(errorMessage(leave.error))}</p> : null}
+      <div>
+        <ConfirmDialog
+          trigger={
+            <Button type="button" variant="outline" disabled={leave.isPending}>
+              {t('tenancy.members.leave')}
+            </Button>
+          }
+          title={t('tenancy.members.leaveConfirm', { company: active.data?.name ?? '' })}
+          description={t('tenancy.members.leaveDescription')}
+          confirmLabel={t('tenancy.members.yesLeave')}
+          cancelLabel={t('tenancy.members.cancel')}
+          onConfirm={() => leave.mutate()}
+        />
+      </div>
+      <FormError message={leave.error ? translate(errorMessage(leave.error)) : undefined} />
 
       {invitations.data ? (
         <InvitationsSection
           invitations={invitations.data}
+          timeZone={me.data?.timeZone ?? 'UTC'}
           invitePending={invite.isPending}
           inviteError={invite.error ? errorMessage(invite.error) : undefined}
           inviteFieldErrors={fieldErrors(invite.error)}
@@ -90,6 +101,6 @@ export function MembersPage() {
           onRevoke={(id) => revoke.mutate(id)}
         />
       ) : null}
-    </section>
+    </PageContainer>
   );
 }
