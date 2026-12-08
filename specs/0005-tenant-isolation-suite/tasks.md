@@ -65,7 +65,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md)
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T6, T8, T9
 
-## T8 · Claves de Valkey y jobs de empresa  [estado: todo]
+## T8 · Claves de Valkey y jobs de empresa  [estado: done]
 - Módulo dueño: platform
 - Depende de: T5
 - Archivos probables: `tests/isolation/{keys_integration_test.go,jobs_integration_test.go,tenancy.go}`
