@@ -1,6 +1,6 @@
 # 0005 · Suite de aislamiento entre empresas
 
-**Estado:** Approved (Diego, 2026-12-07) · **Módulo dueño:** platform (`tests/isolation`, `tests/testkit`) · **Fecha:** 2026-12-07
+**Estado:** Implemented (2026-12-07; aprobada por Diego el 2026-12-07) · **Módulo dueño:** platform (`tests/isolation`, `tests/testkit`) · **Fecha:** 2026-12-07
 
 > Cuarta spec de la Fase 1 en el backlog de la [spec 0000](../0000-mvp-scope/spec.md#16-backlog-ordenado-de-specs). Depende de la [0004](../0004-tenancy-memberships/spec.md). Cubre [MULTITENANCY_SECURITY.md §9](../../docs/MULTITENANCY_SECURITY.md) y aporta al hito H1 ("dos empresas en paralelo sin verse"). Investigación: [chatwoot-tenant-isolation.md](../../docs/research/chatwoot-tenant-isolation.md). En este documento, **empresa** = tenant; A es la empresa atacante y B la atacada.
 
@@ -169,19 +169,19 @@ La spec **es** de tests. Estructura:
 
 ## 12. Criterios de aceptación
 
-- [ ] Dada una operación nueva en el contrato sin declarar, cuando se ejecuta `make check` sin Docker, entonces falla y la nombra. Lo mismo con un job y con una declaración sobrante.
-- [ ] Cada operación de empresa responde 401 sin sesión, 403 `no_active_tenant` sin empresa activa y 409 `active_tenant_changed` con `X-Omni-Tenant` de otra empresa.
-- [ ] Un id de B recibe la misma respuesta que un id inexistente en cada operación de empresa que recibe ids.
-- [ ] Con el `tenant_id` de B colado en el cuerpo y en la URL de cada operación de empresa, B no cambia.
-- [ ] Cada operación de usuario o pública que recibe una referencia a una empresa tiene su ataque; sin él `make check` falla.
-- [ ] Ninguna respuesta a A contiene textos marcados ni ids de B que A no haya enviado, y las filas de B quedan idénticas tras los ataques.
-- [ ] En cada tabla con `tenant_id`, A no puede leer, cambiar, borrar ni insertar filas de B; una tabla sin filas de B hace fallar la suite.
-- [ ] La prueba de esquema falla, nombrando el objeto, ante una tabla sin `tenant_id` que no está en la lista de globales, y ante una FK entre tablas de empresa sin `tenant_id`.
-- [ ] Todas las claves de Valkey tras ejercitar la API empiezan por `rate:rl:` o `t:<empresa>:`.
-- [ ] Cada job de empresa con dos empresas distintas se cancela, y con un objeto de B termina sin efectos; en ambos casos sin correo ni cambios en la BD.
-- [ ] Con admins de A y de B trabajando en paralelo, ninguno ve ni cambia datos del otro.
-- [ ] `tests/testkit` es el único sitio de las ayudas comunes y `tests/isolation` tiene un archivo de registro por módulo.
-- [ ] `make check` y `make test-int` en verde.
+- [x] Dada una operación nueva en el contrato sin declarar, cuando se ejecuta `make check` sin Docker, entonces falla y la nombra. Lo mismo con un job y con una declaración sobrante. — `declarations_test.go` (`EverythingIsDeclared`, `DetectsOmissions`)
+- [x] Cada operación de empresa responde 401 sin sesión, 403 `no_active_tenant` sin empresa activa y 409 `active_tenant_changed` con `X-Omni-Tenant` de otra empresa. — `operations_integration_test.go` (`TenantOperations`); `tenancy/anonymous_integration_test.go`
+- [x] Un id de B recibe la misma respuesta que un id inexistente en cada operación de empresa que recibe ids. — `TenantOperations`
+- [x] Con el `tenant_id` de B colado en el cuerpo y en la URL de cada operación de empresa, B no cambia. — `TenantOperations`
+- [x] Cada operación de usuario o pública que recibe una referencia a una empresa tiene su ataque; sin él `make check` falla. — `DetectsOmissions` (`noAttack`) y `references_integration_test.go`
+- [x] Ninguna respuesta a A contiene textos marcados ni ids de B que A no haya enviado, y las filas de B quedan idénticas tras los ataques. — `TenantOperations`, `UserReadsShowNothingOfB`, `LeakDetector`, `CompanyReferences`
+- [x] En cada tabla con `tenant_id`, A no puede leer, cambiar, borrar ni insertar filas de B; una tabla sin filas de B hace fallar la suite. — `tables_integration_test.go` (`TenantTables`)
+- [x] La prueba de esquema falla, nombrando el objeto, ante una tabla sin `tenant_id` que no está en la lista de globales, y ante una FK entre tablas de empresa sin `tenant_id`. — `internal/platform/tx` (`GlobalTablesAreListedAndForeignKeysKeepTheTenant`)
+- [x] Todas las claves de Valkey tras ejercitar la API empiezan por `rate:rl:` o `t:<empresa>:`. — `keys_integration_test.go` (`ValkeyKeys`, `BadKeys`)
+- [x] Cada job de empresa con dos empresas distintas se cancela, y con un objeto de B termina sin efectos; en ambos casos sin correo ni cambios en la BD. — `jobs_integration_test.go` (`TenantJobs`)
+- [x] Con admins de A y de B trabajando en paralelo, ninguno ve ni cambia datos del otro. — `parallel_integration_test.go` (`TwoCompaniesInParallel`)
+- [x] `tests/testkit` es el único sitio de las ayudas comunes y `tests/isolation` tiene un archivo de registro por módulo. — `tests/testkit`, `tests/isolation/{platform,identity,tenancy}.go`
+- [x] `make check` y `make test-int` en verde. — `make check`, `make test-int` (2026-12-07)
 
 ## 13. Rollout
 

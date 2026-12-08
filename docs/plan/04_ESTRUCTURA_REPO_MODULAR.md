@@ -56,7 +56,9 @@ omni/
 │       ├── api-client/           # GENERADO por Orval (no editar a mano)
 │       ├── realtime-client/      # cliente WS tipado + reconexión
 │       └── config/               # biome, tsconfig, tailwind preset compartidos
-├── tests/
+├── tests/                        # solo lo transversal; los tests de un módulo van junto a su código
+│   ├── testkit/                  # ayudas Go comunes (API completa, sesión, datos)
+│   ├── isolation/                # suite de aislamiento entre empresas + un registro por módulo (spec 0005)
 │   ├── e2e/                      # Playwright
 │   └── load/                     # k6
 └── scripts/

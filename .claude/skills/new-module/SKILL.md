@@ -35,4 +35,5 @@ Módulo: $ARGUMENTS
               desc: los casos de uso dependen de puertos (app/ports.go), no de adaptadores
    ```
    Las reglas generales (`platform-no-modules`, `domain-pure`) ya cubren a todos los módulos. Comprueba a mano que un import prohibido hace fallar `golangci-lint run --enable-only depguard ./...` y bórralo.
-5. Ejecuta `make check`. Informa de la estructura creada.
+5. Crea el registro de aislamiento `tests/isolation/$ARGUMENTS.go` (spec 0005) y añádelo a `Modules()` en `tests/isolation/registry.go`. Declara ahí sus operaciones y jobs, y siembra en `Seed` filas de cada tabla suya con `tenant_id` (ver `docs/MULTITENANCY_SECURITY.md` §9).
+6. Ejecuta `make check`. Informa de la estructura creada.

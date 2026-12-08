@@ -83,7 +83,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md)
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T6, T7, T8
 
-## T10 · Documentación  [estado: todo]
+## T10 · Documentación  [estado: done]
 - Módulo dueño: platform
 - Depende de: T6–T9
 - Archivos probables: `docs/MULTITENANCY_SECURITY.md` (§2: 401; §9: tabla de la spec §5.6 y cómo declarar), `internal/CLAUDE.md`, `docs/plan/04_ESTRUCTURA_REPO_MODULAR.md`, `specs/_template/spec.md`, `.claude/skills/new-module/SKILL.md`, `specs/0005-tenant-isolation-suite/spec.md` (estado y verificación)

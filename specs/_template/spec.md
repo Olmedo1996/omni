@@ -43,6 +43,7 @@ Métricas, logs (sin contenido), spans, entradas de audit.
 
 ## 11. Tests
 - Unitarios · Integración · Concurrencia · Aislamiento de tenant · E2E
+- Suite de aislamiento (`tests/isolation`, spec 0005): operaciones, jobs y tablas nuevas que se declaran, y qué casos de `docs/MULTITENANCY_SECURITY.md` §9 se añaden.
 
 ## 12. Criterios de aceptación
 - [ ] Dado … cuando … entonces …

@@ -23,4 +23,5 @@
 - Casos de uso: con fakes de los puertos.
 - Repos: integración con Testcontainers (`//go:build integration`).
 - Concurrencia/idempotencia: test con N goroutines contra PostgreSQL real comprobando invariantes (skill `/concurrency-test`).
-- Aislamiento de tenant: cada endpoint nuevo tiene un test "tenant A no ve/modifica datos de tenant B".
+- Aislamiento de tenant: toda operación, job o tabla nueva se declara en `tests/isolation/<módulo>.go` (spec 0005); si falta, `make check` o `make test-int` fallan. Cómo hacerlo: `docs/MULTITENANCY_SECURITY.md` §9. Los casos "A no ve B" propios de una regla del módulo van además junto a su código.
+- Ayudas de tests de API (entorno completo, navegador con sesión, personas y empresas): `tests/testkit`. No las dupliques en un módulo.
