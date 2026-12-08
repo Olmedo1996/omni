@@ -75,6 +75,10 @@ func Authorize(ctx context.Context, p Permission) (Member, error) {
 // MemberFrom returns the validated membership of the request, if any.
 func MemberFrom(ctx context.Context) (Member, bool) { return app.MemberFrom(ctx) }
 
+// SendInvitationArgs are the args of the invitation email job, exported so that the
+// isolation suite can enqueue it with a mismatched company (spec 0005).
+type SendInvitationArgs = tenancyjobs.SendInvitationArgs
+
 // RateLimits are the rate limit policies of the module (spec 0004 §4 and §7).
 func RateLimits() map[string]ratelimit.Limit {
 	return map[string]ratelimit.Limit{

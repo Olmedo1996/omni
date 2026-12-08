@@ -1,0 +1,92 @@
+// Package isolation is the suite that proves one company cannot see or change another's
+// data (spec 0005). It is a generic engine plus one registry file per module: what can be
+// discovered (operations from the OpenAPI contract, jobs from the workers, tables from
+// the database catalog) is never written by hand; the registry only says what each thing
+// is and which example data it needs.
+//
+// A new operation or job fails `make check` until its module declares it here.
+//
+// The registry has no build tag so that `make check` can verify it without Docker.
+package isolation
+
+import (
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/riverqueue/river"
+
+	"github.com/Olmedo1996/omni/tests/testkit"
+)
+
+// Class says on whom an API operation acts. The zero value is invalid, so forgetting it
+// is detected.
+type Class int
+
+// Classes of operation (spec 0005 §5.1).
+const (
+	Tenant Class = iota + 1 // the active company of the session
+	User                    // the person, with or without an active company
+	Public                  // works without a session
+)
+
+// CompanyRef says whether a User or Public operation receives a reference to a company:
+// its id, or a token that carries it. The zero value means "not decided" and is invalid.
+type CompanyRef int
+
+// Values of CompanyRef.
+const (
+	NoCompanyRef CompanyRef = iota + 1
+	HasCompanyRef
+)
+
+// Ref picks one object of a company, to send its id in a request.
+type Ref func(Company) uuid.UUID
+
+// Operation declares one operation of the contract.
+type Operation struct {
+	ID    string // operationId of the contract
+	Class Class
+	// Body is an example request body. Required when the contract has a request body.
+	Body func(Company) map[string]any
+
+	// Only User and Public:
+	CompanyRef CompanyRef
+	Attack     func(*testing.T, *World) // required with HasCompanyRef
+
+	// Only Tenant: which object goes in each path or query parameter and in each body
+	// property with an id.
+	PathIDs map[string]Ref
+	BodyIDs map[string]Ref
+}
+
+// JobClass says whether a job works on the data of one company.
+type JobClass int
+
+// Classes of job. The zero value is invalid.
+const (
+	TenantJob JobClass = iota + 1
+	SystemJob
+)
+
+// Job declares one job kind.
+type Job struct {
+	Kind  string
+	Class JobClass
+	// Args builds the args of a TenantJob: argsTenant is the company written in them and
+	// object the company that owns the object they point to.
+	Args func(argsTenant uuid.UUID, object Company) river.JobArgs
+}
+
+// Module is the registry of one module.
+type Module struct {
+	Name       string
+	Operations []Operation
+	Jobs       []Job
+	// Seed adds to a company of the test world the rows of the module's tables.
+	Seed func(*testkit.Env, *Company)
+}
+
+// Modules are the registries of every module. A new module adds its file here.
+func Modules() []Module {
+	return []Module{platformModule(), identityModule(), tenancyModule()}
+}

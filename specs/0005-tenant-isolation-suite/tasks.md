@@ -29,7 +29,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md)
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T1, T2
 
-## T4 · Registro y declaración obligatoria (sin Docker)  [estado: todo]
+## T4 · Registro y declaración obligatoria (sin Docker)  [estado: done]
 - Módulo dueño: platform
 - Depende de: T1
 - Archivos probables: `tests/isolation/{registry,contract,check,world,platform,identity,tenancy}.go` (`world.go` solo con los tipos), `declarations_test.go`, `internal/platform/jobs/jobs.go` (+test), `internal/modules/tenancy/tenancy.go` (alias de args), `go.mod`
