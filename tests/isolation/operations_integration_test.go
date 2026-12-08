@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -42,9 +43,13 @@ type request struct {
 func newRequest(co isolation.ContractOperation, op isolation.Operation, c isolation.Company) request {
 	r := request{method: co.Method, path: co.Path, query: url.Values{}}
 	if op.Body != nil {
-		r.body = map[string]any{}
-		for k, v := range op.Body(c) {
-			r.body[k] = v
+		// A deep copy: setting an id must not change the maps of the registry.
+		raw, err := json.Marshal(op.Body(c))
+		if err == nil {
+			err = json.Unmarshal(raw, &r.body)
+		}
+		if err != nil {
+			panic("isolation: example body: " + err.Error())
 		}
 	}
 	for name, ref := range op.PathIDs {
@@ -76,26 +81,48 @@ func (r *request) setParam(name string, v uuid.UUID) {
 	r.query.Set(name, v.String())
 }
 
-// setProperty puts an id in a body property: "a", "a.b" or "a[]".
+// setProperty puts an id in a body property: "a", "a.b", "a[]" or "a[].b".
 func (r *request) setProperty(path string, v uuid.UUID) {
 	if r.body == nil {
 		r.body = map[string]any{}
 	}
-	at := r.body
-	parts := strings.Split(path, ".")
-	for _, p := range parts[:len(parts)-1] {
-		next, ok := at[p].(map[string]any)
+	setIn(r.body, strings.Split(path, "."), v)
+}
+
+func setIn(at map[string]any, path []string, v uuid.UUID) {
+	name, isArray := strings.CutSuffix(path[0], "[]")
+	switch {
+	case len(path) == 1 && isArray:
+		at[name] = []any{v}
+	case len(path) == 1:
+		at[name] = v
+	case isArray:
+		items, _ := at[name].([]any)
+		if len(items) == 0 {
+			items = []any{map[string]any{}}
+			at[name] = items
+		}
+		setIn(items[0].(map[string]any), path[1:], v)
+	default:
+		next, ok := at[name].(map[string]any)
 		if !ok {
 			next = map[string]any{}
-			at[p] = next
+			at[name] = next
 		}
-		at = next
+		setIn(next, path[1:], v)
 	}
-	if last, isArray := strings.CutSuffix(parts[len(parts)-1], "[]"); isArray {
-		at[last] = []any{v}
-	} else {
-		at[last] = v
+}
+
+func TestSetProperty(t *testing.T) {
+	v := id.New()
+	r := request{body: map[string]any{"list": []any{map[string]any{"keep": 1}}}}
+	for _, path := range []string{"a", "b.c", "d[]", "list[].id"} {
+		r.setProperty(path, v)
 	}
+	require.Equal(t, map[string]any{
+		"a": v, "b": map[string]any{"c": v}, "d": []any{v},
+		"list": []any{map[string]any{"keep": 1, "id": v}},
+	}, r.body)
 }
 
 func (r request) send(t *testing.T, c *testkit.Client) *httptest.ResponseRecorder {
@@ -208,6 +235,10 @@ func attackTenantOperation(t *testing.T, w *isolation.World, outsider *testkit.C
 	a = w.NewA()
 	admin = w.Admin(a)
 	aBefore = w.Snapshot(a)
+	var plain *httptest.ResponseRecorder
+	if co.Method == http.MethodGet {
+		plain = newRequest(co, op, a).send(t, admin)
+	}
 	r := newRequest(co, op, a)
 	if r.body == nil {
 		r.body = map[string]any{}
@@ -219,6 +250,10 @@ func attackTenantOperation(t *testing.T, w *isolation.World, outsider *testkit.C
 		require.Equal(t, control.Code, smuggled.Code, "smuggled tenant_id: %s", smuggled.Body)
 	}
 	require.Empty(t, isolation.Leaks(smuggled, w.B))
+	if plain != nil && is2xx(smuggled.Code) {
+		// An empty list would hide that B was used and filtered by the database.
+		require.JSONEq(t, plain.Body.String(), smuggled.Body.String(), "smuggled tenant_id changes what A reads")
+	}
 	if is2xx(smuggled.Code) && co.Method != http.MethodGet {
 		require.NotEqual(t, aBefore, w.Snapshot(a), "the change happens in A")
 	}
@@ -243,4 +278,33 @@ func TestUserReadsShowNothingOfB(t *testing.T) {
 		require.Empty(t, isolation.Leaks(rec, w.B), co.ID)
 	}
 	require.NotZero(t, read)
+}
+
+var pathParameter = regexp.MustCompile(`\{[^}]+\}`)
+
+// An operation of the active company declared as User or Public would escape the attacks:
+// none of those may ask for a company (or, if Public, for a session).
+func TestUserAndPublicOperationsNeedNoCompany(t *testing.T) {
+	w := newWorld(t)
+	ops := declared()
+	for _, co := range realContract(t) {
+		op := ops[co.ID]
+		if op.Class == isolation.Tenant {
+			continue
+		}
+		client := w.Env.Anon()
+		if op.Class == isolation.User {
+			client = w.Outsider()
+		}
+		r := newRequest(co, op, w.A)
+		r.path = pathParameter.ReplaceAllStringFunc(r.path, func(string) string { return id.New().String() })
+		rec := r.send(t, client)
+		require.Less(t, rec.Code, http.StatusInternalServerError, "%s: %s", co.ID, rec.Body)
+		var problem struct {
+			Code string `json:"code"`
+		}
+		_ = json.Unmarshal(rec.Body.Bytes(), &problem) // an empty body has no code
+		require.NotEqual(t, "no_active_tenant", problem.Code, "%s asks for a company: declare it Tenant", co.ID)
+		require.NotEqual(t, "unauthorized", problem.Code, "%s: declared %d but asks for a session", co.ID, op.Class)
+	}
 }

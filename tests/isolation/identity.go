@@ -27,7 +27,7 @@ func identityModule() Module {
 			user("logout", nil),
 			user("changePassword", body(map[string]any{"current_password": testkit.Password, "new_password": "another correct horse"})),
 			user("listSessions", nil),
-			user("revokeSession", nil),
+			{ID: "revokeSession", Class: User, CompanyRef: NoCompanyRef, NotACompany: "the id is a session of the person"},
 			user("revokeOtherSessions", nil),
 			public("signup", body(map[string]any{"email": "newcomer@example.com", "display_name": "Newcomer", "password": testkit.Password})),
 			public("verifyEmail", body(map[string]any{"token": token})),

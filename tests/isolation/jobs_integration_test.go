@@ -53,7 +53,8 @@ func TestTenantJobs(t *testing.T) {
 		return state
 	}
 
-	// data is a company's snapshot without its jobs: the test itself inserts one.
+	// data is a company's snapshot without its jobs: the test itself inserts one, checked
+	// apart.
 	data := func(c isolation.Company) []string {
 		return slices.DeleteFunc(w.Snapshot(c), func(line string) bool { return strings.HasPrefix(line, "river_job ") })
 	}
@@ -93,11 +94,17 @@ func TestTenantJobs(t *testing.T) {
 						defer w.On(t)()
 						a := w.NewA()
 						aBefore, bBefore := data(a), data(w.B)
+						last := w.Env.Count(`SELECT coalesce(max(id), 0) FROM river_job`)
 						state := run(t, job.Args(hostile.argsOf(a), w.B), hostile.metadata(a))
 						require.Equal(t, hostile.want, state)
 						require.Len(t, mail.Messages(t), sent, "no email")
 						require.Equal(t, aBefore, data(a))
 						require.Equal(t, bBefore, data(w.B))
+						// Only the job of the test: a worker that enqueued another one for
+						// a company would have an effect too.
+						require.Equal(t, 1, w.Env.Count(
+							`SELECT count(*) FROM river_job WHERE id > $1 AND metadata->>'tenant_id' IS NOT NULL OR id > $1 AND kind = $2`,
+							last, job.Kind))
 					})
 				}
 			})

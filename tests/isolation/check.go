@@ -104,5 +104,10 @@ func checkOperation(c ContractOperation, op Operation, report func(string, ...an
 		report("operation %s: CompanyRef not decided", c.ID)
 	case op.CompanyRef == HasCompanyRef && op.Attack == nil:
 		report("operation %s: receives a company and has no Attack", c.ID)
+	case op.CompanyRef == NoCompanyRef && op.NotACompany == "":
+		if ids := slices.Concat(c.Params, c.BodyUUIDs); len(ids) > 0 {
+			report("operation %s: NoCompanyRef with ids (%s): say in NotACompany why none is a company",
+				c.ID, strings.Join(ids, ", "))
+		}
 	}
 }

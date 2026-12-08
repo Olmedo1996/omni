@@ -43,8 +43,6 @@ func TestBadKeys(t *testing.T) {
 		badKeys([]string{"rate:rl:ip:abc", "t:" + tenant + ":members", "cache:members", "t:acme:members", "rl:login_ip:abc"}))
 }
 
-var pathParameter = regexp.MustCompile(`\{[^}]+\}`)
-
 // Acceptance criterion 9: after every operation has run, no Valkey key can collide
 // between companies (spec 0005 §5.5).
 func TestValkeyKeys(t *testing.T) {
@@ -73,6 +71,10 @@ func TestValkeyKeys(t *testing.T) {
 		rec := r.send(t, clients[co.ID])
 		require.Less(t, rec.Code, http.StatusInternalServerError, "%s: %s", co.ID, rec.Body)
 		require.NotEqual(t, http.StatusTooManyRequests, rec.Code, co.ID)
+		if ops[co.ID].Class == isolation.Tenant {
+			// A key written only when the operation succeeds would not be seen otherwise.
+			require.True(t, is2xx(rec.Code), "%s: %d %s", co.ID, rec.Code, rec.Body)
+		}
 
 		iter := w.Env.Valkey.Scan(context.Background(), 0, "*", 100).Iterator()
 		for key := range iter.Vals(context.Background()) {

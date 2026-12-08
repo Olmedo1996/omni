@@ -87,6 +87,16 @@ paths:
     post:
       operationId: noAttack
       responses: {}
+  /api/v1/ids/{some_id}:
+    parameters:
+      - {name: some_id, in: path}
+    post:
+      operationId: unexplainedIDs
+      requestBody:
+        content:
+          application/json:
+            schema: {type: object, properties: {company: {type: string, format: uuid}}}
+      responses: {}
   /api/v1/twice:
     get:
       operationId: twice
@@ -152,6 +162,8 @@ func TestDeclarations_DetectsOmissions(t *testing.T) {
 			{ID: "noClass"},
 			{ID: "undecided", Class: isolation.User},
 			{ID: "noAttack", Class: isolation.Public, CompanyRef: isolation.HasCompanyRef},
+			{ID: "unexplainedIDs", Class: isolation.Public, CompanyRef: isolation.NoCompanyRef,
+				Body: func(isolation.Company) map[string]any { return nil }},
 			public("twice"),
 			public("removed"),
 		},
@@ -190,5 +202,6 @@ func TestDeclarations_DetectsOmissions(t *testing.T) {
 		"operation twice: declared twice (fake and other)",
 		"operation undecided: CompanyRef not decided",
 		"operation undeclared: not declared",
+		"operation unexplainedIDs: NoCompanyRef with ids (some_id, company): say in NotACompany why none is a company",
 	}, isolation.Declarations(contract, kinds, modules))
 }

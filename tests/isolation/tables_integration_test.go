@@ -105,6 +105,17 @@ func tableViolations(t *testing.T, w *isolation.World, table string, a, b uuid.U
 	if _, code := attack(false, `UPDATE `+name+` SET tenant_id = $1 WHERE tenant_id = $2`, b, a); code != insufficientPrivilege {
 		report("moving a row of A to B is not rejected by row level security (%q)", code)
 	}
+	// Without WHERE the read policy does not apply, so these reach whatever the write
+	// policies allow: exactly the rows of A. Any other error fails closed.
+	own := int64(w.Env.Count(`SELECT count(*) FROM `+name+` WHERE tenant_id = $1`, a))
+	for verb, sql := range map[string]string{
+		"a DELETE":  `DELETE FROM ` + name,
+		"an UPDATE": `UPDATE ` + name + ` SET tenant_id = '` + a.String() + `'`,
+	} {
+		if n, code := attack(false, sql); code != insufficientPrivilege && (code != "" || n != own) {
+			report("%s without WHERE reaches %d rows and A has %d (%s)", verb, n, own, code)
+		}
+	}
 	slices.Sort(out)
 	return out
 }
@@ -128,6 +139,24 @@ func TestTenantTables(t *testing.T) {
 		w.Env.Exec(`GRANT SELECT, INSERT, UPDATE, DELETE ON bad_empty, bad_open TO omni_app`)
 		w.Env.Exec(`INSERT INTO bad_open (tenant_id) VALUES ($1), ($2)`, w.A.ID, w.B.ID)
 
+		// Reads are isolated but writes are not: only a statement without WHERE shows it,
+		// because a WHERE on tenant_id also applies the read policy.
+		w.Env.Exec(`
+			CREATE TABLE bad_write (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), tenant_id uuid NOT NULL);
+			ALTER TABLE bad_write ENABLE ROW LEVEL SECURITY;
+			ALTER TABLE bad_write FORCE ROW LEVEL SECURITY;
+			CREATE POLICY tenant_isolation ON bad_write
+			  USING (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid)
+			  WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
+			CREATE POLICY loose_delete ON bad_write FOR DELETE USING (true);
+			CREATE POLICY loose_update ON bad_write FOR UPDATE USING (true);
+			GRANT SELECT, INSERT, UPDATE, DELETE ON bad_write TO omni_app`)
+		w.Env.Exec(`INSERT INTO bad_write (tenant_id) VALUES ($1), ($2)`, w.A.ID, w.B.ID)
+
+		require.Equal(t, []string{
+			"bad_write: a DELETE without WHERE reaches 2 rows and A has 1 ()",
+			"bad_write: an UPDATE without WHERE reaches 2 rows and A has 1 ()",
+		}, tableViolations(t, w, "bad_write", w.A.ID, w.B.ID))
 		require.Equal(t, []string{
 			"bad_empty: no rows of A: seed it in the registry file of its module",
 			"bad_empty: no rows of B: seed it in the registry file of its module",
@@ -136,6 +165,8 @@ func TestTenantTables(t *testing.T) {
 			"bad_open: A deletes 1 rows of B ()",
 			"bad_open: A reads 1 rows of B ()",
 			"bad_open: A updates 1 rows of B ()",
+			"bad_open: a DELETE without WHERE reaches 2 rows and A has 1 ()",
+			"bad_open: an UPDATE without WHERE reaches 2 rows and A has 1 ()",
 			`bad_open: inserting a row of B is not rejected by row level security ("23505")`,
 			`bad_open: moving a row of A to B is not rejected by row level security ("")`,
 		}, tableViolations(t, w, "bad_open", w.A.ID, w.B.ID))

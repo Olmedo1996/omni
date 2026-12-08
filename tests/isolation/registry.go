@@ -52,6 +52,9 @@ type Operation struct {
 	// Only User and Public:
 	CompanyRef CompanyRef
 	Attack     func(*testing.T, *World) // required with HasCompanyRef
+	// NotACompany explains why none of the ids of the request is a company. Required
+	// with NoCompanyRef when the contract has path, query or body ids.
+	NotACompany string
 
 	// Only Tenant: which object goes in each path or query parameter and in each body
 	// property with an id.
