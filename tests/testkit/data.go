@@ -26,6 +26,16 @@ func (e *Env) User(email string) uuid.UUID {
 	return uid
 }
 
+// Person creates a confirmed user without password, for people who never log in: hashing
+// a password costs CPU on purpose, and many hashes slow down the tests running alongside.
+func (e *Env) Person(email string) uuid.UUID {
+	e.T.Helper()
+	uid := id.New()
+	e.Exec(`INSERT INTO users (id, email, display_name, email_verified_at) VALUES ($1, $2, $3, now())`,
+		uid, email, strings.Split(email, "@")[0])
+	return uid
+}
+
 // Company creates a company with members (user id -> role) directly in the database, as
 // the owner.
 func (e *Env) Company(name string, members map[uuid.UUID]string) uuid.UUID {

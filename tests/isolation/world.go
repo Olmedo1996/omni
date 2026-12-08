@@ -82,8 +82,8 @@ func (w *World) newCompany(mark string) Company {
 	email := func(who string) string { return fmt.Sprintf("%s-%s-%d@example.com", mark, who, w.n) }
 	c := Company{Mark: mark, Name: fmt.Sprintf("%s company %d", mark, w.n), AdminEmail: email("admin")}
 	c.AdminID = e.User(c.AdminEmail)
-	c.SecondAdmin = e.User(email("second"))
-	c.AgentID = e.User(email("agent"))
+	c.SecondAdmin = e.Person(email("second"))
+	c.AgentID = e.Person(email("agent"))
 	c.ID = e.Company(c.Name, map[uuid.UUID]string{c.AdminID: "admin", c.SecondAdmin: "admin", c.AgentID: "agent"})
 	for _, m := range w.modules {
 		if m.Seed != nil {
