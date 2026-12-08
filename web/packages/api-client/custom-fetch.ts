@@ -2,6 +2,8 @@
 // generated function call customFetch, so credentials and CSRF live in one place (spec 0003).
 //
 // - credentials: 'same-origin' sends the session cookie (HttpOnly) with every request.
+// - Accept-Language is the language the interface shows (`<html lang>`, spec 0006 §7), so that new
+//   accounts and their emails speak it.
 // - Every request carries X-Omni-Tenant with the company this tab believes is active, once the
 //   tenancy module knows it (spec 0004 §4). The server never takes the company from it: it
 //   answers 409 active_tenant_changed when another tab switched the session's company.
@@ -31,6 +33,8 @@ export async function customFetch<T>(url: string, options: RequestInit = {}): Pr
   const headers = new Headers(options.headers);
   const method = (options.method ?? 'GET').toUpperCase();
   if (expectedTenant) headers.set('X-Omni-Tenant', expectedTenant);
+  const language = typeof document === 'undefined' ? '' : document.documentElement.lang;
+  if (language) headers.set('Accept-Language', language);
   if (!SAFE_METHODS.has(method)) {
     const token = readCsrfToken();
     if (token) headers.set('X-CSRF-Token', token);

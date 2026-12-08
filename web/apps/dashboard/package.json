@@ -16,9 +16,11 @@
     "@omni/ui": "workspace:*",
     "@tanstack/react-query": "5.108.5",
     "@tanstack/react-router": "1.170.46",
+    "i18next": "27.2.11",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-hook-form": "7.92.0",
+    "react-i18next": "18.0.3",
     "zod": "4.6.7"
   },
   "devDependencies": {

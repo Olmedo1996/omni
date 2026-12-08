@@ -22,7 +22,7 @@ Todas van en la misma rama y PR. El código que genera la CLI de shadcn puede su
 - ¿Cambia contrato / migración / ADR?: no (ADR-0038 ya aceptada)
 - Paralelizable con: T1, T3
 
-## T3 · Infraestructura de idiomas  [estado: todo]
+## T3 · Infraestructura de idiomas  [estado: done]
 - Módulo dueño: web
 - Depende de: —
 - Archivos probables: `web/apps/dashboard/src/shared/{i18n/**,preferences/{storage,locale}.ts}`, `src/main.tsx`, `src/test/{setup.ts,render-app.tsx,architecture.test.ts}`, `web/packages/api-client/custom-fetch.ts`, `index.html`

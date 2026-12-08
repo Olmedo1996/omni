@@ -76,4 +76,19 @@ describe('customFetch', () => {
     await customFetch('/api/v1/x');
     expect(tenants).toEqual([null, 't-1', 't-1', null]);
   });
+
+  // Spec 0006 §7: the language the interface shows, which new accounts and emails then speak.
+  it('sends <html lang> as Accept-Language', async () => {
+    const languages: (string | null)[] = [];
+    server.use(
+      http.all('*/api/v1/x', ({ request }) => {
+        languages.push(request.headers.get('Accept-Language'));
+        return HttpResponse.json({});
+      }),
+    );
+    await customFetch('/api/v1/x');
+    document.documentElement.lang = 'en';
+    await customFetch('/api/v1/x', { method: 'POST' });
+    expect(languages).toEqual(['es', 'en']);
+  });
 });

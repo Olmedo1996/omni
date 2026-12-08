@@ -3,6 +3,7 @@ import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@omni/ui/styles.css';
+import '@/shared/i18n';
 import { createContainer } from '@/shared/di/container';
 import { ContainerProvider } from '@/shared/di/container-context';
 

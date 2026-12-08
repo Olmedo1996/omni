@@ -61,10 +61,10 @@ const ALLOWED_LAYERS: Record<Layer, Layer[]> = {
 
 /** Packages forbidden per layer: the inner layers stay framework-free. */
 const FORBIDDEN_PACKAGES: Partial<Record<Layer, RegExp>> = {
-  domain: /^(react|react-dom|@tanstack\/|@omni\/)/,
-  application: /^(react|react-dom|@tanstack\/|@omni\/)/,
-  ports: /^(react|react-dom|@tanstack\/|@omni\/)/,
-  adapters: /^(react|react-dom|@tanstack\/)/,
+  domain: /^(react|react-dom|react-i18next|i18next|@tanstack\/|@omni\/)/,
+  application: /^(react|react-dom|react-i18next|i18next|@tanstack\/|@omni\/)/,
+  ports: /^(react|react-dom|react-i18next|i18next|@tanstack\/|@omni\/)/,
+  adapters: /^(react|react-dom|react-i18next|i18next|@tanstack\/)/,
 };
 
 /** Primitives come from `@omni/ui` only (ADR-0038, spec 0006 §5.9). */
@@ -89,6 +89,10 @@ function violations(): string[] {
       }
 
       const to = locate(target);
+      // Texts belong to presentation/: the inner layers return codes (spec 0006 §5.4).
+      if (from.layer && from.layer !== 'presentation' && target.startsWith('shared/i18n') && !isTest(file)) {
+        fail(`${from.layer}/ must not translate`);
+      }
       // Another module (or app/, shared/) only through the module's public API: modules/<x>/index.
       if (to.module && to.module !== from.module) {
         const publicApi = to.layer === undefined && (to.rest === '' || /^index(\.tsx?)?$/.test(to.rest));

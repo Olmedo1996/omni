@@ -2,8 +2,20 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach } from 'vitest';
 
+import i18n from '@/shared/i18n';
+import { clearMemoryPreferences } from '@/shared/preferences/storage';
+
+// jsdom announces en-US; the tests read the interface in Spanish unless they change it.
+Object.defineProperty(navigator, 'languages', { value: ['es-ES'], configurable: true });
+await i18n.changeLanguage('es');
+
 // Vitest runs without globals, so Testing Library cannot register its own cleanup.
-afterEach(() => cleanup());
+afterEach(async () => {
+  cleanup();
+  localStorage.clear();
+  clearMemoryPreferences();
+  await i18n.changeLanguage('es');
+});
 
 // jsdom has no scrolling; the router restores scroll on navigation.
 window.scrollTo = () => {};

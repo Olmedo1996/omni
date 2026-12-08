@@ -110,7 +110,7 @@ El texto traducido en tiempo de ejecución lo cubren además los tests de flujo 
 - **Verificado (T2):** todos los componentes `radix-nova` importan `cn` del paquete `cn`: es el oficial de shadcn (`shadcn-ui/cn`, mantenido por `shadcn`, con atestación de procedencia, MIT, sin dependencias ni scripts de instalación). Se usa en lugar de `clsx` + `tailwind-merge`.
 - **Verificado (T2):** `shadcn add` no toca `web/pnpm-workspace.yaml` ni activa scripts. Quien sí lo reescribe es `pnpm install` cuando se fija una versión más nueva que su edad mínima de publicación (añade `minimumReleaseAgeExclude`): se fija una versión con unos días de antigüedad en vez de aceptar la excepción. La CLI añade las dependencias con `^`: se fijan a mano.
 - `shadcn init` añadiría el paquete `shadcn` solo por sus variantes CSS: se copian en `packages/ui/src/styles.css`.
-- Tipos de i18next 27 con TypeScript 7.
+- **Verificado (T3):** los tipos de i18next 27.2.11 funcionan con TypeScript 7 (una clave mal escrita no compila). Una función que reenvía una clave a `t()` debe tiparla como `ParseKeysWithoutVariables` (`PlainMessageKey`); `ParseKeys` solo no compila.
 
 ## 12. Plan de tests
 El de la spec §11. Cada tarea adapta los tests y los consumidores de lo que cambia, de modo que `make check` queda en verde al terminarla; T10 adapta los E2E y añade axe. `make check` falla con cambios sin commit en `web/packages/api-client`: hacer commit antes de ejecutarlo.
