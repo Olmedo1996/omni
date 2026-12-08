@@ -1,6 +1,8 @@
 // Centred layout without menu (spec 0006 §9): access pages and /welcome.
-import { Outlet } from '@tanstack/react-router';
+import { Button } from '@omni/ui/components/button';
+import { Link, Outlet } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { LocaleSwitcherSlot, LogoutButtonSlot, ThemeSwitcherSlot } from '@/modules/identity';
 
@@ -23,7 +25,19 @@ export function PublicLayout({ actions }: { actions?: ReactNode }) {
   );
 }
 
-/** The same, for the pages behind the guard that have no menu: they can log out. */
+/** The same, for the pages behind the guard that have no menu: they reach the profile and log out. */
 export function CentredLayout() {
-  return <PublicLayout actions={<LogoutButtonSlot />} />;
+  const { t } = useTranslation();
+  return (
+    <PublicLayout
+      actions={
+        <>
+          <Button asChild variant="ghost">
+            <Link to="/settings/profile">{t('common.shell.profile')}</Link>
+          </Button>
+          <LogoutButtonSlot />
+        </>
+      }
+    />
+  );
 }

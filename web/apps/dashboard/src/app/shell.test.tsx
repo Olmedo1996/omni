@@ -70,6 +70,15 @@ describe('shell (spec 0006 §9)', () => {
     }
   });
 
+  it('without a company goes from /welcome to the profile and back', async () => {
+    signedIn(noCompany);
+    const { router } = renderApp('/welcome');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('link', { name: 'Perfil' }));
+    await user.click(within(await mainNav()).getByRole('link', { name: 'Inicio' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/welcome'));
+  });
+
   it('skips to the content', async () => {
     signedIn();
     renderApp('/');

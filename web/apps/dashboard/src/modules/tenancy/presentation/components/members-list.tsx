@@ -3,6 +3,7 @@ import { Button } from '@omni/ui/components/button';
 import { ConfirmDialog } from '@omni/ui/components/confirm-dialog';
 import { NativeSelect, NativeSelectOption } from '@omni/ui/components/native-select';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@omni/ui/components/table';
+import { Trash2Icon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { Member } from '../../domain/member';
@@ -27,7 +28,11 @@ export function MembersList({ members, canManage, busyId, onChangeRole, onRemove
         <TableRow>
           <TableHead scope="col">{t('tenancy.members.member')}</TableHead>
           <TableHead scope="col">{t('tenancy.members.role')}</TableHead>
-          {canManage ? <TableHead scope="col">{t('tenancy.members.actions')}</TableHead> : null}
+          {canManage ? (
+            <TableHead scope="col">
+              <span className="sr-only sm:not-sr-only">{t('tenancy.members.actions')}</span>
+            </TableHead>
+          ) : null}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -66,7 +71,9 @@ export function MembersList({ members, canManage, busyId, onChangeRole, onRemove
                       disabled={busyId === m.userId}
                       aria-label={t('tenancy.members.removeNamed', { name: m.displayName })}
                     >
-                      {t('tenancy.members.remove')}
+                      {/* Only the icon on narrow screens: the table has to fit. */}
+                      <Trash2Icon aria-hidden="true" className="sm:hidden" />
+                      <span className="hidden sm:inline">{t('tenancy.members.remove')}</span>
                     </Button>
                   }
                   title={t('tenancy.members.removeConfirm', { name: m.displayName })}

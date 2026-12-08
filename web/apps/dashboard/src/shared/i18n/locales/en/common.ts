@@ -11,6 +11,7 @@ export const common = {
     closeMenu: 'Close the menu',
     toggleMenu: 'Show or hide the menu',
     mainNav: 'Main',
+    home: 'Home',
     inbox: 'Inbox',
     settings: 'Settings',
     company: 'Company',

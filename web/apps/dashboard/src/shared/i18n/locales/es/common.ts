@@ -8,6 +8,7 @@ export const common = {
     closeMenu: 'Cerrar el menú',
     toggleMenu: 'Mostrar u ocultar el menú',
     mainNav: 'Principal',
+    home: 'Inicio',
     inbox: 'Bandeja',
     settings: 'Ajustes',
     company: 'Empresa',

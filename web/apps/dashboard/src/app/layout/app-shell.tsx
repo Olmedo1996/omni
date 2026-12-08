@@ -17,7 +17,7 @@ import {
 } from '@omni/ui/components/sidebar';
 import { TooltipProvider } from '@omni/ui/components/tooltip';
 import { Link, Outlet, useRouter } from '@tanstack/react-router';
-import { Building2Icon, InboxIcon, type LucideIcon, UserIcon, UsersIcon } from 'lucide-react';
+import { Building2Icon, HouseIcon, InboxIcon, type LucideIcon, UserIcon, UsersIcon } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -26,7 +26,7 @@ import { TenantSwitcherSlot, useActiveTenant } from '@/modules/tenancy';
 import { useSidebarOpen } from '@/shared/preferences/sidebar';
 
 interface Entry {
-  to: '/' | '/settings/general' | '/settings/members' | '/settings/profile';
+  to: '/' | '/welcome' | '/settings/general' | '/settings/members' | '/settings/profile';
   label: string;
   icon: LucideIcon;
 }
@@ -55,8 +55,9 @@ function Entries({ entries }: { entries: Entry[] }) {
 
 function AppSidebar() {
   const { t } = useTranslation();
-  // Without a company there is nothing of a company to go to.
-  const hasCompany = Boolean(useActiveTenant().data);
+  // Without a company there is nothing of a company to go to, only the way back to /welcome.
+  const company = useActiveTenant().data;
+  const hasCompany = Boolean(company);
   const profile: Entry = { to: '/settings/profile', label: t('common.shell.profile'), icon: UserIcon };
   const settings: Entry[] = hasCompany
     ? [
@@ -76,13 +77,20 @@ function AppSidebar() {
       </SidebarHeader>
       <SidebarContent>
         <nav aria-label={t('common.shell.mainNav')}>
-          {hasCompany ? (
+          {/* Undefined while we do not know yet. */}
+          {company === undefined ? null : (
             <SidebarGroup>
               <SidebarGroupContent>
-                <Entries entries={[{ to: '/', label: t('common.shell.inbox'), icon: InboxIcon }]} />
+                <Entries
+                  entries={[
+                    hasCompany
+                      ? { to: '/', label: t('common.shell.inbox'), icon: InboxIcon }
+                      : { to: '/welcome', label: t('common.shell.home'), icon: HouseIcon },
+                  ]}
+                />
               </SidebarGroupContent>
             </SidebarGroup>
-          ) : null}
+          )}
           <SidebarGroup>
             <SidebarGroupLabel>{t('common.shell.settings')}</SidebarGroupLabel>
             <SidebarGroupContent>
