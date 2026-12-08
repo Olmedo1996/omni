@@ -163,3 +163,9 @@ func TestLocaleFromAcceptLanguage(t *testing.T) {
 		require.Equal(t, want, domain.LocaleFromAcceptLanguage(header), header)
 	}
 }
+
+func TestRequestedLocale(t *testing.T) {
+	for header, want := range map[string]string{"": "", "fr-FR,de": "", "de, en-GB": "en", "es": "es"} {
+		require.Equal(t, want, domain.RequestedLocale(header), header)
+	}
+}

@@ -345,8 +345,10 @@ func (s *Server) AcceptInvitation(ctx context.Context, req AcceptInvitationReque
 
 // AcceptInvitationNew implements POST /api/v1/invitations/accept-new.
 func (s *Server) AcceptInvitationNew(ctx context.Context, req AcceptInvitationNewRequestObject) (AcceptInvitationNewResponseObject, error) {
+	i := info(ctx)
 	err := s.uc.AcceptInvitationNew(ctx, app.AcceptNewInput{
-		Token: req.Body.Token, DisplayName: req.Body.DisplayName, Password: req.Body.Password, IP: info(ctx).ip,
+		Token: req.Body.Token, DisplayName: req.Body.DisplayName, Password: req.Body.Password,
+		Locale: domain.RequestedLocale(i.acceptLanguage), IP: i.ip,
 	})
 	if err != nil {
 		return nil, ToHTTP(err)

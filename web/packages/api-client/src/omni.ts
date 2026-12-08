@@ -1957,7 +1957,7 @@ export const getAcceptInvitationNewUrl = () => {
 }
 
 /**
- * Creates a confirmed account for the invited email (or sets the password of an unconfirmed one and confirms it) and the membership. Works with sign-up disabled. No session is created: log in next.
+ * Creates a confirmed account for the invited email (or sets the password of an unconfirmed one and confirms it) and the membership. Works with sign-up disabled. No session is created: log in next. A new account takes the first of `es` or `en` in `Accept-Language`, or else the company's language, and the company's time zone; a claimed account keeps its own.
  * @summary Create an account from an invitation
  */
 export const acceptInvitationNew = async (acceptNewRequest: AcceptNewRequest, options?: Parameters<typeof customFetch>[1]): Promise<acceptInvitationNewResponse> => {

@@ -4,7 +4,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md)
 
 Todas van en la misma rama y PR. El código que genera la CLI de shadcn puede superar las 400 líneas; el límite cuenta para el escrito a mano. Los E2E quedan en rojo desde T5 y vuelven a verde en T10.
 
-## T1 · La cuenta creada por invitación usa el idioma que se está viendo  [estado: todo]
+## T1 · La cuenta creada por invitación usa el idioma que se está viendo  [estado: done]
 - Módulo dueño: tenancy
 - Depende de: —
 - Archivos probables: `internal/modules/tenancy/{domain/tenant.go,domain/domain_test.go,app/accept.go,adapters/http/handler.go,accept_integration_test.go}`, `contracts/openapi/paths/tenancy.yaml`, generados, `specs/0004-tenancy-memberships/spec.md`
