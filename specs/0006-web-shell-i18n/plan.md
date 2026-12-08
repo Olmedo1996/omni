@@ -94,7 +94,7 @@ web/apps/dashboard/
 El texto traducido en tiempo de ejecución lo cubren además los tests de flujo en `en`.
 
 ## 9. Dependencias nuevas
-`@omni/ui`: `radix-ui`, `class-variance-authority`, `clsx`, `tailwind-merge`, `lucide-react`, `tw-animate-css`. App: `tailwindcss`, `@tailwindcss/vite` (4.3.5), `i18next` (27.2.11), `react-i18next` (18.0.3). Solo desarrollo: `@axe-core/playwright` (4.14.1), `@babel/parser`. Versiones exactas, como el resto del workspace.
+`@omni/ui`: `radix-ui` (1.8.1), `class-variance-authority`, `cn` (0.5.2; sustituye a `clsx` + `tailwind-merge`), `lucide-react` (1.84.0), `tw-animate-css`. App: `tailwindcss`, `@tailwindcss/vite` (4.3.5), `i18next` (27.2.11), `react-i18next` (18.0.3). Solo desarrollo: `@axe-core/playwright` (4.14.1), `@babel/parser`. Versiones exactas, como el resto del workspace.
 
 ## 10. Riesgos
 | Riesgo | Mitigación |
@@ -107,8 +107,9 @@ El texto traducido en tiempo de ejecución lo cubren además los tests de flujo 
 | Datos de otra empresa visibles al cambiar | Se mantiene el vaciado de caché; test de flujo |
 
 ## 11. Por verificar al implementar
-- Si el `sidebar` de shadcn 4.24.1 depende de un paquete `cn` (el registro lo lista) y qué es antes de instalarlo.
-- Si la CLI funciona sobre este workspace pnpm sin reescribir `web/pnpm-workspace.yaml` ni activar scripts de instalación (`allowBuilds`); Tailwind 4 usa binarios nativos.
+- **Verificado (T2):** todos los componentes `radix-nova` importan `cn` del paquete `cn`: es el oficial de shadcn (`shadcn-ui/cn`, mantenido por `shadcn`, con atestación de procedencia, MIT, sin dependencias ni scripts de instalación). Se usa en lugar de `clsx` + `tailwind-merge`.
+- **Verificado (T2):** `shadcn add` no toca `web/pnpm-workspace.yaml` ni activa scripts. Quien sí lo reescribe es `pnpm install` cuando se fija una versión más nueva que su edad mínima de publicación (añade `minimumReleaseAgeExclude`): se fija una versión con unos días de antigüedad en vez de aceptar la excepción. La CLI añade las dependencias con `^`: se fijan a mano.
+- `shadcn init` añadiría el paquete `shadcn` solo por sus variantes CSS: se copian en `packages/ui/src/styles.css`.
 - Tipos de i18next 27 con TypeScript 7.
 
 ## 12. Plan de tests

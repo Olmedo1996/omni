@@ -60,6 +60,7 @@ jobs:
       - run: pnpm -C web lint
       - run: pnpm -C web typecheck
       - run: pnpm -C web test
+      - run: pnpm -C web check:bundle
 
   e2e:
     needs: [backend, frontend]

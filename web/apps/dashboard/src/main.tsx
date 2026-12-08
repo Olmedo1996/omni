@@ -2,6 +2,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import '@omni/ui/styles.css';
 import { createContainer } from '@/shared/di/container';
 import { ContainerProvider } from '@/shared/di/container-context';
 

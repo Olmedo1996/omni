@@ -13,7 +13,7 @@ Todas van en la misma rama y PR. El código que genera la CLI de shadcn puede su
 - ¿Cambia contrato / migración / ADR?: contrato (solo descripción)
 - Paralelizable con: T2, T3
 
-## T2 · `@omni/ui`: tokens, Tailwind y componentes de formulario  [estado: todo]
+## T2 · `@omni/ui`: tokens, Tailwind y componentes de formulario  [estado: done]
 - Módulo dueño: web
 - Depende de: —
 - Archivos probables: `web/packages/ui/**`, `web/apps/dashboard/{components.json,package.json,vite.config.ts,scripts/check-bundle.mjs,src/main.tsx,src/test/{setup.ts,architecture.test.ts}}`, `web/biome.json`, `Makefile`, `.github/workflows/ci.yml`, `web/pnpm-lock.yaml`

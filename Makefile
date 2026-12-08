@@ -52,7 +52,7 @@ chatwoot-ref: ## Clona/actualiza Chatwoot en ../chatwoot como referencia de solo
 	@bash scripts/reference/chatwoot.sh
 
 # ---------- Desarrollo ----------
-.PHONY: dev gen lint test test-race test-int e2e migrate check
+.PHONY: dev gen lint test test-race test-int e2e migrate check bundle-check
 dev: infra-up ## Infra + migraciones + usuario de BD de la app + backend + frontend en modo desarrollo
 ifneq ($(HAS_GO),)
 	go run ./cmd/omni migrate up
@@ -115,6 +115,11 @@ migrate: ## Aplica migraciones (con MIGRATION_DATABASE_URL, el usuario dueño)
 
 # Código generado que debe estar en el repo y al día (el CI falla si `make gen` lo cambia).
 GENERATED := contracts/openapi/dist web/packages/api-client '*.gen.go' '*.gen.ts' '*/sqlcgen/*'
-check: gen lint test ## Lo que ejecuta el CI. Una tarea no está terminada si falla
+bundle-check: ## Falla si la carga inicial del dashboard supera 250 KB gzip (ADR-0023)
+ifneq ($(HAS_WEB),)
+	pnpm -C web check:bundle
+endif
+
+check: gen lint test bundle-check ## Lo que ejecuta el CI. Una tarea no está terminada si falla
 	@if [ -n "$$(git status --porcelain -- $(GENERATED) 2>/dev/null)" ]; then git status --short -- $(GENERATED); echo "ERROR: el código generado no está al día; ejecuta 'make gen' y haz commit"; exit 1; fi
 	@echo "check: ok"
