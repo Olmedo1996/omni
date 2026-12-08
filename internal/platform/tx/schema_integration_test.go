@@ -4,8 +4,11 @@ package tx_test
 
 import (
 	"context"
+	"maps"
+	"slices"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/stretchr/testify/require"
 
@@ -160,4 +163,93 @@ func TestSchema_TenantTablesHaveForcedRLS(t *testing.T) {
 			"view bad_view: without security_invoker = true",
 		}, rlsViolations(ctx, t, d.Pool, "user_scoped_ok", "user_scoped_all", "user_scoped_no_tenant"))
 	})
+}
+
+// globalTables are the tables of schema public without tenant_id, each with the reason
+// why its rows do not belong to one company (spec 0005 §5.4). A new table without
+// tenant_id fails until it is added here on purpose.
+var globalTables = map[string]string{
+	"users":              "a person can belong to several companies",
+	"auth_identities":    "how a person proves who they are, not a company's data",
+	"sessions":           "belong to a person; the active company is a mutable attribute",
+	"auth_tokens":        "one-use tokens of a person (verification, password reset)",
+	"tenants":            "the companies themselves: the id of the row is the tenant",
+	"installation":       "single row about the whole installation (first-admin setup)",
+	"goose_db_version":   "applied migrations",
+	"river_job":          "job queue of the installation; the company travels in metadata and args",
+	"river_leader":       "River internals: leader election",
+	"river_migration":    "River internals: applied migrations",
+	"river_notification": "River internals: notifications between clients",
+	"river_queue":        "River internals: queue state",
+}
+
+// tenantSchemaViolations lists:
+//   - a table without tenant_id that is not in globals;
+//   - an entry of globals whose table does not exist (or has tenant_id);
+//   - a foreign key between two tables with tenant_id that does not match one tenant_id
+//     with the other, so the database could link rows of two companies.
+func tenantSchemaViolations(ctx context.Context, t *testing.T, pool *pgxpool.Pool, globals map[string]string) []string {
+	t.Helper()
+	rows, err := pool.Query(ctx, `
+WITH tables AS (
+  SELECT c.oid, c.relname, a.attnum AS tenant_attnum
+  FROM pg_class c
+  JOIN pg_namespace n ON n.oid = c.relnamespace
+  LEFT JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped
+  WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p')
+)
+SELECT 'table ' || relname || ': no tenant_id and not in globalTables'
+  FROM tables WHERE tenant_attnum IS NULL AND NOT relname = ANY ($1::text[])
+UNION ALL
+SELECT 'globalTables entry ' || g.name || ': no such table without tenant_id'
+  FROM unnest($1::text[]) AS g(name)
+  WHERE NOT EXISTS (SELECT 1 FROM tables WHERE relname = g.name AND tenant_attnum IS NULL)
+UNION ALL
+SELECT 'table ' || own.relname || ': foreign key ' || fk.conname || ' to ' || ref.relname || ' does not include tenant_id'
+  FROM pg_constraint fk
+  JOIN tables own ON own.oid = fk.conrelid AND own.tenant_attnum IS NOT NULL
+  JOIN tables ref ON ref.oid = fk.confrelid AND ref.tenant_attnum IS NOT NULL
+  WHERE fk.contype = 'f'
+    AND NOT EXISTS (SELECT 1 FROM unnest(fk.conkey, fk.confkey) AS k(own_col, ref_col)
+                    WHERE k.own_col = own.tenant_attnum AND k.ref_col = ref.tenant_attnum)
+ORDER BY 1`, slices.Collect(maps.Keys(globals)))
+	require.NoError(t, err)
+	out, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	require.NoError(t, err)
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+func TestSchema_GlobalTablesAreListedAndForeignKeysKeepTheTenant(t *testing.T) {
+	ctx := context.Background()
+	d := testdb.NewMigrated(t)
+	require.Empty(t, tenantSchemaViolations(ctx, t, d.Pool, globalTables),
+		"give the table a tenant_id (or list it in globalTables with its reason), and include tenant_id in the foreign key")
+	for table, reason := range globalTables {
+		require.NotEmpty(t, reason, "globalTables[%q] needs a reason", table)
+	}
+
+	// The check checks itself.
+	_, err := d.Pool.Exec(ctx, `
+		CREATE TABLE bad_global (id uuid PRIMARY KEY);
+		CREATE TABLE fk_parent (id uuid PRIMARY KEY, tenant_id uuid NOT NULL,
+		  UNIQUE (tenant_id, id), UNIQUE (id, tenant_id));
+		CREATE TABLE fk_good (tenant_id uuid NOT NULL, parent_id uuid,
+		  CONSTRAINT good_fk FOREIGN KEY (tenant_id, parent_id) REFERENCES fk_parent (tenant_id, id));
+		CREATE TABLE fk_bad (tenant_id uuid NOT NULL, parent_id uuid,
+		  CONSTRAINT bad_fk FOREIGN KEY (parent_id) REFERENCES fk_parent (id));
+		CREATE TABLE fk_crossed (tenant_id uuid NOT NULL, parent_id uuid,
+		  CONSTRAINT crossed_fk FOREIGN KEY (tenant_id, parent_id) REFERENCES fk_parent (id, tenant_id));`)
+	require.NoError(t, err)
+	stale := maps.Clone(globalTables)
+	stale["gone_table"] = "removed by a later migration"
+
+	require.Equal(t, []string{
+		"globalTables entry gone_table: no such table without tenant_id",
+		"table bad_global: no tenant_id and not in globalTables",
+		"table fk_bad: foreign key bad_fk to fk_parent does not include tenant_id",
+		"table fk_crossed: foreign key crossed_fk to fk_parent does not include tenant_id",
+	}, tenantSchemaViolations(ctx, t, d.Pool, stale))
 }

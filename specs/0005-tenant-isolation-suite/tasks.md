@@ -20,7 +20,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md)
 - ¿Cambia contrato / migración / ADR?: no (cumple el contrato publicado)
 - Paralelizable con: T3, T4
 
-## T3 · Reglas de esquema: tablas globales y FK con `tenant_id`  [estado: todo]
+## T3 · Reglas de esquema: tablas globales y FK con `tenant_id`  [estado: done]
 - Módulo dueño: platform
 - Depende de: —
 - Archivos probables: `internal/platform/tx/schema_integration_test.go`
