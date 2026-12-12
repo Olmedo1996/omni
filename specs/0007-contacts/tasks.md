@@ -166,7 +166,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: —
 
-## T15 · Cierre de la spec  [estado: todo]
+## T15 · Cierre de la spec  [estado: done]
 - Módulo dueño: —
 - Depende de: T14
 - Archivos probables: `specs/0007-contacts/spec.md` (Estado: Implemented con fecha), `specs/0007-contacts/tasks.md`
