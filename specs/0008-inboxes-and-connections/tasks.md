@@ -92,7 +92,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T11, T12
 
-## T11 · Tests de concurrencia  [estado: todo]
+## T11 · Tests de concurrencia  [estado: done]
 - Módulo dueño: inboxes
 - Depende de: T9
 - Archivos probables: `internal/modules/inboxes/concurrency_integration_test.go`

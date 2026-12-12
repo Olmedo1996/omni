@@ -53,7 +53,17 @@ func (usersStub) UsersByIDsTx(_ context.Context, ids []uuid.UUID) (map[uuid.UUID
 
 type tenantsStub struct{}
 
-func (tenantsStub) LockTenantTx(context.Context) error { return nil }
+// LockTenantTx does what the tenancy module does: lock the company row until the
+// transaction ends. The concurrency tests rely on it for the limit of inboxes.
+func (tenantsStub) LockTenantTx(ctx context.Context) error {
+	t, err := tx.From(ctx)
+	if err != nil {
+		return err
+	}
+	company, _ := tenancy.TenantID(ctx)
+	_, err = t.Exec(ctx, `SELECT id FROM tenants WHERE id = $1 FOR UPDATE`, company)
+	return err
+}
 func (tenantsStub) RolesByUsersTx(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
 	out := map[uuid.UUID]string{}
 	for _, i := range ids {

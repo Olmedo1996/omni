@@ -79,6 +79,12 @@ func (s *Service) Reconnect(ctx context.Context, id uuid.UUID, in ReconnectInput
 
 	prepared, err := s.prepare(ctx, a, provider, in.Config, in.Credentials)
 	if err != nil {
+		// Another request reconnected this same inbox after our read: the account is
+		// "already connected" to this very inbox, which is what already_active says.
+		var already *domain.AlreadyConnectedError
+		if errors.As(err, &already) && already.InboxID == id {
+			err = domain.ErrAlreadyActive
+		}
 		return InboxView{}, s.fail(ctx, provider, "reconnected", err)
 	}
 	if err := s.verify(ctx, provider, "reconnected", prepared); err != nil {
