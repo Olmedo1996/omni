@@ -12,7 +12,9 @@ WHERE id = $1;
 
 -- name: LockTenant :one
 -- Serializes the changes that could leave the company without an admin (spec §5).
-SELECT id FROM tenants WHERE id = $1 FOR UPDATE;
+-- NO KEY UPDATE still serializes the callers, but does not block the inserts of other tables
+-- that reference the company (they take FOR KEY SHARE).
+SELECT id FROM tenants WHERE id = $1 FOR NO KEY UPDATE;
 
 -- name: UpdateTenant :one
 -- Optimistic concurrency: no row when version changed since the client read it.

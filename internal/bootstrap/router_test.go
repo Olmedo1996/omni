@@ -144,18 +144,20 @@ func TestRouter_RateLimitFailsOpen(t *testing.T) {
 func TestRouter_SecurityHeaders(t *testing.T) {
 	ok := func(r chi.Router) {
 		for _, p := range []string{"/api/v1/me", "/api/v1/me/sessions", "/api/v1/auth/login", "/api/v1/other",
-			"/api/v1/tenant", "/api/v1/tenant/members", "/api/v1/tenants", "/api/v1/invitations/preview", "/api/v1/setup", "/api/v1/tenantsx"} {
+			"/api/v1/tenant", "/api/v1/tenant/members", "/api/v1/tenants", "/api/v1/invitations/preview", "/api/v1/setup", "/api/v1/tenantsx",
+			"/api/v1/inboxes", "/api/v1/inboxes/abc", "/api/v1/inboxes/abc/members", "/api/v1/providers", "/api/v1/providersx"} {
 			r.Get(p, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) })
 		}
 	}
 	h := bootstrap.NewRouter(discard, dbUp, bootstrap.API{Authn: auth.Anonymous{}}, ok)
 	for _, p := range []string{"/api/v1/me", "/api/v1/me/sessions", "/api/v1/auth/login",
-		"/api/v1/tenant", "/api/v1/tenant/members", "/api/v1/tenants", "/api/v1/invitations/preview", "/api/v1/setup"} {
+		"/api/v1/tenant", "/api/v1/tenant/members", "/api/v1/tenants", "/api/v1/invitations/preview", "/api/v1/setup",
+		"/api/v1/inboxes", "/api/v1/inboxes/abc", "/api/v1/inboxes/abc/members", "/api/v1/providers"} {
 		rec := get(t, h, p)
 		require.Equal(t, "no-store", rec.Header().Get("Cache-Control"), p)
 		require.Equal(t, "no-referrer", rec.Header().Get("Referrer-Policy"), p)
 	}
-	for _, p := range []string{"/api/v1/other", "/api/v1/tenantsx"} {
+	for _, p := range []string{"/api/v1/other", "/api/v1/tenantsx", "/api/v1/providersx"} {
 		require.Empty(t, get(t, h, p).Header().Get("Cache-Control"), p)
 	}
 	rec := get(t, h, "/api/v1/other")

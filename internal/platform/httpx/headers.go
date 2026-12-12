@@ -6,9 +6,10 @@ import (
 )
 
 // noStorePrefixes are the routes never cached: login and profile (spec 0003 §7),
-// companies, members, invitations and setup (spec 0004 §7). An entry ending in "/" is a
+// companies, members, invitations and setup (spec 0004 §7), inboxes and providers (spec 0008:
+// the detail carries the webhook URL, a bearer secret). An entry ending in "/" is a
 // prefix; the others match the path or the path followed by "/".
-var noStorePrefixes = []string{"/api/v1/auth/", "/api/v1/me", "/api/v1/tenant", "/api/v1/tenants", "/api/v1/invitations/", "/api/v1/setup"}
+var noStorePrefixes = []string{"/api/v1/auth/", "/api/v1/me", "/api/v1/tenant", "/api/v1/tenants", "/api/v1/invitations/", "/api/v1/setup", "/api/v1/inboxes", "/api/v1/providers"}
 
 func noStore(p string) bool {
 	for _, x := range noStorePrefixes {

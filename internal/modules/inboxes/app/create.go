@@ -157,8 +157,12 @@ func (s *Service) mapConnectError(ctx context.Context, _ Actor, err error) error
 	}
 	if inUse.ConnectionID != uuid.Nil {
 		in, err := s.d.Repo.ByConnection(ctx, s.tenantOf(ctx), inUse.ConnectionID)
-		if err == nil {
+		switch {
+		case err == nil:
 			return &domain.AlreadyConnectedError{InboxID: in.ID}
+		case !errors.Is(err, domain.ErrNotFound):
+			// A database failure is not "the account is in use": let it be a 503.
+			return err
 		}
 	}
 	return domain.ErrExternalIDInUse

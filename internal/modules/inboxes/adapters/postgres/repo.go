@@ -53,7 +53,8 @@ func run[T any](ctx context.Context, what string, fn func(ctx context.Context, q
 		switch {
 		case pg.Code == uniqueViolation && pg.ConstraintName == nameIndex:
 			return v, domain.ErrNameTaken
-		case pg.Code == foreignKeyViolation:
+		// Only adding members can break a foreign key because of what the caller sent.
+		case pg.Code == foreignKeyViolation && what == "add members":
 			return v, domain.ErrInvalidMember
 		}
 	}
