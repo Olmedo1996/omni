@@ -11,7 +11,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: componentes de contrato sí (sin rutas)
 - Paralelizable con: T2, T3a, T4
 
-## T2 · tenancy: permisos de contactos  [estado: todo]
+## T2 · tenancy: permisos de contactos  [estado: done]
 - Módulo dueño: tenancy
 - Depende de: —
 - Archivos probables: `internal/modules/tenancy/domain/role.go` y su test, `internal/modules/tenancy/tenancy.go` (constantes exportadas), `web/apps/dashboard/src/modules/tenancy/domain/role.ts` y su test
