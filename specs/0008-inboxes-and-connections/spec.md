@@ -1,6 +1,6 @@
 # 0008 · Bandejas, miembros y conexiones de canal
 
-**Estado:** Approved (Diego, 2026-12-11) · **Módulos dueños:** inboxes (`internal/modules/inboxes`) e integrations (`internal/modules/integrations`); frontend `web/apps/dashboard/src/modules/inboxes` · **Fecha:** 2026-12-11
+**Estado:** Implemented (2026-12-12; aprobada por Diego, 2026-12-11) · **Módulos dueños:** inboxes (`internal/modules/inboxes`) e integrations (`internal/modules/integrations`); frontend `web/apps/dashboard/src/modules/inboxes` · **Fecha:** 2026-12-11
 
 > Spec de la Fase 2 en el backlog de la [spec 0000](../0000-mvp-scope/spec.md#16-backlog-ordenado-de-specs). Depende de la [0004](../0004-tenancy-memberships/spec.md) (empresa activa, roles, membresías). Cubre In1, In2, In6, In7 e Ig1 de [chatwoot-features.md](../../docs/research/chatwoot-features.md). Investigación: [chatwoot-inboxes-connections.md](../../docs/research/chatwoot-inboxes-connections.md). Decisión de cifrado: [ADR-0040](../../docs/adr/0040-encrypted-provider-credentials.md).
 > **Vocabulario:** «empresa» = tenant; **bandeja** = `inbox` (la de atención, no la pantalla ni el «inbox de eventos»); **conexión** = `channel_connection` (el número, bot o buzón concreto). Ver [GLOSSARY](../../docs/GLOSSARY.md).
@@ -265,20 +265,36 @@ Pantallas en `web/apps/dashboard/src/modules/inboxes` (arquitectura hexagonal de
 - **E2E (Playwright, proveedor falso registrado en el entorno de test):** crear una bandeja, añadir un miembro, entrar como ese agente y verla; cambiar ajustes; desconectar y reconectar; archivar; ver el error de cuenta en uso; cambiar el idioma de la pantalla.
 
 ## 12. Criterios de aceptación
-- [ ] Dadas dos empresas que conectan **a la vez** la misma cuenta del proveedor (50 intentos en paralelo por empresa), entonces hay exactamente una conexión activa y todos los demás reciben 409; la respuesta no revela de quién es la cuenta.
-- [ ] Dado un doble envío del formulario de crear, entonces hay una sola bandeja.
-- [ ] Dada una conexión desconectada, cuando otra empresa conecta su cuenta y la primera intenta reconectar, entonces recibe 409 y no se pierde nada.
-- [ ] Dado un admin que crea una bandeja con credenciales válidas, entonces en la base de datos las credenciales y el token no aparecen en claro, la API no las devuelve y los logs no las contienen.
-- [ ] Dado un proveedor que rechaza las credenciales o está caído, entonces no se crea ninguna fila y la verificación no ocurre dentro de una transacción.
-- [ ] Dada una `SECRETS_ENCRYPTION_KEYS` ausente en producción, entonces el proceso `api` no arranca con un mensaje claro.
-- [ ] Dado un agente que no es miembro de una bandeja, entonces `GET /inboxes/{id}` responde 404 y no aparece en su lista; el admin la ve y la gestiona.
-- [ ] Dada una persona quitada de la empresa (0004), entonces desaparece de todas las bandejas en la misma operación.
-- [ ] Dada una conexión desconectada o archivada, entonces `ResolveWebhook` con su token antiguo devuelve `ErrNotFound`.
-- [ ] Dada una bandeja archivada, entonces conserva sus datos, libera la cuenta y el nombre, y no admite cambios.
-- [ ] Dado un `PATCH` con una `version` vieja, entonces 409 `version_conflict` y nada cambia.
-- [ ] Dada una empresa con 100 bandejas, entonces la 101 se rechaza con 422 `inbox_limit_reached`, también con creaciones simultáneas.
-- [ ] La suite de aislamiento (0005) cubre todas las operaciones y tablas nuevas y `make check` y `make test-int` pasan.
-- [ ] La interfaz de Ajustes → Bandejas funciona en español e inglés.
+- [x] Dadas dos empresas que conectan **a la vez** la misma cuenta del proveedor (50 intentos en paralelo por empresa), entonces hay exactamente una conexión activa y todos los demás reciben 409; la respuesta no revela de quién es la cuenta.
+- [x] Dado un doble envío del formulario de crear, entonces hay una sola bandeja.
+- [x] Dada una conexión desconectada, cuando otra empresa conecta su cuenta y la primera intenta reconectar, entonces recibe 409 y no se pierde nada.
+- [x] Dado un admin que crea una bandeja con credenciales válidas, entonces en la base de datos las credenciales y el token no aparecen en claro, la API no las devuelve y los logs no las contienen.
+- [x] Dado un proveedor que rechaza las credenciales o está caído, entonces no se crea ninguna fila y la verificación no ocurre dentro de una transacción.
+- [x] Dada una `SECRETS_ENCRYPTION_KEYS` ausente en producción, entonces el proceso `api` no arranca con un mensaje claro.
+- [x] Dado un agente que no es miembro de una bandeja, entonces `GET /inboxes/{id}` responde 404 y no aparece en su lista; el admin la ve y la gestiona.
+- [x] Dada una persona quitada de la empresa (0004), entonces desaparece de todas las bandejas en la misma operación.
+- [x] Dada una conexión desconectada o archivada, entonces `ResolveWebhook` con su token antiguo devuelve `ErrNotFound`.
+- [x] Dada una bandeja archivada, entonces conserva sus datos, libera la cuenta y el nombre, y no admite cambios.
+- [x] Dado un `PATCH` con una `version` vieja, entonces 409 `version_conflict` y nada cambia.
+- [x] Dada una empresa con 100 bandejas, entonces la 101 se rechaza con 422 `inbox_limit_reached`, también con creaciones simultáneas.
+- [x] La suite de aislamiento (0005) cubre todas las operaciones y tablas nuevas y `make check` y `make test-int` pasan.
+- [x] La interfaz de Ajustes → Bandejas funciona en español e inglés.
+
+Dónde se prueba cada criterio (en orden):
+1. `TestConcurrent_TwoCompaniesConnectTheSameAccount` (`internal/modules/inboxes/concurrency_integration_test.go`) y `TestExternalIDInUseSaysNothing` (`tests/isolation`).
+2. `TestConcurrent_DoubleSubmitMakesOneInbox`.
+3. `TestConcurrent_ReconnectVsAnotherCompanyTakingTheAccount` y `TestReconnect_LosingTheAccountLeavesTheInboxDisconnected`.
+4. `TestInboxes_HTTP` (`internal/bootstrap`: nada en claro en respuestas ni logs), `TestSealedDataDoesNotMove`, la prueba de esquema de `integrations` y E2E «sin secretos visibles».
+5. `TestCreate_ProviderRejectionStoresNothing`, el fake de `Verify` que falla con una transacción abierta y `TestInboxes_HTTP` (422 y 503).
+6. `TestRun_ProductionNeedsTheEncryptionKeys` de `cmd/omni/main_test.go` y `internal/platform/config/encryption_test.go`.
+7. `TestVisibilityByRole`, `TestInboxesAcrossCompanies` y el E2E del agente.
+8. `TestConcurrent_AddMemberVsLeavingTheCompany` y el cascade de `schema_integration_test.go`.
+9. `TestResolveWebhookWithAnotherCompany` y las pruebas de `ResolveWebhook` en `integrations`.
+10. `TestArchive_FreesTheAccountAndTheName`, `TestConcurrent_ReconnectVsArchive…`, `TestConcurrent_ArchiveVsCreateWithTheSameName`.
+11. `TestConcurrent_TwoPatchesWithTheSameVersion` y `TestUpdate_VersionNameAndArchive`.
+12. `TestConcurrent_TheInboxLimitHolds`.
+13. `tests/isolation` (`TestDeclarations_EverythingIsDeclared`, `TestTenantOperations`, `TestTenantTables`) con `make check` y `make test-int`.
+14. `web/apps/dashboard/e2e/inboxes.spec.ts` (es y en), `inboxes-pages.test.tsx`, `create-inbox-page.test.tsx` y la paridad de `locales.test.ts`.
 
 ## 13. Rollout
 - Migración nueva y aditiva; sin feature flag. En **producción** no hay proveedores registrados y la funcionalidad no ofrece canales hasta la 0009; fuera de producción (`development`, `test`) se registra el proveedor falso `dev_fake` para desarrollo, pruebas y E2E (plan §6). Los canales reales llegan detrás de su variable de entorno (0000 §13).

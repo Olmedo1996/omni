@@ -128,7 +128,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: —
 
-## T15 · E2E y cierre  [estado: todo]
+## T15 · E2E y cierre  [estado: done]
 - Módulo dueño: web/inboxes
 - Depende de: T10, T11, T14
 - Archivos probables: `web/apps/dashboard/e2e/inboxes.spec.ts`, `specs/0008-inboxes-and-connections/spec.md` (estado `Implemented`), `docs/specs` índice si existe
