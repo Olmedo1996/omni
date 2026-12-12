@@ -251,7 +251,7 @@ func (s *Service) finish(ctx context.Context, c domain.Contact, h hints, result 
 // IsBlocked reports whether the contact is blocked. It runs in the transaction of ctx and
 // checks no permission: it is for other modules (spec 0007 §8.5).
 func (s *Service) IsBlocked(ctx context.Context, id uuid.UUID) (bool, error) {
-	c, err := s.d.Repo.GetContact(ctx, id, LockShare)
+	c, err := s.d.Repo.GetContact(ctx, id, LockNone)
 	if err != nil {
 		return false, err
 	}
@@ -261,5 +261,5 @@ func (s *Service) IsBlocked(ctx context.Context, id uuid.UUID) (bool, error) {
 // GetContact returns a contact in any state (deleted and erased included). It runs in the
 // transaction of ctx and checks no permission: it is for other modules.
 func (s *Service) GetContact(ctx context.Context, id uuid.UUID) (domain.Contact, error) {
-	return s.d.Repo.GetContact(ctx, id, LockShare)
+	return s.d.Repo.GetContact(ctx, id, LockNone)
 }

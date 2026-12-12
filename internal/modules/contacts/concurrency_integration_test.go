@@ -142,9 +142,18 @@ func TestResolveRace_EraseInParallelNeverReturnsAnErasedContact(t *testing.T) {
 		for _, res := range results[1:] {
 			require.Nil(t, res.Contact.ErasedAt, "rep %d: an erased contact was returned", rep)
 		}
-		// No identity points to an erased contact, and the sender has one live contact.
+		// No identity points to an erased contact. If the erase ran after every message there is
+		// no identity left (nobody wrote since); otherwise a message made a new live contact.
 		require.Zero(t, w.count(t, `SELECT count(*) FROM contact_identities i JOIN contacts c ON c.id = i.contact_id WHERE c.erased_at IS NOT NULL`), "rep %d", rep)
-		require.Equal(t, 1, w.count(t, `SELECT count(*) FROM contact_identities`), "rep %d", rep)
+		fresh := false
+		for _, res := range results[1:] {
+			fresh = fresh || res.Contact.ID != old.ID
+		}
+		want := 0
+		if fresh {
+			want = 1
+		}
+		require.Equal(t, want, w.count(t, `SELECT count(*) FROM contact_identities`), "rep %d", rep)
 	}
 }
 

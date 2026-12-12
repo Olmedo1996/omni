@@ -60,7 +60,7 @@ func (s *Service) ListNotes(ctx context.Context, contactID uuid.UUID, cursor str
 	if err != nil {
 		return NotePage{}, err
 	}
-	after, err := s.pageAfter(a.TenantID, domain.SortNotes, cursor)
+	after, err := s.pageAfter(a.TenantID, domain.SortNotes+":"+contactID.String(), cursor)
 	if err != nil {
 		return NotePage{}, err
 	}
@@ -80,7 +80,7 @@ func (s *Service) ListNotes(ctx context.Context, contactID uuid.UUID, cursor str
 		if len(notes) > DefaultLimit {
 			notes = notes[:DefaultLimit]
 			last := notes[len(notes)-1]
-			page.NextCursor = s.nextCursor(a.TenantID, domain.SortNotes, PageAfter{CreatedAt: last.CreatedAt, ID: last.ID})
+			page.NextCursor = s.nextCursor(a.TenantID, domain.SortNotes+":"+contactID.String(), PageAfter{CreatedAt: last.CreatedAt, ID: last.ID})
 		}
 		authors := make([]uuid.UUID, len(notes))
 		for i, n := range notes {

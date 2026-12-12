@@ -27,7 +27,7 @@ func (s *Service) History(ctx context.Context, contactID uuid.UUID, cursor strin
 	if err != nil {
 		return EventPage{}, err
 	}
-	after, err := s.pageAfter(a.TenantID, domain.SortHistory, cursor)
+	after, err := s.pageAfter(a.TenantID, domain.SortHistory+":"+contactID.String(), cursor)
 	if err != nil {
 		return EventPage{}, err
 	}
@@ -47,7 +47,7 @@ func (s *Service) History(ctx context.Context, contactID uuid.UUID, cursor strin
 		if len(events) > DefaultLimit {
 			events = events[:DefaultLimit]
 			last := events[len(events)-1]
-			page.NextCursor = s.nextCursor(a.TenantID, domain.SortHistory, PageAfter{CreatedAt: last.CreatedAt, ID: last.ID})
+			page.NextCursor = s.nextCursor(a.TenantID, domain.SortHistory+":"+contactID.String(), PageAfter{CreatedAt: last.CreatedAt, ID: last.ID})
 		}
 		var actors []uuid.UUID
 		for _, e := range events {

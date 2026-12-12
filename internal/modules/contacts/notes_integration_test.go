@@ -144,3 +144,33 @@ func TestHistory_ListsChangesWithoutValues(t *testing.T) {
 	require.Contains(t, rec.Body.String(), `"erased"`)
 	require.Equal(t, "invalid_cursor", testkit.Code(t, w.admin.Do(http.MethodGet, path+"/history?cursor=bad", ""), http.StatusUnprocessableEntity))
 }
+
+// The notes of an erased contact must be gone whatever the order of arrival: a note that is
+// being added while the contact is erased either waits and is erased with it, or is refused.
+func TestNotes_ConcurrentWithErasingLeavesNoNote(t *testing.T) {
+	for range 5 {
+		w := newAPIWorld(t)
+		c := w.mk(t, `{"name":"Racer"}`)
+		path := "/api/v1/contacts/" + c.ID
+		codes := inParallel(11, func(i int) int {
+			if i == 5 {
+				return w.admin.Do(http.MethodPost, path+"/erase", `{"confirm":true}`).Code
+			}
+			return w.agent.Do(http.MethodPost, path+"/notes", `{"body":"secret note"}`).Code
+		})
+		require.Equal(t, 1, countOf(codes, http.StatusNoContent), codes)
+		require.Zero(t, w.env.Count(`SELECT count(*) FROM contact_notes WHERE contact_id = $1`, c.ID), "no note survives an erase")
+	}
+}
+
+func TestNotes_CursorsBelongToTheirContact(t *testing.T) {
+	w := newAPIWorld(t)
+	a := w.mk(t, `{"name":"A"}`)
+	b := w.mk(t, `{"name":"B"}`)
+	for range 55 {
+		require.Equal(t, http.StatusCreated, w.agent.Do(http.MethodPost, "/api/v1/contacts/"+a.ID+"/notes", `{"body":"n"}`).Code)
+	}
+	page := testkit.Decode[notesPage](t, w.agent.Do(http.MethodGet, "/api/v1/contacts/"+a.ID+"/notes", ""), http.StatusOK)
+	require.NotNil(t, page.NextCursor)
+	require.Equal(t, "invalid_cursor", testkit.Code(t, w.agent.Do(http.MethodGet, "/api/v1/contacts/"+b.ID+"/notes?cursor="+*page.NextCursor, ""), http.StatusUnprocessableEntity))
+}

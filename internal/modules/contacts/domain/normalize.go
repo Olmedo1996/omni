@@ -157,7 +157,7 @@ type Search struct {
 func (s Search) None() bool { return s.Pattern == "" }
 
 // ParseSearch prepares the "q" parameter: empty is no search; a single character is
-// too short (the trigram indexes need at least two).
+// too short: a search of one character matches almost everybody.
 func ParseSearch(q string) (Search, error) {
 	s := strings.TrimSpace(q)
 	if s == "" {

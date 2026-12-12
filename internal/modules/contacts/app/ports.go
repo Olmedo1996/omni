@@ -75,7 +75,8 @@ type Lock int
 const (
 	// LockNone is a plain read.
 	LockNone Lock = iota
-	// LockShare is FOR SHARE: for reads that must not race a change (IsBlocked, Get).
+	// LockShare is FOR SHARE: for adding children (notes) that must not race an erase.
+	// Never for the public IsBlocked and GetContact: their callers may write next.
 	LockShare
 	// LockUpdate is FOR NO KEY UPDATE: the contact is going to change. Notes, events and
 	// identities can still be added meanwhile.
