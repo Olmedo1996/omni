@@ -110,7 +110,8 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: contrato sí
 - Paralelizable con: T7b, T8
 
-## T10 · Aislamiento de tenant, logs y datos de desarrollo  [estado: todo]
+## T10 · Aislamiento de tenant, logs y datos de desarrollo  [estado: done]
+- Nota: no existe mecanismo de semilla de desarrollo en el repo; no se añade uno aquí (queda como pendiente para una tarea de seed general).
 - Módulo dueño: contacts (+ tests/isolation)
 - Depende de: T6, T7b, T8, T9
 - Archivos probables: `tests/isolation/contacts.go` (ataques específicos), `internal/modules/contacts/isolation_integration_test.go`, `internal/modules/contacts/logs_integration_test.go`, semilla de desarrollo (contactos de ejemplo en la empresa demo)

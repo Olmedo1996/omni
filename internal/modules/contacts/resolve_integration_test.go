@@ -3,8 +3,8 @@
 package contacts_test
 
 import (
+	"bytes"
 	"context"
-	"io"
 	"log/slog"
 	"sync"
 	"testing"
@@ -40,13 +40,15 @@ type resolveWorld struct {
 	conn2  uuid.UUID
 	otherC uuid.UUID
 	ctx    context.Context
+	logs   *bytes.Buffer
 }
 
 func newResolveWorld(t *testing.T) *resolveWorld {
 	t.Helper()
 	ctx := context.Background()
 	w := &resolveWorld{d: testdb.NewMigrated(t), tenant: uuid.New(), other: uuid.New(), user: uuid.New(), conn: uuid.New(), conn2: uuid.New(), otherC: uuid.New()}
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	w.logs = &bytes.Buffer{}
+	logger := slog.New(slog.NewTextHandler(w.logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	w.runner = tx.NewRunner(w.d.AppPool, logger)
 	w.m = contacts.New(contacts.Deps{Pool: w.d.AppPool, Logger: logger})
 	for _, id := range []uuid.UUID{w.tenant, w.other} {
@@ -286,4 +288,29 @@ func (w *resolveWorld) eraseIn(ctx context.Context, id uuid.UUID) error {
 		return err
 	}
 	return w.repo.DeleteIdentities(ctx, id)
+}
+
+// A failed resolve (a connection of another company, a duplicate) must not leave the
+// identifier, the email, the phone or the name in the logs: the database error carries them.
+func TestResolve_FailuresNeverLogPersonalData(t *testing.T) {
+	w := newResolveWorld(t)
+	name := "Zelda Unlogged"
+	_, err := w.resolve(contacts.ResolveInput{ConnectionID: w.otherC, ExternalID: "34699111222", MatchPhone: "+34699111222", MatchEmail: "zelda.unlogged@example.com", ProfileName: name})
+	require.ErrorIs(t, err, contacts.ErrConnectionNotInTenant)
+	// Force the raw 23503: the identity of a connection that does not exist at all.
+	_, err = w.resolve(contacts.ResolveInput{ConnectionID: uuid.New(), ExternalID: "34699111222", MatchPhone: "+34699111222", MatchEmail: "zelda.unlogged@example.com", ProfileName: name})
+	require.Error(t, err)
+	// And a duplicate by hand.
+	w.manual(t, nil, str("dup.unlogged@example.com"), nil)
+	second := w.manual(t, nil, str("other.unlogged@example.com"), nil)
+	err = w.runner.WithTenant(w.ctx, func(ctx context.Context) error {
+		_, err := w.repo.UpdateContact(ctx, app.ContactChange{ID: second.ID, Version: second.Version, Email: str("dup.unlogged@example.com"), Now: testNow})
+		return err
+	})
+	require.ErrorIs(t, err, domain.ErrDuplicateEmail)
+
+	for _, secret := range []string{"Zelda", "zelda.unlogged", "34699111222", "dup.unlogged"} {
+		require.NotContains(t, w.logs.String(), secret)
+	}
+	require.Zero(t, w.count(t, `SELECT count(*) FROM contact_identities WHERE external_id = '34699111222'`))
 }
