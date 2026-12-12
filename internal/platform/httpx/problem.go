@@ -41,6 +41,9 @@ type Problem struct {
 	RequestID string       `json:"request_id"`
 	TraceID   string       `json:"trace_id,omitempty"`
 	Errors    []FieldError `json:"errors,omitempty"`
+	// Meta carries ids a client needs to act on the error (for example the inbox that
+	// already has an account). Never secrets or data of other companies.
+	Meta map[string]string `json:"meta,omitempty"`
 }
 
 // FieldError is one invalid field of a validation_failed problem. Field uses dot
@@ -59,6 +62,8 @@ type Error struct {
 	// Detail is shown to the caller only when Status < 500.
 	Detail string
 	Fields []FieldError
+	// Meta is sent as the problem's meta object (4xx only).
+	Meta map[string]string
 	// RetryAfter is sent as the Retry-After header (429).
 	RetryAfter time.Duration
 	// Err is the internal cause. It is logged for 5xx and never sent to the caller.
@@ -141,6 +146,9 @@ func WriteError(w http.ResponseWriter, r *http.Request, logger *slog.Logger, err
 		Instance:  r.URL.Path,
 		RequestID: RequestIDFrom(ctx),
 		Errors:    he.Fields,
+	}
+	if he.Status < http.StatusInternalServerError {
+		p.Meta = he.Meta
 	}
 	if sc := trace.SpanContextFromContext(ctx); sc.HasTraceID() {
 		p.TraceID = sc.TraceID().String()

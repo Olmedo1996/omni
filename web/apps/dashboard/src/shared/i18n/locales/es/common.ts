@@ -13,6 +13,7 @@ export const common = {
     settings: 'Ajustes',
     company: 'Empresa',
     members: 'Miembros',
+    inboxes: 'Bandejas',
     profile: 'Perfil',
   },
   notFound: { title: 'Página no encontrada', body: 'La dirección no existe o cambió.', home: 'Ir al inicio' },

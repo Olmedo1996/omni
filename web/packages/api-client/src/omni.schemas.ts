@@ -7,6 +7,11 @@
  *
  * OpenAPI spec version: 0.1.0
  */
+/**
+ * Ids a client needs to act on the error, for example inbox_id in already_connected. Only on 4xx.
+ */
+export type ProblemMeta = {[key: string]: string};
+
 export interface FieldError {
   /** Field in dot notation. */
   field: string;
@@ -41,6 +46,8 @@ export interface Problem {
   request_id: string;
   /** W3C trace id, when the request was traced. */
   trace_id?: string;
+  /** Ids a client needs to act on the error, for example inbox_id in already_connected. Only on 4xx. */
+  meta?: ProblemMeta;
   /** Only for validation_failed. One entry per invalid field. */
   errors?: FieldError[];
 }
@@ -345,6 +352,186 @@ export interface SetupRequest {
 }
 
 /**
+ * Who may answer a conversation of the inbox (ADR-0030).
+ */
+export type ReplyPolicy = typeof ReplyPolicy[keyof typeof ReplyPolicy];
+
+
+export const ReplyPolicy = {
+  open: 'open',
+  assignee_only: 'assignee_only',
+} as const;
+
+export type SenderNameStyle = typeof SenderNameStyle[keyof typeof SenderNameStyle];
+
+
+export const SenderNameStyle = {
+  friendly: 'friendly',
+  professional: 'professional',
+} as const;
+
+/**
+ * config values are stored as they are and shown to admins; secret values are stored encrypted and never returned.
+ */
+export type ProviderFieldKind = typeof ProviderFieldKind[keyof typeof ProviderFieldKind];
+
+
+export const ProviderFieldKind = {
+  config: 'config',
+  secret: 'secret',
+} as const;
+
+export interface ProviderField {
+  key: string;
+  /** config values are stored as they are and shown to admins; secret values are stored encrypted and never returned. */
+  kind: ProviderFieldKind;
+  required: boolean;
+}
+
+/**
+ * A channel that can be connected and the fields it needs.
+ */
+export interface Provider {
+  key: string;
+  fields: ProviderField[];
+}
+
+export interface ProviderList {
+  items: Provider[];
+}
+
+export type ConnectionStatus = typeof ConnectionStatus[keyof typeof ConnectionStatus];
+
+
+export const ConnectionStatus = {
+  active: 'active',
+  disconnected: 'disconnected',
+} as const;
+
+export type ConnectionConfig = {[key: string]: string};
+
+/**
+ * The account an inbox listens on. Everybody who sees the inbox gets provider and status.
+ * Only people with inboxes.manage also get the other fields. webhook_url is only in
+ * GET /inboxes/{id}, in the creation and in the reconnection response, never in lists;
+ * it is absent (or null) if the connection is disconnected or its token could not be decrypted.
+ * Credentials are never returned: credentials_set says whether they exist.
+ */
+export interface Connection {
+  provider: string;
+  status: ConnectionStatus;
+  external_id?: string;
+  config?: ConnectionConfig;
+  credentials_set?: boolean;
+  /** @nullable */
+  connected_at?: string | null;
+  /** @nullable */
+  disconnected_at?: string | null;
+  /** @nullable */
+  webhook_url?: string | null;
+}
+
+export type InboxMyAccess = typeof InboxMyAccess[keyof typeof InboxMyAccess];
+
+
+export const InboxMyAccess = {
+  admin: 'admin',
+  member: 'member',
+} as const;
+
+export interface Inbox {
+  id: string;
+  /** @maxLength 100 */
+  name: string;
+  reply_policy: ReplyPolicy;
+  /**
+     * 0 means a message after resolving always opens a new conversation (ADR-0029).
+     * @minimum 0
+     * @maximum 365
+     */
+  reopen_window_days: number;
+  sender_name_style: SenderNameStyle;
+  /**
+     * @maxLength 100
+     * @nullable
+     */
+  business_name?: string | null;
+  /** Optimistic concurrency version. Send it back in PATCH /inboxes/{id}. */
+  version: number;
+  archived: boolean;
+  member_count: number;
+  my_access: InboxMyAccess;
+  connection: Connection;
+  created_at: string;
+}
+
+export interface InboxList {
+  items: Inbox[];
+}
+
+export interface StringMap {[key: string]: string}
+
+/**
+ * Connects an account and creates its inbox. The creator is not added as a member.
+ */
+export interface CreateInboxRequest {
+  provider: string;
+  /** @maxLength 400 */
+  name: string;
+  config?: StringMap;
+  credentials: StringMap;
+  reply_policy?: ReplyPolicy;
+  reopen_window_days?: number;
+  sender_name_style?: SenderNameStyle;
+  /** @nullable */
+  business_name?: string | null;
+  /** @maxItems 100 */
+  member_ids?: string[];
+}
+
+/**
+ * Only the fields present change. version is the one the form was loaded with. An empty business_name clears it.
+ */
+export interface UpdateInboxRequest {
+  version: number;
+  /** @maxLength 400 */
+  name?: string;
+  reply_policy?: ReplyPolicy;
+  reopen_window_days?: number;
+  sender_name_style?: SenderNameStyle;
+  /** @nullable */
+  business_name?: string | null;
+}
+
+/**
+ * New credentials for the same account.
+ */
+export interface ReconnectInboxRequest {
+  config?: StringMap;
+  credentials: StringMap;
+}
+
+export interface InboxMember {
+  user_id: string;
+  display_name: string;
+  email: string;
+  role: Role;
+  joined_at: string;
+}
+
+export interface InboxMemberList {
+  items: InboxMember[];
+}
+
+export interface AddInboxMembersRequest {
+  /**
+     * @minItems 1
+     * @maxItems 100
+     */
+  user_ids: string[];
+}
+
+/**
  * Rate limit exceeded (code rate_limited). Retry after the given seconds.
  */
 export type TooManyRequestsResponse = Problem;
@@ -402,4 +589,8 @@ export type InvalidInvitationTokenResponse = Problem;
  * company; nothing was changed.
  */
 export type ActiveTenantChangedResponse = Problem;
+
+export type ListInboxesParams = {
+  include_archived?: boolean;
+};
 

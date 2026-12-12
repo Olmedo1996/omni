@@ -1,0 +1,67 @@
+package domain
+
+import (
+	"errors"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// Status of a connection. A connection is never deleted: disconnecting it keeps the row
+// (its id is referenced by other tables) and frees the account.
+type Status string
+
+// The states of a connection.
+const (
+	StatusActive       Status = "active"
+	StatusDisconnected Status = "disconnected"
+)
+
+// Connection is one account of a provider connected for a company. It carries no secret.
+type Connection struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	Provider       string
+	ExternalID     string
+	Status         Status
+	Config         map[string]string
+	CredentialsSet bool
+	ConnectedAt    *time.Time
+	DisconnectedAt *time.Time
+	CreatedAt      time.Time
+}
+
+// Active reports whether the connection is receiving and sending messages.
+func (c Connection) Active() bool { return c.Status == StatusActive }
+
+// ErrAccountInUse means the account is already connected. See AccountInUseError.
+var ErrAccountInUse = errors.New("integrations: the account is already connected")
+
+// AccountInUseError carries who holds the account: ConnectionID is set when it is a
+// connection of the same company (so the person can be pointed to it) and is the zero
+// value when it belongs to another company, which must not be revealed.
+type AccountInUseError struct{ ConnectionID uuid.UUID }
+
+func (e *AccountInUseError) Error() string { return ErrAccountInUse.Error() }
+
+// Unwrap lets errors.Is(err, ErrAccountInUse) match.
+func (e *AccountInUseError) Unwrap() error { return ErrAccountInUse }
+
+// More errors of the connection use cases.
+var (
+	// ErrUnknownProvider means no provider is registered with that key.
+	ErrUnknownProvider = errors.New("integrations: unknown provider")
+	// ErrExternalIDMismatch means a reconnection tried another account than the one the
+	// connection had: reconnecting never changes the account (spec 0008 decision 4).
+	ErrExternalIDMismatch = errors.New("integrations: the account is not the one of the connection")
+	// ErrNotDisconnected means a reconnection was asked for a connection that is active.
+	ErrNotDisconnected = errors.New("integrations: the connection is not disconnected")
+)
+
+// Details is a connection with what only an administrator sees: the configuration
+// (never secrets) and the webhook URL. WebhookURL is empty when the connection is
+// disconnected or its token cannot be decrypted.
+type Details struct {
+	Connection
+	WebhookURL string
+}

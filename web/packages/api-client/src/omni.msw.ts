@@ -19,23 +19,31 @@ import type {
 
 import {
   getAcceptInvitationResponseMock,
+  getAddInboxMembersResponseMock,
+  getCreateInboxResponseMock,
   getCreateInvitationResponseMock,
   getCreateTenantResponseMock,
   getForgotPasswordResponseMock,
   getGetHealthzResponseMock,
+  getGetInboxResponseMock,
   getGetMeResponseMock,
   getGetReadyzResponseMock,
   getGetSetupStatusResponseMock,
   getGetTenantResponseMock,
+  getListInboxMembersResponseMock,
+  getListInboxesResponseMock,
   getListInvitationsResponseMock,
   getListMembersResponseMock,
   getListMyTenantsResponseMock,
+  getListProvidersResponseMock,
   getListSessionsResponseMock,
   getLoginResponseMock,
   getPreviewInvitationResponseMock,
+  getReconnectInboxResponseMock,
   getResendVerificationResponseMock,
   getSetActiveTenantResponseMock,
   getSignupResponseMock,
+  getUpdateInboxResponseMock,
   getUpdateMeResponseMock,
   getUpdateMemberResponseMock,
   getUpdateTenantResponseMock
@@ -45,11 +53,16 @@ import type {
   AcceptNewRequest,
   Accepted,
   ActiveTenant,
+  AddInboxMembersRequest,
   ChangePasswordRequest,
+  CreateInboxRequest,
   CreateInvitationRequest,
   CreateTenantRequest,
   EmailRequest,
   Health,
+  Inbox,
+  InboxList,
+  InboxMemberList,
   Invitation,
   InvitationList,
   InvitationPreview,
@@ -58,6 +71,8 @@ import type {
   Me,
   Member,
   MemberList,
+  ProviderList,
+  ReconnectInboxRequest,
   ResetPasswordRequest,
   SessionList,
   SetActiveTenantRequest,
@@ -67,12 +82,13 @@ import type {
   Tenant,
   TenantMembershipList,
   TokenRequest,
+  UpdateInboxRequest,
   UpdateMeRequest,
   UpdateMemberRequest,
   UpdateTenantRequest
 } from './omni.schemas';
 
-export { getGetHealthzResponseMock, getGetReadyzResponseMock, getGetMeResponseMock, getUpdateMeResponseMock, getListSessionsResponseMock, getSignupResponseMock, getResendVerificationResponseMock, getLoginResponseMock, getForgotPasswordResponseMock, getCreateTenantResponseMock, getListMyTenantsResponseMock, getSetActiveTenantResponseMock, getGetTenantResponseMock, getUpdateTenantResponseMock, getListMembersResponseMock, getUpdateMemberResponseMock, getListInvitationsResponseMock, getCreateInvitationResponseMock, getPreviewInvitationResponseMock, getAcceptInvitationResponseMock, getGetSetupStatusResponseMock } from './omni.faker';
+export { getGetHealthzResponseMock, getGetReadyzResponseMock, getGetMeResponseMock, getUpdateMeResponseMock, getListSessionsResponseMock, getSignupResponseMock, getResendVerificationResponseMock, getLoginResponseMock, getForgotPasswordResponseMock, getCreateTenantResponseMock, getListMyTenantsResponseMock, getSetActiveTenantResponseMock, getGetTenantResponseMock, getUpdateTenantResponseMock, getListMembersResponseMock, getUpdateMemberResponseMock, getListInvitationsResponseMock, getCreateInvitationResponseMock, getPreviewInvitationResponseMock, getAcceptInvitationResponseMock, getGetSetupStatusResponseMock, getListProvidersResponseMock, getListInboxesResponseMock, getCreateInboxResponseMock, getGetInboxResponseMock, getUpdateInboxResponseMock, getListInboxMembersResponseMock, getAddInboxMembersResponseMock, getReconnectInboxResponseMock } from './omni.faker';
 
 
 export const getGetHealthzMockHandler = (overrideResponse?: Health | ((info: Parameters<HttpResponseResolver>[0]) => Promise<Health> | Health), options?: RequestHandlerOptions) => {
@@ -446,6 +462,132 @@ export const getRunSetupMockHandler = (overrideResponse?: void | ((info: Paramet
       })
   }, options)
 }
+
+export const getListProvidersMockHandler = (overrideResponse?: ProviderList | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ProviderList> | ProviderList), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/providers', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListProvidersResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getListInboxesMockHandler = (overrideResponse?: InboxList | ((info: Parameters<HttpResponseResolver>[0]) => Promise<InboxList> | InboxList), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/inboxes', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListInboxesResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getCreateInboxMockHandler = (overrideResponse?: Inbox | ((info: Parameters<HttpResponseResolver<PathParams, CreateInboxRequest>>[0]) => Promise<Inbox> | Inbox), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, CreateInboxRequest>('*/api/v1/inboxes', async (info: Parameters<HttpResponseResolver<PathParams, CreateInboxRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCreateInboxResponseMock(),
+      { status: 201
+      })
+  }, options)
+}
+
+export const getGetInboxMockHandler = (overrideResponse?: Inbox | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<Inbox> | Inbox), options?: RequestHandlerOptions) => {
+  return http.get<{ id: string }>('*/api/v1/inboxes/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetInboxResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUpdateInboxMockHandler = (overrideResponse?: Inbox | ((info: Parameters<HttpResponseResolver<{ id: string }, UpdateInboxRequest>>[0]) => Promise<Inbox> | Inbox), options?: RequestHandlerOptions) => {
+  return http.patch<{ id: string }, UpdateInboxRequest>('*/api/v1/inboxes/:id', async (info: Parameters<HttpResponseResolver<{ id: string }, UpdateInboxRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUpdateInboxResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getListInboxMembersMockHandler = (overrideResponse?: InboxMemberList | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<InboxMemberList> | InboxMemberList), options?: RequestHandlerOptions) => {
+  return http.get<{ id: string }>('*/api/v1/inboxes/:id/members', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListInboxMembersResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getAddInboxMembersMockHandler = (overrideResponse?: InboxMemberList | ((info: Parameters<HttpResponseResolver<{ id: string }, AddInboxMembersRequest>>[0]) => Promise<InboxMemberList> | InboxMemberList), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }, AddInboxMembersRequest>('*/api/v1/inboxes/:id/members', async (info: Parameters<HttpResponseResolver<{ id: string }, AddInboxMembersRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getAddInboxMembersResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getRemoveInboxMemberMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string; userId: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.delete<{ id: string; userId: string }>('*/api/v1/inboxes/:id/members/:userId', async (info: Parameters<HttpResponseResolver<{ id: string; userId: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getDisconnectInboxMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }>('*/api/v1/inboxes/:id/disconnect', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getReconnectInboxMockHandler = (overrideResponse?: Inbox | ((info: Parameters<HttpResponseResolver<{ id: string }, ReconnectInboxRequest>>[0]) => Promise<Inbox> | Inbox), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }, ReconnectInboxRequest>('*/api/v1/inboxes/:id/reconnect', async (info: Parameters<HttpResponseResolver<{ id: string }, ReconnectInboxRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getReconnectInboxResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getArchiveInboxMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }>('*/api/v1/inboxes/:id/archive', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
 export const getOmniAPIMock = () => [
   getGetHealthzMockHandler(),
   getGetReadyzMockHandler(),
@@ -479,4 +621,15 @@ export const getOmniAPIMock = () => [
   getAcceptInvitationMockHandler(),
   getAcceptInvitationNewMockHandler(),
   getGetSetupStatusMockHandler(),
-  getRunSetupMockHandler()]
+  getRunSetupMockHandler(),
+  getListProvidersMockHandler(),
+  getListInboxesMockHandler(),
+  getCreateInboxMockHandler(),
+  getGetInboxMockHandler(),
+  getUpdateInboxMockHandler(),
+  getListInboxMembersMockHandler(),
+  getAddInboxMembersMockHandler(),
+  getRemoveInboxMemberMockHandler(),
+  getDisconnectInboxMockHandler(),
+  getReconnectInboxMockHandler(),
+  getArchiveInboxMockHandler()]

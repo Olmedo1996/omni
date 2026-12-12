@@ -58,6 +58,13 @@ func newRequest(co isolation.ContractOperation, op isolation.Operation, c isolat
 	for name, ref := range op.BodyIDs {
 		r.setProperty(name, ref(c))
 	}
+	for name, value := range op.Plain {
+		if placeholder := "{" + name + "}"; strings.Contains(r.path, placeholder) {
+			r.path = strings.Replace(r.path, placeholder, value, 1)
+		} else {
+			r.query.Set(name, value)
+		}
+	}
 	return r
 }
 
@@ -211,9 +218,21 @@ func attackTenantOperation(t *testing.T, w *isolation.World, outsider *testkit.C
 			return newRequest(co, withID(op, name, inBody, v), a).send(t, admin)
 		}
 		foreign, missing := send(ofB), send(id.New())
-		require.Equal(t, "not_found", testkit.Code(t, foreign, http.StatusNotFound), "%s of B", name)
-		require.Equal(t, "not_found", testkit.Code(t, missing, http.StatusNotFound), "%s that does not exist", name)
-		require.Equal(t, testkit.ProblemDetail(t, missing), testkit.ProblemDetail(t, foreign), "%s", name)
+		want, declared := op.Rejections[name]
+		switch {
+		case declared && is2xx(want.Status):
+			// An idempotent no-op: identical for B's id and a missing one, saying nothing.
+			require.Equal(t, want.Status, foreign.Code, "%s of B", name)
+			require.Equal(t, want.Status, missing.Code, "%s that does not exist", name)
+			require.Equal(t, missing.Body.String(), foreign.Body.String(), "%s", name)
+		default:
+			if !declared {
+				want = isolation.Rejection{Status: http.StatusNotFound, Code: "not_found"}
+			}
+			require.Equal(t, want.Code, testkit.Code(t, foreign, want.Status), "%s of B", name)
+			require.Equal(t, want.Code, testkit.Code(t, missing, want.Status), "%s that does not exist", name)
+			require.Equal(t, testkit.ProblemDetail(t, missing), testkit.ProblemDetail(t, foreign), "%s", name)
+		}
 		require.Empty(t, isolation.Leaks(foreign, w.B), "%s", name)
 	}
 	for name, ref := range op.PathIDs {

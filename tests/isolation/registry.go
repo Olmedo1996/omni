@@ -39,6 +39,16 @@ const (
 	HasCompanyRef
 )
 
+// Rejection is how an operation answers a reference to an object of another company (or
+// to one that does not exist: the two must look the same). The default is 404 not_found.
+// An operation may declare something else, for example a body id that must be a member
+// of the company (422 invalid_member), or a delete that is idempotent: a 2xx Status with
+// no Code means the request does nothing and says nothing about the object.
+type Rejection struct {
+	Status int
+	Code   string
+}
+
 // Ref picks one object of a company, to send its id in a request.
 type Ref func(Company) uuid.UUID
 
@@ -60,6 +70,13 @@ type Operation struct {
 	// property with an id.
 	PathIDs map[string]Ref
 	BodyIDs map[string]Ref
+	// Plain are the path or query parameters that are not ids (flags, paging), with an
+	// example value. Every other parameter must be in PathIDs: a new parameter that holds
+	// an id must not slip through as "just a filter".
+	Plain map[string]string
+	// Rejections overrides, by parameter or body property name, how a foreign id is
+	// answered. Anything not listed is 404 not_found.
+	Rejections map[string]Rejection
 }
 
 // JobClass says whether a job works on the data of one company.
@@ -91,5 +108,5 @@ type Module struct {
 
 // Modules are the registries of every module. A new module adds its file here.
 func Modules() []Module {
-	return []Module{platformModule(), identityModule(), tenancyModule()}
+	return []Module{platformModule(), identityModule(), tenancyModule(), inboxesModule()}
 }

@@ -1,0 +1,178 @@
+import { Button } from '@omni/ui/components/button';
+import { ConfirmDialog } from '@omni/ui/components/confirm-dialog';
+import { FormError, FormStatus } from '@omni/ui/components/form-alert';
+import { Input } from '@omni/ui/components/input';
+import { SectionCard } from '@omni/ui/components/section-card';
+import { CheckIcon, CopyIcon } from 'lucide-react';
+import { type FormEvent, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { formatDateTime } from '@/shared/i18n/format';
+import { type Message, useTranslateMessage } from '@/shared/i18n/message';
+
+import type { Inbox, Provider } from '../../domain/inbox';
+import { useProviderText } from '../view-models/provider-text';
+import { ProviderFields } from './provider-fields';
+import { StatusBadge } from './status-badge';
+
+export interface ConnectionPanelProps {
+  inbox: Inbox;
+  canManage: boolean;
+  /** The fields of the channel, to reconnect. Undefined while loading or unknown. */
+  provider?: Provider;
+  timeZone: string;
+  busy: boolean;
+  error?: Message;
+  reconnecting: boolean;
+  reconnectError?: Message;
+  reconnectFieldErrors: Record<string, string>;
+  reconnected: boolean;
+  onDisconnect: () => void;
+  /** Resolves true when it worked, so the form forgets what was typed. */
+  onReconnect: (config: Record<string, string>, credentials: Record<string, string>) => Promise<boolean>;
+}
+
+/** The account the inbox listens on, its webhook URL, and disconnect / reconnect. */
+export function ConnectionPanel(props: ConnectionPanelProps) {
+  const { inbox, canManage, provider, timeZone, busy, error, onDisconnect } = props;
+  const { t, i18n } = useTranslation();
+  const translate = useTranslateMessage();
+  const text = useProviderText();
+  const c = inbox.connection;
+  const live = !inbox.archived;
+  return (
+    <div className="flex flex-col gap-4">
+      <SectionCard title={t('inboxes.connection.title')}>
+        <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-2">
+          <dt className="text-muted-foreground">{t('inboxes.connection.channel')}</dt>
+          <dd>{text.name(c.provider)}</dd>
+          <dt className="text-muted-foreground">{t('inboxes.connection.status')}</dt>
+          <dd>
+            <StatusBadge inbox={inbox} />
+          </dd>
+          {canManage && c.externalId ? (
+            <>
+              <dt className="text-muted-foreground">{t('inboxes.connection.account')}</dt>
+              <dd className="break-all">{c.externalId}</dd>
+            </>
+          ) : null}
+          {canManage && c.credentialsSet ? (
+            <>
+              <dt className="text-muted-foreground">{t('inboxes.connection.credentials')}</dt>
+              <dd>{t('inboxes.connection.credentialsSet')}</dd>
+            </>
+          ) : null}
+        </dl>
+        {c.status === 'active' && c.connectedAt ? (
+          <p className="text-muted-foreground text-sm">
+            {t('inboxes.connection.connectedAt', { date: formatDateTime(c.connectedAt, i18n.language, timeZone) })}
+          </p>
+        ) : null}
+        {c.status === 'disconnected' && c.disconnectedAt ? (
+          <p className="text-muted-foreground text-sm">
+            {t('inboxes.connection.disconnectedAt', {
+              date: formatDateTime(c.disconnectedAt, i18n.language, timeZone),
+            })}
+          </p>
+        ) : null}
+        {!canManage ? <p className="text-muted-foreground">{t('inboxes.connection.adminOnly')}</p> : null}
+      </SectionCard>
+
+      {canManage && live && c.status === 'active' ? (
+        <SectionCard title={t('inboxes.connection.webhook')}>
+          <WebhookUrl url={c.webhookUrl} />
+          <FormError message={translate(error)} />
+          <div>
+            <ConfirmDialog
+              trigger={
+                <Button type="button" variant="outline" disabled={busy}>
+                  {t('inboxes.connection.disconnect')}
+                </Button>
+              }
+              title={t('inboxes.connection.disconnectConfirm', { name: inbox.name })}
+              description={t('inboxes.connection.disconnectDescription')}
+              confirmLabel={t('inboxes.connection.yesDisconnect')}
+              cancelLabel={t('inboxes.connection.cancel')}
+              onConfirm={onDisconnect}
+            />
+          </div>
+        </SectionCard>
+      ) : null}
+
+      {canManage && live && c.status === 'disconnected' && provider ? (
+        <ReconnectForm {...props} provider={provider} />
+      ) : null}
+      {props.reconnected ? <FormStatus>{t('inboxes.connection.reconnected')}</FormStatus> : null}
+    </div>
+  );
+}
+
+/** The URL to paste in the channel's panel, read-only, with a button to copy it. */
+function WebhookUrl({ url }: { url: string | null }) {
+  const { t } = useTranslation();
+  const [copied, setCopied] = useState(false);
+  if (!url) return <p className="text-muted-foreground">{t('inboxes.connection.webhookNone')}</p>;
+  const copy = async () => {
+    await navigator.clipboard.writeText(url);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="text-muted-foreground text-sm">{t('inboxes.connection.webhookHelp')}</p>
+      <div className="flex gap-2">
+        <Input readOnly value={url} aria-label={t('inboxes.connection.webhook')} onFocus={(e) => e.target.select()} />
+        <Button type="button" variant="outline" onClick={() => void copy()}>
+          {copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
+          <span role="status">{copied ? t('inboxes.connection.copied') : t('inboxes.connection.copy')}</span>
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function ReconnectForm({
+  inbox,
+  provider,
+  reconnecting,
+  reconnectError,
+  reconnectFieldErrors,
+  onReconnect,
+}: ConnectionPanelProps & { provider: Provider }) {
+  const { t } = useTranslation();
+  const translate = useTranslateMessage();
+  // The account (config) is prefilled; the secrets are always typed again and forgotten after.
+  const [values, setValues] = useState<Record<string, string>>(() => ({ ...inbox.connection.config }));
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    const config: Record<string, string> = {};
+    const credentials: Record<string, string> = {};
+    for (const f of provider.fields) (f.kind === 'secret' ? credentials : config)[f.key] = values[f.key] ?? '';
+    if (await onReconnect(config, credentials)) {
+      setValues({ ...inbox.connection.config });
+    }
+  };
+  return (
+    <SectionCard title={t('inboxes.connection.reconnectTitle')}>
+      <p className="text-muted-foreground text-sm">{t('inboxes.connection.reconnectHelp')}</p>
+      <form onSubmit={(e) => void submit(e)} noValidate aria-label={t('inboxes.connection.reconnectTitle')}>
+        <div className="flex flex-col gap-4">
+          <ProviderFields
+            provider={provider}
+            values={values}
+            onChange={(key, value) => setValues((v) => ({ ...v, [key]: value }))}
+            errors={reconnectFieldErrors}
+            idPrefix="reconnect"
+            disabled={reconnecting}
+          />
+          <FormError message={translate(reconnectError)} />
+          <div>
+            <Button type="submit" disabled={reconnecting}>
+              {reconnecting ? t('inboxes.connection.reconnecting') : t('inboxes.connection.reconnect')}
+            </Button>
+          </div>
+        </div>
+      </form>
+    </SectionCard>
+  );
+}

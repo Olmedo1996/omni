@@ -19,6 +19,10 @@ tags:
       X-Omni-Tenant with the company it believes is active: every operation on the active
       company then answers 409 active_tenant_changed when it is another one (a tab left on
       the previous company). Listing and switching companies ignore it.
+  - name: inboxes
+    description: |
+      Inboxes, their members and settings, and the channel connection each one listens on
+      (spec 0008). Credentials are stored encrypted and never returned.
 paths:
   /healthz:
     get:
@@ -934,6 +938,411 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/providers:
+    get:
+      operationId: listProviders
+      summary: Connectable channels
+      description: The providers registered in this installation and their fields. Permission inboxes.manage.
+      tags:
+        - inboxes
+      responses:
+        '200':
+          description: The providers.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProviderList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/inboxes:
+    get:
+      operationId: listInboxes
+      summary: Inboxes
+      description: Administrators get every inbox of the company; everybody else only the inboxes they are a member of. include_archived is for administrators only. Permission inboxes.read.
+      tags:
+        - inboxes
+      parameters:
+        - name: include_archived
+          in: query
+          required: false
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: The inboxes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InboxList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      operationId: createInbox
+      summary: Connect an account and create its inbox
+      description: Verifies the credentials with the provider, then creates the connection and the inbox in one transaction. Permission inboxes.manage. Requires X-CSRF-Token.
+      tags:
+        - inboxes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateInboxRequest'
+      responses:
+        '201':
+          description: The inbox, with the webhook URL.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Inbox'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          description: 'Codes: already_connected (the company already has this account; the problem carries inbox_id), external_id_in_use (another company has it; a fixed answer), inbox_name_taken. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: Invalid fields (code validation_failed), or code unknown_provider, invalid_member (a person is not a member of the company), credentials_rejected (the provider refused them), inbox_limit_reached.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          description: The provider could not be reached (code provider_unavailable) or a dependency is down (code service_unavailable).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/inboxes/{id}:
+    get:
+      operationId: getInbox
+      summary: Inbox
+      description: One inbox, with the webhook URL for administrators. Permission inboxes.read. An inbox that is not yours does not exist (404).
+      tags:
+        - inboxes
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The inbox.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Inbox'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    patch:
+      operationId: updateInbox
+      summary: Change the settings of an inbox
+      description: Permission inboxes.manage. Requires X-CSRF-Token.
+      tags:
+        - inboxes
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateInboxRequest'
+      responses:
+        '200':
+          description: The updated inbox.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Inbox'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: version_conflict, inbox_archived, inbox_name_taken. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/inboxes/{id}/members:
+    get:
+      operationId: listInboxMembers
+      summary: Members of an inbox
+      description: Permission inboxes.read; an inbox that is not yours does not exist (404).
+      tags:
+        - inboxes
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The members.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InboxMemberList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      operationId: addInboxMembers
+      summary: Add members to an inbox
+      description: 'Idempotent: people already in the inbox are skipped. All or nothing. Permission inboxes.manage. Requires X-CSRF-Token.'
+      tags:
+        - inboxes
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddInboxMembersRequest'
+      responses:
+        '200':
+          description: The members.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InboxMemberList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: inbox_archived. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: Invalid fields (code validation_failed) or code invalid_member (a person is not a member of the company; nobody was added).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/inboxes/{id}/members/{user_id}:
+    delete:
+      operationId: removeInboxMember
+      summary: Remove a member from an inbox
+      description: Idempotent. Permission inboxes.manage. Requires X-CSRF-Token.
+      tags:
+        - inboxes
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Removed.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: inbox_archived. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/inboxes/{id}/disconnect:
+    post:
+      operationId: disconnectInbox
+      summary: Disconnect an inbox
+      description: Stops receiving and sending and erases the credentials. Idempotent. Permission inboxes.manage. Requires X-CSRF-Token.
+      tags:
+        - inboxes
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Disconnected.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/inboxes/{id}/reconnect:
+    post:
+      operationId: reconnectInbox
+      summary: Reconnect an inbox
+      description: New credentials for the same account; the webhook URL changes. Permission inboxes.manage. Requires X-CSRF-Token.
+      tags:
+        - inboxes
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReconnectInboxRequest'
+      responses:
+        '200':
+          description: The inbox, with the new webhook URL.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Inbox'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: already_active, inbox_archived, already_connected, external_id_in_use. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: Code external_id_mismatch (another account than the inbox had), credentials_rejected, or validation_failed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          description: The provider could not be reached (code provider_unavailable) or a dependency is down (code service_unavailable).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/inboxes/{id}/archive:
+    post:
+      operationId: archiveInbox
+      summary: Archive an inbox
+      description: Disconnects it and hides it; the data stays and the account and the name are free again. Idempotent. Permission inboxes.manage. Requires X-CSRF-Token.
+      tags:
+        - inboxes
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Archived.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 components:
   schemas:
     Problem:
@@ -984,6 +1393,11 @@ components:
           type: string
           description: W3C trace id, when the request was traced.
           example: 4bf92f3577b34da6a3ce929d0e0e4736
+        meta:
+          type: object
+          description: Ids a client needs to act on the error, for example inbox_id in already_connected. Only on 4xx.
+          additionalProperties:
+            type: string
         errors:
           type: array
           description: Only for validation_failed. One entry per invalid field.
@@ -1477,6 +1891,267 @@ components:
         time_zone:
           type: string
           description: IANA time zone of the company and the user. UTC when missing.
+    ReplyPolicy:
+      type: string
+      enum:
+        - open
+        - assignee_only
+      description: Who may answer a conversation of the inbox (ADR-0030).
+    SenderNameStyle:
+      type: string
+      enum:
+        - friendly
+        - professional
+    ProviderField:
+      type: object
+      required:
+        - key
+        - kind
+        - required
+      properties:
+        key:
+          type: string
+        kind:
+          type: string
+          enum:
+            - config
+            - secret
+          description: config values are stored as they are and shown to admins; secret values are stored encrypted and never returned.
+        required:
+          type: boolean
+    Provider:
+      type: object
+      description: A channel that can be connected and the fields it needs.
+      required:
+        - key
+        - fields
+      properties:
+        key:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProviderField'
+    ProviderList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Provider'
+    Connection:
+      type: object
+      description: |
+        The account an inbox listens on. Everybody who sees the inbox gets provider and status.
+        Only people with inboxes.manage also get the other fields. webhook_url is only in
+        GET /inboxes/{id}, in the creation and in the reconnection response, never in lists;
+        it is absent (or null) if the connection is disconnected or its token could not be decrypted.
+        Credentials are never returned: credentials_set says whether they exist.
+      required:
+        - provider
+        - status
+      properties:
+        provider:
+          type: string
+        status:
+          type: string
+          enum:
+            - active
+            - disconnected
+        external_id:
+          type: string
+        config:
+          type: object
+          additionalProperties:
+            type: string
+        credentials_set:
+          type: boolean
+        connected_at:
+          type: string
+          format: date-time
+          nullable: true
+          x-omitempty: true
+        disconnected_at:
+          type: string
+          format: date-time
+          nullable: true
+          x-omitempty: true
+        webhook_url:
+          type: string
+          nullable: true
+          x-omitempty: true
+    Inbox:
+      type: object
+      required:
+        - id
+        - name
+        - reply_policy
+        - reopen_window_days
+        - sender_name_style
+        - version
+        - archived
+        - member_count
+        - my_access
+        - connection
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 100
+        reply_policy:
+          $ref: '#/components/schemas/ReplyPolicy'
+        reopen_window_days:
+          type: integer
+          minimum: 0
+          maximum: 365
+          description: 0 means a message after resolving always opens a new conversation (ADR-0029).
+        sender_name_style:
+          $ref: '#/components/schemas/SenderNameStyle'
+        business_name:
+          type: string
+          nullable: true
+          maxLength: 100
+        version:
+          type: integer
+          description: Optimistic concurrency version. Send it back in PATCH /inboxes/{id}.
+        archived:
+          type: boolean
+        member_count:
+          type: integer
+        my_access:
+          type: string
+          enum:
+            - admin
+            - member
+        connection:
+          $ref: '#/components/schemas/Connection'
+        created_at:
+          type: string
+          format: date-time
+    InboxList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Inbox'
+    StringMap:
+      type: object
+      maxProperties: 32
+      additionalProperties:
+        type: string
+        maxLength: 4096
+    CreateInboxRequest:
+      type: object
+      description: Connects an account and creates its inbox. The creator is not added as a member.
+      required:
+        - provider
+        - name
+        - credentials
+      properties:
+        provider:
+          type: string
+        name:
+          type: string
+          maxLength: 400
+        config:
+          $ref: '#/components/schemas/StringMap'
+        credentials:
+          $ref: '#/components/schemas/StringMap'
+        reply_policy:
+          $ref: '#/components/schemas/ReplyPolicy'
+        reopen_window_days:
+          type: integer
+        sender_name_style:
+          $ref: '#/components/schemas/SenderNameStyle'
+        business_name:
+          type: string
+          nullable: true
+        member_ids:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+            format: uuid
+    UpdateInboxRequest:
+      type: object
+      description: Only the fields present change. version is the one the form was loaded with. An empty business_name clears it.
+      required:
+        - version
+      properties:
+        version:
+          type: integer
+        name:
+          type: string
+          maxLength: 400
+        reply_policy:
+          $ref: '#/components/schemas/ReplyPolicy'
+        reopen_window_days:
+          type: integer
+        sender_name_style:
+          $ref: '#/components/schemas/SenderNameStyle'
+        business_name:
+          type: string
+          nullable: true
+    ReconnectInboxRequest:
+      type: object
+      description: New credentials for the same account.
+      required:
+        - credentials
+      properties:
+        config:
+          $ref: '#/components/schemas/StringMap'
+        credentials:
+          $ref: '#/components/schemas/StringMap'
+    InboxMember:
+      type: object
+      required:
+        - user_id
+        - display_name
+        - email
+        - role
+        - joined_at
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+        email:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        joined_at:
+          type: string
+          format: date-time
+    InboxMemberList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/InboxMember'
+    AddInboxMembersRequest:
+      type: object
+      required:
+        - user_ids
+      properties:
+        user_ids:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: string
+            format: uuid
   responses:
     TooManyRequests:
       description: Rate limit exceeded (code rate_limited). Retry after the given seconds.

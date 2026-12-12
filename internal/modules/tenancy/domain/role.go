@@ -32,13 +32,21 @@ const (
 	PermInvitationsManage Permission = "invitations.manage"
 )
 
+// Permissions of spec 0008 §3. Every role may read the inboxes it has access to (the
+// module narrows the list to the inboxes it belongs to); only admins manage them.
+const (
+	PermInboxesRead   Permission = "inboxes.read"
+	PermInboxesManage Permission = "inboxes.manage"
+)
+
 var permissions = map[Role]map[Permission]bool{
 	RoleAdmin: {
 		PermTenantRead: true, PermMembersRead: true, PermTenantUpdate: true,
 		PermMembersManage: true, PermInvitationsManage: true,
+		PermInboxesRead: true, PermInboxesManage: true,
 	},
-	RoleSupervisor: {PermTenantRead: true, PermMembersRead: true},
-	RoleAgent:      {PermTenantRead: true, PermMembersRead: true},
+	RoleSupervisor: {PermTenantRead: true, PermMembersRead: true, PermInboxesRead: true},
+	RoleAgent:      {PermTenantRead: true, PermMembersRead: true, PermInboxesRead: true},
 }
 
 // Can reports whether r has permission p. Unknown roles have none.

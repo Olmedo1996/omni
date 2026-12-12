@@ -1,0 +1,214 @@
+// Package domain holds the rules of inboxes that need no infrastructure: settings and
+// their validation, the states and the errors (spec 0008).
+package domain
+
+import (
+	"errors"
+	"strings"
+	"time"
+	"unicode"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
+)
+
+// Limits of spec 0008 §5.
+const (
+	MaxNameLen           = 100
+	MaxBusinessNameLen   = 100
+	MaxReopenWindowDays  = 365
+	DefaultReopenDays    = 7
+	MaxInboxesPerTenant  = 100
+	MaxMembersPerRequest = 100
+)
+
+// ReplyPolicy says who may answer a conversation of the inbox (ADR-0030).
+type ReplyPolicy string
+
+// The reply policies.
+const (
+	ReplyOpen         ReplyPolicy = "open"
+	ReplyAssigneeOnly ReplyPolicy = "assignee_only"
+)
+
+// SenderNameStyle is how the agent's name shows in outgoing email (spec 0022).
+type SenderNameStyle string
+
+// The sender name styles.
+const (
+	StyleFriendly     SenderNameStyle = "friendly"
+	StyleProfessional SenderNameStyle = "professional"
+)
+
+// Settings are the columns of an inbox that people edit.
+type Settings struct {
+	Name             string
+	ReplyPolicy      ReplyPolicy
+	ReopenWindowDays int // 0 = a message after resolving always opens a new conversation (ADR-0029)
+	SenderNameStyle  SenderNameStyle
+	BusinessName     *string
+}
+
+// Inbox is an inbox of a company. The connection it listens on is in integrations.
+type Inbox struct {
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	ConnectionID uuid.UUID
+	Settings
+	Version     int32
+	ArchivedAt  *time.Time
+	MemberCount int
+	CreatedAt   time.Time
+}
+
+// Archived reports whether the inbox was archived.
+func (i Inbox) Archived() bool { return i.ArchivedAt != nil }
+
+// Policy is what other modules need to know about an inbox when handling a conversation.
+type Policy struct {
+	ReplyPolicy      ReplyPolicy
+	ReopenWindowDays int
+}
+
+// FieldError is one invalid field with a short code.
+type FieldError struct{ Field, Code string }
+
+// ValidationError lists invalid fields. It never carries the values.
+type ValidationError struct{ Fields []FieldError }
+
+func (e *ValidationError) Error() string {
+	parts := make([]string, len(e.Fields))
+	for i, f := range e.Fields {
+		parts[i] = f.Field + ": " + f.Code
+	}
+	return "inboxes: invalid fields (" + strings.Join(parts, ", ") + ")"
+}
+
+// NewSettings validates the settings of a new inbox. nil means "the default".
+func NewSettings(name string, policy *ReplyPolicy, days *int, style *SenderNameStyle, business *string) (Settings, error) {
+	return Settings{ReplyPolicy: ReplyOpen, ReopenWindowDays: DefaultReopenDays, SenderNameStyle: StyleFriendly}.
+		withValues(&name, policy, days, style, business)
+}
+
+// Patch is a partial update of settings: nil leaves a field as it is. An empty
+// BusinessName clears it.
+type Patch struct {
+	Name             *string
+	ReplyPolicy      *ReplyPolicy
+	ReopenWindowDays *int
+	SenderNameStyle  *SenderNameStyle
+	BusinessName     *string
+}
+
+// Apply returns s with p applied and the names of the fields that actually changed (for
+// the security log: names only, never values). The result is validated as a whole.
+func (s Settings) Apply(p Patch) (Settings, []string, error) {
+	out, err := s.withValues(p.Name, p.ReplyPolicy, p.ReopenWindowDays, p.SenderNameStyle, p.BusinessName)
+	if err != nil {
+		return Settings{}, nil, err
+	}
+	var changed []string
+	if out.Name != s.Name {
+		changed = append(changed, "name")
+	}
+	if out.ReplyPolicy != s.ReplyPolicy {
+		changed = append(changed, "reply_policy")
+	}
+	if out.ReopenWindowDays != s.ReopenWindowDays {
+		changed = append(changed, "reopen_window_days")
+	}
+	if out.SenderNameStyle != s.SenderNameStyle {
+		changed = append(changed, "sender_name_style")
+	}
+	if (out.BusinessName == nil) != (s.BusinessName == nil) || (out.BusinessName != nil && *out.BusinessName != *s.BusinessName) {
+		changed = append(changed, "business_name")
+	}
+	return out, changed, nil
+}
+
+func (s Settings) withValues(name *string, policy *ReplyPolicy, days *int, style *SenderNameStyle, business *string) (Settings, error) {
+	var bad []FieldError
+	if name != nil {
+		n := strings.TrimSpace(*name)
+		switch {
+		case n == "":
+			bad = append(bad, FieldError{"name", "required"})
+		case utf8.RuneCountInString(n) > MaxNameLen:
+			bad = append(bad, FieldError{"name", "too_long"})
+		case strings.IndexFunc(n, unicode.IsControl) >= 0:
+			bad = append(bad, FieldError{"name", "invalid"})
+		default:
+			s.Name = n
+		}
+	}
+	if policy != nil {
+		if *policy != ReplyOpen && *policy != ReplyAssigneeOnly {
+			bad = append(bad, FieldError{"reply_policy", "invalid"})
+		} else {
+			s.ReplyPolicy = *policy
+		}
+	}
+	if days != nil {
+		if *days < 0 || *days > MaxReopenWindowDays {
+			bad = append(bad, FieldError{"reopen_window_days", "out_of_range"})
+		} else {
+			s.ReopenWindowDays = *days
+		}
+	}
+	if style != nil {
+		if *style != StyleFriendly && *style != StyleProfessional {
+			bad = append(bad, FieldError{"sender_name_style", "invalid"})
+		} else {
+			s.SenderNameStyle = *style
+		}
+	}
+	if business != nil {
+		b := strings.TrimSpace(*business)
+		switch {
+		case b == "":
+			s.BusinessName = nil
+		case utf8.RuneCountInString(b) > MaxBusinessNameLen:
+			bad = append(bad, FieldError{"business_name", "too_long"})
+		default:
+			s.BusinessName = &b
+		}
+	}
+	if len(bad) > 0 {
+		return Settings{}, &ValidationError{Fields: bad}
+	}
+	return s, nil
+}
+
+// CheckMemberCount rejects a request that adds too many members at once.
+func CheckMemberCount(n int) error {
+	if n > MaxMembersPerRequest {
+		return &ValidationError{Fields: []FieldError{{"user_ids", "too_many"}}}
+	}
+	return nil
+}
+
+// Errors of the inbox use cases. The HTTP adapter maps each to its code (spec 0008 §7).
+var (
+	ErrNotFound            = errors.New("inboxes: not found")
+	ErrNameTaken           = errors.New("inboxes: the name is already used")
+	ErrArchived            = errors.New("inboxes: the inbox is archived")
+	ErrVersionConflict     = errors.New("inboxes: the inbox changed meanwhile")
+	ErrInvalidMember       = errors.New("inboxes: a person is not a member of the company")
+	ErrLimitReached        = errors.New("inboxes: the company has too many inboxes")
+	ErrCredentialsRejected = errors.New("inboxes: the provider rejected the credentials")
+	ErrProviderUnavailable = errors.New("inboxes: the provider is unavailable")
+	ErrUnknownProvider     = errors.New("inboxes: unknown provider")
+	ErrExternalIDInUse     = errors.New("inboxes: the account is already connected elsewhere")
+	ErrAlreadyActive       = errors.New("inboxes: the connection is already active")
+	ErrExternalIDMismatch  = errors.New("inboxes: the account is not the one of the inbox")
+)
+
+// AlreadyConnectedError says the company already has the account in another inbox.
+type AlreadyConnectedError struct{ InboxID uuid.UUID }
+
+func (e *AlreadyConnectedError) Error() string { return "inboxes: the account is already connected" }
+
+// RateLimitedError is returned when creating or reconnecting too often.
+type RateLimitedError struct{ RetryAfter time.Duration }
+
+func (e *RateLimitedError) Error() string { return "inboxes: rate limited" }

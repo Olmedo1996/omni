@@ -69,10 +69,12 @@ func (q *Queries) InsertTenant(ctx context.Context, arg InsertTenantParams) erro
 }
 
 const lockTenant = `-- name: LockTenant :one
-SELECT id FROM tenants WHERE id = $1 FOR UPDATE
+SELECT id FROM tenants WHERE id = $1 FOR NO KEY UPDATE
 `
 
 // Serializes the changes that could leave the company without an admin (spec §5).
+// NO KEY UPDATE still serializes the callers, but does not block the inserts of other tables
+// that reference the company (they take FOR KEY SHARE).
 func (q *Queries) LockTenant(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, lockTenant, id)
 	var id_2 uuid.UUID

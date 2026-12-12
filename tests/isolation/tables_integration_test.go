@@ -24,6 +24,9 @@ import (
 // security.
 const insufficientPrivilege = "42501"
 
+// foreignKeyViolation is the code of a delete or update that a foreign key forbids.
+const foreignKeyViolation = "23503"
+
 // errRollback undoes the transaction of an attack, whatever it did.
 var errRollback = errors.New("rollback")
 
@@ -106,13 +109,16 @@ func tableViolations(t *testing.T, w *isolation.World, table string, a, b uuid.U
 		report("moving a row of A to B is not rejected by row level security (%q)", code)
 	}
 	// Without WHERE the read policy does not apply, so these reach whatever the write
-	// policies allow: exactly the rows of A. Any other error fails closed.
+	// policies allow: exactly the rows of A. A foreign key that protects the rows of A
+	// (a connection with an inbox) also fails closed: PostgreSQL stops at the first row it
+	// may not delete, and the filtered attacks above already showed the rows of B cannot
+	// be reached. Any other error is reported.
 	own := int64(w.Env.Count(`SELECT count(*) FROM `+name+` WHERE tenant_id = $1`, a))
 	for verb, sql := range map[string]string{
 		"a DELETE":  `DELETE FROM ` + name,
 		"an UPDATE": `UPDATE ` + name + ` SET tenant_id = '` + a.String() + `'`,
 	} {
-		if n, code := attack(false, sql); code != insufficientPrivilege && (code != "" || n != own) {
+		if n, code := attack(false, sql); code != insufficientPrivilege && code != foreignKeyViolation && (code != "" || n != own) {
 			report("%s without WHERE reaches %d rows and A has %d (%s)", verb, n, own, code)
 		}
 	}

@@ -157,7 +157,7 @@ func TestDeclarations_DetectsOmissions(t *testing.T) {
 	modules := []isolation.Module{{
 		Name: "fake",
 		Operations: []isolation.Operation{
-			{ID: "patchThing", Class: isolation.Tenant},
+			{ID: "patchThing", Class: isolation.Tenant, Plain: map[string]string{"dry_run": "true", "ghost": "x"}},
 			{ID: "listThings", Class: isolation.User, CompanyRef: isolation.NoCompanyRef},
 			{ID: "noClass"},
 			{ID: "undecided", Class: isolation.User},
@@ -191,11 +191,11 @@ func TestDeclarations_DetectsOmissions(t *testing.T) {
 		"operation noAttack: receives a company and has no Attack",
 		"operation noClass: no class",
 		"operation noClass: the contract has a request body and there is no example Body",
+		"operation patchThing: Plain parameter ghost is not in the contract",
 		"operation patchThing: body property children[].parent_id has no BodyIDs",
 		"operation patchThing: body property owner.id has no BodyIDs",
 		"operation patchThing: body property parent_id has no BodyIDs",
 		"operation patchThing: body property watcher_ids[] has no BodyIDs",
-		"operation patchThing: parameter dry_run has no PathIDs",
 		"operation patchThing: parameter thing_id has no PathIDs",
 		"operation patchThing: the contract has a request body and there is no example Body",
 		"operation removed: declared by fake but not in the contract",

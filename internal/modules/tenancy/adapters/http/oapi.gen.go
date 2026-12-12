@@ -244,6 +244,9 @@ type Problem struct {
 	// Example: /api/v1/me
 	Instance string `json:"instance"`
 
+	// Meta Ids a client needs to act on the error, for example inbox_id in already_connected. Only on 4xx.
+	Meta *map[string]string `json:"meta,omitempty"`
+
 	// RequestId The X-Request-Id of the request.
 	//
 	// Example: 0193a6a4-0000-7000-8000-000000000001

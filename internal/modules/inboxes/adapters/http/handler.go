@@ -1,0 +1,294 @@
+package http
+
+import (
+	"context"
+	"errors"
+	"net/http"
+
+	"github.com/google/uuid"
+
+	"github.com/Olmedo1996/omni/internal/modules/inboxes/app"
+	"github.com/Olmedo1996/omni/internal/modules/inboxes/domain"
+	"github.com/Olmedo1996/omni/internal/modules/integrations"
+	"github.com/Olmedo1996/omni/internal/platform/httpx"
+)
+
+// MaxBodyBytes is the largest request body (spec 0008 §7): credentials are short.
+const MaxBodyBytes = 16 << 10
+
+// UseCases are the inbox use cases as the handler needs them (*app.Service). Each one
+// checks its own permission: the handler does not.
+type UseCases interface {
+	Providers(ctx context.Context) ([]integrations.ProviderInfo, error)
+	List(ctx context.Context, includeArchived bool) ([]app.InboxView, error)
+	Create(ctx context.Context, in app.CreateInput) (app.InboxView, error)
+	Get(ctx context.Context, id uuid.UUID) (app.InboxView, error)
+	Update(ctx context.Context, id uuid.UUID, version int32, p domain.Patch) (app.InboxView, error)
+	ListMembers(ctx context.Context, inbox uuid.UUID) ([]app.MemberView, error)
+	AddMembers(ctx context.Context, inbox uuid.UUID, users []uuid.UUID) ([]app.MemberView, error)
+	RemoveMember(ctx context.Context, inbox, user uuid.UUID) error
+	Disconnect(ctx context.Context, id uuid.UUID) error
+	Reconnect(ctx context.Context, id uuid.UUID, in app.ReconnectInput) (app.InboxView, error)
+	Archive(ctx context.Context, id uuid.UUID) error
+}
+
+// Server implements the generated StrictServerInterface for the inboxes tag.
+//
+// Errors are returned as *httpx.Error: httpx.ResponseErrorHandler writes the problem with
+// instance, request_id and trace_id. Errors from Authorize already are *httpx.Error.
+type Server struct{ uc UseCases }
+
+// NewServer returns the inboxes HTTP server.
+func NewServer(uc UseCases) *Server { return &Server{uc: uc} }
+
+var _ StrictServerInterface = (*Server)(nil)
+
+// BodyLimit rejects request bodies over MaxBodyBytes.
+func BodyLimit(next http.Handler) http.Handler { return http.MaxBytesHandler(next, MaxBodyBytes) }
+
+// ToHTTP translates the domain errors of the use cases. An *httpx.Error passes as it is.
+// Anything else is a 503: the database or a dependency. The text of the provider is never
+// here (integrations cuts it down), so nothing about the account can leak.
+func ToHTTP(err error) error {
+	var he *httpx.Error
+	var ve *domain.ValidationError
+	var rl *domain.RateLimitedError
+	var already *domain.AlreadyConnectedError
+	switch {
+	case errors.As(err, &he):
+		return he
+	case errors.As(err, &ve):
+		fields := make([]httpx.FieldError, len(ve.Fields))
+		for i, f := range ve.Fields {
+			fields[i] = httpx.FieldError{Field: f.Field, Code: f.Code}
+		}
+		return httpx.Validation(fields...)
+	case errors.As(err, &rl):
+		return httpx.RateLimited(rl.RetryAfter)
+	case errors.As(err, &already):
+		e := httpx.NewError(http.StatusConflict, "already_connected", "This account is already connected to an inbox of your company.")
+		e.Meta = map[string]string{"inbox_id": already.InboxID.String()}
+		return e
+	}
+	for _, m := range []struct {
+		err    error
+		status int
+		code   string
+		detail string
+	}{
+		{domain.ErrNotFound, http.StatusNotFound, httpx.CodeNotFound, ""},
+		{domain.ErrNameTaken, http.StatusConflict, "inbox_name_taken", "Another inbox already has that name."},
+		{domain.ErrArchived, http.StatusConflict, "inbox_archived", "The inbox is archived."},
+		{domain.ErrVersionConflict, http.StatusConflict, "version_conflict", "Someone changed this. Reload."},
+		{domain.ErrAlreadyActive, http.StatusConflict, "already_active", "The inbox is already connected."},
+		// A fixed body: it never says whose the account is.
+		{domain.ErrExternalIDInUse, http.StatusConflict, "external_id_in_use", "This account is already in use."},
+		{domain.ErrInvalidMember, http.StatusUnprocessableEntity, "invalid_member", "A person is not a member of the company."},
+		{domain.ErrLimitReached, http.StatusUnprocessableEntity, "inbox_limit_reached", "The company reached the limit of inboxes."},
+		{domain.ErrCredentialsRejected, http.StatusUnprocessableEntity, "credentials_rejected", "The provider rejected the credentials."},
+		{domain.ErrExternalIDMismatch, http.StatusUnprocessableEntity, "external_id_mismatch", "That is not the account of this inbox."},
+		{domain.ErrUnknownProvider, http.StatusUnprocessableEntity, "unknown_provider", "That channel is not available."},
+		{domain.ErrProviderUnavailable, http.StatusServiceUnavailable, "provider_unavailable", "The channel could not be reached. Try again."},
+	} {
+		if errors.Is(err, m.err) {
+			return httpx.NewError(m.status, m.code, m.detail)
+		}
+	}
+	return httpx.ServiceUnavailable(err)
+}
+
+func badBody() error { return httpx.BadRequest("A JSON body is required.") }
+
+// ---- conversions ----
+
+func toConnection(c app.ConnectionView) Connection {
+	out := Connection{Provider: c.Provider, Status: ConnectionStatus(c.Status)}
+	if a := c.Admin; a != nil {
+		cfg := a.Config
+		if cfg == nil {
+			cfg = map[string]string{}
+		}
+		out.ExternalId, out.Config, out.CredentialsSet = &a.ExternalID, &cfg, &a.CredentialsSet
+		out.ConnectedAt, out.DisconnectedAt, out.WebhookUrl = a.ConnectedAt, a.DisconnectedAt, a.WebhookURL
+	}
+	return out
+}
+
+func toInbox(v app.InboxView) Inbox {
+	return Inbox{
+		Id: v.ID, Name: v.Name, ReplyPolicy: ReplyPolicy(v.ReplyPolicy), ReopenWindowDays: v.ReopenWindowDays,
+		SenderNameStyle: SenderNameStyle(v.SenderNameStyle), BusinessName: v.BusinessName, Version: int(v.Version),
+		Archived: v.Archived(), MemberCount: v.MemberCount, MyAccess: InboxMyAccess(v.MyAccess),
+		Connection: toConnection(v.Connection), CreatedAt: v.CreatedAt,
+	}
+}
+
+func toMembers(ms []app.MemberView) InboxMemberList {
+	out := InboxMemberList{Items: make([]InboxMember, len(ms))}
+	for i, m := range ms {
+		out.Items[i] = InboxMember{UserId: m.UserID, DisplayName: m.DisplayName, Email: m.Email, Role: Role(m.Role), JoinedAt: m.JoinedAt}
+	}
+	return out
+}
+
+func policyPtr(p *ReplyPolicy) *domain.ReplyPolicy {
+	if p == nil {
+		return nil
+	}
+	v := domain.ReplyPolicy(*p)
+	return &v
+}
+
+func stylePtr(s *SenderNameStyle) *domain.SenderNameStyle {
+	if s == nil {
+		return nil
+	}
+	v := domain.SenderNameStyle(*s)
+	return &v
+}
+
+func stringMap(m *StringMap) map[string]string {
+	if m == nil {
+		return nil
+	}
+	return map[string]string(*m)
+}
+
+// ---- routes ----
+
+// ListProviders implements GET /api/v1/providers.
+func (s *Server) ListProviders(ctx context.Context, _ ListProvidersRequestObject) (ListProvidersResponseObject, error) {
+	ps, err := s.uc.Providers(ctx)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := ListProviders200JSONResponse{Items: make([]Provider, len(ps))}
+	for i, p := range ps {
+		fs := make([]ProviderField, len(p.Fields))
+		for j, f := range p.Fields {
+			fs[j] = ProviderField{Key: f.Key, Kind: ProviderFieldKind(f.Kind), Required: f.Required}
+		}
+		out.Items[i] = Provider{Key: p.Key, Fields: fs}
+	}
+	return out, nil
+}
+
+// ListInboxes implements GET /api/v1/inboxes.
+func (s *Server) ListInboxes(ctx context.Context, req ListInboxesRequestObject) (ListInboxesResponseObject, error) {
+	include := req.Params.IncludeArchived != nil && *req.Params.IncludeArchived
+	vs, err := s.uc.List(ctx, include)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := ListInboxes200JSONResponse{Items: make([]Inbox, len(vs))}
+	for i, v := range vs {
+		out.Items[i] = toInbox(v)
+	}
+	return out, nil
+}
+
+// CreateInbox implements POST /api/v1/inboxes.
+func (s *Server) CreateInbox(ctx context.Context, req CreateInboxRequestObject) (CreateInboxResponseObject, error) {
+	b := req.Body
+	if b == nil {
+		return nil, badBody()
+	}
+	in := app.CreateInput{
+		Provider: b.Provider, Config: stringMap(b.Config), Credentials: map[string]string(b.Credentials), Name: b.Name,
+		ReplyPolicy: policyPtr(b.ReplyPolicy), ReopenWindowDays: b.ReopenWindowDays,
+		SenderNameStyle: stylePtr(b.SenderNameStyle), BusinessName: b.BusinessName,
+	}
+	if b.MemberIds != nil {
+		in.MemberIDs = *b.MemberIds
+	}
+	v, err := s.uc.Create(ctx, in)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return CreateInbox201JSONResponse(toInbox(v)), nil
+}
+
+// GetInbox implements GET /api/v1/inboxes/{id}.
+func (s *Server) GetInbox(ctx context.Context, req GetInboxRequestObject) (GetInboxResponseObject, error) {
+	v, err := s.uc.Get(ctx, req.Id)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return GetInbox200JSONResponse(toInbox(v)), nil
+}
+
+// UpdateInbox implements PATCH /api/v1/inboxes/{id}.
+func (s *Server) UpdateInbox(ctx context.Context, req UpdateInboxRequestObject) (UpdateInboxResponseObject, error) {
+	b := req.Body
+	if b == nil {
+		return nil, badBody()
+	}
+	if b.Version < 1 || b.Version > 1<<31-1 {
+		return nil, ToHTTP(domain.ErrVersionConflict)
+	}
+	v, err := s.uc.Update(ctx, req.Id, int32(b.Version), domain.Patch{ //nolint:gosec // range checked above
+		Name: b.Name, ReplyPolicy: policyPtr(b.ReplyPolicy), ReopenWindowDays: b.ReopenWindowDays,
+		SenderNameStyle: stylePtr(b.SenderNameStyle), BusinessName: b.BusinessName,
+	})
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return UpdateInbox200JSONResponse(toInbox(v)), nil
+}
+
+// ListInboxMembers implements GET /api/v1/inboxes/{id}/members.
+func (s *Server) ListInboxMembers(ctx context.Context, req ListInboxMembersRequestObject) (ListInboxMembersResponseObject, error) {
+	ms, err := s.uc.ListMembers(ctx, req.Id)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return ListInboxMembers200JSONResponse(toMembers(ms)), nil
+}
+
+// AddInboxMembers implements POST /api/v1/inboxes/{id}/members.
+func (s *Server) AddInboxMembers(ctx context.Context, req AddInboxMembersRequestObject) (AddInboxMembersResponseObject, error) {
+	if req.Body == nil {
+		return nil, badBody()
+	}
+	ms, err := s.uc.AddMembers(ctx, req.Id, req.Body.UserIds)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return AddInboxMembers200JSONResponse(toMembers(ms)), nil
+}
+
+// RemoveInboxMember implements DELETE /api/v1/inboxes/{id}/members/{user_id}.
+func (s *Server) RemoveInboxMember(ctx context.Context, req RemoveInboxMemberRequestObject) (RemoveInboxMemberResponseObject, error) {
+	if err := s.uc.RemoveMember(ctx, req.Id, req.UserId); err != nil {
+		return nil, ToHTTP(err)
+	}
+	return RemoveInboxMember204Response{}, nil
+}
+
+// DisconnectInbox implements POST /api/v1/inboxes/{id}/disconnect.
+func (s *Server) DisconnectInbox(ctx context.Context, req DisconnectInboxRequestObject) (DisconnectInboxResponseObject, error) {
+	if err := s.uc.Disconnect(ctx, req.Id); err != nil {
+		return nil, ToHTTP(err)
+	}
+	return DisconnectInbox204Response{}, nil
+}
+
+// ReconnectInbox implements POST /api/v1/inboxes/{id}/reconnect.
+func (s *Server) ReconnectInbox(ctx context.Context, req ReconnectInboxRequestObject) (ReconnectInboxResponseObject, error) {
+	if req.Body == nil {
+		return nil, badBody()
+	}
+	v, err := s.uc.Reconnect(ctx, req.Id, app.ReconnectInput{Config: stringMap(req.Body.Config), Credentials: map[string]string(req.Body.Credentials)})
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return ReconnectInbox200JSONResponse(toInbox(v)), nil
+}
+
+// ArchiveInbox implements POST /api/v1/inboxes/{id}/archive.
+func (s *Server) ArchiveInbox(ctx context.Context, req ArchiveInboxRequestObject) (ArchiveInboxResponseObject, error) {
+	if err := s.uc.Archive(ctx, req.Id); err != nil {
+		return nil, ToHTTP(err)
+	}
+	return ArchiveInbox204Response{}, nil
+}

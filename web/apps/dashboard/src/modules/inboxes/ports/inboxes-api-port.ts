@@ -1,0 +1,19 @@
+import type { Inbox, InboxChanges, InboxMember, NewInbox, Provider, Reconnection } from '../domain/inbox';
+
+/**
+ * What the inboxes use cases need from the backend, one method per endpoint (spec 0008 §7).
+ * Failures reject with the errors of domain/errors.ts; a 401 rejects with UnauthenticatedError.
+ */
+export interface InboxesApiPort {
+  listProviders(): Promise<Provider[]>;
+  listInboxes(includeArchived: boolean): Promise<Inbox[]>;
+  getInbox(id: string): Promise<Inbox>;
+  createInbox(input: NewInbox): Promise<Inbox>;
+  updateInbox(id: string, changes: InboxChanges, version: number): Promise<Inbox>;
+  listMembers(id: string): Promise<InboxMember[]>;
+  addMembers(id: string, userIds: string[]): Promise<InboxMember[]>;
+  removeMember(id: string, userId: string): Promise<void>;
+  disconnect(id: string): Promise<void>;
+  reconnect(id: string, input: Reconnection): Promise<Inbox>;
+  archive(id: string): Promise<void>;
+}

@@ -82,6 +82,40 @@ linters:
           deny:
             - pkg: github.com/Olmedo1996/omni/internal/modules/tenancy/adapters
               desc: los casos de uso dependen de puertos (app/ports.go), no de adaptadores
+        # ---- módulo integrations ----
+        integrations-internals:
+          list-mode: lax
+          files: ["**/internal/modules/**", "!**/internal/modules/integrations/**"]
+          deny:
+            - pkg: github.com/Olmedo1996/omni/internal/modules/integrations/domain
+              desc: importa solo el paquete raíz del módulo (integrations)
+            - pkg: github.com/Olmedo1996/omni/internal/modules/integrations/app
+              desc: importa solo el paquete raíz del módulo (integrations)
+            - pkg: github.com/Olmedo1996/omni/internal/modules/integrations/adapters
+              desc: importa solo el paquete raíz del módulo (integrations)
+        integrations-app-no-adapters:
+          list-mode: lax
+          files: ["**/internal/modules/integrations/app/**"]
+          deny:
+            - pkg: github.com/Olmedo1996/omni/internal/modules/integrations/adapters
+              desc: los casos de uso dependen de puertos (app/ports.go), no de adaptadores
+        # ---- módulo inboxes ----
+        inboxes-internals:
+          list-mode: lax
+          files: ["**/internal/modules/**", "!**/internal/modules/inboxes/**"]
+          deny:
+            - pkg: github.com/Olmedo1996/omni/internal/modules/inboxes/domain
+              desc: importa solo el paquete raíz del módulo (inboxes)
+            - pkg: github.com/Olmedo1996/omni/internal/modules/inboxes/app
+              desc: importa solo el paquete raíz del módulo (inboxes)
+            - pkg: github.com/Olmedo1996/omni/internal/modules/inboxes/adapters
+              desc: importa solo el paquete raíz del módulo (inboxes)
+        inboxes-app-no-adapters:
+          list-mode: lax
+          files: ["**/internal/modules/inboxes/app/**"]
+          deny:
+            - pkg: github.com/Olmedo1996/omni/internal/modules/inboxes/adapters
+              desc: los casos de uso dependen de puertos (app/ports.go), no de adaptadores
   exclusions:
     generated: strict
     paths:

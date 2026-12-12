@@ -2,16 +2,16 @@
 
 Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit, `make check` en verde; `make test-int` si toca persistencia. Regla de orden: una operación del contrato sin declarar en `tests/isolation` rompe `make check`, y una declarada sin montar rompe `make test-int`; por eso el contrato, las declaraciones y los handlers van juntos en T9.
 
-## T1 · `platform/secrets` y configuración del cifrado  [estado: todo]
+## T1 · `platform/credcrypt` y configuración del cifrado  [estado: done]
 - Módulo dueño: platform
 - Depende de: —
-- Archivos probables: `internal/platform/secrets/{secrets.go,secrets_test.go}`, `internal/platform/config/{config.go,secrets.go,secrets_test.go}`, `internal/bootstrap/` y `cmd/omni/` (fallo de arranque), `docker-compose.yml`, `docs/guides/LOCAL_SETUP.md`, fichero de ejemplo de entorno si existe, `docs/MULTITENANCY_SECURITY.md` §6
+- Archivos probables: `internal/platform/credcrypt/{credcrypt.go,credcrypt_test.go}`, `internal/platform/config/{config.go,encryption.go,encryption_test.go}`, `internal/bootstrap/` y `cmd/omni/` (fallo de arranque), `docker-compose.yml`, `docs/guides/LOCAL_SETUP.md`, fichero de ejemplo de entorno si existe, `docs/MULTITENANCY_SECURITY.md` §6
 - Criterios de aceptación: `Keyring` con `Seal`/`Open` AES-256-GCM, formato versionado, nonce aleatorio, `key_id`, AAD de longitud fija (16 + 16 bytes + propósito) y byte de versión autenticado; AAD distinta, clave desconocida y manipulación fallan con `ErrDecrypt`/`ErrUnknownKey` y `Error()` nunca contiene el texto en claro; `SECRETS_ENCRYPTION_KEYS` obligatoria y válida en producción para `api|worker|all` (test de arranque real: el proceso no arranca con mensaje claro); clave fija de `development`/`test` rechazada en producción; variables documentadas.
-- Tests a ejecutar: `go test ./internal/platform/secrets/... ./internal/platform/config/... ./internal/bootstrap/...`
+- Tests a ejecutar: `go test ./internal/platform/credcrypt/... ./internal/platform/config/... ./internal/bootstrap/...`
 - ¿Cambia contrato / migración / ADR?: aplica ADR-0040
 - Paralelizable con: T2, T3, T4
 
-## T2 · tenancy: permisos y API para otros módulos  [estado: todo]
+## T2 · tenancy: permisos y API para otros módulos  [estado: done]
 - Módulo dueño: tenancy
 - Depende de: —
 - Archivos probables: `internal/modules/tenancy/domain/role.go` (+test), `internal/modules/tenancy/tenancy.go`, `internal/modules/tenancy/app/` (`LockTenantTx`, `RolesByUsersTx`), `adapters/postgres/repo.go`
@@ -20,7 +20,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T1, T3, T4
 
-## T3 · Migración, consultas sqlc y `Seed` de aislamiento  [estado: todo]
+## T3 · Migración, consultas sqlc y `Seed` de aislamiento  [estado: done]
 - Módulo dueño: integrations e inboxes (migración compartida)
 - Depende de: —
 - Archivos probables: `migrations/20261212120000_create_inboxes_and_connections.sql`, `db/queries/integrations/connections.sql`, `db/queries/inboxes/{inboxes,members}.sql`, `sqlc.yaml`, generados sqlc, `tests/isolation/{inboxes.go,registry.go,world.go}` (módulo con `Seed` por SQL directo y bytes ficticios en las columnas cifradas, campos `Company.ConnectionID`/`InboxID`, **sin operaciones**)
@@ -29,7 +29,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: migración sí
 - Paralelizable con: T1, T2, T4
 
-## T4 · integrations: dominio, tipos públicos, registro y proveedor de desarrollo  [estado: todo]
+## T4 · integrations: dominio, tipos públicos, registro y proveedor de desarrollo  [estado: done]
 - Módulo dueño: integrations
 - Depende de: —
 - Archivos probables: `internal/modules/integrations/{integrations.go,module.go}`, `domain/{connection.go,token.go,errors.go}` (+tests), `app/ports.go`, `internal/modules/integrations/devprovider/`, `.golangci.yml` (bloques depguard), `internal/bootstrap/bootstrap.go` (solo cablear el registro)
@@ -38,7 +38,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T1, T2, T3
 
-## T5 · integrations: preparar, verificar, conectar y leer  [estado: todo]
+## T5 · integrations: preparar, verificar, conectar y leer  [estado: done]
 - Módulo dueño: integrations
 - Depende de: T1, T3, T4
 - Archivos probables: `internal/modules/integrations/app/{prepare.go,connect.go,get.go,service.go,security_log.go,metrics.go}`, `adapters/postgres/repo.go` (+`sqlcgen`), `integrations.go`
@@ -47,7 +47,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T7
 
-## T6 · integrations: desconectar, reconectar, detalle y webhook  [estado: todo]
+## T6 · integrations: desconectar, reconectar, detalle y webhook  [estado: done]
 - Módulo dueño: integrations
 - Depende de: T5
 - Archivos probables: `internal/modules/integrations/app/{disconnect.go,reconnect.go,details.go,resolve.go}` (+tests), `adapters/postgres/repo.go`, `integrations.go`
@@ -56,7 +56,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T7
 
-## T7 · inboxes: dominio, repositorio, lectura, ajustes y miembros  [estado: todo]
+## T7 · inboxes: dominio, repositorio, lectura, ajustes y miembros  [estado: done]
 - Módulo dueño: inboxes
 - Depende de: T2, T3, T4
 - Archivos probables: `internal/modules/inboxes/{inboxes.go,module.go}`, `domain/{inbox.go,settings.go,errors.go}` (+tests), `app/{ports.go,service.go,list.go,update.go,members.go}`, `adapters/postgres/repo.go` (+`sqlcgen`), `.golangci.yml`
@@ -65,7 +65,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T5, T6
 
-## T8 · inboxes: crear, desconectar, reconectar y archivar  [estado: todo]
+## T8 · inboxes: crear, desconectar, reconectar y archivar  [estado: done]
 - Módulo dueño: inboxes
 - Depende de: T6, T7
 - Archivos probables: `internal/modules/inboxes/app/{create.go,disconnect.go,reconnect.go,archive.go}` (+tests), `security_log.go`, `metrics.go`
@@ -74,7 +74,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: —
 
-## T9 · Contrato, declaraciones de aislamiento, HTTP y bootstrap  [estado: todo]
+## T9 · Contrato, declaraciones de aislamiento, HTTP y bootstrap  [estado: done]
 - Módulo dueño: inboxes
 - Depende de: T8
 - Archivos probables: `contracts/openapi/paths/inboxes.yaml`, `contracts/openapi/schemas/inboxes.yaml`, `contracts/openapi/openapi.yaml`, `contracts/openapi/responses/errors.yaml`, `internal/modules/inboxes/adapters/http/{cfg.yaml,generate.go,handler.go,errors.go}`, `inboxes.go` (`RateLimits`, `Handler`), `internal/bootstrap/{bootstrap.go,router_test.go}`, `internal/platform/httpx/` (plantilla de ruta en log de acceso/trazas/métricas), `tests/isolation/{inboxes.go,registry.go}` (las 11 operaciones, `Class: Tenant`, con `Body`/`PathIDs`), `tests/testkit/env.go` (proveedores extra)
@@ -83,7 +83,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: contrato sí
 - Paralelizable con: —
 
-## T10 · Aislamiento adversarial y documentación de seguridad  [estado: todo]
+## T10 · Aislamiento adversarial y documentación de seguridad  [estado: done]
 - Módulo dueño: platform (tests transversales) + inboxes/integrations
 - Depende de: T9
 - Archivos probables: `tests/isolation/{inboxes.go,integrations.go}`, `tests/isolation/*_integration_test.go` (casos adversarios), `docs/MULTITENANCY_SECURITY.md` §6, §7 y §9, `docs/DOMAIN_MODEL.md`
@@ -92,7 +92,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T11, T12
 
-## T11 · Tests de concurrencia  [estado: todo]
+## T11 · Tests de concurrencia  [estado: done]
 - Módulo dueño: inboxes
 - Depende de: T9
 - Archivos probables: `internal/modules/inboxes/concurrency_integration_test.go`
@@ -101,7 +101,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T10, T12
 
-## T12 · Frontend: módulo `inboxes` (dominio, puertos, adaptador, casos de uso)  [estado: todo]
+## T12 · Frontend: módulo `inboxes` (dominio, puertos, adaptador, casos de uso)  [estado: done]
 - Módulo dueño: web/inboxes
 - Depende de: T9 (cliente Orval y MSW generados)
 - Archivos probables: `web/apps/dashboard/src/modules/inboxes/{domain,ports,adapters,application}/`, `web/apps/dashboard/src/shared/di/`, tests del adaptador con MSW generado
@@ -110,7 +110,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T10, T11
 
-## T13 · Frontend: lista y detalle de bandejas e i18n  [estado: todo]
+## T13 · Frontend: lista y detalle de bandejas e i18n  [estado: done]
 - Módulo dueño: web/inboxes
 - Depende de: T12
 - Archivos probables: `web/apps/dashboard/src/modules/inboxes/presentation/{pages,components,hooks,view-models}`, `routes.ts`, `web/apps/dashboard/src/app/` (ruta y entrada de menú), `web/apps/dashboard/src/shared/i18n/{es,en}/inboxes.json`
@@ -119,7 +119,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T10, T11
 
-## T14 · Frontend: asistente de creación de bandeja  [estado: todo]
+## T14 · Frontend: asistente de creación de bandeja  [estado: done]
 - Módulo dueño: web/inboxes
 - Depende de: T13
 - Archivos probables: `web/apps/dashboard/src/modules/inboxes/presentation/components/create-inbox-*`, `shared/i18n/{es,en}/inboxes.json`
@@ -128,7 +128,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: —
 
-## T15 · E2E y cierre  [estado: todo]
+## T15 · E2E y cierre  [estado: done]
 - Módulo dueño: web/inboxes
 - Depende de: T10, T11, T14
 - Archivos probables: `web/apps/dashboard/e2e/inboxes.spec.ts`, `specs/0008-inboxes-and-connections/spec.md` (estado `Implemented`), `docs/specs` índice si existe

@@ -2,6 +2,7 @@ package observability
 
 import (
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
@@ -13,6 +14,9 @@ import (
 // unmatchedRoute labels requests that matched no route, so a scanner probing random
 // URLs cannot create one metric series per URL.
 const unmatchedRoute = "unmatched"
+
+// secretPathPrefix starts the paths whose last segment is a bearer secret.
+const secretPathPrefix = "/webhooks/"
 
 // HTTPMiddleware returns the chi middleware that creates a span and the standard HTTP
 // metrics per request. Span names and the http.route label use the chi route pattern
@@ -53,6 +57,16 @@ func routeTagger(next http.Handler) http.Handler {
 			// otelhttp records url.query, which can hold tokens: overwrite it (same key,
 			// last value wins).
 			span.SetAttributes(attribute.String("url.query", "REDACTED"))
+		}
+		// The path of a webhook carries the bearer token of a channel connection (spec
+		// 0008): otelhttp records it as url.path (and http.target in the old convention),
+		// so overwrite both with the route pattern.
+		if strings.HasPrefix(r.URL.Path, secretPathPrefix) {
+			shown := route
+			if route == unmatchedRoute {
+				shown = "REDACTED"
+			}
+			span.SetAttributes(attribute.String("url.path", shown), attribute.String("http.target", shown))
 		}
 		// Client IPs are personal data, and client.address comes from an unverified
 		// X-Forwarded-For: keep neither in traces.

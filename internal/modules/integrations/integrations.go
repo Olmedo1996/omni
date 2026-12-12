@@ -1,0 +1,170 @@
+// Package integrations is the public API of the integrations module (spec 0008): the
+// provider registry and the connections of a company to the channels it uses. It is a
+// leaf: it does not know about inboxes. Other modules import only this package.
+package integrations
+
+import (
+	"context"
+	"crypto/rand"
+	"log/slog"
+	"strings"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/Olmedo1996/omni/internal/modules/integrations/adapters/postgres"
+	"github.com/Olmedo1996/omni/internal/modules/integrations/app"
+	"github.com/Olmedo1996/omni/internal/modules/integrations/domain"
+	"github.com/Olmedo1996/omni/internal/platform/clock"
+	"github.com/Olmedo1996/omni/internal/platform/credcrypt"
+	"github.com/Olmedo1996/omni/internal/platform/id"
+	"github.com/Olmedo1996/omni/internal/platform/tx"
+)
+
+// Types and errors other modules (and providers) use. They are aliases, so the same
+// type has one name inside the module and another outside it.
+type (
+	// Provider is what a channel implements.
+	Provider = domain.Provider
+	// Field describes one value a provider needs.
+	Field = domain.Field
+	// Kind is where a Field value goes.
+	Kind = domain.Kind
+	// Account is a provider account after normalisation.
+	Account = domain.Account
+	// Connection is an account connected for a company; it carries no secret.
+	Connection = domain.Connection
+	// Status is the state of a Connection.
+	Status = domain.Status
+	// ValidationError lists invalid provider fields.
+	ValidationError = domain.ValidationError
+	// FieldError is one invalid field.
+	FieldError = domain.FieldError
+	// AccountInUseError says who holds an account that is already connected.
+	AccountInUseError = domain.AccountInUseError
+	// Details is a connection with its configuration and webhook URL (administrators).
+	Details = domain.Details
+	// ProviderInfo is a provider as the API lists it.
+	ProviderInfo = app.Info
+	// Prepared is an account whose fields were validated; Verify and ConnectTx take it.
+	Prepared = app.Prepared
+)
+
+// Constants and errors, re-exported.
+const (
+	KindConfig         = domain.KindConfig
+	KindSecret         = domain.KindSecret
+	StatusActive       = domain.StatusActive
+	StatusDisconnected = domain.StatusDisconnected
+)
+
+// Errors of the provider contract and the registry, re-exported.
+var (
+	ErrRejected           = domain.ErrRejected
+	ErrUnavailable        = domain.ErrUnavailable
+	ErrAccountInUse       = domain.ErrAccountInUse
+	ErrNotFound           = domain.ErrNotFound
+	ErrDuplicateProvider  = domain.ErrDuplicateProvider
+	ErrRegistryFrozen     = domain.ErrRegistryFrozen
+	ErrUnknownProvider    = domain.ErrUnknownProvider
+	ErrExternalIDMismatch = domain.ErrExternalIDMismatch
+	ErrNotDisconnected    = domain.ErrNotDisconnected
+)
+
+// Deps are what the module needs. A zero Deps is enough to register providers (tests).
+type Deps struct {
+	Pool    *pgxpool.Pool
+	Logger  *slog.Logger
+	Keyring *credcrypt.Keyring
+	Clock   clock.Clock
+	// PublicURL is APP_PUBLIC_URL: the base of the webhook URLs.
+	PublicURL string
+}
+
+// Module is the integrations module.
+type Module struct {
+	registry *app.Registry
+	svc      *app.Service
+}
+
+// New wires the module. The provider registry starts empty.
+func New(d Deps) *Module {
+	if d.Clock == nil {
+		d.Clock = clock.System{}
+	}
+	if d.Logger == nil {
+		d.Logger = slog.Default()
+	}
+	reg := app.NewRegistry()
+	return &Module{registry: reg, svc: app.NewService(app.Deps{
+		Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Registry: reg, Keyring: d.Keyring,
+		Clock: d.Clock, IDs: id.Random{}, Random: rand.Reader, Logger: d.Logger,
+		PublicURL: strings.TrimRight(d.PublicURL, "/"),
+	})}
+}
+
+// Register adds a provider. Call it while the application starts, before Freeze.
+func (m *Module) Register(p Provider) error { return m.registry.Register(p) }
+
+// Freeze closes provider registration.
+func (m *Module) Freeze() { m.registry.Freeze() }
+
+// Providers lists the registered providers, sorted by key.
+func (m *Module) Providers() []ProviderInfo { return m.registry.List() }
+
+// Prepare validates what a person typed for provider and checks, in a short read of its
+// own, that the company has not connected the account yet. No network.
+func (m *Module) Prepare(ctx context.Context, provider string, config, credentials map[string]string) (Prepared, error) {
+	return m.svc.Prepare(ctx, provider, config, credentials)
+}
+
+// Verify asks the provider whether the credentials work. ctx must have no transaction.
+func (m *Module) Verify(ctx context.Context, p Prepared) error { return m.svc.Verify(ctx, p) }
+
+// ConnectTx stores the account as an active connection in the transaction of ctx. A taken
+// account is an *AccountInUseError.
+func (m *Module) ConnectTx(ctx context.Context, p Prepared, createdBy uuid.UUID) (Connection, error) {
+	return m.svc.ConnectTx(ctx, p, createdBy)
+}
+
+// Get returns a connection of the company in the transaction of ctx, without secrets.
+func (m *Module) Get(ctx context.Context, id uuid.UUID) (Connection, error) {
+	return m.svc.Get(ctx, id)
+}
+
+// Record counts a change of a connection that the caller saw fail or succeed
+// (action: created|reconnected|disconnected|archived; result: ok|conflict|rejected|unavailable).
+func (m *Module) Record(ctx context.Context, provider, action, result string) {
+	m.svc.Record(ctx, provider, action, result)
+}
+
+// DisconnectTx disconnects a connection and erases its secrets, in the transaction of ctx.
+// It is idempotent.
+func (m *Module) DisconnectTx(ctx context.Context, id uuid.UUID) error {
+	return m.svc.DisconnectTx(ctx, id)
+}
+
+// ReconnectTx reactivates a disconnected connection with new credentials of the same
+// account, in the transaction of ctx. A taken account is an *AccountInUseError and the
+// caller must roll back.
+func (m *Module) ReconnectTx(ctx context.Context, id uuid.UUID, p Prepared) (Connection, error) {
+	return m.svc.ReconnectTx(ctx, id, p)
+}
+
+// Details returns the connection with its configuration and webhook URL. The caller
+// checks that the person is an administrator.
+func (m *Module) Details(ctx context.Context, id uuid.UUID) (Details, error) {
+	return m.svc.Details(ctx, id)
+}
+
+// ResolveWebhook finds the active connection of a webhook token. It opens its own
+// transaction for the company inside the token; ctx must have none.
+func (m *Module) ResolveWebhook(ctx context.Context, token string) (Connection, error) {
+	return m.svc.ResolveWebhook(ctx, token)
+}
+
+// List returns the connections of ids, with their configuration, keyed by id. The caller
+// decides who may see the configuration.
+func (m *Module) List(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Connection, error) {
+	return m.svc.List(ctx, ids)
+}
