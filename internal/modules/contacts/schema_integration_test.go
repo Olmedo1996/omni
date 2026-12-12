@@ -169,13 +169,6 @@ func TestSchema_ContactEventsAreAppendOnly(t *testing.T) {
 	w.expectPG(t, w.tenantA, noPrivilege, `DELETE FROM contact_events WHERE id = $1`, eventID)
 }
 
-func TestSchema_TrigramExtensionIsInstalled(t *testing.T) {
-	w := newSchemaWorld(t)
-	var n int
-	require.NoError(t, w.d.Pool.QueryRow(context.Background(), `SELECT count(*) FROM pg_extension WHERE extname = 'pg_trgm'`).Scan(&n))
-	require.Equal(t, 1, n)
-}
-
 // addConnection inserts a disconnected channel connection (spec 0008) with the owner role
 // and returns its id: identities only need the row to exist.
 func (w *schemaWorld) addConnection(t *testing.T, tenant uuid.UUID) uuid.UUID {

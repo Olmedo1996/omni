@@ -102,8 +102,9 @@ RETURNING *;
 -- "C" collation, id): contacts without a name go last. Comparing a row with NULL is never
 -- true, so the cursor says whether the last row had a name. @q_pattern is the lower-case
 -- search escaped for LIKE (backslash), @q_digits the same for the phone, both NULL when
--- there is no search.
-SELECT * FROM contacts
+-- there is no search. sort_key is the key of the cursor, computed by PostgreSQL so that Go and
+-- the database never disagree on how a name is lower-cased.
+SELECT sqlc.embed(contacts), COALESCE(lower(name), '')::text AS sort_key FROM contacts
 WHERE tenant_id = @tenant_id
   AND (deleted_at IS NOT NULL) = @deleted::bool
   AND (sqlc.narg('blocked')::bool IS NULL OR (blocked_at IS NOT NULL) = sqlc.narg('blocked')::bool)

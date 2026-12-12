@@ -216,6 +216,10 @@ components:
       $ref: "./schemas/contacts.yaml#/ContactIdentity"
     Contact:
       $ref: "./schemas/contacts.yaml#/Contact"
+    ContactSummary:
+      $ref: "./schemas/contacts.yaml#/ContactSummary"
+    ContactList:
+      $ref: "./schemas/contacts.yaml#/ContactList"
     CreateContactRequest:
       $ref: "./schemas/contacts.yaml#/CreateContactRequest"
     UpdateContactRequest:

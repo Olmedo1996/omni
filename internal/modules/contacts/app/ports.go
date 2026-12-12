@@ -131,6 +131,13 @@ type ListFilter struct {
 	Limit   int
 }
 
+// NamedContact is a contact of a list ordered by name, with the sort key PostgreSQL computed
+// for it (the lower-cased name; empty when it has none): the cursor of the next page.
+type NamedContact struct {
+	domain.Contact
+	SortKey string
+}
+
 // PageAfter is where a page of notes or history continues: the last row of the previous one.
 type PageAfter struct {
 	CreatedAt time.Time
@@ -165,7 +172,7 @@ type Repository interface {
 	RestoreByMessage(ctx context.Context, id uuid.UUID, now time.Time) (domain.Contact, bool, error)
 	Erase(ctx context.Context, id, by uuid.UUID, now time.Time) (domain.Contact, bool, error)
 
-	ListByName(ctx context.Context, f ListFilter) ([]domain.Contact, error)
+	ListByName(ctx context.Context, f ListFilter) ([]NamedContact, error)
 	ListByCreated(ctx context.Context, f ListFilter) ([]domain.Contact, error)
 
 	FindIdentity(ctx context.Context, connectionID uuid.UUID, externalID string) (domain.Identity, error)

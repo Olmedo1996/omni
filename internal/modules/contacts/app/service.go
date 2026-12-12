@@ -22,6 +22,8 @@ type Deps struct {
 	Clock       clock.Clock
 	IDs         id.Generator
 	Logger      *slog.Logger
+	// CursorSecret signs the cursors of the lists (derived from AUTH_SECRET by the domain).
+	CursorSecret []byte
 }
 
 // Service holds the contact use cases, one file each.

@@ -580,6 +580,28 @@ export interface Contact {
   updated_at: string;
 }
 
+export interface ContactSummary {
+  id: string;
+  /** @nullable */
+  name: string | null;
+  /** @nullable */
+  email: string | null;
+  /** @nullable */
+  phone: string | null;
+  blocked: boolean;
+  deleted: boolean;
+  created_at: string;
+}
+
+export interface ContactList {
+  items: ContactSummary[];
+  /**
+     * Opaque and signed; send it back as cursor with the same sort. Null on the last page.
+     * @nullable
+     */
+  next_cursor: string | null;
+}
+
 /**
  * All fields are optional, an empty string means none. A contact with only a name is valid.
  */
@@ -685,4 +707,27 @@ export type IfMatchParameterParameter = string;
 export type ListInboxesParams = {
   include_archived?: boolean;
 };
+
+export type ListContactsParams = {
+  /** @maxLength 100 */
+  q?: string;
+  blocked?: boolean;
+  deleted?: boolean;
+  sort?: ListContactsSort;
+  /** @maxLength 1024 */
+  cursor?: string;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
+
+export type ListContactsSort = typeof ListContactsSort[keyof typeof ListContactsSort];
+
+
+export const ListContactsSort = {
+  name: 'name',
+  recent: 'recent',
+} as const;
 

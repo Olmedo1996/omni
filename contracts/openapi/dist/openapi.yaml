@@ -1348,6 +1348,69 @@ paths:
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/contacts:
+    get:
+      operationId: listContacts
+      summary: Contacts
+      description: 'Permission contacts.read (deleted=true needs contacts.delete). Keyset pagination: 50 by default, 100 at most. sort=name (default) puts contacts without a name last; sort=recent lists the newest first. q needs at least 2 characters and finds them inside the name, email or phone, ignoring case (the digits of a phone match whatever the separators). A cursor of another company, of another sort or changed is a 422 invalid_cursor.'
+      tags:
+        - contacts
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - name: blocked
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: deleted
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: sort
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - name
+              - recent
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 1024
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: A page of contacts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
     post:
       operationId: createContact
       summary: Create a contact by hand
@@ -2389,6 +2452,50 @@ components:
         updated_at:
           type: string
           format: date-time
+    ContactSummary:
+      type: object
+      required:
+        - id
+        - name
+        - email
+        - phone
+        - blocked
+        - deleted
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+        blocked:
+          type: boolean
+        deleted:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+    ContactList:
+      type: object
+      required:
+        - items
+        - next_cursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContactSummary'
+        next_cursor:
+          type: string
+          nullable: true
+          description: Opaque and signed; send it back as cursor with the same sort. Null on the last page.
     CreateContactRequest:
       type: object
       description: All fields are optional, an empty string means none. A contact with only a name is valid.

@@ -108,3 +108,38 @@ UpdateContactRequest:
     phone:
       type: string
       maxLength: 40
+ContactSummary:
+  type: object
+  required: [id, name, email, phone, blocked, deleted, created_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+      nullable: true
+    email:
+      type: string
+      nullable: true
+    phone:
+      type: string
+      nullable: true
+    blocked:
+      type: boolean
+    deleted:
+      type: boolean
+    created_at:
+      type: string
+      format: date-time
+ContactList:
+  type: object
+  required: [items, next_cursor]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/ContactSummary"
+    next_cursor:
+      type: string
+      nullable: true
+      description: Opaque and signed; send it back as cursor with the same sort. Null on the last page.

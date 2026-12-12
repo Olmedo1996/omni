@@ -20,6 +20,7 @@ func contactsModule() Module {
 		Name: "contacts",
 		Seed: seedContacts,
 		Operations: []Operation{
+			{ID: "listContacts", Class: Tenant, Plain: map[string]string{"q": "contact", "sort": "name", "limit": "10", "deleted": "false", "blocked": "false", "cursor": ""}},
 			{ID: "createContact", Class: Tenant,
 				Body: func(c Company) map[string]any {
 					return map[string]any{"name": c.Mark + " new contact", "email": "new-" + id.New().String() + "@example.test"}

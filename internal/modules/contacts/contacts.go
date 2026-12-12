@@ -65,6 +65,8 @@ type Deps struct {
 	Connections ConnectionLookup
 	Limiter     RateLimiter
 	Clock       clock.Clock
+	// CursorSecret is AUTH_SECRET: list cursors are signed with a key derived from it.
+	CursorSecret []byte
 }
 
 // Module wires the contacts use cases and adapters.
@@ -83,7 +85,7 @@ func New(d Deps) *Module {
 	}
 	return &Module{logger: d.Logger, svc: app.NewService(app.Deps{
 		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Users: usersAdapter{d.Identity},
-		Connections: d.Connections, Limiter: d.Limiter, Clock: d.Clock, IDs: id.Random{}, Logger: d.Logger,
+		Connections: d.Connections, Limiter: d.Limiter, Clock: d.Clock, IDs: id.Random{}, Logger: d.Logger, CursorSecret: d.CursorSecret,
 	})}
 }
 

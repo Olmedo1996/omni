@@ -462,7 +462,7 @@ func (q *Queries) ListContactsByCreated(ctx context.Context, arg ListContactsByC
 }
 
 const listContactsByName = `-- name: ListContactsByName :many
-SELECT id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at FROM contacts
+SELECT contacts.id, contacts.tenant_id, contacts.name, contacts.email, contacts.phone, contacts.version, contacts.blocked_at, contacts.blocked_by, contacts.block_reason, contacts.deleted_at, contacts.deleted_by, contacts.erased_at, contacts.created_by, contacts.created_at, contacts.updated_at, COALESCE(lower(name), '')::text AS sort_key FROM contacts
 WHERE tenant_id = $1
   AND (deleted_at IS NOT NULL) = $2::bool
   AND ($3::bool IS NULL OR (blocked_at IS NOT NULL) = $3::bool)
@@ -495,12 +495,18 @@ type ListContactsByNameParams struct {
 	RowLimit      int32
 }
 
+type ListContactsByNameRow struct {
+	Contact Contact
+	SortKey string
+}
+
 // Keyset pagination in two explicit branches. The order is (name IS NULL, lower(name) in
 // "C" collation, id): contacts without a name go last. Comparing a row with NULL is never
 // true, so the cursor says whether the last row had a name. @q_pattern is the lower-case
 // search escaped for LIKE (backslash), @q_digits the same for the phone, both NULL when
-// there is no search.
-func (q *Queries) ListContactsByName(ctx context.Context, arg ListContactsByNameParams) ([]Contact, error) {
+// there is no search. sort_key is the key of the cursor, computed by PostgreSQL so that Go and
+// the database never disagree on how a name is lower-cased.
+func (q *Queries) ListContactsByName(ctx context.Context, arg ListContactsByNameParams) ([]ListContactsByNameRow, error) {
 	rows, err := q.db.Query(ctx, listContactsByName,
 		arg.TenantID,
 		arg.Deleted,
@@ -517,25 +523,26 @@ func (q *Queries) ListContactsByName(ctx context.Context, arg ListContactsByName
 		return nil, err
 	}
 	defer rows.Close()
-	var items []Contact
+	var items []ListContactsByNameRow
 	for rows.Next() {
-		var i Contact
+		var i ListContactsByNameRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.TenantID,
-			&i.Name,
-			&i.Email,
-			&i.Phone,
-			&i.Version,
-			&i.BlockedAt,
-			&i.BlockedBy,
-			&i.BlockReason,
-			&i.DeletedAt,
-			&i.DeletedBy,
-			&i.ErasedAt,
-			&i.CreatedBy,
-			&i.CreatedAt,
-			&i.UpdatedAt,
+			&i.Contact.ID,
+			&i.Contact.TenantID,
+			&i.Contact.Name,
+			&i.Contact.Email,
+			&i.Contact.Phone,
+			&i.Contact.Version,
+			&i.Contact.BlockedAt,
+			&i.Contact.BlockedBy,
+			&i.Contact.BlockReason,
+			&i.Contact.DeletedAt,
+			&i.Contact.DeletedBy,
+			&i.Contact.ErasedAt,
+			&i.Contact.CreatedBy,
+			&i.Contact.CreatedAt,
+			&i.Contact.UpdatedAt,
+			&i.SortKey,
 		); err != nil {
 			return nil, err
 		}

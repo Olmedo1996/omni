@@ -413,8 +413,28 @@ func TestRepo_Lists_KeysetWithUnnamedContactsAndSearch(t *testing.T) {
 		require.NoError(t, err)
 	})
 
-	walk := func(list func(context.Context, app.ListFilter) ([]domain.Contact, error), cursor func(domain.Contact) *domain.Cursor, f app.ListFilter) []domain.Contact {
-		var all []domain.Contact
+	type row struct {
+		domain.Contact
+		key string
+	}
+	byNameList := func(ctx context.Context, f app.ListFilter) ([]row, error) {
+		page, err := w.repo.ListByName(ctx, f)
+		out := make([]row, len(page))
+		for i, p := range page {
+			out[i] = row{p.Contact, p.SortKey}
+		}
+		return out, err
+	}
+	byCreatedList := func(ctx context.Context, f app.ListFilter) ([]row, error) {
+		page, err := w.repo.ListByCreated(ctx, f)
+		out := make([]row, len(page))
+		for i, p := range page {
+			out[i] = row{Contact: p}
+		}
+		return out, err
+	}
+	walk := func(list func(context.Context, app.ListFilter) ([]row, error), cursor func(row) *domain.Cursor, f app.ListFilter) []row {
+		var all []row
 		w.in(w.ctxA, t, func(ctx context.Context) {
 			f.Limit = 3
 			for range 10 {
@@ -430,14 +450,10 @@ func TestRepo_Lists_KeysetWithUnnamedContactsAndSearch(t *testing.T) {
 		})
 		return all
 	}
-	byName := func(c domain.Contact) *domain.Cursor {
-		cur := &domain.Cursor{Sort: "name", ID: c.ID, NameIsNull: c.Name == nil}
-		if c.Name != nil {
-			cur.Key = strings.ToLower(*c.Name)
-		}
-		return cur
+	byName := func(c row) *domain.Cursor {
+		return &domain.Cursor{Sort: "name", ID: c.ID, NameIsNull: c.Name == nil, Key: c.key}
 	}
-	got := walk(w.repo.ListByName, byName, app.ListFilter{})
+	got := walk(byNameList, byName, app.ListFilter{})
 	require.Len(t, got, 8, "every contact once: none skipped, none repeated")
 	var order []string
 	for _, c := range got {
@@ -450,7 +466,7 @@ func TestRepo_Lists_KeysetWithUnnamedContactsAndSearch(t *testing.T) {
 	// Binary order of the lower-case name ("C" collation): Á after z; then the unnamed ones.
 	require.Equal(t, []string{"ana", "beto", "beto", "zoe", "álvaro", "-", "-", "-"}, order)
 
-	got = walk(w.repo.ListByCreated, func(c domain.Contact) *domain.Cursor {
+	got = walk(byCreatedList, func(c row) *domain.Cursor {
 		return &domain.Cursor{Sort: "recent", ID: c.ID, CreatedAt: c.CreatedAt}
 	}, app.ListFilter{})
 	require.Len(t, got, 8)

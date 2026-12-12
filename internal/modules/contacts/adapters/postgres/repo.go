@@ -293,8 +293,8 @@ func searchArgs(s domain.Search) (pattern, digits *string) {
 }
 
 // ListByName implements app.Repository.
-func (Repo) ListByName(ctx context.Context, f app.ListFilter) ([]domain.Contact, error) {
-	rows, err := run(ctx, "list contacts by name", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) ([]sqlcgen.Contact, error) {
+func (Repo) ListByName(ctx context.Context, f app.ListFilter) ([]app.NamedContact, error) {
+	rows, err := run(ctx, "list contacts by name", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) ([]sqlcgen.ListContactsByNameRow, error) {
 		p := sqlcgen.ListContactsByNameParams{
 			TenantID: tenant, Deleted: f.Deleted, Blocked: blockedFilter(f.Blocked), RowLimit: int32(f.Limit), //nolint:gosec // page size is bounded by the caller
 		}
@@ -304,7 +304,11 @@ func (Repo) ListByName(ctx context.Context, f app.ListFilter) ([]domain.Contact,
 		}
 		return q.ListContactsByName(ctx, p)
 	})
-	return toContacts(rows), err
+	out := make([]app.NamedContact, len(rows))
+	for i, r := range rows {
+		out[i] = app.NamedContact{Contact: toContact(r.Contact), SortKey: r.SortKey}
+	}
+	return out, err
 }
 
 // ListByCreated implements app.Repository.

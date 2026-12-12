@@ -32,6 +32,7 @@ import {
   getGetReadyzResponseMock,
   getGetSetupStatusResponseMock,
   getGetTenantResponseMock,
+  getListContactsResponseMock,
   getListInboxMembersResponseMock,
   getListInboxesResponseMock,
   getListInvitationsResponseMock,
@@ -59,6 +60,7 @@ import type {
   AddInboxMembersRequest,
   ChangePasswordRequest,
   Contact,
+  ContactList,
   CreateContactRequest,
   CreateInboxRequest,
   CreateInvitationRequest,
@@ -94,7 +96,7 @@ import type {
   UpdateTenantRequest
 } from './omni.schemas';
 
-export { getGetHealthzResponseMock, getGetReadyzResponseMock, getGetMeResponseMock, getUpdateMeResponseMock, getListSessionsResponseMock, getSignupResponseMock, getResendVerificationResponseMock, getLoginResponseMock, getForgotPasswordResponseMock, getCreateTenantResponseMock, getListMyTenantsResponseMock, getSetActiveTenantResponseMock, getGetTenantResponseMock, getUpdateTenantResponseMock, getListMembersResponseMock, getUpdateMemberResponseMock, getListInvitationsResponseMock, getCreateInvitationResponseMock, getPreviewInvitationResponseMock, getAcceptInvitationResponseMock, getGetSetupStatusResponseMock, getListProvidersResponseMock, getListInboxesResponseMock, getCreateInboxResponseMock, getGetInboxResponseMock, getUpdateInboxResponseMock, getListInboxMembersResponseMock, getAddInboxMembersResponseMock, getReconnectInboxResponseMock, getCreateContactResponseMock, getGetContactResponseMock, getUpdateContactResponseMock } from './omni.faker';
+export { getGetHealthzResponseMock, getGetReadyzResponseMock, getGetMeResponseMock, getUpdateMeResponseMock, getListSessionsResponseMock, getSignupResponseMock, getResendVerificationResponseMock, getLoginResponseMock, getForgotPasswordResponseMock, getCreateTenantResponseMock, getListMyTenantsResponseMock, getSetActiveTenantResponseMock, getGetTenantResponseMock, getUpdateTenantResponseMock, getListMembersResponseMock, getUpdateMemberResponseMock, getListInvitationsResponseMock, getCreateInvitationResponseMock, getPreviewInvitationResponseMock, getAcceptInvitationResponseMock, getGetSetupStatusResponseMock, getListProvidersResponseMock, getListInboxesResponseMock, getCreateInboxResponseMock, getGetInboxResponseMock, getUpdateInboxResponseMock, getListInboxMembersResponseMock, getAddInboxMembersResponseMock, getReconnectInboxResponseMock, getListContactsResponseMock, getCreateContactResponseMock, getGetContactResponseMock, getUpdateContactResponseMock } from './omni.faker';
 
 
 export const getGetHealthzMockHandler = (overrideResponse?: Health | ((info: Parameters<HttpResponseResolver>[0]) => Promise<Health> | Health), options?: RequestHandlerOptions) => {
@@ -595,6 +597,18 @@ export const getArchiveInboxMockHandler = (overrideResponse?: void | ((info: Par
   }, options)
 }
 
+export const getListContactsMockHandler = (overrideResponse?: ContactList | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ContactList> | ContactList), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/contacts', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListContactsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getCreateContactMockHandler = (overrideResponse?: Contact | ((info: Parameters<HttpResponseResolver<PathParams, CreateContactRequest>>[0]) => Promise<Contact> | Contact), options?: RequestHandlerOptions) => {
   return http.post<PathParams, CreateContactRequest>('*/api/v1/contacts', async (info: Parameters<HttpResponseResolver<PathParams, CreateContactRequest>>[0]) => {
 
@@ -675,6 +689,7 @@ export const getOmniAPIMock = () => [
   getDisconnectInboxMockHandler(),
   getReconnectInboxMockHandler(),
   getArchiveInboxMockHandler(),
+  getListContactsMockHandler(),
   getCreateContactMockHandler(),
   getGetContactMockHandler(),
   getUpdateContactMockHandler()]

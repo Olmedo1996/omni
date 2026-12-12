@@ -27,6 +27,11 @@ type apiWorld struct {
 func newAPIWorld(t *testing.T) *apiWorld {
 	t.Helper()
 	env := testkit.New(t)
+	t.Cleanup(func() {
+		if t.Failed() {
+			t.Log("server log:\n" + env.Logs.String())
+		}
+	})
 	adminID := env.User("admin@example.com")
 	agentID := env.User("agent@example.com")
 	tenant := env.Company("Acme", map[uuid.UUID]string{adminID: "admin", agentID: "agent"})

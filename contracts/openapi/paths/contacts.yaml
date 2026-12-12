@@ -1,4 +1,66 @@
 contacts:
+  get:
+    operationId: listContacts
+    summary: Contacts
+    description: >-
+      Permission contacts.read (deleted=true needs contacts.delete). Keyset pagination: 50 by default, 100 at most. sort=name (default) puts contacts without a name last; sort=recent lists the newest first. q needs at least 2 characters and finds them inside the name, email or phone, ignoring case (the digits of a phone match whatever the separators). A cursor of another company, of another sort or changed is a 422 invalid_cursor.
+    tags:
+    - contacts
+    parameters:
+    - name: q
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 100
+    - name: blocked
+      in: query
+      required: false
+      schema:
+        type: boolean
+    - name: deleted
+      in: query
+      required: false
+      schema:
+        type: boolean
+    - name: sort
+      in: query
+      required: false
+      schema:
+        type: string
+        enum: [name, recent]
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 1024
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+    responses:
+      '200':
+        description: A page of contacts.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/contacts.yaml#/ContactList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
   post:
     operationId: createContact
     summary: Create a contact by hand

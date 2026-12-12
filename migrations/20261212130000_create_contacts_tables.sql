@@ -8,7 +8,6 @@
 -- partial unique indexes below really make "one contact per email and phone in a company".
 
 -- +goose Up
-CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
 CREATE TABLE contacts (
     id           uuid        PRIMARY KEY,
@@ -54,10 +53,10 @@ CREATE INDEX contacts_by_name ON contacts (tenant_id, (name IS NULL), (lower(nam
   WHERE deleted_at IS NULL;
 CREATE INDEX contacts_by_created ON contacts (tenant_id, created_at DESC, id) WHERE deleted_at IS NULL;
 CREATE INDEX contacts_deleted ON contacts (tenant_id, deleted_at DESC, id) WHERE deleted_at IS NOT NULL;
--- "Contains" search (ILIKE '%…%') on name, email and phone.
-CREATE INDEX contacts_trgm_name ON contacts USING gin (lower(name) gin_trgm_ops);
-CREATE INDEX contacts_trgm_email ON contacts USING gin (email gin_trgm_ops);
-CREATE INDEX contacts_trgm_phone ON contacts USING gin (phone gin_trgm_ops);
+-- No trigram indexes: "contains" search is LIKE '%…%', and under row level security the
+-- planner may not use an index for an operator that is not leakproof (textlike is not), so
+-- a GIN index would cost writes and never be used. The search filters the rows of the
+-- company that the tenant_id indexes above already narrow (measured in list_integration_test).
 
 ALTER TABLE contacts ENABLE ROW LEVEL SECURITY;
 ALTER TABLE contacts FORCE ROW LEVEL SECURITY;

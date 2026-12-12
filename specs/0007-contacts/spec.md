@@ -158,7 +158,7 @@ Todas con `tenant_id uuid NOT NULL`, RLS forzada y `UNIQUE (tenant_id, id)` para
 - Las columnas de persona (`blocked_by`, `deleted_by`, `created_by`, `author_user_id`, `actor_user_id`) llevan FK a `users ON DELETE RESTRICT`: `identity` hoy no borra usuarios, y así una nota o evento nunca pierde a su autor. Si algún día se borran usuarios, se decidirá en esa spec.
 - `UNIQUE (tenant_id, email) WHERE email IS NOT NULL` y `UNIQUE (tenant_id, phone) WHERE phone IS NOT NULL`.
 - Índices de listado: `(tenant_id, lower(name) NULLS LAST, id)` y `(tenant_id, created_at DESC, id)`, ambos `WHERE deleted_at IS NULL`; y uno por `(tenant_id, deleted_at)` para "Eliminados".
-- Búsqueda: índices GIN con `gin_trgm_ops` sobre `lower(name)`, `email` y `phone` (extensión `pg_trgm`; verificar en el plan que el rol de migración puede crearla).
+- Búsqueda: "contiene" con `LIKE` sobre `lower(name)`, `email` y `phone`, acotada por el índice de `tenant_id`. **Sin índices trigram**: con RLS el planificador no usa un índice para un operador que no es `leakproof` (`LIKE` no lo es; comprobado con el rol `omni_app`), así que no servirían y solo costarían escrituras. Medido: 5 ms con 10.000 contactos de la empresa. Si una empresa llega a cientos de miles, hará falta una ADR (función de búsqueda `SECURITY DEFINER` que filtre por tenant, o búsqueda por prefijo con `starts_with`, que sí es `leakproof`).
 
 **`contact_identities`**: `id`, `tenant_id`, `contact_id`, `connection_id`, `external_id text NOT NULL CHECK (char_length(external_id) BETWEEN 1 AND 255)`, `created_at`.
 - `UNIQUE (tenant_id, connection_id, external_id)`.
@@ -187,7 +187,7 @@ Todas con `tenant_id uuid NOT NULL`, RLS forzada y `UNIQUE (tenant_id, id)` para
 | Notas | `notes` con `account_id` por callback, `user_id` opcional, sin FK | `contact_notes` con `tenant_id`, FK, autor obligatorio, marca de edición | Integridad y autoría |
 | Historial de cambios | No hay (solo eventos de webhook con valores) | `contact_events` solo con nombres de campo | Trazabilidad sin copiar datos personales |
 | Permisos | Cualquier agente edita; admin borra | Bloquear: supervisor y admin; borrar y anonimizar: admin | El bloqueo y el borrado afectan a toda la operación |
-| Listado | Offset de 15 por página | Cursor de 50; búsqueda `pg_trgm` | Estable y rápido con muchos contactos |
+| Listado | Offset de 15 por página | Cursor de 50; búsqueda "contiene" | Estable y rápido con muchos contactos |
 
 Fuente: [chatwoot-contacts.md](../../docs/research/chatwoot-contacts.md), [chatwoot-data-model.md](../../docs/research/chatwoot-data-model.md) §2.3 y F5, F8, F9.
 
@@ -279,7 +279,7 @@ Principios de [UX_PRINCIPLES.md](../../docs/design/UX_PRINCIPLES.md): teclado pr
 - P: ¿Cómo funciona el bloqueo? → R: **Autor, fecha y motivo opcional (≤ 500); la ingesta descarta y suma una métrica sin contenido; un agente no inicia conversación con un bloqueado; la 0011 resolverá sus conversaciones activas.** (Diego, 2026-12-11)
 - P: ¿Notas? → R: **Texto plano ≤ 5.000; edita el autor; borra autor o admin; borrado real.** (Diego, 2026-12-11)
 - P: ¿Qué es el "historial"? → R: **Historial de cambios del contacto, solo nombres de campo**; las conversaciones del contacto llegan con 0011 y 0015. (Diego, 2026-12-11)
-- P: ¿Listado y búsqueda? → R: **Cursor de 50; búsqueda "contiene" con `pg_trgm`; filtro bloqueados; pestaña Eliminados para admin.** (Diego, 2026-12-11)
+- P: ¿Listado y búsqueda? → R: **Cursor de 50; búsqueda "contiene" (sin `pg_trgm`, ver §8.1); filtro bloqueados; pestaña Eliminados para admin.** (Diego, 2026-12-11)
 - P: ¿Concurrencia de edición? → R: **`version` + `If-Match`; los índices únicos arbitran las creaciones simultáneas.** (Diego, 2026-12-11)
 - P: ¿Eventos? → R: **Ninguno**; ingesta y conversaciones consultan la API Go del módulo. (Diego, 2026-12-11)
 - P: ¿Pantallas? → R: **Una página Contactos sencilla en el dashboard** (shadcn, es/en); el panel de la bandeja es de la 0015. (Diego, 2026-12-11)

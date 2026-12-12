@@ -19,6 +19,7 @@ const MaxBodyBytes = 32 << 10
 // UseCases are the contact use cases as the handler needs them (*app.Service). Each one
 // checks its own permission: the handler does not.
 type UseCases interface {
+	List(ctx context.Context, in app.ListInput) (app.ContactPage, error)
 	Create(ctx context.Context, in app.CreateInput) (app.ContactView, error)
 	Get(ctx context.Context, id uuid.UUID) (app.ContactView, error)
 	Update(ctx context.Context, id uuid.UUID, version int, in app.UpdateInput) (app.ContactView, error)
@@ -154,4 +155,30 @@ func (s *Server) UpdateContact(ctx context.Context, req UpdateContactRequestObje
 		return nil, ToHTTP(err)
 	}
 	return UpdateContact200JSONResponse{Body: toContact(v), Headers: UpdateContact200ResponseHeaders{ETag: etag(v.Version)}}, nil
+}
+
+// ListContacts implements GET /api/v1/contacts.
+func (s *Server) ListContacts(ctx context.Context, req ListContactsRequestObject) (ListContactsResponseObject, error) {
+	p := req.Params
+	in := app.ListInput{Q: deref(p.Q), Blocked: p.Blocked, Deleted: p.Deleted != nil && *p.Deleted, Cursor: deref(p.Cursor)}
+	if p.Sort != nil {
+		in.Sort = string(*p.Sort)
+	}
+	if p.Limit != nil {
+		in.Limit = *p.Limit
+	}
+	page, err := s.uc.List(ctx, in)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := ListContacts200JSONResponse{Items: make([]ContactSummary, len(page.Items))}
+	for i, c := range page.Items {
+		out.Items[i] = ContactSummary{
+			Id: c.ID, Name: c.Name, Email: c.Email, Phone: c.Phone, Blocked: c.IsBlocked(), Deleted: c.IsDeleted(), CreatedAt: c.CreatedAt,
+		}
+	}
+	if page.NextCursor != "" {
+		out.NextCursor = &page.NextCursor
+	}
+	return out, nil
 }

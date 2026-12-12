@@ -86,7 +86,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	})
 	con := contacts.New(contacts.Deps{
 		Pool: pool, Logger: logger, Identity: ident, Limiter: limiter,
-		Connections: contactConnections{integrations: integ, inboxes: inb},
+		Connections: contactConnections{integrations: integ, inboxes: inb}, CursorSecret: cfg.Auth.Secret,
 	})
 	ping := func(ctx context.Context) error { return db.Ping(ctx, pool) }
 	var rateLimit func(http.Handler) http.Handler

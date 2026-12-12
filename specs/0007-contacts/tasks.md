@@ -24,7 +24,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - Módulo dueño: contacts
 - Depende de: —
 - Archivos probables: `migrations/<ts>_create_contacts_tables.sql`, `db/queries/contacts/{contacts,notes,events}.sql`, `sqlc.yaml`, generados sqlc. Usar la skill `/db-migration`.
-- Criterios de aceptación: `pg_trgm`; `contacts`, `contact_notes`, `contact_events` con el esquema de spec §8.1 y plan §5 (CHECKs, únicos parciales, FK a `tenants` y a `users`, índices de listado sin `NULL` y trigram); RLS forzada; `REVOKE UPDATE, DELETE` de `contact_events` a `omni_app`; `Down` funciona; consultas de plan §5 (`FOR NO KEY UPDATE`/`FOR SHARE`, `ON CONFLICT`, keyset en dos ramas).
+- Criterios de aceptación: `contacts`, `contact_notes`, `contact_events` con el esquema de spec §8.1 y plan §5 (CHECKs, únicos parciales, FK a `tenants` y a `users`, índices de listado sin `NULL`; sin trigram, ver plan §5); RLS forzada; `REVOKE UPDATE, DELETE` de `contact_events` a `omni_app`; `Down` funciona; consultas de plan §5 (`FOR NO KEY UPDATE`/`FOR SHARE`, `ON CONFLICT`, keyset en dos ramas).
 - Tests a ejecutar: `make gen`, `make test-int` (esquema `TestSchema_TenantTablesHaveForcedRLS`, migración arriba/abajo, constraints: email repetido, teléfono mal formado, `erased` con datos → error, `contact_events` sin UPDATE/DELETE para `omni_app`; semillas con el rol propietario)
 - ¿Cambia contrato / migración / ADR?: migración sí
 - Paralelizable con: T1, T2, T4
@@ -83,7 +83,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: contrato sí
 - Paralelizable con: T6, T7b (archivos distintos)
 
-## T7b · contacts: listar y buscar  [estado: todo]
+## T7b · contacts: listar y buscar  [estado: done]
 - Módulo dueño: contacts
 - Depende de: T7a
 - Archivos probables: `contracts/openapi/paths/contacts.yaml` (`GET /contacts`), `app/list.go`, `adapters/http/handler_list.go`, `tests/isolation/contacts.go`, tests

@@ -15,6 +15,7 @@ import type {
   AddInboxMembersRequest,
   ChangePasswordRequest,
   Contact,
+  ContactList,
   CreateContactRequest,
   CreateInboxRequest,
   CreateInvitationRequest,
@@ -30,6 +31,7 @@ import type {
   InvitationList,
   InvitationPreview,
   InvitationTokenRequest,
+  ListContactsParams,
   ListInboxesParams,
   LoginRequest,
   Me,
@@ -2863,6 +2865,82 @@ export const archiveInbox = async (id: string, options?: Parameters<typeof custo
   {
     ...options,
     method: 'POST'
+
+
+  }
+);}
+
+
+
+export type listContactsResponse200 = {
+  data: ContactList
+  status: 200
+}
+
+export type listContactsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listContactsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listContactsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listContactsResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type listContactsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listContactsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listContactsResponseSuccess = (listContactsResponse200) & {
+  headers: Headers;
+};
+export type listContactsResponseError = (listContactsResponse401 | listContactsResponse403 | listContactsResponse409 | listContactsResponse422 | listContactsResponse429 | listContactsResponse503) & {
+  headers: Headers;
+};
+
+export type listContactsResponse = (listContactsResponseSuccess | listContactsResponseError)
+
+export const getListContactsUrl = (params?: ListContactsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/contacts?${stringifiedParams}` : `/api/v1/contacts`
+}
+
+/**
+ * Permission contacts.read (deleted=true needs contacts.delete). Keyset pagination: 50 by default, 100 at most. sort=name (default) puts contacts without a name last; sort=recent lists the newest first. q needs at least 2 characters and finds them inside the name, email or phone, ignoring case (the digits of a phone match whatever the separators). A cursor of another company, of another sort or changed is a 422 invalid_cursor.
+ * @summary Contacts
+ */
+export const listContacts = async (params?: ListContactsParams, options?: Parameters<typeof customFetch>[1]): Promise<listContactsResponse> => {
+
+  return customFetch<listContactsResponse>(getListContactsUrl(params),
+  {
+    ...options,
+    method: 'GET'
 
 
   }
