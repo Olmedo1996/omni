@@ -65,7 +65,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T3b, T7a
 
-## T6 · contacts: `ResolveByIdentity`, `IsBlocked` y `Get`  [estado: todo]
+## T6 · contacts: `ResolveByIdentity`, `IsBlocked` y `Get`  [estado: done]
 - Módulo dueño: contacts
 - Depende de: T3b, T5b, 0008 (`ConnectionLookup` real)
 - Archivos probables: `internal/modules/contacts/app/resolve.go`, `contacts.go` (API pública `ResolveByIdentity(ctx, in)`), `internal/bootstrap/bootstrap.go` (adaptador de `ConnectionLookup`), tests unitarios con fakes, `concurrency_integration_test.go`
