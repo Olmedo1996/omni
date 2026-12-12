@@ -20,7 +20,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T1, T3a, T4
 
-## T3a · Migración de contactos, notas y eventos  [estado: todo]
+## T3a · Migración de contactos, notas y eventos  [estado: done]
 - Módulo dueño: contacts
 - Depende de: —
 - Archivos probables: `migrations/<ts>_create_contacts_tables.sql`, `db/queries/contacts/{contacts,notes,events}.sql`, `sqlc.yaml`, generados sqlc. Usar la skill `/db-migration`.
