@@ -155,3 +155,22 @@ func TestServe_GracefulShutdown(t *testing.T) {
 	_, err = net.DialTimeout("tcp", ln.Addr().String(), time.Second)
 	require.Error(t, err)
 }
+
+// The access log of a webhook shows the route pattern, never the token in the path.
+func TestAccessLog_WebhookTokenNotLogged(t *testing.T) {
+	var buf bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&buf, nil))
+	token := strings.Repeat("Tk9", 20)
+	r := chi.NewRouter()
+	r.Use(httpx.AccessLog(logger))
+	r.Post("/webhooks/{provider}/{token}", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	for _, path := range []string{"/webhooks/dev_fake/" + token, "/webhooks/other/" + token} {
+		method := http.MethodPost
+		if strings.Contains(path, "other") {
+			method = http.MethodGet // not routed: 405, still no token
+		}
+		r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(method, path, nil))
+	}
+	require.NotContains(t, buf.String(), token)
+	require.Contains(t, buf.String(), "/webhooks/{provider}/{token}")
+}

@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -200,4 +201,45 @@ func TestSetup_ExportsToEndpoint(t *testing.T) {
 	defer mu.Unlock()
 	require.Positive(t, paths["/v1/traces"])
 	require.Positive(t, paths["/v1/metrics"])
+}
+
+// The path of a webhook holds the bearer token of a channel connection (spec 0008 §10):
+// neither the span (any attribute) nor the metric labels may show it, routed or not.
+func TestHTTPMiddleware_WebhookTokenNeverReachesSpansOrMetrics(t *testing.T) {
+	spans, reader := inMemory(t)
+	token := strings.Repeat("Tk9", 20) // a stand-in with the shape of a token
+	r := chi.NewRouter()
+	r.Use(observability.HTTPMiddleware())
+	r.Get("/webhooks/{provider}/{token}", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	do(r, "/webhooks/dev_fake/"+token, nil)
+
+	// The same without a route (the endpoint arrives with the first channel spec).
+	bare := chi.NewRouter()
+	bare.Use(observability.HTTPMiddleware())
+	bare.Get("/other", func(http.ResponseWriter, *http.Request) {}) // chi runs middlewares only once it has a route
+	do(bare, "/webhooks/dev_fake/"+token, nil)
+
+	ended := spans.Ended()
+	require.Len(t, ended, 2)
+	require.Equal(t, "GET /webhooks/{provider}/{token}", ended[0].Name())
+	for _, sp := range ended {
+		require.NotContains(t, sp.Name(), token)
+		for _, a := range sp.Attributes() {
+			require.NotContains(t, a.Value.String(), token, "span attribute %s", a.Key)
+		}
+	}
+
+	var rm metricdata.ResourceMetrics
+	require.NoError(t, reader.Collect(context.Background(), &rm))
+	for _, sm := range rm.ScopeMetrics {
+		for _, m := range sm.Metrics {
+			if hist, ok := m.Data.(metricdata.Histogram[float64]); ok {
+				for _, dp := range hist.DataPoints {
+					for _, kv := range dp.Attributes.ToSlice() {
+						require.NotContains(t, kv.Value.String(), token, "metric %s label %s", m.Name, kv.Key)
+					}
+				}
+			}
+		}
+	}
 }

@@ -74,7 +74,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: —
 
-## T9 · Contrato, declaraciones de aislamiento, HTTP y bootstrap  [estado: todo]
+## T9 · Contrato, declaraciones de aislamiento, HTTP y bootstrap  [estado: done]
 - Módulo dueño: inboxes
 - Depende de: T8
 - Archivos probables: `contracts/openapi/paths/inboxes.yaml`, `contracts/openapi/schemas/inboxes.yaml`, `contracts/openapi/openapi.yaml`, `contracts/openapi/responses/errors.yaml`, `internal/modules/inboxes/adapters/http/{cfg.yaml,generate.go,handler.go,errors.go}`, `inboxes.go` (`RateLimits`, `Handler`), `internal/bootstrap/{bootstrap.go,router_test.go}`, `internal/platform/httpx/` (plantilla de ruta en log de acceso/trazas/métricas), `tests/isolation/{inboxes.go,registry.go}` (las 11 operaciones, `Class: Tenant`, con `Body`/`PathIDs`), `tests/testkit/env.go` (proveedores extra)

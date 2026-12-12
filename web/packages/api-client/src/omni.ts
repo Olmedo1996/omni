@@ -12,23 +12,31 @@ import type {
   Accepted,
   ActiveTenant,
   ActiveTenantChangedResponse,
+  AddInboxMembersRequest,
   ChangePasswordRequest,
+  CreateInboxRequest,
   CreateInvitationRequest,
   CreateTenantRequest,
   EmailRequest,
   ForbiddenResponse,
   Health,
+  Inbox,
+  InboxList,
+  InboxMemberList,
   InvalidInvitationTokenResponse,
   Invitation,
   InvitationList,
   InvitationPreview,
   InvitationTokenRequest,
+  ListInboxesParams,
   LoginRequest,
   Me,
   Member,
   MemberList,
   NotFoundResponse,
   Problem,
+  ProviderList,
+  ReconnectInboxRequest,
   ResetPasswordRequest,
   ServiceUnavailableResponse,
   SessionList,
@@ -42,6 +50,7 @@ import type {
   TokenRequest,
   TooManyRequestsResponse,
   UnauthorizedResponse,
+  UpdateInboxRequest,
   UpdateMeRequest,
   UpdateMemberRequest,
   UpdateTenantRequest,
@@ -2076,6 +2085,782 @@ export const runSetup = async (setupRequest: SetupRequest, options?: Parameters<
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(setupRequest)
+  }
+);}
+
+
+
+export type listProvidersResponse200 = {
+  data: ProviderList
+  status: 200
+}
+
+export type listProvidersResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listProvidersResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listProvidersResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listProvidersResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listProvidersResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listProvidersResponseSuccess = (listProvidersResponse200) & {
+  headers: Headers;
+};
+export type listProvidersResponseError = (listProvidersResponse401 | listProvidersResponse403 | listProvidersResponse409 | listProvidersResponse429 | listProvidersResponse503) & {
+  headers: Headers;
+};
+
+export type listProvidersResponse = (listProvidersResponseSuccess | listProvidersResponseError)
+
+export const getListProvidersUrl = () => {
+
+
+
+
+  return `/api/v1/providers`
+}
+
+/**
+ * The providers registered in this installation and their fields. Permission inboxes.manage.
+ * @summary Connectable channels
+ */
+export const listProviders = async ( options?: Parameters<typeof customFetch>[1]): Promise<listProvidersResponse> => {
+
+  return customFetch<listProvidersResponse>(getListProvidersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listInboxesResponse200 = {
+  data: InboxList
+  status: 200
+}
+
+export type listInboxesResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listInboxesResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listInboxesResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listInboxesResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listInboxesResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listInboxesResponseSuccess = (listInboxesResponse200) & {
+  headers: Headers;
+};
+export type listInboxesResponseError = (listInboxesResponse401 | listInboxesResponse403 | listInboxesResponse409 | listInboxesResponse429 | listInboxesResponse503) & {
+  headers: Headers;
+};
+
+export type listInboxesResponse = (listInboxesResponseSuccess | listInboxesResponseError)
+
+export const getListInboxesUrl = (params?: ListInboxesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/inboxes?${stringifiedParams}` : `/api/v1/inboxes`
+}
+
+/**
+ * Administrators get every inbox of the company; everybody else only the inboxes they are a member of. include_archived is for administrators only. Permission inboxes.read.
+ * @summary Inboxes
+ */
+export const listInboxes = async (params?: ListInboxesParams, options?: Parameters<typeof customFetch>[1]): Promise<listInboxesResponse> => {
+
+  return customFetch<listInboxesResponse>(getListInboxesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createInboxResponse201 = {
+  data: Inbox
+  status: 201
+}
+
+export type createInboxResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type createInboxResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type createInboxResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type createInboxResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type createInboxResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type createInboxResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type createInboxResponseSuccess = (createInboxResponse201) & {
+  headers: Headers;
+};
+export type createInboxResponseError = (createInboxResponse401 | createInboxResponse403 | createInboxResponse409 | createInboxResponse422 | createInboxResponse429 | createInboxResponse503) & {
+  headers: Headers;
+};
+
+export type createInboxResponse = (createInboxResponseSuccess | createInboxResponseError)
+
+export const getCreateInboxUrl = () => {
+
+
+
+
+  return `/api/v1/inboxes`
+}
+
+/**
+ * Verifies the credentials with the provider, then creates the connection and the inbox in one transaction. Permission inboxes.manage. Requires X-CSRF-Token.
+ * @summary Connect an account and create its inbox
+ */
+export const createInbox = async (createInboxRequest: CreateInboxRequest, options?: Parameters<typeof customFetch>[1]): Promise<createInboxResponse> => {
+
+  return customFetch<createInboxResponse>(getCreateInboxUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createInboxRequest)
+  }
+);}
+
+
+
+export type getInboxResponse200 = {
+  data: Inbox
+  status: 200
+}
+
+export type getInboxResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getInboxResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getInboxResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getInboxResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getInboxResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getInboxResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getInboxResponseSuccess = (getInboxResponse200) & {
+  headers: Headers;
+};
+export type getInboxResponseError = (getInboxResponse401 | getInboxResponse403 | getInboxResponse404 | getInboxResponse409 | getInboxResponse429 | getInboxResponse503) & {
+  headers: Headers;
+};
+
+export type getInboxResponse = (getInboxResponseSuccess | getInboxResponseError)
+
+export const getGetInboxUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/inboxes/${id}`
+}
+
+/**
+ * One inbox, with the webhook URL for administrators. Permission inboxes.read. An inbox that is not yours does not exist (404).
+ * @summary Inbox
+ */
+export const getInbox = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<getInboxResponse> => {
+
+  return customFetch<getInboxResponse>(getGetInboxUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type updateInboxResponse200 = {
+  data: Inbox
+  status: 200
+}
+
+export type updateInboxResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateInboxResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type updateInboxResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type updateInboxResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type updateInboxResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type updateInboxResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type updateInboxResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type updateInboxResponseSuccess = (updateInboxResponse200) & {
+  headers: Headers;
+};
+export type updateInboxResponseError = (updateInboxResponse401 | updateInboxResponse403 | updateInboxResponse404 | updateInboxResponse409 | updateInboxResponse422 | updateInboxResponse429 | updateInboxResponse503) & {
+  headers: Headers;
+};
+
+export type updateInboxResponse = (updateInboxResponseSuccess | updateInboxResponseError)
+
+export const getUpdateInboxUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/inboxes/${id}`
+}
+
+/**
+ * Permission inboxes.manage. Requires X-CSRF-Token.
+ * @summary Change the settings of an inbox
+ */
+export const updateInbox = async (id: string,
+    updateInboxRequest: UpdateInboxRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateInboxResponse> => {
+
+  return customFetch<updateInboxResponse>(getUpdateInboxUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateInboxRequest)
+  }
+);}
+
+
+
+export type listInboxMembersResponse200 = {
+  data: InboxMemberList
+  status: 200
+}
+
+export type listInboxMembersResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listInboxMembersResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listInboxMembersResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type listInboxMembersResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listInboxMembersResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listInboxMembersResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listInboxMembersResponseSuccess = (listInboxMembersResponse200) & {
+  headers: Headers;
+};
+export type listInboxMembersResponseError = (listInboxMembersResponse401 | listInboxMembersResponse403 | listInboxMembersResponse404 | listInboxMembersResponse409 | listInboxMembersResponse429 | listInboxMembersResponse503) & {
+  headers: Headers;
+};
+
+export type listInboxMembersResponse = (listInboxMembersResponseSuccess | listInboxMembersResponseError)
+
+export const getListInboxMembersUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/inboxes/${id}/members`
+}
+
+/**
+ * Permission inboxes.read; an inbox that is not yours does not exist (404).
+ * @summary Members of an inbox
+ */
+export const listInboxMembers = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<listInboxMembersResponse> => {
+
+  return customFetch<listInboxMembersResponse>(getListInboxMembersUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type addInboxMembersResponse200 = {
+  data: InboxMemberList
+  status: 200
+}
+
+export type addInboxMembersResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type addInboxMembersResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type addInboxMembersResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type addInboxMembersResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type addInboxMembersResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type addInboxMembersResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type addInboxMembersResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type addInboxMembersResponseSuccess = (addInboxMembersResponse200) & {
+  headers: Headers;
+};
+export type addInboxMembersResponseError = (addInboxMembersResponse401 | addInboxMembersResponse403 | addInboxMembersResponse404 | addInboxMembersResponse409 | addInboxMembersResponse422 | addInboxMembersResponse429 | addInboxMembersResponse503) & {
+  headers: Headers;
+};
+
+export type addInboxMembersResponse = (addInboxMembersResponseSuccess | addInboxMembersResponseError)
+
+export const getAddInboxMembersUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/inboxes/${id}/members`
+}
+
+/**
+ * Idempotent: people already in the inbox are skipped. All or nothing. Permission inboxes.manage. Requires X-CSRF-Token.
+ * @summary Add members to an inbox
+ */
+export const addInboxMembers = async (id: string,
+    addInboxMembersRequest: AddInboxMembersRequest, options?: Parameters<typeof customFetch>[1]): Promise<addInboxMembersResponse> => {
+
+  return customFetch<addInboxMembersResponse>(getAddInboxMembersUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(addInboxMembersRequest)
+  }
+);}
+
+
+
+export type removeInboxMemberResponse204 = {
+  data: void
+  status: 204
+}
+
+export type removeInboxMemberResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type removeInboxMemberResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type removeInboxMemberResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type removeInboxMemberResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type removeInboxMemberResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type removeInboxMemberResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type removeInboxMemberResponseSuccess = (removeInboxMemberResponse204) & {
+  headers: Headers;
+};
+export type removeInboxMemberResponseError = (removeInboxMemberResponse401 | removeInboxMemberResponse403 | removeInboxMemberResponse404 | removeInboxMemberResponse409 | removeInboxMemberResponse429 | removeInboxMemberResponse503) & {
+  headers: Headers;
+};
+
+export type removeInboxMemberResponse = (removeInboxMemberResponseSuccess | removeInboxMemberResponseError)
+
+export const getRemoveInboxMemberUrl = (id: string,
+    userId: string,) => {
+
+
+
+
+  return `/api/v1/inboxes/${id}/members/${userId}`
+}
+
+/**
+ * Idempotent. Permission inboxes.manage. Requires X-CSRF-Token.
+ * @summary Remove a member from an inbox
+ */
+export const removeInboxMember = async (id: string,
+    userId: string, options?: Parameters<typeof customFetch>[1]): Promise<removeInboxMemberResponse> => {
+
+  return customFetch<removeInboxMemberResponse>(getRemoveInboxMemberUrl(id,userId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type disconnectInboxResponse204 = {
+  data: void
+  status: 204
+}
+
+export type disconnectInboxResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type disconnectInboxResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type disconnectInboxResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type disconnectInboxResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type disconnectInboxResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type disconnectInboxResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type disconnectInboxResponseSuccess = (disconnectInboxResponse204) & {
+  headers: Headers;
+};
+export type disconnectInboxResponseError = (disconnectInboxResponse401 | disconnectInboxResponse403 | disconnectInboxResponse404 | disconnectInboxResponse409 | disconnectInboxResponse429 | disconnectInboxResponse503) & {
+  headers: Headers;
+};
+
+export type disconnectInboxResponse = (disconnectInboxResponseSuccess | disconnectInboxResponseError)
+
+export const getDisconnectInboxUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/inboxes/${id}/disconnect`
+}
+
+/**
+ * Stops receiving and sending and erases the credentials. Idempotent. Permission inboxes.manage. Requires X-CSRF-Token.
+ * @summary Disconnect an inbox
+ */
+export const disconnectInbox = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<disconnectInboxResponse> => {
+
+  return customFetch<disconnectInboxResponse>(getDisconnectInboxUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type reconnectInboxResponse200 = {
+  data: Inbox
+  status: 200
+}
+
+export type reconnectInboxResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type reconnectInboxResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type reconnectInboxResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type reconnectInboxResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type reconnectInboxResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type reconnectInboxResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type reconnectInboxResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type reconnectInboxResponseSuccess = (reconnectInboxResponse200) & {
+  headers: Headers;
+};
+export type reconnectInboxResponseError = (reconnectInboxResponse401 | reconnectInboxResponse403 | reconnectInboxResponse404 | reconnectInboxResponse409 | reconnectInboxResponse422 | reconnectInboxResponse429 | reconnectInboxResponse503) & {
+  headers: Headers;
+};
+
+export type reconnectInboxResponse = (reconnectInboxResponseSuccess | reconnectInboxResponseError)
+
+export const getReconnectInboxUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/inboxes/${id}/reconnect`
+}
+
+/**
+ * New credentials for the same account; the webhook URL changes. Permission inboxes.manage. Requires X-CSRF-Token.
+ * @summary Reconnect an inbox
+ */
+export const reconnectInbox = async (id: string,
+    reconnectInboxRequest: ReconnectInboxRequest, options?: Parameters<typeof customFetch>[1]): Promise<reconnectInboxResponse> => {
+
+  return customFetch<reconnectInboxResponse>(getReconnectInboxUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reconnectInboxRequest)
+  }
+);}
+
+
+
+export type archiveInboxResponse204 = {
+  data: void
+  status: 204
+}
+
+export type archiveInboxResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type archiveInboxResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type archiveInboxResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type archiveInboxResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type archiveInboxResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type archiveInboxResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type archiveInboxResponseSuccess = (archiveInboxResponse204) & {
+  headers: Headers;
+};
+export type archiveInboxResponseError = (archiveInboxResponse401 | archiveInboxResponse403 | archiveInboxResponse404 | archiveInboxResponse409 | archiveInboxResponse429 | archiveInboxResponse503) & {
+  headers: Headers;
+};
+
+export type archiveInboxResponse = (archiveInboxResponseSuccess | archiveInboxResponseError)
+
+export const getArchiveInboxUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/inboxes/${id}/archive`
+}
+
+/**
+ * Disconnects it and hides it; the data stays and the account and the name are free again. Idempotent. Permission inboxes.manage. Requires X-CSRF-Token.
+ * @summary Archive an inbox
+ */
+export const archiveInbox = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<archiveInboxResponse> => {
+
+  return customFetch<archiveInboxResponse>(getArchiveInboxUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
   }
 );}
 

@@ -13,6 +13,9 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"github.com/Olmedo1996/omni/internal/modules/identity"
+	"github.com/Olmedo1996/omni/internal/modules/inboxes"
+	"github.com/Olmedo1996/omni/internal/modules/integrations"
+	"github.com/Olmedo1996/omni/internal/modules/integrations/devprovider"
 	"github.com/Olmedo1996/omni/internal/modules/tenancy"
 	"github.com/Olmedo1996/omni/internal/platform/auth"
 	"github.com/Olmedo1996/omni/internal/platform/config"
@@ -33,6 +36,9 @@ type Infra struct {
 	Valkey *redis.Client
 	// Jobs enqueues jobs in the use case transactions (insert-only in the api role).
 	Jobs *jobs.Client
+	// Providers are channel providers to register besides the built in ones: the
+	// channels of later specs, and fakes in tests (spec 0008).
+	Providers []integrations.Provider
 }
 
 // Build returns the API handler for cfg. In development it creates or completes the
@@ -70,6 +76,13 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	if err := ten.LogSetupCodeIfPending(ctx); err != nil {
 		return nil, fmt.Errorf("bootstrap: %w", err)
 	}
+	integ, err := buildIntegrations(cfg, pool, infra, logger)
+	if err != nil {
+		return nil, err
+	}
+	inb := inboxes.New(inboxes.Deps{
+		Pool: pool, Logger: logger, Tenancy: ten, Identity: ident, Integrations: integ, Limiter: limiter,
+	})
 	ping := func(ctx context.Context) error { return db.Ping(ctx, pool) }
 	var rateLimit func(http.Handler) http.Handler
 	if rdb != nil && cfg.RateLimitIPPerMinute > 0 {
@@ -83,14 +96,38 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		AfterAuth: []func(http.Handler) http.Handler{ident.ClearInvalidSessionCookies},
 		CSRF:      protect,
 		AfterCSRF: []func(http.Handler) http.Handler{ten.Middleware()},
-	}, ident.Mount, ten.Mount), nil
+	}, ident.Mount, ten.Mount, inb.Mount), nil
+}
+
+// buildIntegrations creates the integrations module and registers the providers. The
+// development fake (dev_fake) is registered outside production only, so a production
+// process cannot connect a fake account; until a channel spec (0009 onward) adds real
+// providers, production has none. The registry is closed before serving requests.
+func buildIntegrations(cfg config.Config, pool *pgxpool.Pool, infra Infra, logger *slog.Logger) (*integrations.Module, error) {
+	m := integrations.New(integrations.Deps{
+		Pool: pool, Logger: logger, Keyring: cfg.Keyring, PublicURL: cfg.Auth.PublicURL.String(),
+	})
+	if cfg.Env != config.Production {
+		if err := devprovider.Register(m); err != nil {
+			return nil, fmt.Errorf("bootstrap: %w", err)
+		}
+	}
+	for _, p := range infra.Providers {
+		if err := m.Register(p); err != nil {
+			return nil, fmt.Errorf("bootstrap: %w", err)
+		}
+	}
+	m.Freeze()
+	return m, nil
 }
 
 // rateLimits are the policies of every module, for one keyed limiter.
 func rateLimits() map[string]ratelimit.Limit {
 	all := identity.RateLimits()
-	for k, v := range tenancy.RateLimits() {
-		all[k] = v
+	for _, m := range []map[string]ratelimit.Limit{tenancy.RateLimits(), inboxes.RateLimits()} {
+		for k, v := range m {
+			all[k] = v
+		}
 	}
 	return all
 }

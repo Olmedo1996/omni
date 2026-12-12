@@ -19,6 +19,10 @@ tags:
       X-Omni-Tenant with the company it believes is active: every operation on the active
       company then answers 409 active_tenant_changed when it is another one (a tab left on
       the previous company). Listing and switching companies ignore it.
+  - name: inboxes
+    description: |
+      Inboxes, their members and settings, and the channel connection each one listens on
+      (spec 0008). Credentials are stored encrypted and never returned.
 paths:
   /healthz:
     $ref: "./paths/platform.yaml#/healthz"
@@ -76,6 +80,22 @@ paths:
     $ref: "./paths/tenancy.yaml#/acceptInvitationNew"
   /api/v1/setup:
     $ref: "./paths/tenancy.yaml#/setup"
+  /api/v1/providers:
+    $ref: "./paths/inboxes.yaml#/providers"
+  /api/v1/inboxes:
+    $ref: "./paths/inboxes.yaml#/inboxes"
+  /api/v1/inboxes/{id}:
+    $ref: "./paths/inboxes.yaml#/inbox"
+  /api/v1/inboxes/{id}/members:
+    $ref: "./paths/inboxes.yaml#/inboxMembers"
+  /api/v1/inboxes/{id}/members/{user_id}:
+    $ref: "./paths/inboxes.yaml#/inboxMember"
+  /api/v1/inboxes/{id}/disconnect:
+    $ref: "./paths/inboxes.yaml#/disconnectInbox"
+  /api/v1/inboxes/{id}/reconnect:
+    $ref: "./paths/inboxes.yaml#/reconnectInbox"
+  /api/v1/inboxes/{id}/archive:
+    $ref: "./paths/inboxes.yaml#/archiveInbox"
 components:
   schemas:
     Problem:
@@ -152,6 +172,36 @@ components:
       $ref: "./schemas/tenancy.yaml#/SetupStatus"
     SetupRequest:
       $ref: "./schemas/tenancy.yaml#/SetupRequest"
+    ReplyPolicy:
+      $ref: "./schemas/inboxes.yaml#/ReplyPolicy"
+    SenderNameStyle:
+      $ref: "./schemas/inboxes.yaml#/SenderNameStyle"
+    ProviderField:
+      $ref: "./schemas/inboxes.yaml#/ProviderField"
+    Provider:
+      $ref: "./schemas/inboxes.yaml#/Provider"
+    ProviderList:
+      $ref: "./schemas/inboxes.yaml#/ProviderList"
+    Connection:
+      $ref: "./schemas/inboxes.yaml#/Connection"
+    Inbox:
+      $ref: "./schemas/inboxes.yaml#/Inbox"
+    InboxList:
+      $ref: "./schemas/inboxes.yaml#/InboxList"
+    StringMap:
+      $ref: "./schemas/inboxes.yaml#/StringMap"
+    CreateInboxRequest:
+      $ref: "./schemas/inboxes.yaml#/CreateInboxRequest"
+    UpdateInboxRequest:
+      $ref: "./schemas/inboxes.yaml#/UpdateInboxRequest"
+    ReconnectInboxRequest:
+      $ref: "./schemas/inboxes.yaml#/ReconnectInboxRequest"
+    InboxMember:
+      $ref: "./schemas/inboxes.yaml#/InboxMember"
+    InboxMemberList:
+      $ref: "./schemas/inboxes.yaml#/InboxMemberList"
+    AddInboxMembersRequest:
+      $ref: "./schemas/inboxes.yaml#/AddInboxMembersRequest"
   responses:
     TooManyRequests:
       $ref: "./responses/errors.yaml#/TooManyRequests"

@@ -143,3 +143,19 @@ func TestRequestErrorHandler(t *testing.T) {
 	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
 	require.Equal(t, "bad_request", body["code"])
 }
+
+func TestWriteError_MetaOnlyOn4xx(t *testing.T) {
+	for status, want := range map[int]bool{http.StatusConflict: true, http.StatusServiceUnavailable: false} {
+		rec := httptest.NewRecorder()
+		e := httpx.NewError(status, "x", "")
+		e.Meta = map[string]string{"inbox_id": "abc"}
+		httpx.WriteError(rec, httptest.NewRequest(http.MethodGet, "/", nil), slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)), e)
+		var p httpx.Problem
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &p))
+		if want {
+			require.Equal(t, map[string]string{"inbox_id": "abc"}, p.Meta)
+		} else {
+			require.Nil(t, p.Meta, "5xx never carries meta")
+		}
+	}
+}

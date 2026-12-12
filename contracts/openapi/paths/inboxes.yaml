@@ -1,0 +1,424 @@
+providers:
+  get:
+    operationId: listProviders
+    summary: Connectable channels
+    description: >-
+      The providers registered in this installation and their fields. Permission inboxes.manage.
+    tags:
+    - inboxes
+    responses:
+      '200':
+        description: The providers.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/inboxes.yaml#/ProviderList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+inboxes:
+  get:
+    operationId: listInboxes
+    summary: Inboxes
+    description: >-
+      Administrators get every inbox of the company; everybody else only the inboxes they are a member of. include_archived is for administrators only. Permission inboxes.read.
+    tags:
+    - inboxes
+    parameters:
+    - name: include_archived
+      in: query
+      required: false
+      schema:
+        type: boolean
+    responses:
+      '200':
+        description: The inboxes.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/inboxes.yaml#/InboxList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  post:
+    operationId: createInbox
+    summary: Connect an account and create its inbox
+    description: >-
+      Verifies the credentials with the provider, then creates the connection and the inbox in one transaction. Permission inboxes.manage. Requires X-CSRF-Token.
+    tags:
+    - inboxes
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/inboxes.yaml#/CreateInboxRequest
+    responses:
+      '201':
+        description: The inbox, with the webhook URL.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/inboxes.yaml#/Inbox
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        description: >-
+          Codes: already_connected (the company already has this account; the problem carries inbox_id), external_id_in_use (another company has it; a fixed answer), inbox_name_taken. Also active_tenant_changed when X-Omni-Tenant names another company than the session's active one.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        description: >-
+          Invalid fields (code validation_failed), or code unknown_provider, invalid_member (a person is not a member of the company), credentials_rejected (the provider refused them), inbox_limit_reached.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        description: The provider could not be reached (code provider_unavailable) or a dependency is down (code service_unavailable).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+inbox:
+  get:
+    operationId: getInbox
+    summary: Inbox
+    description: >-
+      One inbox, with the webhook URL for administrators. Permission inboxes.read. An inbox that is not yours does not exist (404).
+    tags:
+    - inboxes
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The inbox.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/inboxes.yaml#/Inbox
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  patch:
+    operationId: updateInbox
+    summary: Change the settings of an inbox
+    description: >-
+      Permission inboxes.manage. Requires X-CSRF-Token.
+    tags:
+    - inboxes
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/inboxes.yaml#/UpdateInboxRequest
+    responses:
+      '200':
+        description: The updated inbox.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/inboxes.yaml#/Inbox
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: >-
+          Codes: version_conflict, inbox_archived, inbox_name_taken. Also active_tenant_changed when X-Omni-Tenant names another company than the session's active one.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+inboxMembers:
+  get:
+    operationId: listInboxMembers
+    summary: Members of an inbox
+    description: >-
+      Permission inboxes.read; an inbox that is not yours does not exist (404).
+    tags:
+    - inboxes
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The members.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/inboxes.yaml#/InboxMemberList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  post:
+    operationId: addInboxMembers
+    summary: Add members to an inbox
+    description: >-
+      Idempotent: people already in the inbox are skipped. All or nothing. Permission inboxes.manage. Requires X-CSRF-Token.
+    tags:
+    - inboxes
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/inboxes.yaml#/AddInboxMembersRequest
+    responses:
+      '200':
+        description: The members.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/inboxes.yaml#/InboxMemberList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: >-
+          Codes: inbox_archived. Also active_tenant_changed when X-Omni-Tenant names another company than the session's active one.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        description: >-
+          Invalid fields (code validation_failed) or code invalid_member (a person is not a member of the company; nobody was added).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+inboxMember:
+  delete:
+    operationId: removeInboxMember
+    summary: Remove a member from an inbox
+    description: >-
+      Idempotent. Permission inboxes.manage. Requires X-CSRF-Token.
+    tags:
+    - inboxes
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: user_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204':
+        description: Removed.
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: >-
+          Codes: inbox_archived. Also active_tenant_changed when X-Omni-Tenant names another company than the session's active one.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+disconnectInbox:
+  post:
+    operationId: disconnectInbox
+    summary: Disconnect an inbox
+    description: >-
+      Stops receiving and sending and erases the credentials. Idempotent. Permission inboxes.manage. Requires X-CSRF-Token.
+    tags:
+    - inboxes
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204':
+        description: Disconnected.
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+reconnectInbox:
+  post:
+    operationId: reconnectInbox
+    summary: Reconnect an inbox
+    description: >-
+      New credentials for the same account; the webhook URL changes. Permission inboxes.manage. Requires X-CSRF-Token.
+    tags:
+    - inboxes
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/inboxes.yaml#/ReconnectInboxRequest
+    responses:
+      '200':
+        description: The inbox, with the new webhook URL.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/inboxes.yaml#/Inbox
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: >-
+          Codes: already_active, inbox_archived, already_connected, external_id_in_use. Also active_tenant_changed when X-Omni-Tenant names another company than the session's active one.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        description: >-
+          Code external_id_mismatch (another account than the inbox had), credentials_rejected, or validation_failed.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        description: The provider could not be reached (code provider_unavailable) or a dependency is down (code service_unavailable).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+archiveInbox:
+  post:
+    operationId: archiveInbox
+    summary: Archive an inbox
+    description: >-
+      Disconnects it and hides it; the data stays and the account and the name are free again. Idempotent. Permission inboxes.manage. Requires X-CSRF-Token.
+    tags:
+    - inboxes
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204':
+        description: Archived.
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable

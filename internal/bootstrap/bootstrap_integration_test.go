@@ -3,7 +3,9 @@
 package bootstrap_test
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -28,6 +30,8 @@ func loadConfig(t *testing.T, env config.Env) config.Config {
 		"VALKEY_URL": "redis://unused", "RATE_LIMIT_KEY": "0123456789abcdef0123456789abcdef",
 		"AUTH_SECRET": "0123456789abcdef0123456789abcdef", "SMTP_HOST": "localhost", "SMTP_FROM": "no-reply@omni.local",
 	}
+	// A key made at run time: production refuses the public development key.
+	vars["SECRETS_ENCRYPTION_KEYS"] = "1:" + base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{7}, 32))
 	cfg, err := config.LoadFrom(config.RoleAPI, func(k string) string { return vars[k] })
 	require.NoError(t, err)
 	cfg.ValkeyURL = ""

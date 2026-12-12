@@ -15,18 +15,24 @@ import {
   AccountState,
   InvitationStatus,
   Locale,
-  Role
+  ReplyPolicy,
+  Role,
+  SenderNameStyle
 } from './omni.schemas';
 import type {
   Accepted,
   ActiveTenant,
   Health,
+  Inbox,
+  InboxList,
+  InboxMemberList,
   Invitation,
   InvitationList,
   InvitationPreview,
   Me,
   Member,
   MemberList,
+  ProviderList,
   SessionList,
   SetupStatus,
   Tenant,
@@ -75,4 +81,30 @@ export const getPreviewInvitationResponseMock = (overrideResponse: Partial<Extra
 export const getAcceptInvitationResponseMock = (overrideResponse: Partial<Extract<ActiveTenant, object>> = {}): ActiveTenant => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(Role)), ...overrideResponse})
 
 export const getGetSetupStatusResponseMock = (overrideResponse: Partial<Extract<SetupStatus, object>> = {}): SetupStatus => ({available: faker.datatype.boolean(), ...overrideResponse})
+
+export const getListProvidersResponseMock = (overrideResponse: Partial<Extract<ProviderList, object>> = {}): ProviderList => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({key: faker.string.alpha({length: {min: 10, max: 20}}), fields: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({key: faker.string.alpha({length: {min: 10, max: 20}}), kind: faker.helpers.arrayElement(['config','secret'] as const), required: faker.datatype.boolean()}))})), ...overrideResponse})
+
+export const getListInboxesResponseMock = (overrideResponse: Partial<Extract<InboxList, object>> = {}): InboxList => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 100}}), reply_policy: faker.helpers.arrayElement(Object.values(ReplyPolicy)), reopen_window_days: faker.number.int({min: 0, max: 365}), sender_name_style: faker.helpers.arrayElement(Object.values(SenderNameStyle)), business_name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 100}}), null]), version: faker.number.int(), archived: faker.datatype.boolean(), member_count: faker.number.int(), my_access: faker.helpers.arrayElement(['admin','member'] as const), connection: {provider: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['active','disconnected'] as const), external_id: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), config: faker.helpers.arrayElement([{
+        [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
+      }, undefined]), credentials_set: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), connected_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), disconnected_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), webhook_url: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, created_at: faker.date.past().toISOString().slice(0, 19) + 'Z'})), ...overrideResponse})
+
+export const getCreateInboxResponseMock = (overrideResponse: Partial<Extract<Inbox, object>> = {}): Inbox => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 100}}), reply_policy: faker.helpers.arrayElement(Object.values(ReplyPolicy)), reopen_window_days: faker.number.int({min: 0, max: 365}), sender_name_style: faker.helpers.arrayElement(Object.values(SenderNameStyle)), business_name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 100}}), null]), version: faker.number.int(), archived: faker.datatype.boolean(), member_count: faker.number.int(), my_access: faker.helpers.arrayElement(['admin','member'] as const), connection: {provider: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['active','disconnected'] as const), external_id: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), config: faker.helpers.arrayElement([{
+        [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
+      }, undefined]), credentials_set: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), connected_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), disconnected_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), webhook_url: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, created_at: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
+
+export const getGetInboxResponseMock = (overrideResponse: Partial<Extract<Inbox, object>> = {}): Inbox => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 100}}), reply_policy: faker.helpers.arrayElement(Object.values(ReplyPolicy)), reopen_window_days: faker.number.int({min: 0, max: 365}), sender_name_style: faker.helpers.arrayElement(Object.values(SenderNameStyle)), business_name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 100}}), null]), version: faker.number.int(), archived: faker.datatype.boolean(), member_count: faker.number.int(), my_access: faker.helpers.arrayElement(['admin','member'] as const), connection: {provider: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['active','disconnected'] as const), external_id: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), config: faker.helpers.arrayElement([{
+        [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
+      }, undefined]), credentials_set: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), connected_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), disconnected_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), webhook_url: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, created_at: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
+
+export const getUpdateInboxResponseMock = (overrideResponse: Partial<Extract<Inbox, object>> = {}): Inbox => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 100}}), reply_policy: faker.helpers.arrayElement(Object.values(ReplyPolicy)), reopen_window_days: faker.number.int({min: 0, max: 365}), sender_name_style: faker.helpers.arrayElement(Object.values(SenderNameStyle)), business_name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 100}}), null]), version: faker.number.int(), archived: faker.datatype.boolean(), member_count: faker.number.int(), my_access: faker.helpers.arrayElement(['admin','member'] as const), connection: {provider: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['active','disconnected'] as const), external_id: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), config: faker.helpers.arrayElement([{
+        [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
+      }, undefined]), credentials_set: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), connected_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), disconnected_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), webhook_url: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, created_at: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
+
+export const getListInboxMembersResponseMock = (overrideResponse: Partial<Extract<InboxMemberList, object>> = {}): InboxMemberList => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({user_id: faker.string.uuid(), display_name: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(Role)), joined_at: faker.date.past().toISOString().slice(0, 19) + 'Z'})), ...overrideResponse})
+
+export const getAddInboxMembersResponseMock = (overrideResponse: Partial<Extract<InboxMemberList, object>> = {}): InboxMemberList => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({user_id: faker.string.uuid(), display_name: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(Role)), joined_at: faker.date.past().toISOString().slice(0, 19) + 'Z'})), ...overrideResponse})
+
+export const getReconnectInboxResponseMock = (overrideResponse: Partial<Extract<Inbox, object>> = {}): Inbox => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 100}}), reply_policy: faker.helpers.arrayElement(Object.values(ReplyPolicy)), reopen_window_days: faker.number.int({min: 0, max: 365}), sender_name_style: faker.helpers.arrayElement(Object.values(SenderNameStyle)), business_name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 100}}), null]), version: faker.number.int(), archived: faker.datatype.boolean(), member_count: faker.number.int(), my_access: faker.helpers.arrayElement(['admin','member'] as const), connection: {provider: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['active','disconnected'] as const), external_id: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), config: faker.helpers.arrayElement([{
+        [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
+      }, undefined]), credentials_set: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), connected_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), disconnected_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), webhook_url: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, created_at: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
 

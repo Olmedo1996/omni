@@ -40,6 +40,11 @@ Problem:
       type: string
       description: W3C trace id, when the request was traced.
       example: 4bf92f3577b34da6a3ce929d0e0e4736
+    meta:
+      type: object
+      description: Ids a client needs to act on the error, for example inbox_id in already_connected. Only on 4xx.
+      additionalProperties:
+        type: string
     errors:
       type: array
       description: Only for validation_failed. One entry per invalid field.

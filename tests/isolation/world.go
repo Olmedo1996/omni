@@ -42,11 +42,15 @@ type Company struct {
 	// ConnectionID is an active channel connection and InboxID the inbox it feeds, with
 	// AgentID as a member (spec 0008).
 	ConnectionID, InboxID uuid.UUID
+	// OffConnectionID and OffInboxID are a disconnected connection and its inbox, with
+	// OffAccount the account to reconnect it with.
+	OffConnectionID, OffInboxID uuid.UUID
+	OffAccount                  string
 }
 
 // IDs are the ids that belong to the company only.
 func (c Company) IDs() []uuid.UUID {
-	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID}
+	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID, c.OffConnectionID, c.OffInboxID}
 }
 
 // World is the environment of the attacks: A attacks, B is attacked. B is seeded once and

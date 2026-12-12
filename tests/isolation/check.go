@@ -79,6 +79,11 @@ func Declarations(contract []ContractOperation, kinds []jobs.KindInfo, modules [
 }
 
 func checkOperation(c ContractOperation, op Operation, report func(string, ...any)) {
+	for name := range op.Plain {
+		if !slices.Contains(c.Params, name) {
+			report("operation %s: Plain parameter %s is not in the contract", c.ID, name)
+		}
+	}
 	if c.HasBody && op.Body == nil {
 		report("operation %s: the contract has a request body and there is no example Body", c.ID)
 	}
@@ -91,7 +96,7 @@ func checkOperation(c ContractOperation, op Operation, report func(string, ...an
 		report("operation %s: acts on the active company, so it must be Tenant", c.ID)
 	case op.Class == Tenant:
 		for _, p := range c.Params {
-			if op.PathIDs[p] == nil {
+			if _, plain := op.Plain[p]; !plain && op.PathIDs[p] == nil {
 				report("operation %s: parameter %s has no PathIDs", c.ID, p)
 			}
 		}
