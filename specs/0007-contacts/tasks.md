@@ -2,7 +2,7 @@
 
 Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit, `make check` en verde; `make test-int` si toca persistencia. **Regla del contrato:** `make check` exige que cada operación del contrato esté declarada en `tests/isolation/contacts.go`, así que cada tarea que añade rutas al contrato añade también sus handlers y sus declaraciones (con su `Seed`). **Requisito previo solo de T3b, T6 y la parte de identidades de la ficha: la spec 0008 implementada y fusionada** (`channel_connections` con `UNIQUE (tenant_id, id)` y una consulta pública de `provider` y etiqueta).
 
-## T1 · Cabeceras `If-Match`/`ETag` en la plataforma  [estado: todo]
+## T1 · Cabeceras `If-Match`/`ETag` en la plataforma  [estado: done]
 - Módulo dueño: platform
 - Depende de: —
 - Archivos probables: `internal/platform/httpx/{etag.go,etag_test.go}`, `contracts/openapi/components/` (parámetro `If-Match`, respuestas 409 con `code` y 428), `internal/platform/httpx/headers.go` (`no-store` en `/api/v1/contacts*`)
@@ -11,7 +11,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: componentes de contrato sí (sin rutas)
 - Paralelizable con: T2, T3a, T4
 
-## T2 · tenancy: permisos de contactos  [estado: todo]
+## T2 · tenancy: permisos de contactos  [estado: done]
 - Módulo dueño: tenancy
 - Depende de: —
 - Archivos probables: `internal/modules/tenancy/domain/role.go` y su test, `internal/modules/tenancy/tenancy.go` (constantes exportadas), `web/apps/dashboard/src/modules/tenancy/domain/role.ts` y su test
@@ -20,16 +20,16 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T1, T3a, T4
 
-## T3a · Migración de contactos, notas y eventos  [estado: todo]
+## T3a · Migración de contactos, notas y eventos  [estado: done]
 - Módulo dueño: contacts
 - Depende de: —
 - Archivos probables: `migrations/<ts>_create_contacts_tables.sql`, `db/queries/contacts/{contacts,notes,events}.sql`, `sqlc.yaml`, generados sqlc. Usar la skill `/db-migration`.
-- Criterios de aceptación: `pg_trgm`; `contacts`, `contact_notes`, `contact_events` con el esquema de spec §8.1 y plan §5 (CHECKs, únicos parciales, FK a `tenants` y a `users`, índices de listado sin `NULL` y trigram); RLS forzada; `REVOKE UPDATE, DELETE` de `contact_events` a `omni_app`; `Down` funciona; consultas de plan §5 (`FOR NO KEY UPDATE`/`FOR SHARE`, `ON CONFLICT`, keyset en dos ramas).
+- Criterios de aceptación: `contacts`, `contact_notes`, `contact_events` con el esquema de spec §8.1 y plan §5 (CHECKs, únicos parciales, FK a `tenants` y a `users`, índices de listado sin `NULL`; sin trigram, ver plan §5); RLS forzada; `REVOKE UPDATE, DELETE` de `contact_events` a `omni_app`; `Down` funciona; consultas de plan §5 (`FOR NO KEY UPDATE`/`FOR SHARE`, `ON CONFLICT`, keyset en dos ramas).
 - Tests a ejecutar: `make gen`, `make test-int` (esquema `TestSchema_TenantTablesHaveForcedRLS`, migración arriba/abajo, constraints: email repetido, teléfono mal formado, `erased` con datos → error, `contact_events` sin UPDATE/DELETE para `omni_app`; semillas con el rol propietario)
 - ¿Cambia contrato / migración / ADR?: migración sí
 - Paralelizable con: T1, T2, T4
 
-## T3b · Migración de identidades de contacto  [estado: todo]
+## T3b · Migración de identidades de contacto  [estado: done]
 - Módulo dueño: contacts
 - Depende de: T3a, **spec 0008 fusionada**
 - Archivos probables: `migrations/<ts>_create_contact_identities.sql` (timestamp posterior a la migración de `channel_connections`), `db/queries/contacts/identities.sql`, generados sqlc
@@ -38,7 +38,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: migración sí
 - Paralelizable con: T5b, T7a
 
-## T4 · contacts: dominio  [estado: todo]
+## T4 · contacts: dominio  [estado: done]
 - Módulo dueño: contacts
 - Depende de: —
 - Archivos probables: `internal/modules/contacts/domain/{email.go,phone.go,contact.go,note.go,cursor.go,errors.go}` y tests
@@ -47,7 +47,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T1, T2, T3a
 
-## T5a · contacts: esqueleto del módulo y registro de aislamiento  [estado: todo]
+## T5a · contacts: esqueleto del módulo y registro de aislamiento  [estado: done]
 - Módulo dueño: contacts
 - Depende de: T2, T4
 - Archivos probables: `internal/modules/contacts/{contacts.go,module.go}`, `app/{ports.go,security_log.go,metrics.go}`, `internal/bootstrap/bootstrap.go`, `.golangci.yml` (depguard), `tests/isolation/contacts.go` (esqueleto sin operaciones) y alta en `Modules()`. Usar la skill `/new-module`.
@@ -56,7 +56,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T3a, T11 (no: T11 espera al contrato completo)
 
-## T5b · contacts: repositorio  [estado: todo]
+## T5b · contacts: repositorio  [estado: done]
 - Módulo dueño: contacts
 - Depende de: T3a, T5a
 - Archivos probables: `internal/modules/contacts/adapters/postgres/{repo.go,repo_integration_test.go}`
@@ -65,7 +65,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T3b, T7a
 
-## T6 · contacts: `ResolveByIdentity`, `IsBlocked` y `Get`  [estado: todo]
+## T6 · contacts: `ResolveByIdentity`, `IsBlocked` y `Get`  [estado: done]
 - Módulo dueño: contacts
 - Depende de: T3b, T5b, 0008 (`ConnectionLookup` real)
 - Archivos probables: `internal/modules/contacts/app/resolve.go`, `contacts.go` (API pública `ResolveByIdentity(ctx, in)`), `internal/bootstrap/bootstrap.go` (adaptador de `ConnectionLookup`), tests unitarios con fakes, `concurrency_integration_test.go`
@@ -74,7 +74,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T7a, T7b
 
-## T7a · contacts: crear, ver y editar  [estado: todo]
+## T7a · contacts: crear, ver y editar  [estado: done]
 - Módulo dueño: contacts
 - Depende de: T1, T5b
 - Archivos probables: `contracts/openapi/paths/contacts.yaml` y `schemas/contacts.yaml` (rutas `POST /contacts`, `GET /contacts/{id}`, `PATCH /contacts/{id}`), `app/{create,get,update}.go`, `adapters/http/{cfg.yaml,generate.go,handler.go,handler_contacts.go}`, `tests/isolation/contacts.go` (operaciones y `Seed`), tests
@@ -83,7 +83,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: contrato sí
 - Paralelizable con: T6, T7b (archivos distintos)
 
-## T7b · contacts: listar y buscar  [estado: todo]
+## T7b · contacts: listar y buscar  [estado: done]
 - Módulo dueño: contacts
 - Depende de: T7a
 - Archivos probables: `contracts/openapi/paths/contacts.yaml` (`GET /contacts`), `app/list.go`, `adapters/http/handler_list.go`, `tests/isolation/contacts.go`, tests
@@ -92,7 +92,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: contrato sí
 - Paralelizable con: T6, T8
 
-## T8 · contacts: bloquear, borrar, restaurar y eliminar datos personales  [estado: todo]
+## T8 · contacts: bloquear, borrar, restaurar y eliminar datos personales  [estado: done]
 - Módulo dueño: contacts
 - Depende de: T7a
 - Archivos probables: `contracts/openapi/paths/contacts.yaml` (`block`, `unblock`, `DELETE`, `restore`, `erase`), `app/{block,delete,restore,erase}.go`, `adapters/http/handler_state.go`, `tests/isolation/contacts.go`, tests
@@ -101,7 +101,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: contrato sí
 - Paralelizable con: T7b, T9 (un archivo de handler por tema)
 
-## T9 · contacts: notas e historial  [estado: todo]
+## T9 · contacts: notas e historial  [estado: done]
 - Módulo dueño: contacts
 - Depende de: T7a
 - Archivos probables: `contracts/openapi/paths/contacts.yaml` (notas e historial), `app/{notes,history}.go`, `adapters/http/handler_notes.go`, `tests/isolation/contacts.go`, tests
@@ -110,7 +110,8 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: contrato sí
 - Paralelizable con: T7b, T8
 
-## T10 · Aislamiento de tenant, logs y datos de desarrollo  [estado: todo]
+## T10 · Aislamiento de tenant, logs y datos de desarrollo  [estado: done]
+- Nota: no existe mecanismo de semilla de desarrollo en el repo; no se añade uno aquí (queda como pendiente para una tarea de seed general).
 - Módulo dueño: contacts (+ tests/isolation)
 - Depende de: T6, T7b, T8, T9
 - Archivos probables: `tests/isolation/contacts.go` (ataques específicos), `internal/modules/contacts/isolation_integration_test.go`, `internal/modules/contacts/logs_integration_test.go`, semilla de desarrollo (contactos de ejemplo en la empresa demo)
@@ -119,7 +120,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T11–T14
 
-## T11 · Frontend: dominio, puertos, adaptador y casos de uso  [estado: todo]
+## T11 · Frontend: dominio, puertos, adaptador y casos de uso  [estado: done]
 - Módulo dueño: web/contacts
 - Depende de: T9 (contrato completo generado), T2
 - Archivos probables: `web/apps/dashboard/src/modules/contacts/{domain,ports,adapters,application/use-cases}/**`, `shared/di`, `src/test/architecture.test.ts` (si hay lista de módulos)
@@ -128,7 +129,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T5b–T10 (solo contra el contrato ya generado y los mocks MSW)
 
-## T12 · Frontend: página Contactos (lista y búsqueda)  [estado: todo]
+## T12 · Frontend: página Contactos (lista y búsqueda)  [estado: done]
 - Módulo dueño: web/contacts
 - Depende de: T11
 - Archivos probables: `presentation/{routes.ts,pages/ContactsPage.tsx,components/ContactsTable.tsx,...}`, `app/routes/index.ts`, entrada "Contactos" en la navegación del shell, `shared/i18n/locales/{es,en}/contacts.json` (claves de esta pantalla)
@@ -137,7 +138,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T13a
 
-## T13a · Frontend: ficha, datos, identidades e historial  [estado: todo]
+## T13a · Frontend: ficha, datos, identidades e historial  [estado: done]
 - Módulo dueño: web/contacts
 - Depende de: T11
 - Archivos probables: `presentation/{pages/ContactPage.tsx,components/{ContactForm,IdentitiesCard,HistoryCard}.tsx}`, claves es/en de esta pantalla
@@ -146,7 +147,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T12
 
-## T13b · Frontend: notas y diálogos de acciones  [estado: todo]
+## T13b · Frontend: notas y diálogos de acciones  [estado: done]
 - Módulo dueño: web/contacts
 - Depende de: T13a
 - Archivos probables: `presentation/components/{NotesCard,BlockDialog,DeleteDialog,EraseDialog}.tsx`, claves es/en
@@ -155,7 +156,8 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: —
 
-## T14 · E2E y documentación  [estado: todo]
+## T14 · E2E y documentación  [estado: done]
+- Nota: el E2E (`e2e/contacts.spec.ts`) está escrito y comprueba tipos, pero no se ejecutó en local: necesita backend + base de datos de desarrollo y no se aplicaron migraciones sin fusionar a la BD compartida. Lo ejecuta el CI.
 - Módulo dueño: web/contacts (+ docs)
 - Depende de: T10, T12, T13b
 - Archivos probables: `web/apps/dashboard/e2e/contacts.spec.ts`, `docs/DOMAIN_MODEL.md` (entidad `Contact` con borrado lógico y bloqueo)
@@ -164,7 +166,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: —
 
-## T15 · Cierre de la spec  [estado: todo]
+## T15 · Cierre de la spec  [estado: done]
 - Módulo dueño: —
 - Depende de: T14
 - Archivos probables: `specs/0007-contacts/spec.md` (Estado: Implemented con fecha), `specs/0007-contacts/tasks.md`

@@ -51,6 +51,53 @@ type ChannelConnection struct {
 	UpdatedAt        time.Time
 }
 
+type Contact struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	Name        *string
+	Email       *string
+	Phone       *string
+	Version     int32
+	BlockedAt   *time.Time
+	BlockedBy   *uuid.UUID
+	BlockReason *string
+	DeletedAt   *time.Time
+	DeletedBy   *uuid.UUID
+	ErasedAt    *time.Time
+	CreatedBy   *uuid.UUID
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type ContactEvent struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	ContactID   uuid.UUID
+	Kind        string
+	Fields      []string
+	ActorUserID *uuid.UUID
+	CreatedAt   time.Time
+}
+
+type ContactIdentity struct {
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	ContactID    uuid.UUID
+	ConnectionID uuid.UUID
+	ExternalID   string
+	CreatedAt    time.Time
+}
+
+type ContactNote struct {
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	ContactID    uuid.UUID
+	AuthorUserID uuid.UUID
+	Body         string
+	EditedAt     *time.Time
+	CreatedAt    time.Time
+}
+
 type Inbox struct {
 	ID               uuid.UUID
 	TenantID         uuid.UUID

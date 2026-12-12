@@ -1,0 +1,323 @@
+package http
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strconv"
+
+	"github.com/google/uuid"
+
+	"github.com/Olmedo1996/omni/internal/modules/contacts/app"
+	"github.com/Olmedo1996/omni/internal/modules/contacts/domain"
+	"github.com/Olmedo1996/omni/internal/platform/httpx"
+)
+
+// MaxBodyBytes is the largest request body: a contact or a note is text.
+const MaxBodyBytes = 32 << 10
+
+// UseCases are the contact use cases as the handler needs them (*app.Service). Each one
+// checks its own permission: the handler does not.
+type UseCases interface {
+	List(ctx context.Context, in app.ListInput) (app.ContactPage, error)
+	Block(ctx context.Context, id uuid.UUID, reason string) (app.ContactView, error)
+	Unblock(ctx context.Context, id uuid.UUID) (app.ContactView, error)
+	Delete(ctx context.Context, id uuid.UUID) error
+	Restore(ctx context.Context, id uuid.UUID) (app.ContactView, error)
+	Erase(ctx context.Context, id uuid.UUID, confirm bool) error
+	ListNotes(ctx context.Context, contact uuid.UUID, cursor string) (app.NotePage, error)
+	CreateNote(ctx context.Context, contact uuid.UUID, body string) (app.NoteView, error)
+	UpdateNote(ctx context.Context, contact, note uuid.UUID, body string) (app.NoteView, error)
+	DeleteNote(ctx context.Context, contact, note uuid.UUID) error
+	History(ctx context.Context, contact uuid.UUID, cursor string) (app.EventPage, error)
+	Create(ctx context.Context, in app.CreateInput) (app.ContactView, error)
+	Get(ctx context.Context, id uuid.UUID) (app.ContactView, error)
+	Update(ctx context.Context, id uuid.UUID, version int, in app.UpdateInput) (app.ContactView, error)
+}
+
+// Server implements the generated StrictServerInterface for the contacts tag.
+//
+// Errors are returned as *httpx.Error: httpx.ResponseErrorHandler writes the problem with
+// instance, request_id and trace_id. Errors from Authorize already are *httpx.Error.
+type Server struct{ uc UseCases }
+
+// NewServer returns the contacts HTTP server.
+func NewServer(uc UseCases) *Server { return &Server{uc: uc} }
+
+var _ StrictServerInterface = (*Server)(nil)
+
+// BodyLimit rejects request bodies over MaxBodyBytes.
+func BodyLimit(next http.Handler) http.Handler { return http.MaxBytesHandler(next, MaxBodyBytes) }
+
+// ToHTTP translates the domain errors of the use cases. An *httpx.Error passes as it is.
+// Anything else is a 503: the database or a dependency. No message here carries an email,
+// a phone or a name: the problem body and the log line must stay free of personal data.
+func ToHTTP(err error) error {
+	var he *httpx.Error
+	var ve *domain.ValidationError
+	var rl *domain.RateLimitedError
+	var dup *domain.DuplicateError
+	switch {
+	case errors.As(err, &he):
+		return he
+	case errors.As(err, &ve):
+		fields := make([]httpx.FieldError, len(ve.Fields))
+		for i, f := range ve.Fields {
+			fields[i] = httpx.FieldError{Field: f.Field, Code: f.Code}
+		}
+		return httpx.Validation(fields...)
+	case errors.As(err, &rl):
+		return httpx.RateLimited(rl.RetryAfter)
+	case errors.As(err, &dup):
+		if dup.Deleted {
+			return httpx.NewError(http.StatusConflict, "duplicate_deleted_contact", "A deleted contact has that email or phone.")
+		}
+		e := httpx.NewError(http.StatusConflict, "duplicate_contact", "Another contact has that email or phone.")
+		e.Meta = map[string]string{"contact_id": dup.ExistingID.String()}
+		return e
+	}
+	for _, m := range []struct {
+		err    error
+		status int
+		code   string
+		detail string
+	}{
+		{domain.ErrNotFound, http.StatusNotFound, httpx.CodeNotFound, ""},
+		{domain.ErrVersionConflict, http.StatusConflict, "version_conflict", "Someone changed this contact. Reload."},
+		{domain.ErrContactDeleted, http.StatusConflict, "contact_deleted", "The contact is deleted. Restore it first."},
+		{domain.ErrContactErased, http.StatusConflict, "contact_erased", "The personal data of this contact was removed."},
+		{domain.ErrInvalidCursor, http.StatusUnprocessableEntity, "invalid_cursor", "The cursor is not valid. Start again."},
+	} {
+		if errors.Is(err, m.err) {
+			return httpx.NewError(m.status, m.code, m.detail)
+		}
+	}
+	return httpx.ServiceUnavailable(err)
+}
+
+func badBody() error { return httpx.BadRequest("A JSON body is required.") }
+
+func etag(version int) *string {
+	s := `"` + strconv.Itoa(version) + `"`
+	return &s
+}
+
+func toContact(v app.ContactView) Contact {
+	out := Contact{
+		Id: v.ID, Name: v.Name, Email: v.Email, Phone: v.Phone, Blocked: v.IsBlocked(), BlockedAt: v.BlockedAt,
+		BlockReason: v.BlockReason, Deleted: v.IsDeleted(), Erased: v.IsErased(), Version: v.Version,
+		Identities: make([]ContactIdentity, len(v.Identities)), CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt,
+	}
+	if v.BlockedBy != nil {
+		out.BlockedBy = &UserRef{UserId: *v.BlockedBy, DisplayName: v.BlockedByName}
+	}
+	for i, id := range v.Identities {
+		out.Identities[i] = ContactIdentity{
+			Id: id.ID, ConnectionId: id.ConnectionID, Provider: id.Provider, ConnectionLabel: id.Label,
+			ExternalId: id.ExternalID, CreatedAt: id.CreatedAt,
+		}
+	}
+	return out
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+// CreateContact implements POST /api/v1/contacts.
+func (s *Server) CreateContact(ctx context.Context, req CreateContactRequestObject) (CreateContactResponseObject, error) {
+	b := req.Body
+	if b == nil {
+		return nil, badBody()
+	}
+	v, err := s.uc.Create(ctx, app.CreateInput{Name: deref(b.Name), Email: deref(b.Email), Phone: deref(b.Phone)})
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return CreateContact201JSONResponse{Body: toContact(v), Headers: CreateContact201ResponseHeaders{ETag: etag(v.Version)}}, nil
+}
+
+// GetContact implements GET /api/v1/contacts/{id}.
+func (s *Server) GetContact(ctx context.Context, req GetContactRequestObject) (GetContactResponseObject, error) {
+	v, err := s.uc.Get(ctx, req.Id)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return GetContact200JSONResponse{Body: toContact(v), Headers: GetContact200ResponseHeaders{ETag: etag(v.Version)}}, nil
+}
+
+// UpdateContact implements PATCH /api/v1/contacts/{id}.
+func (s *Server) UpdateContact(ctx context.Context, req UpdateContactRequestObject) (UpdateContactResponseObject, error) {
+	// The header is checked before the body: a missing If-Match is a 428 whatever it says.
+	version, herr := httpx.ParseIfMatchValue(deref(req.Params.IfMatch))
+	if herr != nil {
+		return nil, herr
+	}
+	b := req.Body
+	if b == nil {
+		return nil, badBody()
+	}
+	v, err := s.uc.Update(ctx, req.Id, version, app.UpdateInput{Name: b.Name, Email: b.Email, Phone: b.Phone})
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return UpdateContact200JSONResponse{Body: toContact(v), Headers: UpdateContact200ResponseHeaders{ETag: etag(v.Version)}}, nil
+}
+
+// ListContacts implements GET /api/v1/contacts.
+func (s *Server) ListContacts(ctx context.Context, req ListContactsRequestObject) (ListContactsResponseObject, error) {
+	p := req.Params
+	in := app.ListInput{Q: deref(p.Q), Blocked: p.Blocked, Deleted: p.Deleted != nil && *p.Deleted, Cursor: deref(p.Cursor)}
+	if p.Sort != nil {
+		in.Sort = string(*p.Sort)
+	}
+	if p.Limit != nil {
+		in.Limit = *p.Limit
+	}
+	page, err := s.uc.List(ctx, in)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := ListContacts200JSONResponse{Items: make([]ContactSummary, len(page.Items))}
+	for i, c := range page.Items {
+		out.Items[i] = ContactSummary{
+			Id: c.ID, Name: c.Name, Email: c.Email, Phone: c.Phone, Blocked: c.IsBlocked(), Deleted: c.IsDeleted(), CreatedAt: c.CreatedAt,
+		}
+	}
+	if page.NextCursor != "" {
+		out.NextCursor = &page.NextCursor
+	}
+	return out, nil
+}
+
+// BlockContact implements POST /api/v1/contacts/{id}/block.
+func (s *Server) BlockContact(ctx context.Context, req BlockContactRequestObject) (BlockContactResponseObject, error) {
+	reason := ""
+	if req.Body != nil {
+		reason = deref(req.Body.Reason)
+	}
+	v, err := s.uc.Block(ctx, req.Id, reason)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return BlockContact200JSONResponse{Body: toContact(v), Headers: BlockContact200ResponseHeaders{ETag: etag(v.Version)}}, nil
+}
+
+// UnblockContact implements POST /api/v1/contacts/{id}/unblock.
+func (s *Server) UnblockContact(ctx context.Context, req UnblockContactRequestObject) (UnblockContactResponseObject, error) {
+	v, err := s.uc.Unblock(ctx, req.Id)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return UnblockContact200JSONResponse{Body: toContact(v), Headers: UnblockContact200ResponseHeaders{ETag: etag(v.Version)}}, nil
+}
+
+// DeleteContact implements DELETE /api/v1/contacts/{id}.
+func (s *Server) DeleteContact(ctx context.Context, req DeleteContactRequestObject) (DeleteContactResponseObject, error) {
+	if err := s.uc.Delete(ctx, req.Id); err != nil {
+		return nil, ToHTTP(err)
+	}
+	return DeleteContact204Response{}, nil
+}
+
+// RestoreContact implements POST /api/v1/contacts/{id}/restore.
+func (s *Server) RestoreContact(ctx context.Context, req RestoreContactRequestObject) (RestoreContactResponseObject, error) {
+	v, err := s.uc.Restore(ctx, req.Id)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return RestoreContact200JSONResponse{Body: toContact(v), Headers: RestoreContact200ResponseHeaders{ETag: etag(v.Version)}}, nil
+}
+
+// EraseContact implements POST /api/v1/contacts/{id}/erase.
+func (s *Server) EraseContact(ctx context.Context, req EraseContactRequestObject) (EraseContactResponseObject, error) {
+	if req.Body == nil {
+		return nil, badBody()
+	}
+	if err := s.uc.Erase(ctx, req.Id, req.Body.Confirm); err != nil {
+		return nil, ToHTTP(err)
+	}
+	return EraseContact204Response{}, nil
+}
+
+func toNote(n app.NoteView) ContactNote {
+	return ContactNote{
+		Id: n.ID, Body: n.Body, Author: UserRef{UserId: n.AuthorID, DisplayName: n.AuthorName},
+		CreatedAt: n.CreatedAt, EditedAt: n.EditedAt,
+	}
+}
+
+// ListContactNotes implements GET /api/v1/contacts/{id}/notes.
+func (s *Server) ListContactNotes(ctx context.Context, req ListContactNotesRequestObject) (ListContactNotesResponseObject, error) {
+	page, err := s.uc.ListNotes(ctx, req.Id, deref(req.Params.Cursor))
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := ListContactNotes200JSONResponse{Items: make([]ContactNote, len(page.Items))}
+	for i, n := range page.Items {
+		out.Items[i] = toNote(n)
+	}
+	if page.NextCursor != "" {
+		out.NextCursor = &page.NextCursor
+	}
+	return out, nil
+}
+
+// CreateContactNote implements POST /api/v1/contacts/{id}/notes.
+func (s *Server) CreateContactNote(ctx context.Context, req CreateContactNoteRequestObject) (CreateContactNoteResponseObject, error) {
+	if req.Body == nil {
+		return nil, badBody()
+	}
+	n, err := s.uc.CreateNote(ctx, req.Id, req.Body.Body)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return CreateContactNote201JSONResponse(toNote(n)), nil
+}
+
+// UpdateContactNote implements PATCH /api/v1/contacts/{id}/notes/{note_id}.
+func (s *Server) UpdateContactNote(ctx context.Context, req UpdateContactNoteRequestObject) (UpdateContactNoteResponseObject, error) {
+	if req.Body == nil {
+		return nil, badBody()
+	}
+	n, err := s.uc.UpdateNote(ctx, req.Id, req.NoteId, req.Body.Body)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return UpdateContactNote200JSONResponse(toNote(n)), nil
+}
+
+// DeleteContactNote implements DELETE /api/v1/contacts/{id}/notes/{note_id}.
+func (s *Server) DeleteContactNote(ctx context.Context, req DeleteContactNoteRequestObject) (DeleteContactNoteResponseObject, error) {
+	if err := s.uc.DeleteNote(ctx, req.Id, req.NoteId); err != nil {
+		return nil, ToHTTP(err)
+	}
+	return DeleteContactNote204Response{}, nil
+}
+
+// ListContactHistory implements GET /api/v1/contacts/{id}/history.
+func (s *Server) ListContactHistory(ctx context.Context, req ListContactHistoryRequestObject) (ListContactHistoryResponseObject, error) {
+	page, err := s.uc.History(ctx, req.Id, deref(req.Params.Cursor))
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := ListContactHistory200JSONResponse{Items: make([]ContactEvent, len(page.Items))}
+	for i, e := range page.Items {
+		ev := ContactEvent{Id: e.ID, Kind: ContactEventKind(e.Kind), CreatedAt: e.CreatedAt}
+		if len(e.Fields) > 0 {
+			f := e.Fields
+			ev.Fields = &f
+		}
+		if e.ActorID != nil {
+			ev.Actor = &UserRef{UserId: *e.ActorID, DisplayName: e.ActorName}
+		}
+		out.Items[i] = ev
+	}
+	if page.NextCursor != "" {
+		out.NextCursor = &page.NextCursor
+	}
+	return out, nil
+}

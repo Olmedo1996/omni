@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { type Browser, expect, type Page } from '@playwright/test';
 
 // The development user that `omni api|all` creates with APP_ENV=development (spec 0003 §4).
 export const DEV_EMAIL = 'dev@omni.local';
@@ -108,4 +108,30 @@ export async function createCompany(page: Page, name: string): Promise<string> {
 export async function subjectOfEmail(page: Page, to: string): Promise<string> {
   const list = await page.request.get(`${MAILPIT}/api/v1/search`, { params: { query: `to:"${to}"` } });
   return ((await list.json()) as MailpitList).messages[0]?.Subject ?? '';
+}
+
+export const AGENT_PASSWORD = 'e2e-password-agent';
+
+/** The admin invites an agent by email and the agent creates the account from the link. */
+export async function newAgent(admin: Page, browser: Browser) {
+  const email = uniqueEmail('agent-inbox');
+  const agentName = `Zoe ${Date.now()}`;
+  await admin.getByRole('link', { name: 'Miembros' }).click();
+  await admin.getByLabel('Email').fill(email);
+  await admin.getByLabel('Rol', { exact: true }).selectOption('agent');
+  await admin.getByRole('button', { name: 'Invitar' }).click();
+  await expect(admin.getByRole('button', { name: `Revocar la invitación de ${email}` })).toBeVisible();
+
+  const context = await browser.newContext({ locale: 'es-ES' });
+  const page = await context.newPage();
+  await page.goto(await linkFromEmail(admin, email, '/invite'));
+  await page.getByLabel('Tu nombre').fill(agentName);
+  await page.getByLabel('Contraseña').fill(AGENT_PASSWORD);
+  await page.getByRole('button', { name: 'Crear cuenta y aceptar' }).click();
+  // To the login, with the email filled in.
+  await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
+  await page.getByLabel('Contraseña', { exact: true }).fill(AGENT_PASSWORD);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
+  return { page, context, email, name: agentName };
 }

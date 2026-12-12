@@ -39,14 +39,31 @@ const (
 	PermInboxesManage Permission = "inboxes.manage"
 )
 
+// Permissions of spec 0007 §3 (contacts).
+const (
+	PermContactsRead   Permission = "contacts.read"
+	PermContactsWrite  Permission = "contacts.write"
+	PermContactsBlock  Permission = "contacts.block"
+	PermContactsDelete Permission = "contacts.delete"
+	PermContactsErase  Permission = "contacts.erase"
+)
+
 var permissions = map[Role]map[Permission]bool{
 	RoleAdmin: {
 		PermTenantRead: true, PermMembersRead: true, PermTenantUpdate: true,
 		PermMembersManage: true, PermInvitationsManage: true,
 		PermInboxesRead: true, PermInboxesManage: true,
+		PermContactsRead: true, PermContactsWrite: true, PermContactsBlock: true,
+		PermContactsDelete: true, PermContactsErase: true,
 	},
-	RoleSupervisor: {PermTenantRead: true, PermMembersRead: true, PermInboxesRead: true},
-	RoleAgent:      {PermTenantRead: true, PermMembersRead: true, PermInboxesRead: true},
+	RoleSupervisor: {
+		PermTenantRead: true, PermMembersRead: true, PermInboxesRead: true,
+		PermContactsRead: true, PermContactsWrite: true, PermContactsBlock: true,
+	},
+	RoleAgent: {
+		PermTenantRead: true, PermMembersRead: true, PermInboxesRead: true,
+		PermContactsRead: true, PermContactsWrite: true,
+	},
 }
 
 // Can reports whether r has permission p. Unknown roles have none.

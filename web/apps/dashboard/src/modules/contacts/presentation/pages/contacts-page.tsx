@@ -1,0 +1,257 @@
+import { Button } from '@omni/ui/components/button';
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@omni/ui/components/empty';
+import { FormError } from '@omni/ui/components/form-alert';
+import { Input } from '@omni/ui/components/input';
+import { Label } from '@omni/ui/components/label';
+import { NativeSelectOption } from '@omni/ui/components/native-select';
+import { PageContainer, PageHeader } from '@omni/ui/components/page-header';
+import { SelectField } from '@omni/ui/components/select-field';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { useActiveTenant } from '@/modules/tenancy';
+import { useTranslateMessage } from '@/shared/i18n/message';
+import { useDocumentTitle } from '@/shared/i18n/use-document-title';
+
+import { type ContactSort, can } from '../../domain/contact';
+import { InvalidCursorError } from '../../domain/errors';
+import { ContactForm } from '../components/contact-form';
+import { ContactTable } from '../components/contact-table';
+import { useCreateContact } from '../hooks/mutations';
+import { useContactList } from '../hooks/queries';
+import { duplicateOf, errorMessage, fieldErrors } from '../view-models/messages';
+
+const SORTS: readonly ContactSort[] = ['name', 'recent'];
+const SEARCH_DELAY_MS = 300;
+
+/** Waits for the person to stop typing before the value is used. */
+function useDebounced(value: string, ms: number): string {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), ms);
+    return () => clearTimeout(timer);
+  }, [value, ms]);
+  return debounced;
+}
+
+/** Pressing `/` outside a field jumps to the search (spec 0007 §8). */
+function useSlashFocus(ref: React.RefObject<HTMLInputElement | null>) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const typing = target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+      if (e.key === '/' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        ref.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [ref]);
+}
+
+/** /contacts (spec 0007 §8): search, sort, filters and the pages of the list. */
+export function ContactsPage() {
+  const { t } = useTranslation();
+  const translate = useTranslateMessage();
+  const navigate = useNavigate();
+  useDocumentTitle('contacts.list.title');
+  const role = useActiveTenant().data?.role;
+  const canWrite = can(role, 'write');
+  const canSeeDeleted = can(role, 'delete');
+
+  const searchRef = useRef<HTMLInputElement>(null);
+  useSlashFocus(searchRef);
+  const [text, setText] = useState('');
+  const q = useDebounced(text, SEARCH_DELAY_MS);
+  const [sort, setSort] = useState<ContactSort>('name');
+  const [blocked, setBlocked] = useState(false);
+  const [deleted, setDeleted] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [needOne, setNeedOne] = useState(false);
+
+  const list = useContactList({ q, sort, blocked, deleted });
+  const create = useCreateContact();
+  const contacts = list.data?.pages.flatMap((p) => p.items) ?? [];
+  const searching = q.trim().length >= 2;
+
+  // A cursor that stopped being valid (the secret rotated): go back to the first page.
+  useEffect(() => {
+    if (list.error instanceof InvalidCursorError) void list.refetch();
+  }, [list.error, list.refetch]);
+
+  const submit = async (f: { name: string; email: string; phone: string }) => {
+    if (!f.name.trim() && !f.email.trim() && !f.phone.trim()) {
+      setNeedOne(true);
+      return;
+    }
+    setNeedOne(false);
+    try {
+      const saved = await create.mutateAsync(f);
+      void navigate({ to: '/contacts/$contactId', params: { contactId: saved.id } });
+    } catch {
+      // The error is shown by the form, from create.error.
+    }
+  };
+  const existing = duplicateOf(create.error);
+
+  return (
+    <PageContainer>
+      <PageHeader title={t('contacts.list.title')} description={t('contacts.list.description')} />
+      {canWrite ? (
+        <div>
+          {creating ? (
+            <section
+              aria-label={t('contacts.create.title')}
+              className="flex max-w-xl flex-col gap-3 rounded-lg border p-4"
+            >
+              <h2 className="font-medium">{t('contacts.create.title')}</h2>
+              <p className="text-muted-foreground text-sm">{t('contacts.create.hint')}</p>
+              <ContactForm
+                idPrefix="new-contact"
+                label={t('contacts.create.title')}
+                initial={{ name: '', email: '', phone: '' }}
+                canEdit
+                pending={create.isPending}
+                submitLabel={t('contacts.create.submit')}
+                pendingLabel={t('contacts.create.submitting')}
+                error={
+                  needOne ? { key: 'contacts.create.needOne' } : create.error ? errorMessage(create.error) : undefined
+                }
+                fieldErrors={fieldErrors(create.error)}
+                onSubmit={(f) => void submit(f)}
+                errorActions={
+                  existing ? (
+                    <Link
+                      to="/contacts/$contactId"
+                      params={{ contactId: existing }}
+                      className="text-sm underline underline-offset-4"
+                    >
+                      {t('contacts.create.seeExisting')}
+                    </Link>
+                  ) : null
+                }
+                extra={
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setCreating(false);
+                      setNeedOne(false);
+                      create.reset();
+                    }}
+                  >
+                    {t('contacts.create.cancel')}
+                  </Button>
+                }
+              />
+            </section>
+          ) : (
+            <Button type="button" onClick={() => setCreating(true)}>
+              {t('contacts.list.new')}
+            </Button>
+          )}
+        </div>
+      ) : null}
+
+      <div className="flex flex-wrap items-end gap-4">
+        <div className="flex min-w-60 flex-1 flex-col gap-1">
+          <Label htmlFor="contact-search">{t('contacts.list.search')}</Label>
+          <Input
+            id="contact-search"
+            ref={searchRef}
+            type="search"
+            value={text}
+            maxLength={100}
+            aria-describedby="contact-search-hint"
+            onChange={(e) => setText(e.target.value)}
+          />
+          <p id="contact-search-hint" className="text-muted-foreground text-xs">
+            {t('contacts.list.searchHint')}
+          </p>
+        </div>
+        <SelectField
+          id="contact-sort"
+          label={t('contacts.list.sort')}
+          value={sort}
+          onChange={(e) => setSort(e.target.value === 'recent' ? 'recent' : 'name')}
+        >
+          {SORTS.map((s) => (
+            <NativeSelectOption key={s} value={s}>
+              {t(`contacts.list.sorts.${s}`)}
+            </NativeSelectOption>
+          ))}
+        </SelectField>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={blocked} onChange={(e) => setBlocked(e.target.checked)} />
+          {t('contacts.list.blockedOnly')}
+        </label>
+      </div>
+
+      {canSeeDeleted ? (
+        <fieldset className="flex gap-2 border-0 p-0">
+          <legend className="sr-only">{t('contacts.list.tabs')}</legend>
+          <Button
+            type="button"
+            size="sm"
+            variant={deleted ? 'outline' : 'default'}
+            aria-pressed={!deleted}
+            onClick={() => setDeleted(false)}
+          >
+            {t('contacts.list.active')}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={deleted ? 'default' : 'outline'}
+            aria-pressed={deleted}
+            onClick={() => setDeleted(true)}
+          >
+            {t('contacts.list.deleted')}
+          </Button>
+        </fieldset>
+      ) : null}
+
+      {list.data ? (
+        contacts.length === 0 ? (
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle>
+                {searching || blocked
+                  ? t('contacts.list.emptySearch')
+                  : deleted
+                    ? t('contacts.list.emptyDeleted')
+                    : t('contacts.list.empty')}
+              </EmptyTitle>
+              {!searching && !blocked && !deleted ? (
+                <EmptyDescription>{t('contacts.list.emptyHint')}</EmptyDescription>
+              ) : null}
+            </EmptyHeader>
+          </Empty>
+        ) : (
+          <>
+            <ContactTable contacts={contacts} />
+            {list.hasNextPage ? (
+              <div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={list.isFetchingNextPage}
+                  onClick={() => void list.fetchNextPage()}
+                >
+                  {list.isFetchingNextPage ? t('contacts.list.loadingMore') : t('contacts.list.loadMore')}
+                </Button>
+              </div>
+            ) : null}
+          </>
+        )
+      ) : list.isError ? (
+        <FormError message={translate(errorMessage(list.error))} />
+      ) : (
+        <p role="status">{t('common.loading')}</p>
+      )}
+      {list.data && list.isError ? <FormError message={translate(errorMessage(list.error))} /> : null}
+    </PageContainer>
+  );
+}

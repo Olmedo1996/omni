@@ -14,6 +14,7 @@ export const common = {
     company: 'Empresa',
     members: 'Miembros',
     inboxes: 'Bandejas',
+    contacts: 'Contactos',
     profile: 'Perfil',
   },
   notFound: { title: 'Página no encontrada', body: 'La dirección no existe o cambió.', home: 'Ir al inicio' },
@@ -47,6 +48,9 @@ export const common = {
     password_too_common: 'Es una contraseña demasiado común. Elige otra.',
     password_equals_email: 'La contraseña no puede ser tu email.',
     invalid_role: 'Rol no válido.',
+    invalid_phone: 'Escribe el teléfono con el prefijo del país, por ejemplo +34 600 123 456.',
+    too_short: 'Es demasiado corto.',
+    invalid_characters: 'Contiene caracteres que no se admiten.',
     invalid_password: 'La contraseña no es correcta.',
   },
 } as const;

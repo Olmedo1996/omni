@@ -17,7 +17,16 @@ import {
 } from '@omni/ui/components/sidebar';
 import { TooltipProvider } from '@omni/ui/components/tooltip';
 import { Link, Outlet, useRouter } from '@tanstack/react-router';
-import { Building2Icon, HouseIcon, InboxIcon, type LucideIcon, PlugIcon, UserIcon, UsersIcon } from 'lucide-react';
+import {
+  Building2Icon,
+  ContactIcon,
+  HouseIcon,
+  InboxIcon,
+  type LucideIcon,
+  PlugIcon,
+  UserIcon,
+  UsersIcon,
+} from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -26,7 +35,14 @@ import { TenantSwitcherSlot, useActiveTenant } from '@/modules/tenancy';
 import { useSidebarOpen } from '@/shared/preferences/sidebar';
 
 interface Entry {
-  to: '/' | '/welcome' | '/settings/general' | '/settings/members' | '/settings/inboxes' | '/settings/profile';
+  to:
+    | '/'
+    | '/welcome'
+    | '/contacts'
+    | '/settings/general'
+    | '/settings/members'
+    | '/settings/inboxes'
+    | '/settings/profile';
   label: string;
   icon: LucideIcon;
 }
@@ -87,6 +103,9 @@ function AppSidebar() {
                     hasCompany
                       ? { to: '/', label: t('common.shell.inbox'), icon: InboxIcon }
                       : { to: '/welcome', label: t('common.shell.home'), icon: HouseIcon },
+                    ...(hasCompany
+                      ? [{ to: '/contacts', label: t('common.shell.contacts'), icon: ContactIcon } as Entry]
+                      : []),
                   ]}
                 />
               </SidebarGroupContent>

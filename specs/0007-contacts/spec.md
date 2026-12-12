@@ -1,6 +1,6 @@
 # 0007 · Contactos, identidades por conexión, notas y bloqueo
 
-**Estado:** Approved (Diego, 2026-12-11) · **Módulo dueño:** contacts (backend `internal/modules/contacts`, frontend `web/apps/dashboard/src/modules/contacts`) · **Fecha:** 2026-12-11
+**Estado:** Implemented (2026-12-12) · **Módulo dueño:** contacts (backend `internal/modules/contacts`, frontend `web/apps/dashboard/src/modules/contacts`) · **Fecha:** 2026-12-11
 
 > Primera spec de la Fase 2 en el [backlog de la 0000](../0000-mvp-scope/spec.md#16-backlog-ordenado-de-specs). Depende de la [0004](../0004-tenancy-memberships/spec.md) (empresa activa, roles) y de la [0006](../0006-web-shell-i18n/spec.md) (shell, `packages/ui`, i18n). Cubre C1–C4, C7 y C8 (la parte propia del contacto, §2) de [chatwoot-features.md](../../docs/research/chatwoot-features.md) y la normalización de email y teléfono. Investigación: [chatwoot-contacts.md](../../docs/research/chatwoot-contacts.md).
 > **Reparto con la 0008** (`inboxes-and-connections`, se escribe en paralelo y se implementa **antes**): la 0008 es dueña de `ChannelConnection`; esta spec es dueña de `Contact` y `ContactIdentity`, que **referencia** la conexión. Lo que esta spec necesita de la 0008 está en §8.4. No define conexiones.
@@ -158,7 +158,7 @@ Todas con `tenant_id uuid NOT NULL`, RLS forzada y `UNIQUE (tenant_id, id)` para
 - Las columnas de persona (`blocked_by`, `deleted_by`, `created_by`, `author_user_id`, `actor_user_id`) llevan FK a `users ON DELETE RESTRICT`: `identity` hoy no borra usuarios, y así una nota o evento nunca pierde a su autor. Si algún día se borran usuarios, se decidirá en esa spec.
 - `UNIQUE (tenant_id, email) WHERE email IS NOT NULL` y `UNIQUE (tenant_id, phone) WHERE phone IS NOT NULL`.
 - Índices de listado: `(tenant_id, lower(name) NULLS LAST, id)` y `(tenant_id, created_at DESC, id)`, ambos `WHERE deleted_at IS NULL`; y uno por `(tenant_id, deleted_at)` para "Eliminados".
-- Búsqueda: índices GIN con `gin_trgm_ops` sobre `lower(name)`, `email` y `phone` (extensión `pg_trgm`; verificar en el plan que el rol de migración puede crearla).
+- Búsqueda: "contiene" con `LIKE` sobre `lower(name)`, `email` y `phone`, acotada por el índice de `tenant_id`. **Sin índices trigram**: con RLS el planificador no usa un índice para un operador que no es `leakproof` (`LIKE` no lo es; comprobado con el rol `omni_app`), así que no servirían y solo costarían escrituras. Medido: 5 ms con 10.000 contactos de la empresa. Si una empresa llega a cientos de miles, hará falta una ADR (función de búsqueda `SECURITY DEFINER` que filtre por tenant, o búsqueda por prefijo con `starts_with`, que sí es `leakproof`).
 
 **`contact_identities`**: `id`, `tenant_id`, `contact_id`, `connection_id`, `external_id text NOT NULL CHECK (char_length(external_id) BETWEEN 1 AND 255)`, `created_at`.
 - `UNIQUE (tenant_id, connection_id, external_id)`.
@@ -187,7 +187,7 @@ Todas con `tenant_id uuid NOT NULL`, RLS forzada y `UNIQUE (tenant_id, id)` para
 | Notas | `notes` con `account_id` por callback, `user_id` opcional, sin FK | `contact_notes` con `tenant_id`, FK, autor obligatorio, marca de edición | Integridad y autoría |
 | Historial de cambios | No hay (solo eventos de webhook con valores) | `contact_events` solo con nombres de campo | Trazabilidad sin copiar datos personales |
 | Permisos | Cualquier agente edita; admin borra | Bloquear: supervisor y admin; borrar y anonimizar: admin | El bloqueo y el borrado afectan a toda la operación |
-| Listado | Offset de 15 por página | Cursor de 50; búsqueda `pg_trgm` | Estable y rápido con muchos contactos |
+| Listado | Offset de 15 por página | Cursor de 50; búsqueda "contiene" | Estable y rápido con muchos contactos |
 
 Fuente: [chatwoot-contacts.md](../../docs/research/chatwoot-contacts.md), [chatwoot-data-model.md](../../docs/research/chatwoot-data-model.md) §2.3 y F5, F8, F9.
 
@@ -244,27 +244,27 @@ Principios de [UX_PRINCIPLES.md](../../docs/design/UX_PRINCIPLES.md): teclado pr
 
 ## 12. Criterios de aceptación
 
-- [ ] Dados 20 llamadas simultáneas a `ResolveByIdentity` con la misma identidad nueva, entonces hay 1 contacto y 1 identidad.
-- [ ] Dado un contacto con email `Ana@Example.com`, cuando otro agente crea `ana@example.com`, entonces recibe 409 `duplicate_contact` con el id del existente.
-- [ ] Dado un teléfono `+34 600-123-456`, entonces se guarda como `+34600123456`; sin `+`, 422.
-- [ ] Dado un contacto borrado, cuando alguien sin `contacts.delete` pide su ficha, entonces recibe 404; cuando un admin lo restaura, vuelve a las listas con su historial.
-- [ ] Dado un contacto borrado no bloqueado, cuando llega un mensaje de su identidad, entonces se restaura solo y el historial lo anota; si estaba bloqueado, sigue borrado y la ingesta lo descarta.
-- [ ] Dado un contacto bloqueado, cuando entra un mensaje, entonces `ResolveByIdentity` devuelve `Blocked = true` y no cambia nada más, e `IsBlocked` devuelve `true` para que 0011 y 0025 impidan iniciar una conversación (esas specs lo aplican y lo prueban).
-- [ ] Dado un admin que elimina los datos personales de un contacto, entonces `name`, `email`, `phone`, notas e identidades desaparecen, el `id` y el historial (solo nombres de campo) se conservan y no se puede restaurar.
-- [ ] Dado un contacto anonimizado, cuando el mismo número escribe de nuevo, entonces se crea un contacto distinto.
-- [ ] Dados dos `PATCH` con la misma `version`, entonces uno responde 200 y el otro 409 `version_conflict`.
-- [ ] Dado un agente, entonces no puede bloquear, borrar ni anonimizar (403); un supervisor puede bloquear pero no borrar.
-- [ ] Dada una nota, entonces solo su autor la edita y la borra su autor o un admin.
-- [ ] Dado un usuario de la empresa A, entonces ningún endpoint, búsqueda, cursor ni ficha devuelve datos de la B, y la identidad no puede apuntar a una conexión de otra empresa.
-- [ ] Los logs de los tests no contienen nombres, emails, teléfonos, notas ni ids externos.
-- [ ] La página Contactos funciona en es y en en, con estados de carga, vacío, error y sin permiso.
-- [ ] `make check` y `make test-int` pasan, y la suite de aislamiento tiene declaradas las operaciones y tablas de §11.
+- [x] Dados 20 llamadas simultáneas a `ResolveByIdentity` con la misma identidad nueva, entonces hay 1 contacto y 1 identidad.
+- [x] Dado un contacto con email `Ana@Example.com`, cuando otro agente crea `ana@example.com`, entonces recibe 409 `duplicate_contact` con el id del existente.
+- [x] Dado un teléfono `+34 600-123-456`, entonces se guarda como `+34600123456`; sin `+`, 422.
+- [x] Dado un contacto borrado, cuando alguien sin `contacts.delete` pide su ficha, entonces recibe 404; cuando un admin lo restaura, vuelve a las listas con su historial.
+- [x] Dado un contacto borrado no bloqueado, cuando llega un mensaje de su identidad, entonces se restaura solo y el historial lo anota; si estaba bloqueado, sigue borrado y la ingesta lo descarta.
+- [x] Dado un contacto bloqueado, cuando entra un mensaje, entonces `ResolveByIdentity` devuelve `Blocked = true` y no cambia nada más, e `IsBlocked` devuelve `true` para que 0011 y 0025 impidan iniciar una conversación (esas specs lo aplican y lo prueban).
+- [x] Dado un admin que elimina los datos personales de un contacto, entonces `name`, `email`, `phone`, notas e identidades desaparecen, el `id` y el historial (solo nombres de campo) se conservan y no se puede restaurar.
+- [x] Dado un contacto anonimizado, cuando el mismo número escribe de nuevo, entonces se crea un contacto distinto.
+- [x] Dados dos `PATCH` con la misma `version`, entonces uno responde 200 y el otro 409 `version_conflict`.
+- [x] Dado un agente, entonces no puede bloquear, borrar ni anonimizar (403); un supervisor puede bloquear pero no borrar.
+- [x] Dada una nota, entonces solo su autor la edita y la borra su autor o un admin.
+- [x] Dado un usuario de la empresa A, entonces ningún endpoint, búsqueda, cursor ni ficha devuelve datos de la B, y la identidad no puede apuntar a una conexión de otra empresa.
+- [x] Los logs de los tests no contienen nombres, emails, teléfonos, notas ni ids externos.
+- [x] La página Contactos funciona en es y en en, con estados de carga, vacío, error y sin permiso.
+- [x] `make check` y `make test-int` pasan, y la suite de aislamiento tiene declaradas las operaciones y tablas de §11.
 
 ## 13. Rollout
 
 - Migración nueva, sin datos previos. Sin feature flag: la página y la API están disponibles al desplegar.
 - Depende de que la 0008 (conexiones) esté implementada: la FK a `channel_connections` y la consulta de §8.4 existen antes de empezar. Si la 0008 se retrasa, la migración de `contact_identities` espera; el resto de tablas no depende de ella.
-- Datos de desarrollo: unos pocos contactos de ejemplo en la empresa demo.
+- Datos de desarrollo: unos pocos contactos de ejemplo en la empresa demo. **No implementado**: el repo no tiene mecanismo de semillas de desarrollo; queda para una tarea general de seed.
 - Sin compatibilidad hacia atrás que cuidar: no existía nada.
 
 ## 14. Clarificaciones
@@ -279,7 +279,7 @@ Principios de [UX_PRINCIPLES.md](../../docs/design/UX_PRINCIPLES.md): teclado pr
 - P: ¿Cómo funciona el bloqueo? → R: **Autor, fecha y motivo opcional (≤ 500); la ingesta descarta y suma una métrica sin contenido; un agente no inicia conversación con un bloqueado; la 0011 resolverá sus conversaciones activas.** (Diego, 2026-12-11)
 - P: ¿Notas? → R: **Texto plano ≤ 5.000; edita el autor; borra autor o admin; borrado real.** (Diego, 2026-12-11)
 - P: ¿Qué es el "historial"? → R: **Historial de cambios del contacto, solo nombres de campo**; las conversaciones del contacto llegan con 0011 y 0015. (Diego, 2026-12-11)
-- P: ¿Listado y búsqueda? → R: **Cursor de 50; búsqueda "contiene" con `pg_trgm`; filtro bloqueados; pestaña Eliminados para admin.** (Diego, 2026-12-11)
+- P: ¿Listado y búsqueda? → R: **Cursor de 50; búsqueda "contiene" (sin `pg_trgm`, ver §8.1); filtro bloqueados; pestaña Eliminados para admin.** (Diego, 2026-12-11)
 - P: ¿Concurrencia de edición? → R: **`version` + `If-Match`; los índices únicos arbitran las creaciones simultáneas.** (Diego, 2026-12-11)
 - P: ¿Eventos? → R: **Ninguno**; ingesta y conversaciones consultan la API Go del módulo. (Diego, 2026-12-11)
 - P: ¿Pantallas? → R: **Una página Contactos sencilla en el dashboard** (shadcn, es/en); el panel de la bandeja es de la 0015. (Diego, 2026-12-11)

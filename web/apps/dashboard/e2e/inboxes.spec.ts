@@ -1,13 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 
-import { linkFromEmail, login, uniqueEmail, useDemoCompany, userMenu } from './helpers';
+import { login, newAgent, useDemoCompany, userMenu } from './helpers';
 
 // Journeys of spec 0008 §11 against the real backend and worker. The backend runs with
 // APP_ENV=development, so the fake channel `dev_fake` is registered ("Canal de prueba"): its token
 // "invalid" is rejected and "down" simulates an unavailable channel.
-
-const AGENT_PASSWORD = 'e2e-password-agent';
 
 /** Axe violations that matter (serious or critical), the same bar as the shell journeys. */
 async function seriousViolations(page: Page): Promise<string[]> {
@@ -15,30 +13,6 @@ async function seriousViolations(page: Page): Promise<string[]> {
   return violations
     .filter((v) => v.impact === 'serious' || v.impact === 'critical')
     .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
-}
-
-/** The admin invites an agent by email and the agent creates the account from the link. */
-async function newAgent(admin: Page, browser: import('@playwright/test').Browser) {
-  const email = uniqueEmail('agent-inbox');
-  const agentName = `Zoe ${Date.now()}`;
-  await admin.getByRole('link', { name: 'Miembros' }).click();
-  await admin.getByLabel('Email').fill(email);
-  await admin.getByLabel('Rol', { exact: true }).selectOption('agent');
-  await admin.getByRole('button', { name: 'Invitar' }).click();
-  await expect(admin.getByRole('button', { name: `Revocar la invitación de ${email}` })).toBeVisible();
-
-  const context = await browser.newContext({ locale: 'es-ES' });
-  const page = await context.newPage();
-  await page.goto(await linkFromEmail(admin, email, '/invite'));
-  await page.getByLabel('Tu nombre').fill(agentName);
-  await page.getByLabel('Contraseña').fill(AGENT_PASSWORD);
-  await page.getByRole('button', { name: 'Crear cuenta y aceptar' }).click();
-  // To the login, with the email filled in.
-  await expect(page.getByRole('heading', { name: 'Iniciar sesión' })).toBeVisible();
-  await page.getByLabel('Contraseña', { exact: true }).fill(AGENT_PASSWORD);
-  await page.getByRole('button', { name: 'Entrar' }).click();
-  await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
-  return { page, context, email, name: agentName };
 }
 
 test('an admin creates, configures, disconnects, reconnects and archives an inbox; an agent sees it only when added', async ({

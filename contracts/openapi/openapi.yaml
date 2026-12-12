@@ -19,6 +19,10 @@ tags:
       X-Omni-Tenant with the company it believes is active: every operation on the active
       company then answers 409 active_tenant_changed when it is another one (a tab left on
       the previous company). Listing and switching companies ignore it.
+  - name: contacts
+    description: |
+      The customers of a company: contacts, their identities per channel connection, notes,
+      blocking and history (spec 0007). Changing a contact uses If-Match and ETag.
   - name: inboxes
     description: |
       Inboxes, their members and settings, and the channel connection each one listens on
@@ -96,6 +100,24 @@ paths:
     $ref: "./paths/inboxes.yaml#/reconnectInbox"
   /api/v1/inboxes/{id}/archive:
     $ref: "./paths/inboxes.yaml#/archiveInbox"
+  /api/v1/contacts:
+    $ref: "./paths/contacts.yaml#/contacts"
+  /api/v1/contacts/{id}:
+    $ref: "./paths/contacts.yaml#/contact"
+  /api/v1/contacts/{id}/block:
+    $ref: "./paths/contacts.yaml#/blockContact"
+  /api/v1/contacts/{id}/unblock:
+    $ref: "./paths/contacts.yaml#/unblockContact"
+  /api/v1/contacts/{id}/restore:
+    $ref: "./paths/contacts.yaml#/restoreContact"
+  /api/v1/contacts/{id}/erase:
+    $ref: "./paths/contacts.yaml#/eraseContact"
+  /api/v1/contacts/{id}/notes:
+    $ref: "./paths/contacts.yaml#/notes"
+  /api/v1/contacts/{id}/notes/{note_id}:
+    $ref: "./paths/contacts.yaml#/note"
+  /api/v1/contacts/{id}/history:
+    $ref: "./paths/contacts.yaml#/history"
 components:
   schemas:
     Problem:
@@ -202,7 +224,40 @@ components:
       $ref: "./schemas/inboxes.yaml#/InboxMemberList"
     AddInboxMembersRequest:
       $ref: "./schemas/inboxes.yaml#/AddInboxMembersRequest"
+    UserRef:
+      $ref: "./schemas/contacts.yaml#/UserRef"
+    ContactIdentity:
+      $ref: "./schemas/contacts.yaml#/ContactIdentity"
+    Contact:
+      $ref: "./schemas/contacts.yaml#/Contact"
+    ContactSummary:
+      $ref: "./schemas/contacts.yaml#/ContactSummary"
+    ContactList:
+      $ref: "./schemas/contacts.yaml#/ContactList"
+    BlockContactRequest:
+      $ref: "./schemas/contacts.yaml#/BlockContactRequest"
+    EraseContactRequest:
+      $ref: "./schemas/contacts.yaml#/EraseContactRequest"
+    ContactNote:
+      $ref: "./schemas/contacts.yaml#/ContactNote"
+    ContactNoteList:
+      $ref: "./schemas/contacts.yaml#/ContactNoteList"
+    NoteRequest:
+      $ref: "./schemas/contacts.yaml#/NoteRequest"
+    ContactEvent:
+      $ref: "./schemas/contacts.yaml#/ContactEvent"
+    ContactEventList:
+      $ref: "./schemas/contacts.yaml#/ContactEventList"
+    CreateContactRequest:
+      $ref: "./schemas/contacts.yaml#/CreateContactRequest"
+    UpdateContactRequest:
+      $ref: "./schemas/contacts.yaml#/UpdateContactRequest"
+  parameters:
+    IfMatch:
+      $ref: "./responses/errors.yaml#/IfMatchParameter"
   responses:
+    PreconditionRequired:
+      $ref: "./responses/errors.yaml#/PreconditionRequired"
     TooManyRequests:
       $ref: "./responses/errors.yaml#/TooManyRequests"
     Unauthorized:

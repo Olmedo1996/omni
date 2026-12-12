@@ -36,6 +36,7 @@ type request struct {
 	method, path string
 	query        url.Values
 	body         map[string]any
+	headers      map[string]string
 }
 
 // newRequest builds a valid request of company c: its ids in the parameters and the
@@ -51,6 +52,9 @@ func newRequest(co isolation.ContractOperation, op isolation.Operation, c isolat
 		if err != nil {
 			panic("isolation: example body: " + err.Error())
 		}
+	}
+	if op.Headers != nil {
+		r.headers = op.Headers(c)
 	}
 	for name, ref := range op.PathIDs {
 		r.setParam(name, ref(c))
@@ -144,6 +148,8 @@ func (r request) send(t *testing.T, c *testkit.Client) *httptest.ResponseRecorde
 		require.NoError(t, err)
 		body = string(raw)
 	}
+	c.Extra = r.headers
+	defer func() { c.Extra = nil }()
 	return c.Do(r.method, path, body)
 }
 

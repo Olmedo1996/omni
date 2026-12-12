@@ -2,6 +2,38 @@
 // use cases. No DI library. Each module adds its factory when it needs one. This file is the
 // only place outside a module allowed to import the module's adapters and use cases.
 
+import { HttpContactsApiAdapter } from '@/modules/contacts/adapters/http-contacts-api-adapter';
+import {
+  type AddNote,
+  type BlockContact,
+  type CreateContact,
+  createAddNote,
+  createBlockContact,
+  createCreateContact,
+  createDeleteContact,
+  createDeleteNote,
+  createEditNote,
+  createEraseContact,
+  createGetContact,
+  createListContacts,
+  createListHistory,
+  createListNotes,
+  createRestoreContact,
+  createUnblockContact,
+  createUpdateContact,
+  type DeleteContact,
+  type DeleteNote,
+  type EditNote,
+  type EraseContact,
+  type GetContact as GetContactUseCase,
+  type ListContacts,
+  type ListHistory,
+  type ListNotes,
+  type RestoreContact,
+  type UnblockContact,
+  type UpdateContact,
+} from '@/modules/contacts/application/use-cases/contacts';
+import type { ContactsApiPort } from '@/modules/contacts/ports/contacts-api-port';
 import { HttpIdentityApiAdapter } from '@/modules/identity/adapters/http-identity-api-adapter';
 import { type ChangePassword, createChangePassword } from '@/modules/identity/application/use-cases/change-password';
 import { createForgotPassword, type ForgotPassword } from '@/modules/identity/application/use-cases/forgot-password';
@@ -105,6 +137,22 @@ import type { InvitationTokenStore, SessionPort } from '@/modules/tenancy/ports/
 import type { TenancyApiPort } from '@/modules/tenancy/ports/tenancy-api-port';
 
 export interface Container {
+  contacts: {
+    list: ListContacts;
+    get: GetContactUseCase;
+    create: CreateContact;
+    update: UpdateContact;
+    block: BlockContact;
+    unblock: UnblockContact;
+    delete: DeleteContact;
+    restore: RestoreContact;
+    erase: EraseContact;
+    listNotes: ListNotes;
+    addNote: AddNote;
+    editNote: EditNote;
+    deleteNote: DeleteNote;
+    listHistory: ListHistory;
+  };
   inboxes: {
     listProviders: ListProviders;
     listInboxes: ListInboxes;
@@ -163,6 +211,7 @@ export interface ContainerPorts {
   identityApi: IdentityApiPort;
   tenancyApi: TenancyApiPort;
   inboxesApi: InboxesApiPort;
+  contactsApi: ContactsApiPort;
   invitationTokens: InvitationTokenStore;
 }
 
@@ -171,6 +220,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
     identityApi: overrides.identityApi ?? new HttpIdentityApiAdapter(),
     tenancyApi: overrides.tenancyApi ?? new HttpTenancyApiAdapter(),
     inboxesApi: overrides.inboxesApi ?? new HttpInboxesApiAdapter(),
+    contactsApi: overrides.contactsApi ?? new HttpContactsApiAdapter(),
     invitationTokens: overrides.invitationTokens ?? new SessionStorageTokenStore(),
   };
   // tenancy reaches the session through this port, built from identity's use cases, so neither
@@ -183,8 +233,25 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
   };
   const api = ports.tenancyApi;
   const inboxes = ports.inboxesApi;
+  const contacts = ports.contactsApi;
   const tokens = ports.invitationTokens;
   return {
+    contacts: {
+      list: createListContacts(contacts),
+      get: createGetContact(contacts),
+      create: createCreateContact(contacts),
+      update: createUpdateContact(contacts),
+      block: createBlockContact(contacts),
+      unblock: createUnblockContact(contacts),
+      delete: createDeleteContact(contacts),
+      restore: createRestoreContact(contacts),
+      erase: createEraseContact(contacts),
+      listNotes: createListNotes(contacts),
+      addNote: createAddNote(contacts),
+      editNote: createEditNote(contacts),
+      deleteNote: createDeleteNote(contacts),
+      listHistory: createListHistory(contacts),
+    },
     inboxes: {
       listProviders: createListProviders(inboxes),
       listInboxes: createListInboxes(inboxes),

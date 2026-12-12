@@ -19,6 +19,10 @@ tags:
       X-Omni-Tenant with the company it believes is active: every operation on the active
       company then answers 409 active_tenant_changed when it is another one (a tab left on
       the previous company). Listing and switching companies ignore it.
+  - name: contacts
+    description: |
+      The customers of a company: contacts, their identities per channel connection, notes,
+      blocking and history (spec 0007). Changing a contact uses If-Match and ETag.
   - name: inboxes
     description: |
       Inboxes, their members and settings, and the channel connection each one listens on
@@ -1343,6 +1347,614 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/contacts:
+    get:
+      operationId: listContacts
+      summary: Contacts
+      description: 'Permission contacts.read (deleted=true needs contacts.delete). Keyset pagination: 50 by default, 100 at most. sort=name (default) puts contacts without a name last; sort=recent lists the newest first. q needs at least 2 characters and finds them inside the name, email or phone, ignoring case (the digits of a phone match whatever the separators). A cursor of another company, of another sort or changed is a 422 invalid_cursor.'
+      tags:
+        - contacts
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - name: blocked
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: deleted
+          in: query
+          required: false
+          schema:
+            type: boolean
+        - name: sort
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - name
+              - recent
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 1024
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: A page of contacts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      operationId: createContact
+      summary: Create a contact by hand
+      description: Permission contacts.write. Requires X-CSRF-Token. 60 per minute and person.
+      tags:
+        - contacts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateContactRequest'
+      responses:
+        '201':
+          description: The contact.
+          headers:
+            ETag:
+              description: The version of the contact, like "3". Send it back in If-Match.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          description: 'Codes: duplicate_contact (meta.contact_id says which one), duplicate_deleted_contact (a deleted contact still has that email or phone; its id is not given). Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/contacts/{id}:
+    get:
+      operationId: getContact
+      summary: Contact
+      description: Permission contacts.read. A deleted contact is a 404 unless the person has contacts.delete.
+      tags:
+        - contacts
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The contact.
+          headers:
+            ETag:
+              description: The version of the contact, like "3". Send it back in If-Match.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: deleteContact
+      summary: Delete a contact
+      description: 'Permission contacts.delete. Requires X-CSRF-Token. A soft delete: the data stays and the contact keeps its email and phone. Idempotent. Messages from a deleted contact bring it back unless it is blocked.'
+      tags:
+        - contacts
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    patch:
+      operationId: updateContact
+      summary: Change the name, email or phone of a contact
+      description: Permission contacts.write. Requires X-CSRF-Token and If-Match with the version read. Changing nothing keeps the version.
+      tags:
+        - contacts
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IfMatchParameter'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateContactRequest'
+      responses:
+        '200':
+          description: The updated contact.
+          headers:
+            ETag:
+              description: The version of the contact, like "3". Send it back in If-Match.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: version_conflict, duplicate_contact, duplicate_deleted_contact, contact_deleted, contact_erased. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/contacts/{id}/block:
+    post:
+      operationId: blockContact
+      summary: Block a contact
+      description: Permission contacts.block. Requires X-CSRF-Token. Blocking a blocked contact changes nothing. Its messages are discarded by ingestion. A deleted contact is a 404 without contacts.delete; with it, 409 contact_deleted. An erased contact cannot be blocked (422 contact_erased).
+      tags:
+        - contacts
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BlockContactRequest'
+      responses:
+        '200':
+          description: The contact.
+          headers:
+            ETag:
+              description: The version of the contact, like "3".
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: contact_deleted. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/contacts/{id}/unblock:
+    post:
+      operationId: unblockContact
+      summary: Unblock a contact
+      description: Permission contacts.block. Requires X-CSRF-Token.
+      tags:
+        - contacts
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The contact.
+          headers:
+            ETag:
+              description: The version of the contact, like "3".
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: contact_deleted, contact_erased. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/contacts/{id}/restore:
+    post:
+      operationId: restoreContact
+      summary: Restore a deleted contact
+      description: Permission contacts.delete. Requires X-CSRF-Token. Restoring an active contact changes nothing.
+      tags:
+        - contacts
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The contact.
+          headers:
+            ETag:
+              description: The version of the contact, like "3".
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: contact_erased (the personal data was removed), duplicate_contact. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/contacts/{id}/erase:
+    post:
+      operationId: eraseContact
+      summary: Erase the personal data of a contact
+      description: 'Permission contacts.erase (administrators). Requires X-CSRF-Token. Irreversible: the name, email, phone, notes, identities and block are removed; the id and the history stay. Erasing an erased contact changes nothing.'
+      tags:
+        - contacts
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EraseContactRequest'
+      responses:
+        '204':
+          description: Done.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: No conflicts. Also active_tenant_changed when X-Omni-Tenant names another company than the session's active one.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/contacts/{id}/notes:
+    get:
+      operationId: listContactNotes
+      summary: Notes of a contact
+      description: Permission contacts.read. Newest first, 50 per page. The notes of a deleted contact are for people with contacts.delete.
+      tags:
+        - contacts
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 1024
+      responses:
+        '200':
+          description: A page of notes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactNoteList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      operationId: createContactNote
+      summary: Add a note to a contact
+      description: Permission contacts.write. Requires X-CSRF-Token. 60 per minute and person. A deleted or erased contact takes no notes.
+      tags:
+        - contacts
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoteRequest'
+      responses:
+        '201':
+          description: The note.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactNote'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: contact_deleted. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/contacts/{id}/notes/{note_id}:
+    patch:
+      operationId: updateContactNote
+      summary: Edit a note
+      description: Only its author. Requires X-CSRF-Token. A deleted contact's notes cannot be edited until it is restored.
+      tags:
+        - contacts
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: note_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NoteRequest'
+      responses:
+        '200':
+          description: The edited note.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactNote'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: contact_deleted. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: deleteContactNote
+      summary: Delete a note
+      description: Its author or someone with contacts.delete. Requires X-CSRF-Token. The note is really deleted.
+      tags:
+        - contacts
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: note_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/contacts/{id}/history:
+    get:
+      operationId: listContactHistory
+      summary: History of a contact
+      description: Permission contacts.read. Newest first, 50 per page. Read only; it survives erasing the contact.
+      tags:
+        - contacts
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 1024
+      responses:
+        '200':
+          description: A page of history entries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactEventList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 components:
   schemas:
     Problem:
@@ -2152,7 +2764,312 @@ components:
           items:
             type: string
             format: uuid
+    UserRef:
+      type: object
+      description: A person of the company as shown next to a block, a note or a history entry.
+      required:
+        - user_id
+        - display_name
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+    ContactIdentity:
+      type: object
+      description: How the contact appears on one channel connection (spec 0007 §5.5).
+      required:
+        - id
+        - connection_id
+        - provider
+        - connection_label
+        - external_id
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        connection_id:
+          type: string
+          format: uuid
+        provider:
+          type: string
+        connection_label:
+          type: string
+          description: The name of the inbox the connection feeds; empty when it has none.
+        external_id:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    Contact:
+      type: object
+      required:
+        - id
+        - name
+        - email
+        - phone
+        - blocked
+        - deleted
+        - erased
+        - version
+        - identities
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+          description: E.164, like +34600123456.
+        blocked:
+          type: boolean
+        blocked_at:
+          type: string
+          format: date-time
+          nullable: true
+          x-omitempty: true
+        blocked_by:
+          allOf:
+            - $ref: '#/components/schemas/UserRef'
+          nullable: true
+          x-omitempty: true
+        block_reason:
+          type: string
+          nullable: true
+          x-omitempty: true
+        deleted:
+          type: boolean
+          description: Only people with contacts.delete ever see a deleted contact.
+        erased:
+          type: boolean
+          description: The personal data was removed; irreversible.
+        version:
+          type: integer
+          description: Also sent as the ETag; send it back in If-Match to change the contact.
+        identities:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContactIdentity'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    ContactSummary:
+      type: object
+      required:
+        - id
+        - name
+        - email
+        - phone
+        - blocked
+        - deleted
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+        blocked:
+          type: boolean
+        deleted:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+    ContactList:
+      type: object
+      required:
+        - items
+        - next_cursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContactSummary'
+        next_cursor:
+          type: string
+          nullable: true
+          description: Opaque and signed; send it back as cursor with the same sort. Null on the last page.
+    BlockContactRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 500
+          description: Why the contact is blocked; only agents with contacts.block see it.
+    EraseContactRequest:
+      type: object
+      required:
+        - confirm
+      properties:
+        confirm:
+          type: boolean
+          description: Must be true. Erasing removes the personal data for good.
+    ContactNote:
+      type: object
+      description: An internal note on a contact, in plain text and never shown to the customer.
+      required:
+        - id
+        - body
+        - author
+        - created_at
+        - edited_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        body:
+          type: string
+        author:
+          $ref: '#/components/schemas/UserRef'
+        created_at:
+          type: string
+          format: date-time
+        edited_at:
+          type: string
+          format: date-time
+          nullable: true
+    ContactNoteList:
+      type: object
+      required:
+        - items
+        - next_cursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContactNote'
+        next_cursor:
+          type: string
+          nullable: true
+    NoteRequest:
+      type: object
+      required:
+        - body
+      properties:
+        body:
+          type: string
+          maxLength: 20000
+          description: 1 to 5,000 characters after trimming; line breaks are allowed.
+    ContactEvent:
+      type: object
+      description: One entry of the history of a contact. It names the fields that changed, never their values.
+      required:
+        - id
+        - kind
+        - actor
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+            - created
+            - updated
+            - blocked
+            - unblocked
+            - deleted
+            - restored
+            - restored_by_message
+            - erased
+        fields:
+          type: array
+          items:
+            type: string
+          description: Only for kind updated.
+        actor:
+          allOf:
+            - $ref: '#/components/schemas/UserRef'
+          nullable: true
+          description: Null when the system did it (message ingestion).
+        created_at:
+          type: string
+          format: date-time
+    ContactEventList:
+      type: object
+      required:
+        - items
+        - next_cursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContactEvent'
+        next_cursor:
+          type: string
+          nullable: true
+    CreateContactRequest:
+      type: object
+      description: All fields are optional, an empty string means none. A contact with only a name is valid.
+      properties:
+        name:
+          type: string
+          maxLength: 200
+        email:
+          type: string
+          maxLength: 254
+        phone:
+          type: string
+          maxLength: 40
+          description: Needs the country code (+34 600 123 456); separators are removed.
+    UpdateContactRequest:
+      type: object
+      description: A field that is absent stays as it is; an empty string clears it.
+      properties:
+        name:
+          type: string
+          maxLength: 200
+        email:
+          type: string
+          maxLength: 254
+        phone:
+          type: string
+          maxLength: 40
+  parameters:
+    IfMatch:
+      $ref: '#/components/parameters/IfMatchParameter'
+    IfMatchParameter:
+      name: If-Match
+      in: header
+      required: false
+      description: |
+        ETag of the version the client read, like "3" (quotes included). Required by the
+        operations that say so: a missing header is a 428 (precondition_required), a different
+        version a 409 (version_conflict). Declared optional here so the server, not the
+        generated binder, answers 428 with a problem+json.
+      schema:
+        type: string
   responses:
+    PreconditionRequired:
+      description: |
+        The request changes a resource with optimistic concurrency and has no If-Match header
+        (code precondition_required). Send the ETag of the version you read; see ADR-0022.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     TooManyRequests:
       description: Rate limit exceeded (code rate_limited). Retry after the given seconds.
       headers:

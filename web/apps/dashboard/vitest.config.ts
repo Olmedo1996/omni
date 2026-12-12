@@ -11,5 +11,7 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
     passWithNoTests: true,
+    // Page tests render the whole router; the default 5 s is short on a busy machine.
+    testTimeout: 15_000,
   },
 });

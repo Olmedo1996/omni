@@ -59,6 +59,9 @@ type Operation struct {
 	// Body is an example request body. Required when the contract has a request body.
 	Body func(Company) map[string]any
 
+	// Headers are extra request headers of the example request (for example If-Match).
+	Headers func(Company) map[string]string
+
 	// Only User and Public:
 	CompanyRef CompanyRef
 	Attack     func(*testing.T, *World) // required with HasCompanyRef
@@ -108,5 +111,5 @@ type Module struct {
 
 // Modules are the registries of every module. A new module adds its file here.
 func Modules() []Module {
-	return []Module{platformModule(), identityModule(), tenancyModule(), inboxesModule()}
+	return []Module{platformModule(), identityModule(), tenancyModule(), inboxesModule(), contactsModule()}
 }

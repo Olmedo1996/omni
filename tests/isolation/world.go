@@ -46,11 +46,16 @@ type Company struct {
 	// OffAccount the account to reconnect it with.
 	OffConnectionID, OffInboxID uuid.UUID
 	OffAccount                  string
+	// ContactID is a contact with a note and a history entry (spec 0007).
+	ContactID, NoteID uuid.UUID
+	// BlockedContactID and DeletedContactID are contacts in those states, so unblocking and
+	// restoring change something.
+	BlockedContactID, DeletedContactID uuid.UUID
 }
 
 // IDs are the ids that belong to the company only.
 func (c Company) IDs() []uuid.UUID {
-	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID, c.OffConnectionID, c.OffInboxID}
+	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID, c.OffConnectionID, c.OffInboxID, c.ContactID, c.NoteID, c.BlockedContactID, c.DeletedContactID}
 }
 
 // World is the environment of the attacks: A attacks, B is attacked. B is seeded once and

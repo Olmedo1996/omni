@@ -532,6 +532,182 @@ export interface AddInboxMembersRequest {
 }
 
 /**
+ * A person of the company as shown next to a block, a note or a history entry.
+ */
+export interface UserRef {
+  user_id: string;
+  display_name: string;
+}
+
+/**
+ * How the contact appears on one channel connection (spec 0007 §5.5).
+ */
+export interface ContactIdentity {
+  id: string;
+  connection_id: string;
+  provider: string;
+  /** The name of the inbox the connection feeds; empty when it has none. */
+  connection_label: string;
+  external_id: string;
+  created_at: string;
+}
+
+export interface Contact {
+  id: string;
+  /** @nullable */
+  name: string | null;
+  /** @nullable */
+  email: string | null;
+  /**
+     * E.164, like +34600123456.
+     * @nullable
+     */
+  phone: string | null;
+  blocked: boolean;
+  /** @nullable */
+  blocked_at?: string | null;
+  blocked_by?: UserRef | null;
+  /** @nullable */
+  block_reason?: string | null;
+  /** Only people with contacts.delete ever see a deleted contact. */
+  deleted: boolean;
+  /** The personal data was removed; irreversible. */
+  erased: boolean;
+  /** Also sent as the ETag; send it back in If-Match to change the contact. */
+  version: number;
+  identities: ContactIdentity[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ContactSummary {
+  id: string;
+  /** @nullable */
+  name: string | null;
+  /** @nullable */
+  email: string | null;
+  /** @nullable */
+  phone: string | null;
+  blocked: boolean;
+  deleted: boolean;
+  created_at: string;
+}
+
+export interface ContactList {
+  items: ContactSummary[];
+  /**
+     * Opaque and signed; send it back as cursor with the same sort. Null on the last page.
+     * @nullable
+     */
+  next_cursor: string | null;
+}
+
+export interface BlockContactRequest {
+  /**
+     * Why the contact is blocked; only agents with contacts.block see it.
+     * @maxLength 500
+     */
+  reason?: string;
+}
+
+export interface EraseContactRequest {
+  /** Must be true. Erasing removes the personal data for good. */
+  confirm: boolean;
+}
+
+/**
+ * An internal note on a contact, in plain text and never shown to the customer.
+ */
+export interface ContactNote {
+  id: string;
+  body: string;
+  author: UserRef;
+  created_at: string;
+  /** @nullable */
+  edited_at: string | null;
+}
+
+export interface ContactNoteList {
+  items: ContactNote[];
+  /** @nullable */
+  next_cursor: string | null;
+}
+
+export interface NoteRequest {
+  /**
+     * 1 to 5,000 characters after trimming; line breaks are allowed.
+     * @maxLength 20000
+     */
+  body: string;
+}
+
+export type ContactEventKind = typeof ContactEventKind[keyof typeof ContactEventKind];
+
+
+export const ContactEventKind = {
+  created: 'created',
+  updated: 'updated',
+  blocked: 'blocked',
+  unblocked: 'unblocked',
+  deleted: 'deleted',
+  restored: 'restored',
+  restored_by_message: 'restored_by_message',
+  erased: 'erased',
+} as const;
+
+/**
+ * One entry of the history of a contact. It names the fields that changed, never their values.
+ */
+export interface ContactEvent {
+  id: string;
+  kind: ContactEventKind;
+  /** Only for kind updated. */
+  fields?: string[];
+  /** Null when the system did it (message ingestion). */
+  actor: UserRef | null;
+  created_at: string;
+}
+
+export interface ContactEventList {
+  items: ContactEvent[];
+  /** @nullable */
+  next_cursor: string | null;
+}
+
+/**
+ * All fields are optional, an empty string means none. A contact with only a name is valid.
+ */
+export interface CreateContactRequest {
+  /** @maxLength 200 */
+  name?: string;
+  /** @maxLength 254 */
+  email?: string;
+  /**
+     * Needs the country code (+34 600 123 456); separators are removed.
+     * @maxLength 40
+     */
+  phone?: string;
+}
+
+/**
+ * A field that is absent stays as it is; an empty string clears it.
+ */
+export interface UpdateContactRequest {
+  /** @maxLength 200 */
+  name?: string;
+  /** @maxLength 254 */
+  email?: string;
+  /** @maxLength 40 */
+  phone?: string;
+}
+
+/**
+ * The request changes a resource with optimistic concurrency and has no If-Match header
+ * (code precondition_required). Send the ETag of the version you read; see ADR-0022.
+ */
+export type PreconditionRequiredResponse = Problem;
+
+/**
  * Rate limit exceeded (code rate_limited). Retry after the given seconds.
  */
 export type TooManyRequestsResponse = Problem;
@@ -590,7 +766,50 @@ export type InvalidInvitationTokenResponse = Problem;
  */
 export type ActiveTenantChangedResponse = Problem;
 
+export type IfMatchParameter = IfMatchParameterParameter;
+
+/**
+ * ETag of the version the client read, like "3" (quotes included). Required by the
+ * operations that say so: a missing header is a 428 (precondition_required), a different
+ * version a 409 (version_conflict). Declared optional here so the server, not the
+ * generated binder, answers 428 with a problem+json.
+ */
+export type IfMatchParameterParameter = string;
+
 export type ListInboxesParams = {
   include_archived?: boolean;
+};
+
+export type ListContactsParams = {
+  /** @maxLength 100 */
+  q?: string;
+  blocked?: boolean;
+  deleted?: boolean;
+  sort?: ListContactsSort;
+  /** @maxLength 1024 */
+  cursor?: string;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
+
+export type ListContactsSort = typeof ListContactsSort[keyof typeof ListContactsSort];
+
+
+export const ListContactsSort = {
+  name: 'name',
+  recent: 'recent',
+} as const;
+
+export type ListContactNotesParams = {
+  /** @maxLength 1024 */
+  cursor?: string;
+};
+
+export type ListContactHistoryParams = {
+  /** @maxLength 1024 */
+  cursor?: string;
 };
 

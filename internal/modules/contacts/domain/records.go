@@ -1,0 +1,37 @@
+package domain
+
+import (
+	"time"
+
+	"github.com/google/uuid"
+)
+
+// Identity is how a contact appears on one channel connection: the id the provider uses
+// for the sender (a phone, a chat id). Unique per connection (spec 0007 §5.4).
+type Identity struct {
+	ID           uuid.UUID
+	ContactID    uuid.UUID
+	ConnectionID uuid.UUID
+	ExternalID   string
+	CreatedAt    time.Time
+}
+
+// Note is an internal note on a contact (plain text, never shown to the customer).
+type Note struct {
+	ID        uuid.UUID
+	ContactID uuid.UUID
+	AuthorID  uuid.UUID
+	Body      string
+	EditedAt  *time.Time
+	CreatedAt time.Time
+}
+
+// HistoryEntry is a stored Event: who did it and when. Fields are names, never values.
+type HistoryEntry struct {
+	ID        uuid.UUID
+	ContactID uuid.UUID
+	Kind      EventKind
+	Fields    []string
+	ActorID   *uuid.UUID // nil: the system (message ingestion)
+	CreatedAt time.Time
+}

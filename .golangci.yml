@@ -116,6 +116,23 @@ linters:
           deny:
             - pkg: github.com/Olmedo1996/omni/internal/modules/inboxes/adapters
               desc: los casos de uso dependen de puertos (app/ports.go), no de adaptadores
+        # ---- módulo contacts ----
+        contacts-internals:
+          list-mode: lax
+          files: ["**/internal/modules/**", "!**/internal/modules/contacts/**"]
+          deny:
+            - pkg: github.com/Olmedo1996/omni/internal/modules/contacts/domain
+              desc: importa solo el paquete raíz del módulo (contacts)
+            - pkg: github.com/Olmedo1996/omni/internal/modules/contacts/app
+              desc: importa solo el paquete raíz del módulo (contacts)
+            - pkg: github.com/Olmedo1996/omni/internal/modules/contacts/adapters
+              desc: importa solo el paquete raíz del módulo (contacts)
+        contacts-app-no-adapters:
+          list-mode: lax
+          files: ["**/internal/modules/contacts/app/**"]
+          deny:
+            - pkg: github.com/Olmedo1996/omni/internal/modules/contacts/adapters
+              desc: los casos de uso dependen de puertos (app/ports.go), no de adaptadores
   exclusions:
     generated: strict
     paths:

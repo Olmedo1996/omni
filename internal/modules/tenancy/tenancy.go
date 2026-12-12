@@ -63,6 +63,15 @@ const (
 	PermInboxesManage = domain.PermInboxesManage
 )
 
+// Permissions of spec 0007 §3 (contacts).
+const (
+	PermContactsRead   = domain.PermContactsRead
+	PermContactsWrite  = domain.PermContactsWrite
+	PermContactsBlock  = domain.PermContactsBlock
+	PermContactsDelete = domain.PermContactsDelete
+	PermContactsErase  = domain.PermContactsErase
+)
+
 // Member is the validated membership of a request: active company, user and role.
 type Member = app.Member
 

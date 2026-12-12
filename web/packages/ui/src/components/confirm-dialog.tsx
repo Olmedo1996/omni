@@ -19,6 +19,8 @@ export interface ConfirmDialogProps {
   confirmLabel: string;
   cancelLabel: string;
   onConfirm: () => void;
+  /** Extra content between the text and the buttons, e.g. a field for a reason. */
+  children?: React.ReactNode;
 }
 
 /** "Are you sure?" before something that cannot be undone. */
@@ -31,6 +33,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
           <AlertDialogTitle>{props.title}</AlertDialogTitle>
           <AlertDialogDescription>{props.description}</AlertDialogDescription>
         </AlertDialogHeader>
+        {props.children}
         <AlertDialogFooter>
           <AlertDialogCancel>{props.cancelLabel}</AlertDialogCancel>
           <AlertDialogAction onClick={props.onConfirm}>{props.confirmLabel}</AlertDialogAction>

@@ -1,0 +1,132 @@
+// Package contacts is the public API of the contacts module (spec 0007): the customers of a
+// company, their identities per channel connection, notes, blocking and history. Other
+// modules import only this package.
+package contacts
+
+import (
+	"log/slog"
+	"time"
+
+	"context"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	contactshttp "github.com/Olmedo1996/omni/internal/modules/contacts/adapters/http"
+	"github.com/Olmedo1996/omni/internal/modules/contacts/adapters/postgres"
+	"github.com/Olmedo1996/omni/internal/modules/contacts/app"
+	"github.com/Olmedo1996/omni/internal/modules/contacts/domain"
+	"github.com/Olmedo1996/omni/internal/modules/identity"
+	"github.com/Olmedo1996/omni/internal/platform/clock"
+	"github.com/Olmedo1996/omni/internal/platform/httpx"
+	"github.com/Olmedo1996/omni/internal/platform/id"
+	"github.com/Olmedo1996/omni/internal/platform/ratelimit"
+	"github.com/Olmedo1996/omni/internal/platform/tx"
+)
+
+// ConnectionInfo is the provider and label of a channel connection.
+type ConnectionInfo = app.ConnectionInfo
+
+// ConnectionLookup resolves connections for the identities of a contact. The module that
+// owns connections is not imported here: bootstrap implements it (plan §6).
+type ConnectionLookup = app.ConnectionLookup
+
+// RateLimiter spends one event of a policy for a value.
+type RateLimiter = app.RateLimiter
+
+// Types other modules use.
+type (
+	// Contact is a customer of a company.
+	Contact = domain.Contact
+	// ResolveInput is a sender seen by message ingestion.
+	ResolveInput = app.ResolveInput
+	// ResolveResult is the contact of a sender and what happened to it.
+	ResolveResult = app.ResolveResult
+)
+
+// Errors other modules can test for.
+var (
+	// ErrNotFound means the contact does not exist for the company.
+	ErrNotFound = domain.ErrNotFound
+	// ErrInvalidExternalID means the sender id cannot be stored (1-255 characters, no control characters).
+	ErrInvalidExternalID = domain.ErrInvalidExternalID
+	// ErrConnectionNotInTenant means the connection is not one of the company.
+	ErrConnectionNotInTenant = domain.ErrConnectionNotInTenant
+	// ErrConflictUnresolved means a race could not be resolved: retry the message.
+	ErrConflictUnresolved = domain.ErrConflictUnresolved
+)
+
+// Deps are what the module needs.
+type Deps struct {
+	Pool        *pgxpool.Pool
+	Logger      *slog.Logger
+	Identity    *identity.Module
+	Connections ConnectionLookup
+	Limiter     RateLimiter
+	Clock       clock.Clock
+	// CursorSecret is AUTH_SECRET: list cursors are signed with a key derived from it.
+	CursorSecret []byte
+}
+
+// Module wires the contacts use cases and adapters.
+type Module struct {
+	svc    *app.Service
+	logger *slog.Logger
+}
+
+// New wires the module.
+func New(d Deps) *Module {
+	if d.Clock == nil {
+		d.Clock = clock.System{}
+	}
+	if d.Logger == nil {
+		d.Logger = slog.Default()
+	}
+	return &Module{logger: d.Logger, svc: app.NewService(app.Deps{
+		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Users: usersAdapter{d.Identity},
+		Connections: d.Connections, Limiter: d.Limiter, Clock: d.Clock, IDs: id.Random{}, Logger: d.Logger, CursorSecret: d.CursorSecret,
+	})}
+}
+
+// The methods below are for other modules. They run in the transaction of ctx, are scoped
+// to its company and check no permission.
+
+// ResolveByIdentity returns the contact of a sender, creating it when it is new. Message
+// ingestion calls it inside its own transaction (tx.WithTenant) and discards the message
+// when the result is Blocked. Safe to call concurrently for the same sender.
+func (m *Module) ResolveByIdentity(ctx context.Context, in ResolveInput) (ResolveResult, error) {
+	return m.svc.ResolveByIdentity(ctx, in)
+}
+
+// IsBlocked reports whether the contact is blocked. A conversation or an agent that wants to
+// write to a contact asks it first.
+func (m *Module) IsBlocked(ctx context.Context, id uuid.UUID) (bool, error) {
+	return m.svc.IsBlocked(ctx, id)
+}
+
+// Get returns a contact in any state (deleted and erased included).
+func (m *Module) Get(ctx context.Context, id uuid.UUID) (Contact, error) {
+	return m.svc.GetContact(ctx, id)
+}
+
+// RateLimits are the rate limit policies of the module (spec 0007 §7): creating contacts
+// and writing notes, 60 per minute and person.
+func RateLimits() map[string]ratelimit.Limit {
+	return map[string]ratelimit.Limit{
+		app.PolicyCreate: {Rate: 60, Period: time.Minute},
+		app.PolicyNote:   {Rate: 60, Period: time.Minute},
+	}
+}
+
+// Mount registers the contacts HTTP routes on r, behind the API middlewares.
+func (m *Module) Mount(r chi.Router) {
+	r.Group(func(r chi.Router) {
+		r.Use(contactshttp.BodyLimit)
+		contactshttp.HandlerWithOptions(contactshttp.NewStrictHandlerWithOptions(
+			contactshttp.NewServer(m.svc), nil, contactshttp.StrictHTTPServerOptions{
+				RequestErrorHandlerFunc:  httpx.RequestErrorHandler,
+				ResponseErrorHandlerFunc: httpx.ResponseErrorHandler(m.logger),
+			}), contactshttp.ChiServerOptions{BaseRouter: r, ErrorHandlerFunc: httpx.RequestErrorHandler})
+	})
+}
