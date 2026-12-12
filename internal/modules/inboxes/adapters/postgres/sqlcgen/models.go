@@ -79,6 +79,15 @@ type ContactEvent struct {
 	CreatedAt   time.Time
 }
 
+type ContactIdentity struct {
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	ContactID    uuid.UUID
+	ConnectionID uuid.UUID
+	ExternalID   string
+	CreatedAt    time.Time
+}
+
 type ContactNote struct {
 	ID           uuid.UUID
 	TenantID     uuid.UUID

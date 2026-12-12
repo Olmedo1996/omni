@@ -29,7 +29,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: migración sí
 - Paralelizable con: T1, T2, T4
 
-## T3b · Migración de identidades de contacto  [estado: todo]
+## T3b · Migración de identidades de contacto  [estado: done]
 - Módulo dueño: contacts
 - Depende de: T3a, **spec 0008 fusionada**
 - Archivos probables: `migrations/<ts>_create_contact_identities.sql` (timestamp posterior a la migración de `channel_connections`), `db/queries/contacts/identities.sql`, generados sqlc

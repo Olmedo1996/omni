@@ -175,3 +175,87 @@ func TestSchema_TrigramExtensionIsInstalled(t *testing.T) {
 	require.NoError(t, w.d.Pool.QueryRow(context.Background(), `SELECT count(*) FROM pg_extension WHERE extname = 'pg_trgm'`).Scan(&n))
 	require.Equal(t, 1, n)
 }
+
+// addConnection inserts a disconnected channel connection (spec 0008) with the owner role
+// and returns its id: identities only need the row to exist.
+func (w *schemaWorld) addConnection(t *testing.T, tenant uuid.UUID) uuid.UUID {
+	t.Helper()
+	id := uuid.New()
+	_, err := w.d.Pool.Exec(context.Background(),
+		`INSERT INTO channel_connections (id, tenant_id, provider, external_id, status, connected_at, disconnected_at)
+		 VALUES ($1, $2, 'dev_fake', $3, 'disconnected', now(), now())`, id, tenant, "acct-"+id.String())
+	require.NoError(t, err)
+	return id
+}
+
+const insertIdentity = `INSERT INTO contact_identities (id, tenant_id, contact_id, connection_id, external_id) VALUES ($1, $2, $3, $4, $5)`
+
+func TestSchema_IdentitiesAreUniquePerConnectionAndExternalID(t *testing.T) {
+	w := newSchemaWorld(t)
+	connA, connB := w.addConnection(t, w.tenantA), w.addConnection(t, w.tenantB)
+	ctx := context.Background()
+
+	w.inTenant(t, w.tenantA, func(tx pgx.Tx) {
+		_, err := tx.Exec(ctx, insertIdentity, uuid.New(), w.tenantA, w.contactA, connA, "34600123456")
+		require.NoError(t, err)
+		// ON CONFLICT DO NOTHING is how ingestion loses a race: no row, no error.
+		tag, err := tx.Exec(ctx, `INSERT INTO contact_identities (id, tenant_id, contact_id, connection_id, external_id)
+			VALUES ($1, $2, $3, $4, $5) ON CONFLICT (tenant_id, connection_id, external_id) DO NOTHING`,
+			uuid.New(), w.tenantA, w.contactA, connA, "34600123456")
+		require.NoError(t, err)
+		require.Zero(t, tag.RowsAffected())
+	})
+	w.expectPG(t, w.tenantA, uniqueViolation, insertIdentity, uuid.New(), w.tenantA, w.contactA, connA, "34600123456")
+
+	// The same external id in another company is another identity: nothing collides.
+	contactB := uuid.New()
+	w.inTenant(t, w.tenantB, func(tx pgx.Tx) {
+		_, err := tx.Exec(ctx, `INSERT INTO contacts (id, tenant_id) VALUES ($1, $2)`, contactB, w.tenantB)
+		require.NoError(t, err)
+		_, err = tx.Exec(ctx, insertIdentity, uuid.New(), w.tenantB, contactB, connB, "34600123456")
+		require.NoError(t, err)
+	})
+}
+
+func TestSchema_IdentitiesCannotCrossCompanies(t *testing.T) {
+	w := newSchemaWorld(t)
+	connA, connB := w.addConnection(t, w.tenantA), w.addConnection(t, w.tenantB)
+	contactB := uuid.New()
+	w.inTenant(t, w.tenantB, func(tx pgx.Tx) {
+		_, err := tx.Exec(context.Background(), `INSERT INTO contacts (id, tenant_id) VALUES ($1, $2)`, contactB, w.tenantB)
+		require.NoError(t, err)
+	})
+
+	// A connection of another company, and a contact of another company.
+	w.expectPG(t, w.tenantB, fkViolation, insertIdentity, uuid.New(), w.tenantB, contactB, connA, "x")
+	w.expectPG(t, w.tenantB, fkViolation, insertIdentity, uuid.New(), w.tenantB, w.contactA, connB, "x")
+	// A row written for another company is rejected by row level security.
+	w.expectPG(t, w.tenantB, noPrivilege, insertIdentity, uuid.New(), w.tenantA, w.contactA, connA, "x")
+
+	w.inTenant(t, w.tenantA, func(tx pgx.Tx) {
+		_, err := tx.Exec(context.Background(), insertIdentity, uuid.New(), w.tenantA, w.contactA, connA, "a-only")
+		require.NoError(t, err)
+	})
+	w.inTenant(t, w.tenantB, func(tx pgx.Tx) {
+		var n int
+		require.NoError(t, tx.QueryRow(context.Background(), `SELECT count(*) FROM contact_identities`).Scan(&n))
+		require.Zero(t, n, "tenant B sees no identity of tenant A")
+	})
+}
+
+func TestSchema_IdentityLengthAndConnectionDeletion(t *testing.T) {
+	w := newSchemaWorld(t)
+	connA := w.addConnection(t, w.tenantA)
+	w.expectPG(t, w.tenantA, checkViolation, insertIdentity, uuid.New(), w.tenantA, w.contactA, connA, "")
+	w.expectPG(t, w.tenantA, checkViolation, insertIdentity, uuid.New(), w.tenantA, w.contactA, connA, strings.Repeat("a", 256))
+
+	w.inTenant(t, w.tenantA, func(tx pgx.Tx) {
+		_, err := tx.Exec(context.Background(), insertIdentity, uuid.New(), w.tenantA, w.contactA, connA, strings.Repeat("a", 255))
+		require.NoError(t, err)
+	})
+	// A connection that has identities cannot be deleted (ON DELETE RESTRICT), not even by the owner.
+	_, err := w.d.Pool.Exec(context.Background(), `DELETE FROM channel_connections WHERE id = $1`, connA)
+	var pgErr *pgconn.PgError
+	require.True(t, errors.As(err, &pgErr))
+	require.Equal(t, "23001", pgErr.Code, "restrict_violation: ON DELETE RESTRICT")
+}
