@@ -265,6 +265,7 @@ func (r *fakeRepo) IsMember(_ context.Context, _, inbox, user uuid.UUID) (bool, 
 type env struct {
 	svc     *app.Service
 	conns   *fakeConns
+	lim     *toggleLimiter
 	tenants *fakeTenants
 	repo    *fakeRepo
 	auth    *fakeAuth
@@ -279,14 +280,15 @@ func newEnv(t *testing.T) env {
 	t.Helper()
 	steps := &[]string{}
 	conns := newFakeConns(steps)
+	lim := &toggleLimiter{}
 	tenants := &fakeTenants{roles: map[uuid.UUID]string{}, log: steps}
-	e := env{conns: conns, tenants: tenants, repo: newRepo(steps), tx: &fakeTx{}, log: steps, logs: &bytes.Buffer{}, tenant: id.New()}
+	e := env{lim: lim, conns: conns, tenants: tenants, repo: newRepo(steps), tx: &fakeTx{}, log: steps, logs: &bytes.Buffer{}, tenant: id.New()}
 	e.admin = app.Actor{TenantID: e.tenant, UserID: id.New(), Admin: true}
 	e.auth = &fakeAuth{actor: e.admin}
 	e.svc = app.NewService(app.Deps{
 		Auth: e.auth, Tx: e.tx, Repo: e.repo,
 		Tenants: tenants, Users: fakeUsers{},
-		Connections: conns, Limiter: allowAll{}, Clock: fixedClock{}, IDs: id.Random{},
+		Connections: conns, Limiter: lim, Clock: fixedClock{}, IDs: id.Random{},
 		Logger: slog.New(slog.NewTextHandler(e.logs, nil)),
 	})
 	return e
@@ -321,6 +323,9 @@ func (e env) seed(t *testing.T, name string) domain.Inbox {
 	return got
 }
 
-type allowAll struct{}
+// toggleLimiter allows every event until deny is set.
+type toggleLimiter struct{ deny bool }
 
-func (allowAll) Allow(context.Context, string, string) (bool, time.Duration) { return true, 0 }
+func (l *toggleLimiter) Allow(context.Context, string, string) (bool, time.Duration) {
+	return !l.deny, time.Minute
+}

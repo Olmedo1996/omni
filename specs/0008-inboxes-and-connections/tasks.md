@@ -65,7 +65,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T5, T6
 
-## T8 · inboxes: crear, desconectar, reconectar y archivar  [estado: todo]
+## T8 · inboxes: crear, desconectar, reconectar y archivar  [estado: done]
 - Módulo dueño: inboxes
 - Depende de: T6, T7
 - Archivos probables: `internal/modules/inboxes/app/{create.go,disconnect.go,reconnect.go,archive.go}` (+tests), `security_log.go`, `metrics.go`
