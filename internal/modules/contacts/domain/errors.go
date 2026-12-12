@@ -1,0 +1,99 @@
+// Package domain holds the contacts rules: normalising email and phone, the states of a
+// contact (active, blocked, deleted, erased) as pure transitions, notes and the signed
+// cursor of the lists (spec 0007). No infrastructure imports.
+package domain
+
+import (
+	"errors"
+	"strings"
+
+	"github.com/google/uuid"
+)
+
+// Errors of the contacts use cases. The HTTP adapter maps each one to a status and code.
+var (
+	ErrForbidden       = errors.New("contacts: forbidden")
+	ErrNotFound        = errors.New("contacts: not found")
+	ErrVersionConflict = errors.New("contacts: version conflict")
+	// ErrContactDeleted means the action needs an active contact and this one is deleted
+	// (409 contact_deleted): restore it first.
+	ErrContactDeleted = errors.New("contacts: contact is deleted")
+	// ErrContactErased means the contact had its personal data removed: it cannot be
+	// edited, blocked or restored (409 contact_erased, 422 when blocking).
+	ErrContactErased = errors.New("contacts: contact is erased")
+	// ErrInvalidCursor is a cursor that is not ours, is for another company or order, or
+	// was changed (422 invalid_cursor).
+	ErrInvalidCursor = errors.New("contacts: invalid cursor")
+	// ErrInvalidExternalID is an identity id that cannot be stored; ingest treats the
+	// message as unprocessable.
+	ErrInvalidExternalID = errors.New("contacts: invalid external id")
+	// ErrConnectionNotInTenant means the connection of an identity is not a connection of
+	// this company (the foreign key said no): an error of the caller, never a 500.
+	ErrConnectionNotInTenant = errors.New("contacts: connection does not belong to the company")
+	// ErrConflictUnresolved means ResolveByIdentity lost a race twice and could not read
+	// the winner. It should not happen; the caller retries the message.
+	ErrConflictUnresolved = errors.New("contacts: could not resolve a conflict")
+)
+
+// DuplicateError says another contact already has the email or phone. ExistingID is the
+// contact, set only when it is not deleted (a deleted one is not visible to the caller).
+type DuplicateError struct {
+	ExistingID uuid.UUID
+	Deleted    bool
+}
+
+func (e *DuplicateError) Error() string {
+	if e.Deleted {
+		return "contacts: a deleted contact has that email or phone"
+	}
+	return "contacts: another contact has that email or phone"
+}
+
+// Field error codes (problem+json errors[].code).
+const (
+	CodeRequired          = "required"
+	CodeTooLong           = "too_long"
+	CodeTooShort          = "too_short"
+	CodeInvalidEmail      = "invalid_email"
+	CodeInvalidPhone      = "invalid_phone"
+	CodeInvalidCharacters = "invalid_characters"
+)
+
+// FieldError is one invalid field. It is an error so the normalising functions can
+// return it as a plain error.
+type FieldError struct {
+	Field string
+	Code  string
+}
+
+func (e FieldError) Error() string { return e.Field + ": " + e.Code }
+
+// ValidationError lists the invalid fields of a request (422).
+type ValidationError struct {
+	Fields []FieldError
+}
+
+func (e *ValidationError) Error() string {
+	parts := make([]string, len(e.Fields))
+	for i, f := range e.Fields {
+		parts[i] = f.Error()
+	}
+	return "contacts: invalid " + strings.Join(parts, ", ")
+}
+
+// validation turns the field errors among errs into one *ValidationError, or nil if
+// there is none. Errors that are not FieldErrors are ignored (the callers pass only
+// FieldErrors or nil).
+func validation(errs ...error) error {
+	var fields []FieldError
+	for _, err := range errs {
+		var fe FieldError
+		if errors.As(err, &fe) {
+			fields = append(fields, fe)
+		}
+	}
+	if len(fields) == 0 {
+		return nil
+	}
+	return &ValidationError{Fields: fields}
+}

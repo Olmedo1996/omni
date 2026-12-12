@@ -38,7 +38,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: migración sí
 - Paralelizable con: T5b, T7a
 
-## T4 · contacts: dominio  [estado: todo]
+## T4 · contacts: dominio  [estado: done]
 - Módulo dueño: contacts
 - Depende de: —
 - Archivos probables: `internal/modules/contacts/domain/{email.go,phone.go,contact.go,note.go,cursor.go,errors.go}` y tests
