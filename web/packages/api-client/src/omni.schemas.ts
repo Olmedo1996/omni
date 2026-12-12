@@ -616,6 +616,65 @@ export interface EraseContactRequest {
 }
 
 /**
+ * An internal note on a contact, in plain text and never shown to the customer.
+ */
+export interface ContactNote {
+  id: string;
+  body: string;
+  author: UserRef;
+  created_at: string;
+  /** @nullable */
+  edited_at: string | null;
+}
+
+export interface ContactNoteList {
+  items: ContactNote[];
+  /** @nullable */
+  next_cursor: string | null;
+}
+
+export interface NoteRequest {
+  /**
+     * 1 to 5,000 characters after trimming; line breaks are allowed.
+     * @maxLength 20000
+     */
+  body: string;
+}
+
+export type ContactEventKind = typeof ContactEventKind[keyof typeof ContactEventKind];
+
+
+export const ContactEventKind = {
+  created: 'created',
+  updated: 'updated',
+  blocked: 'blocked',
+  unblocked: 'unblocked',
+  deleted: 'deleted',
+  restored: 'restored',
+  restored_by_message: 'restored_by_message',
+  erased: 'erased',
+} as const;
+
+/**
+ * One entry of the history of a contact. It names the fields that changed, never their values.
+ */
+export interface ContactEvent {
+  id: string;
+  kind: ContactEventKind;
+  /** Only for kind updated. */
+  fields?: string[];
+  /** Null when the system did it (message ingestion). */
+  actor: UserRef | null;
+  created_at: string;
+}
+
+export interface ContactEventList {
+  items: ContactEvent[];
+  /** @nullable */
+  next_cursor: string | null;
+}
+
+/**
  * All fields are optional, an empty string means none. A contact with only a name is valid.
  */
 export interface CreateContactRequest {
@@ -743,4 +802,14 @@ export const ListContactsSort = {
   name: 'name',
   recent: 'recent',
 } as const;
+
+export type ListContactNotesParams = {
+  /** @maxLength 1024 */
+  cursor?: string;
+};
+
+export type ListContactHistoryParams = {
+  /** @maxLength 1024 */
+  cursor?: string;
+};
 

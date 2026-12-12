@@ -112,6 +112,12 @@ paths:
     $ref: "./paths/contacts.yaml#/restoreContact"
   /api/v1/contacts/{id}/erase:
     $ref: "./paths/contacts.yaml#/eraseContact"
+  /api/v1/contacts/{id}/notes:
+    $ref: "./paths/contacts.yaml#/notes"
+  /api/v1/contacts/{id}/notes/{note_id}:
+    $ref: "./paths/contacts.yaml#/note"
+  /api/v1/contacts/{id}/history:
+    $ref: "./paths/contacts.yaml#/history"
 components:
   schemas:
     Problem:
@@ -232,6 +238,16 @@ components:
       $ref: "./schemas/contacts.yaml#/BlockContactRequest"
     EraseContactRequest:
       $ref: "./schemas/contacts.yaml#/EraseContactRequest"
+    ContactNote:
+      $ref: "./schemas/contacts.yaml#/ContactNote"
+    ContactNoteList:
+      $ref: "./schemas/contacts.yaml#/ContactNoteList"
+    NoteRequest:
+      $ref: "./schemas/contacts.yaml#/NoteRequest"
+    ContactEvent:
+      $ref: "./schemas/contacts.yaml#/ContactEvent"
+    ContactEventList:
+      $ref: "./schemas/contacts.yaml#/ContactEventList"
     CreateContactRequest:
       $ref: "./schemas/contacts.yaml#/CreateContactRequest"
     UpdateContactRequest:

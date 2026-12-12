@@ -101,7 +101,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: contrato sí
 - Paralelizable con: T7b, T9 (un archivo de handler por tema)
 
-## T9 · contacts: notas e historial  [estado: todo]
+## T9 · contacts: notas e historial  [estado: done]
 - Módulo dueño: contacts
 - Depende de: T7a
 - Archivos probables: `contracts/openapi/paths/contacts.yaml` (notas e historial), `app/{notes,history}.go`, `adapters/http/handler_notes.go`, `tests/isolation/contacts.go`, tests

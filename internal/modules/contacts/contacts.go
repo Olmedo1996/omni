@@ -111,10 +111,11 @@ func (m *Module) Get(ctx context.Context, id uuid.UUID) (Contact, error) {
 }
 
 // RateLimits are the rate limit policies of the module (spec 0007 §7): creating contacts
-// 60 per minute and person. The notes policy joins it with the notes routes.
+// and writing notes, 60 per minute and person.
 func RateLimits() map[string]ratelimit.Limit {
 	return map[string]ratelimit.Limit{
 		app.PolicyCreate: {Rate: 60, Period: time.Minute},
+		app.PolicyNote:   {Rate: 60, Period: time.Minute},
 	}
 }
 

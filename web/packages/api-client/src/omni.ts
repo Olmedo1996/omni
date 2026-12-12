@@ -16,7 +16,10 @@ import type {
   BlockContactRequest,
   ChangePasswordRequest,
   Contact,
+  ContactEventList,
   ContactList,
+  ContactNote,
+  ContactNoteList,
   CreateContactRequest,
   CreateInboxRequest,
   CreateInvitationRequest,
@@ -33,6 +36,8 @@ import type {
   InvitationList,
   InvitationPreview,
   InvitationTokenRequest,
+  ListContactHistoryParams,
+  ListContactNotesParams,
   ListContactsParams,
   ListInboxesParams,
   LoginRequest,
@@ -40,6 +45,7 @@ import type {
   Member,
   MemberList,
   NotFoundResponse,
+  NoteRequest,
   PreconditionRequiredResponse,
   Problem,
   ProviderList,
@@ -3520,6 +3526,395 @@ export const eraseContact = async (id: string,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(eraseContactRequest)
+  }
+);}
+
+
+
+export type listContactNotesResponse200 = {
+  data: ContactNoteList
+  status: 200
+}
+
+export type listContactNotesResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listContactNotesResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listContactNotesResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type listContactNotesResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listContactNotesResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type listContactNotesResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listContactNotesResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listContactNotesResponseSuccess = (listContactNotesResponse200) & {
+  headers: Headers;
+};
+export type listContactNotesResponseError = (listContactNotesResponse401 | listContactNotesResponse403 | listContactNotesResponse404 | listContactNotesResponse409 | listContactNotesResponse422 | listContactNotesResponse429 | listContactNotesResponse503) & {
+  headers: Headers;
+};
+
+export type listContactNotesResponse = (listContactNotesResponseSuccess | listContactNotesResponseError)
+
+export const getListContactNotesUrl = (id: string,
+    params?: ListContactNotesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/contacts/${id}/notes?${stringifiedParams}` : `/api/v1/contacts/${id}/notes`
+}
+
+/**
+ * Permission contacts.read. Newest first, 50 per page. The notes of a deleted contact are for people with contacts.delete.
+ * @summary Notes of a contact
+ */
+export const listContactNotes = async (id: string,
+    params?: ListContactNotesParams, options?: Parameters<typeof customFetch>[1]): Promise<listContactNotesResponse> => {
+
+  return customFetch<listContactNotesResponse>(getListContactNotesUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createContactNoteResponse201 = {
+  data: ContactNote
+  status: 201
+}
+
+export type createContactNoteResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type createContactNoteResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type createContactNoteResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type createContactNoteResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type createContactNoteResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type createContactNoteResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type createContactNoteResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type createContactNoteResponseSuccess = (createContactNoteResponse201) & {
+  headers: Headers;
+};
+export type createContactNoteResponseError = (createContactNoteResponse401 | createContactNoteResponse403 | createContactNoteResponse404 | createContactNoteResponse409 | createContactNoteResponse422 | createContactNoteResponse429 | createContactNoteResponse503) & {
+  headers: Headers;
+};
+
+export type createContactNoteResponse = (createContactNoteResponseSuccess | createContactNoteResponseError)
+
+export const getCreateContactNoteUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/contacts/${id}/notes`
+}
+
+/**
+ * Permission contacts.write. Requires X-CSRF-Token. 60 per minute and person. A deleted or erased contact takes no notes.
+ * @summary Add a note to a contact
+ */
+export const createContactNote = async (id: string,
+    noteRequest: NoteRequest, options?: Parameters<typeof customFetch>[1]): Promise<createContactNoteResponse> => {
+
+  return customFetch<createContactNoteResponse>(getCreateContactNoteUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(noteRequest)
+  }
+);}
+
+
+
+export type updateContactNoteResponse200 = {
+  data: ContactNote
+  status: 200
+}
+
+export type updateContactNoteResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateContactNoteResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type updateContactNoteResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type updateContactNoteResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type updateContactNoteResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type updateContactNoteResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type updateContactNoteResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type updateContactNoteResponseSuccess = (updateContactNoteResponse200) & {
+  headers: Headers;
+};
+export type updateContactNoteResponseError = (updateContactNoteResponse401 | updateContactNoteResponse403 | updateContactNoteResponse404 | updateContactNoteResponse409 | updateContactNoteResponse422 | updateContactNoteResponse429 | updateContactNoteResponse503) & {
+  headers: Headers;
+};
+
+export type updateContactNoteResponse = (updateContactNoteResponseSuccess | updateContactNoteResponseError)
+
+export const getUpdateContactNoteUrl = (id: string,
+    noteId: string,) => {
+
+
+
+
+  return `/api/v1/contacts/${id}/notes/${noteId}`
+}
+
+/**
+ * Only its author. Requires X-CSRF-Token. A deleted contact's notes cannot be edited until it is restored.
+ * @summary Edit a note
+ */
+export const updateContactNote = async (id: string,
+    noteId: string,
+    noteRequest: NoteRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateContactNoteResponse> => {
+
+  return customFetch<updateContactNoteResponse>(getUpdateContactNoteUrl(id,noteId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(noteRequest)
+  }
+);}
+
+
+
+export type deleteContactNoteResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteContactNoteResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type deleteContactNoteResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type deleteContactNoteResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type deleteContactNoteResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type deleteContactNoteResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type deleteContactNoteResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type deleteContactNoteResponseSuccess = (deleteContactNoteResponse204) & {
+  headers: Headers;
+};
+export type deleteContactNoteResponseError = (deleteContactNoteResponse401 | deleteContactNoteResponse403 | deleteContactNoteResponse404 | deleteContactNoteResponse409 | deleteContactNoteResponse429 | deleteContactNoteResponse503) & {
+  headers: Headers;
+};
+
+export type deleteContactNoteResponse = (deleteContactNoteResponseSuccess | deleteContactNoteResponseError)
+
+export const getDeleteContactNoteUrl = (id: string,
+    noteId: string,) => {
+
+
+
+
+  return `/api/v1/contacts/${id}/notes/${noteId}`
+}
+
+/**
+ * Its author or someone with contacts.delete. Requires X-CSRF-Token. The note is really deleted.
+ * @summary Delete a note
+ */
+export const deleteContactNote = async (id: string,
+    noteId: string, options?: Parameters<typeof customFetch>[1]): Promise<deleteContactNoteResponse> => {
+
+  return customFetch<deleteContactNoteResponse>(getDeleteContactNoteUrl(id,noteId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type listContactHistoryResponse200 = {
+  data: ContactEventList
+  status: 200
+}
+
+export type listContactHistoryResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listContactHistoryResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listContactHistoryResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type listContactHistoryResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listContactHistoryResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type listContactHistoryResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listContactHistoryResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listContactHistoryResponseSuccess = (listContactHistoryResponse200) & {
+  headers: Headers;
+};
+export type listContactHistoryResponseError = (listContactHistoryResponse401 | listContactHistoryResponse403 | listContactHistoryResponse404 | listContactHistoryResponse409 | listContactHistoryResponse422 | listContactHistoryResponse429 | listContactHistoryResponse503) & {
+  headers: Headers;
+};
+
+export type listContactHistoryResponse = (listContactHistoryResponseSuccess | listContactHistoryResponseError)
+
+export const getListContactHistoryUrl = (id: string,
+    params?: ListContactHistoryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/contacts/${id}/history?${stringifiedParams}` : `/api/v1/contacts/${id}/history`
+}
+
+/**
+ * Permission contacts.read. Newest first, 50 per page. Read only; it survives erasing the contact.
+ * @summary History of a contact
+ */
+export const listContactHistory = async (id: string,
+    params?: ListContactHistoryParams, options?: Parameters<typeof customFetch>[1]): Promise<listContactHistoryResponse> => {
+
+  return customFetch<listContactHistoryResponse>(getListContactHistoryUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

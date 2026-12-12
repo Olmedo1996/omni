@@ -157,3 +157,76 @@ EraseContactRequest:
     confirm:
       type: boolean
       description: Must be true. Erasing removes the personal data for good.
+ContactNote:
+  type: object
+  description: An internal note on a contact, in plain text and never shown to the customer.
+  required: [id, body, author, created_at, edited_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    body:
+      type: string
+    author:
+      $ref: "#/UserRef"
+    created_at:
+      type: string
+      format: date-time
+    edited_at:
+      type: string
+      format: date-time
+      nullable: true
+ContactNoteList:
+  type: object
+  required: [items, next_cursor]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/ContactNote"
+    next_cursor:
+      type: string
+      nullable: true
+NoteRequest:
+  type: object
+  required: [body]
+  properties:
+    body:
+      type: string
+      maxLength: 20000
+      description: 1 to 5,000 characters after trimming; line breaks are allowed.
+ContactEvent:
+  type: object
+  description: One entry of the history of a contact. It names the fields that changed, never their values.
+  required: [id, kind, actor, created_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    kind:
+      type: string
+      enum: [created, updated, blocked, unblocked, deleted, restored, restored_by_message, erased]
+    fields:
+      type: array
+      items:
+        type: string
+      description: Only for kind updated.
+    actor:
+      allOf:
+      - $ref: "#/UserRef"
+      nullable: true
+      description: Null when the system did it (message ingestion).
+    created_at:
+      type: string
+      format: date-time
+ContactEventList:
+  type: object
+  required: [items, next_cursor]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/ContactEvent"
+    next_cursor:
+      type: string
+      nullable: true

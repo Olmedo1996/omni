@@ -13,6 +13,7 @@ import (
 // routes to the contract (T7a onward) adds its operations here; the tables are seeded now.
 func contactsModule() Module {
 	contact := Ref(func(c Company) uuid.UUID { return c.ContactID })
+	note := Ref(func(c Company) uuid.UUID { return c.NoteID })
 	blocked := Ref(func(c Company) uuid.UUID { return c.BlockedContactID })
 	deleted := Ref(func(c Company) uuid.UUID { return c.DeletedContactID })
 	// The seeded contact is at version 1.
@@ -30,6 +31,13 @@ func contactsModule() Module {
 			{ID: "restoreContact", Class: Tenant, PathIDs: map[string]Ref{"id": deleted}},
 			{ID: "eraseContact", Class: Tenant, PathIDs: map[string]Ref{"id": contact},
 				Body: func(Company) map[string]any { return map[string]any{"confirm": true} }},
+			{ID: "listContactNotes", Class: Tenant, PathIDs: map[string]Ref{"id": contact}, Plain: map[string]string{"cursor": ""}},
+			{ID: "createContactNote", Class: Tenant, PathIDs: map[string]Ref{"id": contact},
+				Body: func(c Company) map[string]any { return map[string]any{"body": c.Mark + " a new note"} }},
+			{ID: "updateContactNote", Class: Tenant, PathIDs: map[string]Ref{"id": contact, "note_id": note},
+				Body: func(c Company) map[string]any { return map[string]any{"body": c.Mark + " edited"} }},
+			{ID: "deleteContactNote", Class: Tenant, PathIDs: map[string]Ref{"id": contact, "note_id": note}},
+			{ID: "listContactHistory", Class: Tenant, PathIDs: map[string]Ref{"id": contact}, Plain: map[string]string{"cursor": ""}},
 			{ID: "createContact", Class: Tenant,
 				Body: func(c Company) map[string]any {
 					return map[string]any{"name": c.Mark + " new contact", "email": "new-" + id.New().String() + "@example.test"}

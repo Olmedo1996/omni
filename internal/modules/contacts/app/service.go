@@ -8,8 +8,11 @@ import (
 	"github.com/Olmedo1996/omni/internal/platform/id"
 )
 
-// PolicyCreate is the rate limit of creating contacts by hand, per person (spec 0007 §7).
-const PolicyCreate = "contacts.create_per_user"
+// Rate limit policies of spec 0007 §7: creating contacts by hand and writing notes, per person.
+const (
+	PolicyCreate = "contacts.create_per_user"
+	PolicyNote   = "contacts.note_per_user"
+)
 
 // Deps are the ports every use case shares.
 type Deps struct {

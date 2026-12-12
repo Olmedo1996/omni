@@ -25,6 +25,11 @@ type UseCases interface {
 	Delete(ctx context.Context, id uuid.UUID) error
 	Restore(ctx context.Context, id uuid.UUID) (app.ContactView, error)
 	Erase(ctx context.Context, id uuid.UUID, confirm bool) error
+	ListNotes(ctx context.Context, contact uuid.UUID, cursor string) (app.NotePage, error)
+	CreateNote(ctx context.Context, contact uuid.UUID, body string) (app.NoteView, error)
+	UpdateNote(ctx context.Context, contact, note uuid.UUID, body string) (app.NoteView, error)
+	DeleteNote(ctx context.Context, contact, note uuid.UUID) error
+	History(ctx context.Context, contact uuid.UUID, cursor string) (app.EventPage, error)
 	Create(ctx context.Context, in app.CreateInput) (app.ContactView, error)
 	Get(ctx context.Context, id uuid.UUID) (app.ContactView, error)
 	Update(ctx context.Context, id uuid.UUID, version int, in app.UpdateInput) (app.ContactView, error)
@@ -236,4 +241,83 @@ func (s *Server) EraseContact(ctx context.Context, req EraseContactRequestObject
 		return nil, ToHTTP(err)
 	}
 	return EraseContact204Response{}, nil
+}
+
+func toNote(n app.NoteView) ContactNote {
+	return ContactNote{
+		Id: n.ID, Body: n.Body, Author: UserRef{UserId: n.AuthorID, DisplayName: n.AuthorName},
+		CreatedAt: n.CreatedAt, EditedAt: n.EditedAt,
+	}
+}
+
+// ListContactNotes implements GET /api/v1/contacts/{id}/notes.
+func (s *Server) ListContactNotes(ctx context.Context, req ListContactNotesRequestObject) (ListContactNotesResponseObject, error) {
+	page, err := s.uc.ListNotes(ctx, req.Id, deref(req.Params.Cursor))
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := ListContactNotes200JSONResponse{Items: make([]ContactNote, len(page.Items))}
+	for i, n := range page.Items {
+		out.Items[i] = toNote(n)
+	}
+	if page.NextCursor != "" {
+		out.NextCursor = &page.NextCursor
+	}
+	return out, nil
+}
+
+// CreateContactNote implements POST /api/v1/contacts/{id}/notes.
+func (s *Server) CreateContactNote(ctx context.Context, req CreateContactNoteRequestObject) (CreateContactNoteResponseObject, error) {
+	if req.Body == nil {
+		return nil, badBody()
+	}
+	n, err := s.uc.CreateNote(ctx, req.Id, req.Body.Body)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return CreateContactNote201JSONResponse(toNote(n)), nil
+}
+
+// UpdateContactNote implements PATCH /api/v1/contacts/{id}/notes/{note_id}.
+func (s *Server) UpdateContactNote(ctx context.Context, req UpdateContactNoteRequestObject) (UpdateContactNoteResponseObject, error) {
+	if req.Body == nil {
+		return nil, badBody()
+	}
+	n, err := s.uc.UpdateNote(ctx, req.Id, req.NoteId, req.Body.Body)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return UpdateContactNote200JSONResponse(toNote(n)), nil
+}
+
+// DeleteContactNote implements DELETE /api/v1/contacts/{id}/notes/{note_id}.
+func (s *Server) DeleteContactNote(ctx context.Context, req DeleteContactNoteRequestObject) (DeleteContactNoteResponseObject, error) {
+	if err := s.uc.DeleteNote(ctx, req.Id, req.NoteId); err != nil {
+		return nil, ToHTTP(err)
+	}
+	return DeleteContactNote204Response{}, nil
+}
+
+// ListContactHistory implements GET /api/v1/contacts/{id}/history.
+func (s *Server) ListContactHistory(ctx context.Context, req ListContactHistoryRequestObject) (ListContactHistoryResponseObject, error) {
+	page, err := s.uc.History(ctx, req.Id, deref(req.Params.Cursor))
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := ListContactHistory200JSONResponse{Items: make([]ContactEvent, len(page.Items))}
+	for i, e := range page.Items {
+		ev := ContactEvent{Id: e.ID, Kind: ContactEventKind(e.Kind), CreatedAt: e.CreatedAt}
+		if len(e.Fields) > 0 {
+			f := e.Fields
+			ev.Fields = &f
+		}
+		if e.ActorID != nil {
+			ev.Actor = &UserRef{UserId: *e.ActorID, DisplayName: e.ActorName}
+		}
+		out.Items[i] = ev
+	}
+	if page.NextCursor != "" {
+		out.NextCursor = &page.NextCursor
+	}
+	return out, nil
 }
