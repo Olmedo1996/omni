@@ -42,6 +42,8 @@ type (
 	FieldError = domain.FieldError
 	// AccountInUseError says who holds an account that is already connected.
 	AccountInUseError = domain.AccountInUseError
+	// Details is a connection with its configuration and webhook URL (administrators).
+	Details = domain.Details
 	// ProviderInfo is a provider as the API lists it.
 	ProviderInfo = app.Info
 	// Prepared is an account whose fields were validated; Verify and ConnectTx take it.
@@ -58,13 +60,15 @@ const (
 
 // Errors of the provider contract and the registry, re-exported.
 var (
-	ErrRejected          = domain.ErrRejected
-	ErrUnavailable       = domain.ErrUnavailable
-	ErrAccountInUse      = domain.ErrAccountInUse
-	ErrNotFound          = domain.ErrNotFound
-	ErrDuplicateProvider = domain.ErrDuplicateProvider
-	ErrRegistryFrozen    = domain.ErrRegistryFrozen
-	ErrUnknownProvider   = domain.ErrUnknownProvider
+	ErrRejected           = domain.ErrRejected
+	ErrUnavailable        = domain.ErrUnavailable
+	ErrAccountInUse       = domain.ErrAccountInUse
+	ErrNotFound           = domain.ErrNotFound
+	ErrDuplicateProvider  = domain.ErrDuplicateProvider
+	ErrRegistryFrozen     = domain.ErrRegistryFrozen
+	ErrUnknownProvider    = domain.ErrUnknownProvider
+	ErrExternalIDMismatch = domain.ErrExternalIDMismatch
+	ErrNotDisconnected    = domain.ErrNotDisconnected
 )
 
 // Deps are what the module needs. A zero Deps is enough to register providers (tests).
@@ -132,4 +136,29 @@ func (m *Module) Get(ctx context.Context, id uuid.UUID) (Connection, error) {
 // (action: created|reconnected|disconnected|archived; result: ok|conflict|rejected|unavailable).
 func (m *Module) Record(ctx context.Context, provider, action, result string) {
 	m.svc.Record(ctx, provider, action, result)
+}
+
+// DisconnectTx disconnects a connection and erases its secrets, in the transaction of ctx.
+// It is idempotent.
+func (m *Module) DisconnectTx(ctx context.Context, id uuid.UUID) error {
+	return m.svc.DisconnectTx(ctx, id)
+}
+
+// ReconnectTx reactivates a disconnected connection with new credentials of the same
+// account, in the transaction of ctx. A taken account is an *AccountInUseError and the
+// caller must roll back.
+func (m *Module) ReconnectTx(ctx context.Context, id uuid.UUID, p Prepared) (Connection, error) {
+	return m.svc.ReconnectTx(ctx, id, p)
+}
+
+// Details returns the connection with its configuration and webhook URL. The caller
+// checks that the person is an administrator.
+func (m *Module) Details(ctx context.Context, id uuid.UUID) (Details, error) {
+	return m.svc.Details(ctx, id)
+}
+
+// ResolveWebhook finds the active connection of a webhook token. It opens its own
+// transaction for the company inside the token; ctx must have none.
+func (m *Module) ResolveWebhook(ctx context.Context, token string) (Connection, error) {
+	return m.svc.ResolveWebhook(ctx, token)
 }

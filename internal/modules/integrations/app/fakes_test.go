@@ -41,7 +41,8 @@ func (f *fakeTx) WithTenant(ctx context.Context, fn func(context.Context) error)
 // row is a stored connection as the fake repository keeps it.
 type row struct {
 	app.NewConnection
-	status domain.Status
+	status       domain.Status
+	disconnected bool
 }
 
 // fakeRepo is an in-memory repository. taken holds accounts of OTHER companies: the
@@ -154,3 +155,46 @@ func newEnv(t *testing.T) env {
 }
 
 func (e env) ctx() context.Context { return ptenancy.WithTenantID(context.Background(), e.tenant) }
+
+func (r *fakeRepo) ActiveByWebhookHash(_ context.Context, tenant uuid.UUID, hash []byte) (domain.Connection, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, x := range r.rows {
+		if x.TenantID == tenant && x.status == domain.StatusActive && bytes.Equal(x.WebhookTokenHash, hash) {
+			return domain.Connection{ID: x.ID, TenantID: x.TenantID, Provider: x.Provider, ExternalID: x.ExternalID, Status: x.status}, nil
+		}
+	}
+	return domain.Connection{}, domain.ErrNotFound
+}
+
+func (r *fakeRepo) Disconnect(_ context.Context, tenant, id uuid.UUID, _ time.Time) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	x, ok := r.rows[id]
+	if !ok || x.TenantID != tenant || x.status != domain.StatusActive {
+		return false, nil
+	}
+	x.status, x.disconnected = domain.StatusDisconnected, true
+	x.CredentialsEnc, x.WebhookTokenEnc, x.WebhookTokenHash = nil, nil, nil
+	return true, nil
+}
+
+func (r *fakeRepo) Reactivate(_ context.Context, a app.Reactivation) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	x, ok := r.rows[a.ID]
+	if !ok || x.status != domain.StatusDisconnected {
+		return false, nil
+	}
+	if r.taken[[2]string{x.Provider, x.ExternalID}] {
+		return false, domain.ErrAccountInUse
+	}
+	for _, y := range r.rows {
+		if y.status == domain.StatusActive && y.Provider == x.Provider && y.ExternalID == x.ExternalID {
+			return false, domain.ErrAccountInUse
+		}
+	}
+	x.status = domain.StatusActive
+	x.CredentialsEnc, x.WebhookTokenEnc, x.WebhookTokenHash, x.KeyID = a.CredentialsEnc, a.WebhookTokenEnc, a.WebhookTokenHash, a.KeyID
+	return true, nil
+}

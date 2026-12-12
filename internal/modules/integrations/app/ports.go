@@ -48,4 +48,26 @@ type Repository interface {
 	// ActiveByAccount returns the company's own active connection of the account, or
 	// domain.ErrNotFound.
 	ActiveByAccount(ctx context.Context, tenant uuid.UUID, provider, externalID string) (uuid.UUID, error)
+	// ActiveByWebhookHash returns the active connection of the company whose token has
+	// that hash, or domain.ErrNotFound.
+	ActiveByWebhookHash(ctx context.Context, tenant uuid.UUID, hash []byte) (domain.Connection, error)
+	// Disconnect turns an active connection into a disconnected one and erases its
+	// secrets. It returns false when it was not active (idempotent).
+	Disconnect(ctx context.Context, tenant, id uuid.UUID, now time.Time) (bool, error)
+	// Reactivate makes a disconnected connection active again with new secrets. It
+	// returns false when it was not disconnected, and domain.ErrAccountInUse when
+	// another active connection took the account meanwhile. In that case the
+	// transaction is still usable.
+	Reactivate(ctx context.Context, r Reactivation) (bool, error)
+}
+
+// Reactivation is the data of a reconnection. The blobs are already encrypted.
+type Reactivation struct {
+	ID, TenantID     uuid.UUID
+	Config           map[string]string
+	CredentialsEnc   []byte
+	WebhookTokenEnc  []byte
+	WebhookTokenHash []byte
+	KeyID            int16
+	Now              time.Time
 }

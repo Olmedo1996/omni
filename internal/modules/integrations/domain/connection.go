@@ -57,3 +57,11 @@ var (
 	// ErrNotDisconnected means a reconnection was asked for a connection that is active.
 	ErrNotDisconnected = errors.New("integrations: the connection is not disconnected")
 )
+
+// Details is a connection with what only an administrator sees: the configuration
+// (never secrets) and the webhook URL. WebhookURL is empty when the connection is
+// disconnected or its token cannot be decrypted.
+type Details struct {
+	Connection
+	WebhookURL string
+}

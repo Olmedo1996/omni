@@ -47,7 +47,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T7
 
-## T6 · integrations: desconectar, reconectar, detalle y webhook  [estado: todo]
+## T6 · integrations: desconectar, reconectar, detalle y webhook  [estado: done]
 - Módulo dueño: integrations
 - Depende de: T5
 - Archivos probables: `internal/modules/integrations/app/{disconnect.go,reconnect.go,details.go,resolve.go}` (+tests), `adapters/postgres/repo.go`, `integrations.go`

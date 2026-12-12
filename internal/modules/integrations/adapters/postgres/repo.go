@@ -11,6 +11,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/Olmedo1996/omni/internal/modules/integrations/adapters/postgres/sqlcgen"
@@ -101,4 +102,65 @@ func (Repo) ActiveByAccount(ctx context.Context, tenant uuid.UUID, provider, ext
 	return run(ctx, "get active by account", func(ctx context.Context, q *sqlcgen.Queries) (uuid.UUID, error) {
 		return q.GetActiveByAccount(ctx, sqlcgen.GetActiveByAccountParams{TenantID: tenant, Provider: provider, ExternalID: externalID})
 	})
+}
+
+// ActiveByWebhookHash implements app.Repository.
+func (Repo) ActiveByWebhookHash(ctx context.Context, tenant uuid.UUID, hash []byte) (domain.Connection, error) {
+	r, err := run(ctx, "get by webhook hash", func(ctx context.Context, q *sqlcgen.Queries) (sqlcgen.GetActiveByWebhookHashRow, error) {
+		return q.GetActiveByWebhookHash(ctx, sqlcgen.GetActiveByWebhookHashParams{TenantID: tenant, Hash: hash})
+	})
+	if err != nil {
+		return domain.Connection{}, err
+	}
+	return domain.Connection{ID: r.ID, TenantID: r.TenantID, Provider: r.Provider, ExternalID: r.ExternalID,
+		Status: domain.Status(r.Status), CredentialsSet: true}, nil
+}
+
+// Disconnect implements app.Repository.
+func (Repo) Disconnect(ctx context.Context, tenant, id uuid.UUID, now time.Time) (bool, error) {
+	n, err := run(ctx, "disconnect", func(ctx context.Context, q *sqlcgen.Queries) (int64, error) {
+		return q.DisconnectConnection(ctx, sqlcgen.DisconnectConnectionParams{TenantID: tenant, ID: id, Now: now})
+	})
+	return n == 1, err
+}
+
+// activeAccountIndex is the partial unique index of one active connection per account.
+const activeAccountIndex = "channel_connections_active_account"
+
+// Reactivate implements app.Repository. An UPDATE has no ON CONFLICT, and a unique
+// violation aborts the whole transaction, so the UPDATE runs inside a SAVEPOINT (in pgx,
+// Begin on an open transaction creates one): on a conflict only the savepoint is rolled
+// back and the transaction stays usable for the caller to read who holds the account.
+func (Repo) Reactivate(ctx context.Context, r app.Reactivation) (bool, error) {
+	t, err := tx.From(ctx)
+	if err != nil {
+		return false, err
+	}
+	cfg, err := json.Marshal(r.Config)
+	if err != nil {
+		return false, errors.New("integrations: cannot encode config")
+	}
+	ctx, cancel := context.WithTimeout(ctx, QueryTimeout)
+	defer cancel()
+	sp, err := t.Begin(ctx)
+	if err != nil {
+		return false, fmt.Errorf("integrations: reactivate: savepoint: %w", err)
+	}
+	n, err := sqlcgen.New(sp).ReactivateConnection(ctx, sqlcgen.ReactivateConnectionParams{
+		TenantID: r.TenantID, ID: r.ID, Config: cfg, CredentialsEnc: r.CredentialsEnc,
+		WebhookTokenEnc: r.WebhookTokenEnc, WebhookTokenHash: r.WebhookTokenHash,
+		KeyID: pgtype.Int2{Int16: r.KeyID, Valid: true}, Now: r.Now,
+	})
+	if err != nil {
+		_ = sp.Rollback(ctx) // back to the savepoint
+		var pg *pgconn.PgError
+		if errors.As(err, &pg) && pg.Code == "23505" && pg.ConstraintName == activeAccountIndex {
+			return false, domain.ErrAccountInUse
+		}
+		return false, fmt.Errorf("integrations: reactivate: %w", err)
+	}
+	if err := sp.Commit(ctx); err != nil { // releases the savepoint
+		return false, fmt.Errorf("integrations: reactivate: release: %w", err)
+	}
+	return n == 1, nil
 }

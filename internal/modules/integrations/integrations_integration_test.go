@@ -167,3 +167,122 @@ func TestGet_OfAnotherCompanyDoesNotExist(t *testing.T) {
 	_, err = read(b)
 	require.ErrorIs(t, err, integrations.ErrNotFound, fmt.Sprint(err))
 }
+
+func (e env) in(t *testing.T, c company, fn func(ctx context.Context) error) error {
+	t.Helper()
+	return e.r.WithTenant(c.ctx(), fn)
+}
+
+func TestDisconnectReconnect_ReusesTheRowAndRotatesTheToken(t *testing.T) {
+	e := newEnv(t)
+	c := e.company(t)
+	conn, err := e.connect(t, c, "acct-a", "t1")
+	require.NoError(t, err)
+
+	var first integrations.Details
+	require.NoError(t, e.in(t, c, func(ctx context.Context) error {
+		var err error
+		first, err = e.m.Details(ctx, conn.ID)
+		return err
+	}))
+	require.NotEmpty(t, first.WebhookURL)
+
+	require.NoError(t, e.in(t, c, func(ctx context.Context) error { return e.m.DisconnectTx(ctx, conn.ID) }))
+	require.NoError(t, e.in(t, c, func(ctx context.Context) error { return e.m.DisconnectTx(ctx, conn.ID) }), "idempotent")
+	var dump string
+	require.NoError(t, e.d.Pool.QueryRow(context.Background(), `SELECT row_to_json(x)::text FROM channel_connections x WHERE id = $1`, conn.ID).Scan(&dump))
+	require.NotContains(t, dump, `"credentials_enc":"\\x`)
+	var enc []byte
+	require.NoError(t, e.d.Pool.QueryRow(context.Background(), `SELECT credentials_enc FROM channel_connections WHERE id = $1`, conn.ID).Scan(&enc))
+	require.Nil(t, enc, "the secrets are erased")
+
+	p, err := e.m.Prepare(c.ctx(), "dev_fake", map[string]string{"account": "acct-a"}, map[string]string{"token": "t2"})
+	require.NoError(t, err, "a disconnected account can be prepared again")
+	require.NoError(t, e.in(t, c, func(ctx context.Context) error { _, err := e.m.ReconnectTx(ctx, conn.ID, p); return err }))
+
+	var second integrations.Details
+	require.NoError(t, e.in(t, c, func(ctx context.Context) error {
+		var err error
+		second, err = e.m.Details(ctx, conn.ID)
+		return err
+	}))
+	require.Equal(t, conn.ID, second.ID)
+	require.NotEqual(t, first.WebhookURL, second.WebhookURL, "reconnecting rotates the webhook token")
+
+	// The old URL stops resolving and the new one works.
+	oldTok := first.WebhookURL[len("https://app.example.com/webhooks/dev_fake/"):]
+	newTok := second.WebhookURL[len("https://app.example.com/webhooks/dev_fake/"):]
+	_, err = e.m.ResolveWebhook(context.Background(), oldTok)
+	require.ErrorIs(t, err, integrations.ErrNotFound)
+	got, err := e.m.ResolveWebhook(context.Background(), newTok)
+	require.NoError(t, err)
+	require.Equal(t, conn.ID, got.ID)
+}
+
+// The reconnection loses the race for the account: the savepoint keeps the transaction
+// usable so the answer can name who holds it, and nothing changes.
+func TestReconnect_AccountTakenMeanwhileUsesASavepoint(t *testing.T) {
+	e := newEnv(t)
+	a, b := e.company(t), e.company(t)
+	conn, err := e.connect(t, a, "contested", "t1")
+	require.NoError(t, err)
+	require.NoError(t, e.in(t, a, func(ctx context.Context) error { return e.m.DisconnectTx(ctx, conn.ID) }))
+	prepared, err := e.m.Prepare(a.ctx(), "dev_fake", map[string]string{"account": "contested"}, map[string]string{"token": "t2"})
+	require.NoError(t, err)
+
+	// Company B takes the free account.
+	_, err = e.connect(t, b, "contested", "t3")
+	require.NoError(t, err)
+
+	err = e.in(t, a, func(ctx context.Context) error {
+		_, err := e.m.ReconnectTx(ctx, conn.ID, prepared)
+		var inUse *integrations.AccountInUseError
+		require.ErrorAs(t, err, &inUse)
+		require.Equal(t, uuid.Nil, inUse.ConnectionID, "another company: no id")
+		// Still usable: this read would fail with "current transaction is aborted" otherwise.
+		got, gerr := e.m.Get(ctx, conn.ID)
+		require.NoError(t, gerr)
+		require.Equal(t, integrations.StatusDisconnected, got.Status)
+		return err // the caller rolls back
+	})
+	require.ErrorIs(t, err, integrations.ErrAccountInUse)
+}
+
+func TestReconnect_Refusals(t *testing.T) {
+	e := newEnv(t)
+	c := e.company(t)
+	conn, err := e.connect(t, c, "acct-r", "t1")
+	require.NoError(t, err)
+	other, err := e.m.Prepare(c.ctx(), "dev_fake", map[string]string{"account": "acct-other"}, map[string]string{"token": "t"})
+	require.NoError(t, err)
+
+	err = e.in(t, c, func(ctx context.Context) error { _, err := e.m.ReconnectTx(ctx, conn.ID, other); return err })
+	require.ErrorIs(t, err, integrations.ErrNotDisconnected)
+	require.NoError(t, e.in(t, c, func(ctx context.Context) error { return e.m.DisconnectTx(ctx, conn.ID) }))
+	err = e.in(t, c, func(ctx context.Context) error { _, err := e.m.ReconnectTx(ctx, conn.ID, other); return err })
+	require.ErrorIs(t, err, integrations.ErrExternalIDMismatch)
+}
+
+func TestResolveWebhook_AcrossCompanies(t *testing.T) {
+	e := newEnv(t)
+	a, b := e.company(t), e.company(t)
+	conn, err := e.connect(t, a, "acct-w", "t1")
+	require.NoError(t, err)
+	var d integrations.Details
+	require.NoError(t, e.in(t, a, func(ctx context.Context) error {
+		var err error
+		d, err = e.m.Details(ctx, conn.ID)
+		return err
+	}))
+	tok := d.WebhookURL[len("https://app.example.com/webhooks/dev_fake/"):]
+	got, err := e.m.ResolveWebhook(context.Background(), tok)
+	require.NoError(t, err)
+	require.Equal(t, a.id, got.TenantID)
+
+	// The same secret under another company's id does not resolve.
+	raw, err := base64.RawURLEncoding.DecodeString(tok)
+	require.NoError(t, err)
+	copy(raw[:16], b.id[:])
+	_, err = e.m.ResolveWebhook(context.Background(), base64.RawURLEncoding.EncodeToString(raw))
+	require.ErrorIs(t, err, integrations.ErrNotFound)
+}
