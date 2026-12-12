@@ -118,9 +118,9 @@ Columnas: **Relaciones** (cardinalidad), **Invariantes** (lo que la base de dato
 #### inboxes, channels e integrations
 | Entidad | Qué es | Relaciones | Invariantes | Mejora respecto a Chatwoot |
 |---|---|---|---|---|
-| **ChannelConnection** | Cuenta concreta con un proveedor (número, bot, widget, buzón) | 1–1 Inbox, 1–N WebhookReceipt, ContactIdentity | Credenciales cifradas; id externo único entre conexiones **activas** (ver §12); webhook por token opaco | ✚ Una sola entidad con `provider` en lugar de una tabla por proveedor polimórfica; secretos cifrados (CW-F11, CW-F12, ADR-0007) |
+| **ChannelConnection** | Cuenta concreta con un proveedor (número, bot, widget, buzón) | 1–1 Inbox, 1–N WebhookReceipt, ContactIdentity | Credenciales cifradas (ADR-0040); `(provider, external_id)` único entre conexiones **activas** de toda la plataforma; estados `active`/`disconnected`; su fila nunca se borra; webhook por token opaco (spec 0008) | ✚ Una sola entidad con `provider` en lugar de una tabla por proveedor polimórfica; secretos cifrados (CW-F11, CW-F12, ADR-0007) |
 | **Inbox** | Bandeja operativa para agentes | N–1 ChannelConnection (1–1 en MVP), N–N Membership, 1–N Conversation | Una conexión no alimenta dos inboxes | ✚ Chatwoot no impide dos inboxes sobre el mismo canal (CW-§2.2) |
-| **InboxPolicy** | Ajustes del inbox: `reply_policy`, ventana de reapertura, horario, estrategia de asignación | 1–1 Inbox | Valores de una lista cerrada | ✚ `reply_policy` y reapertura con ventana (ADR-0029, ADR-0030) |
+| **InboxPolicy** | Ajustes del inbox: `reply_policy`, ventana de reapertura, horario, estrategia de asignación | 1–1 Inbox (son columnas de `inboxes`, no una tabla aparte; cada spec añade las suyas, spec 0008) | Valores de una lista cerrada | ✚ `reply_policy` y reapertura con ventana (ADR-0029, ADR-0030) |
 | **WebhookReceipt** | Recibo durable de cada evento entrante | N–1 ChannelConnection | Único por (tenant, conexión, id de evento del proveedor); se guarda en la misma transacción que su efecto | ✚ Chatwoot deduplica con Redis `SET NX` y TTL (CW-F2, CW-F3) |
 
 #### conversations
