@@ -46,3 +46,14 @@ func (e *AccountInUseError) Error() string { return ErrAccountInUse.Error() }
 
 // Unwrap lets errors.Is(err, ErrAccountInUse) match.
 func (e *AccountInUseError) Unwrap() error { return ErrAccountInUse }
+
+// More errors of the connection use cases.
+var (
+	// ErrUnknownProvider means no provider is registered with that key.
+	ErrUnknownProvider = errors.New("integrations: unknown provider")
+	// ErrExternalIDMismatch means a reconnection tried another account than the one the
+	// connection had: reconnecting never changes the account (spec 0008 decision 4).
+	ErrExternalIDMismatch = errors.New("integrations: the account is not the one of the connection")
+	// ErrNotDisconnected means a reconnection was asked for a connection that is active.
+	ErrNotDisconnected = errors.New("integrations: the connection is not disconnected")
+)

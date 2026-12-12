@@ -87,7 +87,7 @@ func (q *Queries) GetActiveByWebhookHash(ctx context.Context, arg GetActiveByWeb
 }
 
 const getConnection = `-- name: GetConnection :one
-SELECT id, tenant_id, provider, external_id, status, config, key_id IS NOT NULL AS credentials_set,
+SELECT id, tenant_id, provider, external_id, status, config, (key_id IS NOT NULL)::boolean AS credentials_set,
        connected_at, disconnected_at, created_at
 FROM channel_connections
 WHERE tenant_id = $1 AND id = $2
@@ -105,7 +105,7 @@ type GetConnectionRow struct {
 	ExternalID     string
 	Status         string
 	Config         []byte
-	CredentialsSet interface{}
+	CredentialsSet bool
 	ConnectedAt    *time.Time
 	DisconnectedAt *time.Time
 	CreatedAt      time.Time
@@ -203,7 +203,7 @@ func (q *Queries) InsertConnection(ctx context.Context, arg InsertConnectionPara
 }
 
 const listConnectionsByIDs = `-- name: ListConnectionsByIDs :many
-SELECT id, tenant_id, provider, external_id, status, config, key_id IS NOT NULL AS credentials_set,
+SELECT id, tenant_id, provider, external_id, status, config, (key_id IS NOT NULL)::boolean AS credentials_set,
        connected_at, disconnected_at, created_at
 FROM channel_connections
 WHERE tenant_id = $1 AND id = ANY($2::uuid[])
@@ -221,7 +221,7 @@ type ListConnectionsByIDsRow struct {
 	ExternalID     string
 	Status         string
 	Config         []byte
-	CredentialsSet interface{}
+	CredentialsSet bool
 	ConnectedAt    *time.Time
 	DisconnectedAt *time.Time
 	CreatedAt      time.Time

@@ -38,7 +38,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T1, T2, T3
 
-## T5 · integrations: preparar, verificar, conectar y leer  [estado: todo]
+## T5 · integrations: preparar, verificar, conectar y leer  [estado: done]
 - Módulo dueño: integrations
 - Depende de: T1, T3, T4
 - Archivos probables: `internal/modules/integrations/app/{prepare.go,connect.go,get.go,service.go,security_log.go,metrics.go}`, `adapters/postgres/repo.go` (+`sqlcgen`), `integrations.go`

@@ -49,7 +49,7 @@ func TestVerify(t *testing.T) {
 }
 
 func TestRegister(t *testing.T) {
-	m := integrations.New()
+	m := integrations.New(integrations.Deps{})
 	require.NoError(t, devprovider.Register(m))
 	infos := m.Providers()
 	require.Len(t, infos, 1)

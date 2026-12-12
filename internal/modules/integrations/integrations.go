@@ -4,8 +4,21 @@
 package integrations
 
 import (
+	"context"
+	"crypto/rand"
+	"log/slog"
+	"strings"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/Olmedo1996/omni/internal/modules/integrations/adapters/postgres"
 	"github.com/Olmedo1996/omni/internal/modules/integrations/app"
 	"github.com/Olmedo1996/omni/internal/modules/integrations/domain"
+	"github.com/Olmedo1996/omni/internal/platform/clock"
+	"github.com/Olmedo1996/omni/internal/platform/credcrypt"
+	"github.com/Olmedo1996/omni/internal/platform/id"
+	"github.com/Olmedo1996/omni/internal/platform/tx"
 )
 
 // Types and errors other modules (and providers) use. They are aliases, so the same
@@ -31,6 +44,8 @@ type (
 	AccountInUseError = domain.AccountInUseError
 	// ProviderInfo is a provider as the API lists it.
 	ProviderInfo = app.Info
+	// Prepared is an account whose fields were validated; Verify and ConnectTx take it.
+	Prepared = app.Prepared
 )
 
 // Constants and errors, re-exported.
@@ -49,15 +64,40 @@ var (
 	ErrNotFound          = domain.ErrNotFound
 	ErrDuplicateProvider = domain.ErrDuplicateProvider
 	ErrRegistryFrozen    = domain.ErrRegistryFrozen
+	ErrUnknownProvider   = domain.ErrUnknownProvider
 )
+
+// Deps are what the module needs. A zero Deps is enough to register providers (tests).
+type Deps struct {
+	Pool    *pgxpool.Pool
+	Logger  *slog.Logger
+	Keyring *credcrypt.Keyring
+	Clock   clock.Clock
+	// PublicURL is APP_PUBLIC_URL: the base of the webhook URLs.
+	PublicURL string
+}
 
 // Module is the integrations module.
 type Module struct {
 	registry *app.Registry
+	svc      *app.Service
 }
 
-// New returns a module with an empty provider registry.
-func New() *Module { return &Module{registry: app.NewRegistry()} }
+// New wires the module. The provider registry starts empty.
+func New(d Deps) *Module {
+	if d.Clock == nil {
+		d.Clock = clock.System{}
+	}
+	if d.Logger == nil {
+		d.Logger = slog.Default()
+	}
+	reg := app.NewRegistry()
+	return &Module{registry: reg, svc: app.NewService(app.Deps{
+		Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Registry: reg, Keyring: d.Keyring,
+		Clock: d.Clock, IDs: id.Random{}, Random: rand.Reader, Logger: d.Logger,
+		PublicURL: strings.TrimRight(d.PublicURL, "/"),
+	})}
+}
 
 // Register adds a provider. Call it while the application starts, before Freeze.
 func (m *Module) Register(p Provider) error { return m.registry.Register(p) }
@@ -67,3 +107,29 @@ func (m *Module) Freeze() { m.registry.Freeze() }
 
 // Providers lists the registered providers, sorted by key.
 func (m *Module) Providers() []ProviderInfo { return m.registry.List() }
+
+// Prepare validates what a person typed for provider and checks, in a short read of its
+// own, that the company has not connected the account yet. No network.
+func (m *Module) Prepare(ctx context.Context, provider string, config, credentials map[string]string) (Prepared, error) {
+	return m.svc.Prepare(ctx, provider, config, credentials)
+}
+
+// Verify asks the provider whether the credentials work. ctx must have no transaction.
+func (m *Module) Verify(ctx context.Context, p Prepared) error { return m.svc.Verify(ctx, p) }
+
+// ConnectTx stores the account as an active connection in the transaction of ctx. A taken
+// account is an *AccountInUseError.
+func (m *Module) ConnectTx(ctx context.Context, p Prepared, createdBy uuid.UUID) (Connection, error) {
+	return m.svc.ConnectTx(ctx, p, createdBy)
+}
+
+// Get returns a connection of the company in the transaction of ctx, without secrets.
+func (m *Module) Get(ctx context.Context, id uuid.UUID) (Connection, error) {
+	return m.svc.Get(ctx, id)
+}
+
+// Record counts a change of a connection that the caller saw fail or succeed
+// (action: created|reconnected|disconnected|archived; result: ok|conflict|rejected|unavailable).
+func (m *Module) Record(ctx context.Context, provider, action, result string) {
+	m.svc.Record(ctx, provider, action, result)
+}

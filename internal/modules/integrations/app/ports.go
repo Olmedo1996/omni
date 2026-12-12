@@ -1,0 +1,51 @@
+package app
+
+import (
+	"context"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/Olmedo1996/omni/internal/modules/integrations/domain"
+)
+
+// TxRunner opens the transaction of a company (*tx.Runner).
+type TxRunner interface {
+	WithTenant(ctx context.Context, fn func(ctx context.Context) error) error
+}
+
+// NewConnection is a row to insert. The blobs are already encrypted.
+type NewConnection struct {
+	ID, TenantID, CreatedBy uuid.UUID
+	Provider, ExternalID    string
+	Config                  map[string]string
+	CredentialsEnc          []byte
+	WebhookTokenEnc         []byte
+	WebhookTokenHash        []byte
+	KeyID                   int16
+	Now                     time.Time
+}
+
+// Sealed are the encrypted columns of an active connection.
+type Sealed struct {
+	CredentialsEnc  []byte
+	WebhookTokenEnc []byte
+	KeyID           int16
+}
+
+// Repository is the persistence of connections. Every method runs in the transaction of
+// the context, which belongs to one company.
+type Repository interface {
+	// Insert adds an active connection. It returns false, and changes nothing, when an
+	// active connection of the same provider and account exists in ANY company (the
+	// unique index sees what row level security hides).
+	Insert(ctx context.Context, c NewConnection) (bool, error)
+	// Get returns domain.ErrNotFound for a connection of another company or none.
+	Get(ctx context.Context, tenant, id uuid.UUID) (domain.Connection, error)
+	// Sealed returns the encrypted columns of an active connection (domain.ErrNotFound
+	// when it is not active).
+	Sealed(ctx context.Context, tenant, id uuid.UUID) (Sealed, error)
+	// ActiveByAccount returns the company's own active connection of the account, or
+	// domain.ErrNotFound.
+	ActiveByAccount(ctx context.Context, tenant uuid.UUID, provider, externalID string) (uuid.UUID, error)
+}

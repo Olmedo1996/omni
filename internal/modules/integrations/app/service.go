@@ -1,0 +1,43 @@
+package app
+
+import (
+	"io"
+	"log/slog"
+	"time"
+
+	"github.com/Olmedo1996/omni/internal/platform/clock"
+	"github.com/Olmedo1996/omni/internal/platform/credcrypt"
+	"github.com/Olmedo1996/omni/internal/platform/id"
+)
+
+// Purposes bound into the AAD of each encrypted column (ADR-0040).
+const (
+	purposeCredentials = "credentials"
+	purposeWebhook     = "webhook_token"
+)
+
+// VerifyTimeout bounds a call to a provider.
+const VerifyTimeout = 10 * time.Second
+
+// Deps are the ports of the use cases.
+type Deps struct {
+	Tx       TxRunner
+	Repo     Repository
+	Registry *Registry
+	Keyring  *credcrypt.Keyring
+	Clock    clock.Clock
+	IDs      id.Generator
+	// Random is the source of webhook tokens (crypto/rand.Reader in production).
+	Random io.Reader
+	Logger *slog.Logger
+	// PublicURL is APP_PUBLIC_URL without trailing slash: base of the webhook URL.
+	PublicURL string
+}
+
+// Service holds the integrations use cases.
+type Service struct{ d Deps }
+
+// NewService returns the use cases over d.
+func NewService(d Deps) *Service { return &Service{d: d} }
+
+func (s *Service) now() time.Time { return s.d.Clock.Now() }

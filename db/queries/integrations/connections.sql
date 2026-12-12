@@ -13,7 +13,7 @@ VALUES (
 ON CONFLICT (provider, external_id) WHERE status = 'active' DO NOTHING;
 
 -- name: GetConnection :one
-SELECT id, tenant_id, provider, external_id, status, config, key_id IS NOT NULL AS credentials_set,
+SELECT id, tenant_id, provider, external_id, status, config, (key_id IS NOT NULL)::boolean AS credentials_set,
        connected_at, disconnected_at, created_at
 FROM channel_connections
 WHERE tenant_id = @tenant_id AND id = @id;
@@ -34,7 +34,7 @@ SELECT id FROM channel_connections
 WHERE tenant_id = @tenant_id AND provider = @provider AND external_id = @external_id AND status = 'active';
 
 -- name: ListConnectionsByIDs :many
-SELECT id, tenant_id, provider, external_id, status, config, key_id IS NOT NULL AS credentials_set,
+SELECT id, tenant_id, provider, external_id, status, config, (key_id IS NOT NULL)::boolean AS credentials_set,
        connected_at, disconnected_at, created_at
 FROM channel_connections
 WHERE tenant_id = @tenant_id AND id = ANY(@ids::uuid[]);
