@@ -56,7 +56,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T3a, T11 (no: T11 espera al contrato completo)
 
-## T5b · contacts: repositorio  [estado: todo]
+## T5b · contacts: repositorio  [estado: done]
 - Módulo dueño: contacts
 - Depende de: T3a, T5a
 - Archivos probables: `internal/modules/contacts/adapters/postgres/{repo.go,repo_integration_test.go}`

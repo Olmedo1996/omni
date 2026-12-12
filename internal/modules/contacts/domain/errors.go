@@ -30,6 +30,12 @@ var (
 	// ErrConnectionNotInTenant means the connection of an identity is not a connection of
 	// this company (the foreign key said no): an error of the caller, never a 500.
 	ErrConnectionNotInTenant = errors.New("contacts: connection does not belong to the company")
+	// ErrDuplicateEmail and ErrDuplicatePhone mean the unique index of the company refused
+	// the write because another contact (deleted or not) has that value. The repository
+	// returns them without the value: the PostgreSQL error carries it and must not be
+	// logged. The use case finds who has it and answers with a DuplicateError.
+	ErrDuplicateEmail = errors.New("contacts: email already used")
+	ErrDuplicatePhone = errors.New("contacts: phone already used")
 	// ErrConflictUnresolved means ResolveByIdentity lost a race twice and could not read
 	// the winner. It should not happen; the caller retries the message.
 	ErrConflictUnresolved = errors.New("contacts: could not resolve a conflict")

@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/Olmedo1996/omni/internal/modules/contacts/domain"
 )
 
 // Perm is a permission of this module. The adapter maps it to the one of tenancy.
@@ -64,4 +66,121 @@ type ConnectionLookup interface {
 // RateLimiter spends one event of a policy for a value (the person).
 type RateLimiter interface {
 	Allow(ctx context.Context, policy, value string) (bool, time.Duration)
+}
+
+// Lock is the row lock a read of a contact takes (spec 0007 plan §5). Never read with
+// LockShare and then write the same row in the same transaction: take LockUpdate.
+type Lock int
+
+const (
+	// LockNone is a plain read.
+	LockNone Lock = iota
+	// LockShare is FOR SHARE: for reads that must not race a change (IsBlocked, Get).
+	LockShare
+	// LockUpdate is FOR NO KEY UPDATE: the contact is going to change. Notes, events and
+	// identities can still be added meanwhile.
+	LockUpdate
+)
+
+// NewContact is a contact to insert. A nil CreatedBy means message ingestion.
+type NewContact struct {
+	ID                 uuid.UUID
+	Name, Email, Phone *string
+	CreatedBy          *uuid.UUID
+	Now                time.Time
+}
+
+// ContactChange replaces name, email and phone (nil clears) of the contact at Version.
+type ContactChange struct {
+	ID                 uuid.UUID
+	Version            int
+	Name, Email, Phone *string
+	Now                time.Time
+}
+
+// NewIdentity is an identity to insert.
+type NewIdentity struct {
+	ID, ContactID, ConnectionID uuid.UUID
+	ExternalID                  string
+	Now                         time.Time
+}
+
+// NewNote is a note to insert.
+type NewNote struct {
+	ID, ContactID, AuthorID uuid.UUID
+	Body                    string
+	Now                     time.Time
+}
+
+// NewEvent is a history entry to insert.
+type NewEvent struct {
+	ID, ContactID uuid.UUID
+	domain.Event
+	ActorID *uuid.UUID
+	Now     time.Time
+}
+
+// ListFilter selects a page of contacts. Deleted lists only deleted ones; Blocked, when
+// set, only blocked or only not blocked. Search is optional. After is the decoded cursor
+// of the previous page (nil for the first) and Limit the rows to read (page size + 1).
+type ListFilter struct {
+	Deleted bool
+	Blocked *bool
+	Search  domain.Search
+	After   *domain.Cursor
+	Limit   int
+}
+
+// PageAfter is where a page of notes or history continues: the last row of the previous one.
+type PageAfter struct {
+	CreatedAt time.Time
+	ID        uuid.UUID
+}
+
+// Repository is the persistence of contacts. Every method runs in the transaction of ctx
+// (tx.WithTenant) and for the company of ctx; without a transaction it returns tx.ErrNoTx.
+// "No row" is domain.ErrNotFound, or false where the method says so.
+type Repository interface {
+	InsertContact(ctx context.Context, n NewContact) (c domain.Contact, inserted bool, err error)
+	GetContact(ctx context.Context, id uuid.UUID, lock Lock) (domain.Contact, error)
+	// FindByPhone and FindByEmail include deleted contacts and lock the row (LockUpdate).
+	FindByPhone(ctx context.Context, phone string) (domain.Contact, error)
+	FindByEmail(ctx context.Context, email string) (domain.Contact, error)
+	// UpdateContact is domain.ErrVersionConflict if the version moved or the contact is
+	// deleted, and ErrDuplicateEmail/ErrDuplicatePhone if the value is taken: run it in a
+	// Savepoint, the transaction is aborted by the violation otherwise.
+	UpdateContact(ctx context.Context, c ContactChange) (domain.Contact, error)
+	SetNameIfEmpty(ctx context.Context, id uuid.UUID, name string, now time.Time) error
+
+	// The state changes return false when the row was not in the state they need.
+	Block(ctx context.Context, id, by uuid.UUID, reason *string, now time.Time) (domain.Contact, bool, error)
+	Unblock(ctx context.Context, id uuid.UUID, now time.Time) (domain.Contact, bool, error)
+	SoftDelete(ctx context.Context, id, by uuid.UUID, now time.Time) (domain.Contact, bool, error)
+	Restore(ctx context.Context, id uuid.UUID, now time.Time) (domain.Contact, bool, error)
+	RestoreByMessage(ctx context.Context, id uuid.UUID, now time.Time) (domain.Contact, bool, error)
+	Erase(ctx context.Context, id, by uuid.UUID, now time.Time) (domain.Contact, bool, error)
+
+	ListByName(ctx context.Context, f ListFilter) ([]domain.Contact, error)
+	ListByCreated(ctx context.Context, f ListFilter) ([]domain.Contact, error)
+
+	FindIdentity(ctx context.Context, connectionID uuid.UUID, externalID string) (domain.Identity, error)
+	// InsertIdentity is false when the identity already exists. A connection that is not
+	// of the company is domain.ErrConnectionNotInTenant.
+	InsertIdentity(ctx context.Context, n NewIdentity) (domain.Identity, bool, error)
+	ListIdentities(ctx context.Context, contactID uuid.UUID) ([]domain.Identity, error)
+	DeleteIdentities(ctx context.Context, contactID uuid.UUID) error
+
+	InsertNote(ctx context.Context, n NewNote) (domain.Note, error)
+	GetNote(ctx context.Context, contactID, id uuid.UUID) (domain.Note, error)
+	ListNotes(ctx context.Context, contactID uuid.UUID, after *PageAfter, limit int) ([]domain.Note, error)
+	UpdateNote(ctx context.Context, contactID, id uuid.UUID, body string, now time.Time) (domain.Note, error)
+	DeleteNote(ctx context.Context, contactID, id uuid.UUID) (bool, error)
+	DeleteNotes(ctx context.Context, contactID uuid.UUID) error
+
+	InsertEvent(ctx context.Context, n NewEvent) error
+	ListEvents(ctx context.Context, contactID uuid.UUID, after *PageAfter, limit int) ([]domain.HistoryEntry, error)
+
+	// Savepoint runs fn inside a SAVEPOINT: if fn returns an error everything it did is
+	// undone (without any DELETE) and the transaction stays usable; the error is returned.
+	Savepoint(ctx context.Context, fn func(ctx context.Context) error) error
 }

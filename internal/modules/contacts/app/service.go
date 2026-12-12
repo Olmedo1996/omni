@@ -17,6 +17,7 @@ const (
 type Deps struct {
 	Auth        Authorizer
 	Tx          TxRunner
+	Repo        Repository
 	Users       Users
 	Connections ConnectionLookup
 	Limiter     RateLimiter
