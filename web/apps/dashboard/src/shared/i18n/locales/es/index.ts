@@ -2,6 +2,7 @@
 import { common } from './common';
 import { conversations } from './conversations';
 import { identity } from './identity';
+import { inboxes } from './inboxes';
 import { tenancy } from './tenancy';
 
-export const es = { common, conversations, identity, tenancy } as const;
+export const es = { common, conversations, identity, inboxes, tenancy } as const;

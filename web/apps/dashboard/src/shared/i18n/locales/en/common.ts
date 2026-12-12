@@ -16,6 +16,7 @@ export const common = {
     settings: 'Settings',
     company: 'Company',
     members: 'Members',
+    inboxes: 'Inboxes',
     profile: 'Profile',
   },
   notFound: { title: 'Page not found', body: 'The address does not exist or has changed.', home: 'Go to the start' },

@@ -3,6 +3,7 @@ import { createElement } from 'react';
 
 import { createConversationsRoutes } from '@/modules/conversations';
 import { createIdentityRoutes } from '@/modules/identity';
+import { createInboxesRoutes } from '@/modules/inboxes';
 import { createTenancyRoutes } from '@/modules/tenancy';
 
 import { CentredLayout, PublicLayout } from '../layout/public-layout';
@@ -34,7 +35,11 @@ export const routeTree = rootRoute.addChildren([
     centred.addChildren([...tenancy.centred]),
     shell.addChildren([
       ...identity.account(shell),
-      tenancy.tenantLayout.addChildren([...createConversationsRoutes(tenancy.tenantLayout), ...tenancy.tenantChildren]),
+      tenancy.tenantLayout.addChildren([
+        ...createConversationsRoutes(tenancy.tenantLayout),
+        ...tenancy.tenantChildren,
+        ...createInboxesRoutes(tenancy.tenantLayout),
+      ]),
     ]),
   ]),
 ]);

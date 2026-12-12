@@ -110,7 +110,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T10, T11
 
-## T13 · Frontend: lista y detalle de bandejas e i18n  [estado: todo]
+## T13 · Frontend: lista y detalle de bandejas e i18n  [estado: done]
 - Módulo dueño: web/inboxes
 - Depende de: T12
 - Archivos probables: `web/apps/dashboard/src/modules/inboxes/presentation/{pages,components,hooks,view-models}`, `routes.ts`, `web/apps/dashboard/src/app/` (ruta y entrada de menú), `web/apps/dashboard/src/shared/i18n/{es,en}/inboxes.json`
