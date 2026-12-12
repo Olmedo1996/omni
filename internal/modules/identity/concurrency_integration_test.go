@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -109,20 +110,37 @@ func TestEnumeration_LoginTiming(t *testing.T) {
 	e := newEnv(t)
 	ctx := context.Background()
 	e.user("ana@example.com", "correct horse battery", true)
-	measure := func(email string) time.Duration {
-		var total time.Duration
-		for range 5 {
-			start := time.Now()
-			_, err := e.svc.Login(ctx, email, "wrong horse battery", client)
-			total += time.Since(start)
-			require.ErrorIs(t, err, domain.ErrInvalidCredentials)
-		}
-		return total / 5
+	timeLogin := func(email string) time.Duration {
+		start := time.Now()
+		_, err := e.svc.Login(ctx, email, "wrong horse battery", client)
+		elapsed := time.Since(start)
+		require.ErrorIs(t, err, domain.ErrInvalidCredentials)
+		return elapsed
 	}
-	measure("ana@example.com") // warm up
-	known, unknown := measure("ana@example.com"), measure("nobody@example.com")
-	ratio := float64(unknown) / float64(known)
-	require.InDelta(t, 1.0, ratio, 0.6, "known %v, unknown %v", known, unknown)
+
+	// Warm up both paths: the dummy hash of unknown emails is computed lazily on first use.
+	timeLogin("ana@example.com")
+	timeLogin("nobody@example.com")
+
+	// Alternate known/unknown so a noisy moment on a shared runner hits both kinds alike,
+	// and compare medians so a few outliers cannot move the result.
+	const pairs = 15
+	known := make([]time.Duration, 0, pairs)
+	unknown := make([]time.Duration, 0, pairs)
+	for range pairs {
+		known = append(known, timeLogin("ana@example.com"))
+		unknown = append(unknown, timeLogin("nobody@example.com"))
+	}
+	mk, mu := median(known), median(unknown)
+	ratio := float64(mu) / float64(mk)
+	require.InDelta(t, 1.0, ratio, 0.6, "known %v, unknown %v", mk, mu)
+}
+
+// median returns the middle value of ds (the upper middle for an even count).
+func median(ds []time.Duration) time.Duration {
+	sorted := slices.Clone(ds)
+	slices.Sort(sorted)
+	return sorted[len(sorted)/2]
 }
 
 // Review of spec 0003: simultaneous logins of a user whose hash has old parameters all
