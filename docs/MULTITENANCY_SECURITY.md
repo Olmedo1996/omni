@@ -80,6 +80,7 @@ Implemented for local login in spec 0003 (`specs/0003-identity-local-auth/`):
 - Rate limit endpoints.
 - Validate payload size and schema.
 - Avoid trusting tenant IDs in payloads.
+- **Exception: the company id inside the webhook token (spec 0008).** The URL `/webhooks/{provider}/{token}` has no session, so the token itself says which company to open: `base64url(tenant id 16 B ‖ 32 random B)`. This is not trusting a payload: the id only picks which company's transaction runs the lookup, and the lookup then finds a row only if the SHA-256 of the whole token matches it under that company's RLS. A forged token (another company's id in front of someone else's secret) matches nothing and gets `ErrNotFound`, the same as an unknown, malformed, disconnected or archived one. Malformed tokens are rejected before any database work. The token is a bearer secret: the access log, traces (`url.path`, `http.target`) and metrics use the route template `/webhooks/{provider}/{token}`, never the real path (tested in `httpx` and `observability`), and the database keeps only its hash plus an encrypted copy (AAD purpose `webhook_token`) to show it again to admins.
 - Persist accepted events safely.
 - Prevent SSRF when downloading provider media or processing user URLs.
 - Keep provider-specific webhook verification in adapters.
@@ -109,6 +110,13 @@ Each spec that makes one of the pending cases possible adds it and updates this 
 
 | Case | State | Added by |
 |---|---|---|
+| Tenant A cannot read, change, disconnect, reconnect, archive or list the members of a Tenant B inbox by guessed UUID (404, identical to a missing id) | **Covered** | 0008 `inboxes` |
+| Tenant A cannot add a Tenant B person as inbox member (422 `invalid_member`, identical to a nonexistent person) | **Covered** | 0008 `inboxes` |
+| An inbox, or an inbox member, cannot point across companies (composite foreign keys, checked at the database as owner) | **Covered** | 0008 `inboxes` |
+| A webhook token that names A but belongs to a row of B resolves nothing (`ErrNotFound`), even when the row's hash is set to match the forgery | **Covered** | 0008 `integrations` |
+| `external_id_in_use` is identical whichever account another company holds and names no company, account or id | **Covered** | 0008 `inboxes` |
+| Sealed tokens and credentials copied from a row of A into a row of B do not open (AAD), and the detail shows no URL or foreign token | **Covered** | 0008 `integrations` |
+| The active-account unique index sees other companies' rows under RLS (`ON CONFLICT DO NOTHING` detects them) | **Covered** | 0008 `integrations` |
 | Tenant A cannot fetch a Tenant B contact by guessed UUID | The general rule for ids will require it | 0007 `contacts` |
 | Tenant A cannot send a message to a Tenant B conversation | Same | 0012 `messaging` |
 | Tenant A cannot download a Tenant B attachment | No attachments yet | 0012 `messaging` |

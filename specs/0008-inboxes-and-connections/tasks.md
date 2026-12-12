@@ -83,7 +83,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: contrato sí
 - Paralelizable con: —
 
-## T10 · Aislamiento adversarial y documentación de seguridad  [estado: todo]
+## T10 · Aislamiento adversarial y documentación de seguridad  [estado: done]
 - Módulo dueño: platform (tests transversales) + inboxes/integrations
 - Depende de: T9
 - Archivos probables: `tests/isolation/{inboxes.go,integrations.go}`, `tests/isolation/*_integration_test.go` (casos adversarios), `docs/MULTITENANCY_SECURITY.md` §6, §7 y §9, `docs/DOMAIN_MODEL.md`
