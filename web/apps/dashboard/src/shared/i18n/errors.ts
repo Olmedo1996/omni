@@ -16,6 +16,9 @@ const FIELD_MESSAGES: Record<string, PlainMessageKey> = {
   invalid_locale: msg('common.fieldErrors.invalid_locale'),
   invalid_time_zone: msg('common.fieldErrors.invalid_time_zone'),
   invalid_role: msg('common.fieldErrors.invalid_role'),
+  invalid_phone: msg('common.fieldErrors.invalid_phone'),
+  too_short: msg('common.fieldErrors.too_short'),
+  invalid_characters: msg('common.fieldErrors.invalid_characters'),
   // These two quote a limit, which i18next fills from its default variables.
   password_too_short: 'common.fieldErrors.password_too_short' as PlainMessageKey,
   password_too_long: 'common.fieldErrors.password_too_long' as PlainMessageKey,

@@ -1,12 +1,4 @@
-import type {
-  Contact,
-  ContactFields,
-  ContactPage,
-  ContactQuery,
-  HistoryPage,
-  Note,
-  NotePage,
-} from '../domain/contact';
+import type { Contact, ContactFields, ContactPage, ContactQuery, HistoryPage, Note, NotePage } from '../domain/contact';
 
 /**
  * What the contacts use cases need from the backend, one method per endpoint (spec 0007 §8).

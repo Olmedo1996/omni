@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ContactQuery } from '../../domain/contact';
-import { fakeContactsApi } from './fake-contacts-api';
 import { createAddNote, createEditNote, createListContacts, createUpdateContact } from './contacts';
+import { fakeContactsApi } from './fake-contacts-api';
 
 const query: ContactQuery = { q: '', sort: 'name', blocked: false, deleted: false };
 

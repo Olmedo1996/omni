@@ -2,7 +2,11 @@
 export { UnauthenticatedError } from './domain/errors';
 export type { User } from './domain/user';
 export { LOCALE_MUTATION_KEY } from './presentation/hooks/mutations/use-change-locale';
-export { CURRENT_USER_QUERY_KEY, currentUserQueryOptions } from './presentation/hooks/queries/use-current-user';
+export {
+  CURRENT_USER_QUERY_KEY,
+  currentUserQueryOptions,
+  useCurrentUser,
+} from './presentation/hooks/queries/use-current-user';
 export { LocaleSwitcherSlot } from './presentation/pages/locale-switcher-slot';
 export { LogoutButtonSlot } from './presentation/pages/logout-button-slot';
 export { ThemeSwitcherSlot } from './presentation/pages/theme-switcher-slot';

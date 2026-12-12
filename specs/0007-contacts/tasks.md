@@ -129,7 +129,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T5b–T10 (solo contra el contrato ya generado y los mocks MSW)
 
-## T12 · Frontend: página Contactos (lista y búsqueda)  [estado: todo]
+## T12 · Frontend: página Contactos (lista y búsqueda)  [estado: done]
 - Módulo dueño: web/contacts
 - Depende de: T11
 - Archivos probables: `presentation/{routes.ts,pages/ContactsPage.tsx,components/ContactsTable.tsx,...}`, `app/routes/index.ts`, entrada "Contactos" en la navegación del shell, `shared/i18n/locales/{es,en}/contacts.json` (claves de esta pantalla)
@@ -138,7 +138,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T13a
 
-## T13a · Frontend: ficha, datos, identidades e historial  [estado: todo]
+## T13a · Frontend: ficha, datos, identidades e historial  [estado: done]
 - Módulo dueño: web/contacts
 - Depende de: T11
 - Archivos probables: `presentation/{pages/ContactPage.tsx,components/{ContactForm,IdentitiesCard,HistoryCard}.tsx}`, claves es/en de esta pantalla
@@ -147,7 +147,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T12
 
-## T13b · Frontend: notas y diálogos de acciones  [estado: todo]
+## T13b · Frontend: notas y diálogos de acciones  [estado: done]
 - Módulo dueño: web/contacts
 - Depende de: T13a
 - Archivos probables: `presentation/components/{NotesCard,BlockDialog,DeleteDialog,EraseDialog}.tsx`, claves es/en

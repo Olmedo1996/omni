@@ -17,6 +17,7 @@ export const common = {
     company: 'Company',
     members: 'Members',
     inboxes: 'Inboxes',
+    contacts: 'Contacts',
     profile: 'Profile',
   },
   notFound: { title: 'Page not found', body: 'The address does not exist or has changed.', home: 'Go to the start' },
@@ -49,6 +50,9 @@ export const common = {
     password_too_common: 'That password is too common. Choose another.',
     password_equals_email: 'The password cannot be your email.',
     invalid_role: 'Invalid role.',
+    invalid_phone: 'Write the phone with its country code, for example +34 600 123 456.',
+    too_short: 'It is too short.',
+    invalid_characters: 'It contains characters that are not allowed.',
     invalid_password: 'The password is not correct.',
   },
 } satisfies Translation<typeof es>;
