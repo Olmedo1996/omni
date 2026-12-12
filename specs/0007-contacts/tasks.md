@@ -156,7 +156,8 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: —
 
-## T14 · E2E y documentación  [estado: todo]
+## T14 · E2E y documentación  [estado: done]
+- Nota: el E2E (`e2e/contacts.spec.ts`) está escrito y comprueba tipos, pero no se ejecutó en local: necesita backend + base de datos de desarrollo y no se aplicaron migraciones sin fusionar a la BD compartida. Lo ejecuta el CI.
 - Módulo dueño: web/contacts (+ docs)
 - Depende de: T10, T12, T13b
 - Archivos probables: `web/apps/dashboard/e2e/contacts.spec.ts`, `docs/DOMAIN_MODEL.md` (entidad `Contact` con borrado lógico y bloqueo)

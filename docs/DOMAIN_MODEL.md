@@ -105,7 +105,7 @@ Columnas: **Relaciones** (cardinalidad), **Invariantes** (lo que la base de dato
 #### contacts
 | Entidad | Qué es | Relaciones | Invariantes | Mejora respecto a Chatwoot |
 |---|---|---|---|---|
-| **Contact** | Ficha del cliente final | 1–N ContactIdentity, Conversation | Email y teléfono **normalizados** (minúsculas, E.164) con unicidad parcial por tenant si existen | ✚ Chatwoot: email único sensible a mayúsculas y teléfono sin unicidad (CW-F8) |
+| **Contact** | Ficha del cliente final | 1–N ContactIdentity, Conversation | Email y teléfono **normalizados** (minúsculas, E.164) con unicidad parcial por tenant si existen; borrado lógico que conserva los datos (y su email/teléfono siguen ocupados), bloqueo con autor, fecha y motivo, y anonimización irreversible solo para administradores; `version` para concurrencia optimista | ✚ Chatwoot: email único sensible a mayúsculas y teléfono sin unicidad (CW-F8) |
 | **ContactIdentity** | Identidad del contacto en una conexión (wa_id, chat_id, email, token de visitante) | N–1 Contact, N–1 ChannelConnection | Única por (tenant, conexión, id externo); find-or-create con `ON CONFLICT` | ✚ Equivale a `contact_inboxes`, pero ligada a la **conexión** y con `tenant_id` (CW-F5, CW-F9) |
 | **ContactNote** | Nota interna de la ficha del contacto | N–1 Contact | Autor obligatorio; se borra de verdad; sin contenido en logs | ✚ Chatwoot: sin FK, autor opcional (spec 0007) |
 | **ContactEvent** | Historial de cambios del contacto (solo nombres de campo) | N–1 Contact | Solo inserción; sobrevive a la anonimización | ✚ No existe en Chatwoot (spec 0007) |
