@@ -64,7 +64,7 @@ export function NotesPanel(props: NotesPanelProps) {
   return (
     <div className="flex flex-col gap-4">
       {canAdd ? (
-        <form onSubmit={add} className="flex flex-col gap-2" aria-label={t('contacts.notesPanel.label')}>
+        <form onSubmit={add} className="flex flex-col gap-2" aria-label={t('contacts.detail.notes')}>
           <Label htmlFor="new-note">{t('contacts.notesPanel.label')}</Label>
           <Textarea id="new-note" name="body" maxLength={5000} disabled={pending} />
           <div>
