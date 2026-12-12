@@ -120,7 +120,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T11–T14
 
-## T11 · Frontend: dominio, puertos, adaptador y casos de uso  [estado: todo]
+## T11 · Frontend: dominio, puertos, adaptador y casos de uso  [estado: done]
 - Módulo dueño: web/contacts
 - Depende de: T9 (contrato completo generado), T2
 - Archivos probables: `web/apps/dashboard/src/modules/contacts/{domain,ports,adapters,application/use-cases}/**`, `shared/di`, `src/test/architecture.test.ts` (si hay lista de módulos)

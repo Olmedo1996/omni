@@ -1,0 +1,121 @@
+// What the contacts screens work with (spec 0007). Plain data: no framework, no HTTP.
+
+export interface PersonRef {
+  userId: string;
+  displayName: string;
+}
+
+export interface Identity {
+  id: string;
+  provider: string;
+  /** The name of the inbox the connection feeds; may be empty. */
+  label: string;
+  externalId: string;
+  createdAt: Date;
+}
+
+/** A row of the list. */
+export interface ContactSummary {
+  id: string;
+  name: string | null;
+  email: string | null;
+  phone: string | null;
+  blocked: boolean;
+  deleted: boolean;
+  createdAt: Date;
+}
+
+export interface Contact extends ContactSummary {
+  blockedAt: Date | null;
+  blockedBy: PersonRef | null;
+  blockReason: string | null;
+  /** The personal data was removed for good. */
+  erased: boolean;
+  version: number;
+  identities: Identity[];
+  updatedAt: Date;
+}
+
+export interface ContactPage {
+  items: ContactSummary[];
+  /** Null on the last page. */
+  nextCursor: string | null;
+}
+
+export type ContactSort = 'name' | 'recent';
+
+export interface ContactQuery {
+  q: string;
+  sort: ContactSort;
+  blocked: boolean;
+  deleted: boolean;
+}
+
+/** Fields of a contact a person can type. An empty string clears the field. */
+export interface ContactFields {
+  name: string;
+  email: string;
+  phone: string;
+}
+
+export interface Note {
+  id: string;
+  body: string;
+  author: PersonRef;
+  createdAt: Date;
+  editedAt: Date | null;
+}
+
+export interface NotePage {
+  items: Note[];
+  nextCursor: string | null;
+}
+
+export type EventKind =
+  | 'created'
+  | 'updated'
+  | 'blocked'
+  | 'unblocked'
+  | 'deleted'
+  | 'restored'
+  | 'restored_by_message'
+  | 'erased';
+
+export interface HistoryEntry {
+  id: string;
+  kind: EventKind;
+  /** Names of the fields that changed (only for `updated`), never their values. */
+  fields: string[];
+  /** Null when the system did it. */
+  actor: PersonRef | null;
+  createdAt: Date;
+}
+
+export interface HistoryPage {
+  items: HistoryEntry[];
+  nextCursor: string | null;
+}
+
+export type Permission = 'read' | 'write' | 'block' | 'delete' | 'erase';
+
+/**
+ * Same matrix as the backend (spec 0007 §7). It only shows or hides actions: the server decides.
+ * `role` is whatever the company says about the person; unknown roles can do nothing.
+ */
+export function can(role: string | undefined, permission: Permission): boolean {
+  switch (permission) {
+    case 'read':
+    case 'write':
+      return role === 'admin' || role === 'supervisor' || role === 'agent';
+    case 'block':
+      return role === 'admin' || role === 'supervisor';
+    case 'delete':
+    case 'erase':
+      return role === 'admin';
+  }
+}
+
+/** What a contact is called on screen: its name, else its email or phone; empty when erased. */
+export function displayName(c: Pick<ContactSummary, 'name' | 'email' | 'phone'>): string {
+  return c.name || c.email || c.phone || '';
+}

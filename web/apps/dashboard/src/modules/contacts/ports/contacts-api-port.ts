@@ -1,0 +1,30 @@
+import type {
+  Contact,
+  ContactFields,
+  ContactPage,
+  ContactQuery,
+  HistoryPage,
+  Note,
+  NotePage,
+} from '../domain/contact';
+
+/**
+ * What the contacts use cases need from the backend, one method per endpoint (spec 0007 §8).
+ * Failures reject with the errors of domain/errors.ts; a 401 rejects with UnauthenticatedError.
+ */
+export interface ContactsApiPort {
+  list(query: ContactQuery, cursor: string | null): Promise<ContactPage>;
+  get(id: string): Promise<Contact>;
+  create(fields: Partial<ContactFields>): Promise<Contact>;
+  update(id: string, fields: Partial<ContactFields>, version: number): Promise<Contact>;
+  block(id: string, reason: string): Promise<Contact>;
+  unblock(id: string): Promise<Contact>;
+  delete(id: string): Promise<void>;
+  restore(id: string): Promise<Contact>;
+  erase(id: string): Promise<void>;
+  listNotes(id: string, cursor: string | null): Promise<NotePage>;
+  addNote(id: string, body: string): Promise<Note>;
+  editNote(id: string, noteId: string, body: string): Promise<Note>;
+  deleteNote(id: string, noteId: string): Promise<void>;
+  listHistory(id: string, cursor: string | null): Promise<HistoryPage>;
+}
