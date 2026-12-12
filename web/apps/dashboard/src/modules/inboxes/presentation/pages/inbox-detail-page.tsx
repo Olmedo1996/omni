@@ -189,7 +189,7 @@ function ConnectionTab({ id }: { id: string }) {
       }}
       onReconnect={async (config, credentials) => {
         setReconnected(false);
-        const saved = await reconnect.run(config, credentials);
+        const { value: saved } = await reconnect.run(config, credentials);
         if (!saved) return false;
         queryClient.setQueryData([...INBOXES_KEY, 'detail', id], saved);
         void queryClient.invalidateQueries({ queryKey: [...INBOXES_KEY, 'list'] });

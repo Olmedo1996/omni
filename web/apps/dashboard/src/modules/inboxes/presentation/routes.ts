@@ -10,10 +10,16 @@ export function createInboxesRoutes(parent: AnyRoute) {
     path: '/settings/inboxes',
     component: lazyRouteComponent(() => import('./pages/inboxes-page'), 'InboxesPage'),
   });
+  // Declared before `$inboxId`; the router also prefers the static segment.
+  const create = createRoute({
+    getParentRoute: () => parent,
+    path: '/settings/inboxes/new',
+    component: lazyRouteComponent(() => import('./pages/create-inbox-page'), 'CreateInboxPage'),
+  });
   const detail = createRoute({
     getParentRoute: () => parent,
     path: '/settings/inboxes/$inboxId',
     component: lazyRouteComponent(() => import('./pages/inbox-detail-page'), 'InboxDetailPage'),
   });
-  return [list, detail] as const;
+  return [list, create, detail] as const;
 }

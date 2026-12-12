@@ -119,7 +119,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T10, T11
 
-## T14 · Frontend: asistente de creación de bandeja  [estado: todo]
+## T14 · Frontend: asistente de creación de bandeja  [estado: done]
 - Módulo dueño: web/inboxes
 - Depende de: T13
 - Archivos probables: `web/apps/dashboard/src/modules/inboxes/presentation/components/create-inbox-*`, `shared/i18n/{es,en}/inboxes.json`
