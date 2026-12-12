@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type AuthIdentity struct {
@@ -29,6 +30,47 @@ type AuthToken struct {
 	TokenHash []byte
 	ExpiresAt time.Time
 	UsedAt    *time.Time
+	CreatedAt time.Time
+}
+
+type ChannelConnection struct {
+	ID               uuid.UUID
+	TenantID         uuid.UUID
+	Provider         string
+	ExternalID       string
+	Status           string
+	Config           []byte
+	CredentialsEnc   []byte
+	WebhookTokenEnc  []byte
+	WebhookTokenHash []byte
+	KeyID            pgtype.Int2
+	ConnectedAt      *time.Time
+	DisconnectedAt   *time.Time
+	CreatedBy        *uuid.UUID
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
+type Inbox struct {
+	ID               uuid.UUID
+	TenantID         uuid.UUID
+	ConnectionID     uuid.UUID
+	Name             string
+	ReplyPolicy      string
+	ReopenWindowDays int16
+	SenderNameStyle  string
+	BusinessName     *string
+	Version          int32
+	ArchivedAt       *time.Time
+	CreatedBy        *uuid.UUID
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
+type InboxMember struct {
+	TenantID  uuid.UUID
+	InboxID   uuid.UUID
+	UserID    uuid.UUID
 	CreatedAt time.Time
 }
 

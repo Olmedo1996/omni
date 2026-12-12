@@ -20,7 +20,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T1, T3, T4
 
-## T3 · Migración, consultas sqlc y `Seed` de aislamiento  [estado: todo]
+## T3 · Migración, consultas sqlc y `Seed` de aislamiento  [estado: done]
 - Módulo dueño: integrations e inboxes (migración compartida)
 - Depende de: —
 - Archivos probables: `migrations/20261212120000_create_inboxes_and_connections.sql`, `db/queries/integrations/connections.sql`, `db/queries/inboxes/{inboxes,members}.sql`, `sqlc.yaml`, generados sqlc, `tests/isolation/{inboxes.go,registry.go,world.go}` (módulo con `Seed` por SQL directo y bytes ficticios en las columnas cifradas, campos `Company.ConnectionID`/`InboxID`, **sin operaciones**)

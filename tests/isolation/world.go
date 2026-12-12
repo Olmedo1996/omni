@@ -39,11 +39,14 @@ type Company struct {
 	// InvitationID is a pending invitation, sent to InvitationEmail.
 	InvitationID    uuid.UUID
 	InvitationEmail string
+	// ConnectionID is an active channel connection and InboxID the inbox it feeds, with
+	// AgentID as a member (spec 0008).
+	ConnectionID, InboxID uuid.UUID
 }
 
 // IDs are the ids that belong to the company only.
 func (c Company) IDs() []uuid.UUID {
-	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID}
+	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID}
 }
 
 // World is the environment of the attacks: A attacks, B is attacked. B is seeded once and

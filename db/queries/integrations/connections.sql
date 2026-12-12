@@ -1,0 +1,56 @@
+-- Every query filters by tenant_id even though RLS filters too. The secret columns
+-- (credentials_enc, webhook_token_enc) are only read by GetConnectionSecrets.
+
+-- name: InsertConnection :execrows
+-- 0 rows: another active connection already has (provider, external_id), in this company
+-- or in any other (the unique index sees rows RLS hides). The transaction stays usable.
+INSERT INTO channel_connections (
+    id, tenant_id, provider, external_id, status, config, credentials_enc,
+    webhook_token_enc, webhook_token_hash, key_id, connected_at, created_by, created_at, updated_at)
+VALUES (
+    @id, @tenant_id, @provider, @external_id, 'active', @config::jsonb, @credentials_enc,
+    @webhook_token_enc, @webhook_token_hash, @key_id, @now::timestamptz, @created_by, @now::timestamptz, @now::timestamptz)
+ON CONFLICT (provider, external_id) WHERE status = 'active' DO NOTHING;
+
+-- name: GetConnection :one
+SELECT id, tenant_id, provider, external_id, status, config, key_id IS NOT NULL AS credentials_set,
+       connected_at, disconnected_at, created_at
+FROM channel_connections
+WHERE tenant_id = @tenant_id AND id = @id;
+
+-- name: GetConnectionSecrets :one
+SELECT credentials_enc, webhook_token_enc, key_id
+FROM channel_connections
+WHERE tenant_id = @tenant_id AND id = @id AND status = 'active';
+
+-- name: GetActiveByWebhookHash :one
+SELECT id, tenant_id, provider, external_id, status
+FROM channel_connections
+WHERE tenant_id = @tenant_id AND webhook_token_hash = @hash AND status = 'active';
+
+-- name: GetActiveByAccount :one
+-- Only the company's own connection: bound to RLS and to the explicit filter.
+SELECT id FROM channel_connections
+WHERE tenant_id = @tenant_id AND provider = @provider AND external_id = @external_id AND status = 'active';
+
+-- name: ListConnectionsByIDs :many
+SELECT id, tenant_id, provider, external_id, status, config, key_id IS NOT NULL AS credentials_set,
+       connected_at, disconnected_at, created_at
+FROM channel_connections
+WHERE tenant_id = @tenant_id AND id = ANY(@ids::uuid[]);
+
+-- name: DisconnectConnection :execrows
+-- 0 rows: it was not active (idempotent).
+UPDATE channel_connections
+SET status = 'disconnected', credentials_enc = NULL, webhook_token_enc = NULL,
+    webhook_token_hash = NULL, key_id = NULL, disconnected_at = @now::timestamptz, updated_at = @now::timestamptz
+WHERE tenant_id = @tenant_id AND id = @id AND status = 'active';
+
+-- name: ReactivateConnection :execrows
+-- 0 rows: it was not disconnected. A unique_violation (23505) on
+-- channel_connections_active_account means the account was taken in the meantime.
+UPDATE channel_connections
+SET status = 'active', config = @config::jsonb, credentials_enc = @credentials_enc,
+    webhook_token_enc = @webhook_token_enc, webhook_token_hash = @webhook_token_hash,
+    key_id = @key_id, connected_at = @now::timestamptz, disconnected_at = NULL, updated_at = @now::timestamptz
+WHERE tenant_id = @tenant_id AND id = @id AND status = 'disconnected';
