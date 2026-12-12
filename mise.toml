@@ -1,6 +1,6 @@
 # Versiones fijadas del proyecto. `mise install` las instala; `mise upgrade --bump` para actualizar a propósito.
 [tools]
-go = "1.27.4"
+go = "1.27.5"
 node = "26.14.0"          # LTS
 pnpm = "12.21.0"
 jq = "latest"

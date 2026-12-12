@@ -2,7 +2,7 @@
 # Backend image: one static binary on distroless, running as nonroot (spec 0001).
 # Build: docker build --build-arg VERSION=$(git describe --always) -t omni .
 
-FROM golang:1.27.4-bookworm AS build
+FROM golang:1.27.5-bookworm AS build
 WORKDIR /src
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local
 COPY go.mod go.sum ./
