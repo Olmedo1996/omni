@@ -22,6 +22,8 @@ type Client struct {
 	Expect uuid.UUID
 	// Language is the Accept-Language of the browser, if set.
 	Language string
+	// Extra are more request headers (for example If-Match), set on every request.
+	Extra map[string]string
 }
 
 // Anon is a browser without session.
@@ -67,6 +69,9 @@ func (c *Client) Do(method, path, body string) *httptest.ResponseRecorder {
 	}
 	if c.Language != "" {
 		req.Header.Set("Accept-Language", c.Language)
+	}
+	for name, value := range c.Extra {
+		req.Header.Set(name, value)
 	}
 	for _, k := range c.Cookies {
 		req.AddCookie(k)

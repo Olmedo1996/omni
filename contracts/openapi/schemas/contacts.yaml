@@ -1,0 +1,110 @@
+UserRef:
+  type: object
+  description: A person of the company as shown next to a block, a note or a history entry.
+  required: [user_id, display_name]
+  properties:
+    user_id:
+      type: string
+      format: uuid
+    display_name:
+      type: string
+ContactIdentity:
+  type: object
+  description: How the contact appears on one channel connection (spec 0007 §5.5).
+  required: [id, connection_id, provider, connection_label, external_id, created_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    connection_id:
+      type: string
+      format: uuid
+    provider:
+      type: string
+    connection_label:
+      type: string
+      description: The name of the inbox the connection feeds; empty when it has none.
+    external_id:
+      type: string
+    created_at:
+      type: string
+      format: date-time
+Contact:
+  type: object
+  required: [id, name, email, phone, blocked, deleted, erased, version, identities, created_at, updated_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+      nullable: true
+    email:
+      type: string
+      nullable: true
+    phone:
+      type: string
+      nullable: true
+      description: E.164, like +34600123456.
+    blocked:
+      type: boolean
+    blocked_at:
+      type: string
+      format: date-time
+      nullable: true
+      x-omitempty: true
+    blocked_by:
+      allOf:
+      - $ref: "#/UserRef"
+      nullable: true
+      x-omitempty: true
+    block_reason:
+      type: string
+      nullable: true
+      x-omitempty: true
+    deleted:
+      type: boolean
+      description: Only people with contacts.delete ever see a deleted contact.
+    erased:
+      type: boolean
+      description: The personal data was removed; irreversible.
+    version:
+      type: integer
+      description: Also sent as the ETag; send it back in If-Match to change the contact.
+    identities:
+      type: array
+      items:
+        $ref: "#/ContactIdentity"
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+CreateContactRequest:
+  type: object
+  description: All fields are optional, an empty string means none. A contact with only a name is valid.
+  properties:
+    name:
+      type: string
+      maxLength: 200
+    email:
+      type: string
+      maxLength: 254
+    phone:
+      type: string
+      maxLength: 40
+      description: Needs the country code (+34 600 123 456); separators are removed.
+UpdateContactRequest:
+  type: object
+  description: A field that is absent stays as it is; an empty string clears it.
+  properties:
+    name:
+      type: string
+      maxLength: 200
+    email:
+      type: string
+      maxLength: 254
+    phone:
+      type: string
+      maxLength: 40

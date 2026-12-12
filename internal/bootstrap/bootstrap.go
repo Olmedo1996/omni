@@ -84,9 +84,10 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	inb := inboxes.New(inboxes.Deps{
 		Pool: pool, Logger: logger, Tenancy: ten, Identity: ident, Integrations: integ, Limiter: limiter,
 	})
-	// Connections stays nil until T6 of spec 0007 adds the adapter over integrations and
-	// inboxes: no contacts use case reads it yet.
-	con := contacts.New(contacts.Deps{Pool: pool, Logger: logger, Identity: ident, Limiter: limiter})
+	con := contacts.New(contacts.Deps{
+		Pool: pool, Logger: logger, Identity: ident, Limiter: limiter,
+		Connections: contactConnections{integrations: integ, inboxes: inb},
+	})
 	ping := func(ctx context.Context) error { return db.Ping(ctx, pool) }
 	var rateLimit func(http.Handler) http.Handler
 	if rdb != nil && cfg.RateLimitIPPerMinute > 0 {

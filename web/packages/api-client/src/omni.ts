@@ -14,6 +14,8 @@ import type {
   ActiveTenantChangedResponse,
   AddInboxMembersRequest,
   ChangePasswordRequest,
+  Contact,
+  CreateContactRequest,
   CreateInboxRequest,
   CreateInvitationRequest,
   CreateTenantRequest,
@@ -34,6 +36,7 @@ import type {
   Member,
   MemberList,
   NotFoundResponse,
+  PreconditionRequiredResponse,
   Problem,
   ProviderList,
   ReconnectInboxRequest,
@@ -50,6 +53,7 @@ import type {
   TokenRequest,
   TooManyRequestsResponse,
   UnauthorizedResponse,
+  UpdateContactRequest,
   UpdateInboxRequest,
   UpdateMeRequest,
   UpdateMemberRequest,
@@ -2861,6 +2865,224 @@ export const archiveInbox = async (id: string, options?: Parameters<typeof custo
     method: 'POST'
 
 
+  }
+);}
+
+
+
+export type createContactResponse201 = {
+  data: Contact
+  status: 201
+}
+
+export type createContactResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type createContactResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type createContactResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type createContactResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type createContactResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type createContactResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type createContactResponseSuccess = (createContactResponse201) & {
+  headers: Headers;
+};
+export type createContactResponseError = (createContactResponse401 | createContactResponse403 | createContactResponse409 | createContactResponse422 | createContactResponse429 | createContactResponse503) & {
+  headers: Headers;
+};
+
+export type createContactResponse = (createContactResponseSuccess | createContactResponseError)
+
+export const getCreateContactUrl = () => {
+
+
+
+
+  return `/api/v1/contacts`
+}
+
+/**
+ * Permission contacts.write. Requires X-CSRF-Token. 60 per minute and person.
+ * @summary Create a contact by hand
+ */
+export const createContact = async (createContactRequest: CreateContactRequest, options?: Parameters<typeof customFetch>[1]): Promise<createContactResponse> => {
+
+  return customFetch<createContactResponse>(getCreateContactUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createContactRequest)
+  }
+);}
+
+
+
+export type getContactResponse200 = {
+  data: Contact
+  status: 200
+}
+
+export type getContactResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getContactResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getContactResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getContactResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getContactResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getContactResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getContactResponseSuccess = (getContactResponse200) & {
+  headers: Headers;
+};
+export type getContactResponseError = (getContactResponse401 | getContactResponse403 | getContactResponse404 | getContactResponse409 | getContactResponse429 | getContactResponse503) & {
+  headers: Headers;
+};
+
+export type getContactResponse = (getContactResponseSuccess | getContactResponseError)
+
+export const getGetContactUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/contacts/${id}`
+}
+
+/**
+ * Permission contacts.read. A deleted contact is a 404 unless the person has contacts.delete.
+ * @summary Contact
+ */
+export const getContact = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<getContactResponse> => {
+
+  return customFetch<getContactResponse>(getGetContactUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type updateContactResponse200 = {
+  data: Contact
+  status: 200
+}
+
+export type updateContactResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateContactResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type updateContactResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type updateContactResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type updateContactResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type updateContactResponse428 = {
+  data: PreconditionRequiredResponse
+  status: 428
+}
+
+export type updateContactResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type updateContactResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type updateContactResponseSuccess = (updateContactResponse200) & {
+  headers: Headers;
+};
+export type updateContactResponseError = (updateContactResponse401 | updateContactResponse403 | updateContactResponse404 | updateContactResponse409 | updateContactResponse422 | updateContactResponse428 | updateContactResponse429 | updateContactResponse503) & {
+  headers: Headers;
+};
+
+export type updateContactResponse = (updateContactResponseSuccess | updateContactResponseError)
+
+export const getUpdateContactUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/contacts/${id}`
+}
+
+/**
+ * Permission contacts.write. Requires X-CSRF-Token and If-Match with the version read. Changing nothing keeps the version.
+ * @summary Change the name, email or phone of a contact
+ */
+export const updateContact = async (id: string,
+    updateContactRequest: UpdateContactRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateContactResponse> => {
+
+  return customFetch<updateContactResponse>(getUpdateContactUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateContactRequest)
   }
 );}
 

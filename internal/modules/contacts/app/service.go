@@ -2,16 +2,14 @@ package app
 
 import (
 	"log/slog"
+	"time"
 
 	"github.com/Olmedo1996/omni/internal/platform/clock"
 	"github.com/Olmedo1996/omni/internal/platform/id"
 )
 
-// Rate limit policies of spec 0007 §7: creating contacts and writing notes, per person.
-const (
-	PolicyCreate = "contacts.create_per_user"
-	PolicyNote   = "contacts.note_per_user"
-)
+// PolicyCreate is the rate limit of creating contacts by hand, per person (spec 0007 §7).
+const PolicyCreate = "contacts.create_per_user"
 
 // Deps are the ports every use case shares.
 type Deps struct {
@@ -31,3 +29,5 @@ type Service struct{ d Deps }
 
 // NewService returns the use cases over d.
 func NewService(d Deps) *Service { return &Service{d: d} }
+
+func (s *Service) now() time.Time { return s.d.Clock.Now() }

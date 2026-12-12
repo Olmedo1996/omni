@@ -146,6 +146,11 @@ type Repository interface {
 	// FindByPhone and FindByEmail include deleted contacts and lock the row (LockUpdate).
 	FindByPhone(ctx context.Context, phone string) (domain.Contact, error)
 	FindByEmail(ctx context.Context, email string) (domain.Contact, error)
+	// LookupByEmail and LookupByPhone read the contact that has the value, deleted or not,
+	// without locking it: to say who holds a duplicate without waiting for (or deadlocking
+	// with) another transaction.
+	LookupByEmail(ctx context.Context, email string) (domain.Contact, error)
+	LookupByPhone(ctx context.Context, phone string) (domain.Contact, error)
 	// UpdateContact is domain.ErrVersionConflict if the version moved or the contact is
 	// deleted, and ErrDuplicateEmail/ErrDuplicatePhone if the value is taken: run it in a
 	// Savepoint, the transaction is aborted by the violation otherwise.

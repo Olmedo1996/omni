@@ -1,0 +1,136 @@
+contacts:
+  post:
+    operationId: createContact
+    summary: Create a contact by hand
+    description: >-
+      Permission contacts.write. Requires X-CSRF-Token. 60 per minute and person.
+    tags:
+    - contacts
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/contacts.yaml#/CreateContactRequest
+    responses:
+      '201':
+        description: The contact.
+        headers:
+          ETag:
+            description: The version of the contact, like "3". Send it back in If-Match.
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/contacts.yaml#/Contact
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        description: >-
+          Codes: duplicate_contact (meta.contact_id says which one), duplicate_deleted_contact (a deleted contact still has that email or phone; its id is not given). Also active_tenant_changed when X-Omni-Tenant names another company than the session's active one.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+contact:
+  get:
+    operationId: getContact
+    summary: Contact
+    description: >-
+      Permission contacts.read. A deleted contact is a 404 unless the person has contacts.delete.
+    tags:
+    - contacts
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The contact.
+        headers:
+          ETag:
+            description: The version of the contact, like "3". Send it back in If-Match.
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/contacts.yaml#/Contact
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  patch:
+    operationId: updateContact
+    summary: Change the name, email or phone of a contact
+    description: >-
+      Permission contacts.write. Requires X-CSRF-Token and If-Match with the version read. Changing nothing keeps the version.
+    tags:
+    - contacts
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - $ref: ../responses/errors.yaml#/IfMatchParameter
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/contacts.yaml#/UpdateContactRequest
+    responses:
+      '200':
+        description: The updated contact.
+        headers:
+          ETag:
+            description: The version of the contact, like "3". Send it back in If-Match.
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/contacts.yaml#/Contact
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: >-
+          Codes: version_conflict, duplicate_contact, duplicate_deleted_contact, contact_deleted, contact_erased. Also active_tenant_changed when X-Omni-Tenant names another company than the session's active one.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '428':
+        $ref: ../responses/errors.yaml#/PreconditionRequired
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable

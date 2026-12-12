@@ -532,6 +532,82 @@ export interface AddInboxMembersRequest {
 }
 
 /**
+ * A person of the company as shown next to a block, a note or a history entry.
+ */
+export interface UserRef {
+  user_id: string;
+  display_name: string;
+}
+
+/**
+ * How the contact appears on one channel connection (spec 0007 §5.5).
+ */
+export interface ContactIdentity {
+  id: string;
+  connection_id: string;
+  provider: string;
+  /** The name of the inbox the connection feeds; empty when it has none. */
+  connection_label: string;
+  external_id: string;
+  created_at: string;
+}
+
+export interface Contact {
+  id: string;
+  /** @nullable */
+  name: string | null;
+  /** @nullable */
+  email: string | null;
+  /**
+     * E.164, like +34600123456.
+     * @nullable
+     */
+  phone: string | null;
+  blocked: boolean;
+  /** @nullable */
+  blocked_at?: string | null;
+  blocked_by?: UserRef | null;
+  /** @nullable */
+  block_reason?: string | null;
+  /** Only people with contacts.delete ever see a deleted contact. */
+  deleted: boolean;
+  /** The personal data was removed; irreversible. */
+  erased: boolean;
+  /** Also sent as the ETag; send it back in If-Match to change the contact. */
+  version: number;
+  identities: ContactIdentity[];
+  created_at: string;
+  updated_at: string;
+}
+
+/**
+ * All fields are optional, an empty string means none. A contact with only a name is valid.
+ */
+export interface CreateContactRequest {
+  /** @maxLength 200 */
+  name?: string;
+  /** @maxLength 254 */
+  email?: string;
+  /**
+     * Needs the country code (+34 600 123 456); separators are removed.
+     * @maxLength 40
+     */
+  phone?: string;
+}
+
+/**
+ * A field that is absent stays as it is; an empty string clears it.
+ */
+export interface UpdateContactRequest {
+  /** @maxLength 200 */
+  name?: string;
+  /** @maxLength 254 */
+  email?: string;
+  /** @maxLength 40 */
+  phone?: string;
+}
+
+/**
  * The request changes a resource with optimistic concurrency and has no If-Match header
  * (code precondition_required). Send the ETag of the version you read; see ADR-0022.
  */

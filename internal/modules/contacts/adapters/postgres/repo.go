@@ -180,6 +180,22 @@ func (Repo) FindByEmail(ctx context.Context, email string) (domain.Contact, erro
 	})
 }
 
+// LookupByPhone implements app.Repository.
+func (Repo) LookupByPhone(ctx context.Context, phone string) (domain.Contact, error) {
+	return run(ctx, "lookup contact by phone", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (domain.Contact, error) {
+		r, err := q.FindContactByPhone(ctx, sqlcgen.FindContactByPhoneParams{TenantID: tenant, Phone: &phone})
+		return toContact(r), err
+	})
+}
+
+// LookupByEmail implements app.Repository.
+func (Repo) LookupByEmail(ctx context.Context, email string) (domain.Contact, error) {
+	return run(ctx, "lookup contact by email", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (domain.Contact, error) {
+		r, err := q.FindContactByEmail(ctx, sqlcgen.FindContactByEmailParams{TenantID: tenant, Email: &email})
+		return toContact(r), err
+	})
+}
+
 // UpdateContact implements app.Repository.
 func (Repo) UpdateContact(ctx context.Context, c app.ContactChange) (domain.Contact, error) {
 	out, err := run(ctx, "update contact", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (domain.Contact, error) {

@@ -3,6 +3,8 @@ package isolation
 import (
 	"fmt"
 
+	"github.com/google/uuid"
+
 	"github.com/Olmedo1996/omni/internal/platform/id"
 	"github.com/Olmedo1996/omni/tests/testkit"
 )
@@ -10,9 +12,22 @@ import (
 // contactsModule registers the operations and tables of spec 0007. Each task that adds
 // routes to the contract (T7a onward) adds its operations here; the tables are seeded now.
 func contactsModule() Module {
+	contact := Ref(func(c Company) uuid.UUID { return c.ContactID })
+	// The seeded contact is at version 1.
+	ifMatch := func(Company) map[string]string { return map[string]string{"If-Match": `"1"`} }
+
 	return Module{
 		Name: "contacts",
 		Seed: seedContacts,
+		Operations: []Operation{
+			{ID: "createContact", Class: Tenant,
+				Body: func(c Company) map[string]any {
+					return map[string]any{"name": c.Mark + " new contact", "email": "new-" + id.New().String() + "@example.test"}
+				}},
+			{ID: "getContact", Class: Tenant, PathIDs: map[string]Ref{"id": contact}},
+			{ID: "updateContact", Class: Tenant, PathIDs: map[string]Ref{"id": contact}, Headers: ifMatch,
+				Body: func(c Company) map[string]any { return map[string]any{"name": c.Mark + " renamed"} }},
+		},
 	}
 }
 

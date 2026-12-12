@@ -6,6 +6,7 @@ package domain
 import (
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -103,3 +104,8 @@ func validation(errs ...error) error {
 	}
 	return &ValidationError{Fields: fields}
 }
+
+// RateLimitedError is returned when a person creates contacts or notes too fast.
+type RateLimitedError struct{ RetryAfter time.Duration }
+
+func (e *RateLimitedError) Error() string { return "contacts: rate limited" }

@@ -74,7 +74,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T7a, T7b
 
-## T7a · contacts: crear, ver y editar  [estado: todo]
+## T7a · contacts: crear, ver y editar  [estado: done]
 - Módulo dueño: contacts
 - Depende de: T1, T5b
 - Archivos probables: `contracts/openapi/paths/contacts.yaml` y `schemas/contacts.yaml` (rutas `POST /contacts`, `GET /contacts/{id}`, `PATCH /contacts/{id}`), `app/{create,get,update}.go`, `adapters/http/{cfg.yaml,generate.go,handler.go,handler_contacts.go}`, `tests/isolation/contacts.go` (operaciones y `Seed`), tests

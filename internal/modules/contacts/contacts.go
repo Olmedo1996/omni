@@ -13,11 +13,13 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	contactshttp "github.com/Olmedo1996/omni/internal/modules/contacts/adapters/http"
 	"github.com/Olmedo1996/omni/internal/modules/contacts/adapters/postgres"
 	"github.com/Olmedo1996/omni/internal/modules/contacts/app"
 	"github.com/Olmedo1996/omni/internal/modules/contacts/domain"
 	"github.com/Olmedo1996/omni/internal/modules/identity"
 	"github.com/Olmedo1996/omni/internal/platform/clock"
+	"github.com/Olmedo1996/omni/internal/platform/httpx"
 	"github.com/Olmedo1996/omni/internal/platform/id"
 	"github.com/Olmedo1996/omni/internal/platform/ratelimit"
 	"github.com/Olmedo1996/omni/internal/platform/tx"
@@ -107,14 +109,21 @@ func (m *Module) Get(ctx context.Context, id uuid.UUID) (Contact, error) {
 }
 
 // RateLimits are the rate limit policies of the module (spec 0007 §7): creating contacts
-// and writing notes, 60 per minute and person.
+// 60 per minute and person. The notes policy joins it with the notes routes.
 func RateLimits() map[string]ratelimit.Limit {
 	return map[string]ratelimit.Limit{
 		app.PolicyCreate: {Rate: 60, Period: time.Minute},
-		app.PolicyNote:   {Rate: 60, Period: time.Minute},
 	}
 }
 
-// Mount registers the contacts HTTP routes on r, behind the API middlewares. The contract
-// has no contacts routes yet: each task that adds some (T7a onward) mounts them here.
-func (m *Module) Mount(_ chi.Router) {}
+// Mount registers the contacts HTTP routes on r, behind the API middlewares.
+func (m *Module) Mount(r chi.Router) {
+	r.Group(func(r chi.Router) {
+		r.Use(contactshttp.BodyLimit)
+		contactshttp.HandlerWithOptions(contactshttp.NewStrictHandlerWithOptions(
+			contactshttp.NewServer(m.svc), nil, contactshttp.StrictHTTPServerOptions{
+				RequestErrorHandlerFunc:  httpx.RequestErrorHandler,
+				ResponseErrorHandlerFunc: httpx.ResponseErrorHandler(m.logger),
+			}), contactshttp.ChiServerOptions{BaseRouter: r, ErrorHandlerFunc: httpx.RequestErrorHandler})
+	})
+}

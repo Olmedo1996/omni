@@ -19,6 +19,10 @@ tags:
       X-Omni-Tenant with the company it believes is active: every operation on the active
       company then answers 409 active_tenant_changed when it is another one (a tab left on
       the previous company). Listing and switching companies ignore it.
+  - name: contacts
+    description: |
+      The customers of a company: contacts, their identities per channel connection, notes,
+      blocking and history (spec 0007). Changing a contact uses If-Match and ETag.
   - name: inboxes
     description: |
       Inboxes, their members and settings, and the channel connection each one listens on
@@ -1343,6 +1347,137 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/contacts:
+    post:
+      operationId: createContact
+      summary: Create a contact by hand
+      description: Permission contacts.write. Requires X-CSRF-Token. 60 per minute and person.
+      tags:
+        - contacts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateContactRequest'
+      responses:
+        '201':
+          description: The contact.
+          headers:
+            ETag:
+              description: The version of the contact, like "3". Send it back in If-Match.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          description: 'Codes: duplicate_contact (meta.contact_id says which one), duplicate_deleted_contact (a deleted contact still has that email or phone; its id is not given). Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/contacts/{id}:
+    get:
+      operationId: getContact
+      summary: Contact
+      description: Permission contacts.read. A deleted contact is a 404 unless the person has contacts.delete.
+      tags:
+        - contacts
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The contact.
+          headers:
+            ETag:
+              description: The version of the contact, like "3". Send it back in If-Match.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    patch:
+      operationId: updateContact
+      summary: Change the name, email or phone of a contact
+      description: Permission contacts.write. Requires X-CSRF-Token and If-Match with the version read. Changing nothing keeps the version.
+      tags:
+        - contacts
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IfMatchParameter'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateContactRequest'
+      responses:
+        '200':
+          description: The updated contact.
+          headers:
+            ETag:
+              description: The version of the contact, like "3". Send it back in If-Match.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: version_conflict, duplicate_contact, duplicate_deleted_contact, contact_deleted, contact_erased. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 components:
   schemas:
     Problem:
@@ -2152,6 +2287,135 @@ components:
           items:
             type: string
             format: uuid
+    UserRef:
+      type: object
+      description: A person of the company as shown next to a block, a note or a history entry.
+      required:
+        - user_id
+        - display_name
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+    ContactIdentity:
+      type: object
+      description: How the contact appears on one channel connection (spec 0007 §5.5).
+      required:
+        - id
+        - connection_id
+        - provider
+        - connection_label
+        - external_id
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        connection_id:
+          type: string
+          format: uuid
+        provider:
+          type: string
+        connection_label:
+          type: string
+          description: The name of the inbox the connection feeds; empty when it has none.
+        external_id:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    Contact:
+      type: object
+      required:
+        - id
+        - name
+        - email
+        - phone
+        - blocked
+        - deleted
+        - erased
+        - version
+        - identities
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          nullable: true
+        email:
+          type: string
+          nullable: true
+        phone:
+          type: string
+          nullable: true
+          description: E.164, like +34600123456.
+        blocked:
+          type: boolean
+        blocked_at:
+          type: string
+          format: date-time
+          nullable: true
+          x-omitempty: true
+        blocked_by:
+          allOf:
+            - $ref: '#/components/schemas/UserRef'
+          nullable: true
+          x-omitempty: true
+        block_reason:
+          type: string
+          nullable: true
+          x-omitempty: true
+        deleted:
+          type: boolean
+          description: Only people with contacts.delete ever see a deleted contact.
+        erased:
+          type: boolean
+          description: The personal data was removed; irreversible.
+        version:
+          type: integer
+          description: Also sent as the ETag; send it back in If-Match to change the contact.
+        identities:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContactIdentity'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    CreateContactRequest:
+      type: object
+      description: All fields are optional, an empty string means none. A contact with only a name is valid.
+      properties:
+        name:
+          type: string
+          maxLength: 200
+        email:
+          type: string
+          maxLength: 254
+        phone:
+          type: string
+          maxLength: 40
+          description: Needs the country code (+34 600 123 456); separators are removed.
+    UpdateContactRequest:
+      type: object
+      description: A field that is absent stays as it is; an empty string clears it.
+      properties:
+        name:
+          type: string
+          maxLength: 200
+        email:
+          type: string
+          maxLength: 254
+        phone:
+          type: string
+          maxLength: 40
   parameters:
     IfMatch:
       $ref: '#/components/parameters/IfMatchParameter'

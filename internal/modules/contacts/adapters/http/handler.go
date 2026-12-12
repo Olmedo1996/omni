@@ -1,0 +1,157 @@
+package http
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"strconv"
+
+	"github.com/google/uuid"
+
+	"github.com/Olmedo1996/omni/internal/modules/contacts/app"
+	"github.com/Olmedo1996/omni/internal/modules/contacts/domain"
+	"github.com/Olmedo1996/omni/internal/platform/httpx"
+)
+
+// MaxBodyBytes is the largest request body: a contact or a note is text.
+const MaxBodyBytes = 32 << 10
+
+// UseCases are the contact use cases as the handler needs them (*app.Service). Each one
+// checks its own permission: the handler does not.
+type UseCases interface {
+	Create(ctx context.Context, in app.CreateInput) (app.ContactView, error)
+	Get(ctx context.Context, id uuid.UUID) (app.ContactView, error)
+	Update(ctx context.Context, id uuid.UUID, version int, in app.UpdateInput) (app.ContactView, error)
+}
+
+// Server implements the generated StrictServerInterface for the contacts tag.
+//
+// Errors are returned as *httpx.Error: httpx.ResponseErrorHandler writes the problem with
+// instance, request_id and trace_id. Errors from Authorize already are *httpx.Error.
+type Server struct{ uc UseCases }
+
+// NewServer returns the contacts HTTP server.
+func NewServer(uc UseCases) *Server { return &Server{uc: uc} }
+
+var _ StrictServerInterface = (*Server)(nil)
+
+// BodyLimit rejects request bodies over MaxBodyBytes.
+func BodyLimit(next http.Handler) http.Handler { return http.MaxBytesHandler(next, MaxBodyBytes) }
+
+// ToHTTP translates the domain errors of the use cases. An *httpx.Error passes as it is.
+// Anything else is a 503: the database or a dependency. No message here carries an email,
+// a phone or a name: the problem body and the log line must stay free of personal data.
+func ToHTTP(err error) error {
+	var he *httpx.Error
+	var ve *domain.ValidationError
+	var rl *domain.RateLimitedError
+	var dup *domain.DuplicateError
+	switch {
+	case errors.As(err, &he):
+		return he
+	case errors.As(err, &ve):
+		fields := make([]httpx.FieldError, len(ve.Fields))
+		for i, f := range ve.Fields {
+			fields[i] = httpx.FieldError{Field: f.Field, Code: f.Code}
+		}
+		return httpx.Validation(fields...)
+	case errors.As(err, &rl):
+		return httpx.RateLimited(rl.RetryAfter)
+	case errors.As(err, &dup):
+		if dup.Deleted {
+			return httpx.NewError(http.StatusConflict, "duplicate_deleted_contact", "A deleted contact has that email or phone.")
+		}
+		e := httpx.NewError(http.StatusConflict, "duplicate_contact", "Another contact has that email or phone.")
+		e.Meta = map[string]string{"contact_id": dup.ExistingID.String()}
+		return e
+	}
+	for _, m := range []struct {
+		err    error
+		status int
+		code   string
+		detail string
+	}{
+		{domain.ErrNotFound, http.StatusNotFound, httpx.CodeNotFound, ""},
+		{domain.ErrVersionConflict, http.StatusConflict, "version_conflict", "Someone changed this contact. Reload."},
+		{domain.ErrContactDeleted, http.StatusConflict, "contact_deleted", "The contact is deleted. Restore it first."},
+		{domain.ErrContactErased, http.StatusConflict, "contact_erased", "The personal data of this contact was removed."},
+		{domain.ErrInvalidCursor, http.StatusUnprocessableEntity, "invalid_cursor", "The cursor is not valid. Start again."},
+	} {
+		if errors.Is(err, m.err) {
+			return httpx.NewError(m.status, m.code, m.detail)
+		}
+	}
+	return httpx.ServiceUnavailable(err)
+}
+
+func badBody() error { return httpx.BadRequest("A JSON body is required.") }
+
+func etag(version int) *string {
+	s := `"` + strconv.Itoa(version) + `"`
+	return &s
+}
+
+func toContact(v app.ContactView) Contact {
+	out := Contact{
+		Id: v.ID, Name: v.Name, Email: v.Email, Phone: v.Phone, Blocked: v.IsBlocked(), BlockedAt: v.BlockedAt,
+		BlockReason: v.BlockReason, Deleted: v.IsDeleted(), Erased: v.IsErased(), Version: v.Version,
+		Identities: make([]ContactIdentity, len(v.Identities)), CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt,
+	}
+	if v.BlockedBy != nil {
+		out.BlockedBy = &UserRef{UserId: *v.BlockedBy, DisplayName: v.BlockedByName}
+	}
+	for i, id := range v.Identities {
+		out.Identities[i] = ContactIdentity{
+			Id: id.ID, ConnectionId: id.ConnectionID, Provider: id.Provider, ConnectionLabel: id.Label,
+			ExternalId: id.ExternalID, CreatedAt: id.CreatedAt,
+		}
+	}
+	return out
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+// CreateContact implements POST /api/v1/contacts.
+func (s *Server) CreateContact(ctx context.Context, req CreateContactRequestObject) (CreateContactResponseObject, error) {
+	b := req.Body
+	if b == nil {
+		return nil, badBody()
+	}
+	v, err := s.uc.Create(ctx, app.CreateInput{Name: deref(b.Name), Email: deref(b.Email), Phone: deref(b.Phone)})
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return CreateContact201JSONResponse{Body: toContact(v), Headers: CreateContact201ResponseHeaders{ETag: etag(v.Version)}}, nil
+}
+
+// GetContact implements GET /api/v1/contacts/{id}.
+func (s *Server) GetContact(ctx context.Context, req GetContactRequestObject) (GetContactResponseObject, error) {
+	v, err := s.uc.Get(ctx, req.Id)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return GetContact200JSONResponse{Body: toContact(v), Headers: GetContact200ResponseHeaders{ETag: etag(v.Version)}}, nil
+}
+
+// UpdateContact implements PATCH /api/v1/contacts/{id}.
+func (s *Server) UpdateContact(ctx context.Context, req UpdateContactRequestObject) (UpdateContactResponseObject, error) {
+	// The header is checked before the body: a missing If-Match is a 428 whatever it says.
+	version, herr := httpx.ParseIfMatchValue(deref(req.Params.IfMatch))
+	if herr != nil {
+		return nil, herr
+	}
+	b := req.Body
+	if b == nil {
+		return nil, badBody()
+	}
+	v, err := s.uc.Update(ctx, req.Id, version, app.UpdateInput{Name: b.Name, Email: b.Email, Phone: b.Phone})
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return UpdateContact200JSONResponse{Body: toContact(v), Headers: UpdateContact200ResponseHeaders{ETag: etag(v.Version)}}, nil
+}
