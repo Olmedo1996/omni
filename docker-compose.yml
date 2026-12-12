@@ -108,6 +108,7 @@ services:
       RATE_LIMIT_KEY: ${RATE_LIMIT_KEY:-}   # vacía en desarrollo: se genera una al arrancar
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:5173}
       AUTH_SECRET: ${AUTH_SECRET:-}
+      SECRETS_ENCRYPTION_KEYS: ${SECRETS_ENCRYPTION_KEYS:-}   # vacía en desarrollo: clave fija pública
       SIGNUP_ENABLED: ${SIGNUP_ENABLED:-false}
       AUTH_HASH_CONCURRENCY: ${AUTH_HASH_CONCURRENCY:-4}
       DEV_USER_PASSWORD: ${DEV_USER_PASSWORD:-omni-dev-password}
@@ -132,6 +133,7 @@ services:
       DATABASE_URL: postgres://${APP_DB_USER:-omni_api}:${APP_DB_PASSWORD:-omni_api}@postgres:5432/${POSTGRES_DB:-omni}?sslmode=disable
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:5173}
       AUTH_SECRET: ${AUTH_SECRET:-}
+      SECRETS_ENCRYPTION_KEYS: ${SECRETS_ENCRYPTION_KEYS:-}   # vacía en desarrollo: clave fija pública
       SIGNUP_ENABLED: ${SIGNUP_ENABLED:-false}
       AUTH_HASH_CONCURRENCY: ${AUTH_HASH_CONCURRENCY:-4}
       DEV_USER_PASSWORD: ${DEV_USER_PASSWORD:-omni-dev-password}

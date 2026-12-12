@@ -67,7 +67,7 @@ Implemented for local login in spec 0003 (`specs/0003-identity-local-auth/`):
 
 ## 6. Provider credentials
 
-- Encrypt provider tokens/secrets at rest using managed keys or envelope encryption.
+- Encrypt provider tokens/secrets at rest: AES-256-GCM with `SECRETS_ENCRYPTION_KEYS` (ADR-0040, package `internal/platform/credcrypt`). Each blob is bound to its company, row and purpose (AAD) and carries the id of the key that sealed it, so keys rotate without downtime. Production refuses to start without a key or with the public development key.
 - Never return secrets to frontend after initial setup.
 - Restrict decryption to the integration adapter.
 - Support rotation, revocation and expiry.

@@ -26,7 +26,7 @@ Tras la 0004 hay empresas, miembros y roles, pero no hay **dónde llegan los men
 - Desconectar, reconectar (mismo id externo, credenciales nuevas) y archivar.
 - Visibilidad: el admin ve todo; supervisor y agente solo sus bandejas.
 - Token opaco de webhook por conexión y `integrations.ResolveWebhook` para la 0010.
-- Cifrado de credenciales obligatorio (`platform/secrets`, ADR-0040).
+- Cifrado de credenciales obligatorio (`platform/credcrypt`, ADR-0040).
 - Pantallas sencillas en el dashboard (Ajustes → Bandejas) en es/en.
 
 ### No objetivos (van en la spec indicada)

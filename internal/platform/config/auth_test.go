@@ -18,6 +18,8 @@ func prodAuth(extra map[string]string) map[string]string {
 		"AUTH_SECRET":    "0123456789abcdef0123456789abcdef-secret",
 		"SMTP_HOST":      "smtp.example.com",
 		"SMTP_FROM":      "omni <no-reply@example.com>",
+		// 32 bytes of 0x07 (base64): only for tests.
+		"SECRETS_ENCRYPTION_KEYS": "1:BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc=",
 	}
 	for k, v := range extra {
 		m[k] = v

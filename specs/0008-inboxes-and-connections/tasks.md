@@ -2,12 +2,12 @@
 
 Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit, `make check` en verde; `make test-int` si toca persistencia. Regla de orden: una operación del contrato sin declarar en `tests/isolation` rompe `make check`, y una declarada sin montar rompe `make test-int`; por eso el contrato, las declaraciones y los handlers van juntos en T9.
 
-## T1 · `platform/secrets` y configuración del cifrado  [estado: todo]
+## T1 · `platform/credcrypt` y configuración del cifrado  [estado: done]
 - Módulo dueño: platform
 - Depende de: —
-- Archivos probables: `internal/platform/secrets/{secrets.go,secrets_test.go}`, `internal/platform/config/{config.go,secrets.go,secrets_test.go}`, `internal/bootstrap/` y `cmd/omni/` (fallo de arranque), `docker-compose.yml`, `docs/guides/LOCAL_SETUP.md`, fichero de ejemplo de entorno si existe, `docs/MULTITENANCY_SECURITY.md` §6
+- Archivos probables: `internal/platform/credcrypt/{credcrypt.go,credcrypt_test.go}`, `internal/platform/config/{config.go,encryption.go,encryption_test.go}`, `internal/bootstrap/` y `cmd/omni/` (fallo de arranque), `docker-compose.yml`, `docs/guides/LOCAL_SETUP.md`, fichero de ejemplo de entorno si existe, `docs/MULTITENANCY_SECURITY.md` §6
 - Criterios de aceptación: `Keyring` con `Seal`/`Open` AES-256-GCM, formato versionado, nonce aleatorio, `key_id`, AAD de longitud fija (16 + 16 bytes + propósito) y byte de versión autenticado; AAD distinta, clave desconocida y manipulación fallan con `ErrDecrypt`/`ErrUnknownKey` y `Error()` nunca contiene el texto en claro; `SECRETS_ENCRYPTION_KEYS` obligatoria y válida en producción para `api|worker|all` (test de arranque real: el proceso no arranca con mensaje claro); clave fija de `development`/`test` rechazada en producción; variables documentadas.
-- Tests a ejecutar: `go test ./internal/platform/secrets/... ./internal/platform/config/... ./internal/bootstrap/...`
+- Tests a ejecutar: `go test ./internal/platform/credcrypt/... ./internal/platform/config/... ./internal/bootstrap/...`
 - ¿Cambia contrato / migración / ADR?: aplica ADR-0040
 - Paralelizable con: T2, T3, T4
 

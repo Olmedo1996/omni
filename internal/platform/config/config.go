@@ -10,6 +10,8 @@ import (
 	"os"
 	"strconv"
 	"strings"
+
+	"github.com/Olmedo1996/omni/internal/platform/credcrypt"
 )
 
 // Env is the deployment environment. Only Development enables developer conveniences
@@ -60,6 +62,9 @@ const minRateLimitKeyLen = 32
 // Config is the process configuration.
 type Config struct {
 	Env Env
+	// Keyring encrypts and decrypts the credentials of channel providers (spec 0008).
+	// Nil for the migrate and cli roles.
+	Keyring *credcrypt.Keyring
 	// DatabaseURL connects as the application user (api, worker, all): a member of
 	// omni_app without owner rights, so row level security applies.
 	DatabaseURL string
@@ -139,6 +144,9 @@ func LoadFrom(role Role, getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 	if err := loadAuth(&cfg, role, getenv); err != nil {
+		return Config{}, err
+	}
+	if err := loadEncryption(&cfg, role, getenv); err != nil {
 		return Config{}, err
 	}
 	return cfg, nil

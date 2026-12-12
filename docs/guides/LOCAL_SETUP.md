@@ -122,6 +122,7 @@ Variables nuevas de la spec 0003 (todas en `.env.example`; en producción las ma
 |---|---|---|
 | `APP_PUBLIC_URL`* | Origen del dashboard: enlaces de los correos y comprobación de `Origin` (CSRF). En producción debe ser `https` | `http://localhost:5173` |
 | `AUTH_SECRET`* | Clave HMAC del token CSRF (32+ caracteres; genera una con `openssl rand -base64 48`) | Fija de desarrollo |
+| `SECRETS_ENCRYPTION_KEYS`* | Claves que cifran las credenciales de los canales (`id:base64,id:base64`, 32 bytes cada una; la primera cifra y todas descifran; genera una con `echo "1:$(openssl rand -base64 32)"`). En producción se rechaza la clave de desarrollo (ADR-0040) | Fija pública de desarrollo |
 | `SIGNUP_ENABLED` | Registro público abierto | `false` si no se define; `.env.example` lo pone a `true` |
 | `AUTH_HASH_CONCURRENCY` | Hashes Argon2id simultáneos por proceso (≈19 MiB cada uno) | `4` |
 | `DEV_USER_PASSWORD` | Contraseña de `dev@omni.local` (solo desarrollo) | `omni-dev-password` |
