@@ -92,7 +92,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: contrato sí
 - Paralelizable con: T6, T8
 
-## T8 · contacts: bloquear, borrar, restaurar y eliminar datos personales  [estado: todo]
+## T8 · contacts: bloquear, borrar, restaurar y eliminar datos personales  [estado: done]
 - Módulo dueño: contacts
 - Depende de: T7a
 - Archivos probables: `contracts/openapi/paths/contacts.yaml` (`block`, `unblock`, `DELETE`, `restore`, `erase`), `app/{block,delete,restore,erase}.go`, `adapters/http/handler_state.go`, `tests/isolation/contacts.go`, tests

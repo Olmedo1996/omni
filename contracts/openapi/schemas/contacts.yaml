@@ -143,3 +143,17 @@ ContactList:
       type: string
       nullable: true
       description: Opaque and signed; send it back as cursor with the same sort. Null on the last page.
+BlockContactRequest:
+  type: object
+  properties:
+    reason:
+      type: string
+      maxLength: 500
+      description: Why the contact is blocked; only agents with contacts.block see it.
+EraseContactRequest:
+  type: object
+  required: [confirm]
+  properties:
+    confirm:
+      type: boolean
+      description: Must be true. Erasing removes the personal data for good.

@@ -13,6 +13,8 @@ import (
 // routes to the contract (T7a onward) adds its operations here; the tables are seeded now.
 func contactsModule() Module {
 	contact := Ref(func(c Company) uuid.UUID { return c.ContactID })
+	blocked := Ref(func(c Company) uuid.UUID { return c.BlockedContactID })
+	deleted := Ref(func(c Company) uuid.UUID { return c.DeletedContactID })
 	// The seeded contact is at version 1.
 	ifMatch := func(Company) map[string]string { return map[string]string{"If-Match": `"1"`} }
 
@@ -21,6 +23,13 @@ func contactsModule() Module {
 		Seed: seedContacts,
 		Operations: []Operation{
 			{ID: "listContacts", Class: Tenant, Plain: map[string]string{"q": "contact", "sort": "name", "limit": "10", "deleted": "false", "blocked": "false", "cursor": ""}},
+			{ID: "blockContact", Class: Tenant, PathIDs: map[string]Ref{"id": contact},
+				Body: func(c Company) map[string]any { return map[string]any{"reason": c.Mark + " spam"} }},
+			{ID: "unblockContact", Class: Tenant, PathIDs: map[string]Ref{"id": blocked}},
+			{ID: "deleteContact", Class: Tenant, PathIDs: map[string]Ref{"id": contact}},
+			{ID: "restoreContact", Class: Tenant, PathIDs: map[string]Ref{"id": deleted}},
+			{ID: "eraseContact", Class: Tenant, PathIDs: map[string]Ref{"id": contact},
+				Body: func(Company) map[string]any { return map[string]any{"confirm": true} }},
 			{ID: "createContact", Class: Tenant,
 				Body: func(c Company) map[string]any {
 					return map[string]any{"name": c.Mark + " new contact", "email": "new-" + id.New().String() + "@example.test"}
@@ -41,6 +50,11 @@ func seedContacts(e *testkit.Env, c *Company) {
 		"+346"+fmt.Sprintf("%08d", c.ContactID.ID()%100000000), c.AdminID)
 	e.Exec(`INSERT INTO contact_notes (id, tenant_id, contact_id, author_user_id, body) VALUES ($1, $2, $3, $4, $5)`,
 		c.NoteID, c.ID, c.ContactID, c.AdminID, c.Mark+" note")
+	c.BlockedContactID, c.DeletedContactID = id.New(), id.New()
+	e.Exec(`INSERT INTO contacts (id, tenant_id, name, blocked_at, blocked_by, block_reason) VALUES ($1, $2, $3, now(), $4, 'spam')`,
+		c.BlockedContactID, c.ID, c.Mark+" blocked contact", c.AdminID)
+	e.Exec(`INSERT INTO contacts (id, tenant_id, name, deleted_at, deleted_by) VALUES ($1, $2, $3, now(), $4)`,
+		c.DeletedContactID, c.ID, c.Mark+" deleted contact", c.AdminID)
 	e.Exec(`INSERT INTO contact_identities (id, tenant_id, contact_id, connection_id, external_id) VALUES ($1, $2, $3, $4, $5)`,
 		id.New(), c.ID, c.ContactID, c.ConnectionID, "iso-"+c.ContactID.String())
 	e.Exec(`INSERT INTO contact_events (id, tenant_id, contact_id, kind, actor_user_id) VALUES ($1, $2, $3, 'created', $4)`,

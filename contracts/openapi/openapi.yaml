@@ -104,6 +104,14 @@ paths:
     $ref: "./paths/contacts.yaml#/contacts"
   /api/v1/contacts/{id}:
     $ref: "./paths/contacts.yaml#/contact"
+  /api/v1/contacts/{id}/block:
+    $ref: "./paths/contacts.yaml#/blockContact"
+  /api/v1/contacts/{id}/unblock:
+    $ref: "./paths/contacts.yaml#/unblockContact"
+  /api/v1/contacts/{id}/restore:
+    $ref: "./paths/contacts.yaml#/restoreContact"
+  /api/v1/contacts/{id}/erase:
+    $ref: "./paths/contacts.yaml#/eraseContact"
 components:
   schemas:
     Problem:
@@ -220,6 +228,10 @@ components:
       $ref: "./schemas/contacts.yaml#/ContactSummary"
     ContactList:
       $ref: "./schemas/contacts.yaml#/ContactList"
+    BlockContactRequest:
+      $ref: "./schemas/contacts.yaml#/BlockContactRequest"
+    EraseContactRequest:
+      $ref: "./schemas/contacts.yaml#/EraseContactRequest"
     CreateContactRequest:
       $ref: "./schemas/contacts.yaml#/CreateContactRequest"
     UpdateContactRequest:

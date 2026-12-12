@@ -602,6 +602,19 @@ export interface ContactList {
   next_cursor: string | null;
 }
 
+export interface BlockContactRequest {
+  /**
+     * Why the contact is blocked; only agents with contacts.block see it.
+     * @maxLength 500
+     */
+  reason?: string;
+}
+
+export interface EraseContactRequest {
+  /** Must be true. Erasing removes the personal data for good. */
+  confirm: boolean;
+}
+
 /**
  * All fields are optional, an empty string means none. A contact with only a name is valid.
  */

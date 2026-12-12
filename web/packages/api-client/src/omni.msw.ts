@@ -20,6 +20,7 @@ import type {
 import {
   getAcceptInvitationResponseMock,
   getAddInboxMembersResponseMock,
+  getBlockContactResponseMock,
   getCreateContactResponseMock,
   getCreateInboxResponseMock,
   getCreateInvitationResponseMock,
@@ -44,8 +45,10 @@ import {
   getPreviewInvitationResponseMock,
   getReconnectInboxResponseMock,
   getResendVerificationResponseMock,
+  getRestoreContactResponseMock,
   getSetActiveTenantResponseMock,
   getSignupResponseMock,
+  getUnblockContactResponseMock,
   getUpdateContactResponseMock,
   getUpdateInboxResponseMock,
   getUpdateMeResponseMock,
@@ -58,6 +61,7 @@ import type {
   Accepted,
   ActiveTenant,
   AddInboxMembersRequest,
+  BlockContactRequest,
   ChangePasswordRequest,
   Contact,
   ContactList,
@@ -66,6 +70,7 @@ import type {
   CreateInvitationRequest,
   CreateTenantRequest,
   EmailRequest,
+  EraseContactRequest,
   Health,
   Inbox,
   InboxList,
@@ -96,7 +101,7 @@ import type {
   UpdateTenantRequest
 } from './omni.schemas';
 
-export { getGetHealthzResponseMock, getGetReadyzResponseMock, getGetMeResponseMock, getUpdateMeResponseMock, getListSessionsResponseMock, getSignupResponseMock, getResendVerificationResponseMock, getLoginResponseMock, getForgotPasswordResponseMock, getCreateTenantResponseMock, getListMyTenantsResponseMock, getSetActiveTenantResponseMock, getGetTenantResponseMock, getUpdateTenantResponseMock, getListMembersResponseMock, getUpdateMemberResponseMock, getListInvitationsResponseMock, getCreateInvitationResponseMock, getPreviewInvitationResponseMock, getAcceptInvitationResponseMock, getGetSetupStatusResponseMock, getListProvidersResponseMock, getListInboxesResponseMock, getCreateInboxResponseMock, getGetInboxResponseMock, getUpdateInboxResponseMock, getListInboxMembersResponseMock, getAddInboxMembersResponseMock, getReconnectInboxResponseMock, getListContactsResponseMock, getCreateContactResponseMock, getGetContactResponseMock, getUpdateContactResponseMock } from './omni.faker';
+export { getGetHealthzResponseMock, getGetReadyzResponseMock, getGetMeResponseMock, getUpdateMeResponseMock, getListSessionsResponseMock, getSignupResponseMock, getResendVerificationResponseMock, getLoginResponseMock, getForgotPasswordResponseMock, getCreateTenantResponseMock, getListMyTenantsResponseMock, getSetActiveTenantResponseMock, getGetTenantResponseMock, getUpdateTenantResponseMock, getListMembersResponseMock, getUpdateMemberResponseMock, getListInvitationsResponseMock, getCreateInvitationResponseMock, getPreviewInvitationResponseMock, getAcceptInvitationResponseMock, getGetSetupStatusResponseMock, getListProvidersResponseMock, getListInboxesResponseMock, getCreateInboxResponseMock, getGetInboxResponseMock, getUpdateInboxResponseMock, getListInboxMembersResponseMock, getAddInboxMembersResponseMock, getReconnectInboxResponseMock, getListContactsResponseMock, getCreateContactResponseMock, getGetContactResponseMock, getUpdateContactResponseMock, getBlockContactResponseMock, getUnblockContactResponseMock, getRestoreContactResponseMock } from './omni.faker';
 
 
 export const getGetHealthzMockHandler = (overrideResponse?: Health | ((info: Parameters<HttpResponseResolver>[0]) => Promise<Health> | Health), options?: RequestHandlerOptions) => {
@@ -633,6 +638,16 @@ export const getGetContactMockHandler = (overrideResponse?: Contact | ((info: Pa
   }, options)
 }
 
+export const getDeleteContactMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.delete<{ id: string }>('*/api/v1/contacts/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
 export const getUpdateContactMockHandler = (overrideResponse?: Contact | ((info: Parameters<HttpResponseResolver<{ id: string }, UpdateContactRequest>>[0]) => Promise<Contact> | Contact), options?: RequestHandlerOptions) => {
   return http.patch<{ id: string }, UpdateContactRequest>('*/api/v1/contacts/:id', async (info: Parameters<HttpResponseResolver<{ id: string }, UpdateContactRequest>>[0]) => {
 
@@ -641,6 +656,52 @@ export const getUpdateContactMockHandler = (overrideResponse?: Contact | ((info:
     ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
     : getUpdateContactResponseMock(),
       { status: 200
+      })
+  }, options)
+}
+
+export const getBlockContactMockHandler = (overrideResponse?: Contact | ((info: Parameters<HttpResponseResolver<{ id: string }, BlockContactRequest>>[0]) => Promise<Contact> | Contact), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }, BlockContactRequest>('*/api/v1/contacts/:id/block', async (info: Parameters<HttpResponseResolver<{ id: string }, BlockContactRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getBlockContactResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUnblockContactMockHandler = (overrideResponse?: Contact | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<Contact> | Contact), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }>('*/api/v1/contacts/:id/unblock', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUnblockContactResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getRestoreContactMockHandler = (overrideResponse?: Contact | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<Contact> | Contact), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }>('*/api/v1/contacts/:id/restore', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getRestoreContactResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getEraseContactMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }, EraseContactRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }, EraseContactRequest>('*/api/v1/contacts/:id/erase', async (info: Parameters<HttpResponseResolver<{ id: string }, EraseContactRequest>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
       })
   }, options)
 }
@@ -692,4 +753,9 @@ export const getOmniAPIMock = () => [
   getListContactsMockHandler(),
   getCreateContactMockHandler(),
   getGetContactMockHandler(),
-  getUpdateContactMockHandler()]
+  getDeleteContactMockHandler(),
+  getUpdateContactMockHandler(),
+  getBlockContactMockHandler(),
+  getUnblockContactMockHandler(),
+  getRestoreContactMockHandler(),
+  getEraseContactMockHandler()]

@@ -20,6 +20,11 @@ const MaxBodyBytes = 32 << 10
 // checks its own permission: the handler does not.
 type UseCases interface {
 	List(ctx context.Context, in app.ListInput) (app.ContactPage, error)
+	Block(ctx context.Context, id uuid.UUID, reason string) (app.ContactView, error)
+	Unblock(ctx context.Context, id uuid.UUID) (app.ContactView, error)
+	Delete(ctx context.Context, id uuid.UUID) error
+	Restore(ctx context.Context, id uuid.UUID) (app.ContactView, error)
+	Erase(ctx context.Context, id uuid.UUID, confirm bool) error
 	Create(ctx context.Context, in app.CreateInput) (app.ContactView, error)
 	Get(ctx context.Context, id uuid.UUID) (app.ContactView, error)
 	Update(ctx context.Context, id uuid.UUID, version int, in app.UpdateInput) (app.ContactView, error)
@@ -181,4 +186,54 @@ func (s *Server) ListContacts(ctx context.Context, req ListContactsRequestObject
 		out.NextCursor = &page.NextCursor
 	}
 	return out, nil
+}
+
+// BlockContact implements POST /api/v1/contacts/{id}/block.
+func (s *Server) BlockContact(ctx context.Context, req BlockContactRequestObject) (BlockContactResponseObject, error) {
+	reason := ""
+	if req.Body != nil {
+		reason = deref(req.Body.Reason)
+	}
+	v, err := s.uc.Block(ctx, req.Id, reason)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return BlockContact200JSONResponse{Body: toContact(v), Headers: BlockContact200ResponseHeaders{ETag: etag(v.Version)}}, nil
+}
+
+// UnblockContact implements POST /api/v1/contacts/{id}/unblock.
+func (s *Server) UnblockContact(ctx context.Context, req UnblockContactRequestObject) (UnblockContactResponseObject, error) {
+	v, err := s.uc.Unblock(ctx, req.Id)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return UnblockContact200JSONResponse{Body: toContact(v), Headers: UnblockContact200ResponseHeaders{ETag: etag(v.Version)}}, nil
+}
+
+// DeleteContact implements DELETE /api/v1/contacts/{id}.
+func (s *Server) DeleteContact(ctx context.Context, req DeleteContactRequestObject) (DeleteContactResponseObject, error) {
+	if err := s.uc.Delete(ctx, req.Id); err != nil {
+		return nil, ToHTTP(err)
+	}
+	return DeleteContact204Response{}, nil
+}
+
+// RestoreContact implements POST /api/v1/contacts/{id}/restore.
+func (s *Server) RestoreContact(ctx context.Context, req RestoreContactRequestObject) (RestoreContactResponseObject, error) {
+	v, err := s.uc.Restore(ctx, req.Id)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return RestoreContact200JSONResponse{Body: toContact(v), Headers: RestoreContact200ResponseHeaders{ETag: etag(v.Version)}}, nil
+}
+
+// EraseContact implements POST /api/v1/contacts/{id}/erase.
+func (s *Server) EraseContact(ctx context.Context, req EraseContactRequestObject) (EraseContactResponseObject, error) {
+	if req.Body == nil {
+		return nil, badBody()
+	}
+	if err := s.uc.Erase(ctx, req.Id, req.Body.Confirm); err != nil {
+		return nil, ToHTTP(err)
+	}
+	return EraseContact204Response{}, nil
 }
