@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
+	"github.com/Olmedo1996/omni/internal/modules/contacts"
 	"github.com/Olmedo1996/omni/internal/modules/identity"
 	"github.com/Olmedo1996/omni/internal/modules/inboxes"
 	"github.com/Olmedo1996/omni/internal/modules/integrations"
@@ -83,6 +84,9 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	inb := inboxes.New(inboxes.Deps{
 		Pool: pool, Logger: logger, Tenancy: ten, Identity: ident, Integrations: integ, Limiter: limiter,
 	})
+	// Connections stays nil until T6 of spec 0007 adds the adapter over integrations and
+	// inboxes: no contacts use case reads it yet.
+	con := contacts.New(contacts.Deps{Pool: pool, Logger: logger, Identity: ident, Limiter: limiter})
 	ping := func(ctx context.Context) error { return db.Ping(ctx, pool) }
 	var rateLimit func(http.Handler) http.Handler
 	if rdb != nil && cfg.RateLimitIPPerMinute > 0 {
@@ -96,7 +100,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		AfterAuth: []func(http.Handler) http.Handler{ident.ClearInvalidSessionCookies},
 		CSRF:      protect,
 		AfterCSRF: []func(http.Handler) http.Handler{ten.Middleware()},
-	}, ident.Mount, ten.Mount, inb.Mount), nil
+	}, ident.Mount, ten.Mount, inb.Mount, con.Mount), nil
 }
 
 // buildIntegrations creates the integrations module and registers the providers. The
@@ -124,7 +128,7 @@ func buildIntegrations(cfg config.Config, pool *pgxpool.Pool, infra Infra, logge
 // rateLimits are the policies of every module, for one keyed limiter.
 func rateLimits() map[string]ratelimit.Limit {
 	all := identity.RateLimits()
-	for _, m := range []map[string]ratelimit.Limit{tenancy.RateLimits(), inboxes.RateLimits()} {
+	for _, m := range []map[string]ratelimit.Limit{tenancy.RateLimits(), inboxes.RateLimits(), contacts.RateLimits()} {
 		for k, v := range m {
 			all[k] = v
 		}

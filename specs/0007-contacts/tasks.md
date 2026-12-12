@@ -47,7 +47,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T1, T2, T3a
 
-## T5a · contacts: esqueleto del módulo y registro de aislamiento  [estado: todo]
+## T5a · contacts: esqueleto del módulo y registro de aislamiento  [estado: done]
 - Módulo dueño: contacts
 - Depende de: T2, T4
 - Archivos probables: `internal/modules/contacts/{contacts.go,module.go}`, `app/{ports.go,security_log.go,metrics.go}`, `internal/bootstrap/bootstrap.go`, `.golangci.yml` (depguard), `tests/isolation/contacts.go` (esqueleto sin operaciones) y alta en `Modules()`. Usar la skill `/new-module`.
