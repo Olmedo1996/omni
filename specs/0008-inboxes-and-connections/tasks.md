@@ -56,7 +56,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T7
 
-## T7 · inboxes: dominio, repositorio, lectura, ajustes y miembros  [estado: todo]
+## T7 · inboxes: dominio, repositorio, lectura, ajustes y miembros  [estado: done]
 - Módulo dueño: inboxes
 - Depende de: T2, T3, T4
 - Archivos probables: `internal/modules/inboxes/{inboxes.go,module.go}`, `domain/{inbox.go,settings.go,errors.go}` (+tests), `app/{ports.go,service.go,list.go,update.go,members.go}`, `adapters/postgres/repo.go` (+`sqlcgen`), `.golangci.yml`

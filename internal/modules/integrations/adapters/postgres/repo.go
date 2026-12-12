@@ -164,3 +164,22 @@ func (Repo) Reactivate(ctx context.Context, r app.Reactivation) (bool, error) {
 	}
 	return n == 1, nil
 }
+
+// ListByIDs implements app.Repository.
+func (Repo) ListByIDs(ctx context.Context, tenant uuid.UUID, ids []uuid.UUID) ([]domain.Connection, error) {
+	rows, err := run(ctx, "list connections", func(ctx context.Context, q *sqlcgen.Queries) ([]sqlcgen.ListConnectionsByIDsRow, error) {
+		return q.ListConnectionsByIDs(ctx, sqlcgen.ListConnectionsByIDsParams{TenantID: tenant, Ids: ids})
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.Connection, 0, len(rows))
+	for _, r := range rows {
+		c, err := toDomain(sqlcgen.GetConnectionRow(r))
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, c)
+	}
+	return out, nil
+}

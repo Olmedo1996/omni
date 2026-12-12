@@ -162,3 +162,9 @@ func (m *Module) Details(ctx context.Context, id uuid.UUID) (Details, error) {
 func (m *Module) ResolveWebhook(ctx context.Context, token string) (Connection, error) {
 	return m.svc.ResolveWebhook(ctx, token)
 }
+
+// List returns the connections of ids, with their configuration, keyed by id. The caller
+// decides who may see the configuration.
+func (m *Module) List(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Connection, error) {
+	return m.svc.List(ctx, ids)
+}

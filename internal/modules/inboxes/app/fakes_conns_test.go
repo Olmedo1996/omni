@@ -1,0 +1,118 @@
+package app_test
+
+import (
+	"context"
+
+	"github.com/google/uuid"
+
+	"github.com/Olmedo1996/omni/internal/modules/integrations"
+	"github.com/Olmedo1996/omni/internal/platform/id"
+)
+
+// fakeConns is the integrations module as inboxes sees it. It records the order of calls
+// and whether the network step ran inside a transaction.
+type fakeConns struct {
+	conns map[uuid.UUID]*integrations.Connection
+	log   *[]string
+
+	prepareErr, verifyErr, connectErr, reconnectErr error
+	verifyInTx                                      bool
+	connectedProvider                               string
+	counted                                         []string
+}
+
+func newFakeConns(log *[]string) *fakeConns {
+	return &fakeConns{conns: map[uuid.UUID]*integrations.Connection{}, log: log}
+}
+
+func (f *fakeConns) add(connID uuid.UUID, provider, ext string) {
+	f.conns[connID] = &integrations.Connection{ID: connID, Provider: provider, ExternalID: ext, Status: integrations.StatusActive,
+		Config: map[string]string{"account": ext}, CredentialsSet: true}
+}
+
+func (f *fakeConns) rec(s string) { *f.log = append(*f.log, s) }
+
+func (f *fakeConns) Providers() []integrations.ProviderInfo {
+	return []integrations.ProviderInfo{{Key: "dev_fake"}}
+}
+
+func (f *fakeConns) Prepare(_ context.Context, provider string, _, _ map[string]string) (integrations.Prepared, error) {
+	f.rec("prepare")
+	f.connectedProvider = provider
+	return integrations.Prepared{}, f.prepareErr
+}
+
+func (f *fakeConns) Verify(ctx context.Context, _ integrations.Prepared) error {
+	f.rec("verify")
+	f.verifyInTx = inTx(ctx)
+	return f.verifyErr
+}
+
+func (f *fakeConns) ConnectTx(_ context.Context, _ integrations.Prepared, _ uuid.UUID) (integrations.Connection, error) {
+	f.rec("connect")
+	if f.connectErr != nil {
+		return integrations.Connection{}, f.connectErr
+	}
+	c := id.New()
+	f.add(c, f.connectedProvider, "acct-"+c.String()[:8])
+	return *f.conns[c], nil
+}
+
+func (f *fakeConns) ReconnectTx(_ context.Context, cid uuid.UUID, _ integrations.Prepared) (integrations.Connection, error) {
+	f.rec("reconnect")
+	if f.reconnectErr != nil {
+		return integrations.Connection{}, f.reconnectErr
+	}
+	c, ok := f.conns[cid]
+	if !ok {
+		return integrations.Connection{}, integrations.ErrNotFound
+	}
+	c.Status = integrations.StatusActive
+	return *c, nil
+}
+
+func (f *fakeConns) DisconnectTx(_ context.Context, cid uuid.UUID) error {
+	f.rec("disconnect")
+	c, ok := f.conns[cid]
+	if !ok {
+		return integrations.ErrNotFound
+	}
+	c.Status = integrations.StatusDisconnected
+	return nil
+}
+
+func (f *fakeConns) Get(_ context.Context, cid uuid.UUID) (integrations.Connection, error) {
+	c, ok := f.conns[cid]
+	if !ok {
+		return integrations.Connection{}, integrations.ErrNotFound
+	}
+	out := *c
+	out.Config, out.ExternalID = nil, "" // what integrations.Get hides
+	return out, nil
+}
+
+func (f *fakeConns) List(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]integrations.Connection, error) {
+	out := map[uuid.UUID]integrations.Connection{}
+	for _, i := range ids {
+		if c, ok := f.conns[i]; ok {
+			out[i] = *c
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeConns) Details(_ context.Context, cid uuid.UUID) (integrations.Details, error) {
+	c, ok := f.conns[cid]
+	if !ok {
+		return integrations.Details{}, integrations.ErrNotFound
+	}
+	d := integrations.Details{Connection: *c}
+	if c.Status == integrations.StatusActive {
+		d.WebhookURL = "https://app.example.com/webhooks/" + c.Provider + "/TOKEN"
+	}
+	return d, nil
+}
+
+func (f *fakeConns) Record(_ context.Context, provider, action, result string) {
+	f.counted = append(f.counted, provider+"/"+action+"/"+result)
+}

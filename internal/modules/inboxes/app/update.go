@@ -1,0 +1,60 @@
+package app
+
+import (
+	"context"
+	"log/slog"
+
+	"github.com/google/uuid"
+
+	"github.com/Olmedo1996/omni/internal/modules/inboxes/domain"
+)
+
+// Update changes the settings of an inbox if its version is still version (permission
+// inboxes.manage). Errors: domain.ErrNotFound, domain.ErrArchived,
+// domain.ErrVersionConflict, domain.ErrNameTaken and *domain.ValidationError.
+func (s *Service) Update(ctx context.Context, id uuid.UUID, version int32, p domain.Patch) (InboxView, error) {
+	a, err := s.d.Auth.Authorize(ctx, PermManage)
+	if err != nil {
+		return InboxView{}, err
+	}
+	var out InboxView
+	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+		cur, err := s.d.Repo.Get(ctx, a.TenantID, id)
+		if err != nil {
+			return err
+		}
+		if cur.Archived() {
+			return domain.ErrArchived
+		}
+		next, changed, err := cur.Apply(p)
+		if err != nil {
+			return err
+		}
+		if len(changed) > 0 {
+			_, ok, err := s.d.Repo.Update(ctx, a.TenantID, id, version, next, s.now())
+			if err != nil {
+				return err
+			}
+			if !ok {
+				// Nothing matched: it was changed or archived since it was read.
+				again, err := s.d.Repo.Get(ctx, a.TenantID, id)
+				switch {
+				case err != nil:
+					return err
+				case again.Archived():
+					return domain.ErrArchived
+				}
+				return domain.ErrVersionConflict
+			}
+			s.d.Logger.LogAttrs(ctx, slog.LevelInfo, "inboxes event",
+				slog.String("event", "inbox.settings_changed"), slog.String("result", "ok"),
+				slog.String("tenant_id", a.TenantID.String()), slog.String("actor_user_id", a.UserID.String()),
+				slog.String("inbox_id", id.String()), slog.Any("fields", changed))
+		} else if cur.Version != version {
+			return domain.ErrVersionConflict
+		}
+		out, err = s.view(ctx, a, id)
+		return err
+	})
+	return out, err
+}

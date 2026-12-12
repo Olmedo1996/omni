@@ -198,3 +198,13 @@ func (r *fakeRepo) Reactivate(_ context.Context, a app.Reactivation) (bool, erro
 	x.CredentialsEnc, x.WebhookTokenEnc, x.WebhookTokenHash, x.KeyID = a.CredentialsEnc, a.WebhookTokenEnc, a.WebhookTokenHash, a.KeyID
 	return true, nil
 }
+
+func (r *fakeRepo) ListByIDs(_ context.Context, tenant uuid.UUID, ids []uuid.UUID) ([]domain.Connection, error) {
+	var out []domain.Connection
+	for _, id := range ids {
+		if c, err := r.Get(context.Background(), tenant, id); err == nil {
+			out = append(out, c)
+		}
+	}
+	return out, nil
+}

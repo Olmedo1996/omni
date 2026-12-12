@@ -42,6 +42,9 @@ type Repository interface {
 	Insert(ctx context.Context, c NewConnection) (bool, error)
 	// Get returns domain.ErrNotFound for a connection of another company or none.
 	Get(ctx context.Context, tenant, id uuid.UUID) (domain.Connection, error)
+	// ListByIDs returns the connections of ids that exist for the company, with their
+	// configuration.
+	ListByIDs(ctx context.Context, tenant uuid.UUID, ids []uuid.UUID) ([]domain.Connection, error)
 	// Sealed returns the encrypted columns of an active connection (domain.ErrNotFound
 	// when it is not active).
 	Sealed(ctx context.Context, tenant, id uuid.UUID) (Sealed, error)

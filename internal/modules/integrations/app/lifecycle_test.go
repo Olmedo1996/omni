@@ -9,6 +9,7 @@ import (
 
 	"github.com/Olmedo1996/omni/internal/modules/integrations/app"
 	"github.com/Olmedo1996/omni/internal/modules/integrations/domain"
+	ptenancy "github.com/Olmedo1996/omni/internal/platform/tenancy"
 )
 
 func (e env) connected(t *testing.T, a string) domain.Connection {
@@ -147,4 +148,21 @@ func TestResolveWebhook_AllFailuresLookAlike(t *testing.T) {
 	require.NoError(t, e.svc.DisconnectTx(e.ctx(), c.ID))
 	_, err = e.svc.ResolveWebhook(context.Background(), token)
 	require.ErrorIs(t, err, domain.ErrNotFound, "a disconnected connection does not resolve")
+}
+
+func TestList_ReturnsOnlyTheCompanysConnections(t *testing.T) {
+	e := newEnv(t)
+	a, b := e.connected(t, "acct-1"), e.connected(t, "acct-2")
+	got, err := e.svc.List(e.ctx(), []uuid.UUID{a.ID, b.ID, uuid.New()})
+	require.NoError(t, err)
+	require.Len(t, got, 2)
+	require.Equal(t, cfg("acct-1"), got[a.ID].Config)
+
+	none, err := e.svc.List(e.ctx(), nil)
+	require.NoError(t, err)
+	require.Empty(t, none)
+
+	foreign, err := e.svc.List(ptenancy.WithTenantID(context.Background(), uuid.New()), []uuid.UUID{a.ID})
+	require.NoError(t, err)
+	require.Empty(t, foreign, "another company sees nothing")
 }
