@@ -26,6 +26,9 @@ test('an admin manages a contact from creation to restoring it; an agent cannot 
   await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
   await useDemoCompany(page);
 
+  // The agent is invited first: inviting moves the admin to the members page.
+  const agent = await newAgent(page, browser);
+
   await page.getByRole('link', { name: 'Contactos' }).click();
   await expect(page.getByRole('heading', { name: 'Contactos' })).toBeVisible();
   expect(await seriousViolations(page), 'the list').toEqual([]);
@@ -61,7 +64,6 @@ test('an admin manages a contact from creation to restoring it; an agent cannot 
   await expect(page.getByText('Contacto bloqueado: sus mensajes no se procesan.')).toHaveCount(0);
 
   // An agent finds it by search but cannot block or delete it.
-  const agent = await newAgent(page, browser);
   await agent.page.goto('/contacts');
   await agent.page.getByLabel('Buscar contactos').fill(email);
   await agent.page.getByRole('link', { name: `Abrir ${renamed}` }).click();
