@@ -30,6 +30,10 @@
 | **Identidad de contacto** | `contact_identity` | Identificador externo del contacto en un canal y conexión concretos (wa_id, chat_id de Telegram, email, id de visitante del widget). Única por `(tenant, connection, external_id)`. Un contacto puede tener varias. | ContactInbox (`source_id`) | `DOMAIN_MODEL.md` §4, `chatwoot-data-model.md` §2.3 |
 | **Visitante** | `visitor` | Cliente final anónimo del widget web, identificado solo por un token del navegador hasta que deja email o el sitio lo identifica. | Contact (sin datos) | ADR-0028 |
 | **Fusión de contactos** | `contact_merge` | Unir dos contactos que son la misma persona (p. ej. WhatsApp + email). Manual y auditada; nunca automática por nombre. | Merge | `chatwoot-features.md` §6.8 |
+| **Bloqueo de contacto** | `blocked_at` | Marca de un contacto cuyos mensajes la ingesta descarta. Guarda quién, cuándo y un motivo opcional. Un agente no puede iniciar conversación con un contacto bloqueado. | `blocked` / "mute" | spec 0007 |
+| **Borrado lógico** | `deleted_at` | Un contacto borrado se oculta de las listas pero conserva sus datos; un admin lo restaura, y se restaura solo si vuelve a escribir (salvo bloqueado). | `destroy!` (real) | spec 0007 |
+| **Eliminar datos personales** | `erased_at` | Acción irreversible de admin ante una petición legal: vacía nombre, email, teléfono, notas e identidades del contacto y conserva su `id`. Distinta del borrado lógico. | — | spec 0007 |
+| **Historial del contacto** | `contact_events` | Registro de cambios de la ficha (creado, editado, bloqueado, borrado…). Guarda nombres de campo, nunca valores. No es la lista de conversaciones. | — | spec 0007 |
 
 ## 2. Canales y entrada
 

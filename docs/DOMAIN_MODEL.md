@@ -107,6 +107,8 @@ Columnas: **Relaciones** (cardinalidad), **Invariantes** (lo que la base de dato
 |---|---|---|---|---|
 | **Contact** | Ficha del cliente final | 1–N ContactIdentity, Conversation | Email y teléfono **normalizados** (minúsculas, E.164) con unicidad parcial por tenant si existen | ✚ Chatwoot: email único sensible a mayúsculas y teléfono sin unicidad (CW-F8) |
 | **ContactIdentity** | Identidad del contacto en una conexión (wa_id, chat_id, email, token de visitante) | N–1 Contact, N–1 ChannelConnection | Única por (tenant, conexión, id externo); find-or-create con `ON CONFLICT` | ✚ Equivale a `contact_inboxes`, pero ligada a la **conexión** y con `tenant_id` (CW-F5, CW-F9) |
+| **ContactNote** | Nota interna de la ficha del contacto | N–1 Contact | Autor obligatorio; se borra de verdad; sin contenido en logs | ✚ Chatwoot: sin FK, autor opcional (spec 0007) |
+| **ContactEvent** | Historial de cambios del contacto (solo nombres de campo) | N–1 Contact | Solo inserción; sobrevive a la anonimización | ✚ No existe en Chatwoot (spec 0007) |
 | **ContactMerge** | Registro de una fusión manual | Contacto superviviente ← contacto absorbido | Auditable; nunca automática por nombre | ✚ Historial de fusión explícito (en Chatwoot no se estudió si deja rastro: suposición) |
 | **ContactAttributeDefinition** | Atributo personalizado del tenant | N–1 Tenant | Clave única por tenant | Pregunta abierta: jsonb libre o tipado (§12) |
 
