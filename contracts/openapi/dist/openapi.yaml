@@ -2152,7 +2152,29 @@ components:
           items:
             type: string
             format: uuid
+  parameters:
+    IfMatch:
+      $ref: '#/components/parameters/IfMatchParameter'
+    IfMatchParameter:
+      name: If-Match
+      in: header
+      required: false
+      description: |
+        ETag of the version the client read, like "3" (quotes included). Required by the
+        operations that say so: a missing header is a 428 (precondition_required), a different
+        version a 409 (version_conflict). Declared optional here so the server, not the
+        generated binder, answers 428 with a problem+json.
+      schema:
+        type: string
   responses:
+    PreconditionRequired:
+      description: |
+        The request changes a resource with optimistic concurrency and has no If-Match header
+        (code precondition_required). Send the ETag of the version you read; see ADR-0022.
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     TooManyRequests:
       description: Rate limit exceeded (code rate_limited). Retry after the given seconds.
       headers:

@@ -202,7 +202,12 @@ components:
       $ref: "./schemas/inboxes.yaml#/InboxMemberList"
     AddInboxMembersRequest:
       $ref: "./schemas/inboxes.yaml#/AddInboxMembersRequest"
+  parameters:
+    IfMatch:
+      $ref: "./responses/errors.yaml#/IfMatchParameter"
   responses:
+    PreconditionRequired:
+      $ref: "./responses/errors.yaml#/PreconditionRequired"
     TooManyRequests:
       $ref: "./responses/errors.yaml#/TooManyRequests"
     Unauthorized:

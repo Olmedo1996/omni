@@ -532,6 +532,12 @@ export interface AddInboxMembersRequest {
 }
 
 /**
+ * The request changes a resource with optimistic concurrency and has no If-Match header
+ * (code precondition_required). Send the ETag of the version you read; see ADR-0022.
+ */
+export type PreconditionRequiredResponse = Problem;
+
+/**
  * Rate limit exceeded (code rate_limited). Retry after the given seconds.
  */
 export type TooManyRequestsResponse = Problem;
@@ -589,6 +595,16 @@ export type InvalidInvitationTokenResponse = Problem;
  * company; nothing was changed.
  */
 export type ActiveTenantChangedResponse = Problem;
+
+export type IfMatchParameter = IfMatchParameterParameter;
+
+/**
+ * ETag of the version the client read, like "3" (quotes included). Required by the
+ * operations that say so: a missing header is a 428 (precondition_required), a different
+ * version a 409 (version_conflict). Declared optional here so the server, not the
+ * generated binder, answers 428 with a problem+json.
+ */
+export type IfMatchParameterParameter = string;
 
 export type ListInboxesParams = {
   include_archived?: boolean;

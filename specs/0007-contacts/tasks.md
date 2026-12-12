@@ -2,7 +2,7 @@
 
 Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit, `make check` en verde; `make test-int` si toca persistencia. **Regla del contrato:** `make check` exige que cada operación del contrato esté declarada en `tests/isolation/contacts.go`, así que cada tarea que añade rutas al contrato añade también sus handlers y sus declaraciones (con su `Seed`). **Requisito previo solo de T3b, T6 y la parte de identidades de la ficha: la spec 0008 implementada y fusionada** (`channel_connections` con `UNIQUE (tenant_id, id)` y una consulta pública de `provider` y etiqueta).
 
-## T1 · Cabeceras `If-Match`/`ETag` en la plataforma  [estado: todo]
+## T1 · Cabeceras `If-Match`/`ETag` en la plataforma  [estado: done]
 - Módulo dueño: platform
 - Depende de: —
 - Archivos probables: `internal/platform/httpx/{etag.go,etag_test.go}`, `contracts/openapi/components/` (parámetro `If-Match`, respuestas 409 con `code` y 428), `internal/platform/httpx/headers.go` (`no-store` en `/api/v1/contacts*`)
