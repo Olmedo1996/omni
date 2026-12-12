@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/tenancy/domain"
+	ptenancy "github.com/Olmedo1996/omni/internal/platform/tenancy"
 )
 
 // MemberView is a member with their name and email.
@@ -173,4 +174,44 @@ func (s *Service) Leave(ctx context.Context) error {
 	})
 	s.securityEvent(ctx, Event{Name: "tenant.member_left", Result: result(err), TenantID: m.TenantID, Actor: m.UserID})
 	return err
+}
+
+// LockTenantTx takes the row lock of the company of ctx until the transaction of ctx ends.
+// Other modules use it to serialise a count-then-insert of their own (spec 0008: the limit
+// of inboxes per company). Take it after any network call and before locking rows of your
+// own, so every use case locks in the same order (company, then the rest).
+func (s *Service) LockTenantTx(ctx context.Context) error {
+	tenantID, ok := ptenancy.TenantID(ctx)
+	if !ok {
+		return domain.ErrNoActiveTenant
+	}
+	return s.d.Tenants.Lock(ctx, tenantID)
+}
+
+// RolesByUsersTx returns the role of each of ids that is a member of the company of ctx.
+// People of other companies, or of none, are absent from the answer: it is how another
+// module learns the roles of its own members without reading the memberships table.
+func (s *Service) RolesByUsersTx(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]domain.Role, error) {
+	tenantID, ok := ptenancy.TenantID(ctx)
+	if !ok {
+		return nil, domain.ErrNoActiveTenant
+	}
+	want := make(map[uuid.UUID]bool, len(ids))
+	for _, id := range ids {
+		want[id] = true
+	}
+	out := make(map[uuid.UUID]domain.Role, len(ids))
+	if len(want) == 0 {
+		return out, nil
+	}
+	ms, err := s.d.Memberships.List(ctx, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range ms {
+		if want[m.UserID] {
+			out[m.UserID] = m.Role
+		}
+	}
+	return out, nil
 }

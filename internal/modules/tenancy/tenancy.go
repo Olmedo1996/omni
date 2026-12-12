@@ -57,6 +57,12 @@ const (
 	PermInvitationsManage = domain.PermInvitationsManage
 )
 
+// Permissions of spec 0008 §3 (inboxes).
+const (
+	PermInboxesRead   = domain.PermInboxesRead
+	PermInboxesManage = domain.PermInboxesManage
+)
+
 // Member is the validated membership of a request: active company, user and role.
 type Member = app.Member
 
@@ -74,6 +80,17 @@ func Authorize(ctx context.Context, p Permission) (Member, error) {
 
 // MemberFrom returns the validated membership of the request, if any.
 func MemberFrom(ctx context.Context) (Member, bool) { return app.MemberFrom(ctx) }
+
+// LockTenantTx takes the row lock of the company of ctx until the transaction of ctx ends,
+// so another module can count and insert without racing (spec 0008). Take it after any
+// network call and before locking rows of your own.
+func (m *Module) LockTenantTx(ctx context.Context) error { return m.svc.LockTenantTx(ctx) }
+
+// RolesByUsersTx returns the role of each of ids that is a member of the company of ctx;
+// people who are not members are absent from the map.
+func (m *Module) RolesByUsersTx(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Role, error) {
+	return m.svc.RolesByUsersTx(ctx, ids)
+}
 
 // SendInvitationArgs are the args of the invitation email job, exported so that the
 // isolation suite can enqueue it with a mismatched company (spec 0005).

@@ -11,7 +11,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: aplica ADR-0040
 - Paralelizable con: T2, T3, T4
 
-## T2 · tenancy: permisos y API para otros módulos  [estado: todo]
+## T2 · tenancy: permisos y API para otros módulos  [estado: done]
 - Módulo dueño: tenancy
 - Depende de: —
 - Archivos probables: `internal/modules/tenancy/domain/role.go` (+test), `internal/modules/tenancy/tenancy.go`, `internal/modules/tenancy/app/` (`LockTenantTx`, `RolesByUsersTx`), `adapters/postgres/repo.go`
