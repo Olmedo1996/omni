@@ -29,7 +29,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: migración sí
 - Paralelizable con: T1, T2, T4
 
-## T4 · integrations: dominio, tipos públicos, registro y proveedor de desarrollo  [estado: todo]
+## T4 · integrations: dominio, tipos públicos, registro y proveedor de desarrollo  [estado: done]
 - Módulo dueño: integrations
 - Depende de: —
 - Archivos probables: `internal/modules/integrations/{integrations.go,module.go}`, `domain/{connection.go,token.go,errors.go}` (+tests), `app/ports.go`, `internal/modules/integrations/devprovider/`, `.golangci.yml` (bloques depguard), `internal/bootstrap/bootstrap.go` (solo cablear el registro)

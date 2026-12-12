@@ -1,0 +1,168 @@
+// Package domain holds the rules of channel connections that need no infrastructure:
+// the provider contract, field validation, webhook tokens and the connection states.
+package domain
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"regexp"
+	"sort"
+	"strings"
+)
+
+// Kind says where the value of a Field goes: Config is stored as is and may be shown;
+// Secret is stored encrypted and never returned by the API (ADR-0040).
+type Kind string
+
+// The kinds of provider field.
+const (
+	KindConfig Kind = "config"
+	KindSecret Kind = "secret"
+)
+
+// MaxFieldLen bounds every value a person sends for a provider field.
+const MaxFieldLen = 4096
+
+// Field describes one value a provider needs to connect an account.
+type Field struct {
+	Key      string
+	Kind     Kind
+	Required bool
+}
+
+// Account is what a provider understands of the data a person sent: the stable id of the
+// account at the provider and the values to store.
+type Account struct {
+	ExternalID  string
+	Config      map[string]string
+	Credentials map[string]string
+}
+
+// Provider is implemented by every channel (spec 0009 onward). Verify is the only method
+// that uses the network, and it is never called inside a database transaction.
+type Provider interface {
+	Key() string
+	Fields() []Field
+	// Normalize turns the raw values into an Account (canonical external id, trimmed
+	// values) or returns a *ValidationError. It is pure: no network, no database.
+	Normalize(config, credentials map[string]string) (Account, error)
+	// Verify asks the provider whether the credentials are valid for the account. It
+	// returns ErrRejected, ErrUnavailable or another error.
+	Verify(ctx context.Context, a Account) error
+}
+
+// Errors of the provider contract.
+var (
+	// ErrRejected: the provider says the credentials are not valid.
+	ErrRejected = errors.New("integrations: the provider rejected the credentials")
+	// ErrUnavailable: the provider could not be reached or answered with a failure.
+	ErrUnavailable = errors.New("integrations: the provider is unavailable")
+	// ErrDuplicateProvider: a provider with that key is already registered.
+	ErrDuplicateProvider = errors.New("integrations: provider already registered")
+	// ErrRegistryFrozen: providers can only be registered while the application starts.
+	ErrRegistryFrozen = errors.New("integrations: the provider registry is frozen")
+)
+
+var (
+	providerKey = regexp.MustCompile(`^[a-z][a-z0-9_]{1,31}$`)
+	fieldKey    = regexp.MustCompile(`^[a-z][a-z0-9_]{0,31}$`)
+)
+
+// ValidProviderKey reports whether key can name a provider. It matches the CHECK of
+// channel_connections.provider.
+func ValidProviderKey(key string) bool { return providerKey.MatchString(key) }
+
+// ValidateDefinition checks what a provider declares, so a typo fails at startup and not
+// when the first person connects an account.
+func ValidateDefinition(key string, fields []Field) error {
+	if !ValidProviderKey(key) {
+		return fmt.Errorf("integrations: invalid provider key %q", key)
+	}
+	if len(fields) == 0 {
+		return fmt.Errorf("integrations: provider %q declares no fields", key)
+	}
+	seen := make(map[string]bool, len(fields))
+	for _, f := range fields {
+		switch {
+		case !fieldKey.MatchString(f.Key):
+			return fmt.Errorf("integrations: provider %q has an invalid field key %q", key, f.Key)
+		case f.Kind != KindConfig && f.Kind != KindSecret:
+			return fmt.Errorf("integrations: provider %q field %q has an invalid kind", key, f.Key)
+		case seen[f.Key]:
+			return fmt.Errorf("integrations: provider %q declares field %q twice", key, f.Key)
+		}
+		seen[f.Key] = true
+	}
+	return nil
+}
+
+// FieldError is one problem of one field. Field is "config.<key>" or "credentials.<key>".
+// It never contains a value.
+type FieldError struct {
+	Field string
+	Code  string
+}
+
+// ValidationError lists the invalid fields. Its text names fields and codes only.
+type ValidationError struct{ Fields []FieldError }
+
+func (e *ValidationError) Error() string {
+	parts := make([]string, len(e.Fields))
+	for i, f := range e.Fields {
+		parts[i] = f.Field + ": " + f.Code
+	}
+	return "integrations: invalid fields (" + strings.Join(parts, ", ") + ")"
+}
+
+// ValidateFields checks the values a person sent against what the provider declares:
+// required ones present, no unknown ones, secrets only in credentials and the rest only
+// in config, and a size limit. It reports every problem at once. The name of an unknown
+// field is echoed only if it looks like a field name, because a person may paste a
+// secret into the wrong place and errors end up in logs.
+func ValidateFields(fields []Field, config, credentials map[string]string) error {
+	byKey := make(map[string]Field, len(fields))
+	for _, f := range fields {
+		byKey[f.Key] = f
+	}
+	var bad []FieldError
+	check := func(prefix string, kind Kind, values map[string]string) {
+		for k, v := range values {
+			f, known := byKey[k]
+			switch {
+			case !known || f.Kind != kind:
+				name := k
+				if !fieldKey.MatchString(k) {
+					name = "(invalid)"
+				}
+				bad = append(bad, FieldError{Field: prefix + "." + name, Code: "unknown_field"})
+			case len(v) > MaxFieldLen:
+				bad = append(bad, FieldError{Field: prefix + "." + k, Code: "too_long"})
+			}
+		}
+	}
+	check("config", KindConfig, config)
+	check("credentials", KindSecret, credentials)
+	for _, f := range fields {
+		if !f.Required {
+			continue
+		}
+		values, prefix := config, "config"
+		if f.Kind == KindSecret {
+			values, prefix = credentials, "credentials"
+		}
+		if strings.TrimSpace(values[f.Key]) == "" {
+			bad = append(bad, FieldError{Field: prefix + "." + f.Key, Code: "required"})
+		}
+	}
+	if len(bad) == 0 {
+		return nil
+	}
+	sort.Slice(bad, func(i, j int) bool {
+		if bad[i].Field != bad[j].Field {
+			return bad[i].Field < bad[j].Field
+		}
+		return bad[i].Code < bad[j].Code
+	})
+	return &ValidationError{Fields: bad}
+}
