@@ -101,7 +101,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md). Cada tarea: TDD, un commit
 - ¿Cambia contrato / migración / ADR?: no
 - Paralelizable con: T10, T12
 
-## T12 · Frontend: módulo `inboxes` (dominio, puertos, adaptador, casos de uso)  [estado: todo]
+## T12 · Frontend: módulo `inboxes` (dominio, puertos, adaptador, casos de uso)  [estado: done]
 - Módulo dueño: web/inboxes
 - Depende de: T9 (cliente Orval y MSW generados)
 - Archivos probables: `web/apps/dashboard/src/modules/inboxes/{domain,ports,adapters,application}/`, `web/apps/dashboard/src/shared/di/`, tests del adaptador con MSW generado

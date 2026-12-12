@@ -25,6 +25,32 @@ import { createSignup, type Signup } from '@/modules/identity/application/use-ca
 import { createUpdateProfile, type UpdateProfile } from '@/modules/identity/application/use-cases/update-profile';
 import { createVerifyEmail, type VerifyEmail } from '@/modules/identity/application/use-cases/verify-email';
 import type { IdentityApiPort } from '@/modules/identity/ports/identity-api-port';
+import { HttpInboxesApiAdapter } from '@/modules/inboxes/adapters/http-inboxes-api-adapter';
+import {
+  type AddInboxMembers,
+  type ArchiveInbox,
+  type CreateInbox,
+  createAddInboxMembers,
+  createArchiveInbox,
+  createCreateInbox,
+  createDisconnectInbox,
+  createGetInbox,
+  createListInboxes,
+  createListInboxMembers,
+  createListProviders,
+  createReconnectInbox,
+  createRemoveInboxMember,
+  createUpdateInbox,
+  type DisconnectInbox,
+  type GetInbox,
+  type ListInboxes,
+  type ListInboxMembers,
+  type ListProviders,
+  type ReconnectInbox,
+  type RemoveInboxMember,
+  type UpdateInbox,
+} from '@/modules/inboxes/application/use-cases/inboxes';
+import type { InboxesApiPort } from '@/modules/inboxes/ports/inboxes-api-port';
 import { HttpTenancyApiAdapter } from '@/modules/tenancy/adapters/http-tenancy-api-adapter';
 import { SessionStorageTokenStore } from '@/modules/tenancy/adapters/session-storage-token-store';
 import {
@@ -79,6 +105,19 @@ import type { InvitationTokenStore, SessionPort } from '@/modules/tenancy/ports/
 import type { TenancyApiPort } from '@/modules/tenancy/ports/tenancy-api-port';
 
 export interface Container {
+  inboxes: {
+    listProviders: ListProviders;
+    listInboxes: ListInboxes;
+    getInbox: GetInbox;
+    createInbox: CreateInbox;
+    updateInbox: UpdateInbox;
+    listMembers: ListInboxMembers;
+    addMembers: AddInboxMembers;
+    removeMember: RemoveInboxMember;
+    disconnect: DisconnectInbox;
+    reconnect: ReconnectInbox;
+    archive: ArchiveInbox;
+  };
   identity: {
     getCurrentUser: GetCurrentUser;
     login: Login;
@@ -123,6 +162,7 @@ export interface Container {
 export interface ContainerPorts {
   identityApi: IdentityApiPort;
   tenancyApi: TenancyApiPort;
+  inboxesApi: InboxesApiPort;
   invitationTokens: InvitationTokenStore;
 }
 
@@ -130,6 +170,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
   const ports: ContainerPorts = {
     identityApi: overrides.identityApi ?? new HttpIdentityApiAdapter(),
     tenancyApi: overrides.tenancyApi ?? new HttpTenancyApiAdapter(),
+    inboxesApi: overrides.inboxesApi ?? new HttpInboxesApiAdapter(),
     invitationTokens: overrides.invitationTokens ?? new SessionStorageTokenStore(),
   };
   // tenancy reaches the session through this port, built from identity's use cases, so neither
@@ -141,8 +182,22 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
     logout: () => logout(),
   };
   const api = ports.tenancyApi;
+  const inboxes = ports.inboxesApi;
   const tokens = ports.invitationTokens;
   return {
+    inboxes: {
+      listProviders: createListProviders(inboxes),
+      listInboxes: createListInboxes(inboxes),
+      getInbox: createGetInbox(inboxes),
+      createInbox: createCreateInbox(inboxes),
+      updateInbox: createUpdateInbox(inboxes),
+      listMembers: createListInboxMembers(inboxes),
+      addMembers: createAddInboxMembers(inboxes),
+      removeMember: createRemoveInboxMember(inboxes),
+      disconnect: createDisconnectInbox(inboxes),
+      reconnect: createReconnectInbox(inboxes),
+      archive: createArchiveInbox(inboxes),
+    },
     identity: {
       getCurrentUser,
       login: createLogin(ports.identityApi),
