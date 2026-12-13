@@ -1,7 +1,7 @@
 import { Badge } from '@omni/ui/components/badge';
 import { Button } from '@omni/ui/components/button';
 import { ConfirmDialog } from '@omni/ui/components/confirm-dialog';
-import { NativeSelect, NativeSelectOption } from '@omni/ui/components/native-select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@omni/ui/components/select';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@omni/ui/components/table';
 import { Trash2Icon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -45,18 +45,22 @@ export function MembersList({ members, canManage, busyId, onChangeRole, onRemove
             </TableCell>
             <TableCell>
               {canManage ? (
-                <NativeSelect
-                  aria-label={t('tenancy.members.roleOf', { name: m.displayName })}
+                <Select
                   value={m.role}
                   disabled={busyId === m.userId}
-                  onChange={(e) => onChangeRole(m.userId, e.target.value as Role)}
+                  onValueChange={(v) => onChangeRole(m.userId, v as Role)}
                 >
-                  {ROLES.map((r) => (
-                    <NativeSelectOption key={r} value={r}>
-                      {t(`tenancy.roles.${r}`)}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
+                  <SelectTrigger size="sm" aria-label={t('tenancy.members.roleOf', { name: m.displayName })}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent position="popper">
+                    {ROLES.map((r) => (
+                      <SelectItem key={r} value={r}>
+                        {t(`tenancy.roles.${r}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               ) : (
                 <Badge variant="secondary">{t(`tenancy.roles.${m.role}`)}</Badge>
               )}

@@ -1,5 +1,6 @@
+import { Checkbox } from '@omni/ui/components/checkbox';
 import { FieldGroup, FieldLegend, FieldSet } from '@omni/ui/components/field';
-import { NativeSelectOption } from '@omni/ui/components/native-select';
+import { Label } from '@omni/ui/components/label';
 import { SelectField } from '@omni/ui/components/select-field';
 import { TextField } from '@omni/ui/components/text-field';
 import { useTranslation } from 'react-i18next';
@@ -78,15 +79,13 @@ export function SettingsStep({
         id="wizard-reply-policy"
         label={t('inboxes.general.replyPolicy')}
         value={values.replyPolicy}
-        onChange={(e) => onChange({ replyPolicy: e.target.value === 'assignee_only' ? 'assignee_only' : 'open' })}
+        onValueChange={(v) => onChange({ replyPolicy: v === 'assignee_only' ? 'assignee_only' : 'open' })}
         error={translate(errors.reply_policy)}
-      >
-        {(['open', 'assignee_only'] as const).map((p) => (
-          <NativeSelectOption key={p} value={p}>
-            {t(`inboxes.general.replyPolicies.${p}`)}
-          </NativeSelectOption>
-        ))}
-      </SelectField>
+        options={(['open', 'assignee_only'] as const).map((p) => ({
+          value: p,
+          label: t(`inboxes.general.replyPolicies.${p}`),
+        }))}
+      />
       <TextField
         id="wizard-reopen"
         type="number"
@@ -103,15 +102,13 @@ export function SettingsStep({
         id="wizard-sender-style"
         label={t('inboxes.general.senderNameStyle')}
         value={values.senderNameStyle}
-        onChange={(e) => onChange({ senderNameStyle: e.target.value === 'professional' ? 'professional' : 'friendly' })}
+        onValueChange={(v) => onChange({ senderNameStyle: v === 'professional' ? 'professional' : 'friendly' })}
         error={translate(errors.sender_name_style)}
-      >
-        {(['friendly', 'professional'] as const).map((s) => (
-          <NativeSelectOption key={s} value={s}>
-            {t(`inboxes.general.senderNameStyles.${s}`)}
-          </NativeSelectOption>
-        ))}
-      </SelectField>
+        options={(['friendly', 'professional'] as const).map((s) => ({
+          value: s,
+          label: t(`inboxes.general.senderNameStyles.${s}`),
+        }))}
+      />
       <TextField
         id="wizard-business-name"
         label={t('inboxes.general.businessName')}
@@ -151,16 +148,16 @@ export function MembersStep({
       ) : (
         <div className="flex flex-col gap-2">
           {people.map((p) => (
-            <label key={p.userId} className="flex items-center gap-2">
-              <input
-                type="checkbox"
+            <div key={p.userId} className="flex items-center gap-2">
+              <Checkbox
+                id={`wizard-member-${p.userId}`}
                 checked={chosen.includes(p.userId)}
-                onChange={(e) => onToggle(p.userId, e.target.checked)}
+                onCheckedChange={(on) => onToggle(p.userId, on === true)}
               />
-              <span>
+              <Label htmlFor={`wizard-member-${p.userId}`} className="font-normal">
                 {p.displayName} <span className="text-muted-foreground text-xs">{p.email}</span>
-              </span>
-            </label>
+              </Label>
+            </div>
           ))}
         </div>
       )}

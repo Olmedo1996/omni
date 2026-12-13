@@ -1,7 +1,6 @@
 import { Button } from '@omni/ui/components/button';
 import { ConfirmDialog } from '@omni/ui/components/confirm-dialog';
 import { FormError } from '@omni/ui/components/form-alert';
-import { NativeSelectOption } from '@omni/ui/components/native-select';
 import { SelectField } from '@omni/ui/components/select-field';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@omni/ui/components/table';
 import { Trash2Icon } from 'lucide-react';
@@ -99,15 +98,10 @@ export function MembersPanel({ members, candidates, canManage, busy, error, onAd
               id="inbox-add-member"
               label={t('inboxes.members.pick')}
               value={pick}
-              onChange={(e) => setPick(e.target.value)}
-            >
-              <NativeSelectOption value="">{t('inboxes.members.pickPlaceholder')}</NativeSelectOption>
-              {candidates.map((c) => (
-                <NativeSelectOption key={c.userId} value={c.userId}>
-                  {c.displayName}
-                </NativeSelectOption>
-              ))}
-            </SelectField>
+              onValueChange={setPick}
+              placeholder={t('inboxes.members.pickPlaceholder')}
+              options={candidates.map((c) => ({ value: c.userId, label: c.displayName }))}
+            />
             <Button type="submit" disabled={busy || !pick}>
               {busy ? t('inboxes.members.adding') : t('inboxes.members.add')}
             </Button>

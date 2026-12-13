@@ -41,8 +41,12 @@ function ProfileSection({ user }: { user: User }) {
   const update = useUpdateProfile();
   const timeZones = useMemo(() => timeZoneOptions(user.timeZone), [user.timeZone]);
   // The language also changes from the menu: the form follows it, so saving cannot undo it.
-  const { resetField } = form;
-  useEffect(() => resetField('locale', { defaultValue: user.locale }), [user.locale, resetField]);
+  const { resetField, setValue } = form;
+  useEffect(() => {
+    resetField('locale', { defaultValue: user.locale });
+    // resetField does not notify the watchers of the field (the select), setValue does.
+    setValue('locale', user.locale);
+  }, [user.locale, resetField, setValue]);
   return (
     <ProfileForm
       form={form}

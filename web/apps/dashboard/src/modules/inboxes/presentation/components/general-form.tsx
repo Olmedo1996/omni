@@ -1,7 +1,6 @@
 import { Button } from '@omni/ui/components/button';
 import { FieldGroup, FieldSet } from '@omni/ui/components/field';
 import { FormError, FormStatus } from '@omni/ui/components/form-alert';
-import { NativeSelectOption } from '@omni/ui/components/native-select';
 import { SelectField } from '@omni/ui/components/select-field';
 import { TextField } from '@omni/ui/components/text-field';
 import type { FormEvent } from 'react';
@@ -63,13 +62,8 @@ export function GeneralForm(props: GeneralFormProps) {
             label={t('inboxes.general.replyPolicy')}
             defaultValue={inbox.replyPolicy}
             error={translate(fieldErrors.reply_policy)}
-          >
-            {POLICIES.map((p) => (
-              <NativeSelectOption key={p} value={p}>
-                {t(`inboxes.general.replyPolicies.${p}`)}
-              </NativeSelectOption>
-            ))}
-          </SelectField>
+            options={POLICIES.map((p) => ({ value: p, label: t(`inboxes.general.replyPolicies.${p}`) }))}
+          />
           <TextField
             id="inbox-reopen"
             name="reopen_window_days"
@@ -88,13 +82,8 @@ export function GeneralForm(props: GeneralFormProps) {
             label={t('inboxes.general.senderNameStyle')}
             defaultValue={inbox.senderNameStyle}
             error={translate(fieldErrors.sender_name_style)}
-          >
-            {STYLES.map((s) => (
-              <NativeSelectOption key={s} value={s}>
-                {t(`inboxes.general.senderNameStyles.${s}`)}
-              </NativeSelectOption>
-            ))}
-          </SelectField>
+            options={STYLES.map((s) => ({ value: s, label: t(`inboxes.general.senderNameStyles.${s}`) }))}
+          />
           <TextField
             id="inbox-business-name"
             name="business_name"

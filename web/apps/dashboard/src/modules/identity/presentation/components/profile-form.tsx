@@ -1,11 +1,10 @@
 import { Button } from '@omni/ui/components/button';
 import { FieldGroup } from '@omni/ui/components/field';
 import { FormError, FormStatus } from '@omni/ui/components/form-alert';
-import { NativeSelectOption } from '@omni/ui/components/native-select';
 import { SectionCard } from '@omni/ui/components/section-card';
 import { SelectField } from '@omni/ui/components/select-field';
 import { TextField } from '@omni/ui/components/text-field';
-import type { UseFormReturn } from 'react-hook-form';
+import { type UseFormReturn, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 
 import { useTranslateMessage } from '@/shared/i18n/message';
@@ -31,6 +30,8 @@ export function ProfileForm({ form, onSubmit, timeZones, email, pending, saved, 
   const { t } = useTranslation();
   const translate = useTranslateMessage();
   const { errors, isDirty } = form.formState;
+  const locale = useWatch({ control: form.control, name: 'locale' });
+  const timeZone = useWatch({ control: form.control, name: 'timeZone' });
   return (
     <SectionCard title={t('identity.profile.title')}>
       <form noValidate onSubmit={form.handleSubmit(onSubmit)}>
@@ -47,26 +48,18 @@ export function ProfileForm({ form, onSubmit, timeZones, email, pending, saved, 
             id="profile-locale"
             label={t('common.language')}
             error={translate(errors.locale?.message)}
-            {...form.register('locale')}
-          >
-            {LOCALES.map((locale) => (
-              <NativeSelectOption key={locale} value={locale}>
-                {t(`common.languages.${locale}`)}
-              </NativeSelectOption>
-            ))}
-          </SelectField>
+            value={locale}
+            onValueChange={(v) => form.setValue('locale', v as ProfileValues['locale'], { shouldDirty: true })}
+            options={LOCALES.map((locale) => ({ value: locale, label: t(`common.languages.${locale}`) }))}
+          />
           <SelectField
             id="profile-tz"
             label={t('identity.profile.timeZone')}
             error={translate(errors.timeZone?.message)}
-            {...form.register('timeZone')}
-          >
-            {timeZones.map((tz) => (
-              <NativeSelectOption key={tz} value={tz}>
-                {tz}
-              </NativeSelectOption>
-            ))}
-          </SelectField>
+            value={timeZone}
+            onValueChange={(v) => form.setValue('timeZone', v, { shouldDirty: true })}
+            options={timeZones.map((tz) => ({ value: tz, label: tz }))}
+          />
           {saved ? <FormStatus>{t('identity.profile.saved')}</FormStatus> : null}
           <FormError message={error} />
           <Button type="submit" disabled={pending || !isDirty}>
