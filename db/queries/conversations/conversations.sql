@@ -52,14 +52,17 @@ WHERE tenant_id = @tenant_id
   AND inbox_id = ANY(@inbox_ids::uuid[])
   AND (@status::text = '' OR status = @status::text)
   AND (@filter_inbox::uuid = '00000000-0000-0000-0000-000000000000' OR inbox_id = @filter_inbox::uuid)
+  AND (@assignee_filter::text = ''
+       OR (@assignee_filter::text = 'unassigned' AND assignee_id IS NULL)
+       OR (@assignee_filter::text = 'user' AND assignee_id = @assignee_user::uuid))
   AND (@filter_contact::uuid = '00000000-0000-0000-0000-000000000000' OR contact_id = @filter_contact::uuid)
   AND (@has_cursor::boolean = false OR (last_activity_at, id) < (@cursor_at::timestamptz, @cursor_id::uuid))
 ORDER BY last_activity_at DESC, id DESC
 LIMIT @page_size;
 
 -- name: InsertEvent :exec
-INSERT INTO conversation_events (id, tenant_id, conversation_id, kind, actor_type, actor_id, created_at)
-VALUES (@id, @tenant_id, @conversation_id, @kind, @actor_type, @actor_id, @now);
+INSERT INTO conversation_events (id, tenant_id, conversation_id, kind, actor_type, actor_id, target_id, created_at)
+VALUES (@id, @tenant_id, @conversation_id, @kind, @actor_type, @actor_id, @target_id, @now);
 
 -- name: ListEvents :many
 SELECT * FROM conversation_events
@@ -84,3 +87,13 @@ WHERE tenant_id = @tenant_id AND user_id = @user_id AND conversation_id = ANY(@i
 -- the old version fails with 409 and the message wins (DOMAIN_MODEL §6).
 UPDATE conversations SET last_activity_at = @now, updated_at = @now, version = version + 1
 WHERE tenant_id = @tenant_id AND id = @id;
+
+-- name: SetAssignee :one
+-- The caller holds the row lock and decided who may do it; NULL puts the conversation back
+-- in the queue. Bumps version so a stale "resolve" or "assign" of another tab is a conflict.
+UPDATE conversations
+SET assignee_id = NULLIF(@assignee_id::uuid, '00000000-0000-0000-0000-000000000000'::uuid),
+    assigned_at = CASE WHEN @assignee_id::uuid = '00000000-0000-0000-0000-000000000000'::uuid THEN NULL ELSE @now::timestamptz END,
+    version = version + 1, updated_at = @now
+WHERE tenant_id = @tenant_id AND id = @id
+RETURNING *;

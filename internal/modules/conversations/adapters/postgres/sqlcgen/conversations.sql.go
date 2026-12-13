@@ -13,7 +13,7 @@ import (
 )
 
 const activeForPair = `-- name: ActiveForPair :one
-SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at FROM conversations
+SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at FROM conversations
 WHERE tenant_id = $1 AND inbox_id = $2 AND contact_id = $3
   AND status IN ('open', 'pending', 'snoozed')
 FOR UPDATE
@@ -42,12 +42,14 @@ func (q *Queries) ActiveForPair(ctx context.Context, arg ActiveForPairParams) (C
 		&i.ResolvedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AssigneeID,
+		&i.AssignedAt,
 	)
 	return i, err
 }
 
 const getConversation = `-- name: GetConversation :one
-SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at FROM conversations WHERE tenant_id = $1 AND id = $2
+SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at FROM conversations WHERE tenant_id = $1 AND id = $2
 `
 
 type GetConversationParams struct {
@@ -72,6 +74,8 @@ func (q *Queries) GetConversation(ctx context.Context, arg GetConversationParams
 		&i.ResolvedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AssigneeID,
+		&i.AssignedAt,
 	)
 	return i, err
 }
@@ -79,7 +83,7 @@ func (q *Queries) GetConversation(ctx context.Context, arg GetConversationParams
 const insertConversation = `-- name: InsertConversation :one
 INSERT INTO conversations (id, tenant_id, number, inbox_id, contact_id, status, last_activity_at, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, 'open', $6, $6, $6)
-RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at
 `
 
 type InsertConversationParams struct {
@@ -115,13 +119,15 @@ func (q *Queries) InsertConversation(ctx context.Context, arg InsertConversation
 		&i.ResolvedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AssigneeID,
+		&i.AssignedAt,
 	)
 	return i, err
 }
 
 const insertEvent = `-- name: InsertEvent :exec
-INSERT INTO conversation_events (id, tenant_id, conversation_id, kind, actor_type, actor_id, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO conversation_events (id, tenant_id, conversation_id, kind, actor_type, actor_id, target_id, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 `
 
 type InsertEventParams struct {
@@ -131,6 +137,7 @@ type InsertEventParams struct {
 	Kind           string
 	ActorType      string
 	ActorID        *uuid.UUID
+	TargetID       *uuid.UUID
 	Now            time.Time
 }
 
@@ -142,13 +149,14 @@ func (q *Queries) InsertEvent(ctx context.Context, arg InsertEventParams) error 
 		arg.Kind,
 		arg.ActorType,
 		arg.ActorID,
+		arg.TargetID,
 		arg.Now,
 	)
 	return err
 }
 
 const lastResolvedForPair = `-- name: LastResolvedForPair :one
-SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at FROM conversations
+SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at FROM conversations
 WHERE tenant_id = $1 AND inbox_id = $2 AND contact_id = $3 AND status = 'resolved'
 ORDER BY resolved_at DESC, id DESC
 LIMIT 1
@@ -178,32 +186,39 @@ func (q *Queries) LastResolvedForPair(ctx context.Context, arg LastResolvedForPa
 		&i.ResolvedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AssigneeID,
+		&i.AssignedAt,
 	)
 	return i, err
 }
 
 const listConversations = `-- name: ListConversations :many
-SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at FROM conversations
+SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at FROM conversations
 WHERE tenant_id = $1
   AND inbox_id = ANY($2::uuid[])
   AND ($3::text = '' OR status = $3::text)
   AND ($4::uuid = '00000000-0000-0000-0000-000000000000' OR inbox_id = $4::uuid)
-  AND ($5::uuid = '00000000-0000-0000-0000-000000000000' OR contact_id = $5::uuid)
-  AND ($6::boolean = false OR (last_activity_at, id) < ($7::timestamptz, $8::uuid))
+  AND ($5::text = ''
+       OR ($5::text = 'unassigned' AND assignee_id IS NULL)
+       OR ($5::text = 'user' AND assignee_id = $6::uuid))
+  AND ($7::uuid = '00000000-0000-0000-0000-000000000000' OR contact_id = $7::uuid)
+  AND ($8::boolean = false OR (last_activity_at, id) < ($9::timestamptz, $10::uuid))
 ORDER BY last_activity_at DESC, id DESC
-LIMIT $9
+LIMIT $11
 `
 
 type ListConversationsParams struct {
-	TenantID      uuid.UUID
-	InboxIds      []uuid.UUID
-	Status        string
-	FilterInbox   uuid.UUID
-	FilterContact uuid.UUID
-	HasCursor     bool
-	CursorAt      time.Time
-	CursorID      uuid.UUID
-	PageSize      int32
+	TenantID       uuid.UUID
+	InboxIds       []uuid.UUID
+	Status         string
+	FilterInbox    uuid.UUID
+	AssigneeFilter string
+	AssigneeUser   uuid.UUID
+	FilterContact  uuid.UUID
+	HasCursor      bool
+	CursorAt       time.Time
+	CursorID       uuid.UUID
+	PageSize       int32
 }
 
 // Keyset pagination on (last_activity_at, id), newest first. @inbox_ids limits the inboxes
@@ -214,6 +229,8 @@ func (q *Queries) ListConversations(ctx context.Context, arg ListConversationsPa
 		arg.InboxIds,
 		arg.Status,
 		arg.FilterInbox,
+		arg.AssigneeFilter,
+		arg.AssigneeUser,
 		arg.FilterContact,
 		arg.HasCursor,
 		arg.CursorAt,
@@ -241,6 +258,8 @@ func (q *Queries) ListConversations(ctx context.Context, arg ListConversationsPa
 			&i.ResolvedAt,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.AssigneeID,
+			&i.AssignedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -253,7 +272,7 @@ func (q *Queries) ListConversations(ctx context.Context, arg ListConversationsPa
 }
 
 const listEvents = `-- name: ListEvents :many
-SELECT id, tenant_id, conversation_id, kind, actor_type, actor_id, created_at FROM conversation_events
+SELECT id, tenant_id, conversation_id, kind, actor_type, actor_id, created_at, target_id FROM conversation_events
 WHERE tenant_id = $1 AND conversation_id = $2
 ORDER BY created_at, id
 LIMIT 500
@@ -281,6 +300,7 @@ func (q *Queries) ListEvents(ctx context.Context, arg ListEventsParams) ([]Conve
 			&i.ActorType,
 			&i.ActorID,
 			&i.CreatedAt,
+			&i.TargetID,
 		); err != nil {
 			return nil, err
 		}
@@ -293,7 +313,7 @@ func (q *Queries) ListEvents(ctx context.Context, arg ListEventsParams) ([]Conve
 }
 
 const lockConversation = `-- name: LockConversation :one
-SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at FROM conversations WHERE tenant_id = $1 AND id = $2 FOR UPDATE
+SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at FROM conversations WHERE tenant_id = $1 AND id = $2 FOR UPDATE
 `
 
 type LockConversationParams struct {
@@ -318,6 +338,8 @@ func (q *Queries) LockConversation(ctx context.Context, arg LockConversationPara
 		&i.ResolvedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AssigneeID,
+		&i.AssignedAt,
 	)
 	return i, err
 }
@@ -417,13 +439,59 @@ func (q *Queries) ReadPositions(ctx context.Context, arg ReadPositionsParams) ([
 	return items, nil
 }
 
+const setAssignee = `-- name: SetAssignee :one
+UPDATE conversations
+SET assignee_id = NULLIF($1::uuid, '00000000-0000-0000-0000-000000000000'::uuid),
+    assigned_at = CASE WHEN $1::uuid = '00000000-0000-0000-0000-000000000000'::uuid THEN NULL ELSE $2::timestamptz END,
+    version = version + 1, updated_at = $2
+WHERE tenant_id = $3 AND id = $4
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at
+`
+
+type SetAssigneeParams struct {
+	AssigneeID uuid.UUID
+	Now        time.Time
+	TenantID   uuid.UUID
+	ID         uuid.UUID
+}
+
+// The caller holds the row lock and decided who may do it; NULL puts the conversation back
+// in the queue. Bumps version so a stale "resolve" or "assign" of another tab is a conflict.
+func (q *Queries) SetAssignee(ctx context.Context, arg SetAssigneeParams) (Conversation, error) {
+	row := q.db.QueryRow(ctx, setAssignee,
+		arg.AssigneeID,
+		arg.Now,
+		arg.TenantID,
+		arg.ID,
+	)
+	var i Conversation
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Number,
+		&i.InboxID,
+		&i.ContactID,
+		&i.Status,
+		&i.LastSeq,
+		&i.LastIncomingSeq,
+		&i.Version,
+		&i.LastActivityAt,
+		&i.ResolvedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.AssigneeID,
+		&i.AssignedAt,
+	)
+	return i, err
+}
+
 const setStatus = `-- name: SetStatus :one
 UPDATE conversations
 SET status = $1, version = version + 1, updated_at = $2,
     resolved_at = CASE WHEN $1::text = 'resolved' THEN $2::timestamptz ELSE NULL END,
     last_activity_at = CASE WHEN $3::boolean THEN $2::timestamptz ELSE last_activity_at END
 WHERE tenant_id = $4 AND id = $5 AND ($6::int = 0 OR version = $6::int)
-RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at
 `
 
 type SetStatusParams struct {
@@ -461,6 +529,8 @@ func (q *Queries) SetStatus(ctx context.Context, arg SetStatusParams) (Conversat
 		&i.ResolvedAt,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AssigneeID,
+		&i.AssignedAt,
 	)
 	return i, err
 }

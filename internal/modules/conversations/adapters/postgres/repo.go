@@ -49,7 +49,7 @@ func querier(ctx context.Context) (*sqlcgen.Queries, uuid.UUID, context.Context,
 func toDomain(c sqlcgen.Conversation) domain.Conversation {
 	return domain.Conversation{
 		ID: c.ID, TenantID: c.TenantID, InboxID: c.InboxID, ContactID: c.ContactID, Number: c.Number,
-		Status: domain.Status(c.Status), LastSeq: c.LastSeq, LastIncomingSeq: c.LastIncomingSeq, Version: c.Version,
+		Status: domain.Status(c.Status), AssigneeID: c.AssigneeID, AssignedAt: c.AssignedAt, LastSeq: c.LastSeq, LastIncomingSeq: c.LastIncomingSeq, Version: c.Version,
 		LastActivityAt: c.LastActivityAt, ResolvedAt: c.ResolvedAt, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
 	}
 }
@@ -213,6 +213,12 @@ func (Repo) List(ctx context.Context, inboxes []uuid.UUID, f app.ListFilter, aft
 		FilterInbox: f.InboxID, FilterContact: f.ContactID,
 		PageSize: int32(limit), //nolint:gosec // limit is bounded by app.MaxPage
 	}
+	switch {
+	case f.Unassigned:
+		p.AssigneeFilter = "unassigned"
+	case f.Assignee != uuid.Nil:
+		p.AssigneeFilter, p.AssigneeUser = "user", f.Assignee
+	}
 	if p.InboxIds == nil {
 		p.InboxIds = []uuid.UUID{}
 	}
@@ -238,7 +244,7 @@ func (Repo) InsertEvent(ctx context.Context, e domain.Event) error {
 	}
 	defer cancel()
 	if err := q.InsertEvent(ctx, sqlcgen.InsertEventParams{
-		ID: e.ID, TenantID: tenant, ConversationID: e.ConversationID, Kind: e.Kind, ActorType: e.ActorType, ActorID: e.ActorID, Now: e.CreatedAt,
+		ID: e.ID, TenantID: tenant, ConversationID: e.ConversationID, Kind: e.Kind, ActorType: e.ActorType, ActorID: e.ActorID, TargetID: e.TargetID, Now: e.CreatedAt,
 	}); err != nil {
 		return fmt.Errorf("conversations: insert event: %w", err)
 	}
@@ -258,7 +264,7 @@ func (Repo) ListEvents(ctx context.Context, conversation uuid.UUID) ([]domain.Ev
 	}
 	out := make([]domain.Event, len(rows))
 	for i, r := range rows {
-		out[i] = domain.Event{ID: r.ID, ConversationID: r.ConversationID, Kind: r.Kind, ActorType: r.ActorType, ActorID: r.ActorID, CreatedAt: r.CreatedAt}
+		out[i] = domain.Event{ID: r.ID, ConversationID: r.ConversationID, Kind: r.Kind, ActorType: r.ActorType, ActorID: r.ActorID, TargetID: r.TargetID, CreatedAt: r.CreatedAt}
 	}
 	return out, nil
 }
@@ -292,4 +298,18 @@ func (Repo) ReadPositions(ctx context.Context, user uuid.UUID, ids []uuid.UUID) 
 		out[r.ConversationID] = r.LastSeenSeq
 	}
 	return out, nil
+}
+
+// SetAssignee implements app.Repository. The nil uuid puts the conversation back in the queue.
+func (Repo) SetAssignee(ctx context.Context, id, assignee uuid.UUID, now time.Time) (domain.Conversation, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return domain.Conversation{}, err
+	}
+	defer cancel()
+	row, err := q.SetAssignee(ctx, sqlcgen.SetAssigneeParams{AssigneeID: assignee, Now: now, TenantID: tenant, ID: id})
+	if err != nil {
+		return domain.Conversation{}, notFound(err, "set assignee")
+	}
+	return toDomain(row), nil
 }

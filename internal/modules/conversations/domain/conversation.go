@@ -33,6 +33,8 @@ type Conversation struct {
 	Number                           int64
 	Status                           Status
 	LastSeq, LastIncomingSeq         int64
+	AssigneeID                       *uuid.UUID // the owner (ADR-0030); nil = in the queue
+	AssignedAt                       *time.Time
 	Version                          int32
 	LastActivityAt                   time.Time
 	ResolvedAt                       *time.Time
@@ -51,6 +53,11 @@ const (
 	EventCreated  = "created"
 	EventReopened = "reopened"
 	EventResolved = "resolved"
+	// Ownership (spec 0014). Transferred is an assignment when someone already owned it.
+	EventClaimed     = "claimed"
+	EventAssigned    = "assigned"
+	EventTransferred = "transferred"
+	EventUnassigned  = "unassigned"
 )
 
 // Event is one fact of the timeline of a conversation.
@@ -59,6 +66,7 @@ type Event struct {
 	Kind               string
 	ActorType          string
 	ActorID            *uuid.UUID
+	TargetID           *uuid.UUID // who it was assigned or transferred to
 	CreatedAt          time.Time
 }
 
@@ -76,6 +84,16 @@ var (
 	// ErrActiveExists: the pair already has an active conversation (reopening a resolved
 	// one while a newer one is active).
 	ErrActiveExists = errors.New("conversations: the contact already has an active conversation")
+	// ErrAlreadyClaimed: someone took the conversation first (the UI shows who).
+	ErrAlreadyClaimed = errors.New("conversations: already claimed")
+	// ErrNotAssignable: the person is not a member of the inbox, so cannot own its conversations.
+	ErrNotAssignable = errors.New("conversations: the person cannot be assigned in this inbox")
+	// ErrForbidden: only the owner, a supervisor or an administrator may do this.
+	ErrForbidden = errors.New("conversations: not allowed on this conversation")
+	// ErrNotAssignee: the inbox only lets the assignee answer the contact (assignee_only).
+	ErrNotAssignee = errors.New("conversations: only the assignee may answer")
+	// ErrNewMessages: the contact wrote after what the agent had seen; they must read first.
+	ErrNewMessages = errors.New("conversations: new messages since the last one seen")
 	// ErrJobTenantMismatch: a job ran for another company than its arguments say.
 	ErrJobTenantMismatch = errors.New("conversations: job company mismatch")
 	// ErrInvalidCursor: a list cursor that is not one of ours.

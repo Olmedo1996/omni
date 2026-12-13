@@ -133,6 +133,10 @@ paths:
     $ref: "./paths/conversations.yaml#/reopenConversation"
   /api/v1/conversations/{id}/read:
     $ref: "./paths/conversations.yaml#/conversationRead"
+  /api/v1/conversations/{id}/claim:
+    $ref: "./paths/conversations.yaml#/claimConversation"
+  /api/v1/conversations/{id}/assignee:
+    $ref: "./paths/conversations.yaml#/assignConversation"
   /api/v1/conversations/{id}/events:
     $ref: "./paths/conversations.yaml#/conversationEvents"
   /api/v1/conversations/{id}/messages:
@@ -283,6 +287,8 @@ components:
       $ref: "./schemas/conversations.yaml#/ConversationEvent"
     ConversationEventList:
       $ref: "./schemas/conversations.yaml#/ConversationEventList"
+    AssignConversationRequest:
+      $ref: "./schemas/conversations.yaml#/AssignConversationRequest"
     SendMessageRequest:
       $ref: "./schemas/conversations.yaml#/SendMessageRequest"
     Message:

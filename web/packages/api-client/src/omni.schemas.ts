@@ -721,6 +721,11 @@ export interface Conversation {
   inbox_id: string;
   contact_id: string;
   status: ConversationStatus;
+  /**
+     * The owner (spec 0014); null while the conversation is in the queue.
+     * @nullable
+     */
+  assignee_id?: string | null;
   /** Position of the last message. */
   last_seq: number;
   /** The contact wrote after the position the person last read. */
@@ -756,6 +761,10 @@ export const ConversationEventKind = {
   created: 'created',
   reopened: 'reopened',
   resolved: 'resolved',
+  claimed: 'claimed',
+  assigned: 'assigned',
+  transferred: 'transferred',
+  unassigned: 'unassigned',
 } as const;
 
 export type ConversationEventActorType = typeof ConversationEventActorType[keyof typeof ConversationEventActorType];
@@ -773,11 +782,21 @@ export interface ConversationEvent {
   actor_type: ConversationEventActorType;
   /** @nullable */
   actor_id?: string | null;
+  /**
+     * Who it was assigned or transferred to.
+     * @nullable
+     */
+  target_id?: string | null;
   created_at: string;
 }
 
 export interface ConversationEventList {
   items: ConversationEvent[];
+}
+
+export interface AssignConversationRequest {
+  /** @nullable */
+  user_id: string | null;
 }
 
 export type SendMessageRequestKind = typeof SendMessageRequestKind[keyof typeof SendMessageRequestKind];
@@ -801,6 +820,11 @@ export interface SendMessageRequest {
      * @maxLength 100
      */
   client_message_id: string;
+  /**
+     * Last contact message the composer had on screen; if the contact wrote after it the answer is 409 new_messages.
+     * @minimum 0
+     */
+  last_seen_seq?: number;
 }
 
 export type MessageDirection = typeof MessageDirection[keyof typeof MessageDirection];
@@ -980,6 +1004,8 @@ export type ListConversationsParams = {
   status?: ListConversationsStatus;
   inbox_id?: string;
   contact_id?: string;
+  /** me = the person who asks; unassigned = the queue. */
+  assignee?: ListConversationsAssignee;
   /** @maxLength 256 */
   cursor?: string;
   /**
@@ -997,6 +1023,14 @@ export const ListConversationsStatus = {
   pending: 'pending',
   snoozed: 'snoozed',
   resolved: 'resolved',
+} as const;
+
+export type ListConversationsAssignee = typeof ListConversationsAssignee[keyof typeof ListConversationsAssignee];
+
+
+export const ListConversationsAssignee = {
+  me: 'me',
+  unassigned: 'unassigned',
 } as const;
 
 export type ListConversationMessagesParams = {

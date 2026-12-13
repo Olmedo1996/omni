@@ -27,6 +27,8 @@ type UseCases interface {
 	Resolve(ctx context.Context, id uuid.UUID, version int32) (app.View, error)
 	Reopen(ctx context.Context, id uuid.UUID, version int32) (app.View, error)
 	MarkRead(ctx context.Context, id uuid.UUID, seq int64) error
+	Claim(ctx context.Context, id uuid.UUID) (app.View, error)
+	Assign(ctx context.Context, id, assignee uuid.UUID, version int32) (app.View, error)
 	Send(ctx context.Context, conversation uuid.UUID, in app.SendInput) (domain.Message, bool, error)
 	Messages(ctx context.Context, conversation uuid.UUID, before int64, limit int) ([]domain.Message, bool, error)
 }
@@ -61,6 +63,11 @@ func ToHTTP(err error) error {
 		{domain.ErrContactBlocked, http.StatusConflict, "contact_not_writable", "The contact is blocked, deleted or erased."},
 		{domain.ErrConversationResolved, http.StatusConflict, "conversation_resolved", "The conversation is resolved. Reopen it to answer."},
 		{domain.ErrInvalidMessage, http.StatusUnprocessableEntity, "invalid_message", "The message is empty, too long or has no valid client_message_id."},
+		{domain.ErrAlreadyClaimed, http.StatusConflict, "already_claimed", "Someone took this conversation first."},
+		{domain.ErrNotAssignable, http.StatusUnprocessableEntity, "not_assignable", "Only members of the inbox can own its conversations."},
+		{domain.ErrForbidden, http.StatusForbidden, httpx.CodeForbidden, "Only the owner, a supervisor or an administrator can do this."},
+		{domain.ErrNotAssignee, http.StatusForbidden, "not_assignee", "This inbox only lets the assignee answer. Take the conversation first."},
+		{domain.ErrNewMessages, http.StatusConflict, "new_messages", "The contact wrote while you were typing. Read the new messages first."},
 		{domain.ErrInvalidCursor, http.StatusUnprocessableEntity, "invalid_cursor", "The cursor is not valid."},
 	} {
 		if errors.Is(err, m.err) {
@@ -98,7 +105,7 @@ func deref(s *string) string {
 func toConversation(v app.View) Conversation {
 	return Conversation{
 		Id: v.ID, Number: v.Number, InboxId: v.InboxID, ContactId: v.ContactID, Status: ConversationStatus(v.Status),
-		LastSeq: v.LastSeq, Unread: v.Unread, Version: int(v.Version), LastActivityAt: v.LastActivityAt,
+		AssigneeId: v.AssigneeID, LastSeq: v.LastSeq, Unread: v.Unread, Version: int(v.Version), LastActivityAt: v.LastActivityAt,
 		ResolvedAt: v.ResolvedAt, CreatedAt: v.CreatedAt,
 	}
 }
@@ -115,6 +122,10 @@ func (s *Server) ListConversations(ctx context.Context, req ListConversationsReq
 	}
 	if p.ContactId != nil {
 		f.ContactID = *p.ContactId
+	}
+	if p.Assignee != nil {
+		f.Mine = *p.Assignee == ListConversationsParamsAssigneeMe
+		f.Unassigned = *p.Assignee == ListConversationsParamsAssigneeUnassigned
 	}
 	if p.Limit != nil {
 		f.Limit = *p.Limit
@@ -207,7 +218,7 @@ func (s *Server) ListConversationEvents(ctx context.Context, req ListConversatio
 	for i, e := range evs {
 		out.Items[i] = ConversationEvent{
 			Id: e.ID, Kind: ConversationEventKind(e.Kind), ActorType: ConversationEventActorType(e.ActorType),
-			ActorId: e.ActorID, CreatedAt: e.CreatedAt,
+			ActorId: e.ActorID, TargetId: e.TargetID, CreatedAt: e.CreatedAt,
 		}
 	}
 	return out, nil
@@ -249,7 +260,7 @@ func (s *Server) SendConversationMessage(ctx context.Context, req SendConversati
 		return nil, httpx.BadRequest("A JSON body is required.")
 	}
 	m, created, err := s.uc.Send(ctx, req.Id, app.SendInput{
-		Kind: domain.MessageKind(req.Body.Kind), Body: req.Body.Body, ClientMessageID: req.Body.ClientMessageId,
+		Kind: domain.MessageKind(req.Body.Kind), Body: req.Body.Body, ClientMessageID: req.Body.ClientMessageId, LastSeenSeq: req.Body.LastSeenSeq,
 	})
 	if err != nil {
 		return nil, ToHTTP(err)
@@ -258,4 +269,33 @@ func (s *Server) SendConversationMessage(ctx context.Context, req SendConversati
 		return SendConversationMessage201JSONResponse(toMessage(m)), nil
 	}
 	return SendConversationMessage200JSONResponse(toMessage(m)), nil
+}
+
+// ClaimConversation implements POST /api/v1/conversations/{id}/claim.
+func (s *Server) ClaimConversation(ctx context.Context, req ClaimConversationRequestObject) (ClaimConversationResponseObject, error) {
+	v, err := s.uc.Claim(ctx, req.Id)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return ClaimConversation200JSONResponse{Body: toConversation(v), Headers: ClaimConversation200ResponseHeaders{ETag: etag(v.Version)}}, nil
+}
+
+// AssignConversation implements PUT /api/v1/conversations/{id}/assignee.
+func (s *Server) AssignConversation(ctx context.Context, req AssignConversationRequestObject) (AssignConversationResponseObject, error) {
+	version, herr := ifMatchVersion(req.Params.IfMatch)
+	if herr != nil {
+		return nil, herr
+	}
+	if req.Body == nil {
+		return nil, httpx.BadRequest("A JSON body is required.")
+	}
+	target := uuid.Nil
+	if req.Body.UserId != nil {
+		target = *req.Body.UserId
+	}
+	v, err := s.uc.Assign(ctx, req.Id, target, version)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return AssignConversation200JSONResponse{Body: toConversation(v), Headers: AssignConversation200ResponseHeaders{ETag: etag(v.Version)}}, nil
 }

@@ -13,6 +13,7 @@ import type {
   ActiveTenant,
   ActiveTenantChangedResponse,
   AddInboxMembersRequest,
+  AssignConversationRequest,
   BlockContactRequest,
   ChangePasswordRequest,
   Contact,
@@ -4372,6 +4373,160 @@ export const markConversationRead = async (id: string,
     method: 'PUT',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(markReadRequest)
+  }
+);}
+
+
+
+export type claimConversationResponse200 = {
+  data: Conversation
+  status: 200
+}
+
+export type claimConversationResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type claimConversationResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type claimConversationResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type claimConversationResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type claimConversationResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type claimConversationResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type claimConversationResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type claimConversationResponseSuccess = (claimConversationResponse200) & {
+  headers: Headers;
+};
+export type claimConversationResponseError = (claimConversationResponse401 | claimConversationResponse403 | claimConversationResponse404 | claimConversationResponse409 | claimConversationResponse422 | claimConversationResponse429 | claimConversationResponse503) & {
+  headers: Headers;
+};
+
+export type claimConversationResponse = (claimConversationResponseSuccess | claimConversationResponseError)
+
+export const getClaimConversationUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/claim`
+}
+
+/**
+ * Permission conversations.write. Requires X-CSRF-Token. Makes the person the owner of an active conversation nobody owns. Atomic: if someone took it first the answer is 409 already_claimed. Only members of the inbox can own its conversations (422 not_assignable); a resolved conversation is a 409 invalid_transition.
+ * @summary Take a conversation ("Tomar")
+ */
+export const claimConversation = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<claimConversationResponse> => {
+
+  return customFetch<claimConversationResponse>(getClaimConversationUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type assignConversationResponse200 = {
+  data: Conversation
+  status: 200
+}
+
+export type assignConversationResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type assignConversationResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type assignConversationResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type assignConversationResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type assignConversationResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type assignConversationResponse428 = {
+  data: PreconditionRequiredResponse
+  status: 428
+}
+
+export type assignConversationResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type assignConversationResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type assignConversationResponseSuccess = (assignConversationResponse200) & {
+  headers: Headers;
+};
+export type assignConversationResponseError = (assignConversationResponse401 | assignConversationResponse403 | assignConversationResponse404 | assignConversationResponse409 | assignConversationResponse422 | assignConversationResponse428 | assignConversationResponse429 | assignConversationResponse503) & {
+  headers: Headers;
+};
+
+export type assignConversationResponse = (assignConversationResponseSuccess | assignConversationResponseError)
+
+export const getAssignConversationUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/assignee`
+}
+
+/**
+ * Permission conversations.write. Requires X-CSRF-Token and If-Match. user_id is a member of the inbox, or null to put the conversation back in the queue. The owner may hand over their own conversation; a supervisor or administrator may always reassign (403 forbidden otherwise). A stale version is a 409 version_conflict.
+ * @summary Assign, transfer or release a conversation
+ */
+export const assignConversation = async (id: string,
+    assignConversationRequest: AssignConversationRequest, options?: Parameters<typeof customFetch>[1]): Promise<assignConversationResponse> => {
+
+  return customFetch<assignConversationResponse>(getAssignConversationUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(assignConversationRequest)
   }
 );}
 

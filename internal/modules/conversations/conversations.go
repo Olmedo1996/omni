@@ -156,7 +156,10 @@ func (authAdapter) actor(ctx context.Context, p tenancy.Permission) (app.Actor, 
 	if err != nil {
 		return app.Actor{}, err
 	}
-	return app.Actor{TenantID: m.TenantID, UserID: m.UserID, Admin: m.Role == tenancy.RoleAdmin}, nil
+	return app.Actor{
+		TenantID: m.TenantID, UserID: m.UserID, Admin: m.Role == tenancy.RoleAdmin,
+		Manager: m.Role == tenancy.RoleAdmin || m.Role == tenancy.RoleSupervisor,
+	}, nil
 }
 
 func (a authAdapter) Read(ctx context.Context) (app.Actor, error) {
