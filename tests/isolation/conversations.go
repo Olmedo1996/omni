@@ -30,6 +30,11 @@ func conversationsModule() Module {
 				Plain:      map[string]string{"status": "open", "assignee": "me", "cursor": "", "limit": "10"},
 				Rejections: map[string]Rejection{"inbox_id": emptyList, "contact_id": emptyList}},
 			{ID: "countConversations", Class: Tenant},
+			{ID: "listConversationTags", Class: Tenant},
+			{ID: "setConversationPriority", Class: Tenant, PathIDs: map[string]Ref{"id": conv}, Headers: ifMatch,
+				Body: func(Company) map[string]any { return map[string]any{"priority": "high"} }},
+			{ID: "setConversationTags", Class: Tenant, PathIDs: map[string]Ref{"id": conv},
+				Body: func(Company) map[string]any { return map[string]any{"tags": []any{"billing", "vip"}} }},
 			{ID: "startConversation", Class: Tenant,
 				Body: func(c Company) map[string]any {
 					return map[string]any{"inbox_id": c.InboxID.String(), "contact_id": c.ContactID.String()}
@@ -81,6 +86,7 @@ func seedConversations(e *testkit.Env, c *Company) {
 	e.Exec(`UPDATE conversations SET last_seq = 1 WHERE id = $1`, c.ConversationID)
 	e.Exec(`INSERT INTO conversation_events (id, tenant_id, conversation_id, kind, actor_type) VALUES ($1, $2, $3, 'created', 'contact')`,
 		id.New(), c.ID, c.ConversationID)
+	e.Exec(`INSERT INTO conversation_tags (tenant_id, conversation_id, tag) VALUES ($1, $2, 'seed')`, c.ID, c.ConversationID)
 	e.Exec(`INSERT INTO conversation_reads (tenant_id, conversation_id, user_id, last_seen_seq) VALUES ($1, $2, $3, 0)`,
 		c.ID, c.ConversationID, c.AdminID)
 }
