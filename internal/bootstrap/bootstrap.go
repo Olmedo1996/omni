@@ -103,6 +103,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	chn := channels.New(channels.Deps{
 		Pool: pool, Logger: logger, Jobs: jobsInserter(infra.Jobs), Resolver: channelResolver{integrations: integ},
 		Contacts: channelContacts{contacts: con}, Sink: conversationSink{conversations: conv, inboxes: inb}, Limiter: limiter,
+		Inboxes: channelInboxes{inboxes: inb},
 	})
 	if cfg.SimulatorEnabled {
 		if err := chn.RegisterAdapter(simulator.New()); err != nil {
@@ -131,7 +132,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		// simulator sends many from one address); the token, the signature, the limit per
 		// connection and a generous limit per IP (it caps token probing) protect them.
 		Public: []func(chi.Router){webhooks},
-	}, ident.Mount, ten.Mount, inb.Mount, con.Mount, conv.Mount, rt.Mount), nil
+	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, rt.Mount), nil
 }
 
 // buildIntegrations creates the integrations module and registers the providers. The

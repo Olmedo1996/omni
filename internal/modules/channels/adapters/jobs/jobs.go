@@ -25,6 +25,10 @@ const MaxAttempts = 10
 type ProcessReceiptArgs struct {
 	Tenant    uuid.UUID `json:"tenant_id" river:"unique"`
 	ReceiptID uuid.UUID `json:"receipt_id" river:"unique"`
+	// Replay is how many times an administrator re-queued the receipt (0 for the first
+	// delivery). It is part of the uniqueness so a replay is not swallowed by the previous
+	// job while River is still marking it completed.
+	Replay int32 `json:"replay,omitempty" river:"unique"`
 }
 
 var _ jobs.TenantArgs = ProcessReceiptArgs{}
@@ -62,6 +66,15 @@ func (e Enqueuer) EnqueueProcess(ctx context.Context, tenantID, receiptID uuid.U
 		return errors.New("channels: no jobs client to enqueue the receipt")
 	}
 	_, err := e.Jobs.InsertTx(ctx, ProcessReceiptArgs{Tenant: tenantID, ReceiptID: receiptID}, nil)
+	return err
+}
+
+// EnqueueReplay inserts the job of the n-th replay of a receipt in the transaction of ctx.
+func (e Enqueuer) EnqueueReplay(ctx context.Context, tenantID, receiptID uuid.UUID, n int32) error {
+	if e.Jobs == nil {
+		return errors.New("channels: no jobs client to enqueue the receipt")
+	}
+	_, err := e.Jobs.InsertTx(ctx, ProcessReceiptArgs{Tenant: tenantID, ReceiptID: receiptID, Replay: n}, nil)
 	return err
 }
 

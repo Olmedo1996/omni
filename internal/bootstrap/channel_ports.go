@@ -36,6 +36,23 @@ func (r channelResolver) ResolveWebhookSecrets(ctx context.Context, token string
 	return channels.Connection{ID: c.ID, TenantID: c.TenantID, Provider: c.Provider}, creds, nil
 }
 
+// channelInboxes answers channels which connection feeds an inbox (diagnostics, spec 0017).
+// It runs in the transaction of ctx, so an inbox of another company is simply not found.
+type channelInboxes struct{ inboxes *inboxes.Module }
+
+var _ channels.Inboxes = channelInboxes{}
+
+func (c channelInboxes) ConnectionOf(ctx context.Context, inbox uuid.UUID) (uuid.UUID, error) {
+	in, err := c.inboxes.Get(ctx, inbox)
+	if err != nil {
+		if errors.Is(err, inboxes.ErrNotFound) {
+			return uuid.Nil, channels.ErrInboxNotFound
+		}
+		return uuid.Nil, err
+	}
+	return in.ConnectionID, nil
+}
+
 // channelContacts lets channels resolve the contact of a sender without importing contacts'
 // internals. It runs in the transaction of ctx.
 type channelContacts struct{ contacts *contacts.Module }

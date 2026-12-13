@@ -14,6 +14,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/channels/adapters/postgres"
 	"github.com/Olmedo1996/omni/internal/modules/channels/app"
 	"github.com/Olmedo1996/omni/internal/modules/channels/domain"
+	"github.com/Olmedo1996/omni/internal/modules/tenancy"
 	"github.com/Olmedo1996/omni/internal/platform/clock"
 	"github.com/Olmedo1996/omni/internal/platform/id"
 	"github.com/Olmedo1996/omni/internal/platform/jobs"
@@ -41,12 +42,17 @@ type (
 	Accepted = app.Accepted
 	// Limiter spends one event of a policy for a value.
 	Limiter = app.Limiter
+	// Inboxes resolves the connection of an inbox (adapted by bootstrap).
+	Inboxes = app.Inboxes
 	// JobInserter enqueues jobs in the transaction of the context (*jobs.Client).
 	JobInserter = chjobs.Inserter
 )
 
 // ErrUnknownWebhook is what a Resolver returns when no active connection matches.
 var ErrUnknownWebhook = domain.ErrUnknownWebhook
+
+// ErrInboxNotFound is what an Inboxes port returns for an inbox the company does not have.
+var ErrInboxNotFound = domain.ErrInboxNotFound
 
 // Deps are what the module needs. Sink and Limiter are optional; the rest is required.
 type Deps struct {
@@ -58,6 +64,8 @@ type Deps struct {
 	Sink     Sink
 	Limiter  Limiter
 	Clock    clock.Clock
+	// Inboxes resolves the connection of an inbox for diagnostics (spec 0017); nil disables them.
+	Inboxes Inboxes
 }
 
 // Module wires receiving and processing of webhooks.
@@ -75,6 +83,7 @@ func New(d Deps) *Module {
 		Resolver: d.Resolver, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{},
 		Enqueuer: chjobs.Enqueuer{Jobs: d.Jobs}, Contacts: d.Contacts, Sink: d.Sink, Limiter: d.Limiter,
 		Clock: d.Clock, IDs: id.Random{}, Logger: d.Logger,
+		Auth: manageAuth{}, Inboxes: d.Inboxes, Diag: postgres.Diagnostics{}, Replays: chjobs.Enqueuer{Jobs: d.Jobs},
 	})}
 }
 
@@ -84,6 +93,18 @@ func (m *Module) RegisterAdapter(a Adapter) error { return m.svc.RegisterAdapter
 // Mount registers the public webhook route. It must NOT be behind the session or CSRF
 // middlewares: the token and the provider's signature authenticate the request.
 func (m *Module) Mount(r chi.Router) { chhttp.Mount(r, m.svc, m.logger) }
+
+// MountAPI registers the diagnostics routes (spec 0017) on the API router, behind the session
+// middlewares. Every route needs inboxes.manage.
+func (m *Module) MountAPI(r chi.Router) { chhttp.MountAPI(r, m.svc, m.logger) }
+
+// manageAuth is the app.Authorizer over the tenancy module.
+type manageAuth struct{}
+
+func (manageAuth) Manage(ctx context.Context) error {
+	_, err := tenancy.Authorize(ctx, tenancy.PermInboxesManage) // returns an *httpx.Error as is
+	return err
+}
 
 // AddWorkers registers the job worker that processes receipts.
 func (m *Module) AddWorkers(ws *jobs.Workers) {
