@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest';
+
+import { backoff, staleKeys } from './realtime';
+
+const C = '0193a6a4-0000-7000-8000-000000000001';
+
+describe('staleKeys', () => {
+  it('refetches the thread only for message events', () => {
+    const msg = staleKeys(JSON.stringify({ v: 1, type: 'message.created', conversation_id: C, seq: 3 }));
+    expect(msg).toContainEqual(['conversations', 'messages', C]);
+    const conv = staleKeys(JSON.stringify({ v: 1, type: 'conversation.updated', conversation_id: C }));
+    expect(conv).not.toContainEqual(['conversations', 'messages', C]);
+    expect(conv).toContainEqual(['conversations', 'list']);
+  });
+
+  it('resync invalidates everything', () => {
+    expect(staleKeys(JSON.stringify({ v: 1, type: 'resync' }))).toEqual([['conversations']]);
+  });
+
+  it('ignores unknown versions, bad JSON and events without a conversation', () => {
+    expect(staleKeys(JSON.stringify({ v: 2, type: 'message.created', conversation_id: C }))).toEqual([]);
+    expect(staleKeys('not json')).toEqual([]);
+    expect(staleKeys(JSON.stringify({ v: 1, type: 'message.created' }))).toEqual([]);
+  });
+});
+
+describe('backoff', () => {
+  it('grows and is capped', () => {
+    expect([0, 1, 2, 10].map(backoff)).toEqual([1000, 2000, 4000, 30_000]);
+  });
+});

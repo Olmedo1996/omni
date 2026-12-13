@@ -1,0 +1,187 @@
+import { getGetMeMockHandler } from '@omni/api-client/msw';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
+import { setupServer } from 'msw/node';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+
+import { realtimeHandler } from '@/test/realtime-handler';
+import { renderApp } from '@/test/render-app';
+
+const ME = {
+  id: '0193a6a4-0000-7000-8000-000000000001',
+  email: 'ana@example.com',
+  display_name: 'Ana',
+  locale: 'es' as const,
+  time_zone: 'UTC',
+  email_verified: true,
+};
+const ACME = '0193a6a4-0000-7000-8000-00000000ac00';
+
+const conv = (over: Record<string, unknown> = {}) => ({
+  id: 'k1',
+  number: 7,
+  inbox_id: 'i1',
+  contact_id: 'p1',
+  status: 'open',
+  assignee_id: null,
+  last_seq: 1,
+  unread: false,
+  version: 3,
+  last_activity_at: '2026-12-10T10:00:00Z',
+  created_at: '2026-12-10T09:00:00Z',
+  ...over,
+});
+const message = (over: Record<string, unknown> = {}) => ({
+  id: 'm1',
+  conversation_id: 'k1',
+  seq: 1,
+  direction: 'incoming',
+  kind: 'message',
+  body: 'Hola, necesito ayuda',
+  sender_type: 'contact',
+  sender_id: null,
+  delivery_status: 'none',
+  created_at: '2026-12-10T10:00:00Z',
+  ...over,
+});
+const contact = {
+  id: 'p1',
+  name: 'Beto Ruiz',
+  email: null,
+  phone: null,
+  blocked: false,
+  deleted: false,
+  erased: false,
+  version: 1,
+  identities: [],
+  created_at: '2026-12-01T10:00:00Z',
+  updated_at: '2026-12-01T10:00:00Z',
+};
+
+function problem(status: number, code: string) {
+  return HttpResponse.json(
+    { type: 'about:blank', title: 'x', status, code, instance: '/x', request_id: 'r' },
+    { status, headers: { 'Content-Type': 'application/problem+json' } },
+  );
+}
+
+function base() {
+  return [
+    realtimeHandler,
+    getGetMeMockHandler(ME),
+    http.get('*/api/v1/me/tenants', () =>
+      HttpResponse.json({
+        items: [{ id: ACME, name: 'Acme', role: 'agent', last_used_at: null }],
+        active_tenant_id: ACME,
+      }),
+    ),
+    http.get('*/api/v1/contacts/p1', () => HttpResponse.json(contact)),
+    http.get('*/api/v1/tenant/members', () => HttpResponse.json({ items: [] })),
+  ];
+}
+
+const server = setupServer();
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
+afterEach(() => server.resetHandlers());
+afterAll(() => server.close());
+
+describe('/ (inbox)', () => {
+  it('lists the conversations with the contact name and asks the backend for the filter', async () => {
+    const urls: URL[] = [];
+    server.use(
+      ...base(),
+      http.get('*/api/v1/conversations', ({ request }) => {
+        urls.push(new URL(request.url));
+        return HttpResponse.json({ items: [conv({ unread: true })] });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/');
+    const row = await screen.findByRole('link', { name: 'Conversación n.º 7' });
+    await waitFor(() => expect(row).toHaveTextContent('Beto Ruiz'));
+    expect(screen.getByRole('img', { name: 'Sin leer' })).toBeInTheDocument();
+    expect(urls[0]?.searchParams.get('status')).toBe('open');
+
+    await user.click(screen.getByRole('button', { name: 'Mías' }));
+    await waitFor(() => expect(urls.at(-1)?.searchParams.get('assignee')).toBe('me'));
+  });
+
+  it('opens a conversation, shows the thread and takes it before replying', async () => {
+    let claimed = false;
+    server.use(
+      ...base(),
+      http.get('*/api/v1/conversations', () => HttpResponse.json({ items: [conv()] })),
+      http.get('*/api/v1/conversations/k1', () =>
+        HttpResponse.json(claimed ? conv({ assignee_id: ME.id, version: 4 }) : conv()),
+      ),
+      http.get('*/api/v1/conversations/k1/messages', () => HttpResponse.json({ items: [message()], has_more: false })),
+      http.post('*/api/v1/conversations/k1/claim', () => {
+        claimed = true;
+        return HttpResponse.json(conv({ assignee_id: ME.id, version: 4 }));
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/c/k1');
+    expect(await screen.findByText('Hola, necesito ayuda')).toBeInTheDocument();
+    expect(screen.getByText('Toma la conversación para responder.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Tomar y responder' }));
+    expect(await screen.findByRole('textbox', { name: 'Escribe tu respuesta' })).toBeInTheDocument();
+  });
+
+  it('sends with the last contact message it saw and keeps the text on a 409 new_messages', async () => {
+    const sent: Record<string, unknown>[] = [];
+    server.use(
+      ...base(),
+      http.get('*/api/v1/conversations', () => HttpResponse.json({ items: [conv({ assignee_id: ME.id })] })),
+      http.get('*/api/v1/conversations/k1', () => HttpResponse.json(conv({ assignee_id: ME.id }))),
+      http.get('*/api/v1/conversations/k1/messages', () =>
+        HttpResponse.json({ items: [message({ seq: 4 })], has_more: false }),
+      ),
+      http.post('*/api/v1/conversations/k1/messages', async ({ request }) => {
+        sent.push((await request.json()) as Record<string, unknown>);
+        return sent.length === 1
+          ? problem(409, 'new_messages')
+          : HttpResponse.json(
+              message({
+                id: 'm2',
+                seq: 5,
+                direction: 'outgoing',
+                sender_type: 'user',
+                delivery_status: 'pending',
+                body: 'Claro',
+              }),
+              { status: 201 },
+            );
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/c/k1');
+    const box = await screen.findByRole('textbox', { name: 'Escribe tu respuesta' });
+    await user.type(box, 'Claro');
+    await user.click(screen.getByRole('button', { name: 'Enviar' }));
+
+    expect(await screen.findByText(/escribió mientras redactabas/)).toBeInTheDocument();
+    expect(box).toHaveValue('Claro');
+    expect(sent[0]).toMatchObject({ kind: 'message', body: 'Claro', last_seen_seq: 4 });
+
+    await user.click(screen.getByRole('button', { name: 'Enviar' }));
+    await waitFor(() => expect(box).toHaveValue(''));
+    expect(sent[1]?.client_message_id).not.toBe(sent[0]?.client_message_id);
+  });
+
+  it('shows who took it when the claim loses the race', async () => {
+    server.use(
+      ...base(),
+      http.get('*/api/v1/conversations', () => HttpResponse.json({ items: [conv()] })),
+      http.get('*/api/v1/conversations/k1', () => HttpResponse.json(conv())),
+      http.get('*/api/v1/conversations/k1/messages', () => HttpResponse.json({ items: [], has_more: false })),
+      http.post('*/api/v1/conversations/k1/claim', () => problem(409, 'already_claimed')),
+    );
+    const user = userEvent.setup();
+    renderApp('/c/k1');
+    await user.click(await screen.findByRole('button', { name: 'Tomar y responder' }));
+    expect(await screen.findByText('Otra persona acaba de tomar esta conversación.')).toBeInTheDocument();
+  });
+});

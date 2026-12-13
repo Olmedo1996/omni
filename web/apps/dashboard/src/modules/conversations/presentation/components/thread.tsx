@@ -1,0 +1,116 @@
+import { Button } from '@omni/ui/components/button';
+import { Skeleton } from '@omni/ui/components/skeleton';
+import { AlertTriangleIcon, CheckCheckIcon, CheckIcon, ClockIcon, StickyNoteIcon } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import type { Message } from '../../domain/conversation';
+import { cx as cn } from '../view-models/classes';
+import { useDateText } from '../view-models/dates';
+
+function Delivery({ m }: { m: Message }) {
+  const { t } = useTranslation();
+  if (m.kind === 'note' || m.direction !== 'outgoing' || m.deliveryStatus === 'none') return null;
+  const label = t(`conversations.delivery.${m.deliveryStatus}`);
+  const Icon =
+    m.deliveryStatus === 'pending'
+      ? ClockIcon
+      : m.deliveryStatus === 'failed' || m.deliveryStatus === 'unknown'
+        ? AlertTriangleIcon
+        : m.deliveryStatus === 'sent'
+          ? CheckIcon
+          : CheckCheckIcon;
+  return (
+    <span className={cn('inline-flex items-center gap-1', m.deliveryStatus === 'failed' && 'text-destructive')}>
+      <Icon className="size-3" aria-hidden="true" />
+      {label}
+    </span>
+  );
+}
+
+function Bubble({ m }: { m: Message }) {
+  const { t } = useTranslation();
+  const date = useDateText();
+  const mine = m.direction === 'outgoing';
+  const note = m.kind === 'note';
+  const who =
+    m.senderType === 'contact'
+      ? t('conversations.thread.contact')
+      : m.senderType === 'system'
+        ? t('conversations.thread.system')
+        : t('conversations.thread.you');
+  return (
+    <li className={cn('flex flex-col gap-1', mine ? 'items-end' : 'items-start')}>
+      <div
+        className={cn(
+          'max-w-[85%] whitespace-pre-wrap break-words rounded-lg border px-3 py-2 text-sm',
+          note
+            ? 'border-dashed bg-amber-50 text-amber-950 dark:bg-amber-950/30 dark:text-amber-100'
+            : mine
+              ? 'bg-primary text-primary-foreground'
+              : 'bg-muted',
+        )}
+      >
+        {note ? (
+          <span className="mb-1 flex items-center gap-1 text-xs font-medium">
+            <StickyNoteIcon className="size-3" aria-hidden="true" />
+            {t('conversations.thread.note')}
+          </span>
+        ) : null}
+        {m.body}
+      </div>
+      <span className="flex items-center gap-2 text-xs text-muted-foreground">
+        {who} · <time dateTime={m.createdAt.toISOString()}>{date(m.createdAt)}</time>
+        <Delivery m={m} />
+      </span>
+    </li>
+  );
+}
+
+export function Thread({
+  messages,
+  loading,
+  hasOlder,
+  loadingOlder,
+  onOlder,
+}: {
+  messages: readonly Message[];
+  loading: boolean;
+  hasOlder: boolean;
+  loadingOlder: boolean;
+  onOlder: () => void;
+}) {
+  const { t } = useTranslation();
+  if (loading) {
+    return (
+      <div className="flex flex-1 flex-col gap-3 p-4" aria-busy="true">
+        <Skeleton className="h-10 w-2/3" />
+        <Skeleton className="ml-auto h-10 w-1/2" />
+        <Skeleton className="h-10 w-3/5" />
+      </div>
+    );
+  }
+  return (
+    <div
+      className="min-h-0 flex-1 overflow-y-auto p-4"
+      role="log"
+      aria-live="polite"
+      aria-label={t('conversations.thread.messages')}
+    >
+      {hasOlder ? (
+        <div className="mb-3 text-center">
+          <Button type="button" size="sm" variant="ghost" disabled={loadingOlder} onClick={onOlder}>
+            {t('conversations.thread.older')}
+          </Button>
+        </div>
+      ) : null}
+      {messages.length === 0 ? (
+        <p className="text-center text-sm text-muted-foreground">{t('conversations.thread.empty')}</p>
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {messages.map((m) => (
+            <Bubble key={m.id} m={m} />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}

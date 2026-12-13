@@ -1,0 +1,62 @@
+/** Someone else owns the conversation now (409 already_claimed). */
+export class AlreadyClaimedError extends Error {
+  constructor() {
+    super('already claimed');
+    this.name = 'AlreadyClaimedError';
+  }
+}
+
+/** The contact wrote after the last message the composer had seen (409 new_messages). */
+export class NewMessagesError extends Error {
+  constructor() {
+    super('new messages');
+    this.name = 'NewMessagesError';
+  }
+}
+
+/** Only the owner can answer a conversation of an assignee-only inbox (403 not_assignee). */
+export class NotAssigneeError extends Error {
+  constructor() {
+    super('not assignee');
+    this.name = 'NotAssigneeError';
+  }
+}
+
+export class ForbiddenError extends Error {
+  constructor() {
+    super('forbidden');
+    this.name = 'ForbiddenError';
+  }
+}
+
+export class NotFoundError extends Error {
+  constructor() {
+    super('not found');
+    this.name = 'NotFoundError';
+  }
+}
+
+/** The conversation changed since it was read (409 version_conflict). */
+export class VersionConflictError extends Error {
+  constructor() {
+    super('version conflict');
+    this.name = 'VersionConflictError';
+  }
+}
+
+/** The person chosen cannot take the conversation (422 not_assignable). */
+export class NotAssignableError extends Error {
+  constructor() {
+    super('not assignable');
+    this.name = 'NotAssignableError';
+  }
+}
+
+export class RateLimitedError extends Error {
+  readonly retryAfterSeconds: number;
+  constructor(retryAfterSeconds: number) {
+    super('rate limited');
+    this.name = 'RateLimitedError';
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}

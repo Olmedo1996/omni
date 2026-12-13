@@ -1,0 +1,206 @@
+import {
+  assignConversation,
+  claimConversation,
+  getConversation,
+  listConversationMessages,
+  listConversations,
+  markConversationRead,
+  reopenConversation,
+  resolveConversation,
+  sendConversationMessage,
+} from '@omni/api-client';
+
+import { ApiError, UnauthenticatedError } from '@/shared/http/api-error';
+
+import {
+  type Conversation,
+  type ConversationFilter,
+  type ConversationPage,
+  type DeliveryStatus,
+  filterParams,
+  type Message,
+  type MessagePage,
+  type OutgoingMessage,
+} from '../domain/conversation';
+import {
+  AlreadyClaimedError,
+  ForbiddenError,
+  NewMessagesError,
+  NotAssignableError,
+  NotAssigneeError,
+  NotFoundError,
+  RateLimitedError,
+  VersionConflictError,
+} from '../domain/errors';
+import type { ConversationsApiPort } from '../ports/conversations-api-port';
+
+interface Res {
+  status: number;
+  data: unknown;
+  headers: Headers;
+}
+
+type Rec = Record<string, unknown>;
+const isRec = (d: unknown): d is Rec => typeof d === 'object' && d !== null;
+const str = (v: unknown): v is string => typeof v === 'string';
+const num = (v: unknown): v is number => typeof v === 'number';
+const nullableStr = (v: unknown): string | null => (str(v) ? v : null);
+
+const bad = (res: Res) => new ApiError(res.status);
+
+const CODES: Record<string, () => Error> = {
+  already_claimed: () => new AlreadyClaimedError(),
+  new_messages: () => new NewMessagesError(),
+  not_assignee: () => new NotAssigneeError(),
+  not_assignable: () => new NotAssignableError(),
+  forbidden: () => new ForbiddenError(),
+  not_found: () => new NotFoundError(),
+  version_conflict: () => new VersionConflictError(),
+};
+
+/** Translates a failed response (problem+json) into a domain error. */
+export function toError(res: Res): Error {
+  const code = isRec(res.data) && str(res.data.code) ? res.data.code : undefined;
+  if (code === 'rate_limited') {
+    const secs = Number.parseInt(res.headers.get('Retry-After') ?? '', 10);
+    return new RateLimitedError(Number.isFinite(secs) && secs > 0 ? secs : 60);
+  }
+  const known = code ? CODES[code] : undefined;
+  if (known) return known();
+  if (res.status === 401) return new UnauthenticatedError();
+  return new ApiError(res.status);
+}
+
+function ensure(res: Res, ok: number): void {
+  if (res.status !== ok) throw toError(res);
+}
+
+const STATUSES = ['open', 'pending', 'snoozed', 'resolved'];
+const DELIVERY: DeliveryStatus[] = ['none', 'pending', 'sent', 'delivered', 'read', 'failed', 'unknown'];
+
+function toConversation(res: Res, c: unknown): Conversation {
+  if (
+    !isRec(c) ||
+    !str(c.id) ||
+    !num(c.number) ||
+    !str(c.inbox_id) ||
+    !str(c.contact_id) ||
+    !str(c.status) ||
+    !STATUSES.includes(c.status) ||
+    !num(c.last_seq) ||
+    !num(c.version) ||
+    !str(c.last_activity_at)
+  ) {
+    throw bad(res);
+  }
+  return {
+    id: c.id,
+    number: c.number,
+    inboxId: c.inbox_id,
+    contactId: c.contact_id,
+    status: c.status as Conversation['status'],
+    assigneeId: nullableStr(c.assignee_id),
+    lastSeq: c.last_seq,
+    unread: c.unread === true,
+    version: c.version,
+    lastActivityAt: new Date(c.last_activity_at),
+  };
+}
+
+function toMessage(res: Res, m: unknown): Message {
+  if (
+    !isRec(m) ||
+    !str(m.id) ||
+    !str(m.conversation_id) ||
+    !num(m.seq) ||
+    !str(m.body) ||
+    !str(m.created_at) ||
+    (m.direction !== 'incoming' && m.direction !== 'outgoing') ||
+    (m.kind !== 'message' && m.kind !== 'note') ||
+    (m.sender_type !== 'contact' && m.sender_type !== 'user' && m.sender_type !== 'system') ||
+    !str(m.delivery_status) ||
+    !DELIVERY.includes(m.delivery_status as DeliveryStatus)
+  ) {
+    throw bad(res);
+  }
+  return {
+    id: m.id,
+    conversationId: m.conversation_id,
+    seq: m.seq,
+    direction: m.direction,
+    kind: m.kind,
+    body: m.body,
+    senderType: m.sender_type,
+    senderId: nullableStr(m.sender_id),
+    deliveryStatus: m.delivery_status as DeliveryStatus,
+    failureCode: nullableStr(m.failure_code),
+    createdAt: new Date(m.created_at),
+  };
+}
+
+const etag = (version: number) => ({ headers: { 'If-Match': `"${version}"` } });
+const PAGE = 30;
+
+export class HttpConversationsApiAdapter implements ConversationsApiPort {
+  async list(filter: ConversationFilter, cursor: string | null): Promise<ConversationPage> {
+    const res = await listConversations({ ...filterParams(filter), limit: PAGE, ...(cursor ? { cursor } : {}) });
+    ensure(res, 200);
+    const d = res.data as unknown;
+    if (!isRec(d) || !Array.isArray(d.items)) throw bad(res);
+    return { items: d.items.map((c) => toConversation(res, c)), nextCursor: nullableStr(d.next_cursor) };
+  }
+
+  async get(id: string): Promise<Conversation> {
+    const res = await getConversation(id);
+    ensure(res, 200);
+    return toConversation(res, res.data);
+  }
+
+  async messages(id: string, beforeSeq: number | null): Promise<MessagePage> {
+    const res = await listConversationMessages(id, { limit: 50, ...(beforeSeq ? { before_seq: beforeSeq } : {}) });
+    ensure(res, 200);
+    const d = res.data as unknown;
+    if (!isRec(d) || !Array.isArray(d.items)) throw bad(res);
+    return { items: d.items.map((m) => toMessage(res, m)), hasMore: d.has_more === true };
+  }
+
+  async send(id: string, message: OutgoingMessage): Promise<Message> {
+    const res = await sendConversationMessage(id, {
+      kind: message.kind,
+      body: message.body,
+      client_message_id: message.clientMessageId,
+      last_seen_seq: message.lastSeenSeq,
+    });
+    if (res.status !== 200 && res.status !== 201) throw toError(res);
+    return toMessage(res, res.data);
+  }
+
+  async claim(id: string): Promise<Conversation> {
+    const res = await claimConversation(id);
+    ensure(res, 200);
+    return toConversation(res, res.data);
+  }
+
+  async assign(id: string, userId: string | null, version: number): Promise<Conversation> {
+    const res = await assignConversation(id, { user_id: userId }, etag(version));
+    ensure(res, 200);
+    return toConversation(res, res.data);
+  }
+
+  async resolve(id: string, version: number): Promise<Conversation> {
+    const res = await resolveConversation(id, etag(version));
+    ensure(res, 200);
+    return toConversation(res, res.data);
+  }
+
+  async reopen(id: string, version: number): Promise<Conversation> {
+    const res = await reopenConversation(id, etag(version));
+    ensure(res, 200);
+    return toConversation(res, res.data);
+  }
+
+  async markRead(id: string, seq: number): Promise<void> {
+    const res = await markConversationRead(id, { seq });
+    ensure(res, 204);
+  }
+}

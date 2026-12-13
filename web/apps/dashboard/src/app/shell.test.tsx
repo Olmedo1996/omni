@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { setLocale } from '@/shared/i18n';
 import { setNarrowScreen } from '@/test/browser-apis';
+import { realtimeHandler } from '@/test/realtime-handler';
 import { renderApp } from '@/test/render-app';
 
 const ME = {
@@ -42,9 +43,13 @@ const inbox = () => screen.findByRole('heading', { name: 'Bandeja' });
 describe('shell (spec 0006 §9)', () => {
   it('shows the empty inbox with the current entry marked', async () => {
     signedIn();
+    server.use(
+      realtimeHandler,
+      http.get('*/api/v1/conversations', () => HttpResponse.json({ items: [] })),
+    );
     renderApp('/');
     expect(await inbox()).toBeInTheDocument();
-    expect(screen.getByText('Aún no hay conversaciones')).toBeInTheDocument();
+    expect(await screen.findByText('Aún no hay conversaciones')).toBeInTheDocument();
     const nav = await mainNav();
     await waitFor(() => expect(within(nav).getByRole('link', { name: 'Miembros' })).toBeInTheDocument());
     expect(within(nav).getByRole('link', { name: 'Bandeja' })).toHaveAttribute('aria-current', 'page');
