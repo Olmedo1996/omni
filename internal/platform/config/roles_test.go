@@ -154,3 +154,18 @@ func TestLoad_CLIRoleNeedsOnlyTheDatabase(t *testing.T) {
 	_, err = config.ParseRole("cli")
 	require.Error(t, err, "cli is not a subcommand")
 }
+
+func TestLoad_RateLimitWebhookIPPerMinute(t *testing.T) {
+	cfg, err := config.LoadFrom(config.RoleAPI, env(map[string]string{"DATABASE_URL": appURL}))
+	require.NoError(t, err)
+	require.Equal(t, config.DefaultRateLimitWebhookIPPerMinute, cfg.RateLimitWebhookIPPerMinute)
+
+	cfg, err = config.LoadFrom(config.RoleAPI, env(map[string]string{"DATABASE_URL": appURL, "RATE_LIMIT_WEBHOOK_IP_PER_MINUTE": "0"}))
+	require.NoError(t, err)
+	require.Zero(t, cfg.RateLimitWebhookIPPerMinute, "0 disables the limit")
+
+	for _, bad := range []string{"-1", "many"} {
+		_, err = config.LoadFrom(config.RoleAPI, env(map[string]string{"DATABASE_URL": appURL, "RATE_LIMIT_WEBHOOK_IP_PER_MINUTE": bad}))
+		require.ErrorContains(t, err, "RATE_LIMIT_WEBHOOK_IP_PER_MINUTE")
+	}
+}

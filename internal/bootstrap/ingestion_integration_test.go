@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
 	"github.com/Olmedo1996/omni/internal/modules/channels"
@@ -138,4 +139,45 @@ func TestIngestion_SimulatorEndToEnd(t *testing.T) {
 	_, err = sender(pathB).Send(context.Background(), []channels.InboundEvent{ev("1", "ana")}, simulator.Plan{})
 	require.NoError(t, err)
 	require.Equal(t, 1, receipts(tenantB), "same provider event id in another connection is a different event")
+}
+
+// Spec 0013a: finished receipts are purged after 30 days, in every company; pending ones and
+// recent ones stay.
+func TestReceiptRetention_PurgesOnlyOldFinishedReceipts(t *testing.T) {
+	e := testkit.New(t)
+	a, b := e.Company("Acme", nil), e.Company("Beta", nil)
+	adminA := e.Login(mustUser(e, "a@example.com", a, "admin"))
+	adminB := e.Login(mustUser(e, "b@example.com", b, "admin"))
+	adminA.Activate(a)
+	adminB.Activate(b)
+	connectSimulator(t, adminA, "sim-ret-a")
+	connectSimulator(t, adminB, "sim-ret-b")
+	insert := func(tenant uuid.UUID, ev, status string, age string) {
+		processed := "NULL"
+		outcome := "NULL"
+		if status != "pending" {
+			processed = "now() - interval '" + age + "'"
+			outcome = "'accepted'"
+		}
+		e.Exec(`INSERT INTO webhook_receipts (id, tenant_id, connection_id, provider_event_id, kind, event, status, processed_at, outcome)
+			SELECT gen_random_uuid(), $1, c.id, $2, 'message', '{"event_id":"x","kind":"message","contact_ref":"c","occurred_at":"2026-12-13T10:00:00Z"}'::jsonb, $3, `+processed+`, `+outcome+`
+			FROM channel_connections c WHERE c.tenant_id = $1`, tenant, ev, status)
+	}
+	for _, tenant := range []uuid.UUID{a, b} {
+		insert(tenant, "old-processed", "processed", "31 days")
+		insert(tenant, "old-failed", "failed", "40 days")
+		insert(tenant, "recent", "processed", "2 days")
+		insert(tenant, "old-pending", "pending", "0 seconds")
+	}
+	m := channels.New(channels.Deps{Pool: e.DB.AppPool})
+	n, err := m.PurgeReceipts(context.Background())
+	require.NoError(t, err)
+	require.EqualValues(t, 4, n)
+	for _, tenant := range []uuid.UUID{a, b} {
+		require.Equal(t, 2, e.Count(`SELECT count(*) FROM webhook_receipts WHERE tenant_id = $1 AND provider_event_id IN ('recent', 'old-pending')`, tenant))
+		require.Equal(t, 0, e.Count(`SELECT count(*) FROM webhook_receipts WHERE tenant_id = $1 AND provider_event_id LIKE 'old-%' AND status <> 'pending'`, tenant))
+	}
+	n, err = m.PurgeReceipts(context.Background())
+	require.NoError(t, err)
+	require.Zero(t, n, "idempotent")
 }

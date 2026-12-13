@@ -110,6 +110,11 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		ipLimiter := ratelimit.NewIPLimiter(rdb, cfg.RateLimitKey, "ip", cfg.RateLimitIPPerMinute)
 		rateLimit = httpx.RateLimit(ipLimiter, "ip", cfg.TrustedProxies, logger)
 	}
+	webhooks := chn.Mount
+	if rdb != nil && cfg.RateLimitWebhookIPPerMinute > 0 {
+		webhookLimiter := ratelimit.NewIPLimiter(rdb, cfg.RateLimitKey, "webhook_ip", cfg.RateLimitWebhookIPPerMinute)
+		webhooks = limitedMount(chn.Mount, httpx.RateLimit(webhookLimiter, "webhook_ip", cfg.TrustedProxies, logger))
+	}
 	protect := csrf.Protect(cfg.Auth.Secret, cfg.Auth.PublicOrigin(), PublicAuthRoute, logger)
 	return NewRouter(logger, ping, API{
 		Authn:     ident.Authenticator(),
@@ -118,9 +123,9 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		CSRF:      protect,
 		AfterCSRF: []func(http.Handler) http.Handler{ten.Middleware()},
 		// Webhooks of providers: no session, no CSRF, no per-IP limit (a provider or the
-		// simulator sends many from one address); the token, the signature and the limit
-		// per connection protect them.
-		Public: []func(chi.Router){chn.Mount},
+		// simulator sends many from one address); the token, the signature, the limit per
+		// connection and a generous limit per IP (it caps token probing) protect them.
+		Public: []func(chi.Router){webhooks},
 	}, ident.Mount, ten.Mount, inb.Mount, con.Mount, conv.Mount), nil
 }
 
@@ -216,7 +221,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 		Pool: pool, Logger: logger, Contacts: channelContacts{contacts: con},
 		Sink: conversationSink{conversations: conv, inboxes: inb},
 	}).AddWorkers(ws)
-	return jobs.Config{Logger: logger, Workers: ws, Queues: jobs.DefaultQueues(), PeriodicJobs: identity.PeriodicJobs()}, nil
+	return jobs.Config{Logger: logger, Workers: ws, Queues: jobs.DefaultQueues(), PeriodicJobs: append(identity.PeriodicJobs(), channels.PeriodicJobs()...)}, nil
 }
 
 // API configures the middlewares of the API group, in the order they run:
@@ -285,4 +290,14 @@ func conversationJobs(c *jobs.Client) conversations.JobInserter {
 		return nil
 	}
 	return c
+}
+
+// limitedMount mounts the routes of mount behind mw only.
+func limitedMount(mount func(chi.Router), mw func(http.Handler) http.Handler) func(chi.Router) {
+	return func(r chi.Router) {
+		r.Group(func(r chi.Router) {
+			r.Use(mw)
+			mount(r)
+		})
+	}
 }

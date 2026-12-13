@@ -85,3 +85,8 @@ Detrás de los proveedores registrados (`SIMULATOR_ENABLED`). Sin flag propio.
 
 ## 15. Preguntas abiertas
 Retención de recibos (0017). Si los estados `status` deben llegar al `Sink` antes de existir el mensaje (0012).
+
+## 15. Endurecimiento (addendum, 2026-12-13)
+Cubre dos riesgos que dejó la implementación inicial:
+- **Sondeo de tokens:** la ruta pública de webhooks no tenía límite por IP, y cada token con formato válido cuesta una lectura en BD. Se añade un límite por IP **solo en esa ruta** (`RATE_LIMIT_WEBHOOK_IP_PER_MINUTE`, por defecto 6000, `0` lo desactiva). Es holgado a propósito: un proveedor envía mucho desde pocas direcciones; el límite por conexión (3000/min) sigue siendo el que acota a cada cuenta. Los 429 hacen que el proveedor reintente, no que pierda eventos.
+- **Retención de recibos:** el recibo guarda el texto normalizado del evento (dato personal). Un job diario (`channels.purge_receipts`, global, por empresa y por lotes de 1000) borra los recibos terminados (`processed`, `discarded`, `failed`) con más de **30 días**; los `pending` nunca se tocan. 30 días cubre de sobra la ventana de reenvío de cualquier proveedor. Test: `TestReceiptRetention_PurgesOnlyOldFinishedReceipts`.

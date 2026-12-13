@@ -21,6 +21,8 @@ func channelsModule() Module {
 				Args: func(argsTenant uuid.UUID, object Company) river.JobArgs {
 					return chjobs.ProcessReceiptArgs{Tenant: argsTenant, ReceiptID: object.ReceiptID}
 				}},
+			// Retention: global, visits each company in its own transaction.
+			{Kind: "channels.purge_receipts", Class: SystemJob},
 		},
 	}
 }
