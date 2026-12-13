@@ -66,7 +66,7 @@ test.describe('in a browser in English', () => {
     await expect(page.getByRole('heading', { name: 'Welcome' })).toBeVisible();
     await createCompany(page, 'English E2E');
     await page.goto('/settings/profile');
-    await expect(page.getByLabel('Language')).toHaveValue('en');
+    await expect(page.getByRole('combobox', { name: 'Language' })).toHaveText('English');
 
     // From the menu: applied without reloading and saved in the account.
     const saved = page.waitForResponse((r) => r.request().method() === 'PATCH' && r.url().endsWith('/api/v1/me'));
@@ -74,7 +74,7 @@ test.describe('in a browser in English', () => {
     await page.getByRole('menuitemradio', { name: 'Español' }).click();
     expect((await saved).status()).toBe(200);
     await expect(page.getByRole('heading', { name: 'Tu cuenta' })).toBeVisible();
-    await expect(page.getByLabel('Idioma')).toHaveValue('es');
+    await expect(page.getByRole('combobox', { name: 'Idioma' })).toHaveText('Español');
 
     // Another browser, also in English: the account wins after logging in.
     const other = await browser.newContext({ locale: 'en-US' });
