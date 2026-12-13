@@ -123,3 +123,26 @@ func TestLoad_APIHost(t *testing.T) {
 		})
 	}
 }
+
+// Spec 0009: the simulator is on outside production, off in production, and can be
+// forced either way.
+func TestLoad_SimulatorEnabled(t *testing.T) {
+	cases := []struct {
+		appEnv, value string
+		want          bool
+	}{
+		{"development", "", true}, {"test", "", true}, {"production", "", false},
+		{"production", "true", true}, {"development", "false", false},
+	}
+	for _, c := range cases {
+		cfg, err := config.LoadFrom(config.RoleAPI, env(map[string]string{
+			"APP_ENV": c.appEnv, "DATABASE_URL": "postgres://x", "SIMULATOR_ENABLED": c.value,
+		}))
+		require.NoError(t, err, c)
+		require.Equal(t, c.want, cfg.SimulatorEnabled, c)
+	}
+	_, err := config.LoadFrom(config.RoleAPI, env(map[string]string{
+		"APP_ENV": "development", "DATABASE_URL": "postgres://x", "SIMULATOR_ENABLED": "maybe",
+	}))
+	require.Error(t, err)
+}

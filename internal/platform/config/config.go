@@ -65,6 +65,9 @@ type Config struct {
 	// Keyring encrypts and decrypts the credentials of channel providers (spec 0008).
 	// Nil for the migrate and cli roles.
 	Keyring *credcrypt.Keyring
+	// SimulatorEnabled registers the simulator channel (spec 0009, SIMULATOR_ENABLED).
+	// Default: on in development and test, off in production.
+	SimulatorEnabled bool
 	// DatabaseURL connects as the application user (api, worker, all): a member of
 	// omni_app without owner rights, so row level security applies.
 	DatabaseURL string
@@ -110,6 +113,15 @@ func LoadFrom(role Role, getenv func(string) string) (Config, error) {
 		cfg.Env = v
 	default:
 		return Config{}, fmt.Errorf("config: APP_ENV %q is not one of development, test, production", v)
+	}
+
+	cfg.SimulatorEnabled = cfg.Env != Production
+	if v := getenv("SIMULATOR_ENABLED"); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return Config{}, fmt.Errorf("config: SIMULATOR_ENABLED %q is not true or false", v)
+		}
+		cfg.SimulatorEnabled = b
 	}
 
 	cfg.DatabaseURL = getenv("DATABASE_URL")

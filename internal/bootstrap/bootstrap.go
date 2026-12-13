@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
+	"github.com/Olmedo1996/omni/internal/modules/channels/simulator"
 	"github.com/Olmedo1996/omni/internal/modules/contacts"
 	"github.com/Olmedo1996/omni/internal/modules/identity"
 	"github.com/Olmedo1996/omni/internal/modules/inboxes"
@@ -114,6 +115,11 @@ func buildIntegrations(cfg config.Config, pool *pgxpool.Pool, infra Infra, logge
 	})
 	if cfg.Env != config.Production {
 		if err := devprovider.Register(m); err != nil {
+			return nil, fmt.Errorf("bootstrap: %w", err)
+		}
+	}
+	if cfg.SimulatorEnabled {
+		if err := simulator.Register(m); err != nil {
 			return nil, fmt.Errorf("bootstrap: %w", err)
 		}
 	}

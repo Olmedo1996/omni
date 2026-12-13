@@ -141,6 +141,7 @@ Alternativa por línea de comandos, para un usuario que ya existe (solo necesita
 | Variable | Para qué | Desarrollo |
 |---|---|---|
 | `TENANT_CREATION_ENABLED` | Quien tiene sesión puede crear empresas (`POST /api/v1/tenants`) | Igual que `SIGNUP_ENABLED` si no se define |
+| `SIMULATOR_ENABLED` | Registra el canal `simulator` (spec 0009) | `true` salvo con `APP_ENV=production` |
 
 Si tu `.env` es anterior a la spec 0003, copia esas líneas desde `.env.example`. `SMTP_FROM` va entre
 comillas porque lleva `<` y `>` (los scripts de `scripts/db/` leen `.env` con bash).
@@ -212,3 +213,6 @@ claude                # /iniciar-spec <idea>  →  /iniciar-impl NNNN
 | `make check` falla en "el código generado no está al día" | Ejecuta `make gen` y haz commit de lo generado (también falla si lo generado está sin commit) |
 | `config: MIGRATION_DATABASE_URL is required` o `password authentication failed for user "omni_api"` | `.env` anterior a la spec 0002: ver §5b (dos usuarios de BD) y ejecuta `make db-app-user` |
 | `/api/v1/me` responde 401 en local | Falta `APP_ENV=development` en `.env`, o el proceso no lo lee (usa `mise exec -- …`) |
+
+### Tests de integración sin Docker
+`OMNI_TEST_PG_URL=postgres://<superusuario>@127.0.0.1:5433/postgres?sslmode=disable go test -tags=integration ./...` usa un PostgreSQL ya en marcha (cada test crea y borra su base). Los tests que necesitan Valkey o Mailpit siguen requiriendo Docker. CI no lo usa: sigue con Testcontainers.

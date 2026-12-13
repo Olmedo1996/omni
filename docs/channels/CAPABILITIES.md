@@ -18,4 +18,4 @@
 | Verificación de webhook | HMAC | | | | |
 | Idempotencia de envío | ✅ | | | | |
 | Rate limits | configurable | | | | |
-| Versión de API / fecha | — | | | | |
+| Versión de API / fecha | v1 (propia) · 2026-12-13 | | | | |

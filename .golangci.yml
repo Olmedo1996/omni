@@ -82,6 +82,13 @@ linters:
           deny:
             - pkg: github.com/Olmedo1996/omni/internal/modules/tenancy/adapters
               desc: los casos de uso dependen de puertos (app/ports.go), no de adaptadores
+        # ---- módulo channels (spec 0009): el núcleo no importa adaptadores de proveedor ----
+        channels-providers:
+          list-mode: lax
+          files: ["**/internal/modules/**", "!**/internal/modules/channels/**"]
+          deny:
+            - pkg: github.com/Olmedo1996/omni/internal/modules/channels/simulator
+              desc: solo internal/bootstrap importa los adaptadores de canal (ADR-0007)
         # ---- módulo integrations ----
         integrations-internals:
           list-mode: lax
