@@ -112,6 +112,8 @@ type Conversation struct {
 	ResolvedAt      *time.Time
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
+	AssigneeID      *uuid.UUID
+	AssignedAt      *time.Time
 }
 
 type ConversationCounter struct {
@@ -127,6 +129,7 @@ type ConversationEvent struct {
 	ActorType      string
 	ActorID        *uuid.UUID
 	CreatedAt      time.Time
+	TargetID       *uuid.UUID
 }
 
 type ConversationRead struct {

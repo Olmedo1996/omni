@@ -17,6 +17,8 @@ import (
 type Actor struct {
 	TenantID, UserID uuid.UUID
 	Admin            bool
+	// Manager: administrator or supervisor, who may always reassign.
+	Manager bool
 }
 
 // Auth authorises a request for read or write (tenancy, adapted by the module).
@@ -36,6 +38,10 @@ type Inboxes interface {
 	ReopenWindowDays(ctx context.Context, inbox uuid.UUID) (int, error)
 	// VisibleIDs are the inboxes the person may see conversations of.
 	VisibleIDs(ctx context.Context, user uuid.UUID, admin bool) ([]uuid.UUID, error)
+	// IsMember reports whether the person was added to the inbox (only members can own its conversations).
+	IsMember(ctx context.Context, inbox, user uuid.UUID) (bool, error)
+	// AssigneeOnly reports whether only the assignee may answer the contact in the inbox (ADR-0030).
+	AssigneeOnly(ctx context.Context, inbox uuid.UUID) (bool, error)
 	// Channel is the connection the inbox listens and answers on, and its provider key.
 	Channel(ctx context.Context, inbox uuid.UUID) (connection uuid.UUID, provider string, err error)
 }
@@ -53,8 +59,12 @@ type ListFilter struct {
 	Status    domain.Status
 	InboxID   uuid.UUID
 	ContactID uuid.UUID
-	Cursor    string
-	Limit     int
+	// Assignee limits to the conversations of a person; Unassigned to the queue.
+	Assignee   uuid.UUID
+	Unassigned bool
+	Mine       bool // the conversations of the person who asks
+	Cursor     string
+	Limit      int
 }
 
 // Repository is the persistence of conversations, in the transaction of the context.
@@ -72,6 +82,8 @@ type Repository interface {
 	// otherwise a different version is domain.ErrVersionConflict.
 	SetStatus(ctx context.Context, id uuid.UUID, status domain.Status, expectedVersion int32, touch bool, now time.Time) (domain.Conversation, error)
 	Touch(ctx context.Context, id uuid.UUID, now time.Time) error
+	// SetAssignee sets the owner (uuid.Nil = back to the queue) of a conversation the caller holds locked.
+	SetAssignee(ctx context.Context, id, assignee uuid.UUID, now time.Time) (domain.Conversation, error)
 	List(ctx context.Context, inboxes []uuid.UUID, f ListFilter, after *Cursor, limit int) ([]domain.Conversation, error)
 	InsertEvent(ctx context.Context, e domain.Event) error
 	ListEvents(ctx context.Context, conversation uuid.UUID) ([]domain.Event, error)

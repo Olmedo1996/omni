@@ -73,6 +73,18 @@ func (c conversationInboxes) VisibleIDs(ctx context.Context, user uuid.UUID, adm
 	return c.inboxes.VisibleIDs(ctx, user, admin)
 }
 
+func (c conversationInboxes) IsMember(ctx context.Context, inbox, user uuid.UUID) (bool, error) {
+	return c.inboxes.IsMember(ctx, inbox, user)
+}
+
+func (c conversationInboxes) AssigneeOnly(ctx context.Context, inbox uuid.UUID) (bool, error) {
+	p, err := c.inboxes.Policy(ctx, inbox)
+	if err != nil {
+		return false, err
+	}
+	return p.ReplyPolicy == inboxes.ReplyAssigneeOnly, nil
+}
+
 func (c conversationInboxes) Channel(ctx context.Context, inbox uuid.UUID) (uuid.UUID, string, error) {
 	in, err := c.inboxes.Get(ctx, inbox)
 	if err != nil {

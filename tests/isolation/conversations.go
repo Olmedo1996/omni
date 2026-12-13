@@ -27,7 +27,7 @@ func conversationsModule() Module {
 		Operations: []Operation{
 			{ID: "listConversations", Class: Tenant,
 				PathIDs:    map[string]Ref{"inbox_id": inbox, "contact_id": contact},
-				Plain:      map[string]string{"status": "open", "cursor": "", "limit": "10"},
+				Plain:      map[string]string{"status": "open", "assignee": "me", "cursor": "", "limit": "10"},
 				Rejections: map[string]Rejection{"inbox_id": emptyList, "contact_id": emptyList}},
 			{ID: "startConversation", Class: Tenant,
 				Body: func(c Company) map[string]any {
@@ -40,6 +40,12 @@ func conversationsModule() Module {
 			{ID: "markConversationRead", Class: Tenant, PathIDs: map[string]Ref{"id": conv},
 				Body: func(Company) map[string]any { return map[string]any{"seq": 0} }},
 			{ID: "listConversationEvents", Class: Tenant, PathIDs: map[string]Ref{"id": conv}},
+			{ID: "claimConversation", Class: Tenant, PathIDs: map[string]Ref{"id": conv}},
+			{ID: "assignConversation", Class: Tenant, PathIDs: map[string]Ref{"id": conv}, Headers: ifMatch,
+				Body:    func(c Company) map[string]any { return map[string]any{"user_id": c.AgentID.String()} },
+				BodyIDs: map[string]Ref{"user_id": Ref(func(c Company) uuid.UUID { return c.AgentID })},
+				// A person of another company is, for this inbox, just not a member.
+				Rejections: map[string]Rejection{"user_id": {Status: http.StatusUnprocessableEntity, Code: "not_assignable"}}},
 			{ID: "listConversationMessages", Class: Tenant, PathIDs: map[string]Ref{"id": conv},
 				Plain: map[string]string{"before_seq": "10", "limit": "10"}},
 			{ID: "sendConversationMessage", Class: Tenant, PathIDs: map[string]Ref{"id": conv},
@@ -65,6 +71,9 @@ func seedConversations(e *testkit.Env, c *Company) {
 		c.ConversationID, c.ID, c.InboxID, c.ContactID)
 	e.Exec(`INSERT INTO conversations (id, tenant_id, number, inbox_id, contact_id, status, resolved_at) VALUES ($1, $2, 2, $3, $4, 'resolved', now())`,
 		c.ResolvedConversationID, c.ID, c.InboxID, c.DeletedContactID)
+	// The administrator that the suite acts as is also a member of the inbox, so that
+	// "Tomar" (only members can own conversations) has a successful control.
+	e.Exec(`INSERT INTO inbox_members (tenant_id, inbox_id, user_id) VALUES ($1, $2, $3)`, c.ID, c.InboxID, c.AdminID)
 	c.MessageID = id.New()
 	e.Exec(`INSERT INTO messages (id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, client_message_id, delivery_status)
 		VALUES ($1, $2, $3, 1, 'outgoing', 'message', 'hello', 'user', 'iso-seed', 'pending')`, c.MessageID, c.ID, c.ConversationID)

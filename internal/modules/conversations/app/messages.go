@@ -52,6 +52,9 @@ type SendInput struct {
 	Kind            domain.MessageKind
 	Body            string
 	ClientMessageID string
+	// LastSeenSeq is the last contact message the composer had on screen. When the contact
+	// wrote after it, the message is refused (ErrNewMessages) so nobody answers blind.
+	LastSeenSeq *int64
 }
 
 // Send stores an outgoing message or internal note and queues its delivery, in one
@@ -96,6 +99,14 @@ func (s *Service) Send(ctx context.Context, conversation uuid.UUID, in SendInput
 				return domain.ErrContactBlocked
 			}
 			delivery = domain.DeliveryPending
+			if only, err := s.d.Inboxes.AssigneeOnly(ctx, c.InboxID); err != nil {
+				return err
+			} else if only && (c.AssigneeID == nil || *c.AssigneeID != a.UserID) {
+				return domain.ErrNotAssignee
+			}
+			if in.LastSeenSeq != nil && c.LastIncomingSeq > *in.LastSeenSeq {
+				return domain.ErrNewMessages
+			}
 		}
 		now := s.d.Clock.Now()
 		seq, err := s.d.Messages.AllocateSeq(ctx, conversation, false, now)

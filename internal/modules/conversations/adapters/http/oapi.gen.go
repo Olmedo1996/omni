@@ -63,19 +63,31 @@ func (e ConversationEventActorType) Valid() bool {
 
 // Defines values for ConversationEventKind.
 const (
-	ConversationEventKindCreated  ConversationEventKind = "created"
-	ConversationEventKindReopened ConversationEventKind = "reopened"
-	ConversationEventKindResolved ConversationEventKind = "resolved"
+	ConversationEventKindAssigned    ConversationEventKind = "assigned"
+	ConversationEventKindClaimed     ConversationEventKind = "claimed"
+	ConversationEventKindCreated     ConversationEventKind = "created"
+	ConversationEventKindReopened    ConversationEventKind = "reopened"
+	ConversationEventKindResolved    ConversationEventKind = "resolved"
+	ConversationEventKindTransferred ConversationEventKind = "transferred"
+	ConversationEventKindUnassigned  ConversationEventKind = "unassigned"
 )
 
 // Valid indicates whether the value is a known member of the ConversationEventKind enum.
 func (e ConversationEventKind) Valid() bool {
 	switch e {
+	case ConversationEventKindAssigned:
+		return true
+	case ConversationEventKindClaimed:
+		return true
 	case ConversationEventKindCreated:
 		return true
 	case ConversationEventKindReopened:
 		return true
 	case ConversationEventKindResolved:
+		return true
+	case ConversationEventKindTransferred:
+		return true
+	case ConversationEventKindUnassigned:
 		return true
 	default:
 		return false
@@ -214,13 +226,38 @@ func (e ListConversationsParamsStatus) Valid() bool {
 	}
 }
 
+// Defines values for ListConversationsParamsAssignee.
+const (
+	ListConversationsParamsAssigneeMe         ListConversationsParamsAssignee = "me"
+	ListConversationsParamsAssigneeUnassigned ListConversationsParamsAssignee = "unassigned"
+)
+
+// Valid indicates whether the value is a known member of the ListConversationsParamsAssignee enum.
+func (e ListConversationsParamsAssignee) Valid() bool {
+	switch e {
+	case ListConversationsParamsAssigneeMe:
+		return true
+	case ListConversationsParamsAssigneeUnassigned:
+		return true
+	default:
+		return false
+	}
+}
+
+// AssignConversationRequest defines model for AssignConversationRequest.
+type AssignConversationRequest struct {
+	UserId *openapi_types.UUID `json:"user_id"`
+}
+
 // Conversation A conversation between a contact and a company through one inbox (spec 0011).
 type Conversation struct {
-	ContactId      openapi_types.UUID `json:"contact_id"`
-	CreatedAt      time.Time          `json:"created_at"`
-	Id             openapi_types.UUID `json:"id"`
-	InboxId        openapi_types.UUID `json:"inbox_id"`
-	LastActivityAt time.Time          `json:"last_activity_at"`
+	// AssigneeId The owner (spec 0014); null while the conversation is in the queue.
+	AssigneeId     *openapi_types.UUID `json:"assignee_id"`
+	ContactId      openapi_types.UUID  `json:"contact_id"`
+	CreatedAt      time.Time           `json:"created_at"`
+	Id             openapi_types.UUID  `json:"id"`
+	InboxId        openapi_types.UUID  `json:"inbox_id"`
+	LastActivityAt time.Time           `json:"last_activity_at"`
 
 	// LastSeq Position of the last message.
 	LastSeq int64 `json:"last_seq"`
@@ -247,6 +284,9 @@ type ConversationEvent struct {
 	CreatedAt time.Time                  `json:"created_at"`
 	Id        openapi_types.UUID         `json:"id"`
 	Kind      ConversationEventKind      `json:"kind"`
+
+	// TargetId Who it was assigned or transferred to.
+	TargetId *openapi_types.UUID `json:"target_id"`
 }
 
 // ConversationEventActorType defines model for ConversationEvent.ActorType.
@@ -382,6 +422,9 @@ type SendMessageRequest struct {
 	// ClientMessageId Idempotency key chosen by the composer; the same one returns the same message.
 	ClientMessageId string                 `json:"client_message_id"`
 	Kind            SendMessageRequestKind `json:"kind"`
+
+	// LastSeenSeq Last contact message the composer had on screen; if the contact wrote after it the answer is 409 new_messages.
+	LastSeenSeq *int64 `json:"last_seen_seq,omitempty"`
 }
 
 // SendMessageRequestKind defines model for SendMessageRequest.Kind.
@@ -465,12 +508,27 @@ type ListConversationsParams struct {
 	Status    *ListConversationsParamsStatus `form:"status,omitempty" json:"status,omitempty"`
 	InboxId   *openapi_types.UUID            `form:"inbox_id,omitempty" json:"inbox_id,omitempty"`
 	ContactId *openapi_types.UUID            `form:"contact_id,omitempty" json:"contact_id,omitempty"`
-	Cursor    *string                        `form:"cursor,omitempty" json:"cursor,omitempty"`
-	Limit     *int                           `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Assignee me = the person who asks; unassigned = the queue.
+	Assignee *ListConversationsParamsAssignee `form:"assignee,omitempty" json:"assignee,omitempty"`
+	Cursor   *string                          `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit    *int                             `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListConversationsParamsStatus defines parameters for ListConversations.
 type ListConversationsParamsStatus string
+
+// ListConversationsParamsAssignee defines parameters for ListConversations.
+type ListConversationsParamsAssignee string
+
+// AssignConversationParams defines parameters for AssignConversation.
+type AssignConversationParams struct {
+	// IfMatch ETag of the version the client read, like "3" (quotes included). Required by the
+	// operations that say so: a missing header is a 428 (precondition_required), a different
+	// version a 409 (version_conflict). Declared optional here so the server, not the
+	// generated binder, answers 428 with a problem+json.
+	IfMatch *IfMatchParameter `json:"If-Match,omitempty"`
+}
 
 // ListConversationMessagesParams defines parameters for ListConversationMessages.
 type ListConversationMessagesParams struct {
@@ -499,6 +557,9 @@ type ResolveConversationParams struct {
 // StartConversationJSONRequestBody defines body for StartConversation for application/json ContentType.
 type StartConversationJSONRequestBody = StartConversationRequest
 
+// AssignConversationJSONRequestBody defines body for AssignConversation for application/json ContentType.
+type AssignConversationJSONRequestBody = AssignConversationRequest
+
 // SendConversationMessageJSONRequestBody defines body for SendConversationMessage for application/json ContentType.
 type SendConversationMessageJSONRequestBody = SendMessageRequest
 
@@ -516,6 +577,12 @@ type ServerInterface interface {
 	// GetConversation A conversation
 	// (GET /api/v1/conversations/{id})
 	GetConversation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// AssignConversation Assign, transfer or release a conversation
+	// (PUT /api/v1/conversations/{id}/assignee)
+	AssignConversation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params AssignConversationParams)
+	// ClaimConversation Take a conversation ("Tomar")
+	// (POST /api/v1/conversations/{id}/claim)
+	ClaimConversation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// ListConversationEvents Timeline of a conversation
 	// (GET /api/v1/conversations/{id}/events)
 	ListConversationEvents(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -554,6 +621,18 @@ func (_ Unimplemented) StartConversation(w http.ResponseWriter, r *http.Request)
 // GetConversation A conversation
 // (GET /api/v1/conversations/{id})
 func (_ Unimplemented) GetConversation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AssignConversation Assign, transfer or release a conversation
+// (PUT /api/v1/conversations/{id}/assignee)
+func (_ Unimplemented) AssignConversation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params AssignConversationParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ClaimConversation Take a conversation ("Tomar")
+// (POST /api/v1/conversations/{id}/claim)
+func (_ Unimplemented) ClaimConversation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -650,6 +729,19 @@ func (siw *ServerInterfaceWrapper) ListConversations(w http.ResponseWriter, r *h
 		return
 	}
 
+	// ------------- Optional query parameter "assignee" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "assignee", r.URL.Query(), &params.Assignee, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "assignee"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assignee", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "cursor" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -718,6 +810,82 @@ func (siw *ServerInterfaceWrapper) GetConversation(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetConversation(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AssignConversation operation middleware
+func (siw *ServerInterfaceWrapper) AssignConversation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AssignConversationParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatchParameter
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AssignConversation(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ClaimConversation operation middleware
+func (siw *ServerInterfaceWrapper) ClaimConversation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ClaimConversation(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1091,6 +1259,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/v1/conversations/{id}/read", wrapper.MarkConversationRead)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/conversations/{id}/claim", wrapper.ClaimConversation)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/conversations/{id}/assignee", wrapper.AssignConversation)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/conversations/{id}/events", wrapper.ListConversationEvents)
@@ -1574,6 +1748,342 @@ type GetConversation503ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetConversation503ApplicationProblemPlusJSONResponse) VisitGetConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AssignConversationRequestObject struct {
+	Id     openapi_types.UUID `json:"id"`
+	Params AssignConversationParams
+	Body   *AssignConversationJSONRequestBody
+}
+
+type AssignConversationResponseObject interface {
+	VisitAssignConversationResponse(w http.ResponseWriter) error
+}
+
+type AssignConversation200ResponseHeaders struct {
+	ETag *string
+}
+
+type AssignConversation200JSONResponse struct {
+	Body    Conversation
+	Headers AssignConversation200ResponseHeaders
+}
+
+func (response AssignConversation200JSONResponse) VisitAssignConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AssignConversation401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response AssignConversation401ApplicationProblemPlusJSONResponse) VisitAssignConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AssignConversation403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response AssignConversation403ApplicationProblemPlusJSONResponse) VisitAssignConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AssignConversation404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response AssignConversation404ApplicationProblemPlusJSONResponse) VisitAssignConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AssignConversation409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response AssignConversation409ApplicationProblemPlusJSONResponse) VisitAssignConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AssignConversation422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response AssignConversation422ApplicationProblemPlusJSONResponse) VisitAssignConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AssignConversation428ApplicationProblemPlusJSONResponse struct {
+	PreconditionRequiredApplicationProblemPlusJSONResponse
+}
+
+func (response AssignConversation428ApplicationProblemPlusJSONResponse) VisitAssignConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PreconditionRequiredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AssignConversation429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response AssignConversation429ApplicationProblemPlusJSONResponse) VisitAssignConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AssignConversation503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response AssignConversation503ApplicationProblemPlusJSONResponse) VisitAssignConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClaimConversationRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type ClaimConversationResponseObject interface {
+	VisitClaimConversationResponse(w http.ResponseWriter) error
+}
+
+type ClaimConversation200ResponseHeaders struct {
+	ETag *string
+}
+
+type ClaimConversation200JSONResponse struct {
+	Body    Conversation
+	Headers ClaimConversation200ResponseHeaders
+}
+
+func (response ClaimConversation200JSONResponse) VisitClaimConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClaimConversation401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ClaimConversation401ApplicationProblemPlusJSONResponse) VisitClaimConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClaimConversation403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ClaimConversation403ApplicationProblemPlusJSONResponse) VisitClaimConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClaimConversation404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ClaimConversation404ApplicationProblemPlusJSONResponse) VisitClaimConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClaimConversation409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response ClaimConversation409ApplicationProblemPlusJSONResponse) VisitClaimConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClaimConversation422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ClaimConversation422ApplicationProblemPlusJSONResponse) VisitClaimConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClaimConversation429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ClaimConversation429ApplicationProblemPlusJSONResponse) VisitClaimConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ClaimConversation503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response ClaimConversation503ApplicationProblemPlusJSONResponse) VisitClaimConversationResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
@@ -2463,6 +2973,12 @@ type StrictServerInterface interface {
 	// GetConversation A conversation
 	// (GET /api/v1/conversations/{id})
 	GetConversation(ctx context.Context, request GetConversationRequestObject) (GetConversationResponseObject, error)
+	// AssignConversation Assign, transfer or release a conversation
+	// (PUT /api/v1/conversations/{id}/assignee)
+	AssignConversation(ctx context.Context, request AssignConversationRequestObject) (AssignConversationResponseObject, error)
+	// ClaimConversation Take a conversation ("Tomar")
+	// (POST /api/v1/conversations/{id}/claim)
+	ClaimConversation(ctx context.Context, request ClaimConversationRequestObject) (ClaimConversationResponseObject, error)
 	// ListConversationEvents Timeline of a conversation
 	// (GET /api/v1/conversations/{id}/events)
 	ListConversationEvents(ctx context.Context, request ListConversationEventsRequestObject) (ListConversationEventsResponseObject, error)
@@ -2601,6 +3117,66 @@ func (sh *strictHandler) GetConversation(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetConversationResponseObject); ok {
 		if err := validResponse.VisitGetConversationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AssignConversation operation middleware
+func (sh *strictHandler) AssignConversation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params AssignConversationParams) {
+	var request AssignConversationRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	var body AssignConversationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AssignConversation(ctx, request.(AssignConversationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AssignConversation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AssignConversationResponseObject); ok {
+		if err := validResponse.VisitAssignConversationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ClaimConversation operation middleware
+func (sh *strictHandler) ClaimConversation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request ClaimConversationRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ClaimConversation(ctx, request.(ClaimConversationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ClaimConversation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ClaimConversationResponseObject); ok {
+		if err := validResponse.VisitClaimConversationResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

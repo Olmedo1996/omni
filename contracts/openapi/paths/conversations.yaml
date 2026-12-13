@@ -25,6 +25,13 @@ conversations:
       schema:
         type: string
         format: uuid
+    - name: assignee
+      in: query
+      required: false
+      description: me = the person who asks; unassigned = the queue.
+      schema:
+        type: string
+        enum: [me, unassigned]
     - name: cursor
       in: query
       required: false
@@ -412,6 +419,99 @@ conversationMessages:
         $ref: ../responses/errors.yaml#/ActiveTenantChanged
       '422':
         $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+
+claimConversation:
+  post:
+    operationId: claimConversation
+    summary: Take a conversation ("Tomar")
+    description: >-
+      Permission conversations.write. Requires X-CSRF-Token. Makes the person the owner of an active conversation nobody owns. Atomic: if someone took it first the answer is 409 already_claimed. Only members of the inbox can own its conversations (422 not_assignable); a resolved conversation is a 409 invalid_transition.
+    tags:
+    - conversations
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The conversation, now owned by the person.
+        headers:
+          ETag:
+            description: The version of the conversation, like "3". Send it back in If-Match.
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/conversations.yaml#/Conversation
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+
+assignConversation:
+  put:
+    operationId: assignConversation
+    summary: Assign, transfer or release a conversation
+    description: >-
+      Permission conversations.write. Requires X-CSRF-Token and If-Match. user_id is a member of the inbox, or null to put the conversation back in the queue. The owner may hand over their own conversation; a supervisor or administrator may always reassign (403 forbidden otherwise). A stale version is a 409 version_conflict.
+    tags:
+    - conversations
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - $ref: ../responses/errors.yaml#/IfMatchParameter
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/conversations.yaml#/AssignConversationRequest
+    responses:
+      '200':
+        description: The conversation with its new owner.
+        headers:
+          ETag:
+            description: The version of the conversation, like "3". Send it back in If-Match.
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/conversations.yaml#/Conversation
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '428':
+        $ref: ../responses/errors.yaml#/PreconditionRequired
       '429':
         $ref: ../responses/errors.yaml#/TooManyRequests
       '503':

@@ -110,6 +110,9 @@ func (s *Service) List(ctx context.Context, f ListFilter) (Page, error) {
 		limit = DefaultPage
 	}
 	limit = min(limit, MaxPage)
+	if f.Mine {
+		f.Assignee, f.Unassigned = a.UserID, false
+	}
 	var page Page
 	err = s.d.Tx.WithTenant(ctxTenant(ctx, a), func(ctx context.Context) error {
 		inboxes, err := s.d.Inboxes.VisibleIDs(ctx, a.UserID, a.Admin)
