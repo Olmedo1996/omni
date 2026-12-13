@@ -166,3 +166,24 @@ func TestList_ReturnsOnlyTheCompanysConnections(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, foreign, "another company sees nothing")
 }
+
+func TestResolveWebhookSecrets(t *testing.T) {
+	e := newEnv(t)
+	c := e.connected(t, account)
+	d, _ := e.svc.Details(e.ctx(), c.ID)
+	token := d.WebhookURL[len("https://app.example.com/webhooks/fake_one/"):]
+
+	got, creds, err := e.svc.ResolveWebhookSecrets(context.Background(), token)
+	require.NoError(t, err)
+	require.Equal(t, c.ID, got.ID)
+	require.NotEmpty(t, creds, "the decrypted credentials come with the connection")
+
+	_, _, err = e.svc.ResolveWebhookSecrets(context.Background(), "garbage")
+	require.ErrorIs(t, err, domain.ErrNotFound)
+
+	e.repo.rows[c.ID].KeyID = 9 // a key this process does not have
+	_, creds, err = e.svc.ResolveWebhookSecrets(context.Background(), token)
+	require.Error(t, err, "cannot decrypt: no secrets, and an error the caller treats as unavailable")
+	require.Nil(t, creds)
+	require.NotContains(t, err.Error(), secretToken)
+}

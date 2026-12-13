@@ -24,7 +24,10 @@ func TestServedRoutesAreTheContract(t *testing.T) {
 		served = append(served, method+" "+route)
 		return nil
 	}))
-	var contract []string
+	// The webhooks of providers are the one route written by hand: the body is the
+	// provider's, so it cannot be in the contract. It has no session; the token and the
+	// signature authenticate it (spec 0010) and its attacks are in internal/bootstrap.
+	contract := []string{"POST /webhooks/{provider}/{token}"}
 	for _, op := range realContract(t) {
 		contract = append(contract, op.Method+" "+op.Path)
 	}

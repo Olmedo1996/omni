@@ -1,0 +1,91 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+
+	"github.com/google/uuid"
+
+	"github.com/Olmedo1996/omni/internal/modules/channels/domain"
+	ptenancy "github.com/Olmedo1996/omni/internal/platform/tenancy"
+)
+
+// Process handles one receipt: it finds or creates the contact of the sender and discards
+// what must not enter (blocked contact, our own echoes), handing the rest to the Sink, all
+// in one transaction with the receipt. It is idempotent: a receipt that is not pending is
+// left alone, and the row lock makes two workers on the same receipt take turns.
+// The company of ctx (the job's metadata) must be the one of the args.
+func (s *Service) Process(ctx context.Context, tenantID, receiptID uuid.UUID) error {
+	if got, ok := ptenancy.TenantID(ctx); !ok || got != tenantID {
+		return domain.ErrJobTenantMismatch
+	}
+	return s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+		r, err := s.d.Repo.LockReceipt(ctx, receiptID)
+		switch {
+		case errors.Is(err, ErrNoReceipt):
+			return nil // another company's id or a purged receipt: nothing to do
+		case err != nil:
+			return fmt.Errorf("channels: lock receipt: %w", err)
+		case r.Status != domain.ReceiptPending:
+			return nil
+		}
+		status, outcome, err := s.decide(ctx, r)
+		if err != nil {
+			return err
+		}
+		if err := s.d.Repo.FinishReceipt(ctx, r.ID, status, outcome, s.d.Clock.Now()); err != nil {
+			return fmt.Errorf("channels: finish receipt: %w", err)
+		}
+		s.d.Logger.LogAttrs(ctx, slog.LevelDebug, "channels: receipt processed",
+			slog.String("receipt_id", r.ID.String()), slog.String("kind", string(r.Kind)), slog.String("outcome", outcome))
+		return nil
+	})
+}
+
+func (s *Service) decide(ctx context.Context, r Receipt) (status, outcome string, err error) {
+	switch r.Kind {
+	case domain.KindEcho:
+		// A message the account sent outside omni, or the echo of one omni sent. It is
+		// not something the contact wrote: matching it to our own sends is spec 0012.
+		return domain.ReceiptDiscarded, domain.OutcomeOwnEcho, nil
+	case domain.KindMessage, domain.KindStatus:
+	default:
+		return domain.ReceiptDiscarded, domain.OutcomeUnsupported, nil
+	}
+	res, err := s.d.Contacts.ResolveByIdentity(ctx, ResolveInput{
+		ConnectionID: r.ConnectionID, ExternalID: r.Event.ContactRef, ProfileName: r.Event.ContactName,
+	})
+	if err != nil {
+		return "", "", fmt.Errorf("channels: resolve contact: %w", err)
+	}
+	if res.Blocked {
+		return domain.ReceiptDiscarded, domain.OutcomeContactBlocked, nil
+	}
+	if s.d.Sink != nil {
+		if err := s.d.Sink.Accept(ctx, Accepted{ReceiptID: r.ID, ConnectionID: r.ConnectionID, ContactID: res.ContactID, Event: r.Event}); err != nil {
+			return "", "", fmt.Errorf("channels: accept event: %w", err)
+		}
+	}
+	return domain.ReceiptProcessed, domain.OutcomeAccepted, nil
+}
+
+// GiveUp marks a receipt as failed after its job ran out of attempts, so it is visible
+// (diagnostics and replay, spec 0017) instead of pending forever. It never overwrites a
+// receipt that was processed.
+func (s *Service) GiveUp(ctx context.Context, tenantID, receiptID uuid.UUID) error {
+	if got, ok := ptenancy.TenantID(ctx); !ok || got != tenantID {
+		return domain.ErrJobTenantMismatch
+	}
+	return s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+		r, err := s.d.Repo.LockReceipt(ctx, receiptID)
+		if errors.Is(err, ErrNoReceipt) || (err == nil && r.Status != domain.ReceiptPending) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		return s.d.Repo.FinishReceipt(ctx, r.ID, domain.ReceiptFailed, domain.OutcomeRetriesOut, s.d.Clock.Now())
+	})
+}

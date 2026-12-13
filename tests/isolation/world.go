@@ -51,11 +51,13 @@ type Company struct {
 	// BlockedContactID and DeletedContactID are contacts in those states, so unblocking and
 	// restoring change something.
 	BlockedContactID, DeletedContactID uuid.UUID
+	// ReceiptID is a pending webhook receipt of ConnectionID (spec 0010).
+	ReceiptID uuid.UUID
 }
 
 // IDs are the ids that belong to the company only.
 func (c Company) IDs() []uuid.UUID {
-	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID, c.OffConnectionID, c.OffInboxID, c.ContactID, c.NoteID, c.BlockedContactID, c.DeletedContactID}
+	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID, c.OffConnectionID, c.OffInboxID, c.ContactID, c.NoteID, c.BlockedContactID, c.DeletedContactID, c.ReceiptID}
 }
 
 // World is the environment of the attacks: A attacks, B is attacked. B is seeded once and

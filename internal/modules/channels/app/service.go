@@ -1,0 +1,155 @@
+// Package app holds the use cases of channels: receiving webhooks and processing the
+// receipts they leave.
+package app
+
+import (
+	"context"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/Olmedo1996/omni/internal/modules/channels/domain"
+	"github.com/Olmedo1996/omni/internal/platform/clock"
+)
+
+// PolicyWebhook is the rate limit policy of a connection's webhooks.
+const PolicyWebhook = "channels.webhook"
+
+// Adapter is the port of one provider (ADR-0007): it verifies a webhook and turns it into
+// normalised events. It makes no network call and touches no database. Errors that are
+// not domain.ErrUnauthorized are treated as domain.ErrMalformed.
+type Adapter interface {
+	Key() string
+	Receive(credentials map[string]string, header http.Header, body []byte, now time.Time) ([]domain.InboundEvent, error)
+}
+
+// Connection is what the receiver needs of a connection.
+type Connection struct {
+	ID, TenantID uuid.UUID
+	Provider     string
+}
+
+// Resolver finds the active connection of a webhook token and its decrypted credentials
+// (integrations, adapted by bootstrap). It returns domain.ErrUnknownWebhook when nothing
+// matches and any other error when it cannot decrypt.
+type Resolver interface {
+	ResolveWebhookSecrets(ctx context.Context, token string) (Connection, map[string]string, error)
+}
+
+// TxRunner runs fn in a transaction of the company of ctx.
+type TxRunner interface {
+	WithTenant(ctx context.Context, fn func(ctx context.Context) error) error
+}
+
+// NewReceipt is a row to insert.
+type NewReceipt struct {
+	ID, ConnectionID uuid.UUID
+	EventID          string
+	Kind             domain.Kind
+	Event            []byte
+	Now              time.Time
+}
+
+// Receipt is a stored receipt.
+type Receipt struct {
+	ID, ConnectionID uuid.UUID
+	Kind             domain.Kind
+	Event            domain.InboundEvent
+	Status           string
+}
+
+// Repository is the persistence of receipts, in the transaction of the context.
+type Repository interface {
+	// InsertReceipt returns false, and changes nothing, when the event was already received.
+	InsertReceipt(ctx context.Context, r NewReceipt) (bool, error)
+	// LockReceipt reads and locks a receipt (FOR UPDATE); domain.ErrUnknownWebhook-like
+	// absence is reported as ErrNoReceipt.
+	LockReceipt(ctx context.Context, id uuid.UUID) (Receipt, error)
+	FinishReceipt(ctx context.Context, id uuid.UUID, status, outcome string, now time.Time) error
+}
+
+// Enqueuer inserts the job that processes a receipt, in the transaction of ctx.
+type Enqueuer interface {
+	EnqueueProcess(ctx context.Context, tenantID, receiptID uuid.UUID) error
+}
+
+// ResolveInput and Resolved are what channels needs of the contact module.
+type (
+	// ResolveInput is a sender seen by ingestion.
+	ResolveInput struct {
+		ConnectionID uuid.UUID
+		ExternalID   string
+		ProfileName  string
+	}
+	// Resolved is the contact of a sender; Blocked means the message is discarded.
+	Resolved struct {
+		ContactID uuid.UUID
+		Blocked   bool
+	}
+)
+
+// Contacts finds or creates the contact of a sender (module contacts, adapted by bootstrap).
+type Contacts interface {
+	ResolveByIdentity(ctx context.Context, in ResolveInput) (Resolved, error)
+}
+
+// Accepted is an event that passed ingestion: a known, not blocked contact. The next
+// specs (conversations 0011, messaging 0012) implement Sink and run in the same
+// transaction as the receipt, so the effect and its proof commit together.
+type Accepted struct {
+	ReceiptID, ConnectionID, ContactID uuid.UUID
+	Event                              domain.InboundEvent
+}
+
+// Sink consumes accepted events. Optional until spec 0011.
+type Sink interface {
+	Accept(ctx context.Context, a Accepted) error
+}
+
+// Limiter spends one event of a policy for a value.
+type Limiter interface {
+	Allow(ctx context.Context, policy, value string) (bool, time.Duration)
+}
+
+// Deps are what the service needs. Sink and Limiter are optional.
+type Deps struct {
+	Resolver Resolver
+	Tx       TxRunner
+	Repo     Repository
+	Enqueuer Enqueuer
+	Contacts Contacts
+	Sink     Sink
+	Limiter  Limiter
+	Clock    clock.Clock
+	IDs      interface{ New() uuid.UUID }
+	Logger   *slog.Logger
+	// Tolerance of the webhook timestamp is the adapter's business; not here.
+}
+
+// Service is the channels use cases.
+type Service struct {
+	d        Deps
+	adapters map[string]Adapter
+}
+
+// NewService returns the service. Register adapters before serving.
+func NewService(d Deps) *Service {
+	if d.Clock == nil {
+		d.Clock = clock.System{}
+	}
+	if d.Logger == nil {
+		d.Logger = slog.Default()
+	}
+	return &Service{d: d, adapters: map[string]Adapter{}}
+}
+
+// RegisterAdapter adds the adapter of a provider. A duplicate key is an error.
+func (s *Service) RegisterAdapter(a Adapter) error {
+	if _, dup := s.adapters[a.Key()]; dup {
+		return ErrDuplicateAdapter
+	}
+	s.adapters[a.Key()] = a
+	return nil
+}

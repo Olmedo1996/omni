@@ -184,3 +184,16 @@ type User struct {
 	Locale          string
 	TimeZone        string
 }
+
+type WebhookReceipt struct {
+	ID              uuid.UUID
+	TenantID        uuid.UUID
+	ConnectionID    uuid.UUID
+	ProviderEventID string
+	Kind            string
+	Event           []byte
+	Status          string
+	Outcome         *string
+	ReceivedAt      time.Time
+	ProcessedAt     *time.Time
+}

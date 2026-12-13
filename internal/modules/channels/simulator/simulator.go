@@ -259,3 +259,18 @@ func (s *Sender) deliver(ctx context.Context, e channels.InboundEvent, f Fault) 
 	res.Status = resp.StatusCode
 	return res
 }
+
+// Tolerance is how far the timestamp of a webhook may be from the receiver's clock.
+const Tolerance = 5 * time.Minute
+
+// Receive implements the channels adapter port: verify the signature and parse the body.
+func (Provider) Receive(credentials map[string]string, header http.Header, body []byte, now time.Time) ([]channels.InboundEvent, error) {
+	err := channels.Verify([]byte(credentials["signing_secret"]),
+		header.Get(channels.HeaderSignature), header.Get(channels.HeaderTimestamp), body, now, Tolerance)
+	if err != nil {
+		return nil, err
+	}
+	return Parse(body)
+}
+
+var _ channels.Adapter = Provider{}

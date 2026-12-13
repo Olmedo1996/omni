@@ -144,3 +144,16 @@ func (e *Env) WithMailpit() *mailtest.Mailpit {
 	e.T.Cleanup(func() { _ = worker.Stop(ctx) })
 	return e.Mailpit
 }
+
+// WithWorker starts a worker of the real jobs (bootstrap.Workers) over the test database,
+// so jobs enqueued by the API run. SMTP is not configured: use WithMailpit for email.
+func (e *Env) WithWorker() {
+	e.T.Helper()
+	ctx := context.Background()
+	jobsCfg, err := bootstrap.Workers(e.Cfg, e.DB.AppPool, Discard)
+	require.NoError(e.T, err)
+	worker, err := jobs.New(e.DB.AppPool, jobsCfg)
+	require.NoError(e.T, err)
+	require.NoError(e.T, worker.Start(ctx))
+	e.T.Cleanup(func() { _ = worker.Stop(ctx) })
+}
