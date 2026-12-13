@@ -27,7 +27,9 @@ func TestServedRoutesAreTheContract(t *testing.T) {
 	// The webhooks of providers are the one route written by hand: the body is the
 	// provider's, so it cannot be in the contract. It has no session; the token and the
 	// signature authenticate it (spec 0010) and its attacks are in internal/bootstrap.
-	contract := []string{"POST /webhooks/{provider}/{token}"}
+	// The realtime WebSocket (spec 0013) is the other one: a socket has no JSON contract; it
+	// uses the session and the conversations.read permission, and is tested in internal/bootstrap.
+	contract := []string{"POST /webhooks/{provider}/{token}", "GET /api/v1/realtime"}
 	for _, op := range realContract(t) {
 		contract = append(contract, op.Method+" "+op.Path)
 	}

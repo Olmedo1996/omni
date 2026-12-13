@@ -252,6 +252,9 @@ func (s *Service) transition(ctx context.Context, id uuid.UUID, version int32, t
 		if err := s.event(ctx, id, kind, domain.ActorUser, &uid, now); err != nil {
 			return err
 		}
+		if err := s.announce(ctx, NoticeConversationUpdated, c, nil); err != nil {
+			return err
+		}
 		vs, err := s.views(ctx, a, []domain.Conversation{c})
 		if err != nil {
 			return err

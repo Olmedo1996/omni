@@ -79,6 +79,29 @@ type Repository interface {
 	ReadPositions(ctx context.Context, user uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]int64, error)
 }
 
+// Notice is what changed, for the realtime gateway: ids and positions, never text.
+type Notice struct {
+	Type           string
+	InboxID        uuid.UUID
+	ConversationID uuid.UUID
+	MessageID      *uuid.UUID
+	Seq            int64
+}
+
+// Notice types.
+const (
+	NoticeConversationCreated = "conversation.created"
+	NoticeConversationUpdated = "conversation.updated"
+	NoticeMessageCreated      = "message.created"
+	NoticeMessageUpdated      = "message.updated"
+)
+
+// Publisher announces a change in the transaction of ctx; it is delivered when that
+// transaction commits (spec 0013). Optional.
+type Publisher interface {
+	Publish(ctx context.Context, n Notice) error
+}
+
 // Deps are what the service needs.
 type Deps struct {
 	Auth      Auth
@@ -87,6 +110,7 @@ type Deps struct {
 	Messages  MessageRepository
 	Enqueuer  Enqueuer
 	Deliverer Deliverer
+	Publisher Publisher
 	Inboxes   Inboxes
 	Contacts  Contacts
 	Clock     clock.Clock
@@ -111,4 +135,28 @@ func NewService(d Deps) *Service {
 // ctxTenant puts the company of the validated person in ctx for tx.WithTenant.
 func ctxTenant(ctx context.Context, a Actor) context.Context {
 	return ptenancy.WithTenantID(ctx, a.TenantID)
+}
+
+// announce publishes a change of a conversation, and of one of its messages when m is set.
+func (s *Service) announce(ctx context.Context, typ string, c domain.Conversation, m *domain.Message) error {
+	if s.d.Publisher == nil {
+		return nil
+	}
+	n := Notice{Type: typ, InboxID: c.InboxID, ConversationID: c.ID}
+	if m != nil {
+		n.MessageID, n.Seq = &m.ID, m.Seq
+	}
+	return s.d.Publisher.Publish(ctx, n)
+}
+
+// announceMessage loads the conversation of a message and announces the message.
+func (s *Service) announceMessage(ctx context.Context, typ string, m domain.Message) error {
+	if s.d.Publisher == nil {
+		return nil
+	}
+	c, err := s.d.Repo.Get(ctx, m.ConversationID)
+	if err != nil {
+		return err
+	}
+	return s.announce(ctx, typ, c, &m)
 }

@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 
+	"github.com/coder/websocket"
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 )
@@ -86,4 +87,23 @@ func (c *Client) Do(method, path, body string) *httptest.ResponseRecorder {
 func (c *Client) Activate(tenantID uuid.UUID) {
 	c.Env.T.Helper()
 	c.Env.Exec(`UPDATE sessions SET active_tenant_id = $1 WHERE user_id = $2`, tenantID, c.UserID)
+}
+
+// DialRealtime opens the WebSocket of the realtime gateway on srv (an httptest server over
+// Env.Handler) with the cookies of the client and the application's Origin, unless
+// origin is set. The response is returned also when the handshake is refused.
+func (c *Client) DialRealtime(ctx context.Context, srv *httptest.Server, origin string) (*websocket.Conn, *http.Response, error) {
+	c.Env.T.Helper()
+	h := http.Header{}
+	if origin == "" {
+		origin = Origin
+	}
+	h.Set("Origin", origin)
+	for _, k := range c.Cookies {
+		h.Add("Cookie", k.Name+"="+k.Value)
+	}
+	if c.Expect != uuid.Nil {
+		h.Set("X-Omni-Tenant", c.Expect.String())
+	}
+	return websocket.Dial(ctx, "ws"+strings.TrimPrefix(srv.URL, "http")+"/api/v1/realtime", &websocket.DialOptions{HTTPHeader: h})
 }
