@@ -34,5 +34,9 @@ Sin cambios de API. Consume `/api/v1/conversations*` y el WebSocket `/api/v1/rea
 - Atajos: `Ctrl/Cmd+Enter` envía.
 - i18n es/en; accesible (roles, foco, `aria-live` para mensajes nuevos).
 
+### Addendum · productividad
+Hecho: panel de contacto junto a la conversación (≥ `lg`), atajos `j`/`k`/`?`, paleta `Ctrl/Cmd+K` con filtros, navegación y acciones de la conversación abierta; los atajos de una tecla nunca actúan mientras se escribe.
+Pendiente (necesita API o dependencia nueva): conteos en las pestañas (no hay endpoint de conteos) y virtualización de lista/hilo (`@tanstack/react-virtual`, requiere ADR). La lista pagina por cursor de 30 en 30.
+
 ## 10. Tests
 Adaptador contra MSW (mapeo y errores), página con MSW (lista, abrir, enviar, tomar, conflicto 409), reducer de eventos realtime.
