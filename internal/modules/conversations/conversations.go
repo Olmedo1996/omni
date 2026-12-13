@@ -36,6 +36,8 @@ type (
 	Inboxes = app.Inboxes
 	// Contacts is what conversations needs of the contacts module (bootstrap implements it).
 	Contacts = app.Contacts
+	// Teams is what conversations needs of the teams module (bootstrap implements it).
+	Teams = app.Teams
 	// Deliverer sends a message to its provider (bootstrap implements it).
 	Deliverer = app.Deliverer
 	// DeliveryRequest is what a provider needs to send one message.
@@ -85,6 +87,7 @@ type Deps struct {
 	Logger    *slog.Logger
 	Inboxes   Inboxes
 	Contacts  Contacts
+	Teams     Teams // nil in the worker, which never lists nor hands over
 	Clock     clock.Clock
 	Jobs      JobInserter // nil in processes that never send
 	Deliverer Deliverer
@@ -106,7 +109,7 @@ func New(d Deps) *Module {
 	return &Module{logger: d.Logger, svc: app.NewService(app.Deps{
 		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Messages: postgres.Messages{},
 		Enqueuer: cvjobs.Enqueuer{Jobs: d.Jobs}, Deliverer: d.Deliverer, Publisher: d.Publisher, Inboxes: d.Inboxes,
-		Contacts: d.Contacts, Clock: d.Clock, IDs: id.Random{}, Logger: d.Logger,
+		Contacts: d.Contacts, Teams: d.Teams, Clock: d.Clock, IDs: id.Random{}, Logger: d.Logger,
 	})}
 }
 

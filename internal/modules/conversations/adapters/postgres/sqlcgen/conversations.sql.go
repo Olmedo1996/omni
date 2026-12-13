@@ -13,7 +13,7 @@ import (
 )
 
 const activeForPair = `-- name: ActiveForPair :one
-SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at FROM conversations
+SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id FROM conversations
 WHERE tenant_id = $1 AND inbox_id = $2 AND contact_id = $3
   AND status IN ('open', 'pending', 'snoozed')
 FOR UPDATE
@@ -48,6 +48,7 @@ func (q *Queries) ActiveForPair(ctx context.Context, arg ActiveForPairParams) (C
 		&i.LastMessagePreview,
 		&i.LastMessageDirection,
 		&i.FirstReplyAt,
+		&i.TeamID,
 	)
 	return i, err
 }
@@ -91,7 +92,7 @@ func (q *Queries) CountConversations(ctx context.Context, arg CountConversations
 }
 
 const getConversation = `-- name: GetConversation :one
-SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at FROM conversations WHERE tenant_id = $1 AND id = $2
+SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id FROM conversations WHERE tenant_id = $1 AND id = $2
 `
 
 type GetConversationParams struct {
@@ -122,6 +123,7 @@ func (q *Queries) GetConversation(ctx context.Context, arg GetConversationParams
 		&i.LastMessagePreview,
 		&i.LastMessageDirection,
 		&i.FirstReplyAt,
+		&i.TeamID,
 	)
 	return i, err
 }
@@ -129,7 +131,7 @@ func (q *Queries) GetConversation(ctx context.Context, arg GetConversationParams
 const insertConversation = `-- name: InsertConversation :one
 INSERT INTO conversations (id, tenant_id, number, inbox_id, contact_id, status, last_activity_at, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, 'open', $6, $6, $6)
-RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id
 `
 
 type InsertConversationParams struct {
@@ -171,6 +173,7 @@ func (q *Queries) InsertConversation(ctx context.Context, arg InsertConversation
 		&i.LastMessagePreview,
 		&i.LastMessageDirection,
 		&i.FirstReplyAt,
+		&i.TeamID,
 	)
 	return i, err
 }
@@ -206,7 +209,7 @@ func (q *Queries) InsertEvent(ctx context.Context, arg InsertEventParams) error 
 }
 
 const lastResolvedForPair = `-- name: LastResolvedForPair :one
-SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at FROM conversations
+SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id FROM conversations
 WHERE tenant_id = $1 AND inbox_id = $2 AND contact_id = $3 AND status = 'resolved'
 ORDER BY resolved_at DESC, id DESC
 LIMIT 1
@@ -242,12 +245,13 @@ func (q *Queries) LastResolvedForPair(ctx context.Context, arg LastResolvedForPa
 		&i.LastMessagePreview,
 		&i.LastMessageDirection,
 		&i.FirstReplyAt,
+		&i.TeamID,
 	)
 	return i, err
 }
 
 const listConversations = `-- name: ListConversations :many
-SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at FROM conversations
+SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id FROM conversations
 WHERE tenant_id = $1
   AND inbox_id = ANY($2::uuid[])
   AND ($3::text = '' OR status = $3::text)
@@ -256,9 +260,14 @@ WHERE tenant_id = $1
        OR ($5::text = 'unassigned' AND assignee_id IS NULL)
        OR ($5::text = 'user' AND assignee_id = $6::uuid))
   AND ($7::uuid = '00000000-0000-0000-0000-000000000000' OR contact_id = $7::uuid)
-  AND ($8::boolean = false OR (last_activity_at, id) < ($9::timestamptz, $10::uuid))
+  -- Spec 0019: '' = any team; 'none' = without a team; 'teams' = one of @team_ids (one team,
+  -- or the teams of the person who asks; an empty array matches nothing).
+  AND ($8::text = ''
+       OR ($8::text = 'none' AND team_id IS NULL)
+       OR ($8::text = 'teams' AND team_id = ANY($9::uuid[])))
+  AND ($10::boolean = false OR (last_activity_at, id) < ($11::timestamptz, $12::uuid))
 ORDER BY last_activity_at DESC, id DESC
-LIMIT $11
+LIMIT $13
 `
 
 type ListConversationsParams struct {
@@ -269,6 +278,8 @@ type ListConversationsParams struct {
 	AssigneeFilter string
 	AssigneeUser   uuid.UUID
 	FilterContact  uuid.UUID
+	TeamFilter     string
+	TeamIds        []uuid.UUID
 	HasCursor      bool
 	CursorAt       time.Time
 	CursorID       uuid.UUID
@@ -286,6 +297,8 @@ func (q *Queries) ListConversations(ctx context.Context, arg ListConversationsPa
 		arg.AssigneeFilter,
 		arg.AssigneeUser,
 		arg.FilterContact,
+		arg.TeamFilter,
+		arg.TeamIds,
 		arg.HasCursor,
 		arg.CursorAt,
 		arg.CursorID,
@@ -318,6 +331,7 @@ func (q *Queries) ListConversations(ctx context.Context, arg ListConversationsPa
 			&i.LastMessagePreview,
 			&i.LastMessageDirection,
 			&i.FirstReplyAt,
+			&i.TeamID,
 		); err != nil {
 			return nil, err
 		}
@@ -371,7 +385,7 @@ func (q *Queries) ListEvents(ctx context.Context, arg ListEventsParams) ([]Conve
 }
 
 const lockConversation = `-- name: LockConversation :one
-SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at FROM conversations WHERE tenant_id = $1 AND id = $2 FOR UPDATE
+SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id FROM conversations WHERE tenant_id = $1 AND id = $2 FOR UPDATE
 `
 
 type LockConversationParams struct {
@@ -402,6 +416,7 @@ func (q *Queries) LockConversation(ctx context.Context, arg LockConversationPara
 		&i.LastMessagePreview,
 		&i.LastMessageDirection,
 		&i.FirstReplyAt,
+		&i.TeamID,
 	)
 	return i, err
 }
@@ -507,7 +522,7 @@ SET assignee_id = NULLIF($1::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
     assigned_at = CASE WHEN $1::uuid = '00000000-0000-0000-0000-000000000000'::uuid THEN NULL ELSE $2::timestamptz END,
     version = version + 1, updated_at = $2
 WHERE tenant_id = $3 AND id = $4
-RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id
 `
 
 type SetAssigneeParams struct {
@@ -547,6 +562,7 @@ func (q *Queries) SetAssignee(ctx context.Context, arg SetAssigneeParams) (Conve
 		&i.LastMessagePreview,
 		&i.LastMessageDirection,
 		&i.FirstReplyAt,
+		&i.TeamID,
 	)
 	return i, err
 }
@@ -557,7 +573,7 @@ SET status = $1, version = version + 1, updated_at = $2,
     resolved_at = CASE WHEN $1::text = 'resolved' THEN $2::timestamptz ELSE NULL END,
     last_activity_at = CASE WHEN $3::boolean THEN $2::timestamptz ELSE last_activity_at END
 WHERE tenant_id = $4 AND id = $5 AND ($6::int = 0 OR version = $6::int)
-RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id
 `
 
 type SetStatusParams struct {
@@ -601,6 +617,57 @@ func (q *Queries) SetStatus(ctx context.Context, arg SetStatusParams) (Conversat
 		&i.LastMessagePreview,
 		&i.LastMessageDirection,
 		&i.FirstReplyAt,
+		&i.TeamID,
+	)
+	return i, err
+}
+
+const setTeam = `-- name: SetTeam :one
+UPDATE conversations
+SET team_id = NULLIF($1::uuid, '00000000-0000-0000-0000-000000000000'::uuid),
+    version = version + 1, updated_at = $2
+WHERE tenant_id = $3 AND id = $4
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id
+`
+
+type SetTeamParams struct {
+	TeamID   uuid.UUID
+	Now      time.Time
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+// Spec 0019. The caller holds the row lock and decided who may do it; NULL takes the team
+// away. Bumps version so a stale change of another tab is a conflict.
+func (q *Queries) SetTeam(ctx context.Context, arg SetTeamParams) (Conversation, error) {
+	row := q.db.QueryRow(ctx, setTeam,
+		arg.TeamID,
+		arg.Now,
+		arg.TenantID,
+		arg.ID,
+	)
+	var i Conversation
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Number,
+		&i.InboxID,
+		&i.ContactID,
+		&i.Status,
+		&i.LastSeq,
+		&i.LastIncomingSeq,
+		&i.Version,
+		&i.LastActivityAt,
+		&i.ResolvedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.AssigneeID,
+		&i.AssignedAt,
+		&i.Priority,
+		&i.LastMessagePreview,
+		&i.LastMessageDirection,
+		&i.FirstReplyAt,
+		&i.TeamID,
 	)
 	return i, err
 }

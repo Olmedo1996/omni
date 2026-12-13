@@ -1,0 +1,292 @@
+teams:
+  get:
+    operationId: listTeams
+    summary: Teams
+    description: >-
+      Every team of the company, by name, with its number of members and whether the person belongs to it. Permission teams.read.
+    tags:
+    - teams
+    responses:
+      '200':
+        description: The teams.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/teams.yaml#/TeamList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  post:
+    operationId: createTeam
+    summary: Create a team
+    description: >-
+      Permission teams.manage. Requires X-CSRF-Token. At most 100 teams per company.
+    tags:
+    - teams
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/teams.yaml#/CreateTeamRequest
+    responses:
+      '201':
+        description: The team.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/teams.yaml#/Team
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        description: >-
+          Codes: team_name_taken (another team has that name, whatever the capitalisation). Also active_tenant_changed when X-Omni-Tenant names another company than the session's active one.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        description: >-
+          Invalid fields (code validation_failed) or code team_limit_reached.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+team:
+  get:
+    operationId: getTeam
+    summary: Team
+    description: >-
+      Permission teams.read.
+    tags:
+    - teams
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The team.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/teams.yaml#/Team
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  patch:
+    operationId: updateTeam
+    summary: Change a team
+    description: >-
+      Changes the name and/or the description. Permission teams.manage. Requires X-CSRF-Token.
+    tags:
+    - teams
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/teams.yaml#/UpdateTeamRequest
+    responses:
+      '200':
+        description: The team.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/teams.yaml#/Team
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: >-
+          Codes: team_name_taken. Also active_tenant_changed when X-Omni-Tenant names another company than the session's active one.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  delete:
+    operationId: deleteTeam
+    summary: Delete a team
+    description: >-
+      Its conversations stay, without a team and with their owner. Permission teams.manage. Requires X-CSRF-Token.
+    tags:
+    - teams
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204':
+        description: Deleted.
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+teamMembers:
+  get:
+    operationId: listTeamMembers
+    summary: Members of a team
+    description: >-
+      Permission teams.read.
+    tags:
+    - teams
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The members.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/teams.yaml#/TeamMemberList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  post:
+    operationId: addTeamMembers
+    summary: Add members to a team
+    description: >-
+      Idempotent: people already in the team are skipped. All or nothing. Permission teams.manage. Requires X-CSRF-Token.
+    tags:
+    - teams
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/teams.yaml#/AddTeamMembersRequest
+    responses:
+      '200':
+        description: The members.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/teams.yaml#/TeamMemberList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        description: >-
+          Invalid fields (code validation_failed) or code invalid_member (a person is not a member of the company; nobody was added).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+teamMember:
+  delete:
+    operationId: removeTeamMember
+    summary: Remove a member from a team
+    description: >-
+      Idempotent. The conversations the person owns keep their owner. Permission teams.manage. Requires X-CSRF-Token.
+    tags:
+    - teams
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: user_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204':
+        description: Removed.
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable

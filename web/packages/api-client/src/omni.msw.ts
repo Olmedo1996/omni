@@ -20,6 +20,7 @@ import type {
 import {
   getAcceptInvitationResponseMock,
   getAddInboxMembersResponseMock,
+  getAddTeamMembersResponseMock,
   getAssignConversationResponseMock,
   getBlockContactResponseMock,
   getClaimConversationResponseMock,
@@ -28,6 +29,7 @@ import {
   getCreateContactResponseMock,
   getCreateInboxResponseMock,
   getCreateInvitationResponseMock,
+  getCreateTeamResponseMock,
   getCreateTenantResponseMock,
   getForgotPasswordResponseMock,
   getGetContactResponseMock,
@@ -37,6 +39,7 @@ import {
   getGetMeResponseMock,
   getGetReadyzResponseMock,
   getGetSetupStatusResponseMock,
+  getGetTeamResponseMock,
   getGetTenantResponseMock,
   getListContactHistoryResponseMock,
   getListContactNotesResponseMock,
@@ -52,6 +55,8 @@ import {
   getListMyTenantsResponseMock,
   getListProvidersResponseMock,
   getListSessionsResponseMock,
+  getListTeamMembersResponseMock,
+  getListTeamsResponseMock,
   getListWebhookReceiptsResponseMock,
   getLoginResponseMock,
   getPreviewInvitationResponseMock,
@@ -64,6 +69,7 @@ import {
   getSetActiveTenantResponseMock,
   getSetConversationPriorityResponseMock,
   getSetConversationTagsResponseMock,
+  getSetConversationTeamResponseMock,
   getSignupResponseMock,
   getStartConversationResponseMock,
   getUnblockContactResponseMock,
@@ -72,6 +78,7 @@ import {
   getUpdateInboxResponseMock,
   getUpdateMeResponseMock,
   getUpdateMemberResponseMock,
+  getUpdateTeamResponseMock,
   getUpdateTenantResponseMock
 } from './omni.faker';
 
@@ -80,6 +87,7 @@ import type {
   Accepted,
   ActiveTenant,
   AddInboxMembersRequest,
+  AddTeamMembersRequest,
   AssignConversationRequest,
   BlockContactRequest,
   ChangePasswordRequest,
@@ -95,6 +103,7 @@ import type {
   CreateContactRequest,
   CreateInboxRequest,
   CreateInvitationRequest,
+  CreateTeamRequest,
   CreateTenantRequest,
   EmailRequest,
   EraseContactRequest,
@@ -122,11 +131,15 @@ import type {
   SetActiveTenantRequest,
   SetPriorityRequest,
   SetTagsRequest,
+  SetTeamRequest,
   SetupRequest,
   SetupStatus,
   SignupRequest,
   StartConversationRequest,
   TagList,
+  Team,
+  TeamList,
+  TeamMemberList,
   Tenant,
   TenantMembershipList,
   TokenRequest,
@@ -134,11 +147,12 @@ import type {
   UpdateInboxRequest,
   UpdateMeRequest,
   UpdateMemberRequest,
+  UpdateTeamRequest,
   UpdateTenantRequest,
   WebhookDiagnostics
 } from './omni.schemas';
 
-export { getGetHealthzResponseMock, getGetReadyzResponseMock, getGetMeResponseMock, getUpdateMeResponseMock, getListSessionsResponseMock, getSignupResponseMock, getResendVerificationResponseMock, getLoginResponseMock, getForgotPasswordResponseMock, getCreateTenantResponseMock, getListMyTenantsResponseMock, getSetActiveTenantResponseMock, getGetTenantResponseMock, getUpdateTenantResponseMock, getListMembersResponseMock, getUpdateMemberResponseMock, getListInvitationsResponseMock, getCreateInvitationResponseMock, getPreviewInvitationResponseMock, getAcceptInvitationResponseMock, getGetSetupStatusResponseMock, getListProvidersResponseMock, getListInboxesResponseMock, getCreateInboxResponseMock, getGetInboxResponseMock, getUpdateInboxResponseMock, getListInboxMembersResponseMock, getAddInboxMembersResponseMock, getReconnectInboxResponseMock, getListWebhookReceiptsResponseMock, getListContactsResponseMock, getCreateContactResponseMock, getGetContactResponseMock, getUpdateContactResponseMock, getBlockContactResponseMock, getUnblockContactResponseMock, getRestoreContactResponseMock, getListContactNotesResponseMock, getCreateContactNoteResponseMock, getUpdateContactNoteResponseMock, getListContactHistoryResponseMock, getListConversationsResponseMock, getStartConversationResponseMock, getCountConversationsResponseMock, getGetConversationResponseMock, getResolveConversationResponseMock, getReopenConversationResponseMock, getListConversationTagsResponseMock, getSetConversationPriorityResponseMock, getSetConversationTagsResponseMock, getClaimConversationResponseMock, getAssignConversationResponseMock, getListConversationEventsResponseMock, getListConversationMessagesResponseMock, getSendConversationMessageResponseMock } from './omni.faker';
+export { getGetHealthzResponseMock, getGetReadyzResponseMock, getGetMeResponseMock, getUpdateMeResponseMock, getListSessionsResponseMock, getSignupResponseMock, getResendVerificationResponseMock, getLoginResponseMock, getForgotPasswordResponseMock, getCreateTenantResponseMock, getListMyTenantsResponseMock, getSetActiveTenantResponseMock, getGetTenantResponseMock, getUpdateTenantResponseMock, getListMembersResponseMock, getUpdateMemberResponseMock, getListInvitationsResponseMock, getCreateInvitationResponseMock, getPreviewInvitationResponseMock, getAcceptInvitationResponseMock, getGetSetupStatusResponseMock, getListProvidersResponseMock, getListInboxesResponseMock, getCreateInboxResponseMock, getGetInboxResponseMock, getUpdateInboxResponseMock, getListInboxMembersResponseMock, getAddInboxMembersResponseMock, getReconnectInboxResponseMock, getListWebhookReceiptsResponseMock, getListContactsResponseMock, getCreateContactResponseMock, getGetContactResponseMock, getUpdateContactResponseMock, getBlockContactResponseMock, getUnblockContactResponseMock, getRestoreContactResponseMock, getListContactNotesResponseMock, getCreateContactNoteResponseMock, getUpdateContactNoteResponseMock, getListContactHistoryResponseMock, getListConversationsResponseMock, getStartConversationResponseMock, getCountConversationsResponseMock, getGetConversationResponseMock, getResolveConversationResponseMock, getReopenConversationResponseMock, getListConversationTagsResponseMock, getSetConversationPriorityResponseMock, getSetConversationTagsResponseMock, getClaimConversationResponseMock, getAssignConversationResponseMock, getSetConversationTeamResponseMock, getListTeamsResponseMock, getCreateTeamResponseMock, getGetTeamResponseMock, getUpdateTeamResponseMock, getListTeamMembersResponseMock, getAddTeamMembersResponseMock, getListConversationEventsResponseMock, getListConversationMessagesResponseMock, getSendConversationMessageResponseMock } from './omni.faker';
 
 
 export const getGetHealthzMockHandler = (overrideResponse?: Health | ((info: Parameters<HttpResponseResolver>[0]) => Promise<Health> | Health), options?: RequestHandlerOptions) => {
@@ -965,6 +979,110 @@ export const getAssignConversationMockHandler = (overrideResponse?: Conversation
   }, options)
 }
 
+export const getSetConversationTeamMockHandler = (overrideResponse?: Conversation | ((info: Parameters<HttpResponseResolver<{ id: string }, SetTeamRequest>>[0]) => Promise<Conversation> | Conversation), options?: RequestHandlerOptions) => {
+  return http.put<{ id: string }, SetTeamRequest>('*/api/v1/conversations/:id/team', async (info: Parameters<HttpResponseResolver<{ id: string }, SetTeamRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getSetConversationTeamResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getListTeamsMockHandler = (overrideResponse?: TeamList | ((info: Parameters<HttpResponseResolver>[0]) => Promise<TeamList> | TeamList), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/teams', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListTeamsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getCreateTeamMockHandler = (overrideResponse?: Team | ((info: Parameters<HttpResponseResolver<PathParams, CreateTeamRequest>>[0]) => Promise<Team> | Team), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, CreateTeamRequest>('*/api/v1/teams', async (info: Parameters<HttpResponseResolver<PathParams, CreateTeamRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCreateTeamResponseMock(),
+      { status: 201
+      })
+  }, options)
+}
+
+export const getGetTeamMockHandler = (overrideResponse?: Team | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<Team> | Team), options?: RequestHandlerOptions) => {
+  return http.get<{ id: string }>('*/api/v1/teams/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetTeamResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUpdateTeamMockHandler = (overrideResponse?: Team | ((info: Parameters<HttpResponseResolver<{ id: string }, UpdateTeamRequest>>[0]) => Promise<Team> | Team), options?: RequestHandlerOptions) => {
+  return http.patch<{ id: string }, UpdateTeamRequest>('*/api/v1/teams/:id', async (info: Parameters<HttpResponseResolver<{ id: string }, UpdateTeamRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUpdateTeamResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getDeleteTeamMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.delete<{ id: string }>('*/api/v1/teams/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getListTeamMembersMockHandler = (overrideResponse?: TeamMemberList | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<TeamMemberList> | TeamMemberList), options?: RequestHandlerOptions) => {
+  return http.get<{ id: string }>('*/api/v1/teams/:id/members', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListTeamMembersResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getAddTeamMembersMockHandler = (overrideResponse?: TeamMemberList | ((info: Parameters<HttpResponseResolver<{ id: string }, AddTeamMembersRequest>>[0]) => Promise<TeamMemberList> | TeamMemberList), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }, AddTeamMembersRequest>('*/api/v1/teams/:id/members', async (info: Parameters<HttpResponseResolver<{ id: string }, AddTeamMembersRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getAddTeamMembersResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getRemoveTeamMemberMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string; userId: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.delete<{ id: string; userId: string }>('*/api/v1/teams/:id/members/:userId', async (info: Parameters<HttpResponseResolver<{ id: string; userId: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
 export const getListConversationEventsMockHandler = (overrideResponse?: ConversationEventList | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<ConversationEventList> | ConversationEventList), options?: RequestHandlerOptions) => {
   return http.get<{ id: string }>('*/api/v1/conversations/:id/events', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
 
@@ -1073,6 +1191,15 @@ export const getOmniAPIMock = () => [
   getMarkConversationReadMockHandler(),
   getClaimConversationMockHandler(),
   getAssignConversationMockHandler(),
+  getSetConversationTeamMockHandler(),
+  getListTeamsMockHandler(),
+  getCreateTeamMockHandler(),
+  getGetTeamMockHandler(),
+  getUpdateTeamMockHandler(),
+  getDeleteTeamMockHandler(),
+  getListTeamMembersMockHandler(),
+  getAddTeamMembersMockHandler(),
+  getRemoveTeamMemberMockHandler(),
   getListConversationEventsMockHandler(),
   getListConversationMessagesMockHandler(),
   getSendConversationMessageMockHandler()]

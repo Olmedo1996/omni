@@ -188,6 +188,23 @@ linters:
           deny:
             - pkg: github.com/Olmedo1996/omni/internal/modules/contacts/adapters
               desc: los casos de uso dependen de puertos (app/ports.go), no de adaptadores
+        # ---- módulo teams ----
+        teams-internals:
+          list-mode: lax
+          files: ["**/internal/modules/**", "!**/internal/modules/teams/**"]
+          deny:
+            - pkg: github.com/Olmedo1996/omni/internal/modules/teams/domain
+              desc: importa solo el paquete raíz del módulo (teams)
+            - pkg: github.com/Olmedo1996/omni/internal/modules/teams/app
+              desc: importa solo el paquete raíz del módulo (teams)
+            - pkg: github.com/Olmedo1996/omni/internal/modules/teams/adapters
+              desc: importa solo el paquete raíz del módulo (teams)
+        teams-app-no-adapters:
+          list-mode: lax
+          files: ["**/internal/modules/teams/app/**"]
+          deny:
+            - pkg: github.com/Olmedo1996/omni/internal/modules/teams/adapters
+              desc: los casos de uso dependen de puertos (app/ports.go), no de adaptadores
   exclusions:
     generated: strict
     paths:

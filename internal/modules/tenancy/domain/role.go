@@ -55,6 +55,13 @@ const (
 	PermConversationsWrite Permission = "conversations.write"
 )
 
+// Permissions of spec 0019 §3 (teams). Everybody sees the teams, to hand conversations
+// over; only admins create, change and staff them.
+const (
+	PermTeamsRead   Permission = "teams.read"
+	PermTeamsManage Permission = "teams.manage"
+)
+
 var permissions = map[Role]map[Permission]bool{
 	RoleAdmin: {
 		PermTenantRead: true, PermMembersRead: true, PermTenantUpdate: true,
@@ -63,16 +70,19 @@ var permissions = map[Role]map[Permission]bool{
 		PermContactsRead: true, PermContactsWrite: true, PermContactsBlock: true,
 		PermContactsDelete: true, PermContactsErase: true,
 		PermConversationsRead: true, PermConversationsWrite: true,
+		PermTeamsRead: true, PermTeamsManage: true,
 	},
 	RoleSupervisor: {
 		PermTenantRead: true, PermMembersRead: true, PermInboxesRead: true,
 		PermContactsRead: true, PermContactsWrite: true, PermContactsBlock: true,
 		PermConversationsRead: true, PermConversationsWrite: true,
+		PermTeamsRead: true,
 	},
 	RoleAgent: {
 		PermTenantRead: true, PermMembersRead: true, PermInboxesRead: true,
 		PermContactsRead: true, PermContactsWrite: true,
 		PermConversationsRead: true, PermConversationsWrite: true,
+		PermTeamsRead: true,
 	},
 }
 

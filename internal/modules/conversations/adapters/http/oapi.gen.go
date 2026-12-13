@@ -86,6 +86,7 @@ const (
 	ConversationEventKindCreated     ConversationEventKind = "created"
 	ConversationEventKindReopened    ConversationEventKind = "reopened"
 	ConversationEventKindResolved    ConversationEventKind = "resolved"
+	ConversationEventKindTeamChanged ConversationEventKind = "team_changed"
 	ConversationEventKindTransferred ConversationEventKind = "transferred"
 	ConversationEventKindUnassigned  ConversationEventKind = "unassigned"
 )
@@ -102,6 +103,8 @@ func (e ConversationEventKind) Valid() bool {
 	case ConversationEventKindReopened:
 		return true
 	case ConversationEventKindResolved:
+		return true
+	case ConversationEventKindTeamChanged:
 		return true
 	case ConversationEventKindTransferred:
 		return true
@@ -289,6 +292,24 @@ func (e ListConversationsParamsAssignee) Valid() bool {
 	}
 }
 
+// Defines values for ListConversationsParamsTeam.
+const (
+	ListConversationsParamsTeamMine ListConversationsParamsTeam = "mine"
+	ListConversationsParamsTeamNone ListConversationsParamsTeam = "none"
+)
+
+// Valid indicates whether the value is a known member of the ListConversationsParamsTeam enum.
+func (e ListConversationsParamsTeam) Valid() bool {
+	switch e {
+	case ListConversationsParamsTeamMine:
+		return true
+	case ListConversationsParamsTeamNone:
+		return true
+	default:
+		return false
+	}
+}
+
 // AssignConversationRequest defines model for AssignConversationRequest.
 type AssignConversationRequest struct {
 	UserId *openapi_types.UUID `json:"user_id"`
@@ -325,6 +346,9 @@ type Conversation struct {
 	// Tags Free-form tags (spec 0018), lowercase.
 	Tags []string `json:"tags"`
 
+	// TeamId The team the conversation was handed to (spec 0019); null when it has none.
+	TeamId *openapi_types.UUID `json:"team_id"`
+
 	// Unread The contact wrote after the position the person last read.
 	Unread bool `json:"unread"`
 
@@ -354,7 +378,7 @@ type ConversationEvent struct {
 	Id        openapi_types.UUID         `json:"id"`
 	Kind      ConversationEventKind      `json:"kind"`
 
-	// TargetId Who it was assigned or transferred to.
+	// TargetId Who it was assigned or transferred to; for team_changed, the new team (null = taken out of its team).
 	TargetId *openapi_types.UUID `json:"target_id"`
 }
 
@@ -512,6 +536,12 @@ type SetTagsRequest struct {
 	Tags []string `json:"tags"`
 }
 
+// SetTeamRequest defines model for SetTeamRequest.
+type SetTeamRequest struct {
+	// TeamId The team, or null to take the conversation out of its team.
+	TeamId *openapi_types.UUID `json:"team_id"`
+}
+
 // StartConversationRequest defines model for StartConversationRequest.
 type StartConversationRequest struct {
 	ContactId openapi_types.UUID `json:"contact_id"`
@@ -604,8 +634,14 @@ type ListConversationsParams struct {
 
 	// Assignee me = the person who asks; unassigned = the queue.
 	Assignee *ListConversationsParamsAssignee `form:"assignee,omitempty" json:"assignee,omitempty"`
-	Cursor   *string                          `form:"cursor,omitempty" json:"cursor,omitempty"`
-	Limit    *int                             `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// TeamId Only the conversations of this team (spec 0019).
+	TeamId *openapi_types.UUID `form:"team_id,omitempty" json:"team_id,omitempty"`
+
+	// Team mine = the teams of the person who asks; none = without a team. Ignored with team_id.
+	Team   *ListConversationsParamsTeam `form:"team,omitempty" json:"team,omitempty"`
+	Cursor *string                      `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int                         `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListConversationsParamsStatus defines parameters for ListConversations.
@@ -613,6 +649,9 @@ type ListConversationsParamsStatus string
 
 // ListConversationsParamsAssignee defines parameters for ListConversations.
 type ListConversationsParamsAssignee string
+
+// ListConversationsParamsTeam defines parameters for ListConversations.
+type ListConversationsParamsTeam string
 
 // AssignConversationParams defines parameters for AssignConversation.
 type AssignConversationParams struct {
@@ -656,6 +695,15 @@ type ResolveConversationParams struct {
 	IfMatch *IfMatchParameter `json:"If-Match,omitempty"`
 }
 
+// SetConversationTeamParams defines parameters for SetConversationTeam.
+type SetConversationTeamParams struct {
+	// IfMatch ETag of the version the client read, like "3" (quotes included). Required by the
+	// operations that say so: a missing header is a 428 (precondition_required), a different
+	// version a 409 (version_conflict). Declared optional here so the server, not the
+	// generated binder, answers 428 with a problem+json.
+	IfMatch *IfMatchParameter `json:"If-Match,omitempty"`
+}
+
 // StartConversationJSONRequestBody defines body for StartConversation for application/json ContentType.
 type StartConversationJSONRequestBody = StartConversationRequest
 
@@ -673,6 +721,9 @@ type MarkConversationReadJSONRequestBody = MarkReadRequest
 
 // SetConversationTagsJSONRequestBody defines body for SetConversationTags for application/json ContentType.
 type SetConversationTagsJSONRequestBody = SetTagsRequest
+
+// SetConversationTeamJSONRequestBody defines body for SetConversationTeam for application/json ContentType.
+type SetConversationTeamJSONRequestBody = SetTeamRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -721,6 +772,9 @@ type ServerInterface interface {
 	// SetConversationTags Replace the tags of a conversation
 	// (PUT /api/v1/conversations/{id}/tags)
 	SetConversationTags(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// SetConversationTeam Hand a conversation to a team
+	// (PUT /api/v1/conversations/{id}/team)
+	SetConversationTeam(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params SetConversationTeamParams)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -816,6 +870,12 @@ func (_ Unimplemented) SetConversationTags(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// SetConversationTeam Hand a conversation to a team
+// (PUT /api/v1/conversations/{id}/team)
+func (_ Unimplemented) SetConversationTeam(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params SetConversationTeamParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ServerInterfaceWrapper converts contexts to parameters.
 type ServerInterfaceWrapper struct {
 	Handler            ServerInterface
@@ -882,6 +942,32 @@ func (siw *ServerInterfaceWrapper) ListConversations(w http.ResponseWriter, r *h
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "assignee"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assignee", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "team_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "team_id", r.URL.Query(), &params.TeamId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "team_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "team_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "team" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "team", r.URL.Query(), &params.Team, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "team"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "team", Err: err})
 		}
 		return
 	}
@@ -1376,6 +1462,56 @@ func (siw *ServerInterfaceWrapper) SetConversationTags(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// SetConversationTeam operation middleware
+func (siw *ServerInterfaceWrapper) SetConversationTeam(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SetConversationTeamParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatchParameter
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetConversationTeam(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -1525,6 +1661,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/v1/conversations/{id}/assignee", wrapper.AssignConversation)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/conversations/{id}/team", wrapper.SetConversationTeam)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/conversations/{id}/events", wrapper.ListConversationEvents)
@@ -3745,6 +3884,179 @@ func (response SetConversationTags503ApplicationProblemPlusJSONResponse) VisitSe
 	return err
 }
 
+type SetConversationTeamRequestObject struct {
+	Id     openapi_types.UUID `json:"id"`
+	Params SetConversationTeamParams
+	Body   *SetConversationTeamJSONRequestBody
+}
+
+type SetConversationTeamResponseObject interface {
+	VisitSetConversationTeamResponse(w http.ResponseWriter) error
+}
+
+type SetConversationTeam200ResponseHeaders struct {
+	ETag *string
+}
+
+type SetConversationTeam200JSONResponse struct {
+	Body    Conversation
+	Headers SetConversationTeam200ResponseHeaders
+}
+
+func (response SetConversationTeam200JSONResponse) VisitSetConversationTeamResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationTeam401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationTeam401ApplicationProblemPlusJSONResponse) VisitSetConversationTeamResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationTeam403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationTeam403ApplicationProblemPlusJSONResponse) VisitSetConversationTeamResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationTeam404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationTeam404ApplicationProblemPlusJSONResponse) VisitSetConversationTeamResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationTeam409ApplicationProblemPlusJSONResponse Problem
+
+func (response SetConversationTeam409ApplicationProblemPlusJSONResponse) VisitSetConversationTeamResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationTeam422ApplicationProblemPlusJSONResponse Problem
+
+func (response SetConversationTeam422ApplicationProblemPlusJSONResponse) VisitSetConversationTeamResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationTeam428ApplicationProblemPlusJSONResponse struct {
+	PreconditionRequiredApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationTeam428ApplicationProblemPlusJSONResponse) VisitSetConversationTeamResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PreconditionRequiredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationTeam429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationTeam429ApplicationProblemPlusJSONResponse) VisitSetConversationTeamResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationTeam503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationTeam503ApplicationProblemPlusJSONResponse) VisitSetConversationTeamResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// ListConversations Conversations
@@ -3792,6 +4104,9 @@ type StrictServerInterface interface {
 	// SetConversationTags Replace the tags of a conversation
 	// (PUT /api/v1/conversations/{id}/tags)
 	SetConversationTags(ctx context.Context, request SetConversationTagsRequestObject) (SetConversationTagsResponseObject, error)
+	// SetConversationTeam Hand a conversation to a team
+	// (PUT /api/v1/conversations/{id}/team)
+	SetConversationTeam(ctx context.Context, request SetConversationTeamRequestObject) (SetConversationTeamResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -4260,6 +4575,40 @@ func (sh *strictHandler) SetConversationTags(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetConversationTagsResponseObject); ok {
 		if err := validResponse.VisitSetConversationTagsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetConversationTeam operation middleware
+func (sh *strictHandler) SetConversationTeam(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params SetConversationTeamParams) {
+	var request SetConversationTeamRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	var body SetConversationTeamJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetConversationTeam(ctx, request.(SetConversationTeamRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetConversationTeam")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetConversationTeamResponseObject); ok {
+		if err := validResponse.VisitSetConversationTeamResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

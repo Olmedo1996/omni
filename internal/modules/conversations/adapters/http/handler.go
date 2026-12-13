@@ -34,6 +34,7 @@ type UseCases interface {
 	Messages(ctx context.Context, conversation uuid.UUID, before int64, limit int) ([]domain.Message, bool, error)
 	SetPriority(ctx context.Context, id uuid.UUID, p domain.Priority, version int32) (app.View, error)
 	SetTags(ctx context.Context, id uuid.UUID, tags []string) (app.View, error)
+	SetTeam(ctx context.Context, id, team uuid.UUID, version int32) (app.View, error)
 	TagSuggestions(ctx context.Context) ([]app.TagUse, error)
 }
 
@@ -74,6 +75,7 @@ func ToHTTP(err error) error {
 		{domain.ErrNewMessages, http.StatusConflict, "new_messages", "The contact wrote while you were typing. Read the new messages first."},
 		{domain.ErrInvalidCursor, http.StatusUnprocessableEntity, "invalid_cursor", "The cursor is not valid."},
 		{domain.ErrInvalidPriority, http.StatusUnprocessableEntity, "invalid_priority", "The priority is not valid."},
+		{domain.ErrUnknownTeam, http.StatusUnprocessableEntity, "unknown_team", "The team does not exist."},
 		{domain.ErrInvalidTags, http.StatusUnprocessableEntity, "invalid_tags", "At most 10 tags of 32 characters, without control characters."},
 	} {
 		if errors.Is(err, m.err) {
@@ -114,7 +116,7 @@ func toConversation(v app.View) Conversation {
 		AssigneeId: v.AssigneeID, LastSeq: v.LastSeq, Unread: v.Unread, Version: int(v.Version), LastActivityAt: v.LastActivityAt,
 		ResolvedAt: v.ResolvedAt, CreatedAt: v.CreatedAt,
 		Priority: ConversationPriority(v.Priority), Tags: v.Tags, LastMessagePreview: v.LastMessagePreview,
-		FirstReplyAt: v.FirstReplyAt,
+		FirstReplyAt: v.FirstReplyAt, TeamId: v.TeamID,
 	}
 	if out.Tags == nil {
 		out.Tags = []string{}
@@ -142,6 +144,14 @@ func (s *Server) ListConversations(ctx context.Context, req ListConversationsReq
 	if p.Assignee != nil {
 		f.Mine = *p.Assignee == ListConversationsParamsAssigneeMe
 		f.Unassigned = *p.Assignee == ListConversationsParamsAssigneeUnassigned
+	}
+	switch {
+	case p.TeamId != nil:
+		f.Teams = []uuid.UUID{*p.TeamId}
+	case p.Team != nil && *p.Team == ListConversationsParamsTeamMine:
+		f.MyTeams = true
+	case p.Team != nil && *p.Team == ListConversationsParamsTeamNone:
+		f.NoTeam = true
 	}
 	if p.Limit != nil {
 		f.Limit = *p.Limit
@@ -325,6 +335,27 @@ func (s *Server) AssignConversation(ctx context.Context, req AssignConversationR
 		return nil, ToHTTP(err)
 	}
 	return AssignConversation200JSONResponse{Body: toConversation(v), Headers: AssignConversation200ResponseHeaders{ETag: etag(v.Version)}}, nil
+}
+
+// SetConversationTeam implements PUT /api/v1/conversations/{id}/team (spec 0019). A null
+// team_id takes the conversation out of its team.
+func (s *Server) SetConversationTeam(ctx context.Context, req SetConversationTeamRequestObject) (SetConversationTeamResponseObject, error) {
+	version, herr := ifMatchVersion(req.Params.IfMatch)
+	if herr != nil {
+		return nil, herr
+	}
+	if req.Body == nil {
+		return nil, httpx.BadRequest("A JSON body is required.")
+	}
+	team := uuid.Nil
+	if req.Body.TeamId != nil {
+		team = *req.Body.TeamId
+	}
+	v, err := s.uc.SetTeam(ctx, req.Id, team, version)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return SetConversationTeam200JSONResponse{Body: toConversation(v), Headers: SetConversationTeam200ResponseHeaders{ETag: etag(v.Version)}}, nil
 }
 
 // SetConversationPriority implements PUT /api/v1/conversations/{id}/priority.

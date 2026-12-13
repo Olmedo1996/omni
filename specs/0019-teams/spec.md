@@ -13,7 +13,7 @@ Hoy una conversación solo tiene bandeja y dueño. Un equipo de 3 a 10 personas 
 - Módulo `teams`: crear, renombrar y borrar equipos; añadir y quitar miembros (personas de la empresa).
 - `conversations.team_id`: **derivar** una conversación a un equipo o quitarle el equipo, con rastro en la línea de tiempo.
 - Al derivar a un equipo, si el dueño actual **no** es miembro del equipo nuevo, la conversación vuelve a la cola de ese equipo (sin dueño) en la misma transacción. Así nadie se queda con una conversación que ya no le toca.
-- Bandeja: filtro `team=<id>|mine|none`, sección **Equipos** en la barra lateral (estilo libredesk) con «Mis equipos» y cada equipo propio, selector de equipo en el panel derecho y nombre del equipo en la fila.
+- Bandeja: filtros `team_id=<id>` y `team=mine|none`, sección **Equipos** en la barra lateral (estilo libredesk) con «Mis equipos» y cada equipo propio, selector de equipo en el panel derecho y nombre del equipo en la fila.
 - Ajustes → **Equipos** (administrador): lista, alta, edición y miembros.
 
 **No objetivos** (specs propias)
@@ -45,18 +45,18 @@ Derivar a un equipo usa `conversations.write` y una regla de dominio, igual que 
 | Operación | Detalle |
 |---|---|
 | `GET /api/v1/teams` | Todos los equipos de la empresa con `member_count` y `is_member` (de quien pregunta), ordenados por nombre. `teams.read`. |
-| `POST /api/v1/teams` | `{name, description?}` → `201`. `409 team_name_taken`, `422 invalid_name`, `422 team_limit_reached`. `teams.manage`. |
+| `POST /api/v1/teams` | `{name, description?}` → `201`. `409 team_name_taken`, `422 validation_failed`, `422 team_limit_reached`. `teams.manage`. |
 | `GET /api/v1/teams/{id}` | El equipo. `404` si no existe en la empresa. |
-| `PATCH /api/v1/teams/{id}` | `{name?, description?}`. Mismos errores que el alta. |
+| `PATCH /api/v1/teams/{id}` | `{name?, description?}`; un campo ausente conserva su valor. Mismos errores que el alta. |
 | `DELETE /api/v1/teams/{id}` | `204`. Las conversaciones del equipo quedan sin equipo (FK), conservan dueño e historial. |
 | `GET /api/v1/teams/{id}/members` | Personas con nombre, email y rol. `teams.read`. |
-| `POST /api/v1/teams/{id}/members` | `{user_ids:[…]}` (máx. 50 por llamada). Idempotente (`ON CONFLICT DO NOTHING`). Un id que no es miembro de la empresa → `422 not_a_member` y no se añade nadie. `teams.manage`. |
+| `POST /api/v1/teams/{id}/members` | `{user_ids:[…]}` (máx. 50 por llamada). Idempotente (`ON CONFLICT DO NOTHING`). Un id que no es miembro de la empresa → `422 invalid_member` y no se añade nadie. `teams.manage`. |
 | `DELETE /api/v1/teams/{id}/members/{user_id}` | `204`, también si ya no estaba. Sus conversaciones asignadas **no** cambian de dueño (decisión §9). |
 | `PUT /api/v1/conversations/{id}/team` | `{team_id\|null}`, `If-Match` obligatorio (`428`, `409 version_conflict`). Sube `version`. Mismo equipo → sin cambios ni evento. Equipo inexistente o de otra empresa → `422 unknown_team`. |
-| `GET /api/v1/conversations` | + `team=<uuid>\|mine\|none`. `mine` = equipos de quien pregunta. Combina con `assignee` (`team=<id>&assignee=unassigned` = cola del equipo). |
-| `Conversation` (schema) | + `team_id` y `team_name` (la lista los trae con un `JOIN`, sin N+1). |
+| `GET /api/v1/conversations` | + `team_id=<uuid>` o `team=mine\|none` (`team` se ignora si viene `team_id`). `mine` = equipos de quien pregunta. Combina con `assignee` (`team_id=<id>&assignee=unassigned` = cola del equipo). |
+| `Conversation` (schema) | + `team_id`. El nombre lo resuelve la interfaz con `GET /api/v1/teams` (una consulta, sin `JOIN` entre módulos ni N+1). |
 
-Línea de tiempo: `team_changed` con `from_team_id`, `to_team_id` y actor; si se libera al dueño, además `unassigned` con `reason: "not_in_team"`. Tiempo real: `conversation.updated` (solo ids), como en 0014 y 0018. El borrado de un equipo no escribe en las líneas de tiempo (es una acción de configuración, no de la conversación).
+Línea de tiempo: `team_changed` con el actor y `target_id` = equipo nuevo (`null` = sin equipo); si se libera al dueño, además `unassigned`. Tiempo real: `conversation.updated` (solo ids), como en 0014 y 0018. El borrado de un equipo no escribe en las líneas de tiempo (es una acción de configuración, no de la conversación).
 
 ## 6. Concurrencia e idempotencia
 - Alta y renombrado: el índice único decide. Test: 10 altas simultáneas con el mismo nombre en distinta capitalización → 1 `201` y 9 `409`.
@@ -67,7 +67,7 @@ Línea de tiempo: `team_changed` con `from_team_id`, `to_team_id` y actor; si se
 
 ## 7. Seguridad
 - Tenant de la sesión, nunca del payload; todas las consultas filtran por `tenant_id` y RLS.
-- `422 unknown_team` y `422 not_a_member` no distinguen «no existe» de «es de otra empresa».
+- `422 unknown_team` y `422 invalid_member` no distinguen «no existe» de «es de otra empresa».
 - Suite 0005: `listTeams`, `createTeam`, `getTeam`, `updateTeam`, `deleteTeam`, `listTeamMembers`, `addTeamMembers`, `removeTeamMember`, `setConversationTeam` y el filtro `team`; tablas `teams` y `team_members` sembradas.
 - Los nombres de equipo no son secretos pero no se registran en logs junto al contenido de mensajes.
 

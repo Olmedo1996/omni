@@ -809,6 +809,11 @@ export interface Conversation {
      * @nullable
      */
   assignee_id?: string | null;
+  /**
+     * The team the conversation was handed to (spec 0019); null when it has none.
+     * @nullable
+     */
+  team_id?: string | null;
   /** Position of the last message. */
   last_seq: number;
   /** The contact wrote after the position the person last read. */
@@ -878,6 +883,7 @@ export const ConversationEventKind = {
   assigned: 'assigned',
   transferred: 'transferred',
   unassigned: 'unassigned',
+  team_changed: 'team_changed',
 } as const;
 
 export type ConversationEventActorType = typeof ConversationEventActorType[keyof typeof ConversationEventActorType];
@@ -896,7 +902,7 @@ export interface ConversationEvent {
   /** @nullable */
   actor_id?: string | null;
   /**
-     * Who it was assigned or transferred to.
+     * Who it was assigned or transferred to; for team_changed, the new team (null = taken out of its team).
      * @nullable
      */
   target_id?: string | null;
@@ -910,6 +916,74 @@ export interface ConversationEventList {
 export interface AssignConversationRequest {
   /** @nullable */
   user_id: string | null;
+}
+
+export interface SetTeamRequest {
+  /**
+     * The team, or null to take the conversation out of its team.
+     * @nullable
+     */
+  team_id: string | null;
+}
+
+/**
+ * A group of people of the company that conversations are handed to (spec 0019). It grants no access to inboxes.
+ */
+export interface Team {
+  id: string;
+  /** @maxLength 60 */
+  name: string;
+  /** @maxLength 200 */
+  description: string;
+  /** @minimum 0 */
+  member_count: number;
+  /** Whether the person who asks belongs to the team. */
+  is_member: boolean;
+  created_at: string;
+}
+
+export interface TeamList {
+  items: Team[];
+}
+
+export interface CreateTeamRequest {
+  /**
+     * @minLength 1
+     * @maxLength 60
+     */
+  name: string;
+  /** @maxLength 200 */
+  description?: string;
+}
+
+export interface UpdateTeamRequest {
+  /**
+     * @minLength 1
+     * @maxLength 60
+     */
+  name?: string;
+  /** @maxLength 200 */
+  description?: string;
+}
+
+export interface TeamMember {
+  user_id: string;
+  display_name: string;
+  email: string;
+  role: Role;
+  joined_at: string;
+}
+
+export interface TeamMemberList {
+  items: TeamMember[];
+}
+
+export interface AddTeamMembersRequest {
+  /**
+     * @minItems 1
+     * @maxItems 50
+     */
+  user_ids: string[];
 }
 
 export type SendMessageRequestKind = typeof SendMessageRequestKind[keyof typeof SendMessageRequestKind];
@@ -1141,6 +1215,10 @@ export type ListConversationsParams = {
   contact_id?: string;
   /** me = the person who asks; unassigned = the queue. */
   assignee?: ListConversationsAssignee;
+  /** Only the conversations of this team (spec 0019). */
+  team_id?: string;
+  /** mine = the teams of the person who asks; none = without a team. Ignored with team_id. */
+  team?: ListConversationsTeam;
   /** @maxLength 256 */
   cursor?: string;
   /**
@@ -1166,6 +1244,14 @@ export type ListConversationsAssignee = typeof ListConversationsAssignee[keyof t
 export const ListConversationsAssignee = {
   me: 'me',
   unassigned: 'unassigned',
+} as const;
+
+export type ListConversationsTeam = typeof ListConversationsTeam[keyof typeof ListConversationsTeam];
+
+
+export const ListConversationsTeam = {
+  mine: 'mine',
+  none: 'none',
 } as const;
 
 export type ListConversationMessagesParams = {
