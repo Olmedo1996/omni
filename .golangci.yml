@@ -105,6 +105,22 @@ linters:
           deny:
             - pkg: github.com/Olmedo1996/omni/internal/modules/channels/adapters
               desc: los casos de uso dependen de puertos (app/service.go), no de adaptadores
+        conversations-internals:
+          list-mode: lax
+          files: ["**/internal/modules/**", "!**/internal/modules/conversations/**"]
+          deny:
+            - pkg: github.com/Olmedo1996/omni/internal/modules/conversations/domain
+              desc: importa solo el paquete raíz del módulo (conversations)
+            - pkg: github.com/Olmedo1996/omni/internal/modules/conversations/app
+              desc: importa solo el paquete raíz del módulo (conversations)
+            - pkg: github.com/Olmedo1996/omni/internal/modules/conversations/adapters
+              desc: importa solo el paquete raíz del módulo (conversations)
+        conversations-app-no-adapters:
+          list-mode: lax
+          files: ["**/internal/modules/conversations/app/**"]
+          deny:
+            - pkg: github.com/Olmedo1996/omni/internal/modules/conversations/adapters
+              desc: los casos de uso dependen de puertos (app/service.go), no de adaptadores
         # ---- módulo integrations ----
         integrations-internals:
           list-mode: lax

@@ -63,6 +63,12 @@ const (
 	PermInboxesManage = domain.PermInboxesManage
 )
 
+// Permissions of spec 0011 §3 (conversations).
+const (
+	PermConversationsRead  = domain.PermConversationsRead
+	PermConversationsWrite = domain.PermConversationsWrite
+)
+
 // Permissions of spec 0007 §3 (contacts).
 const (
 	PermContactsRead   = domain.PermContactsRead

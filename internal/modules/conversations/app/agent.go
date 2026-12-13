@@ -1,0 +1,294 @@
+package app
+
+import (
+	"context"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/Olmedo1996/omni/internal/modules/conversations/domain"
+)
+
+// MaxPage and DefaultPage bound a list.
+const (
+	MaxPage     = 100
+	DefaultPage = 30
+)
+
+// View is a conversation as a person sees it.
+type View struct {
+	domain.Conversation
+	Unread bool
+}
+
+// Page is a page of conversations; NextCursor is empty on the last one.
+type Page struct {
+	Items      []View
+	NextCursor string
+}
+
+// Cursor is the keyset position of a list.
+type Cursor struct {
+	At time.Time
+	ID uuid.UUID
+}
+
+func encodeCursor(c domain.Conversation) string {
+	return base64.RawURLEncoding.EncodeToString([]byte(fmt.Sprintf("%d:%s", c.LastActivityAt.UnixMicro(), c.ID)))
+}
+
+func decodeCursor(s string) (*Cursor, error) {
+	if s == "" {
+		return nil, nil
+	}
+	raw, err := base64.RawURLEncoding.DecodeString(s)
+	if err != nil {
+		return nil, domain.ErrInvalidCursor
+	}
+	us, id, ok := strings.Cut(string(raw), ":")
+	var micro int64
+	if _, e := fmt.Sscanf(us, "%d", &micro); !ok || e != nil {
+		return nil, domain.ErrInvalidCursor
+	}
+	u, err := uuid.Parse(id)
+	if err != nil {
+		return nil, domain.ErrInvalidCursor
+	}
+	return &Cursor{At: time.UnixMicro(micro).UTC(), ID: u}, nil
+}
+
+func (s *Service) views(ctx context.Context, a Actor, list []domain.Conversation) ([]View, error) {
+	ids := make([]uuid.UUID, len(list))
+	for i, c := range list {
+		ids[i] = c.ID
+	}
+	seen, err := s.d.Repo.ReadPositions(ctx, a.UserID, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]View, len(list))
+	for i, c := range list {
+		out[i] = View{Conversation: c, Unread: c.LastIncomingSeq > seen[c.ID]}
+	}
+	return out, nil
+}
+
+// visible returns the conversation if its inbox is one the person may see; otherwise
+// domain.ErrNotFound, the same as if it did not exist.
+func (s *Service) visible(ctx context.Context, a Actor, c domain.Conversation) error {
+	ids, err := s.d.Inboxes.VisibleIDs(ctx, a.UserID, a.Admin)
+	if err != nil {
+		return err
+	}
+	for _, id := range ids {
+		if id == c.InboxID {
+			return nil
+		}
+	}
+	return domain.ErrNotFound
+}
+
+// List returns the conversations of the inboxes the person can see, newest activity first.
+func (s *Service) List(ctx context.Context, f ListFilter) (Page, error) {
+	a, err := s.d.Auth.Read(ctx)
+	if err != nil {
+		return Page{}, err
+	}
+	if f.Status != "" && !f.Status.Valid() {
+		return Page{}, domain.ErrNotFound
+	}
+	after, err := decodeCursor(f.Cursor)
+	if err != nil {
+		return Page{}, err
+	}
+	limit := f.Limit
+	if limit <= 0 {
+		limit = DefaultPage
+	}
+	limit = min(limit, MaxPage)
+	var page Page
+	err = s.d.Tx.WithTenant(ctxTenant(ctx, a), func(ctx context.Context) error {
+		inboxes, err := s.d.Inboxes.VisibleIDs(ctx, a.UserID, a.Admin)
+		if err != nil {
+			return err
+		}
+		list, err := s.d.Repo.List(ctx, inboxes, f, after, limit+1)
+		if err != nil {
+			return err
+		}
+		if len(list) > limit {
+			list = list[:limit]
+			page.NextCursor = encodeCursor(list[limit-1])
+		}
+		page.Items, err = s.views(ctx, a, list)
+		return err
+	})
+	return page, err
+}
+
+// Get returns one conversation.
+func (s *Service) Get(ctx context.Context, id uuid.UUID) (View, error) {
+	a, err := s.d.Auth.Read(ctx)
+	if err != nil {
+		return View{}, err
+	}
+	var out View
+	err = s.d.Tx.WithTenant(ctxTenant(ctx, a), func(ctx context.Context) error {
+		c, err := s.d.Repo.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.visible(ctx, a, c); err != nil {
+			return err
+		}
+		vs, err := s.views(ctx, a, []domain.Conversation{c})
+		if err != nil {
+			return err
+		}
+		out = vs[0]
+		return nil
+	})
+	return out, err
+}
+
+// Events returns the timeline of a conversation.
+func (s *Service) Events(ctx context.Context, id uuid.UUID) ([]domain.Event, error) {
+	a, err := s.d.Auth.Read(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []domain.Event
+	err = s.d.Tx.WithTenant(ctxTenant(ctx, a), func(ctx context.Context) error {
+		c, err := s.d.Repo.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.visible(ctx, a, c); err != nil {
+			return err
+		}
+		out, err = s.d.Repo.ListEvents(ctx, id)
+		return err
+	})
+	return out, err
+}
+
+// Start returns the active conversation of a contact in an inbox, creating or reopening it
+// (an agent writes first). created is true for a new one. The contact must be writable.
+func (s *Service) Start(ctx context.Context, inbox, contact uuid.UUID) (v View, created bool, err error) {
+	a, err := s.d.Auth.Write(ctx)
+	if err != nil {
+		return View{}, false, err
+	}
+	err = s.d.Tx.WithTenant(ctxTenant(ctx, a), func(ctx context.Context) error {
+		ids, err := s.d.Inboxes.VisibleIDs(ctx, a.UserID, a.Admin)
+		if err != nil {
+			return err
+		}
+		if !contains(ids, inbox) {
+			return domain.ErrNotFound
+		}
+		ok, err := s.d.Contacts.Writable(ctx, contact)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return domain.ErrContactBlocked
+		}
+		uid := a.UserID
+		o, err := s.FindOrCreate(ctx, inbox, contact, domain.ActorUser, &uid)
+		if err != nil {
+			return err
+		}
+		created = o.Created
+		v = View{Conversation: o.Conversation}
+		return nil
+	})
+	return v, created, err
+}
+
+// Resolve closes a conversation. version is the one the caller read (If-Match).
+func (s *Service) Resolve(ctx context.Context, id uuid.UUID, version int32) (View, error) {
+	return s.transition(ctx, id, version, domain.StatusResolved, domain.EventResolved)
+}
+
+// Reopen brings a resolved conversation back to open.
+func (s *Service) Reopen(ctx context.Context, id uuid.UUID, version int32) (View, error) {
+	return s.transition(ctx, id, version, domain.StatusOpen, domain.EventReopened)
+}
+
+func (s *Service) transition(ctx context.Context, id uuid.UUID, version int32, to domain.Status, kind string) (View, error) {
+	a, err := s.d.Auth.Write(ctx)
+	if err != nil {
+		return View{}, err
+	}
+	var out View
+	err = s.d.Tx.WithTenant(ctxTenant(ctx, a), func(ctx context.Context) error {
+		// Lock first: an incoming message takes the same lock, so one of the two goes
+		// first and the other sees the result (the message wins over a resolve, which then
+		// fails with a version conflict and the agent reloads).
+		c, err := s.d.Repo.Lock(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.visible(ctx, a, c); err != nil {
+			return err
+		}
+		if version != 0 && c.Version != version {
+			return domain.ErrVersionConflict
+		}
+		if (to == domain.StatusResolved && !domain.CanResolve(c.Status)) || (to == domain.StatusOpen && !domain.CanReopen(c.Status)) {
+			return domain.ErrInvalidTransition
+		}
+		now := s.d.Clock.Now()
+		c, err = s.d.Repo.SetStatus(ctx, id, to, 0, to == domain.StatusOpen, now)
+		if err != nil {
+			return err
+		}
+		uid := a.UserID
+		if err := s.event(ctx, id, kind, domain.ActorUser, &uid, now); err != nil {
+			return err
+		}
+		vs, err := s.views(ctx, a, []domain.Conversation{c})
+		if err != nil {
+			return err
+		}
+		out = vs[0]
+		return nil
+	})
+	return out, err
+}
+
+// MarkRead moves the person's read position forward to seq (never back, never past the last
+// message). It is idempotent.
+func (s *Service) MarkRead(ctx context.Context, id uuid.UUID, seq int64) error {
+	a, err := s.d.Auth.Read(ctx)
+	if err != nil {
+		return err
+	}
+	if seq < 0 {
+		return errors.New("conversations: negative position")
+	}
+	return s.d.Tx.WithTenant(ctxTenant(ctx, a), func(ctx context.Context) error {
+		c, err := s.d.Repo.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.visible(ctx, a, c); err != nil {
+			return err
+		}
+		return s.d.Repo.MarkRead(ctx, id, a.UserID, min(seq, c.LastSeq), s.d.Clock.Now())
+	})
+}
+
+func contains(ids []uuid.UUID, id uuid.UUID) bool {
+	for _, x := range ids {
+		if x == id {
+			return true
+		}
+	}
+	return false
+}

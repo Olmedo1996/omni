@@ -1,0 +1,58 @@
+package isolation
+
+import (
+	"net/http"
+
+	"github.com/google/uuid"
+
+	"github.com/Olmedo1996/omni/internal/platform/id"
+	"github.com/Olmedo1996/omni/tests/testkit"
+)
+
+// conversationsModule registers the operations and tables of spec 0011.
+func conversationsModule() Module {
+	conv := Ref(func(c Company) uuid.UUID { return c.ConversationID })
+	resolved := Ref(func(c Company) uuid.UUID { return c.ResolvedConversationID })
+	inbox := Ref(func(c Company) uuid.UUID { return c.InboxID })
+	contact := Ref(func(c Company) uuid.UUID { return c.ContactID })
+	ifMatch := func(Company) map[string]string { return map[string]string{"If-Match": `"1"`} }
+	// A filter by an inbox or contact of another company matches nothing: an empty 200,
+	// the same as for an id that does not exist.
+	emptyList := Rejection{Status: http.StatusOK}
+	return Module{
+		Name: "conversations",
+		Seed: seedConversations,
+		Operations: []Operation{
+			{ID: "listConversations", Class: Tenant,
+				PathIDs:    map[string]Ref{"inbox_id": inbox, "contact_id": contact},
+				Plain:      map[string]string{"status": "open", "cursor": "", "limit": "10"},
+				Rejections: map[string]Rejection{"inbox_id": emptyList, "contact_id": emptyList}},
+			{ID: "startConversation", Class: Tenant,
+				Body: func(c Company) map[string]any {
+					return map[string]any{"inbox_id": c.InboxID.String(), "contact_id": c.ContactID.String()}
+				},
+				BodyIDs: map[string]Ref{"inbox_id": inbox, "contact_id": contact}},
+			{ID: "getConversation", Class: Tenant, PathIDs: map[string]Ref{"id": conv}},
+			{ID: "resolveConversation", Class: Tenant, PathIDs: map[string]Ref{"id": conv}, Headers: ifMatch},
+			{ID: "reopenConversation", Class: Tenant, PathIDs: map[string]Ref{"id": resolved}, Headers: ifMatch},
+			{ID: "markConversationRead", Class: Tenant, PathIDs: map[string]Ref{"id": conv},
+				Body: func(Company) map[string]any { return map[string]any{"seq": 0} }},
+			{ID: "listConversationEvents", Class: Tenant, PathIDs: map[string]Ref{"id": conv}},
+		},
+	}
+}
+
+// seedConversations gives the company an open conversation (with a timeline entry and a
+// read position) and a resolved one, and the counter of numbers they use.
+func seedConversations(e *testkit.Env, c *Company) {
+	c.ConversationID, c.ResolvedConversationID = id.New(), id.New()
+	e.Exec(`INSERT INTO conversation_counters (tenant_id, last) VALUES ($1, 2)`, c.ID)
+	e.Exec(`INSERT INTO conversations (id, tenant_id, number, inbox_id, contact_id, status) VALUES ($1, $2, 1, $3, $4, 'open')`,
+		c.ConversationID, c.ID, c.InboxID, c.ContactID)
+	e.Exec(`INSERT INTO conversations (id, tenant_id, number, inbox_id, contact_id, status, resolved_at) VALUES ($1, $2, 2, $3, $4, 'resolved', now())`,
+		c.ResolvedConversationID, c.ID, c.InboxID, c.DeletedContactID)
+	e.Exec(`INSERT INTO conversation_events (id, tenant_id, conversation_id, kind, actor_type) VALUES ($1, $2, $3, 'created', 'contact')`,
+		id.New(), c.ID, c.ConversationID)
+	e.Exec(`INSERT INTO conversation_reads (tenant_id, conversation_id, user_id, last_seen_seq) VALUES ($1, $2, $3, 0)`,
+		c.ID, c.ConversationID, c.AdminID)
+}

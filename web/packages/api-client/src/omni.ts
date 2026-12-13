@@ -20,6 +20,9 @@ import type {
   ContactList,
   ContactNote,
   ContactNoteList,
+  Conversation,
+  ConversationEventList,
+  ConversationList,
   CreateContactRequest,
   CreateInboxRequest,
   CreateInvitationRequest,
@@ -39,8 +42,10 @@ import type {
   ListContactHistoryParams,
   ListContactNotesParams,
   ListContactsParams,
+  ListConversationsParams,
   ListInboxesParams,
   LoginRequest,
+  MarkReadRequest,
   Me,
   Member,
   MemberList,
@@ -57,6 +62,7 @@ import type {
   SetupRequest,
   SetupStatus,
   SignupRequest,
+  StartConversationRequest,
   Tenant,
   TenantForbiddenResponse,
   TenantMembershipList,
@@ -3910,6 +3916,522 @@ export const listContactHistory = async (id: string,
     params?: ListContactHistoryParams, options?: Parameters<typeof customFetch>[1]): Promise<listContactHistoryResponse> => {
 
   return customFetch<listContactHistoryResponse>(getListContactHistoryUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listConversationsResponse200 = {
+  data: ConversationList
+  status: 200
+}
+
+export type listConversationsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listConversationsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listConversationsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listConversationsResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type listConversationsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listConversationsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listConversationsResponseSuccess = (listConversationsResponse200) & {
+  headers: Headers;
+};
+export type listConversationsResponseError = (listConversationsResponse401 | listConversationsResponse403 | listConversationsResponse409 | listConversationsResponse422 | listConversationsResponse429 | listConversationsResponse503) & {
+  headers: Headers;
+};
+
+export type listConversationsResponse = (listConversationsResponseSuccess | listConversationsResponseError)
+
+export const getListConversationsUrl = (params?: ListConversationsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/conversations?${stringifiedParams}` : `/api/v1/conversations`
+}
+
+/**
+ * Permission conversations.read. Lists the conversations of the inboxes the person can see (all of them for an administrator, the ones they belong to otherwise), newest activity first. Keyset pagination: 30 by default, 100 at most. An invalid cursor is a 422 invalid_cursor.
+ * @summary Conversations
+ */
+export const listConversations = async (params?: ListConversationsParams, options?: Parameters<typeof customFetch>[1]): Promise<listConversationsResponse> => {
+
+  return customFetch<listConversationsResponse>(getListConversationsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type startConversationResponse200 = {
+  data: Conversation
+  status: 200
+}
+
+export type startConversationResponse201 = {
+  data: Conversation
+  status: 201
+}
+
+export type startConversationResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type startConversationResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type startConversationResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type startConversationResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type startConversationResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type startConversationResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type startConversationResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type startConversationResponseSuccess = (startConversationResponse200 | startConversationResponse201) & {
+  headers: Headers;
+};
+export type startConversationResponseError = (startConversationResponse401 | startConversationResponse403 | startConversationResponse404 | startConversationResponse409 | startConversationResponse422 | startConversationResponse429 | startConversationResponse503) & {
+  headers: Headers;
+};
+
+export type startConversationResponse = (startConversationResponseSuccess | startConversationResponseError)
+
+export const getStartConversationUrl = () => {
+
+
+
+
+  return `/api/v1/conversations`
+}
+
+/**
+ * Permission conversations.write. Requires X-CSRF-Token. Returns the active conversation of the contact in the inbox (200), reopens a recently resolved one (200) or creates a new one (201). A blocked, deleted or erased contact is a 409 contact_not_writable; an inbox the person cannot see is a 404.
+ * @summary Start a conversation with a contact
+ */
+export const startConversation = async (startConversationRequest: StartConversationRequest, options?: Parameters<typeof customFetch>[1]): Promise<startConversationResponse> => {
+
+  return customFetch<startConversationResponse>(getStartConversationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(startConversationRequest)
+  }
+);}
+
+
+
+export type getConversationResponse200 = {
+  data: Conversation
+  status: 200
+}
+
+export type getConversationResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getConversationResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getConversationResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getConversationResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getConversationResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getConversationResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getConversationResponseSuccess = (getConversationResponse200) & {
+  headers: Headers;
+};
+export type getConversationResponseError = (getConversationResponse401 | getConversationResponse403 | getConversationResponse404 | getConversationResponse409 | getConversationResponse429 | getConversationResponse503) & {
+  headers: Headers;
+};
+
+export type getConversationResponse = (getConversationResponseSuccess | getConversationResponseError)
+
+export const getGetConversationUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}`
+}
+
+/**
+ * Permission conversations.read. A conversation of an inbox the person cannot see is a 404.
+ * @summary A conversation
+ */
+export const getConversation = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<getConversationResponse> => {
+
+  return customFetch<getConversationResponse>(getGetConversationUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type resolveConversationResponse200 = {
+  data: Conversation
+  status: 200
+}
+
+export type resolveConversationResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type resolveConversationResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type resolveConversationResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type resolveConversationResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type resolveConversationResponse428 = {
+  data: PreconditionRequiredResponse
+  status: 428
+}
+
+export type resolveConversationResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type resolveConversationResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type resolveConversationResponseSuccess = (resolveConversationResponse200) & {
+  headers: Headers;
+};
+export type resolveConversationResponseError = (resolveConversationResponse401 | resolveConversationResponse403 | resolveConversationResponse404 | resolveConversationResponse409 | resolveConversationResponse428 | resolveConversationResponse429 | resolveConversationResponse503) & {
+  headers: Headers;
+};
+
+export type resolveConversationResponse = (resolveConversationResponseSuccess | resolveConversationResponseError)
+
+export const getResolveConversationUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/resolve`
+}
+
+/**
+ * Permission conversations.write. Requires X-CSRF-Token and If-Match with the version read. Only an active conversation can be resolved (409 invalid_transition). If the contact wrote meanwhile the version changed and it is a 409 version_conflict.
+ * @summary Resolve a conversation
+ */
+export const resolveConversation = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<resolveConversationResponse> => {
+
+  return customFetch<resolveConversationResponse>(getResolveConversationUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type reopenConversationResponse200 = {
+  data: Conversation
+  status: 200
+}
+
+export type reopenConversationResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type reopenConversationResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type reopenConversationResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type reopenConversationResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type reopenConversationResponse428 = {
+  data: PreconditionRequiredResponse
+  status: 428
+}
+
+export type reopenConversationResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type reopenConversationResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type reopenConversationResponseSuccess = (reopenConversationResponse200) & {
+  headers: Headers;
+};
+export type reopenConversationResponseError = (reopenConversationResponse401 | reopenConversationResponse403 | reopenConversationResponse404 | reopenConversationResponse409 | reopenConversationResponse428 | reopenConversationResponse429 | reopenConversationResponse503) & {
+  headers: Headers;
+};
+
+export type reopenConversationResponse = (reopenConversationResponseSuccess | reopenConversationResponseError)
+
+export const getReopenConversationUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/reopen`
+}
+
+/**
+ * Permission conversations.write. Requires X-CSRF-Token and If-Match. Only a resolved conversation can be reopened (409 invalid_transition); if the contact already has another active conversation in the inbox it is a 409 active_conversation_exists.
+ * @summary Reopen a resolved conversation
+ */
+export const reopenConversation = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<reopenConversationResponse> => {
+
+  return customFetch<reopenConversationResponse>(getReopenConversationUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type markConversationReadResponse204 = {
+  data: void
+  status: 204
+}
+
+export type markConversationReadResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type markConversationReadResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type markConversationReadResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type markConversationReadResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type markConversationReadResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type markConversationReadResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type markConversationReadResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type markConversationReadResponseSuccess = (markConversationReadResponse204) & {
+  headers: Headers;
+};
+export type markConversationReadResponseError = (markConversationReadResponse401 | markConversationReadResponse403 | markConversationReadResponse404 | markConversationReadResponse409 | markConversationReadResponse422 | markConversationReadResponse429 | markConversationReadResponse503) & {
+  headers: Headers;
+};
+
+export type markConversationReadResponse = (markConversationReadResponseSuccess | markConversationReadResponseError)
+
+export const getMarkConversationReadUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/read`
+}
+
+/**
+ * Permission conversations.read. Requires X-CSRF-Token. Idempotent and monotonic: the position of the person only moves forward and never past the last message.
+ * @summary Mark a conversation as read up to a message
+ */
+export const markConversationRead = async (id: string,
+    markReadRequest: MarkReadRequest, options?: Parameters<typeof customFetch>[1]): Promise<markConversationReadResponse> => {
+
+  return customFetch<markConversationReadResponse>(getMarkConversationReadUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(markReadRequest)
+  }
+);}
+
+
+
+export type listConversationEventsResponse200 = {
+  data: ConversationEventList
+  status: 200
+}
+
+export type listConversationEventsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listConversationEventsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listConversationEventsResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type listConversationEventsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listConversationEventsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listConversationEventsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listConversationEventsResponseSuccess = (listConversationEventsResponse200) & {
+  headers: Headers;
+};
+export type listConversationEventsResponseError = (listConversationEventsResponse401 | listConversationEventsResponse403 | listConversationEventsResponse404 | listConversationEventsResponse409 | listConversationEventsResponse429 | listConversationEventsResponse503) & {
+  headers: Headers;
+};
+
+export type listConversationEventsResponse = (listConversationEventsResponseSuccess | listConversationEventsResponseError)
+
+export const getListConversationEventsUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/events`
+}
+
+/**
+ * Permission conversations.read. What happened to the conversation, oldest first (at most 500).
+ * @summary Timeline of a conversation
+ */
+export const listConversationEvents = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<listConversationEventsResponse> => {
+
+  return customFetch<listConversationEventsResponse>(getListConversationEventsUrl(id),
   {
     ...options,
     method: 'GET'

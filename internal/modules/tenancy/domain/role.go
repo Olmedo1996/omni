@@ -48,6 +48,13 @@ const (
 	PermContactsErase  Permission = "contacts.erase"
 )
 
+// Permissions of spec 0011 (conversations). Every role reads and writes the conversations of
+// the inboxes it can see; who may do what inside them (claim, transfer) is spec 0014.
+const (
+	PermConversationsRead  Permission = "conversations.read"
+	PermConversationsWrite Permission = "conversations.write"
+)
+
 var permissions = map[Role]map[Permission]bool{
 	RoleAdmin: {
 		PermTenantRead: true, PermMembersRead: true, PermTenantUpdate: true,
@@ -55,14 +62,17 @@ var permissions = map[Role]map[Permission]bool{
 		PermInboxesRead: true, PermInboxesManage: true,
 		PermContactsRead: true, PermContactsWrite: true, PermContactsBlock: true,
 		PermContactsDelete: true, PermContactsErase: true,
+		PermConversationsRead: true, PermConversationsWrite: true,
 	},
 	RoleSupervisor: {
 		PermTenantRead: true, PermMembersRead: true, PermInboxesRead: true,
 		PermContactsRead: true, PermContactsWrite: true, PermContactsBlock: true,
+		PermConversationsRead: true, PermConversationsWrite: true,
 	},
 	RoleAgent: {
 		PermTenantRead: true, PermMembersRead: true, PermInboxesRead: true,
 		PermContactsRead: true, PermContactsWrite: true,
+		PermConversationsRead: true, PermConversationsWrite: true,
 	},
 }
 

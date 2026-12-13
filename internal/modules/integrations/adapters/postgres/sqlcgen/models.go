@@ -98,6 +98,45 @@ type ContactNote struct {
 	CreatedAt    time.Time
 }
 
+type Conversation struct {
+	ID              uuid.UUID
+	TenantID        uuid.UUID
+	Number          int64
+	InboxID         uuid.UUID
+	ContactID       uuid.UUID
+	Status          string
+	LastSeq         int64
+	LastIncomingSeq int64
+	Version         int32
+	LastActivityAt  time.Time
+	ResolvedAt      *time.Time
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+}
+
+type ConversationCounter struct {
+	TenantID uuid.UUID
+	Last     int64
+}
+
+type ConversationEvent struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	ConversationID uuid.UUID
+	Kind           string
+	ActorType      string
+	ActorID        *uuid.UUID
+	CreatedAt      time.Time
+}
+
+type ConversationRead struct {
+	TenantID       uuid.UUID
+	ConversationID uuid.UUID
+	UserID         uuid.UUID
+	LastSeenSeq    int64
+	UpdatedAt      time.Time
+}
+
 type Inbox struct {
 	ID               uuid.UUID
 	TenantID         uuid.UUID

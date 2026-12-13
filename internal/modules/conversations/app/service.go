@@ -1,0 +1,109 @@
+// Package app holds the use cases of conversations (spec 0011).
+package app
+
+import (
+	"context"
+	"log/slog"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/Olmedo1996/omni/internal/modules/conversations/domain"
+	"github.com/Olmedo1996/omni/internal/platform/clock"
+	ptenancy "github.com/Olmedo1996/omni/internal/platform/tenancy"
+)
+
+// Actor is the validated person of a request.
+type Actor struct {
+	TenantID, UserID uuid.UUID
+	Admin            bool
+}
+
+// Auth authorises a request for read or write (tenancy, adapted by the module).
+type Auth interface {
+	Read(ctx context.Context) (Actor, error)
+	Write(ctx context.Context) (Actor, error)
+}
+
+// TxRunner runs fn in a transaction of the company of ctx.
+type TxRunner interface {
+	WithTenant(ctx context.Context, fn func(ctx context.Context) error) error
+}
+
+// Inboxes is what conversations needs of the inboxes module.
+type Inboxes interface {
+	// ReopenWindowDays is how many days after resolving a new message reopens the conversation.
+	ReopenWindowDays(ctx context.Context, inbox uuid.UUID) (int, error)
+	// VisibleIDs are the inboxes the person may see conversations of.
+	VisibleIDs(ctx context.Context, user uuid.UUID, admin bool) ([]uuid.UUID, error)
+}
+
+// Contacts is what conversations needs of the contacts module.
+type Contacts interface {
+	// Writable reports whether an agent may start a conversation with the contact: it exists,
+	// is not blocked, deleted or erased. A contact that does not exist (or is another
+	// company's) is domain.ErrNotFound.
+	Writable(ctx context.Context, contact uuid.UUID) (bool, error)
+}
+
+// ListFilter selects conversations. Zero values mean "any".
+type ListFilter struct {
+	Status    domain.Status
+	InboxID   uuid.UUID
+	ContactID uuid.UUID
+	Cursor    string
+	Limit     int
+}
+
+// Repository is the persistence of conversations, in the transaction of the context.
+type Repository interface {
+	NextNumber(ctx context.Context) (int64, error)
+	LockPair(ctx context.Context, inbox, contact uuid.UUID) error
+	Insert(ctx context.Context, c domain.Conversation) (domain.Conversation, error)
+	Get(ctx context.Context, id uuid.UUID) (domain.Conversation, error)
+	Lock(ctx context.Context, id uuid.UUID) (domain.Conversation, error)
+	// ActiveForPair locks the active conversation of the pair, or domain.ErrNotFound.
+	ActiveForPair(ctx context.Context, inbox, contact uuid.UUID) (domain.Conversation, error)
+	// LastResolvedForPair locks the latest resolved one, or domain.ErrNotFound.
+	LastResolvedForPair(ctx context.Context, inbox, contact uuid.UUID) (domain.Conversation, error)
+	// SetStatus changes the status and bumps version. expectedVersion 0 skips the check;
+	// otherwise a different version is domain.ErrVersionConflict.
+	SetStatus(ctx context.Context, id uuid.UUID, status domain.Status, expectedVersion int32, touch bool, now time.Time) (domain.Conversation, error)
+	Touch(ctx context.Context, id uuid.UUID, now time.Time) error
+	List(ctx context.Context, inboxes []uuid.UUID, f ListFilter, after *Cursor, limit int) ([]domain.Conversation, error)
+	InsertEvent(ctx context.Context, e domain.Event) error
+	ListEvents(ctx context.Context, conversation uuid.UUID) ([]domain.Event, error)
+	MarkRead(ctx context.Context, conversation, user uuid.UUID, seq int64, now time.Time) error
+	ReadPositions(ctx context.Context, user uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]int64, error)
+}
+
+// Deps are what the service needs.
+type Deps struct {
+	Auth     Auth
+	Tx       TxRunner
+	Repo     Repository
+	Inboxes  Inboxes
+	Contacts Contacts
+	Clock    clock.Clock
+	IDs      interface{ New() uuid.UUID }
+	Logger   *slog.Logger
+}
+
+// Service is the conversations use cases.
+type Service struct{ d Deps }
+
+// NewService returns the service.
+func NewService(d Deps) *Service {
+	if d.Clock == nil {
+		d.Clock = clock.System{}
+	}
+	if d.Logger == nil {
+		d.Logger = slog.Default()
+	}
+	return &Service{d: d}
+}
+
+// ctxTenant puts the company of the validated person in ctx for tx.WithTenant.
+func ctxTenant(ctx context.Context, a Actor) context.Context {
+	return ptenancy.WithTenantID(ctx, a.TenantID)
+}
