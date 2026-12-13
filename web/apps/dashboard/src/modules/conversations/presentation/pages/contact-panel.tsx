@@ -1,3 +1,5 @@
+import { FormError } from '@omni/ui/components/form-alert';
+import { SelectField } from '@omni/ui/components/select-field';
 import { Skeleton } from '@omni/ui/components/skeleton';
 import { Link } from '@tanstack/react-router';
 import { MailIcon, PhoneIcon } from 'lucide-react';
@@ -5,8 +7,28 @@ import { useTranslation } from 'react-i18next';
 
 import { contactDisplayName, useContact } from '@/modules/contacts';
 
-/** The contact of the open conversation, always next to it (spec 0015 §9). */
-export function ContactPanel({ contactId }: { contactId: string }) {
+import { type Conversation, PRIORITIES, type Priority } from '../../domain/conversation';
+import { TagsEditor } from '../components/tags-editor';
+import { useSetPriority, useSetTags } from '../hooks/mutations';
+import { useTagSuggestions } from '../hooks/queries';
+import { useDateText } from '../view-models/dates';
+import { errorMessage } from '../view-models/messages';
+
+/**
+ * The right column of the open conversation (spec 0015 §9, spec 0018): the contact, the actions
+ * on the conversation (priority, tags) and its information (number, start, first reply).
+ */
+export function ContactPanel({ conversation }: { conversation: Conversation }) {
+  return (
+    <div className="flex flex-col divide-y">
+      <ContactSection contactId={conversation.contactId} />
+      <ActionsSection c={conversation} />
+      <InformationSection c={conversation} />
+    </div>
+  );
+}
+
+function ContactSection({ contactId }: { contactId: string }) {
   const { t } = useTranslation();
   const q = useContact(contactId);
   if (q.isPending) {
@@ -42,6 +64,61 @@ export function ContactPanel({ contactId }: { contactId: string }) {
       >
         {t('conversations.contact.open')}
       </Link>
+    </section>
+  );
+}
+
+function ActionsSection({ c }: { c: Conversation }) {
+  const { t } = useTranslation();
+  const setPriority = useSetPriority(c.id);
+  const setTags = useSetTags(c.id);
+  const suggestions = useTagSuggestions().data ?? [];
+  const error = setPriority.error ?? setTags.error;
+  return (
+    <section aria-label={t('conversations.panel.actions')} className="flex flex-col gap-3 p-4 text-sm">
+      <h3 className="text-sm font-semibold">{t('conversations.panel.actions')}</h3>
+      <SelectField
+        id={`priority-${c.id}`}
+        label={t('conversations.panel.priority')}
+        value={c.priority}
+        disabled={setPriority.isPending}
+        onValueChange={(v) => setPriority.mutate({ priority: v as Priority, version: c.version })}
+        options={PRIORITIES.map((p) => ({ value: p, label: t(`conversations.priority.${p}`) }))}
+      />
+      <div className="flex flex-col gap-1">
+        <span className="text-sm font-medium">{t('conversations.panel.tags')}</span>
+        <TagsEditor
+          tags={c.tags}
+          suggestions={suggestions.map((s) => s.tag)}
+          disabled={setTags.isPending}
+          onChange={(tags) => setTags.mutate(tags)}
+        />
+      </div>
+      {error ? <FormError message={errorMessage(t, error)} /> : null}
+    </section>
+  );
+}
+
+function InformationSection({ c }: { c: Conversation }) {
+  const { t } = useTranslation();
+  const date = useDateText();
+  const rows: [string, string][] = [
+    [t('conversations.panel.reference'), `#${c.number}`],
+    [t('conversations.panel.status'), t(`conversations.status.${c.status}`)],
+    [t('conversations.panel.started'), c.createdAt ? date(c.createdAt) : '—'],
+    [t('conversations.panel.firstReply'), c.firstReplyAt ? date(c.firstReplyAt) : t('conversations.panel.noReplyYet')],
+  ];
+  return (
+    <section aria-label={t('conversations.panel.information')} className="flex flex-col gap-2 p-4 text-sm">
+      <h3 className="text-sm font-semibold">{t('conversations.panel.information')}</h3>
+      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
+        {rows.map(([k, v]) => (
+          <div key={k} className="contents">
+            <dt className="text-muted-foreground">{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+      </dl>
     </section>
   );
 }

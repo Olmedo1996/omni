@@ -1,5 +1,5 @@
 import { getGetMeMockHandler } from '@omni/api-client/msw';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
@@ -80,6 +80,7 @@ function base() {
     http.get('*/api/v1/conversations/counts', () =>
       HttpResponse.json({ mine: 2, unassigned: 5, open: 9, resolved: 40 }),
     ),
+    http.get('*/api/v1/conversations/tags', () => HttpResponse.json({ items: [{ tag: 'vip', uses: 4 }] })),
     http.get('*/api/v1/tenant/members', () => HttpResponse.json({ items: [] })),
   ];
 }
@@ -259,5 +260,90 @@ describe('/ (inbox)', () => {
     const rows = screen.getAllByRole('link', { name: /^Conversación n\.º/ });
     expect(rows.length).toBeGreaterThan(5);
     expect(rows.length).toBeLessThan(80);
+  });
+
+  it('shows the preview, priority, tags and age in each row', async () => {
+    server.use(
+      ...base(),
+      http.get('*/api/v1/conversations', () =>
+        HttpResponse.json({
+          items: [
+            conv({
+              last_message_preview: 'Hola, necesito ayuda',
+              last_message_direction: 'incoming',
+              priority: 'high',
+              tags: ['vip', 'facturación', 'a', 'b'],
+            }),
+            conv({
+              id: 'k2',
+              number: 8,
+              last_message_preview: 'Claro, te ayudo',
+              last_message_direction: 'outgoing',
+            }),
+          ],
+        }),
+      ),
+    );
+    renderApp('/');
+    const row = await screen.findByRole('link', { name: 'Conversación n.º 7' });
+    expect(row).toHaveTextContent('Hola, necesito ayuda');
+    expect(within(row).getByRole('img', { name: 'Prioridad Alta' })).toBeInTheDocument();
+    expect(row).toHaveTextContent('vip');
+    expect(row).toHaveTextContent('+1');
+    const answered = screen.getByRole('link', { name: 'Conversación n.º 8' });
+    expect(within(answered).getByLabelText('Respondiste tú o tu equipo')).toBeInTheDocument();
+    expect(within(answered).queryByRole('img', { name: /Prioridad/ })).not.toBeInTheDocument();
+  });
+
+  it('changes the priority with the version it read and edits the tags as a whole set', async () => {
+    const calls: { url: string; ifMatch: string | null; body: Record<string, unknown> }[] = [];
+    let current = conv({ tags: ['vip'] });
+    server.use(
+      ...base(),
+      http.get('*/api/v1/conversations', () => HttpResponse.json({ items: [current] })),
+      http.get('*/api/v1/conversations/k1', () => HttpResponse.json(current)),
+      http.get('*/api/v1/conversations/k1/messages', () => HttpResponse.json({ items: [message()], has_more: false })),
+      http.put('*/api/v1/conversations/k1/priority', async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        calls.push({ url: 'priority', ifMatch: request.headers.get('If-Match'), body });
+        current = conv({ ...current, priority: body.priority, version: 4 });
+        return HttpResponse.json(current);
+      }),
+      http.put('*/api/v1/conversations/k1/tags', async ({ request }) => {
+        const body = (await request.json()) as { tags: string[] };
+        calls.push({ url: 'tags', ifMatch: null, body });
+        current = conv({ ...current, tags: body.tags });
+        return HttpResponse.json(current);
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/c/k1');
+    await user.click(await screen.findByRole('combobox', { name: 'Prioridad' }));
+    await user.click(await screen.findByRole('option', { name: 'Alta' }));
+    await waitFor(() => expect(calls[0]).toBeDefined());
+    expect(calls[0]).toMatchObject({ url: 'priority', ifMatch: '"3"', body: { priority: 'high' } });
+
+    const add = screen.getByRole('combobox', { name: 'Añadir etiqueta' });
+    await user.type(add, '  Facturación{Enter}');
+    await waitFor(() => expect(calls[1]).toBeDefined());
+    expect(calls[1]).toMatchObject({ url: 'tags', body: { tags: ['vip', 'facturación'] } });
+
+    await user.click(await screen.findByRole('button', { name: 'Quitar la etiqueta vip' }));
+    await waitFor(() => expect(calls[2]).toBeDefined());
+    expect(calls[2]?.body).toEqual({ tags: ['facturación'] });
+  });
+
+  it('shows the reference, the start and the first reply in the information section', async () => {
+    server.use(
+      ...base(),
+      http.get('*/api/v1/conversations', () => HttpResponse.json({ items: [conv()] })),
+      http.get('*/api/v1/conversations/k1', () => HttpResponse.json(conv({ first_reply_at: '2026-12-10T10:30:00Z' }))),
+      http.get('*/api/v1/conversations/k1/messages', () => HttpResponse.json({ items: [], has_more: false })),
+    );
+    renderApp('/c/k1');
+    const info = await screen.findByRole('region', { name: 'Información' });
+    expect(within(info).getByText('#7')).toBeInTheDocument();
+    expect(within(info).getByText('Referencia')).toBeInTheDocument();
+    expect(within(info).queryByText('Todavía no')).not.toBeInTheDocument();
   });
 });

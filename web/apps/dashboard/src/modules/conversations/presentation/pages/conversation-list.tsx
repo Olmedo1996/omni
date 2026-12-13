@@ -1,16 +1,19 @@
+import { Avatar, AvatarFallback } from '@omni/ui/components/avatar';
 import { Badge } from '@omni/ui/components/badge';
 import { Button } from '@omni/ui/components/button';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@omni/ui/components/empty';
 import { Skeleton } from '@omni/ui/components/skeleton';
 import { Link } from '@tanstack/react-router';
-import { InboxIcon } from 'lucide-react';
+import { CornerUpLeftIcon, InboxIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+
 import { contactDisplayName, useContact } from '@/modules/contacts';
 import type { Conversation, ConversationFilter } from '../../domain/conversation';
+import { PriorityMark } from '../components/priority-mark';
 import { VirtualList } from '../components/virtual-list';
 import { useConversationList, useCounts } from '../hooks/queries';
+import { ageText } from '../view-models/age';
 import { cx as cn } from '../view-models/classes';
-import { useDateText } from '../view-models/dates';
 
 export const FILTERS: ConversationFilter[] = ['mine', 'unassigned', 'open', 'resolved'];
 
@@ -51,35 +54,68 @@ export function ContactName({ id }: { id: string }) {
   return <>{name || t('conversations.row.unknownContact')}</>;
 }
 
+/** Initials of a name for the avatar; "?" when the contact has none. */
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const letters = [parts[0], parts.length > 1 ? parts[parts.length - 1] : undefined]
+    .map((p) => (p ? Array.from(p)[0] : ''))
+    .join('');
+  return letters.toUpperCase() || '?';
+}
+
+/**
+ * One conversation of the list: who, how long ago, the start of the last message (with an arrow
+ * when we wrote it), the priority and the tags. Everything comes with the list: no request per row.
+ */
 function Row({ c, active }: { c: Conversation; active: boolean }) {
-  const { t } = useTranslation();
-  const date = useDateText();
+  const { t, i18n } = useTranslation();
+  const contact = useContact(c.contactId).data;
+  const name = contact ? contactDisplayName(contact) : '';
+  const answered = c.lastMessageDirection === 'outgoing';
   return (
     <Link
       to="/c/$conversationId"
       params={{ conversationId: c.id }}
       aria-current={active ? 'true' : undefined}
       aria-label={t('conversations.row.number', { number: c.number })}
-      className={cn('flex flex-col gap-1 border-b px-4 py-3 text-sm hover:bg-muted/60', active && 'bg-muted')}
+      className={cn('flex gap-3 border-b px-3 py-3 text-sm hover:bg-muted/60', active && 'bg-muted')}
     >
-      <span className="flex items-center gap-2">
-        {c.unread ? (
-          <span
-            role="img"
-            aria-label={t('conversations.row.unread')}
-            className="size-2 shrink-0 rounded-full bg-primary"
-          />
-        ) : null}
-        <span className={cn('min-w-0 flex-1 truncate', c.unread ? 'font-semibold' : 'font-medium')}>
-          <ContactName id={c.contactId} />
+      <Avatar size="lg" aria-hidden="true">
+        <AvatarFallback>{initials(name)}</AvatarFallback>
+      </Avatar>
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="flex items-center gap-2">
+          <span className={cn('min-w-0 flex-1 truncate', c.unread ? 'font-semibold' : 'font-medium')}>
+            <ContactName id={c.contactId} />
+          </span>
+          <PriorityMark priority={c.priority} />
+          <time dateTime={c.lastActivityAt.toISOString()} className="shrink-0 text-xs text-muted-foreground">
+            {ageText(c.lastActivityAt, new Date(), i18n.language)}
+          </time>
         </span>
-        <span className="shrink-0 text-xs text-muted-foreground">#{c.number}</span>
-      </span>
-      <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-        <Badge variant={c.status === 'resolved' ? 'outline' : 'secondary'}>
-          {t(`conversations.status.${c.status}`)}
-        </Badge>
-        <time dateTime={c.lastActivityAt.toISOString()}>{date(c.lastActivityAt)}</time>
+        <span className={cn('flex items-center gap-1 text-xs', c.unread ? 'text-foreground' : 'text-muted-foreground')}>
+          {answered ? (
+            <CornerUpLeftIcon className="size-3 shrink-0" aria-label={t('conversations.row.answered')} />
+          ) : null}
+          <span className="truncate">{c.lastMessagePreview || t('conversations.row.noMessages')}</span>
+          {c.unread ? (
+            <span
+              role="img"
+              aria-label={t('conversations.row.unread')}
+              className="ml-auto size-2 shrink-0 rounded-full bg-primary"
+            />
+          ) : null}
+        </span>
+        <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+          <span>#{c.number}</span>
+          {c.status === 'resolved' ? <Badge variant="outline">{t(`conversations.status.${c.status}`)}</Badge> : null}
+          {c.tags.slice(0, 3).map((tag) => (
+            <Badge key={tag} variant="secondary">
+              {tag}
+            </Badge>
+          ))}
+          {c.tags.length > 3 ? <span>+{c.tags.length - 3}</span> : null}
+        </span>
       </span>
     </Link>
   );
@@ -127,7 +163,7 @@ export function ConversationList({ filter, activeId }: { filter: ConversationFil
     <VirtualList
       items={items}
       itemKey={(c) => c.id}
-      estimate={68}
+      estimate={92}
       label={t('conversations.inbox.title')}
       render={(c) => <Row c={c} active={c.id === activeId} />}
       footer={

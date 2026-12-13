@@ -69,7 +69,7 @@ function OpenConversation({ id }: { id: string }) {
 
 function ConversationContact({ id }: { id: string }) {
   const conv = useConversation(id).data;
-  return conv ? <ContactPanel contactId={conv.contactId} /> : null;
+  return conv ? <ContactPanel conversation={conv} /> : null;
 }
 
 /** The inbox: filters and list on the left, the open conversation on the right (spec 0015). */
