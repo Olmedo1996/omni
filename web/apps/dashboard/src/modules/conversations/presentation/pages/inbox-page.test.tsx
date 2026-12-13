@@ -77,6 +77,9 @@ function base() {
       }),
     ),
     http.get('*/api/v1/contacts/p1', () => HttpResponse.json(contact)),
+    http.get('*/api/v1/conversations/counts', () =>
+      HttpResponse.json({ mine: 2, unassigned: 5, open: 9, resolved: 40 }),
+    ),
     http.get('*/api/v1/tenant/members', () => HttpResponse.json({ items: [] })),
   ];
 }
@@ -103,7 +106,8 @@ describe('/ (inbox)', () => {
     expect(screen.getByRole('img', { name: 'Sin leer' })).toBeInTheDocument();
     expect(urls[0]?.searchParams.get('status')).toBe('open');
 
-    await user.click(screen.getByRole('button', { name: 'Mías' }));
+    expect(await screen.findByRole('button', { name: /^Sin asignar\s*5$/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Mías/ }));
     await waitFor(() => expect(urls.at(-1)?.searchParams.get('assignee')).toBe('me'));
   });
 
@@ -243,5 +247,17 @@ describe('/ (inbox)', () => {
     await user.click(document.body);
     await user.keyboard('?');
     expect(await screen.findByRole('dialog', { name: 'Atajos de teclado' })).toBeInTheDocument();
+  });
+  it('renders only the rows that fit on screen when the list is long', async () => {
+    const many = Array.from({ length: 300 }, (_, i) => conv({ id: `k${i}`, number: i + 1 }));
+    server.use(
+      ...base(),
+      http.get('*/api/v1/conversations', () => HttpResponse.json({ items: many })),
+    );
+    renderApp('/');
+    await screen.findByRole('link', { name: 'Conversación n.º 1' });
+    const rows = screen.getAllByRole('link', { name: /^Conversación n\.º/ });
+    expect(rows.length).toBeGreaterThan(5);
+    expect(rows.length).toBeLessThan(80);
   });
 });

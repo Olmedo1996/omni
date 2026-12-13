@@ -1,6 +1,7 @@
 import {
   assignConversation,
   claimConversation,
+  countConversations,
   getConversation,
   listConversationMessages,
   listConversations,
@@ -14,6 +15,7 @@ import { ApiError, UnauthenticatedError } from '@/shared/http/api-error';
 
 import {
   type Conversation,
+  type ConversationCounts,
   type ConversationFilter,
   type ConversationPage,
   type DeliveryStatus,
@@ -148,6 +150,14 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
     const d = res.data as unknown;
     if (!isRec(d) || !Array.isArray(d.items)) throw bad(res);
     return { items: d.items.map((c) => toConversation(res, c)), nextCursor: nullableStr(d.next_cursor) };
+  }
+
+  async counts(): Promise<ConversationCounts> {
+    const res = await countConversations();
+    ensure(res, 200);
+    const d = res.data as unknown;
+    if (!isRec(d) || !num(d.mine) || !num(d.unassigned) || !num(d.open) || !num(d.resolved)) throw bad(res);
+    return { mine: d.mine, unassigned: d.unassigned, open: d.open, resolved: d.resolved };
   }
 
   async get(id: string): Promise<Conversation> {

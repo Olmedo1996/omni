@@ -34,6 +34,9 @@ export interface Message {
 
 export type ConversationFilter = 'mine' | 'unassigned' | 'open' | 'resolved';
 
+/** The numbers shown on the tabs; the keys are the filters. */
+export type ConversationCounts = Record<ConversationFilter, number>;
+
 export interface ConversationPage {
   items: Conversation[];
   nextCursor: string | null;

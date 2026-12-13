@@ -20,8 +20,8 @@ jobs:
       - uses: actions/checkout@v5
       - run: touch .env
       - uses: jdx/mise-action@v3
-      - name: Carga de ingesta
+      - name: Carga de ingesta y entrega en tiempo real
         env:
           LOAD_RATE: ${{ inputs.rate || '200' }}
           LOAD_SECONDS: ${{ inputs.seconds || '600' }}
-        run: go test -tags='integration load' -run TestLoad_IngestionBaseline -timeout 40m -v ./internal/bootstrap
+        run: go test -tags='integration load' -run 'TestLoad_IngestionBaseline|TestLoad_RealtimeFanout' -timeout 40m -v ./internal/bootstrap

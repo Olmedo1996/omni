@@ -7,7 +7,8 @@ import { InboxIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { contactDisplayName, useContact } from '@/modules/contacts';
 import type { Conversation, ConversationFilter } from '../../domain/conversation';
-import { useConversationList } from '../hooks/queries';
+import { VirtualList } from '../components/virtual-list';
+import { useConversationList, useCounts } from '../hooks/queries';
 import { cx as cn } from '../view-models/classes';
 import { useDateText } from '../view-models/dates';
 
@@ -21,6 +22,7 @@ export function FilterBar({
   onChange: (f: ConversationFilter) => void;
 }) {
   const { t } = useTranslation();
+  const counts = useCounts().data;
   return (
     <fieldset aria-label={t('conversations.filters.label')} className="m-0 min-w-0 flex flex-wrap gap-1 border-b p-2">
       {FILTERS.map((f) => (
@@ -33,6 +35,7 @@ export function FilterBar({
           onClick={() => onChange(f)}
         >
           {t(`conversations.filters.${f}`)}
+          {counts ? <span className="ml-1 text-xs tabular-nums text-muted-foreground">{counts[f]}</span> : null}
         </Button>
       ))}
     </fieldset>
@@ -52,35 +55,33 @@ function Row({ c, active }: { c: Conversation; active: boolean }) {
   const { t } = useTranslation();
   const date = useDateText();
   return (
-    <li>
-      <Link
-        to="/c/$conversationId"
-        params={{ conversationId: c.id }}
-        aria-current={active ? 'true' : undefined}
-        aria-label={t('conversations.row.number', { number: c.number })}
-        className={cn('flex flex-col gap-1 border-b px-4 py-3 text-sm hover:bg-muted/60', active && 'bg-muted')}
-      >
-        <span className="flex items-center gap-2">
-          {c.unread ? (
-            <span
-              role="img"
-              aria-label={t('conversations.row.unread')}
-              className="size-2 shrink-0 rounded-full bg-primary"
-            />
-          ) : null}
-          <span className={cn('min-w-0 flex-1 truncate', c.unread ? 'font-semibold' : 'font-medium')}>
-            <ContactName id={c.contactId} />
-          </span>
-          <span className="shrink-0 text-xs text-muted-foreground">#{c.number}</span>
+    <Link
+      to="/c/$conversationId"
+      params={{ conversationId: c.id }}
+      aria-current={active ? 'true' : undefined}
+      aria-label={t('conversations.row.number', { number: c.number })}
+      className={cn('flex flex-col gap-1 border-b px-4 py-3 text-sm hover:bg-muted/60', active && 'bg-muted')}
+    >
+      <span className="flex items-center gap-2">
+        {c.unread ? (
+          <span
+            role="img"
+            aria-label={t('conversations.row.unread')}
+            className="size-2 shrink-0 rounded-full bg-primary"
+          />
+        ) : null}
+        <span className={cn('min-w-0 flex-1 truncate', c.unread ? 'font-semibold' : 'font-medium')}>
+          <ContactName id={c.contactId} />
         </span>
-        <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-          <Badge variant={c.status === 'resolved' ? 'outline' : 'secondary'}>
-            {t(`conversations.status.${c.status}`)}
-          </Badge>
-          <time dateTime={c.lastActivityAt.toISOString()}>{date(c.lastActivityAt)}</time>
-        </span>
-      </Link>
-    </li>
+        <span className="shrink-0 text-xs text-muted-foreground">#{c.number}</span>
+      </span>
+      <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+        <Badge variant={c.status === 'resolved' ? 'outline' : 'secondary'}>
+          {t(`conversations.status.${c.status}`)}
+        </Badge>
+        <time dateTime={c.lastActivityAt.toISOString()}>{date(c.lastActivityAt)}</time>
+      </span>
+    </Link>
   );
 }
 
@@ -123,26 +124,28 @@ export function ConversationList({ filter, activeId }: { filter: ConversationFil
     );
   }
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto">
-      <ul>
-        {items.map((c) => (
-          <Row key={c.id} c={c} active={c.id === activeId} />
-        ))}
-      </ul>
-      {q.hasNextPage ? (
-        <div className="p-3">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="w-full"
-            disabled={q.isFetchingNextPage}
-            onClick={() => void q.fetchNextPage()}
-          >
-            {t('conversations.inbox.loadMore')}
-          </Button>
-        </div>
-      ) : null}
-    </div>
+    <VirtualList
+      items={items}
+      itemKey={(c) => c.id}
+      estimate={68}
+      label={t('conversations.inbox.title')}
+      render={(c) => <Row c={c} active={c.id === activeId} />}
+      footer={
+        q.hasNextPage ? (
+          <div className="p-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="w-full"
+              disabled={q.isFetchingNextPage}
+              onClick={() => void q.fetchNextPage()}
+            >
+              {t('conversations.inbox.loadMore')}
+            </Button>
+          </div>
+        ) : null
+      }
+    />
   );
 }

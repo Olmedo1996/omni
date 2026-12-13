@@ -1,0 +1,88 @@
+import { useVirtualizer } from '@tanstack/react-virtual';
+import { type ReactNode, type UIEvent, useEffect, useRef } from 'react';
+
+/**
+ * A scrollable list that renders only what is on screen (ADR-0042). Rows have their height
+ * measured, so a bubble of any length works; `estimate` is only the first guess.
+ * `stickToEnd` keeps the newest row in view (a thread) unless the person scrolled up.
+ * `footer` sits after the rows, inside the scroll area.
+ */
+export function VirtualList<T>({
+  items,
+  itemKey,
+  estimate,
+  render,
+  label,
+  role,
+  stickToEnd = false,
+  header,
+  footer,
+}: {
+  items: readonly T[];
+  itemKey: (item: T) => string;
+  estimate: number;
+  render: (item: T) => ReactNode;
+  label: string;
+  role?: 'log';
+  stickToEnd?: boolean;
+  header?: ReactNode;
+  footer?: ReactNode;
+}) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const atEnd = useRef(true);
+  const v = useVirtualizer({
+    count: items.length,
+    getScrollElement: () => scroller.current,
+    estimateSize: () => estimate,
+    overscan: 8,
+    getItemKey: (i) => itemKey(items[i] as T),
+  });
+  const last = items.length - 1;
+  useEffect(() => {
+    if (stickToEnd && atEnd.current && last >= 0) v.scrollToIndex(last, { align: 'end' });
+  }, [stickToEnd, last, v]);
+
+  const props = {
+    ref: scroller,
+    className: 'min-h-0 flex-1 overflow-y-auto',
+    onScroll: (e: UIEvent<HTMLDivElement>) => {
+      const el = e.currentTarget;
+      atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    },
+  };
+  const rows = (
+    <>
+      {header}
+      <ul
+        aria-label={role === 'log' ? undefined : label}
+        className="relative w-full"
+        style={{ height: v.getTotalSize() }}
+      >
+        {v.getVirtualItems().map((row) => {
+          const item = items[row.index] as T;
+          return (
+            <li
+              key={row.key}
+              ref={v.measureElement}
+              data-index={row.index}
+              className="absolute top-0 left-0 w-full"
+              style={{ transform: `translateY(${row.start}px)` }}
+            >
+              {render(item)}
+            </li>
+          );
+        })}
+      </ul>
+      {footer}
+    </>
+  );
+  return role === 'log' ? (
+    <div {...props} role="log" aria-live="polite" aria-label={label}>
+      {rows}
+    </div>
+  ) : (
+    <section {...props} aria-label={label}>
+      {rows}
+    </section>
+  );
+}

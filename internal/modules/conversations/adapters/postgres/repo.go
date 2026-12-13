@@ -236,6 +236,23 @@ func (Repo) List(ctx context.Context, inboxes []uuid.UUID, f app.ListFilter, aft
 	return out, nil
 }
 
+// Count implements app.Repository.
+func (Repo) Count(ctx context.Context, inboxes []uuid.UUID, user uuid.UUID) (app.Counts, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return app.Counts{}, err
+	}
+	defer cancel()
+	if inboxes == nil {
+		inboxes = []uuid.UUID{}
+	}
+	r, err := q.CountConversations(ctx, sqlcgen.CountConversationsParams{TenantID: tenant, UserID: user, InboxIds: inboxes})
+	if err != nil {
+		return app.Counts{}, fmt.Errorf("conversations: count: %w", err)
+	}
+	return app.Counts{Mine: r.Mine, Unassigned: r.Unassigned, Open: r.Open, Resolved: r.Resolved}, nil
+}
+
 // InsertEvent implements app.Repository.
 func (Repo) InsertEvent(ctx context.Context, e domain.Event) error {
 	q, tenant, ctx, cancel, err := querier(ctx)

@@ -29,6 +29,7 @@ func conversationsModule() Module {
 				PathIDs:    map[string]Ref{"inbox_id": inbox, "contact_id": contact},
 				Plain:      map[string]string{"status": "open", "assignee": "me", "cursor": "", "limit": "10"},
 				Rejections: map[string]Rejection{"inbox_id": emptyList, "contact_id": emptyList}},
+			{ID: "countConversations", Class: Tenant},
 			{ID: "startConversation", Class: Tenant,
 				Body: func(c Company) map[string]any {
 					return map[string]any{"inbox_id": c.InboxID.String(), "contact_id": c.ContactID.String()}

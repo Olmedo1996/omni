@@ -28,6 +28,7 @@ export function staleKeys(raw: string): (readonly unknown[])[] {
   if (!id) return [];
   const keys: (readonly unknown[])[] = [
     [...CONVERSATIONS_KEY, 'list'],
+    [...CONVERSATIONS_KEY, 'counts'],
     [...CONVERSATIONS_KEY, 'detail', id],
   ];
   if (f.type === 'message.created' || f.type === 'message.updated') keys.push([...CONVERSATIONS_KEY, 'messages', id]);

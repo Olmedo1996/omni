@@ -185,3 +185,12 @@ AssignConversationRequest:
       type: string
       format: uuid
       nullable: true
+
+ConversationCounts:
+  type: object
+  required: [mine, unassigned, open, resolved]
+  properties:
+    mine: { type: integer, minimum: 0 }
+    unassigned: { type: integer, minimum: 0 }
+    open: { type: integer, minimum: 0 }
+    resolved: { type: integer, minimum: 0 }

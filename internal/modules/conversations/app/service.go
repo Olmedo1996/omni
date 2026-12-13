@@ -67,6 +67,11 @@ type ListFilter struct {
 	Limit      int
 }
 
+// Counts are the numbers of the inbox tabs.
+type Counts struct {
+	Mine, Unassigned, Open, Resolved int64
+}
+
 // Repository is the persistence of conversations, in the transaction of the context.
 type Repository interface {
 	NextNumber(ctx context.Context) (int64, error)
@@ -85,6 +90,7 @@ type Repository interface {
 	// SetAssignee sets the owner (uuid.Nil = back to the queue) of a conversation the caller holds locked.
 	SetAssignee(ctx context.Context, id, assignee uuid.UUID, now time.Time) (domain.Conversation, error)
 	List(ctx context.Context, inboxes []uuid.UUID, f ListFilter, after *Cursor, limit int) ([]domain.Conversation, error)
+	Count(ctx context.Context, inboxes []uuid.UUID, user uuid.UUID) (Counts, error)
 	InsertEvent(ctx context.Context, e domain.Event) error
 	ListEvents(ctx context.Context, conversation uuid.UUID) ([]domain.Event, error)
 	MarkRead(ctx context.Context, conversation, user uuid.UUID, seq int64, now time.Time) error

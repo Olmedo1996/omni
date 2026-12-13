@@ -6,6 +6,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -141,4 +142,59 @@ func TestOwnership_ClaimAssignAndReplyPolicy(t *testing.T) {
 	// Nobody answers blind: the contact wrote (seq 1) after what the composer had (0).
 	require.Equal(t, "new_messages", testkit.Code(t, send(ana, "c-4", `,"last_seen_seq":0`), http.StatusConflict))
 	require.Equal(t, http.StatusCreated, send(ana, "c-4", `,"last_seen_seq":1`).Code)
+}
+
+type countsBody struct {
+	Mine       int `json:"mine"`
+	Unassigned int `json:"unassigned"`
+	Open       int `json:"open"`
+	Resolved   int `json:"resolved"`
+}
+
+// The tabs of the inbox: counts follow ownership and status, only over the inboxes the person
+// can see, and never include another company.
+func TestConversationCounts(t *testing.T) {
+	e := testkit.New(t)
+	e.WithWorker()
+	tenant, other := e.Company("Acme", nil), e.Company("Beta", nil)
+	admin := e.Login(mustUser(e, "admin@example.com", tenant, "admin"))
+	ana := e.Login(mustUser(e, "ana@example.com", tenant, "agent")) // in no inbox
+	outsider := e.Login(mustUser(e, "out@example.com", other, "admin"))
+	admin.Activate(tenant)
+	ana.Activate(tenant)
+	outsider.Activate(other)
+	path := connectSimulator(t, admin, "sim-counts")
+	otherPath := connectSimulator(t, outsider, "sim-counts-other")
+	srv := httptest.NewServer(e.Handler)
+	defer srv.Close()
+	send := func(p string, contacts ...string) {
+		sender := &simulator.Sender{URL: srv.URL + p, Secret: []byte(signingSecret)}
+		var evs []channels.InboundEvent
+		for i, c := range contacts {
+			evs = append(evs, simulator.Message("ev-"+c, c, "pm-"+c, "hola "+strconv.Itoa(i), time.Now().UTC()))
+		}
+		_, err := sender.Send(context.Background(), evs, simulator.Plan{})
+		require.NoError(t, err)
+	}
+	send(path, "c1", "c2", "c3")
+	send(otherPath, "z1", "z2")
+	waitFor(t, "conversations", func() bool {
+		return e.Count(`SELECT count(*) FROM conversations WHERE tenant_id = $1`, tenant) == 3 &&
+			e.Count(`SELECT count(*) FROM conversations WHERE tenant_id = $1`, other) == 2
+	})
+	counts := func(c *testkit.Client) countsBody {
+		return testkit.Decode[countsBody](t, c.Do(http.MethodGet, "/api/v1/conversations/counts", ""), http.StatusOK)
+	}
+	require.Equal(t, countsBody{Unassigned: 3, Open: 3}, counts(admin))
+	require.Equal(t, countsBody{}, counts(ana), "an agent in no inbox sees nothing")
+
+	list := testkit.Decode[convList](t, admin.Do(http.MethodGet, "/api/v1/conversations", ""), http.StatusOK).Items
+	require.Equal(t, http.StatusOK, admin.Do(http.MethodPost, "/api/v1/inboxes/"+list[0].InboxID+"/members",
+		`{"user_ids":["`+admin.UserID.String()+`"]}`).Code)
+	require.Equal(t, http.StatusOK, admin.Do(http.MethodPost, "/api/v1/conversations/"+list[0].ID+"/claim", "").Code)
+	admin.Extra = map[string]string{"If-Match": `"` + strconv.Itoa(list[1].Version) + `"`}
+	require.Equal(t, http.StatusOK, admin.Do(http.MethodPost, "/api/v1/conversations/"+list[1].ID+"/resolve", "").Code)
+	admin.Extra = nil
+	require.Equal(t, countsBody{Mine: 1, Unassigned: 1, Open: 2, Resolved: 1}, counts(admin))
+	require.Equal(t, countsBody{Unassigned: 2, Open: 2}, counts(outsider), "only its own company")
 }

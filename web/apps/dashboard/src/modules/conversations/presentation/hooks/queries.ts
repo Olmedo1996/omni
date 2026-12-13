@@ -16,6 +16,16 @@ export function useConversationList(filter: ConversationFilter) {
   });
 }
 
+/** Numbers of the tabs. Realtime events invalidate the whole `conversations` key, so they stay fresh. */
+export function useCounts() {
+  const c = useContainer();
+  return useQuery({
+    queryKey: [...CONVERSATIONS_KEY, 'counts'],
+    queryFn: () => c.conversations.counts(),
+    retry: false,
+  });
+}
+
 export function useConversation(id: string) {
   const c = useContainer();
   return useQuery({
