@@ -14,8 +14,8 @@ import (
 	"github.com/Olmedo1996/omni/internal/platform/httpx"
 )
 
-// MaxBodyBytes is the largest request body: these requests carry two ids at most.
-const MaxBodyBytes = 4 << 10
+// MaxBodyBytes is the largest request body: a message body is 20000 characters at most.
+const MaxBodyBytes = 64 << 10
 
 // UseCases are the conversation use cases as the handler needs them (*app.Service). Each
 // one checks its own permission.
@@ -27,6 +27,8 @@ type UseCases interface {
 	Resolve(ctx context.Context, id uuid.UUID, version int32) (app.View, error)
 	Reopen(ctx context.Context, id uuid.UUID, version int32) (app.View, error)
 	MarkRead(ctx context.Context, id uuid.UUID, seq int64) error
+	Send(ctx context.Context, conversation uuid.UUID, in app.SendInput) (domain.Message, bool, error)
+	Messages(ctx context.Context, conversation uuid.UUID, before int64, limit int) ([]domain.Message, bool, error)
 }
 
 // Server implements the generated StrictServerInterface for the conversations tag.
@@ -57,6 +59,8 @@ func ToHTTP(err error) error {
 		{domain.ErrInvalidTransition, http.StatusConflict, "invalid_transition", "The conversation is not in a state that allows this."},
 		{domain.ErrActiveExists, http.StatusConflict, "active_conversation_exists", "The contact already has an active conversation in this inbox."},
 		{domain.ErrContactBlocked, http.StatusConflict, "contact_not_writable", "The contact is blocked, deleted or erased."},
+		{domain.ErrConversationResolved, http.StatusConflict, "conversation_resolved", "The conversation is resolved. Reopen it to answer."},
+		{domain.ErrInvalidMessage, http.StatusUnprocessableEntity, "invalid_message", "The message is empty, too long or has no valid client_message_id."},
 		{domain.ErrInvalidCursor, http.StatusUnprocessableEntity, "invalid_cursor", "The cursor is not valid."},
 	} {
 		if errors.Is(err, m.err) {
@@ -207,4 +211,51 @@ func (s *Server) ListConversationEvents(ctx context.Context, req ListConversatio
 		}
 	}
 	return out, nil
+}
+
+func toMessage(m domain.Message) Message {
+	return Message{
+		Id: m.ID, ConversationId: m.ConversationID, Seq: m.Seq, Direction: MessageDirection(m.Direction),
+		Kind: MessageKind(m.Kind), Body: m.Body, SenderType: MessageSenderType(m.SenderType), SenderId: m.SenderID,
+		ClientMessageId: m.ClientMessageID, DeliveryStatus: MessageDeliveryStatus(m.Delivery), FailureCode: m.FailureCode,
+		CreatedAt: m.CreatedAt,
+	}
+}
+
+// ListConversationMessages implements GET /api/v1/conversations/{id}/messages.
+func (s *Server) ListConversationMessages(ctx context.Context, req ListConversationMessagesRequestObject) (ListConversationMessagesResponseObject, error) {
+	var before int64
+	if req.Params.BeforeSeq != nil {
+		before = *req.Params.BeforeSeq
+	}
+	limit := 0
+	if req.Params.Limit != nil {
+		limit = *req.Params.Limit
+	}
+	list, more, err := s.uc.Messages(ctx, req.Id, before, limit)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := ListConversationMessages200JSONResponse{Items: make([]Message, len(list)), HasMore: more}
+	for i, m := range list {
+		out.Items[i] = toMessage(m)
+	}
+	return out, nil
+}
+
+// SendConversationMessage implements POST /api/v1/conversations/{id}/messages.
+func (s *Server) SendConversationMessage(ctx context.Context, req SendConversationMessageRequestObject) (SendConversationMessageResponseObject, error) {
+	if req.Body == nil {
+		return nil, httpx.BadRequest("A JSON body is required.")
+	}
+	m, created, err := s.uc.Send(ctx, req.Id, app.SendInput{
+		Kind: domain.MessageKind(req.Body.Kind), Body: req.Body.Body, ClientMessageID: req.Body.ClientMessageId,
+	})
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	if created {
+		return SendConversationMessage201JSONResponse(toMessage(m)), nil
+	}
+	return SendConversationMessage200JSONResponse(toMessage(m)), nil
 }

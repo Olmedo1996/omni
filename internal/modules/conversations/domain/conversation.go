@@ -76,6 +76,8 @@ var (
 	// ErrActiveExists: the pair already has an active conversation (reopening a resolved
 	// one while a newer one is active).
 	ErrActiveExists = errors.New("conversations: the contact already has an active conversation")
+	// ErrJobTenantMismatch: a job ran for another company than its arguments say.
+	ErrJobTenantMismatch = errors.New("conversations: job company mismatch")
 	// ErrInvalidCursor: a list cursor that is not one of ours.
 	ErrInvalidCursor = errors.New("conversations: invalid cursor")
 )

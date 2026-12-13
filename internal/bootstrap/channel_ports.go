@@ -3,10 +3,12 @@ package bootstrap
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/channels"
+	"github.com/Olmedo1996/omni/internal/modules/channels/simulator"
 	"github.com/Olmedo1996/omni/internal/modules/contacts"
 	"github.com/Olmedo1996/omni/internal/modules/conversations"
 	"github.com/Olmedo1996/omni/internal/modules/inboxes"
@@ -49,7 +51,10 @@ func (c channelContacts) ResolveByIdentity(ctx context.Context, in channels.Reso
 
 // conversationInboxes answers the conversations module what it needs of inboxes. It runs in
 // the transaction of ctx.
-type conversationInboxes struct{ inboxes *inboxes.Module }
+type conversationInboxes struct {
+	inboxes      *inboxes.Module
+	integrations *integrations.Module
+}
 
 var _ conversations.Inboxes = conversationInboxes{}
 
@@ -63,6 +68,18 @@ func (c conversationInboxes) ReopenWindowDays(ctx context.Context, inbox uuid.UU
 
 func (c conversationInboxes) VisibleIDs(ctx context.Context, user uuid.UUID, admin bool) ([]uuid.UUID, error) {
 	return c.inboxes.VisibleIDs(ctx, user, admin)
+}
+
+func (c conversationInboxes) Channel(ctx context.Context, inbox uuid.UUID) (uuid.UUID, string, error) {
+	in, err := c.inboxes.Get(ctx, inbox)
+	if err != nil {
+		return uuid.Nil, "", err
+	}
+	conn, err := c.integrations.Get(ctx, in.ConnectionID)
+	if err != nil {
+		return uuid.Nil, "", err
+	}
+	return in.ConnectionID, conn.Provider, nil
 }
 
 // conversationContacts answers whether an agent may write to a contact.
@@ -81,9 +98,10 @@ func (c conversationContacts) Writable(ctx context.Context, contact uuid.UUID) (
 	return ct.BlockedAt == nil && ct.DeletedAt == nil && ct.ErasedAt == nil, nil
 }
 
-// conversationSink turns an accepted inbound event into a conversation (spec 0011). The
-// message itself is stored by spec 0012 in the same place. It runs in the transaction of
-// the receipt.
+// conversationSink turns an accepted inbound event into its effect (spec 0012): a message
+// of the contact is stored in its conversation (found, reopened or created, spec 0011), a
+// delivery state moves the matching outgoing message forward. It runs in the transaction of
+// the receipt, so the effect and its proof commit together.
 type conversationSink struct {
 	conversations *conversations.Module
 	inboxes       *inboxes.Module
@@ -92,13 +110,41 @@ type conversationSink struct {
 var _ channels.Sink = conversationSink{}
 
 func (s conversationSink) Accept(ctx context.Context, a channels.Accepted) error {
-	if a.Event.Kind != channels.KindMessage {
-		return nil // delivery states need a message to attach to (spec 0012)
-	}
-	inbox, err := s.inboxes.ByConnection(ctx, a.ConnectionID)
-	if err != nil {
+	switch a.Event.Kind {
+	case channels.KindMessage:
+		inbox, err := s.inboxes.ByConnection(ctx, a.ConnectionID)
+		if err != nil {
+			return err
+		}
+		providerID := a.Event.MessageID
+		if providerID == "" {
+			providerID = a.Event.EventID
+		}
+		_, _, err = s.conversations.RecordIncoming(ctx, conversations.IncomingMessage{
+			Inbox: inbox.ID, Contact: a.ContactID, Connection: a.ConnectionID,
+			ProviderMessageID: providerID, Body: a.Event.Text,
+		})
+		if errors.Is(err, conversations.ErrInvalidMessage) {
+			return nil // an empty or oversized text is dropped, not retried for a day
+		}
+		return err
+	case channels.KindStatus:
+		_, err := s.conversations.ApplyDelivery(ctx, a.ConnectionID, a.Event.MessageID, conversations.Delivery(a.Event.Status), "")
 		return err
 	}
-	_, err = s.conversations.FindOrCreateForIncoming(ctx, inbox.ID, a.ContactID)
-	return err
+	return nil
+}
+
+// simulatorDeliverer is the outbound side of the simulator provider: it accepts every
+// message and answers with a provider id. Real providers add their own in specs 0017+;
+// until then any other provider is a permanent failure, never a silent drop.
+type simulatorDeliverer struct{}
+
+var _ conversations.Deliverer = simulatorDeliverer{}
+
+func (simulatorDeliverer) Deliver(_ context.Context, r conversations.DeliveryRequest) (string, error) {
+	if r.Provider != simulator.Key {
+		return "", fmt.Errorf("provider %q cannot send yet: %w", r.Provider, conversations.ErrPermanentDelivery)
+	}
+	return "sim_" + r.MessageID.String(), nil
 }

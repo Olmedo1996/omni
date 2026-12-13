@@ -53,6 +53,8 @@ type Company struct {
 	BlockedContactID, DeletedContactID uuid.UUID
 	// ReceiptID is a pending webhook receipt of ConnectionID (spec 0010).
 	ReceiptID uuid.UUID
+	// MessageID is a pending outgoing message of ConversationID (spec 0012).
+	MessageID uuid.UUID
 	// ConversationID is an open conversation of ContactID in InboxID; ResolvedConversationID
 	// a resolved one (spec 0011).
 	ConversationID, ResolvedConversationID uuid.UUID
@@ -60,7 +62,7 @@ type Company struct {
 
 // IDs are the ids that belong to the company only.
 func (c Company) IDs() []uuid.UUID {
-	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID, c.OffConnectionID, c.OffInboxID, c.ContactID, c.NoteID, c.BlockedContactID, c.DeletedContactID, c.ReceiptID, c.ConversationID, c.ResolvedConversationID}
+	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID, c.OffConnectionID, c.OffInboxID, c.ContactID, c.NoteID, c.BlockedContactID, c.DeletedContactID, c.ReceiptID, c.MessageID, c.ConversationID, c.ResolvedConversationID}
 }
 
 // World is the environment of the attacks: A attacks, B is attacked. B is seeded once and

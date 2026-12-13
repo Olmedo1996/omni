@@ -42,19 +42,19 @@ func (e ConversationStatus) Valid() bool {
 
 // Defines values for ConversationEventActorType.
 const (
-	Contact ConversationEventActorType = "contact"
-	System  ConversationEventActorType = "system"
-	User    ConversationEventActorType = "user"
+	ConversationEventActorTypeContact ConversationEventActorType = "contact"
+	ConversationEventActorTypeSystem  ConversationEventActorType = "system"
+	ConversationEventActorTypeUser    ConversationEventActorType = "user"
 )
 
 // Valid indicates whether the value is a known member of the ConversationEventActorType enum.
 func (e ConversationEventActorType) Valid() bool {
 	switch e {
-	case Contact:
+	case ConversationEventActorTypeContact:
 		return true
-	case System:
+	case ConversationEventActorTypeSystem:
 		return true
-	case User:
+	case ConversationEventActorTypeUser:
 		return true
 	default:
 		return false
@@ -76,6 +76,114 @@ func (e ConversationEventKind) Valid() bool {
 	case ConversationEventKindReopened:
 		return true
 	case ConversationEventKindResolved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MessageDeliveryStatus.
+const (
+	MessageDeliveryStatusDelivered MessageDeliveryStatus = "delivered"
+	MessageDeliveryStatusFailed    MessageDeliveryStatus = "failed"
+	MessageDeliveryStatusNone      MessageDeliveryStatus = "none"
+	MessageDeliveryStatusPending   MessageDeliveryStatus = "pending"
+	MessageDeliveryStatusRead      MessageDeliveryStatus = "read"
+	MessageDeliveryStatusSent      MessageDeliveryStatus = "sent"
+	MessageDeliveryStatusUnknown   MessageDeliveryStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the MessageDeliveryStatus enum.
+func (e MessageDeliveryStatus) Valid() bool {
+	switch e {
+	case MessageDeliveryStatusDelivered:
+		return true
+	case MessageDeliveryStatusFailed:
+		return true
+	case MessageDeliveryStatusNone:
+		return true
+	case MessageDeliveryStatusPending:
+		return true
+	case MessageDeliveryStatusRead:
+		return true
+	case MessageDeliveryStatusSent:
+		return true
+	case MessageDeliveryStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MessageDirection.
+const (
+	Incoming MessageDirection = "incoming"
+	Outgoing MessageDirection = "outgoing"
+)
+
+// Valid indicates whether the value is a known member of the MessageDirection enum.
+func (e MessageDirection) Valid() bool {
+	switch e {
+	case Incoming:
+		return true
+	case Outgoing:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MessageKind.
+const (
+	MessageKindMessage MessageKind = "message"
+	MessageKindNote    MessageKind = "note"
+)
+
+// Valid indicates whether the value is a known member of the MessageKind enum.
+func (e MessageKind) Valid() bool {
+	switch e {
+	case MessageKindMessage:
+		return true
+	case MessageKindNote:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MessageSenderType.
+const (
+	MessageSenderTypeContact MessageSenderType = "contact"
+	MessageSenderTypeSystem  MessageSenderType = "system"
+	MessageSenderTypeUser    MessageSenderType = "user"
+)
+
+// Valid indicates whether the value is a known member of the MessageSenderType enum.
+func (e MessageSenderType) Valid() bool {
+	switch e {
+	case MessageSenderTypeContact:
+		return true
+	case MessageSenderTypeSystem:
+		return true
+	case MessageSenderTypeUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SendMessageRequestKind.
+const (
+	SendMessageRequestKindMessage SendMessageRequestKind = "message"
+	SendMessageRequestKindNote    SendMessageRequestKind = "note"
+)
+
+// Valid indicates whether the value is a known member of the SendMessageRequestKind enum.
+func (e SendMessageRequestKind) Valid() bool {
+	switch e {
+	case SendMessageRequestKindMessage:
+		return true
+	case SendMessageRequestKindNote:
 		return true
 	default:
 		return false
@@ -181,6 +289,40 @@ type MarkReadRequest struct {
 	Seq int64 `json:"seq"`
 }
 
+// Message defines model for Message.
+type Message struct {
+	Body            string                `json:"body"`
+	ClientMessageId *string               `json:"client_message_id"`
+	ConversationId  openapi_types.UUID    `json:"conversation_id"`
+	CreatedAt       time.Time             `json:"created_at"`
+	DeliveryStatus  MessageDeliveryStatus `json:"delivery_status"`
+	Direction       MessageDirection      `json:"direction"`
+	FailureCode     *string               `json:"failure_code"`
+	Id              openapi_types.UUID    `json:"id"`
+	Kind            MessageKind           `json:"kind"`
+	SenderId        *openapi_types.UUID   `json:"sender_id"`
+	SenderType      MessageSenderType     `json:"sender_type"`
+	Seq             int64                 `json:"seq"`
+}
+
+// MessageDeliveryStatus defines model for Message.DeliveryStatus.
+type MessageDeliveryStatus string
+
+// MessageDirection defines model for Message.Direction.
+type MessageDirection string
+
+// MessageKind defines model for Message.Kind.
+type MessageKind string
+
+// MessageSenderType defines model for Message.SenderType.
+type MessageSenderType string
+
+// MessageList defines model for MessageList.
+type MessageList struct {
+	HasMore bool      `json:"has_more"`
+	Items   []Message `json:"items"`
+}
+
 // Problem RFC 9457 problem details. Every API error uses it. Clients translate by `code`, never
 // by `title` or `detail`. Generic codes: bad_request (400), validation_failed (422),
 // unauthorized (401), forbidden (403), not_found (404, also when the resource belongs
@@ -232,6 +374,18 @@ type Problem struct {
 	// Example: about:blank
 	Type string `json:"type"`
 }
+
+// SendMessageRequest defines model for SendMessageRequest.
+type SendMessageRequest struct {
+	Body string `json:"body"`
+
+	// ClientMessageId Idempotency key chosen by the composer; the same one returns the same message.
+	ClientMessageId string                 `json:"client_message_id"`
+	Kind            SendMessageRequestKind `json:"kind"`
+}
+
+// SendMessageRequestKind defines model for SendMessageRequest.Kind.
+type SendMessageRequestKind string
 
 // StartConversationRequest defines model for StartConversationRequest.
 type StartConversationRequest struct {
@@ -318,6 +472,12 @@ type ListConversationsParams struct {
 // ListConversationsParamsStatus defines parameters for ListConversations.
 type ListConversationsParamsStatus string
 
+// ListConversationMessagesParams defines parameters for ListConversationMessages.
+type ListConversationMessagesParams struct {
+	BeforeSeq *int64 `form:"before_seq,omitempty" json:"before_seq,omitempty"`
+	Limit     *int   `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ReopenConversationParams defines parameters for ReopenConversation.
 type ReopenConversationParams struct {
 	// IfMatch ETag of the version the client read, like "3" (quotes included). Required by the
@@ -339,6 +499,9 @@ type ResolveConversationParams struct {
 // StartConversationJSONRequestBody defines body for StartConversation for application/json ContentType.
 type StartConversationJSONRequestBody = StartConversationRequest
 
+// SendConversationMessageJSONRequestBody defines body for SendConversationMessage for application/json ContentType.
+type SendConversationMessageJSONRequestBody = SendMessageRequest
+
 // MarkConversationReadJSONRequestBody defines body for MarkConversationRead for application/json ContentType.
 type MarkConversationReadJSONRequestBody = MarkReadRequest
 
@@ -356,6 +519,12 @@ type ServerInterface interface {
 	// ListConversationEvents Timeline of a conversation
 	// (GET /api/v1/conversations/{id}/events)
 	ListConversationEvents(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListConversationMessages Messages of a conversation
+	// (GET /api/v1/conversations/{id}/messages)
+	ListConversationMessages(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ListConversationMessagesParams)
+	// SendConversationMessage Send a message or write an internal note
+	// (POST /api/v1/conversations/{id}/messages)
+	SendConversationMessage(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// MarkConversationRead Mark a conversation as read up to a message
 	// (PUT /api/v1/conversations/{id}/read)
 	MarkConversationRead(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -391,6 +560,18 @@ func (_ Unimplemented) GetConversation(w http.ResponseWriter, r *http.Request, i
 // ListConversationEvents Timeline of a conversation
 // (GET /api/v1/conversations/{id}/events)
 func (_ Unimplemented) ListConversationEvents(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListConversationMessages Messages of a conversation
+// (GET /api/v1/conversations/{id}/messages)
+func (_ Unimplemented) ListConversationMessages(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ListConversationMessagesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SendConversationMessage Send a message or write an internal note
+// (POST /api/v1/conversations/{id}/messages)
+func (_ Unimplemented) SendConversationMessage(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -563,6 +744,87 @@ func (siw *ServerInterfaceWrapper) ListConversationEvents(w http.ResponseWriter,
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListConversationEvents(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListConversationMessages operation middleware
+func (siw *ServerInterfaceWrapper) ListConversationMessages(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListConversationMessagesParams
+
+	// ------------- Optional query parameter "before_seq" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before_seq", r.URL.Query(), &params.BeforeSeq, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before_seq"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before_seq", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListConversationMessages(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SendConversationMessage operation middleware
+func (siw *ServerInterfaceWrapper) SendConversationMessage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SendConversationMessage(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -832,6 +1094,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/conversations/{id}/events", wrapper.ListConversationEvents)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/conversations/{id}/messages", wrapper.ListConversationMessages)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/conversations/{id}/messages", wrapper.SendConversationMessage)
 	})
 
 	return r
@@ -1444,6 +1712,292 @@ func (response ListConversationEvents503ApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
+type ListConversationMessagesRequestObject struct {
+	Id     openapi_types.UUID `json:"id"`
+	Params ListConversationMessagesParams
+}
+
+type ListConversationMessagesResponseObject interface {
+	VisitListConversationMessagesResponse(w http.ResponseWriter) error
+}
+
+type ListConversationMessages200JSONResponse MessageList
+
+func (response ListConversationMessages200JSONResponse) VisitListConversationMessagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConversationMessages401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListConversationMessages401ApplicationProblemPlusJSONResponse) VisitListConversationMessagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConversationMessages403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListConversationMessages403ApplicationProblemPlusJSONResponse) VisitListConversationMessagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConversationMessages404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListConversationMessages404ApplicationProblemPlusJSONResponse) VisitListConversationMessagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConversationMessages409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response ListConversationMessages409ApplicationProblemPlusJSONResponse) VisitListConversationMessagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConversationMessages429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListConversationMessages429ApplicationProblemPlusJSONResponse) VisitListConversationMessagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConversationMessages503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response ListConversationMessages503ApplicationProblemPlusJSONResponse) VisitListConversationMessagesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendConversationMessageRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *SendConversationMessageJSONRequestBody
+}
+
+type SendConversationMessageResponseObject interface {
+	VisitSendConversationMessageResponse(w http.ResponseWriter) error
+}
+
+type SendConversationMessage200JSONResponse Message
+
+func (response SendConversationMessage200JSONResponse) VisitSendConversationMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendConversationMessage201JSONResponse Message
+
+func (response SendConversationMessage201JSONResponse) VisitSendConversationMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendConversationMessage401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SendConversationMessage401ApplicationProblemPlusJSONResponse) VisitSendConversationMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendConversationMessage403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SendConversationMessage403ApplicationProblemPlusJSONResponse) VisitSendConversationMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendConversationMessage404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SendConversationMessage404ApplicationProblemPlusJSONResponse) VisitSendConversationMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendConversationMessage409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response SendConversationMessage409ApplicationProblemPlusJSONResponse) VisitSendConversationMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendConversationMessage422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response SendConversationMessage422ApplicationProblemPlusJSONResponse) VisitSendConversationMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendConversationMessage429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SendConversationMessage429ApplicationProblemPlusJSONResponse) VisitSendConversationMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendConversationMessage503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response SendConversationMessage503ApplicationProblemPlusJSONResponse) VisitSendConversationMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type MarkConversationReadRequestObject struct {
 	Id   openapi_types.UUID `json:"id"`
 	Body *MarkConversationReadJSONRequestBody
@@ -1912,6 +2466,12 @@ type StrictServerInterface interface {
 	// ListConversationEvents Timeline of a conversation
 	// (GET /api/v1/conversations/{id}/events)
 	ListConversationEvents(ctx context.Context, request ListConversationEventsRequestObject) (ListConversationEventsResponseObject, error)
+	// ListConversationMessages Messages of a conversation
+	// (GET /api/v1/conversations/{id}/messages)
+	ListConversationMessages(ctx context.Context, request ListConversationMessagesRequestObject) (ListConversationMessagesResponseObject, error)
+	// SendConversationMessage Send a message or write an internal note
+	// (POST /api/v1/conversations/{id}/messages)
+	SendConversationMessage(ctx context.Context, request SendConversationMessageRequestObject) (SendConversationMessageResponseObject, error)
 	// MarkConversationRead Mark a conversation as read up to a message
 	// (PUT /api/v1/conversations/{id}/read)
 	MarkConversationRead(ctx context.Context, request MarkConversationReadRequestObject) (MarkConversationReadResponseObject, error)
@@ -2067,6 +2627,66 @@ func (sh *strictHandler) ListConversationEvents(w http.ResponseWriter, r *http.R
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListConversationEventsResponseObject); ok {
 		if err := validResponse.VisitListConversationEventsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListConversationMessages operation middleware
+func (sh *strictHandler) ListConversationMessages(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ListConversationMessagesParams) {
+	var request ListConversationMessagesRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListConversationMessages(ctx, request.(ListConversationMessagesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListConversationMessages")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListConversationMessagesResponseObject); ok {
+		if err := validResponse.VisitListConversationMessagesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SendConversationMessage operation middleware
+func (sh *strictHandler) SendConversationMessage(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request SendConversationMessageRequestObject
+
+	request.Id = id
+
+	var body SendConversationMessageJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SendConversationMessage(ctx, request.(SendConversationMessageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SendConversationMessage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SendConversationMessageResponseObject); ok {
+		if err := validResponse.VisitSendConversationMessageResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

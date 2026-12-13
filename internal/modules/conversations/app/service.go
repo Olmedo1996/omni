@@ -36,6 +36,8 @@ type Inboxes interface {
 	ReopenWindowDays(ctx context.Context, inbox uuid.UUID) (int, error)
 	// VisibleIDs are the inboxes the person may see conversations of.
 	VisibleIDs(ctx context.Context, user uuid.UUID, admin bool) ([]uuid.UUID, error)
+	// Channel is the connection the inbox listens and answers on, and its provider key.
+	Channel(ctx context.Context, inbox uuid.UUID) (connection uuid.UUID, provider string, err error)
 }
 
 // Contacts is what conversations needs of the contacts module.
@@ -79,14 +81,17 @@ type Repository interface {
 
 // Deps are what the service needs.
 type Deps struct {
-	Auth     Auth
-	Tx       TxRunner
-	Repo     Repository
-	Inboxes  Inboxes
-	Contacts Contacts
-	Clock    clock.Clock
-	IDs      interface{ New() uuid.UUID }
-	Logger   *slog.Logger
+	Auth      Auth
+	Tx        TxRunner
+	Repo      Repository
+	Messages  MessageRepository
+	Enqueuer  Enqueuer
+	Deliverer Deliverer
+	Inboxes   Inboxes
+	Contacts  Contacts
+	Clock     clock.Clock
+	IDs       interface{ New() uuid.UUID }
+	Logger    *slog.Logger
 }
 
 // Service is the conversations use cases.

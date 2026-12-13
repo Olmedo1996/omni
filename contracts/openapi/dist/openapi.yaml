@@ -2273,6 +2273,99 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/conversations/{id}/messages:
+    get:
+      operationId: listConversationMessages
+      summary: Messages of a conversation
+      description: 'Permission conversations.read. Newest first, keyset on seq: pass the seq of the oldest message you hold as before_seq to get the older page. 50 by default, 100 at most. Internal notes are included (agents only).'
+      tags:
+        - conversations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: before_seq
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: A page of messages.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      operationId: sendConversationMessage
+      summary: Send a message or write an internal note
+      description: 'Permission conversations.write. Requires X-CSRF-Token. Idempotent per client_message_id: a retry returns the first message (200) instead of a duplicate (201). A message (kind message) is queued for delivery and starts as pending; a note is only stored. A resolved conversation is a 409 conversation_resolved (reopen it first); a blocked contact is a 409 contact_not_writable.'
+      tags:
+        - conversations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendMessageRequest'
+      responses:
+        '200':
+          description: The message already existed (same client_message_id).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '201':
+          description: The message was stored.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 components:
   schemas:
     Problem:
@@ -3492,6 +3585,102 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ConversationEvent'
+    SendMessageRequest:
+      type: object
+      required:
+        - kind
+        - body
+        - client_message_id
+      properties:
+        kind:
+          type: string
+          enum:
+            - message
+            - note
+        body:
+          type: string
+          minLength: 1
+          maxLength: 20000
+        client_message_id:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Idempotency key chosen by the composer; the same one returns the same message.
+    Message:
+      type: object
+      required:
+        - id
+        - conversation_id
+        - seq
+        - direction
+        - kind
+        - body
+        - sender_type
+        - delivery_status
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        conversation_id:
+          type: string
+          format: uuid
+        seq:
+          type: integer
+          format: int64
+        direction:
+          type: string
+          enum:
+            - incoming
+            - outgoing
+        kind:
+          type: string
+          enum:
+            - message
+            - note
+        body:
+          type: string
+        sender_type:
+          type: string
+          enum:
+            - contact
+            - user
+            - system
+        sender_id:
+          type: string
+          format: uuid
+          nullable: true
+        client_message_id:
+          type: string
+          nullable: true
+        delivery_status:
+          type: string
+          enum:
+            - none
+            - pending
+            - sent
+            - delivered
+            - read
+            - failed
+            - unknown
+        failure_code:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+    MessageList:
+      type: object
+      required:
+        - items
+        - has_more
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Message'
+        has_more:
+          type: boolean
   parameters:
     IfMatch:
       $ref: '#/components/parameters/IfMatchParameter'

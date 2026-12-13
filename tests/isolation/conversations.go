@@ -4,7 +4,9 @@ import (
 	"net/http"
 
 	"github.com/google/uuid"
+	"github.com/riverqueue/river"
 
+	cvjobs "github.com/Olmedo1996/omni/internal/modules/conversations/adapters/jobs"
 	"github.com/Olmedo1996/omni/internal/platform/id"
 	"github.com/Olmedo1996/omni/tests/testkit"
 )
@@ -38,6 +40,18 @@ func conversationsModule() Module {
 			{ID: "markConversationRead", Class: Tenant, PathIDs: map[string]Ref{"id": conv},
 				Body: func(Company) map[string]any { return map[string]any{"seq": 0} }},
 			{ID: "listConversationEvents", Class: Tenant, PathIDs: map[string]Ref{"id": conv}},
+			{ID: "listConversationMessages", Class: Tenant, PathIDs: map[string]Ref{"id": conv},
+				Plain: map[string]string{"before_seq": "10", "limit": "10"}},
+			{ID: "sendConversationMessage", Class: Tenant, PathIDs: map[string]Ref{"id": conv},
+				Body: func(Company) map[string]any {
+					return map[string]any{"kind": "note", "body": "internal", "client_message_id": "iso-note"}
+				}},
+		},
+		Jobs: []Job{
+			{Kind: "conversations.deliver_message", Class: TenantJob, NoEmail: true,
+				Args: func(argsTenant uuid.UUID, object Company) river.JobArgs {
+					return cvjobs.DeliverArgs{Tenant: argsTenant, Message: object.MessageID}
+				}},
 		},
 	}
 }
@@ -51,6 +65,10 @@ func seedConversations(e *testkit.Env, c *Company) {
 		c.ConversationID, c.ID, c.InboxID, c.ContactID)
 	e.Exec(`INSERT INTO conversations (id, tenant_id, number, inbox_id, contact_id, status, resolved_at) VALUES ($1, $2, 2, $3, $4, 'resolved', now())`,
 		c.ResolvedConversationID, c.ID, c.InboxID, c.DeletedContactID)
+	c.MessageID = id.New()
+	e.Exec(`INSERT INTO messages (id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, client_message_id, delivery_status)
+		VALUES ($1, $2, $3, 1, 'outgoing', 'message', 'hello', 'user', 'iso-seed', 'pending')`, c.MessageID, c.ID, c.ConversationID)
+	e.Exec(`UPDATE conversations SET last_seq = 1 WHERE id = $1`, c.ConversationID)
 	e.Exec(`INSERT INTO conversation_events (id, tenant_id, conversation_id, kind, actor_type) VALUES ($1, $2, $3, 'created', 'contact')`,
 		id.New(), c.ID, c.ConversationID)
 	e.Exec(`INSERT INTO conversation_reads (tenant_id, conversation_id, user_id, last_seen_seq) VALUES ($1, $2, $3, 0)`,

@@ -92,7 +92,8 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		Connections: contactConnections{integrations: integ, inboxes: inb}, CursorSecret: cfg.Auth.Secret,
 	})
 	conv := conversations.New(conversations.Deps{
-		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb}, Contacts: conversationContacts{contacts: con},
+		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb, integrations: integ}, Contacts: conversationContacts{contacts: con},
+		Jobs: conversationJobs(infra.Jobs), Deliverer: simulatorDeliverer{},
 	})
 	chn := channels.New(channels.Deps{
 		Pool: pool, Logger: logger, Jobs: jobsInserter(infra.Jobs), Resolver: channelResolver{integrations: integ},
@@ -207,8 +208,10 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 		Connections: contactConnections{integrations: integ, inboxes: inb}, CursorSecret: cfg.Auth.Secret,
 	})
 	conv := conversations.New(conversations.Deps{
-		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb}, Contacts: conversationContacts{contacts: con},
+		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb, integrations: integ}, Contacts: conversationContacts{contacts: con},
+		Deliverer: simulatorDeliverer{},
 	})
+	conv.AddWorkers(ws)
 	channels.New(channels.Deps{
 		Pool: pool, Logger: logger, Contacts: channelContacts{contacts: con},
 		Sink: conversationSink{conversations: conv, inboxes: inb},
@@ -270,6 +273,14 @@ func NewRouter(logger *slog.Logger, ping health.Pinger, api API, mounts ...func(
 // jobsInserter turns a possibly nil *jobs.Client into the interface channels takes, so a
 // nil client stays a nil interface (and the receiver fails with an error, not a panic).
 func jobsInserter(c *jobs.Client) channels.JobInserter {
+	if c == nil {
+		return nil
+	}
+	return c
+}
+
+// conversationJobs is jobsInserter for the conversations module.
+func conversationJobs(c *jobs.Client) conversations.JobInserter {
 	if c == nil {
 		return nil
 	}

@@ -17,7 +17,7 @@ Chatwoot hace find-or-create de conversaciones sin restricción en BD: dos webho
 - **Gana el mensaje**: cada mensaje entrante sube `version`; un «resolver» decidido sobre la versión anterior da `409 version_conflict`.
 
 **No objetivos**
-- Mensajes, `last_seq`/`last_incoming_seq` reales (0012); asignación, «Tomar» (0014); `pending`/`snoozed` desde la UI, etiquetas, prioridad (0024); tiempo real (0013); pantalla (0015).
+- asignación, «Tomar» (0014); `pending`/`snoozed` desde la UI, etiquetas, prioridad (0024); tiempo real (0013); pantalla (0015).
 
 ## 3. Permisos
 `conversations.read` y `conversations.write` para admin, supervisor y agente. **Visibilidad**: el admin ve las conversaciones de todos los inboxes; los demás, solo las de sus inboxes (los mismos de la 0008). Una conversación de un inbox no visible es `404` (igual que si no existiera).
