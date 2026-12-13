@@ -37,7 +37,7 @@ Sin cambios de API. Consume `/api/v1/conversations*` y el WebSocket `/api/v1/rea
 ### Addendum · productividad
 Hecho: panel de contacto junto a la conversación (≥ `lg`), atajos `j`/`k`/`?`, paleta `Ctrl/Cmd+K` con filtros, navegación y acciones de la conversación abierta; los atajos de una tecla nunca actúan mientras se escribe.
 Conteos en las pestañas: `GET /api/v1/conversations/counts` (mías, sin asignar, abiertas, resueltas; solo inboxes visibles).
-Pendiente (necesita dependencia nueva): virtualización de lista/hilo (`@tanstack/react-virtual`, requiere ADR). La lista pagina por cursor de 30 en 30.
+Virtualización de lista e hilo con `@tanstack/react-virtual` (ADR-0042); el hilo baja solo al mensaje nuevo salvo que la persona haya subido. La lista pagina por cursor de 30 en 30.
 
 ## 10. Tests
 Adaptador contra MSW (mapeo y errores), página con MSW (lista, abrir, enviar, tomar, conflicto 409), reducer de eventos realtime.
