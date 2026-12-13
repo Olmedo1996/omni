@@ -6,6 +6,8 @@ import type {
   Message,
   MessagePage,
   OutgoingMessage,
+  Priority,
+  TagUse,
 } from '../domain/conversation';
 
 /**
@@ -26,4 +28,8 @@ export interface ConversationsApiPort {
   resolve(id: string, version: number): Promise<Conversation>;
   reopen(id: string, version: number): Promise<Conversation>;
   markRead(id: string, seq: number): Promise<void>;
+  setPriority(id: string, priority: Priority, version: number): Promise<Conversation>;
+  /** The tags become exactly this set; no version involved. */
+  setTags(id: string, tags: string[]): Promise<Conversation>;
+  tagSuggestions(): Promise<TagUse[]>;
 }

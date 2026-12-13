@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { useContainer } from '@/shared/di/container-context';
 
-import type { Conversation, OutgoingMessage } from '../../domain/conversation';
+import type { Conversation, OutgoingMessage, Priority } from '../../domain/conversation';
 import { CONVERSATIONS_KEY } from './queries';
 
 /** What changes after an action: the detail is replaced, the lists and the thread refetch. */
@@ -66,5 +66,29 @@ export function useMarkRead(id: string) {
   return useMutation({
     mutationFn: (seq: number) => c.conversations.markRead(id, seq),
     onSuccess: () => void refresh(undefined, id),
+  });
+}
+
+export function useSetPriority(id: string) {
+  const c = useContainer();
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (v: { priority: Priority; version: number }) => c.conversations.setPriority(id, v.priority, v.version),
+    onSuccess: (conv) => refresh(conv),
+    onError: () => refresh(undefined, id),
+  });
+}
+
+export function useSetTags(id: string) {
+  const c = useContainer();
+  const qc = useQueryClient();
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (tags: string[]) => c.conversations.setTags(id, tags),
+    onSuccess: (conv) => {
+      refresh(conv);
+      void qc.invalidateQueries({ queryKey: [...CONVERSATIONS_KEY, 'tags'] });
+    },
+    onError: () => refresh(undefined, id),
   });
 }

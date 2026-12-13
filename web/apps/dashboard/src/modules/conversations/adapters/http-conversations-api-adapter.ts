@@ -5,10 +5,13 @@ import {
   getConversation,
   listConversationMessages,
   listConversations,
+  listConversationTags,
   markConversationRead,
   reopenConversation,
   resolveConversation,
   sendConversationMessage,
+  setConversationPriority,
+  setConversationTags,
 } from '@omni/api-client';
 
 import { ApiError, UnauthenticatedError } from '@/shared/http/api-error';
@@ -23,10 +26,14 @@ import {
   type Message,
   type MessagePage,
   type OutgoingMessage,
+  PRIORITIES,
+  type Priority,
+  type TagUse,
 } from '../domain/conversation';
 import {
   AlreadyClaimedError,
   ForbiddenError,
+  InvalidTagsError,
   NewMessagesError,
   NotAssignableError,
   NotAssigneeError,
@@ -58,6 +65,7 @@ const CODES: Record<string, () => Error> = {
   forbidden: () => new ForbiddenError(),
   not_found: () => new NotFoundError(),
   version_conflict: () => new VersionConflictError(),
+  invalid_tags: () => new InvalidTagsError(),
 };
 
 /** Translates a failed response (problem+json) into a domain error. */
@@ -106,6 +114,15 @@ function toConversation(res: Res, c: unknown): Conversation {
     unread: c.unread === true,
     version: c.version,
     lastActivityAt: new Date(c.last_activity_at),
+    createdAt: str(c.created_at) ? new Date(c.created_at) : null,
+    priority: PRIORITIES.find((p) => p === c.priority) ?? 'none',
+    tags: Array.isArray(c.tags) ? c.tags.filter(str) : [],
+    lastMessagePreview: str(c.last_message_preview) ? c.last_message_preview : '',
+    lastMessageDirection:
+      c.last_message_direction === 'incoming' || c.last_message_direction === 'outgoing'
+        ? c.last_message_direction
+        : null,
+    firstReplyAt: str(c.first_reply_at) ? new Date(c.first_reply_at) : null,
   };
 }
 
@@ -207,6 +224,26 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
     const res = await reopenConversation(id, etag(version));
     ensure(res, 200);
     return toConversation(res, res.data);
+  }
+
+  async setPriority(id: string, priority: Priority, version: number): Promise<Conversation> {
+    const res = await setConversationPriority(id, { priority }, etag(version));
+    ensure(res, 200);
+    return toConversation(res, res.data);
+  }
+
+  async setTags(id: string, tags: string[]): Promise<Conversation> {
+    const res = await setConversationTags(id, { tags });
+    ensure(res, 200);
+    return toConversation(res, res.data);
+  }
+
+  async tagSuggestions(): Promise<TagUse[]> {
+    const res = await listConversationTags();
+    ensure(res, 200);
+    const d = res.data as unknown;
+    if (!isRec(d) || !Array.isArray(d.items)) throw bad(res);
+    return d.items.flatMap((i) => (isRec(i) && str(i.tag) && num(i.uses) ? [{ tag: i.tag, uses: i.uses }] : []));
   }
 
   async markRead(id: string, seq: number): Promise<void> {
