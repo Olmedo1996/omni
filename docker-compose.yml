@@ -105,6 +105,7 @@ services:
       API_PORT: "8080"
       VALKEY_URL: redis://valkey:6379/0
       RATE_LIMIT_IP_PER_MINUTE: ${RATE_LIMIT_IP_PER_MINUTE:-1200}
+      RATE_LIMIT_WEBHOOK_IP_PER_MINUTE: ${RATE_LIMIT_WEBHOOK_IP_PER_MINUTE:-6000}
       RATE_LIMIT_KEY: ${RATE_LIMIT_KEY:-}   # vacía en desarrollo: se genera una al arrancar
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:5173}
       AUTH_SECRET: ${AUTH_SECRET:-}
