@@ -164,6 +164,8 @@ type Result struct {
 	EventID string
 	Status  int // 0 when the request failed before an answer
 	Err     error
+	// Latency is how long the request took, from sending to the answer.
+	Latency time.Duration
 }
 
 // Sender posts signed webhooks to URL.
@@ -249,6 +251,7 @@ func (s *Sender) deliver(ctx context.Context, e channels.InboundEvent, f Fault) 
 	if c == nil {
 		c = &http.Client{Timeout: 10 * time.Second}
 	}
+	started := time.Now()
 	resp, err := c.Do(req)
 	if err != nil {
 		res.Err = fmt.Errorf("simulator: deliver: %w", err)
@@ -256,6 +259,7 @@ func (s *Sender) deliver(ctx context.Context, e channels.InboundEvent, f Fault) 
 	}
 	defer func() { _ = resp.Body.Close() }()
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16))
+	res.Latency = time.Since(started)
 	res.Status = resp.StatusCode
 	return res
 }

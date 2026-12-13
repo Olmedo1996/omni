@@ -67,6 +67,9 @@ type Config struct {
 	StopTimeout time.Duration
 }
 
+// FetchCooldown is the shortest time between two fetches of a queue.
+const FetchCooldown = 10 * time.Millisecond
+
 // QueueEmail is the queue of outgoing email (spec 0003): its own workers, so a slow
 // SMTP server does not hold the default queue.
 const QueueEmail = "email"
@@ -134,6 +137,10 @@ func New(pool *pgxpool.Pool, cfg Config) (*Client, error) {
 			}),
 		},
 		Middleware: []rivertype.Middleware{&tenantMiddleware{}},
+		// River fetches at most MaxWorkers jobs per cooldown: at its default of 100 ms a queue
+		// of 10 workers cannot start more than ~100 jobs per second however short they are
+		// (found by the load baseline, spec 0016). Idle queues are not polled faster.
+		FetchCooldown: FetchCooldown,
 	}
 	working := cfg.Queues != nil && cfg.Workers != nil && cfg.Workers.Len() > 0
 	if working {

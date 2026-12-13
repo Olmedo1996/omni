@@ -1,0 +1,27 @@
+name: nightly-load
+
+# Línea base de carga de la ingesta (spec 0016): 200 eventos/s durante 10 min con el simulador.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      rate: { description: "Eventos por segundo", default: "200" }
+      seconds: { description: "Duración en segundos", default: "600" }
+
+permissions:
+  contents: read
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - run: touch .env
+      - uses: jdx/mise-action@v3
+      - name: Carga de ingesta
+        env:
+          LOAD_RATE: ${{ inputs.rate || '200' }}
+          LOAD_SECONDS: ${{ inputs.seconds || '600' }}
+        run: go test -tags='integration load' -run TestLoad_IngestionBaseline -timeout 40m -v ./internal/bootstrap
