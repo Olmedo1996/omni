@@ -1,6 +1,6 @@
 # 0019 · Equipos y asignación a equipo
 
-**Estado:** Draft · **Módulo dueño:** teams (nuevo; cambio en conversations) · **Depende de:** 0004, 0011, 0014, 0015, 0018 · **Fecha:** 2026-12-13
+**Estado:** Approved (Diego, 2026-12-13) · **Módulo dueño:** teams (nuevo; cambio en conversations) · **Depende de:** 0004, 0011, 0014, 0015, 0018 · **Fecha:** 2026-12-13
 
 > Backlog: primera mitad de la línea 0023 `teams-and-availability` de la [0000](../0000-mvp-scope/spec.md#16-backlog-ordenado-de-specs) (Tm1 y la parte manual de Tm2). La numeración de carpetas sigue el orden real de trabajo: 0018 ya se usó para metadatos de la bandeja, así que WhatsApp, Telegram y OIDC tomarán los siguientes números libres cuando lleguen. Disponibilidad (en línea / ocupado / desconectado, «acepta conversaciones») va en la spec siguiente, junto a la asignación automática (0026), porque solo tiene sentido con ella.
 > Referencias: [DOMAIN_MODEL](../../docs/DOMAIN_MODEL.md) (`teams`), [chatwoot-features](../../docs/research/chatwoot-features.md) Tm1–Tm2, issues #10685 y #15786, [libredesk-gap-analysis](../../docs/research/libredesk-gap-analysis.md). Solo comportamiento y diseño; no se copia código.
@@ -79,7 +79,7 @@ Línea de tiempo: `team_changed` con `from_team_id`, `to_team_id` y actor; si se
 - **Ajustes → Equipos** (solo admin; supervisor y agente no ven la entrada): tabla con nombre, descripción y nº de miembros; diálogo de alta y edición; página del equipo con miembros (añadir con un combobox de personas de la empresa, quitar con confirmación); borrar con diálogo que dice cuántas conversaciones abiertas quedarán sin equipo.
 - Estados: cargando (esqueleto), vacío («Aún no hay equipos»), error con reintentar. Todo en i18n es/en.
 
-## 9. Clarificaciones (decisiones de Claude, a confirmar al aprobar)
+## 9. Clarificaciones (decisiones de Claude, aprobadas por Diego el 2026-12-13)
 - P: ¿Un equipo da acceso a las bandejas? → R: **No.** La visibilidad es solo del inbox; el equipo organiza el trabajo dentro de lo que ya ves. Evita dos fuentes de permisos.
 - P: ¿Quién crea y edita equipos? → R: **Solo administradores**, como las bandejas. Supervisores y agentes los ven para derivar.
 - P: ¿Qué pasa con el dueño al derivar? → R: **Se libera si no es del equipo nuevo**; si lo es, se queda. Quitar el equipo (`null`) no toca al dueño.
