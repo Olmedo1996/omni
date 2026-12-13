@@ -35,3 +35,13 @@ window.ResizeObserver = class {
 Element.prototype.hasPointerCapture = () => false;
 Element.prototype.releasePointerCapture = () => {};
 Element.prototype.scrollIntoView = () => {};
+
+// jsdom has no layout. The virtualized lists (ADR-0042) read the size of their scroll area
+// (clientHeight) to know how many rows to render and the height of each row (offsetHeight), so
+// every element is a desktop window and every row is 40 px tall.
+Object.defineProperties(HTMLElement.prototype, {
+  clientHeight: { configurable: true, get: () => 800 },
+  clientWidth: { configurable: true, get: () => 400 },
+  offsetHeight: { configurable: true, get: () => 40 },
+  offsetWidth: { configurable: true, get: () => 400 },
+});
