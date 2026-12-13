@@ -184,4 +184,64 @@ describe('/ (inbox)', () => {
     await user.click(await screen.findByRole('button', { name: 'Tomar y responder' }));
     expect(await screen.findByText('Otra persona acaba de tomar esta conversación.')).toBeInTheDocument();
   });
+  it('shows the contact next to the open conversation', async () => {
+    server.use(
+      ...base(),
+      http.get('*/api/v1/conversations', () => HttpResponse.json({ items: [conv()] })),
+      http.get('*/api/v1/conversations/k1', () => HttpResponse.json(conv())),
+      http.get('*/api/v1/conversations/k1/messages', () => HttpResponse.json({ items: [], has_more: false })),
+    );
+    renderApp('/c/k1');
+    const panel = await screen.findByRole('region', { name: 'Contacto' });
+    expect(panel).toHaveTextContent('Beto Ruiz');
+    expect(screen.getByRole('link', { name: 'Abrir ficha del contacto' })).toBeInTheDocument();
+  });
+
+  it('runs an action from the command palette and moves with j and k', async () => {
+    let resolved = false;
+    server.use(
+      ...base(),
+      http.get('*/api/v1/conversations', () => HttpResponse.json({ items: [conv(), conv({ id: 'k2', number: 8 })] })),
+      http.get('*/api/v1/conversations/k1', () => HttpResponse.json(conv({ assignee_id: ME.id }))),
+      http.get('*/api/v1/conversations/k2', () => HttpResponse.json(conv({ id: 'k2', number: 8 }))),
+      http.get('*/api/v1/conversations/:id/messages', () => HttpResponse.json({ items: [], has_more: false })),
+      http.post('*/api/v1/conversations/k1/resolve', () => {
+        resolved = true;
+        return HttpResponse.json(conv({ status: 'resolved', assignee_id: ME.id, version: 4 }));
+      }),
+    );
+    const user = userEvent.setup();
+    const { router } = renderApp('/c/k1');
+    await screen.findByRole('link', { name: 'Conversación n.º 8' });
+
+    await user.keyboard('j');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/c/k2'));
+    await user.keyboard('k');
+    await waitFor(() => expect(router.state.location.pathname).toBe('/c/k1'));
+
+    await user.keyboard('{Control>}k{/Control}');
+    const search = await screen.findByRole('textbox', { name: 'Buscar un comando…' });
+    await user.type(search, 'resol');
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(resolved).toBe(true));
+  });
+
+  it('does not treat j or k as shortcuts while typing, and ? opens the help', async () => {
+    server.use(
+      ...base(),
+      http.get('*/api/v1/conversations', () => HttpResponse.json({ items: [conv({ assignee_id: ME.id })] })),
+      http.get('*/api/v1/conversations/k1', () => HttpResponse.json(conv({ assignee_id: ME.id }))),
+      http.get('*/api/v1/conversations/k1/messages', () => HttpResponse.json({ items: [], has_more: false })),
+    );
+    const user = userEvent.setup();
+    const { router } = renderApp('/c/k1');
+    const box = await screen.findByRole('textbox', { name: 'Escribe tu respuesta' });
+    await user.type(box, 'jk');
+    expect(box).toHaveValue('jk');
+    expect(router.state.location.pathname).toBe('/c/k1');
+
+    await user.click(document.body);
+    await user.keyboard('?');
+    expect(await screen.findByRole('dialog', { name: 'Atajos de teclado' })).toBeInTheDocument();
+  });
 });

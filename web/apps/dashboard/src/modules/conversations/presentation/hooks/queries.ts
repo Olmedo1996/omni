@@ -22,6 +22,7 @@ export function useConversation(id: string) {
     queryKey: [...CONVERSATIONS_KEY, 'detail', id],
     queryFn: () => c.conversations.get(id),
     retry: false,
+    enabled: id !== '',
   });
 }
 
