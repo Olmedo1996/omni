@@ -141,6 +141,12 @@ paths:
     $ref: "./paths/conversations.yaml#/resolveConversation"
   /api/v1/conversations/{id}/reopen:
     $ref: "./paths/conversations.yaml#/reopenConversation"
+  /api/v1/conversations/tags:
+    $ref: "./paths/conversations.yaml#/tagSuggestions"
+  /api/v1/conversations/{id}/priority:
+    $ref: "./paths/conversations.yaml#/conversationPriority"
+  /api/v1/conversations/{id}/tags:
+    $ref: "./paths/conversations.yaml#/conversationTags"
   /api/v1/conversations/{id}/read:
     $ref: "./paths/conversations.yaml#/conversationRead"
   /api/v1/conversations/{id}/claim:
@@ -301,6 +307,16 @@ components:
       $ref: "./schemas/conversations.yaml#/ConversationList"
     StartConversationRequest:
       $ref: "./schemas/conversations.yaml#/StartConversationRequest"
+    ConversationPriority:
+      $ref: "./schemas/conversations.yaml#/ConversationPriority"
+    SetPriorityRequest:
+      $ref: "./schemas/conversations.yaml#/SetPriorityRequest"
+    SetTagsRequest:
+      $ref: "./schemas/conversations.yaml#/SetTagsRequest"
+    TagUse:
+      $ref: "./schemas/conversations.yaml#/TagUse"
+    TagList:
+      $ref: "./schemas/conversations.yaml#/TagList"
     MarkReadRequest:
       $ref: "./schemas/conversations.yaml#/MarkReadRequest"
     ConversationEvent:

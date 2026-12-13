@@ -773,6 +773,28 @@ export const ConversationStatus = {
 } as const;
 
 /**
+ * Who wrote the last message; absent when there is none.
+ */
+export type ConversationLastMessageDirection = typeof ConversationLastMessageDirection[keyof typeof ConversationLastMessageDirection];
+
+
+export const ConversationLastMessageDirection = {
+  incoming: 'incoming',
+  outgoing: 'outgoing',
+} as const;
+
+export type ConversationPriority = typeof ConversationPriority[keyof typeof ConversationPriority];
+
+
+export const ConversationPriority = {
+  none: 'none',
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+  urgent: 'urgent',
+} as const;
+
+/**
  * A conversation between a contact and a company through one inbox (spec 0011).
  */
 export interface Conversation {
@@ -797,6 +819,15 @@ export interface Conversation {
   /** @nullable */
   resolved_at?: string | null;
   created_at: string;
+  priority: ConversationPriority;
+  /** Free-form tags (spec 0018), lowercase. */
+  tags: string[];
+  /** The start of the last message of the conversation (not of internal notes); empty when none. */
+  last_message_preview: string;
+  /** Who wrote the last message; absent when there is none. */
+  last_message_direction?: ConversationLastMessageDirection;
+  /** When a person first answered the contact; absent until then. */
+  first_reply_at?: string;
 }
 
 export interface ConversationList {
@@ -808,6 +839,27 @@ export interface ConversationList {
 export interface StartConversationRequest {
   inbox_id: string;
   contact_id: string;
+}
+
+export interface SetPriorityRequest {
+  priority: ConversationPriority;
+}
+
+export interface SetTagsRequest {
+  /**
+     * @maxItems 10
+     * @items.maxLength 32
+     */
+  tags: string[];
+}
+
+export interface TagUse {
+  tag: string;
+  uses: number;
+}
+
+export interface TagList {
+  items: TagUse[];
 }
 
 export interface MarkReadRequest {

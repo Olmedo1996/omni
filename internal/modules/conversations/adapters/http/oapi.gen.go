@@ -16,6 +16,24 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for ConversationLastMessageDirection.
+const (
+	ConversationLastMessageDirectionIncoming ConversationLastMessageDirection = "incoming"
+	ConversationLastMessageDirectionOutgoing ConversationLastMessageDirection = "outgoing"
+)
+
+// Valid indicates whether the value is a known member of the ConversationLastMessageDirection enum.
+func (e ConversationLastMessageDirection) Valid() bool {
+	switch e {
+	case ConversationLastMessageDirectionIncoming:
+		return true
+	case ConversationLastMessageDirectionOutgoing:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ConversationStatus.
 const (
 	ConversationStatusOpen     ConversationStatus = "open"
@@ -94,6 +112,33 @@ func (e ConversationEventKind) Valid() bool {
 	}
 }
 
+// Defines values for ConversationPriority.
+const (
+	ConversationPriorityHigh   ConversationPriority = "high"
+	ConversationPriorityLow    ConversationPriority = "low"
+	ConversationPriorityMedium ConversationPriority = "medium"
+	ConversationPriorityNone   ConversationPriority = "none"
+	ConversationPriorityUrgent ConversationPriority = "urgent"
+)
+
+// Valid indicates whether the value is a known member of the ConversationPriority enum.
+func (e ConversationPriority) Valid() bool {
+	switch e {
+	case ConversationPriorityHigh:
+		return true
+	case ConversationPriorityLow:
+		return true
+	case ConversationPriorityMedium:
+		return true
+	case ConversationPriorityNone:
+		return true
+	case ConversationPriorityUrgent:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MessageDeliveryStatus.
 const (
 	MessageDeliveryStatusDelivered MessageDeliveryStatus = "delivered"
@@ -129,16 +174,16 @@ func (e MessageDeliveryStatus) Valid() bool {
 
 // Defines values for MessageDirection.
 const (
-	Incoming MessageDirection = "incoming"
-	Outgoing MessageDirection = "outgoing"
+	MessageDirectionIncoming MessageDirection = "incoming"
+	MessageDirectionOutgoing MessageDirection = "outgoing"
 )
 
 // Valid indicates whether the value is a known member of the MessageDirection enum.
 func (e MessageDirection) Valid() bool {
 	switch e {
-	case Incoming:
+	case MessageDirectionIncoming:
 		return true
-	case Outgoing:
+	case MessageDirectionOutgoing:
 		return true
 	default:
 		return false
@@ -252,20 +297,33 @@ type AssignConversationRequest struct {
 // Conversation A conversation between a contact and a company through one inbox (spec 0011).
 type Conversation struct {
 	// AssigneeId The owner (spec 0014); null while the conversation is in the queue.
-	AssigneeId     *openapi_types.UUID `json:"assignee_id"`
-	ContactId      openapi_types.UUID  `json:"contact_id"`
-	CreatedAt      time.Time           `json:"created_at"`
-	Id             openapi_types.UUID  `json:"id"`
-	InboxId        openapi_types.UUID  `json:"inbox_id"`
-	LastActivityAt time.Time           `json:"last_activity_at"`
+	AssigneeId *openapi_types.UUID `json:"assignee_id"`
+	ContactId  openapi_types.UUID  `json:"contact_id"`
+	CreatedAt  time.Time           `json:"created_at"`
+
+	// FirstReplyAt When a person first answered the contact; absent until then.
+	FirstReplyAt   *time.Time         `json:"first_reply_at,omitempty"`
+	Id             openapi_types.UUID `json:"id"`
+	InboxId        openapi_types.UUID `json:"inbox_id"`
+	LastActivityAt time.Time          `json:"last_activity_at"`
+
+	// LastMessageDirection Who wrote the last message; absent when there is none.
+	LastMessageDirection *ConversationLastMessageDirection `json:"last_message_direction,omitempty"`
+
+	// LastMessagePreview The start of the last message of the conversation (not of internal notes); empty when none.
+	LastMessagePreview string `json:"last_message_preview"`
 
 	// LastSeq Position of the last message.
 	LastSeq int64 `json:"last_seq"`
 
 	// Number Visible number, unique per company.
-	Number     int64              `json:"number"`
-	ResolvedAt *time.Time         `json:"resolved_at"`
-	Status     ConversationStatus `json:"status"`
+	Number     int64                `json:"number"`
+	Priority   ConversationPriority `json:"priority"`
+	ResolvedAt *time.Time           `json:"resolved_at"`
+	Status     ConversationStatus   `json:"status"`
+
+	// Tags Free-form tags (spec 0018), lowercase.
+	Tags []string `json:"tags"`
 
 	// Unread The contact wrote after the position the person last read.
 	Unread bool `json:"unread"`
@@ -273,6 +331,9 @@ type Conversation struct {
 	// Version Optimistic concurrency token; also the ETag.
 	Version int `json:"version"`
 }
+
+// ConversationLastMessageDirection Who wrote the last message; absent when there is none.
+type ConversationLastMessageDirection string
 
 // ConversationStatus defines model for Conversation.Status.
 type ConversationStatus string
@@ -315,6 +376,9 @@ type ConversationList struct {
 	// NextCursor Present when there are more.
 	NextCursor *string `json:"next_cursor,omitempty"`
 }
+
+// ConversationPriority defines model for ConversationPriority.
+type ConversationPriority string
 
 // FieldError defines model for FieldError.
 type FieldError struct {
@@ -438,10 +502,31 @@ type SendMessageRequest struct {
 // SendMessageRequestKind defines model for SendMessageRequest.Kind.
 type SendMessageRequestKind string
 
+// SetPriorityRequest defines model for SetPriorityRequest.
+type SetPriorityRequest struct {
+	Priority ConversationPriority `json:"priority"`
+}
+
+// SetTagsRequest defines model for SetTagsRequest.
+type SetTagsRequest struct {
+	Tags []string `json:"tags"`
+}
+
 // StartConversationRequest defines model for StartConversationRequest.
 type StartConversationRequest struct {
 	ContactId openapi_types.UUID `json:"contact_id"`
 	InboxId   openapi_types.UUID `json:"inbox_id"`
+}
+
+// TagList defines model for TagList.
+type TagList struct {
+	Items []TagUse `json:"items"`
+}
+
+// TagUse defines model for TagUse.
+type TagUse struct {
+	Tag  string `json:"tag"`
+	Uses int64  `json:"uses"`
 }
 
 // IfMatchParameter defines model for IfMatchParameter.
@@ -544,6 +629,15 @@ type ListConversationMessagesParams struct {
 	Limit     *int   `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// SetConversationPriorityParams defines parameters for SetConversationPriority.
+type SetConversationPriorityParams struct {
+	// IfMatch ETag of the version the client read, like "3" (quotes included). Required by the
+	// operations that say so: a missing header is a 428 (precondition_required), a different
+	// version a 409 (version_conflict). Declared optional here so the server, not the
+	// generated binder, answers 428 with a problem+json.
+	IfMatch *IfMatchParameter `json:"If-Match,omitempty"`
+}
+
 // ReopenConversationParams defines parameters for ReopenConversation.
 type ReopenConversationParams struct {
 	// IfMatch ETag of the version the client read, like "3" (quotes included). Required by the
@@ -571,8 +665,14 @@ type AssignConversationJSONRequestBody = AssignConversationRequest
 // SendConversationMessageJSONRequestBody defines body for SendConversationMessage for application/json ContentType.
 type SendConversationMessageJSONRequestBody = SendMessageRequest
 
+// SetConversationPriorityJSONRequestBody defines body for SetConversationPriority for application/json ContentType.
+type SetConversationPriorityJSONRequestBody = SetPriorityRequest
+
 // MarkConversationReadJSONRequestBody defines body for MarkConversationRead for application/json ContentType.
 type MarkConversationReadJSONRequestBody = MarkReadRequest
+
+// SetConversationTagsJSONRequestBody defines body for SetConversationTags for application/json ContentType.
+type SetConversationTagsJSONRequestBody = SetTagsRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -585,6 +685,9 @@ type ServerInterface interface {
 	// CountConversations Counts for the inbox tabs
 	// (GET /api/v1/conversations/counts)
 	CountConversations(w http.ResponseWriter, r *http.Request)
+	// ListConversationTags Most used tags
+	// (GET /api/v1/conversations/tags)
+	ListConversationTags(w http.ResponseWriter, r *http.Request)
 	// GetConversation A conversation
 	// (GET /api/v1/conversations/{id})
 	GetConversation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -603,6 +706,9 @@ type ServerInterface interface {
 	// SendConversationMessage Send a message or write an internal note
 	// (POST /api/v1/conversations/{id}/messages)
 	SendConversationMessage(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// SetConversationPriority Set the priority of a conversation
+	// (PUT /api/v1/conversations/{id}/priority)
+	SetConversationPriority(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params SetConversationPriorityParams)
 	// MarkConversationRead Mark a conversation as read up to a message
 	// (PUT /api/v1/conversations/{id}/read)
 	MarkConversationRead(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -612,6 +718,9 @@ type ServerInterface interface {
 	// ResolveConversation Resolve a conversation
 	// (POST /api/v1/conversations/{id}/resolve)
 	ResolveConversation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ResolveConversationParams)
+	// SetConversationTags Replace the tags of a conversation
+	// (PUT /api/v1/conversations/{id}/tags)
+	SetConversationTags(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -632,6 +741,12 @@ func (_ Unimplemented) StartConversation(w http.ResponseWriter, r *http.Request)
 // CountConversations Counts for the inbox tabs
 // (GET /api/v1/conversations/counts)
 func (_ Unimplemented) CountConversations(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListConversationTags Most used tags
+// (GET /api/v1/conversations/tags)
+func (_ Unimplemented) ListConversationTags(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -671,6 +786,12 @@ func (_ Unimplemented) SendConversationMessage(w http.ResponseWriter, r *http.Re
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// SetConversationPriority Set the priority of a conversation
+// (PUT /api/v1/conversations/{id}/priority)
+func (_ Unimplemented) SetConversationPriority(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params SetConversationPriorityParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // MarkConversationRead Mark a conversation as read up to a message
 // (PUT /api/v1/conversations/{id}/read)
 func (_ Unimplemented) MarkConversationRead(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
@@ -686,6 +807,12 @@ func (_ Unimplemented) ReopenConversation(w http.ResponseWriter, r *http.Request
 // ResolveConversation Resolve a conversation
 // (POST /api/v1/conversations/{id}/resolve)
 func (_ Unimplemented) ResolveConversation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ResolveConversationParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetConversationTags Replace the tags of a conversation
+// (PUT /api/v1/conversations/{id}/tags)
+func (_ Unimplemented) SetConversationTags(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -815,6 +942,20 @@ func (siw *ServerInterfaceWrapper) CountConversations(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CountConversations(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListConversationTags operation middleware
+func (siw *ServerInterfaceWrapper) ListConversationTags(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListConversationTags(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1033,6 +1174,56 @@ func (siw *ServerInterfaceWrapper) SendConversationMessage(w http.ResponseWriter
 	handler.ServeHTTP(w, r)
 }
 
+// SetConversationPriority operation middleware
+func (siw *ServerInterfaceWrapper) SetConversationPriority(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SetConversationPriorityParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "If-Match" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Match")]; found {
+		var IfMatch IfMatchParameter
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Match", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Match", valueList[0], &IfMatch, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Match", Err: err})
+			return
+		}
+
+		params.IfMatch = &IfMatch
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetConversationPriority(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // MarkConversationRead operation middleware
 func (siw *ServerInterfaceWrapper) MarkConversationRead(w http.ResponseWriter, r *http.Request) {
 
@@ -1150,6 +1341,32 @@ func (siw *ServerInterfaceWrapper) ResolveConversation(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ResolveConversation(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetConversationTags operation middleware
+func (siw *ServerInterfaceWrapper) SetConversationTags(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetConversationTags(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1290,6 +1507,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/conversations/{id}/reopen", wrapper.ReopenConversation)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/conversations/tags", wrapper.ListConversationTags)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/conversations/{id}/priority", wrapper.SetConversationPriority)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/conversations/{id}/tags", wrapper.SetConversationTags)
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/v1/conversations/{id}/read", wrapper.MarkConversationRead)
@@ -1740,6 +1966,116 @@ func (response CountConversations429ApplicationProblemPlusJSONResponse) VisitCou
 		}
 	}
 	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConversationTagsRequestObject struct {
+}
+
+type ListConversationTagsResponseObject interface {
+	VisitListConversationTagsResponse(w http.ResponseWriter) error
+}
+
+type ListConversationTags200JSONResponse TagList
+
+func (response ListConversationTags200JSONResponse) VisitListConversationTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConversationTags401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListConversationTags401ApplicationProblemPlusJSONResponse) VisitListConversationTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConversationTags403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListConversationTags403ApplicationProblemPlusJSONResponse) VisitListConversationTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConversationTags409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response ListConversationTags409ApplicationProblemPlusJSONResponse) VisitListConversationTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConversationTags429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListConversationTags429ApplicationProblemPlusJSONResponse) VisitListConversationTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConversationTags503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response ListConversationTags503ApplicationProblemPlusJSONResponse) VisitListConversationTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -2636,6 +2972,181 @@ func (response SendConversationMessage503ApplicationProblemPlusJSONResponse) Vis
 	return err
 }
 
+type SetConversationPriorityRequestObject struct {
+	Id     openapi_types.UUID `json:"id"`
+	Params SetConversationPriorityParams
+	Body   *SetConversationPriorityJSONRequestBody
+}
+
+type SetConversationPriorityResponseObject interface {
+	VisitSetConversationPriorityResponse(w http.ResponseWriter) error
+}
+
+type SetConversationPriority200ResponseHeaders struct {
+	ETag *string
+}
+
+type SetConversationPriority200JSONResponse struct {
+	Body    Conversation
+	Headers SetConversationPriority200ResponseHeaders
+}
+
+func (response SetConversationPriority200JSONResponse) VisitSetConversationPriorityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationPriority401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationPriority401ApplicationProblemPlusJSONResponse) VisitSetConversationPriorityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationPriority403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationPriority403ApplicationProblemPlusJSONResponse) VisitSetConversationPriorityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationPriority404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationPriority404ApplicationProblemPlusJSONResponse) VisitSetConversationPriorityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationPriority409ApplicationProblemPlusJSONResponse Problem
+
+func (response SetConversationPriority409ApplicationProblemPlusJSONResponse) VisitSetConversationPriorityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationPriority422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationPriority422ApplicationProblemPlusJSONResponse) VisitSetConversationPriorityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationPriority428ApplicationProblemPlusJSONResponse struct {
+	PreconditionRequiredApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationPriority428ApplicationProblemPlusJSONResponse) VisitSetConversationPriorityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PreconditionRequiredApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(428)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationPriority429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationPriority429ApplicationProblemPlusJSONResponse) VisitSetConversationPriorityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationPriority503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationPriority503ApplicationProblemPlusJSONResponse) VisitSetConversationPriorityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type MarkConversationReadRequestObject struct {
 	Id   openapi_types.UUID `json:"id"`
 	Body *MarkConversationReadJSONRequestBody
@@ -3090,6 +3601,150 @@ func (response ResolveConversation503ApplicationProblemPlusJSONResponse) VisitRe
 	return err
 }
 
+type SetConversationTagsRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *SetConversationTagsJSONRequestBody
+}
+
+type SetConversationTagsResponseObject interface {
+	VisitSetConversationTagsResponse(w http.ResponseWriter) error
+}
+
+type SetConversationTags200JSONResponse Conversation
+
+func (response SetConversationTags200JSONResponse) VisitSetConversationTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationTags401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationTags401ApplicationProblemPlusJSONResponse) VisitSetConversationTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationTags403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationTags403ApplicationProblemPlusJSONResponse) VisitSetConversationTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationTags404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationTags404ApplicationProblemPlusJSONResponse) VisitSetConversationTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationTags409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationTags409ApplicationProblemPlusJSONResponse) VisitSetConversationTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationTags422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationTags422ApplicationProblemPlusJSONResponse) VisitSetConversationTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationTags429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationTags429ApplicationProblemPlusJSONResponse) VisitSetConversationTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationTags503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationTags503ApplicationProblemPlusJSONResponse) VisitSetConversationTagsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// ListConversations Conversations
@@ -3101,6 +3756,9 @@ type StrictServerInterface interface {
 	// CountConversations Counts for the inbox tabs
 	// (GET /api/v1/conversations/counts)
 	CountConversations(ctx context.Context, request CountConversationsRequestObject) (CountConversationsResponseObject, error)
+	// ListConversationTags Most used tags
+	// (GET /api/v1/conversations/tags)
+	ListConversationTags(ctx context.Context, request ListConversationTagsRequestObject) (ListConversationTagsResponseObject, error)
 	// GetConversation A conversation
 	// (GET /api/v1/conversations/{id})
 	GetConversation(ctx context.Context, request GetConversationRequestObject) (GetConversationResponseObject, error)
@@ -3119,6 +3777,9 @@ type StrictServerInterface interface {
 	// SendConversationMessage Send a message or write an internal note
 	// (POST /api/v1/conversations/{id}/messages)
 	SendConversationMessage(ctx context.Context, request SendConversationMessageRequestObject) (SendConversationMessageResponseObject, error)
+	// SetConversationPriority Set the priority of a conversation
+	// (PUT /api/v1/conversations/{id}/priority)
+	SetConversationPriority(ctx context.Context, request SetConversationPriorityRequestObject) (SetConversationPriorityResponseObject, error)
 	// MarkConversationRead Mark a conversation as read up to a message
 	// (PUT /api/v1/conversations/{id}/read)
 	MarkConversationRead(ctx context.Context, request MarkConversationReadRequestObject) (MarkConversationReadResponseObject, error)
@@ -3128,6 +3789,9 @@ type StrictServerInterface interface {
 	// ResolveConversation Resolve a conversation
 	// (POST /api/v1/conversations/{id}/resolve)
 	ResolveConversation(ctx context.Context, request ResolveConversationRequestObject) (ResolveConversationResponseObject, error)
+	// SetConversationTags Replace the tags of a conversation
+	// (PUT /api/v1/conversations/{id}/tags)
+	SetConversationTags(ctx context.Context, request SetConversationTagsRequestObject) (SetConversationTagsResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -3246,6 +3910,30 @@ func (sh *strictHandler) CountConversations(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CountConversationsResponseObject); ok {
 		if err := validResponse.VisitCountConversationsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListConversationTags operation middleware
+func (sh *strictHandler) ListConversationTags(w http.ResponseWriter, r *http.Request) {
+	var request ListConversationTagsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListConversationTags(ctx, request.(ListConversationTagsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListConversationTags")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListConversationTagsResponseObject); ok {
+		if err := validResponse.VisitListConversationTagsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -3425,6 +4113,40 @@ func (sh *strictHandler) SendConversationMessage(w http.ResponseWriter, r *http.
 	}
 }
 
+// SetConversationPriority operation middleware
+func (sh *strictHandler) SetConversationPriority(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params SetConversationPriorityParams) {
+	var request SetConversationPriorityRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	var body SetConversationPriorityJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetConversationPriority(ctx, request.(SetConversationPriorityRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetConversationPriority")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetConversationPriorityResponseObject); ok {
+		if err := validResponse.VisitSetConversationPriorityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // MarkConversationRead operation middleware
 func (sh *strictHandler) MarkConversationRead(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	var request MarkConversationReadRequestObject
@@ -3505,6 +4227,39 @@ func (sh *strictHandler) ResolveConversation(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ResolveConversationResponseObject); ok {
 		if err := validResponse.VisitResolveConversationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetConversationTags operation middleware
+func (sh *strictHandler) SetConversationTags(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request SetConversationTagsRequestObject
+
+	request.Id = id
+
+	var body SetConversationTagsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetConversationTags(ctx, request.(SetConversationTagsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetConversationTags")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetConversationTagsResponseObject); ok {
+		if err := validResponse.VisitSetConversationTagsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
