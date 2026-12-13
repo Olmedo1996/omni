@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next';
 import {
   AlreadyClaimedError,
   ForbiddenError,
+  InvalidTagsError,
   NewMessagesError,
   NotAssignableError,
   NotAssigneeError,
@@ -18,6 +19,7 @@ export function errorMessage(t: TFunction, err: unknown): string {
   if (err instanceof ForbiddenError) return t('conversations.errors.forbidden');
   if (err instanceof VersionConflictError) return t('conversations.errors.versionConflict');
   if (err instanceof NotAssignableError) return t('conversations.errors.notAssignable');
+  if (err instanceof InvalidTagsError) return t('conversations.errors.invalidTags');
   if (err instanceof RateLimitedError) return t('conversations.errors.rateLimited', { seconds: err.retryAfterSeconds });
   return t('conversations.errors.generic');
 }

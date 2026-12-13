@@ -99,21 +99,25 @@ type ContactNote struct {
 }
 
 type Conversation struct {
-	ID              uuid.UUID
-	TenantID        uuid.UUID
-	Number          int64
-	InboxID         uuid.UUID
-	ContactID       uuid.UUID
-	Status          string
-	LastSeq         int64
-	LastIncomingSeq int64
-	Version         int32
-	LastActivityAt  time.Time
-	ResolvedAt      *time.Time
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
-	AssigneeID      *uuid.UUID
-	AssignedAt      *time.Time
+	ID                   uuid.UUID
+	TenantID             uuid.UUID
+	Number               int64
+	InboxID              uuid.UUID
+	ContactID            uuid.UUID
+	Status               string
+	LastSeq              int64
+	LastIncomingSeq      int64
+	Version              int32
+	LastActivityAt       time.Time
+	ResolvedAt           *time.Time
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
+	AssigneeID           *uuid.UUID
+	AssignedAt           *time.Time
+	Priority             string
+	LastMessagePreview   string
+	LastMessageDirection *string
+	FirstReplyAt         *time.Time
 }
 
 type ConversationCounter struct {
@@ -138,6 +142,12 @@ type ConversationRead struct {
 	UserID         uuid.UUID
 	LastSeenSeq    int64
 	UpdatedAt      time.Time
+}
+
+type ConversationTag struct {
+	TenantID       uuid.UUID
+	ConversationID uuid.UUID
+	Tag            string
 }
 
 type Inbox struct {

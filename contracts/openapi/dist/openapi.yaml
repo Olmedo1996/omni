@@ -2331,6 +2331,124 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/conversations/tags:
+    get:
+      operationId: listConversationTags
+      summary: Most used tags
+      description: Permission conversations.read. The 50 most used tags over the inboxes the person can see, to suggest while tagging.
+      tags:
+        - conversations
+      responses:
+        '200':
+          description: The tags.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TagList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/conversations/{id}/priority:
+    put:
+      operationId: setConversationPriority
+      summary: Set the priority of a conversation
+      description: Permission conversations.write. Requires X-CSRF-Token and If-Match with the version read. Setting the current priority again changes nothing. An unknown value is a 422 invalid_priority.
+      tags:
+        - conversations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IfMatchParameter'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetPriorityRequest'
+      responses:
+        '200':
+          description: The conversation.
+          headers:
+            ETag:
+              description: The version of the conversation, like "3". Send it back in If-Match.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: version_conflict. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/conversations/{id}/tags:
+    put:
+      operationId: setConversationTags
+      summary: Replace the tags of a conversation
+      description: 'Permission conversations.write. Requires X-CSRF-Token. The tags become exactly the given set (lowercased and trimmed, repeats dropped; at most 10 of 32 characters: otherwise 422 invalid_tags). Idempotent; does not change the version.'
+      tags:
+        - conversations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetTagsRequest'
+      responses:
+        '200':
+          description: The conversation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/conversations/{id}/read:
     put:
       operationId: markConversationRead
@@ -3785,6 +3903,9 @@ components:
         - version
         - last_activity_at
         - created_at
+        - priority
+        - tags
+        - last_message_preview
       properties:
         id:
           type: string
@@ -3831,6 +3952,28 @@ components:
         created_at:
           type: string
           format: date-time
+        priority:
+          $ref: '#/components/schemas/ConversationPriority'
+        tags:
+          type: array
+          description: Free-form tags (spec 0018), lowercase.
+          items:
+            type: string
+        last_message_preview:
+          type: string
+          description: The start of the last message of the conversation (not of internal notes); empty when none.
+        last_message_direction:
+          type: string
+          enum:
+            - incoming
+            - outgoing
+          description: Who wrote the last message; absent when there is none.
+          x-omitempty: true
+        first_reply_at:
+          type: string
+          format: date-time
+          description: When a person first answered the contact; absent until then.
+          x-omitempty: true
     ConversationList:
       type: object
       required:
@@ -3855,6 +3998,52 @@ components:
         contact_id:
           type: string
           format: uuid
+    ConversationPriority:
+      type: string
+      enum:
+        - none
+        - low
+        - medium
+        - high
+        - urgent
+    SetPriorityRequest:
+      type: object
+      required:
+        - priority
+      properties:
+        priority:
+          $ref: '#/components/schemas/ConversationPriority'
+    SetTagsRequest:
+      type: object
+      required:
+        - tags
+      properties:
+        tags:
+          type: array
+          maxItems: 10
+          items:
+            type: string
+            maxLength: 32
+    TagUse:
+      type: object
+      required:
+        - tag
+        - uses
+      properties:
+        tag:
+          type: string
+        uses:
+          type: integer
+          format: int64
+    TagList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TagUse'
     MarkReadRequest:
       type: object
       required:

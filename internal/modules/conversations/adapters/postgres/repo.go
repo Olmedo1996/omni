@@ -51,7 +51,16 @@ func toDomain(c sqlcgen.Conversation) domain.Conversation {
 		ID: c.ID, TenantID: c.TenantID, InboxID: c.InboxID, ContactID: c.ContactID, Number: c.Number,
 		Status: domain.Status(c.Status), AssigneeID: c.AssigneeID, AssignedAt: c.AssignedAt, LastSeq: c.LastSeq, LastIncomingSeq: c.LastIncomingSeq, Version: c.Version,
 		LastActivityAt: c.LastActivityAt, ResolvedAt: c.ResolvedAt, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
+		Priority: domain.Priority(c.Priority), LastMessagePreview: c.LastMessagePreview,
+		LastMessageDirection: deref(c.LastMessageDirection), FirstReplyAt: c.FirstReplyAt,
 	}
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
 
 func notFound(err error, what string) error {
@@ -329,4 +338,96 @@ func (Repo) SetAssignee(ctx context.Context, id, assignee uuid.UUID, now time.Ti
 		return domain.Conversation{}, notFound(err, "set assignee")
 	}
 	return toDomain(row), nil
+}
+
+// SetPriority implements app.Repository.
+func (Repo) SetPriority(ctx context.Context, id uuid.UUID, p domain.Priority, expectedVersion int32, now time.Time) (domain.Conversation, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return domain.Conversation{}, err
+	}
+	defer cancel()
+	row, err := q.SetPriority(ctx, sqlcgen.SetPriorityParams{
+		Priority: string(p), Now: now, TenantID: tenant, ID: id, ExpectedVersion: expectedVersion,
+	})
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return domain.Conversation{}, domain.ErrVersionConflict
+	case err != nil:
+		return domain.Conversation{}, fmt.Errorf("conversations: set priority: %w", err)
+	}
+	return toDomain(row), nil
+}
+
+// SetLastMessage implements app.Repository.
+func (Repo) SetLastMessage(ctx context.Context, id uuid.UUID, preview, direction string, isReply bool, now time.Time) error {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return err
+	}
+	defer cancel()
+	if err := q.SetLastMessage(ctx, sqlcgen.SetLastMessageParams{
+		Preview: preview, Direction: &direction, IsReply: isReply, Now: now, TenantID: tenant, ID: id,
+	}); err != nil {
+		return fmt.Errorf("conversations: set last message: %w", err)
+	}
+	return nil
+}
+
+// TagsFor implements app.Repository.
+func (Repo) TagsFor(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]string, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer cancel()
+	rows, err := q.ListTagsFor(ctx, sqlcgen.ListTagsForParams{TenantID: tenant, Ids: ids})
+	if err != nil {
+		return nil, fmt.Errorf("conversations: list tags: %w", err)
+	}
+	out := make(map[uuid.UUID][]string, len(ids))
+	for _, r := range rows {
+		out[r.ConversationID] = append(out[r.ConversationID], r.Tag)
+	}
+	return out, nil
+}
+
+// ReplaceTags implements app.Repository: the tags become exactly the given set.
+func (Repo) ReplaceTags(ctx context.Context, id uuid.UUID, tags []string) error {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return err
+	}
+	defer cancel()
+	if tags == nil {
+		tags = []string{}
+	}
+	if err := q.DeleteTagsNotIn(ctx, sqlcgen.DeleteTagsNotInParams{TenantID: tenant, ConversationID: id, Keep: tags}); err != nil {
+		return fmt.Errorf("conversations: delete tags: %w", err)
+	}
+	if len(tags) == 0 {
+		return nil
+	}
+	if err := q.InsertTags(ctx, sqlcgen.InsertTagsParams{TenantID: tenant, ConversationID: id, Tags: tags}); err != nil {
+		return fmt.Errorf("conversations: insert tags: %w", err)
+	}
+	return nil
+}
+
+// TagSuggestions implements app.Repository.
+func (Repo) TagSuggestions(ctx context.Context, inboxes []uuid.UUID) ([]app.TagUse, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer cancel()
+	rows, err := q.TagSuggestions(ctx, sqlcgen.TagSuggestionsParams{TenantID: tenant, InboxIds: inboxes})
+	if err != nil {
+		return nil, fmt.Errorf("conversations: tag suggestions: %w", err)
+	}
+	out := make([]app.TagUse, len(rows))
+	for i, r := range rows {
+		out[i] = app.TagUse{Tag: r.Tag, Uses: r.Uses}
+	}
+	return out, nil
 }

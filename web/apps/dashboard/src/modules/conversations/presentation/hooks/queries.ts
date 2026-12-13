@@ -49,3 +49,13 @@ export function useThread(id: string) {
   const messages = mergeMessages([], q.data?.pages.flatMap((p) => p.items) ?? []);
   return { ...q, messages };
 }
+
+/** The most used tags, to suggest while tagging. Refreshed rarely: it is only a hint. */
+export function useTagSuggestions() {
+  const c = useContainer();
+  return useQuery({
+    queryKey: [...CONVERSATIONS_KEY, 'tags'],
+    queryFn: () => c.conversations.tagSuggestions(),
+    staleTime: 60_000,
+  });
+}

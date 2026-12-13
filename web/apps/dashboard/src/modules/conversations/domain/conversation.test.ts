@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { filterParams, lastContactSeq, type Message, mergeMessages } from './conversation';
+import { addTag, filterParams, lastContactSeq, type Message, mergeMessages, normalizeTag } from './conversation';
 
 const msg = (id: string, seq: number, over: Partial<Message> = {}): Message => ({
   id,
@@ -39,5 +39,17 @@ describe('filterParams', () => {
     expect(filterParams('mine')).toEqual({ status: 'open', assignee: 'me' });
     expect(filterParams('unassigned')).toEqual({ status: 'open', assignee: 'unassigned' });
     expect(filterParams('resolved')).toEqual({ status: 'resolved' });
+  });
+});
+
+describe('tags', () => {
+  it('normalises, avoids repeats and respects the limit', () => {
+    expect(normalizeTag('  Facturación ')).toBe('facturación');
+    expect(normalizeTag('x'.repeat(50))).toHaveLength(32);
+    expect(addTag(['vip'], ' VIP ')).toEqual(['vip']);
+    expect(addTag(['vip'], '   ')).toEqual(['vip']);
+    expect(addTag(['vip'], 'Nuevo')).toEqual(['vip', 'nuevo']);
+    const full = Array.from({ length: 10 }, (_, i) => `t${i}`);
+    expect(addTag(full, 'otra')).toEqual(full);
   });
 });

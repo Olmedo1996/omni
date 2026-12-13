@@ -32,6 +32,9 @@ type UseCases interface {
 	Assign(ctx context.Context, id, assignee uuid.UUID, version int32) (app.View, error)
 	Send(ctx context.Context, conversation uuid.UUID, in app.SendInput) (domain.Message, bool, error)
 	Messages(ctx context.Context, conversation uuid.UUID, before int64, limit int) ([]domain.Message, bool, error)
+	SetPriority(ctx context.Context, id uuid.UUID, p domain.Priority, version int32) (app.View, error)
+	SetTags(ctx context.Context, id uuid.UUID, tags []string) (app.View, error)
+	TagSuggestions(ctx context.Context) ([]app.TagUse, error)
 }
 
 // Server implements the generated StrictServerInterface for the conversations tag.
@@ -70,6 +73,8 @@ func ToHTTP(err error) error {
 		{domain.ErrNotAssignee, http.StatusForbidden, "not_assignee", "This inbox only lets the assignee answer. Take the conversation first."},
 		{domain.ErrNewMessages, http.StatusConflict, "new_messages", "The contact wrote while you were typing. Read the new messages first."},
 		{domain.ErrInvalidCursor, http.StatusUnprocessableEntity, "invalid_cursor", "The cursor is not valid."},
+		{domain.ErrInvalidPriority, http.StatusUnprocessableEntity, "invalid_priority", "The priority is not valid."},
+		{domain.ErrInvalidTags, http.StatusUnprocessableEntity, "invalid_tags", "At most 10 tags of 32 characters, without control characters."},
 	} {
 		if errors.Is(err, m.err) {
 			return httpx.NewError(m.status, m.code, m.detail)
@@ -104,11 +109,21 @@ func deref(s *string) string {
 }
 
 func toConversation(v app.View) Conversation {
-	return Conversation{
+	out := Conversation{
 		Id: v.ID, Number: v.Number, InboxId: v.InboxID, ContactId: v.ContactID, Status: ConversationStatus(v.Status),
 		AssigneeId: v.AssigneeID, LastSeq: v.LastSeq, Unread: v.Unread, Version: int(v.Version), LastActivityAt: v.LastActivityAt,
 		ResolvedAt: v.ResolvedAt, CreatedAt: v.CreatedAt,
+		Priority: ConversationPriority(v.Priority), Tags: v.Tags, LastMessagePreview: v.LastMessagePreview,
+		FirstReplyAt: v.FirstReplyAt,
 	}
+	if out.Tags == nil {
+		out.Tags = []string{}
+	}
+	if v.LastMessageDirection != "" {
+		d := ConversationLastMessageDirection(v.LastMessageDirection)
+		out.LastMessageDirection = &d
+	}
+	return out
 }
 
 // ListConversations implements GET /api/v1/conversations.
@@ -310,4 +325,45 @@ func (s *Server) AssignConversation(ctx context.Context, req AssignConversationR
 		return nil, ToHTTP(err)
 	}
 	return AssignConversation200JSONResponse{Body: toConversation(v), Headers: AssignConversation200ResponseHeaders{ETag: etag(v.Version)}}, nil
+}
+
+// SetConversationPriority implements PUT /api/v1/conversations/{id}/priority.
+func (s *Server) SetConversationPriority(ctx context.Context, req SetConversationPriorityRequestObject) (SetConversationPriorityResponseObject, error) {
+	version, herr := ifMatchVersion(req.Params.IfMatch)
+	if herr != nil {
+		return nil, herr
+	}
+	if req.Body == nil {
+		return nil, httpx.BadRequest("A JSON body is required.")
+	}
+	v, err := s.uc.SetPriority(ctx, req.Id, domain.Priority(req.Body.Priority), version)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return SetConversationPriority200JSONResponse{Body: toConversation(v), Headers: SetConversationPriority200ResponseHeaders{ETag: etag(v.Version)}}, nil
+}
+
+// SetConversationTags implements PUT /api/v1/conversations/{id}/tags.
+func (s *Server) SetConversationTags(ctx context.Context, req SetConversationTagsRequestObject) (SetConversationTagsResponseObject, error) {
+	if req.Body == nil {
+		return nil, httpx.BadRequest("A JSON body is required.")
+	}
+	v, err := s.uc.SetTags(ctx, req.Id, req.Body.Tags)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return SetConversationTags200JSONResponse(toConversation(v)), nil
+}
+
+// ListConversationTags implements GET /api/v1/conversations/tags.
+func (s *Server) ListConversationTags(ctx context.Context, _ ListConversationTagsRequestObject) (ListConversationTagsResponseObject, error) {
+	uses, err := s.uc.TagSuggestions(ctx)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := TagList{Items: make([]TagUse, len(uses))}
+	for i, u := range uses {
+		out.Items[i] = TagUse{Tag: u.Tag, Uses: u.Uses}
+	}
+	return ListConversationTags200JSONResponse(out), nil
 }

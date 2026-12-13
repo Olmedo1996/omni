@@ -66,10 +66,13 @@ import type {
   ServiceUnavailableResponse,
   SessionList,
   SetActiveTenantRequest,
+  SetPriorityRequest,
+  SetTagsRequest,
   SetupRequest,
   SetupStatus,
   SignupRequest,
   StartConversationRequest,
+  TagList,
   Tenant,
   TenantForbiddenResponse,
   TenantMembershipList,
@@ -4514,6 +4517,225 @@ export const reopenConversation = async (id: string, options?: Parameters<typeof
     method: 'POST'
 
 
+  }
+);}
+
+
+
+export type listConversationTagsResponse200 = {
+  data: TagList
+  status: 200
+}
+
+export type listConversationTagsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listConversationTagsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listConversationTagsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listConversationTagsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listConversationTagsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listConversationTagsResponseSuccess = (listConversationTagsResponse200) & {
+  headers: Headers;
+};
+export type listConversationTagsResponseError = (listConversationTagsResponse401 | listConversationTagsResponse403 | listConversationTagsResponse409 | listConversationTagsResponse429 | listConversationTagsResponse503) & {
+  headers: Headers;
+};
+
+export type listConversationTagsResponse = (listConversationTagsResponseSuccess | listConversationTagsResponseError)
+
+export const getListConversationTagsUrl = () => {
+
+
+
+
+  return `/api/v1/conversations/tags`
+}
+
+/**
+ * Permission conversations.read. The 50 most used tags over the inboxes the person can see, to suggest while tagging.
+ * @summary Most used tags
+ */
+export const listConversationTags = async ( options?: Parameters<typeof customFetch>[1]): Promise<listConversationTagsResponse> => {
+
+  return customFetch<listConversationTagsResponse>(getListConversationTagsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type setConversationPriorityResponse200 = {
+  data: Conversation
+  status: 200
+}
+
+export type setConversationPriorityResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type setConversationPriorityResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type setConversationPriorityResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type setConversationPriorityResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type setConversationPriorityResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type setConversationPriorityResponse428 = {
+  data: PreconditionRequiredResponse
+  status: 428
+}
+
+export type setConversationPriorityResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type setConversationPriorityResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type setConversationPriorityResponseSuccess = (setConversationPriorityResponse200) & {
+  headers: Headers;
+};
+export type setConversationPriorityResponseError = (setConversationPriorityResponse401 | setConversationPriorityResponse403 | setConversationPriorityResponse404 | setConversationPriorityResponse409 | setConversationPriorityResponse422 | setConversationPriorityResponse428 | setConversationPriorityResponse429 | setConversationPriorityResponse503) & {
+  headers: Headers;
+};
+
+export type setConversationPriorityResponse = (setConversationPriorityResponseSuccess | setConversationPriorityResponseError)
+
+export const getSetConversationPriorityUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/priority`
+}
+
+/**
+ * Permission conversations.write. Requires X-CSRF-Token and If-Match with the version read. Setting the current priority again changes nothing. An unknown value is a 422 invalid_priority.
+ * @summary Set the priority of a conversation
+ */
+export const setConversationPriority = async (id: string,
+    setPriorityRequest: SetPriorityRequest, options?: Parameters<typeof customFetch>[1]): Promise<setConversationPriorityResponse> => {
+
+  return customFetch<setConversationPriorityResponse>(getSetConversationPriorityUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(setPriorityRequest)
+  }
+);}
+
+
+
+export type setConversationTagsResponse200 = {
+  data: Conversation
+  status: 200
+}
+
+export type setConversationTagsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type setConversationTagsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type setConversationTagsResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type setConversationTagsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type setConversationTagsResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type setConversationTagsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type setConversationTagsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type setConversationTagsResponseSuccess = (setConversationTagsResponse200) & {
+  headers: Headers;
+};
+export type setConversationTagsResponseError = (setConversationTagsResponse401 | setConversationTagsResponse403 | setConversationTagsResponse404 | setConversationTagsResponse409 | setConversationTagsResponse422 | setConversationTagsResponse429 | setConversationTagsResponse503) & {
+  headers: Headers;
+};
+
+export type setConversationTagsResponse = (setConversationTagsResponseSuccess | setConversationTagsResponseError)
+
+export const getSetConversationTagsUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/tags`
+}
+
+/**
+ * Permission conversations.write. Requires X-CSRF-Token. The tags become exactly the given set (lowercased and trimmed, repeats dropped; at most 10 of 32 characters: otherwise 422 invalid_tags). Idempotent; does not change the version.
+ * @summary Replace the tags of a conversation
+ */
+export const setConversationTags = async (id: string,
+    setTagsRequest: SetTagsRequest, options?: Parameters<typeof customFetch>[1]): Promise<setConversationTagsResponse> => {
+
+  return customFetch<setConversationTagsResponse>(getSetConversationTagsUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(setTagsRequest)
   }
 );}
 

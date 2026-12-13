@@ -1,7 +1,7 @@
 Conversation:
   type: object
   description: A conversation between a contact and a company through one inbox (spec 0011).
-  required: [id, number, inbox_id, contact_id, status, last_seq, unread, version, last_activity_at, created_at]
+  required: [id, number, inbox_id, contact_id, status, last_seq, unread, version, last_activity_at, created_at, priority, tags, last_message_preview]
   properties:
     id:
       type: string
@@ -44,6 +44,62 @@ Conversation:
     created_at:
       type: string
       format: date-time
+    priority:
+      $ref: '#/ConversationPriority'
+    tags:
+      type: array
+      description: Free-form tags (spec 0018), lowercase.
+      items:
+        type: string
+    last_message_preview:
+      type: string
+      description: The start of the last message of the conversation (not of internal notes); empty when none.
+    last_message_direction:
+      type: string
+      enum: [incoming, outgoing]
+      description: Who wrote the last message; absent when there is none.
+      x-omitempty: true
+    first_reply_at:
+      type: string
+      format: date-time
+      description: When a person first answered the contact; absent until then.
+      x-omitempty: true
+ConversationPriority:
+  type: string
+  enum: [none, low, medium, high, urgent]
+SetPriorityRequest:
+  type: object
+  required: [priority]
+  properties:
+    priority:
+      $ref: '#/ConversationPriority'
+SetTagsRequest:
+  type: object
+  required: [tags]
+  properties:
+    tags:
+      type: array
+      maxItems: 10
+      items:
+        type: string
+        maxLength: 32
+TagUse:
+  type: object
+  required: [tag, uses]
+  properties:
+    tag:
+      type: string
+    uses:
+      type: integer
+      format: int64
+TagList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/TagUse'
 ConversationList:
   type: object
   required: [items]

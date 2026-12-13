@@ -4,6 +4,12 @@ export type ConversationStatus = 'open' | 'pending' | 'snoozed' | 'resolved';
 export type DeliveryStatus = 'none' | 'pending' | 'sent' | 'delivered' | 'read' | 'failed' | 'unknown';
 export type MessageKind = 'message' | 'note';
 export type SenderType = 'contact' | 'user' | 'system';
+export type Priority = 'none' | 'low' | 'medium' | 'high' | 'urgent';
+
+export const PRIORITIES: readonly Priority[] = ['none', 'low', 'medium', 'high', 'urgent'];
+/** Limits of a tag (spec 0018); the backend enforces them, the editor avoids the round trip. */
+export const MAX_TAGS = 10;
+export const MAX_TAG_LENGTH = 32;
 
 export interface Conversation {
   id: string;
@@ -16,6 +22,25 @@ export interface Conversation {
   unread: boolean;
   version: number;
   lastActivityAt: Date;
+  createdAt: Date | null;
+  priority: Priority;
+  tags: string[];
+  /** The start of the last message (never a note); empty when there is none. */
+  lastMessagePreview: string;
+  lastMessageDirection: 'incoming' | 'outgoing' | null;
+  firstReplyAt: Date | null;
+}
+
+/** A tag as the backend stores it: trimmed and lowercase. Empty means "nothing to add". */
+export function normalizeTag(raw: string): string {
+  return raw.trim().toLowerCase().slice(0, MAX_TAG_LENGTH);
+}
+
+/** The tags after adding one: no repeats, no more than MAX_TAGS (the same list if it does not fit). */
+export function addTag(tags: readonly string[], raw: string): string[] {
+  const tag = normalizeTag(raw);
+  if (!tag || tags.includes(tag) || tags.length >= MAX_TAGS) return [...tags];
+  return [...tags, tag];
 }
 
 export interface Message {
@@ -82,4 +107,9 @@ export function filterParams(f: ConversationFilter): { status?: 'open' | 'resolv
     case 'resolved':
       return { status: 'resolved' };
   }
+}
+
+export interface TagUse {
+  tag: string;
+  uses: number;
 }

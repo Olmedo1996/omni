@@ -60,3 +60,11 @@ export class RateLimitedError extends Error {
     this.retryAfterSeconds = retryAfterSeconds;
   }
 }
+
+/** A tag is too long or there are too many (422 invalid_tags). */
+export class InvalidTagsError extends Error {
+  constructor() {
+    super('invalid tags');
+    this.name = 'InvalidTagsError';
+  }
+}
