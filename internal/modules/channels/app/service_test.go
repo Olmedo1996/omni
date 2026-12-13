@@ -55,6 +55,10 @@ type fakeTx struct {
 	fail    error
 }
 
+func (f *fakeTx) WithoutTenant(ctx context.Context, _ string, fn func(context.Context) error) error {
+	return fn(ctx)
+}
+
 func (f *fakeTx) WithTenant(ctx context.Context, fn func(context.Context) error) error {
 	id, _ := ptenancy.TenantID(ctx)
 	f.tenants = append(f.tenants, id)
@@ -69,6 +73,10 @@ type fakeRepo struct {
 	rows     map[uuid.UUID]*app.Receipt
 	seen     map[string]bool
 	finished map[uuid.UUID][2]string
+	// retention
+	tenantIDs []uuid.UUID
+	purgeLeft int64
+	purges    []time.Time
 }
 
 func newRepo() *fakeRepo {
@@ -93,6 +101,15 @@ func (r *fakeRepo) LockReceipt(_ context.Context, id uuid.UUID) (app.Receipt, er
 	}
 	return app.Receipt{}, app.ErrNoReceipt
 }
+func (r *fakeRepo) TenantIDs(context.Context) ([]uuid.UUID, error) { return r.tenantIDs, nil }
+
+func (r *fakeRepo) PurgeReceipts(_ context.Context, before time.Time, batch int) (int64, error) {
+	r.purges = append(r.purges, before)
+	n := min(r.purgeLeft, int64(batch))
+	r.purgeLeft -= n
+	return n, nil
+}
+
 func (r *fakeRepo) FinishReceipt(_ context.Context, id uuid.UUID, status, outcome string, _ time.Time) error {
 	r.rows[id].Status = status
 	r.finished[id] = [2]string{status, outcome}
@@ -337,4 +354,20 @@ func TestGiveUp(t *testing.T) {
 func TestRegisterAdapter_DuplicateKey(t *testing.T) {
 	e := newEnv(t)
 	require.ErrorIs(t, e.svc.RegisterAdapter(&fakeAdapter{}), app.ErrDuplicateAdapter)
+}
+
+// Retention: every company is visited, in batches until one comes back short, with the
+// cut-off 30 days before now.
+func TestPurgeReceipts_VisitsEveryCompanyInBatches(t *testing.T) {
+	e := newEnv(t)
+	e.repo.tenantIDs = []uuid.UUID{uuid.New(), uuid.New()}
+	e.repo.purgeLeft = 2500 // per company is shared by the fake: 1000 + 1000 + 500, then 0, 0
+	n, err := e.svc.PurgeReceipts(context.Background())
+	require.NoError(t, err)
+	require.EqualValues(t, 2500, n)
+	require.Len(t, e.tx.tenants, 4, "company one: 3 batches (1000, 1000, 500); company two: 1 empty batch")
+	for _, cut := range e.repo.purges {
+		require.Equal(t, t0.Add(-app.ReceiptRetention), cut)
+	}
+	require.Equal(t, 30*24*time.Hour, app.ReceiptRetention)
 }
