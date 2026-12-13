@@ -50,6 +50,9 @@ func TestOpen_TracesQueriesWithoutParameters(t *testing.T) {
 	require.NotNil(t, query, "a span with the SQL text")
 	require.Equal(t, parent.SpanContext().SpanID(), query.Parent().SpanID(), "child of the caller's span")
 	for _, a := range query.Attributes() {
+		if a.Key == "server.port" {
+			continue // a random port may legitimately contain the digits of the parameter
+		}
 		require.NotContains(t, a.Value.String(), "41", "parameters are never recorded (%s)", a.Key)
 	}
 
