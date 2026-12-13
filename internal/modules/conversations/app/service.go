@@ -95,6 +95,20 @@ type Repository interface {
 	ListEvents(ctx context.Context, conversation uuid.UUID) ([]domain.Event, error)
 	MarkRead(ctx context.Context, conversation, user uuid.UUID, seq int64, now time.Time) error
 	ReadPositions(ctx context.Context, user uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]int64, error)
+	// Spec 0018. SetPriority checks the version like SetStatus (0 skips it).
+	SetPriority(ctx context.Context, id uuid.UUID, p domain.Priority, expectedVersion int32, now time.Time) (domain.Conversation, error)
+	// SetLastMessage records the preview of the message just stored, under the row lock.
+	SetLastMessage(ctx context.Context, id uuid.UUID, preview, direction string, isReply bool, now time.Time) error
+	TagsFor(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]string, error)
+	// ReplaceTags makes the tags of a locked conversation exactly the given set.
+	ReplaceTags(ctx context.Context, id uuid.UUID, tags []string) error
+	TagSuggestions(ctx context.Context, inboxes []uuid.UUID) ([]TagUse, error)
+}
+
+// TagUse is a tag and how many conversations carry it.
+type TagUse struct {
+	Tag  string
+	Uses int64
 }
 
 // Notice is what changed, for the realtime gateway: ids and positions, never text.

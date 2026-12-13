@@ -23,6 +23,7 @@ const (
 type View struct {
 	domain.Conversation
 	Unread bool
+	Tags   []string
 }
 
 // Page is a page of conversations; NextCursor is empty on the last one.
@@ -70,9 +71,13 @@ func (s *Service) views(ctx context.Context, a Actor, list []domain.Conversation
 	if err != nil {
 		return nil, err
 	}
+	tags, err := s.d.Repo.TagsFor(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]View, len(list))
 	for i, c := range list {
-		out[i] = View{Conversation: c, Unread: c.LastIncomingSeq > seen[c.ID]}
+		out[i] = View{Conversation: c, Unread: c.LastIncomingSeq > seen[c.ID], Tags: tags[c.ID]}
 	}
 	return out, nil
 }

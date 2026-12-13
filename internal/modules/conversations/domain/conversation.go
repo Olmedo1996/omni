@@ -4,7 +4,10 @@ package domain
 
 import (
 	"errors"
+	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 )
@@ -39,6 +42,77 @@ type Conversation struct {
 	LastActivityAt                   time.Time
 	ResolvedAt                       *time.Time
 	CreatedAt, UpdatedAt             time.Time
+	// Spec 0018: what the list and the panel show without reading the messages.
+	Priority             Priority
+	LastMessagePreview   string
+	LastMessageDirection string // "incoming", "outgoing" or "" when there is none yet
+	FirstReplyAt         *time.Time
+}
+
+// Priority of a conversation, set by agents. It does not change the order of the list.
+type Priority string
+
+// The priorities.
+const (
+	PriorityNone   Priority = "none"
+	PriorityLow    Priority = "low"
+	PriorityMedium Priority = "medium"
+	PriorityHigh   Priority = "high"
+	PriorityUrgent Priority = "urgent"
+)
+
+// Valid reports whether p is a known priority.
+func (p Priority) Valid() bool {
+	switch p {
+	case PriorityNone, PriorityLow, PriorityMedium, PriorityHigh, PriorityUrgent:
+		return true
+	}
+	return false
+}
+
+// Tag limits (spec 0018): free-form words, lowercase and trimmed.
+const (
+	MaxTags   = 10
+	MaxTagLen = 32
+	// PreviewLen is how many characters of the last message the list shows.
+	PreviewLen = 140
+)
+
+// NormalizeTags trims and lowercases the tags, drops empty and repeated ones and keeps the
+// order. It returns ErrInvalidTags when one is too long, contains a control character or
+// there are more than MaxTags.
+func NormalizeTags(in []string) ([]string, error) {
+	out := make([]string, 0, len(in))
+	seen := map[string]bool{}
+	for _, raw := range in {
+		t := strings.ToLower(strings.TrimSpace(raw))
+		if t == "" || seen[t] {
+			continue
+		}
+		if utf8.RuneCountInString(t) > MaxTagLen {
+			return nil, ErrInvalidTags
+		}
+		for _, r := range t {
+			if unicode.IsControl(r) {
+				return nil, ErrInvalidTags
+			}
+		}
+		seen[t] = true
+		out = append(out, t)
+	}
+	if len(out) > MaxTags {
+		return nil, ErrInvalidTags
+	}
+	return out, nil
+}
+
+// Preview is the text the list shows for a message: whitespace collapsed, cut at PreviewLen.
+func Preview(body string) string {
+	flat := strings.Join(strings.Fields(body), " ")
+	if utf8.RuneCountInString(flat) <= PreviewLen {
+		return flat
+	}
+	return string([]rune(flat)[:PreviewLen-1]) + "…"
 }
 
 // Actor kinds of a timeline event.
@@ -98,6 +172,10 @@ var (
 	ErrJobTenantMismatch = errors.New("conversations: job company mismatch")
 	// ErrInvalidCursor: a list cursor that is not one of ours.
 	ErrInvalidCursor = errors.New("conversations: invalid cursor")
+	// ErrInvalidPriority: not one of none, low, medium, high, urgent.
+	ErrInvalidPriority = errors.New("conversations: invalid priority")
+	// ErrInvalidTags: a tag is too long or has control characters, or there are too many.
+	ErrInvalidTags = errors.New("conversations: invalid tags")
 )
 
 // CanResolve reports whether a conversation in status s may be resolved by an agent.

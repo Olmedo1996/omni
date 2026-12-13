@@ -123,6 +123,11 @@ func (s *Service) Send(ctx context.Context, conversation uuid.UUID, in SendInput
 			return err
 		}
 		created = true
+		if in.Kind == domain.KindMessage {
+			if err := s.d.Repo.SetLastMessage(ctx, conversation, domain.Preview(in.Body), string(domain.DirectionOutgoing), true, now); err != nil {
+				return err
+			}
+		}
 		if err := s.announce(ctx, NoticeMessageCreated, c, &m); err != nil {
 			return err
 		}
@@ -197,6 +202,9 @@ func (s *Service) RecordIncoming(ctx context.Context, in IncomingMessage) (domai
 		ConnectionID: &conn, ProviderMessageID: &pid, Delivery: domain.DeliveryNone, CreatedAt: now, UpdatedAt: now,
 	})
 	if err != nil {
+		return domain.Message{}, false, err
+	}
+	if err := s.d.Repo.SetLastMessage(ctx, o.Conversation.ID, domain.Preview(in.Body), string(domain.DirectionIncoming), false, now); err != nil {
 		return domain.Message{}, false, err
 	}
 	return m, true, s.announce(ctx, NoticeMessageCreated, o.Conversation, &m)
