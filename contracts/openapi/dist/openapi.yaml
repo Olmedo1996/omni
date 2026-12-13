@@ -2084,6 +2084,28 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/conversations/counts:
+    get:
+      operationId: countConversations
+      summary: Counts for the inbox tabs
+      description: Permission conversations.read. How many conversations are mine (open and assigned to the person who asks), unassigned (open, in the queue), open and resolved, over the inboxes the person can see.
+      tags:
+        - conversations
+      responses:
+        '200':
+          description: The counts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationCounts'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/v1/conversations/{id}:
     get:
       operationId: getConversation
@@ -3807,6 +3829,26 @@ components:
             $ref: '#/components/schemas/Message'
         has_more:
           type: boolean
+    ConversationCounts:
+      type: object
+      required:
+        - mine
+        - unassigned
+        - open
+        - resolved
+      properties:
+        mine:
+          type: integer
+          minimum: 0
+        unassigned:
+          type: integer
+          minimum: 0
+        open:
+          type: integer
+          minimum: 0
+        resolved:
+          type: integer
+          minimum: 0
   parameters:
     IfMatch:
       $ref: '#/components/parameters/IfMatchParameter'

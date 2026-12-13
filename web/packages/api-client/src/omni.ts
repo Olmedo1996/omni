@@ -22,6 +22,7 @@ import type {
   ContactNote,
   ContactNoteList,
   Conversation,
+  ConversationCounts,
   ConversationEventList,
   ConversationList,
   CreateContactRequest,
@@ -4081,6 +4082,65 @@ export const startConversation = async (startConversationRequest: StartConversat
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(startConversationRequest)
+  }
+);}
+
+
+
+export type countConversationsResponse200 = {
+  data: ConversationCounts
+  status: 200
+}
+
+export type countConversationsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type countConversationsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type countConversationsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type countConversationsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type countConversationsResponseSuccess = (countConversationsResponse200) & {
+  headers: Headers;
+};
+export type countConversationsResponseError = (countConversationsResponse401 | countConversationsResponse403 | countConversationsResponse409 | countConversationsResponse429) & {
+  headers: Headers;
+};
+
+export type countConversationsResponse = (countConversationsResponseSuccess | countConversationsResponseError)
+
+export const getCountConversationsUrl = () => {
+
+
+
+
+  return `/api/v1/conversations/counts`
+}
+
+/**
+ * Permission conversations.read. How many conversations are mine (open and assigned to the person who asks), unassigned (open, in the queue), open and resolved, over the inboxes the person can see.
+ * @summary Counts for the inbox tabs
+ */
+export const countConversations = async ( options?: Parameters<typeof customFetch>[1]): Promise<countConversationsResponse> => {
+
+  return customFetch<countConversationsResponse>(getCountConversationsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

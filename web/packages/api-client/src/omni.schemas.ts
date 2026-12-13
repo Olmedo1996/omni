@@ -888,6 +888,17 @@ export interface MessageList {
   has_more: boolean;
 }
 
+export interface ConversationCounts {
+  /** @minimum 0 */
+  mine: number;
+  /** @minimum 0 */
+  unassigned: number;
+  /** @minimum 0 */
+  open: number;
+  /** @minimum 0 */
+  resolved: number;
+}
+
 /**
  * The request changes a resource with optimistic concurrency and has no If-Match header
  * (code precondition_required). Send the ETag of the version you read; see ADR-0022.

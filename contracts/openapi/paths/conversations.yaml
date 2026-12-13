@@ -516,3 +516,27 @@ assignConversation:
         $ref: ../responses/errors.yaml#/TooManyRequests
       '503':
         $ref: ../responses/errors.yaml#/ServiceUnavailable
+
+conversationCounts:
+  get:
+    operationId: countConversations
+    summary: Counts for the inbox tabs
+    description: >-
+      Permission conversations.read. How many conversations are mine (open and assigned to the person who asks), unassigned (open, in the queue), open and resolved, over the inboxes the person can see.
+    tags:
+    - conversations
+    responses:
+      '200':
+        description: The counts.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/conversations.yaml#/ConversationCounts
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests

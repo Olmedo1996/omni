@@ -277,6 +277,14 @@ type Conversation struct {
 // ConversationStatus defines model for Conversation.Status.
 type ConversationStatus string
 
+// ConversationCounts defines model for ConversationCounts.
+type ConversationCounts struct {
+	Mine       int `json:"mine"`
+	Open       int `json:"open"`
+	Resolved   int `json:"resolved"`
+	Unassigned int `json:"unassigned"`
+}
+
 // ConversationEvent defines model for ConversationEvent.
 type ConversationEvent struct {
 	ActorId   *openapi_types.UUID        `json:"actor_id"`
@@ -574,6 +582,9 @@ type ServerInterface interface {
 	// StartConversation Start a conversation with a contact
 	// (POST /api/v1/conversations)
 	StartConversation(w http.ResponseWriter, r *http.Request)
+	// CountConversations Counts for the inbox tabs
+	// (GET /api/v1/conversations/counts)
+	CountConversations(w http.ResponseWriter, r *http.Request)
 	// GetConversation A conversation
 	// (GET /api/v1/conversations/{id})
 	GetConversation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -615,6 +626,12 @@ func (_ Unimplemented) ListConversations(w http.ResponseWriter, r *http.Request,
 // StartConversation Start a conversation with a contact
 // (POST /api/v1/conversations)
 func (_ Unimplemented) StartConversation(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CountConversations Counts for the inbox tabs
+// (GET /api/v1/conversations/counts)
+func (_ Unimplemented) CountConversations(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -784,6 +801,20 @@ func (siw *ServerInterfaceWrapper) StartConversation(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.StartConversation(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CountConversations operation middleware
+func (siw *ServerInterfaceWrapper) CountConversations(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CountConversations(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1249,6 +1280,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/conversations", wrapper.StartConversation)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/conversations/counts", wrapper.CountConversations)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/conversations/{id}", wrapper.GetConversation)
 	})
 	r.Group(func(r chi.Router) {
@@ -1612,6 +1646,100 @@ func (response StartConversation503ApplicationProblemPlusJSONResponse) VisitStar
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CountConversationsRequestObject struct {
+}
+
+type CountConversationsResponseObject interface {
+	VisitCountConversationsResponse(w http.ResponseWriter) error
+}
+
+type CountConversations200JSONResponse ConversationCounts
+
+func (response CountConversations200JSONResponse) VisitCountConversationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CountConversations401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CountConversations401ApplicationProblemPlusJSONResponse) VisitCountConversationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CountConversations403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CountConversations403ApplicationProblemPlusJSONResponse) VisitCountConversationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CountConversations409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response CountConversations409ApplicationProblemPlusJSONResponse) VisitCountConversationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CountConversations429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CountConversations429ApplicationProblemPlusJSONResponse) VisitCountConversationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -2970,6 +3098,9 @@ type StrictServerInterface interface {
 	// StartConversation Start a conversation with a contact
 	// (POST /api/v1/conversations)
 	StartConversation(ctx context.Context, request StartConversationRequestObject) (StartConversationResponseObject, error)
+	// CountConversations Counts for the inbox tabs
+	// (GET /api/v1/conversations/counts)
+	CountConversations(ctx context.Context, request CountConversationsRequestObject) (CountConversationsResponseObject, error)
 	// GetConversation A conversation
 	// (GET /api/v1/conversations/{id})
 	GetConversation(ctx context.Context, request GetConversationRequestObject) (GetConversationResponseObject, error)
@@ -3091,6 +3222,30 @@ func (sh *strictHandler) StartConversation(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(StartConversationResponseObject); ok {
 		if err := validResponse.VisitStartConversationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CountConversations operation middleware
+func (sh *strictHandler) CountConversations(w http.ResponseWriter, r *http.Request) {
+	var request CountConversationsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CountConversations(ctx, request.(CountConversationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CountConversations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CountConversationsResponseObject); ok {
+		if err := validResponse.VisitCountConversationsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

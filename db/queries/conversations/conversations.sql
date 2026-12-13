@@ -60,6 +60,18 @@ WHERE tenant_id = @tenant_id
 ORDER BY last_activity_at DESC, id DESC
 LIMIT @page_size;
 
+-- name: CountConversations :one
+-- Counts for the tabs of the inbox, over the inboxes the caller can see. One pass, no
+-- pagination: it reads only the open and resolved rows of those inboxes.
+SELECT
+  count(*) FILTER (WHERE status = 'open' AND assignee_id = @user_id::uuid)  AS mine,
+  count(*) FILTER (WHERE status = 'open' AND assignee_id IS NULL)           AS unassigned,
+  count(*) FILTER (WHERE status = 'open')                                   AS open,
+  count(*) FILTER (WHERE status = 'resolved')                               AS resolved
+FROM conversations
+WHERE tenant_id = @tenant_id
+  AND inbox_id = ANY(@inbox_ids::uuid[]);
+
 -- name: InsertEvent :exec
 INSERT INTO conversation_events (id, tenant_id, conversation_id, kind, actor_type, actor_id, target_id, created_at)
 VALUES (@id, @tenant_id, @conversation_id, @kind, @actor_type, @actor_id, @target_id, @now);

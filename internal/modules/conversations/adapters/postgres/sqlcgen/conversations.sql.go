@@ -48,6 +48,44 @@ func (q *Queries) ActiveForPair(ctx context.Context, arg ActiveForPairParams) (C
 	return i, err
 }
 
+const countConversations = `-- name: CountConversations :one
+SELECT
+  count(*) FILTER (WHERE status = 'open' AND assignee_id = $1::uuid)  AS mine,
+  count(*) FILTER (WHERE status = 'open' AND assignee_id IS NULL)           AS unassigned,
+  count(*) FILTER (WHERE status = 'open')                                   AS open,
+  count(*) FILTER (WHERE status = 'resolved')                               AS resolved
+FROM conversations
+WHERE tenant_id = $2
+  AND inbox_id = ANY($3::uuid[])
+`
+
+type CountConversationsParams struct {
+	UserID   uuid.UUID
+	TenantID uuid.UUID
+	InboxIds []uuid.UUID
+}
+
+type CountConversationsRow struct {
+	Mine       int64
+	Unassigned int64
+	Open       int64
+	Resolved   int64
+}
+
+// Counts for the tabs of the inbox, over the inboxes the caller can see. One pass, no
+// pagination: it reads only the open and resolved rows of those inboxes.
+func (q *Queries) CountConversations(ctx context.Context, arg CountConversationsParams) (CountConversationsRow, error) {
+	row := q.db.QueryRow(ctx, countConversations, arg.UserID, arg.TenantID, arg.InboxIds)
+	var i CountConversationsRow
+	err := row.Scan(
+		&i.Mine,
+		&i.Unassigned,
+		&i.Open,
+		&i.Resolved,
+	)
+	return i, err
+}
+
 const getConversation = `-- name: GetConversation :one
 SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at FROM conversations WHERE tenant_id = $1 AND id = $2
 `
