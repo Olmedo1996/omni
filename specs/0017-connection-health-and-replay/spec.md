@@ -38,10 +38,14 @@ En el detalle de la bandeja, sección "Diagnóstico de webhooks": insignia de sa
 Caducidad de tokens de proveedor y su aviso, rotación del token de webhook, re-cifrado de credenciales con `key_id` antiguo (job), `Verify` periódico. Requieren proveedores reales que expongan expiración.
 
 ## 10. Cómo probarlo en local
-1. `make dev` (PostgreSQL, Valkey, backend y frontend) y entra como administrador.
-2. Crea una bandeja de tipo **simulator** (Ajustes → Bandejas) y copia su URL de webhook.
-3. Envía tráfico: `go run ./cmd/simulate --url <webhook> --count 5` (o el panel del simulador).
-4. Abre la bandeja → "Diagnóstico de webhooks": verás `healthy` y 5 procesados.
-5. Fuerza un fallo: `psql "$DATABASE_URL" -c "UPDATE webhook_receipts SET status='failed', outcome='retries_out', processed_at=now() WHERE id=(SELECT id FROM webhook_receipts ORDER BY received_at DESC LIMIT 1)"` (solo en local).
-6. Recarga: salud `failing`; pulsa **Reintentar** y confirma: el recibo vuelve a `pending` y en segundos a `processed`, con `replay_count` 1.
-7. Tests: `go test -tags=integration ./internal/modules/channels/... ./internal/bootstrap -run Webhook` y `pnpm --filter dashboard test`.
+Requisitos: Docker, Go, pnpm (ver `docs/guides/LOCAL_SETUP.md`).
+
+1. `make dev` y abre http://localhost:5173 (entra como administrador).
+2. **Ajustes → Bandejas → Nueva bandeja**, canal **Simulator**: cuenta `demo`, secreto de firma `demo-secret` (≥ 16 caracteres si el formulario lo pide). En la pestaña **Conexión** copia la URL del webhook.
+3. Envía mensajes firmados (el script firma igual que el backend):
+   `scripts/send-test-webhook.sh '<URL del webhook>' demo-secret ana "Hola"` → imprime `HTTP 200`. Repite 3 veces.
+4. Pestaña **Webhooks**: estado **Funciona**, 3 procesados, y los recibos en la tabla (sin el texto del mensaje). La pantalla se refresca sola cada 15 s.
+5. Fuerza un fallo (solo local): `docker compose exec postgres psql -U omni -c "UPDATE webhook_receipts SET status='failed', outcome='retries_exhausted' WHERE id=(SELECT id FROM webhook_receipts ORDER BY received_at DESC LIMIT 1)"` (ajusta usuario/base según tu `.env`).
+6. En la pantalla: estado **Con fallos** y un botón **Reintentar** en esa fila. Púlsalo y confirma: vuelve a **Funciona** en segundos y la columna Reintentos marca 1. En **Conversaciones** el mensaje no está duplicado.
+7. Como agente (no administrador) la pestaña **Webhooks** no aparece y la API responde 403.
+8. Tests: `make check`; backend con Docker: `go test -tags=integration ./internal/bootstrap -run WebhookDiagnostics`; frontend: `pnpm --filter dashboard test -- inboxes`.
