@@ -24,6 +24,7 @@ export const conversations = {
     number: 'Conversation #{{number}}',
     unread: 'Unread',
     unknownContact: 'Unnamed contact',
+    team: 'Team {{name}}',
     answered: 'Answered by you or your team',
     noMessages: 'No messages yet',
   },
@@ -71,6 +72,19 @@ export const conversations = {
     resolvedHint: 'The conversation is resolved. Reopen it to reply.',
     claimHint: 'Take the conversation to reply.',
   },
+  teams: {
+    mine: 'My teams',
+    none: 'No team',
+    one: 'Team',
+  },
+  team: {
+    none: 'No team',
+    theOwner: 'The person it is assigned to',
+    releaseTitle: 'Hand over to {{team}}?',
+    releaseDescription: '{{owner}} is not in {{team}}: the conversation goes back to the team queue, with no owner.',
+    confirm: 'Yes, hand over',
+    cancel: 'Cancel',
+  },
   palette: {
     title: 'Command palette',
     description: 'Search for an action or a filter and press Enter.',
@@ -78,6 +92,7 @@ export const conversations = {
     none: 'No commands match.',
     close: 'Close',
     goFilter: 'Go to: {{name}}',
+    goTeam: 'Go to team: {{name}}',
     goContacts: 'Go to contacts',
     next: 'Next conversation',
     previous: 'Previous conversation',
@@ -116,6 +131,7 @@ export const conversations = {
   panel: {
     actions: 'Conversation actions',
     priority: 'Priority',
+    team: 'Team',
     tags: 'Tags',
     information: 'Information',
     reference: 'Reference',
@@ -126,6 +142,7 @@ export const conversations = {
   },
   errors: {
     invalidTags: 'The tags are not valid: at most 10, up to 32 characters each.',
+    unknownTeam: 'That team no longer exists. Choose another one.',
     alreadyClaimed: 'Someone else just took this conversation.',
     newMessages: 'The contact wrote while you were typing. Check the new message and send again.',
     notAssignee: 'Only the assigned person can reply in this inbox.',

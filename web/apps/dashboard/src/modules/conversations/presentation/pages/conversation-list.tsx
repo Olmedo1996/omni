@@ -8,7 +8,9 @@ import { CornerUpLeftIcon, InboxIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { contactDisplayName, useContact } from '@/modules/contacts';
-import type { Conversation, ConversationFilter } from '../../domain/conversation';
+import { useTeams } from '@/modules/teams';
+
+import { type Conversation, type ConversationFilter, type TeamScope, teamScopeParam } from '../../domain/conversation';
 import { PriorityMark } from '../components/priority-mark';
 import { VirtualList } from '../components/virtual-list';
 import { useConversationList, useCounts } from '../hooks/queries';
@@ -20,12 +22,16 @@ export const FILTERS: ConversationFilter[] = ['mine', 'unassigned', 'open', 'res
 export function FilterBar({
   value,
   onChange,
+  scoped = false,
 }: {
   value: ConversationFilter;
   onChange: (f: ConversationFilter) => void;
+  /** In a team view the numbers would count every team (spec 0019 leaves per-team counts out). */
+  scoped?: boolean;
 }) {
   const { t } = useTranslation();
-  const counts = useCounts().data;
+  const all = useCounts().data;
+  const counts = scoped ? undefined : all;
   return (
     <fieldset aria-label={t('conversations.filters.label')} className="m-0 min-w-0 flex flex-wrap gap-1 border-b p-2">
       {FILTERS.map((f) => (
@@ -42,6 +48,18 @@ export function FilterBar({
         </Button>
       ))}
     </fieldset>
+  );
+}
+
+/** Name of a team, from the one list of teams; nothing while it loads or once it was deleted. */
+function TeamLabel({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const name = useTeams().data?.find((team) => team.id === id)?.name;
+  if (!name) return null;
+  return (
+    <Badge variant="outline" aria-label={t('conversations.row.team', { name })}>
+      {name}
+    </Badge>
   );
 }
 
@@ -67,7 +85,7 @@ function initials(name: string): string {
  * One conversation of the list: who, how long ago, the start of the last message (with an arrow
  * when we wrote it), the priority and the tags. Everything comes with the list: no request per row.
  */
-function Row({ c, active }: { c: Conversation; active: boolean }) {
+function Row({ c, active, team }: { c: Conversation; active: boolean; team: string | undefined }) {
   const { t, i18n } = useTranslation();
   const contact = useContact(c.contactId).data;
   const name = contact ? contactDisplayName(contact) : '';
@@ -76,6 +94,7 @@ function Row({ c, active }: { c: Conversation; active: boolean }) {
     <Link
       to="/c/$conversationId"
       params={{ conversationId: c.id }}
+      search={{ team }}
       aria-current={active ? 'true' : undefined}
       aria-label={t('conversations.row.number', { number: c.number })}
       className={cn('flex gap-3 border-b px-3 py-3 text-sm hover:bg-muted/60', active && 'bg-muted')}
@@ -108,6 +127,7 @@ function Row({ c, active }: { c: Conversation; active: boolean }) {
         </span>
         <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
           <span>#{c.number}</span>
+          {c.teamId ? <TeamLabel id={c.teamId} /> : null}
           {c.status === 'resolved' ? <Badge variant="outline">{t(`conversations.status.${c.status}`)}</Badge> : null}
           {c.tags.slice(0, 3).map((tag) => (
             <Badge key={tag} variant="secondary">
@@ -121,9 +141,17 @@ function Row({ c, active }: { c: Conversation; active: boolean }) {
   );
 }
 
-export function ConversationList({ filter, activeId }: { filter: ConversationFilter; activeId: string | null }) {
+export function ConversationList({
+  filter,
+  team,
+  activeId,
+}: {
+  filter: ConversationFilter;
+  team: TeamScope | null;
+  activeId: string | null;
+}) {
   const { t } = useTranslation();
-  const q = useConversationList(filter);
+  const q = useConversationList(filter, team);
   if (q.isPending) {
     return (
       <div className="flex flex-col gap-2 p-3" aria-busy="true">
@@ -152,7 +180,7 @@ export function ConversationList({ filter, activeId }: { filter: ConversationFil
             <InboxIcon aria-hidden="true" />
           </EmptyMedia>
           <EmptyTitle>
-            {t(filter === 'open' ? 'conversations.inbox.empty' : 'conversations.inbox.emptyFilter')}
+            {t(filter === 'open' && team === null ? 'conversations.inbox.empty' : 'conversations.inbox.emptyFilter')}
           </EmptyTitle>
           <EmptyDescription>{t('conversations.inbox.emptyDescription')}</EmptyDescription>
         </EmptyHeader>
@@ -165,7 +193,7 @@ export function ConversationList({ filter, activeId }: { filter: ConversationFil
       itemKey={(c) => c.id}
       estimate={92}
       label={t('conversations.inbox.title')}
-      render={(c) => <Row c={c} active={c.id === activeId} />}
+      render={(c) => <Row c={c} active={c.id === activeId} team={teamScopeParam(team)} />}
       footer={
         q.hasNextPage ? (
           <div className="p-3">

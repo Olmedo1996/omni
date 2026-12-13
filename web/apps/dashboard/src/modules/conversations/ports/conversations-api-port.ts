@@ -8,6 +8,7 @@ import type {
   OutgoingMessage,
   Priority,
   TagUse,
+  TeamScope,
 } from '../domain/conversation';
 
 /**
@@ -16,7 +17,7 @@ import type {
  * case wrappers: each call is one request with no rule of its own.
  */
 export interface ConversationsApiPort {
-  list(filter: ConversationFilter, cursor: string | null): Promise<ConversationPage>;
+  list(filter: ConversationFilter, team: TeamScope | null, cursor: string | null): Promise<ConversationPage>;
   counts(): Promise<ConversationCounts>;
   get(id: string): Promise<Conversation>;
   /** The newest messages first page; `beforeSeq` asks for older ones. */
@@ -32,4 +33,6 @@ export interface ConversationsApiPort {
   /** The tags become exactly this set; no version involved. */
   setTags(id: string, tags: string[]): Promise<Conversation>;
   tagSuggestions(): Promise<TagUse[]>;
+  /** Hands it to a team, or takes the team away with null (spec 0019). */
+  setTeam(id: string, teamId: string | null, version: number): Promise<Conversation>;
 }

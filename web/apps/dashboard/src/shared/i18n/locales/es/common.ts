@@ -14,6 +14,7 @@ export const common = {
     company: 'Empresa',
     members: 'Miembros',
     inboxes: 'Bandejas',
+    teams: 'Equipos',
     contacts: 'Contactos',
     profile: 'Perfil',
   },

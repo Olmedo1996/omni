@@ -2,6 +2,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
 import { useCurrentUser } from '@/modules/identity';
+import { ownTeams, useTeams } from '@/modules/teams';
 
 import type { ConversationFilter } from '../../domain/conversation';
 import { type Command, CommandPalette } from '../components/command-palette';
@@ -15,6 +16,7 @@ export function InboxCommands({
   onOpenChange,
   conversationId,
   onFilter,
+  onTeam,
   onMove,
   onHelp,
 }: {
@@ -22,6 +24,8 @@ export function InboxCommands({
   onOpenChange: (open: boolean) => void;
   conversationId: string | null;
   onFilter: (f: ConversationFilter) => void;
+  /** Opens a team view: `mine` or a team id (spec 0019). */
+  onTeam: (team: string) => void;
   onMove: (direction: 1 | -1) => void;
   onHelp: () => void;
 }) {
@@ -33,12 +37,23 @@ export function InboxCommands({
   const claim = useClaim(id);
   const assign = useAssign(id);
   const resolve = useSetResolved(id);
+  const mine = ownTeams(useTeams().data ?? []);
+  // "Go to team…": the same views as the Teams section of the menu.
+  const teamViews =
+    mine.length === 0
+      ? []
+      : [{ team: 'mine', name: t('conversations.teams.mine') }, ...mine.map((m) => ({ team: m.id, name: m.name }))];
 
   const commands: Command[] = [
     ...FILTERS.map((f) => ({
       id: `filter-${f}`,
       label: t('conversations.palette.goFilter', { name: t(`conversations.filters.${f}`) }),
       run: () => onFilter(f),
+    })),
+    ...teamViews.map((v) => ({
+      id: `team-${v.team}`,
+      label: t('conversations.palette.goTeam', { name: v.name }),
+      run: () => onTeam(v.team),
     })),
     { id: 'next', label: t('conversations.palette.next'), hint: 'j', run: () => onMove(1) },
     { id: 'previous', label: t('conversations.palette.previous'), hint: 'k', run: () => onMove(-1) },

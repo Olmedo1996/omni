@@ -199,7 +199,7 @@ describe('/contacts/$contactId', () => {
     );
     renderApp('/contacts/c1');
     expect(await screen.findByText('Prefiere por la tarde')).toBeInTheDocument();
-    expect(screen.getByText(/Datos cambiados: teléfono/)).toBeInTheDocument();
+    expect(await screen.findByText(/Datos cambiados: teléfono/)).toBeInTheDocument();
     expect(screen.getByText(/Contacto creado · el sistema/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Editar' })).toBeInTheDocument();
     for (const name of ['Bloquear', 'Eliminar', 'Eliminar datos personales']) {

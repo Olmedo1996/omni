@@ -8,6 +8,7 @@ import {
   NotAssignableError,
   NotAssigneeError,
   RateLimitedError,
+  UnknownTeamError,
   VersionConflictError,
 } from '../../domain/errors';
 
@@ -20,6 +21,7 @@ export function errorMessage(t: TFunction, err: unknown): string {
   if (err instanceof VersionConflictError) return t('conversations.errors.versionConflict');
   if (err instanceof NotAssignableError) return t('conversations.errors.notAssignable');
   if (err instanceof InvalidTagsError) return t('conversations.errors.invalidTags');
+  if (err instanceof UnknownTeamError) return t('conversations.errors.unknownTeam');
   if (err instanceof RateLimitedError) return t('conversations.errors.rateLimited', { seconds: err.retryAfterSeconds });
   return t('conversations.errors.generic');
 }

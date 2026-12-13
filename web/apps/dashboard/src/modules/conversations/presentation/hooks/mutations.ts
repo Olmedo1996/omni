@@ -79,6 +79,17 @@ export function useSetPriority(id: string) {
   });
 }
 
+/** Hands the conversation to a team (null: no team). The server may release the owner too. */
+export function useSetTeam(id: string) {
+  const c = useContainer();
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (v: { teamId: string | null; version: number }) => c.conversations.setTeam(id, v.teamId, v.version),
+    onSuccess: (conv) => refresh(conv),
+    onError: () => refresh(undefined, id),
+  });
+}
+
 export function useSetTags(id: string) {
   const c = useContainer();
   const qc = useQueryClient();

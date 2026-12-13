@@ -5,6 +5,9 @@ import { contacts } from './contacts';
 import { conversations } from './conversations';
 import { identity } from './identity';
 import { inboxes } from './inboxes';
+import { teams } from './teams';
 import { tenancy } from './tenancy';
 
-export const en = { common, contacts, conversations, identity, inboxes, tenancy } satisfies Translation<typeof es>;
+export const en = { common, contacts, conversations, identity, inboxes, teams, tenancy } satisfies Translation<
+  typeof es
+>;

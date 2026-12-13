@@ -2,15 +2,15 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 
 import { useContainer } from '@/shared/di/container-context';
 
-import { type ConversationFilter, mergeMessages } from '../../domain/conversation';
+import { type ConversationFilter, mergeMessages, type TeamScope, teamScopeParam } from '../../domain/conversation';
 
 export const CONVERSATIONS_KEY = ['conversations'] as const;
 
-export function useConversationList(filter: ConversationFilter) {
+export function useConversationList(filter: ConversationFilter, team: TeamScope | null) {
   const c = useContainer();
   return useInfiniteQuery({
-    queryKey: [...CONVERSATIONS_KEY, 'list', filter],
-    queryFn: ({ pageParam }) => c.conversations.list(filter, pageParam),
+    queryKey: [...CONVERSATIONS_KEY, 'list', filter, teamScopeParam(team) ?? 'all'],
+    queryFn: ({ pageParam }) => c.conversations.list(filter, team, pageParam),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
   });

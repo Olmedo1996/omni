@@ -76,7 +76,7 @@ Línea de tiempo: `team_changed` con el actor y `target_id` = equipo nuevo (`nul
 - **Fila**: el nombre del equipo como etiqueta discreta junto al número.
 - **Panel derecho → Acciones**: Select de **Equipo** (shadcn) encima de Prioridad, con «Sin equipo». Si derivar va a liberar al dueño, el Select avisa antes: «Ana no está en Facturación: la conversación volverá a la cola del equipo».
 - **Selector de dueño**: los miembros del equipo de la conversación aparecen primero, en su grupo.
-- **Ajustes → Equipos** (solo admin; supervisor y agente no ven la entrada): tabla con nombre, descripción y nº de miembros; diálogo de alta y edición; página del equipo con miembros (añadir con un combobox de personas de la empresa, quitar con confirmación); borrar con diálogo que dice cuántas conversaciones abiertas quedarán sin equipo.
+- **Ajustes → Equipos** (solo admin; supervisor y agente no ven la entrada): tabla con nombre, descripción y nº de miembros; diálogo de alta y edición; página del equipo con miembros (añadir con un combobox de personas de la empresa, quitar con confirmación); borrar con un diálogo que avisa de que sus conversaciones quedarán sin equipo y conservarán dueño e historial (sin contarlas: no hay conteos por equipo, ver §2).
 - Estados: cargando (esqueleto), vacío («Aún no hay equipos»), error con reintentar. Todo en i18n es/en.
 
 ## 9. Clarificaciones (decisiones de Claude, aprobadas por Diego el 2026-12-13)

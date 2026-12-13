@@ -3,6 +3,7 @@ import { Button } from '@omni/ui/components/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -13,6 +14,7 @@ import { ArrowLeftIcon, CheckIcon, ChevronDownIcon, RotateCcwIcon, UserCheckIcon
 import { useTranslation } from 'react-i18next';
 
 import { useCurrentUser } from '@/modules/identity';
+import { useTeamMembers, useTeams } from '@/modules/teams';
 import { useCompanyMembers } from '@/modules/tenancy';
 
 import type { Conversation } from '../../domain/conversation';
@@ -28,6 +30,17 @@ export function ConversationHeader({ c, onBack }: { c: Conversation; onBack: () 
   const claim = useClaim(c.id);
   const assign = useAssign(c.id);
   const resolve = useSetResolved(c.id);
+  // The team's members come first in the owner picker, in their own group (spec 0019 §8).
+  const teamName = useTeams().data?.find((team) => team.id === c.teamId)?.name;
+  const inTeam = new Set((useTeamMembers(c.teamId ?? '').data ?? []).map((m) => m.userId));
+  const others = members.filter((m) => m.userId !== me && m.userId !== c.assigneeId);
+  const groups = [
+    { label: teamName ?? '', people: teamName ? others.filter((m) => inTeam.has(m.userId)) : [] },
+    {
+      label: t('conversations.actions.members'),
+      people: teamName ? others.filter((m) => !inTeam.has(m.userId)) : others,
+    },
+  ].filter((g) => g.people.length > 0);
   const error = claim.error ?? assign.error ?? resolve.error;
   const owner =
     c.assigneeId === null
@@ -85,22 +98,20 @@ export function ConversationHeader({ c, onBack }: { c: Conversation; onBack: () 
                 {t('conversations.actions.unassign')}
               </DropdownMenuItem>
             ) : null}
-            {members.filter((m) => m.userId !== me && m.userId !== c.assigneeId).length > 0 ? (
-              <>
+            {groups.map((g) => (
+              <DropdownMenuGroup key={g.label} aria-label={g.label}>
                 <DropdownMenuSeparator />
-                <DropdownMenuLabel>{t('conversations.actions.members')}</DropdownMenuLabel>
-                {members
-                  .filter((m) => m.userId !== me && m.userId !== c.assigneeId)
-                  .map((m) => (
-                    <DropdownMenuItem
-                      key={m.userId}
-                      onSelect={() => assign.mutate({ userId: m.userId, version: c.version })}
-                    >
-                      {m.displayName}
-                    </DropdownMenuItem>
-                  ))}
-              </>
-            ) : null}
+                <DropdownMenuLabel>{g.label}</DropdownMenuLabel>
+                {g.people.map((m) => (
+                  <DropdownMenuItem
+                    key={m.userId}
+                    onSelect={() => assign.mutate({ userId: m.userId, version: c.version })}
+                  >
+                    {m.displayName}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuGroup>
+            ))}
           </DropdownMenuContent>
         </DropdownMenu>
         <Button

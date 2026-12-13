@@ -21,6 +21,7 @@ export const conversations = {
     number: 'Conversación n.º {{number}}',
     unread: 'Sin leer',
     unknownContact: 'Contacto sin nombre',
+    team: 'Equipo {{name}}',
     answered: 'Respondiste tú o tu equipo',
     noMessages: 'Sin mensajes todavía',
   },
@@ -68,6 +69,19 @@ export const conversations = {
     resolvedHint: 'La conversación está resuelta. Reábrela para responder.',
     claimHint: 'Toma la conversación para responder.',
   },
+  teams: {
+    mine: 'Mis equipos',
+    none: 'Sin equipo',
+    one: 'Equipo',
+  },
+  team: {
+    none: 'Sin equipo',
+    theOwner: 'Quien la tiene asignada',
+    releaseTitle: '¿Derivar a {{team}}?',
+    releaseDescription: '{{owner}} no está en {{team}}: la conversación volverá a la cola del equipo, sin dueño.',
+    confirm: 'Sí, derivar',
+    cancel: 'Cancelar',
+  },
   palette: {
     title: 'Paleta de comandos',
     description: 'Busca una acción o un filtro y pulsa Enter.',
@@ -75,6 +89,7 @@ export const conversations = {
     none: 'No hay comandos que coincidan.',
     close: 'Cerrar',
     goFilter: 'Ir a: {{name}}',
+    goTeam: 'Ir a equipo: {{name}}',
     goContacts: 'Ir a contactos',
     next: 'Siguiente conversación',
     previous: 'Conversación anterior',
@@ -113,6 +128,7 @@ export const conversations = {
   panel: {
     actions: 'Acciones de la conversación',
     priority: 'Prioridad',
+    team: 'Equipo',
     tags: 'Etiquetas',
     information: 'Información',
     reference: 'Referencia',
@@ -123,6 +139,7 @@ export const conversations = {
   },
   errors: {
     invalidTags: 'Las etiquetas no son válidas: máximo 10, de hasta 32 caracteres.',
+    unknownTeam: 'Ese equipo ya no existe. Elige otro.',
     alreadyClaimed: 'Otra persona acaba de tomar esta conversación.',
     newMessages: 'El contacto escribió mientras redactabas. Revisa el mensaje nuevo y envía de nuevo.',
     notAssignee: 'Solo la persona asignada puede responder en esta bandeja.',

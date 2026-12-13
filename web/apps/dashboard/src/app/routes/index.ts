@@ -5,6 +5,7 @@ import { createContactsRoutes } from '@/modules/contacts';
 import { createConversationsRoutes } from '@/modules/conversations';
 import { createIdentityRoutes } from '@/modules/identity';
 import { createInboxesRoutes } from '@/modules/inboxes';
+import { createTeamsRoutes } from '@/modules/teams';
 import { createTenancyRoutes } from '@/modules/tenancy';
 
 import { CentredLayout, PublicLayout } from '../layout/public-layout';
@@ -40,6 +41,7 @@ export const routeTree = rootRoute.addChildren([
         ...createConversationsRoutes(tenancy.tenantLayout),
         ...tenancy.tenantChildren,
         ...createInboxesRoutes(tenancy.tenantLayout),
+        ...createTeamsRoutes(tenancy.tenantLayout),
         ...createContactsRoutes(tenancy.tenantLayout),
       ]),
     ]),
