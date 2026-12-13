@@ -21,6 +21,7 @@ const MaxBodyBytes = 64 << 10
 // one checks its own permission.
 type UseCases interface {
 	List(ctx context.Context, f app.ListFilter) (app.Page, error)
+	Counts(ctx context.Context) (app.Counts, error)
 	Get(ctx context.Context, id uuid.UUID) (app.View, error)
 	Events(ctx context.Context, id uuid.UUID) ([]domain.Event, error)
 	Start(ctx context.Context, inbox, contact uuid.UUID) (app.View, bool, error)
@@ -142,6 +143,17 @@ func (s *Server) ListConversations(ctx context.Context, req ListConversationsReq
 		out.NextCursor = &page.NextCursor
 	}
 	return out, nil
+}
+
+// CountConversations implements GET /api/v1/conversations/counts.
+func (s *Server) CountConversations(ctx context.Context, _ CountConversationsRequestObject) (CountConversationsResponseObject, error) {
+	c, err := s.uc.Counts(ctx)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return CountConversations200JSONResponse{
+		Mine: int(c.Mine), Unassigned: int(c.Unassigned), Open: int(c.Open), Resolved: int(c.Resolved),
+	}, nil
 }
 
 // StartConversation implements POST /api/v1/conversations.

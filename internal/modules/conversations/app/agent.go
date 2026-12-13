@@ -133,6 +133,24 @@ func (s *Service) List(ctx context.Context, f ListFilter) (Page, error) {
 	return page, err
 }
 
+// Counts returns the numbers of the inbox tabs over the inboxes the person can see.
+func (s *Service) Counts(ctx context.Context) (Counts, error) {
+	a, err := s.d.Auth.Read(ctx)
+	if err != nil {
+		return Counts{}, err
+	}
+	var out Counts
+	err = s.d.Tx.WithTenant(ctxTenant(ctx, a), func(ctx context.Context) error {
+		inboxes, err := s.d.Inboxes.VisibleIDs(ctx, a.UserID, a.Admin)
+		if err != nil {
+			return err
+		}
+		out, err = s.d.Repo.Count(ctx, inboxes, a.UserID)
+		return err
+	})
+	return out, err
+}
+
 // Get returns one conversation.
 func (s *Service) Get(ctx context.Context, id uuid.UUID) (View, error) {
 	a, err := s.d.Auth.Read(ctx)
