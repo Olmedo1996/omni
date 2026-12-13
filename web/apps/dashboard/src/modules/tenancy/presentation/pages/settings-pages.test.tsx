@@ -121,7 +121,8 @@ describe('/settings/members', () => {
     );
     renderApp('/settings/members');
     const user = userEvent.setup();
-    await user.selectOptions(await screen.findByLabelText('Rol de Ana'), 'agent');
+    await user.click(await screen.findByRole('combobox', { name: 'Rol de Ana' }));
+    await user.click(await screen.findByRole('option', { name: 'Agente' }));
     expect(await screen.findByText(/necesita al menos un administrador/)).toBeInTheDocument();
     expect(screen.getByText('No hay invitaciones pendientes.')).toBeInTheDocument();
 

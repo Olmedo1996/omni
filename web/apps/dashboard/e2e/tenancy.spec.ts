@@ -31,7 +31,8 @@ test('invite by email, create the account from the link, then remove the member'
   await useDemoCompany(page);
   await page.getByRole('link', { name: 'Miembros' }).click();
   await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Rol', { exact: true }).selectOption('agent');
+  await page.getByRole('combobox', { name: 'Rol', exact: true }).click();
+  await page.getByRole('option', { name: 'Agente' }).click();
   await page.getByRole('button', { name: 'Invitar' }).click();
   await expect(page.getByRole('button', { name: `Revocar la invitación de ${email}` })).toBeVisible();
 

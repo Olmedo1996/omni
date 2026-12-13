@@ -1,5 +1,5 @@
 import { getGetMeMockHandler } from '@omni/api-client/msw';
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
@@ -222,9 +222,9 @@ describe('/settings/inboxes/$inboxId', () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole('tab', { name: 'Miembros' }));
     // Only the people who are not in the inbox can be chosen.
-    const pick = await screen.findByLabelText('Añadir a una persona');
-    expect(within(pick).queryByRole('option', { name: 'Ana' })).not.toBeInTheDocument();
-    await user.selectOptions(pick, 'Eva');
+    await user.click(await screen.findByRole('combobox', { name: 'Añadir a una persona' }));
+    expect(screen.queryByRole('option', { name: 'Ana' })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('option', { name: 'Eva' }));
     await user.click(screen.getByRole('button', { name: 'Añadir' }));
     expect(await screen.findByText('eva@example.com')).toBeInTheDocument();
     expect(added).toEqual([{ user_ids: [EVA.user_id] }]);
