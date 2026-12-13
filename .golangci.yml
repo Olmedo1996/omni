@@ -121,6 +121,22 @@ linters:
           deny:
             - pkg: github.com/Olmedo1996/omni/internal/modules/conversations/adapters
               desc: los casos de uso dependen de puertos (app/service.go), no de adaptadores
+        realtime-internals:
+          list-mode: lax
+          files: ["**/internal/modules/**", "!**/internal/modules/realtime/**"]
+          deny:
+            - pkg: github.com/Olmedo1996/omni/internal/modules/realtime/domain
+              desc: importa solo el paquete raíz del módulo (realtime)
+            - pkg: github.com/Olmedo1996/omni/internal/modules/realtime/app
+              desc: importa solo el paquete raíz del módulo (realtime)
+            - pkg: github.com/Olmedo1996/omni/internal/modules/realtime/adapters
+              desc: importa solo el paquete raíz del módulo (realtime)
+        realtime-app-no-adapters:
+          list-mode: lax
+          files: ["**/internal/modules/realtime/app/**"]
+          deny:
+            - pkg: github.com/Olmedo1996/omni/internal/modules/realtime/adapters
+              desc: los casos de uso dependen de puertos, no de adaptadores
         # ---- módulo integrations ----
         integrations-internals:
           list-mode: lax

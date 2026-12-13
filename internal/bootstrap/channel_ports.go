@@ -13,6 +13,9 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/conversations"
 	"github.com/Olmedo1996/omni/internal/modules/inboxes"
 	"github.com/Olmedo1996/omni/internal/modules/integrations"
+	"github.com/Olmedo1996/omni/internal/modules/realtime"
+	"github.com/Olmedo1996/omni/internal/modules/tenancy"
+	ptenancy "github.com/Olmedo1996/omni/internal/platform/tenancy"
 )
 
 // channelResolver answers the channels module which connection a webhook token is and its
@@ -147,4 +150,47 @@ func (simulatorDeliverer) Deliver(_ context.Context, r conversations.DeliveryReq
 		return "", fmt.Errorf("provider %q cannot send yet: %w", r.Provider, conversations.ErrPermanentDelivery)
 	}
 	return "sim_" + r.MessageID.String(), nil
+}
+
+// conversationPublisher turns the announcements of conversations into realtime events,
+// in the transaction of ctx (spec 0013). The company comes from ctx, never from the caller.
+type conversationPublisher struct{}
+
+var _ conversations.Publisher = conversationPublisher{}
+
+func (conversationPublisher) Publish(ctx context.Context, n conversations.Notice) error {
+	tenant, ok := ptenancy.TenantID(ctx)
+	if !ok {
+		return ptenancy.ErrNoTenant
+	}
+	return realtime.Publish(ctx, realtime.Event{
+		Type: n.Type, TenantID: tenant, InboxID: n.InboxID, ConversationID: n.ConversationID,
+		MessageID: n.MessageID, Seq: n.Seq,
+	})
+}
+
+// realtimeAccess says what a connected person may see: their role in the company and the
+// inboxes it gives them.
+type realtimeAccess struct {
+	tenancy *tenancy.Module
+	inboxes *inboxes.Module
+}
+
+var _ realtime.Access = realtimeAccess{}
+
+func (a realtimeAccess) Resolve(ctx context.Context, user uuid.UUID) (realtime.Grant, error) {
+	roles, err := a.tenancy.RolesByUsersTx(ctx, []uuid.UUID{user})
+	if err != nil {
+		return realtime.Grant{}, err
+	}
+	role, ok := roles[user]
+	if !ok {
+		return realtime.Grant{}, realtime.ErrForbidden
+	}
+	admin := role == tenancy.RoleAdmin
+	ids, err := a.inboxes.VisibleIDs(ctx, user, admin)
+	if err != nil {
+		return realtime.Grant{}, err
+	}
+	return realtime.Grant{Admin: admin, Inboxes: ids}, nil
 }

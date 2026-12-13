@@ -110,7 +110,10 @@ func (e *Env) Build() {
 	inserter, err := jobs.New(e.DB.AppPool, jobs.Config{Logger: Discard})
 	require.NoError(e.T, err)
 	logger := slog.New(slog.NewJSONHandler(e.Logs, nil))
-	e.Handler, err = bootstrap.Build(context.Background(), e.Cfg, e.DB.AppPool, bootstrap.Infra{Jobs: inserter, Valkey: e.Valkey}, logger)
+	// The realtime listener holds a database connection until its context ends.
+	ctx, stop := context.WithCancel(context.Background())
+	e.T.Cleanup(stop)
+	e.Handler, err = bootstrap.Build(ctx, e.Cfg, e.DB.AppPool, bootstrap.Infra{Jobs: inserter, Valkey: e.Valkey}, logger)
 	require.NoError(e.T, err)
 	e.Ident = identity.New(identity.Deps{Pool: e.DB.AppPool, Logger: Discard, Auth: e.Cfg.Auth})
 }

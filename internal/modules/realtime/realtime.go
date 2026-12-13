@@ -1,0 +1,152 @@
+// Package realtime is the public API of the realtime gateway (spec 0013): a WebSocket that
+// tells agents what changed in the conversations they may see, so the screen refetches. It
+// owns no domain state and sends ids and positions, never message text. Other modules
+// publish events through Publish, inside their transaction.
+package realtime
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	rthttp "github.com/Olmedo1996/omni/internal/modules/realtime/adapters/http"
+	"github.com/Olmedo1996/omni/internal/modules/realtime/adapters/postgres"
+	"github.com/Olmedo1996/omni/internal/modules/realtime/app"
+	"github.com/Olmedo1996/omni/internal/modules/realtime/domain"
+	"github.com/Olmedo1996/omni/internal/modules/tenancy"
+	"github.com/Olmedo1996/omni/internal/platform/tx"
+)
+
+// Event types and the event itself.
+type Event = domain.Event
+
+// The event types.
+const (
+	ConversationCreated = domain.ConversationCreated
+	ConversationUpdated = domain.ConversationUpdated
+	MessageCreated      = domain.MessageCreated
+	MessageUpdated      = domain.MessageUpdated
+)
+
+// ErrForbidden is what Access returns when the person is no longer a member of the company.
+var ErrForbidden = errors.New("realtime: not a member")
+
+// Grant is what a person may see: every inbox of the company (admin) or a list.
+type Grant struct {
+	Admin   bool
+	Inboxes []uuid.UUID
+}
+
+// Access resolves a person's grant in the company of ctx (bootstrap implements it over
+// tenancy and inboxes). It runs inside a transaction of that company.
+type Access interface {
+	Resolve(ctx context.Context, user uuid.UUID) (Grant, error)
+}
+
+// Deps are what the module needs.
+type Deps struct {
+	Pool   *pgxpool.Pool
+	Logger *slog.Logger
+	Access Access
+	// PublicOrigin is the scheme://host the browser app is served from; sockets from other
+	// origins are refused (cross-site WebSocket hijacking).
+	PublicOrigin string
+}
+
+// RefreshEvery is how often the access of connected people is checked again.
+const RefreshEvery = time.Minute
+
+// Module wires the hub, the bus and the socket.
+type Module struct {
+	d    Deps
+	hub  *app.Hub
+	runr *tx.Runner
+}
+
+// New wires the module.
+func New(d Deps) *Module {
+	if d.Logger == nil {
+		d.Logger = slog.Default()
+	}
+	return &Module{d: d, hub: app.NewHub(), runr: tx.NewRunner(d.Pool, d.Logger)}
+}
+
+// Publish sends an event when the transaction of ctx commits (never if it rolls back).
+func Publish(ctx context.Context, e Event) error {
+	if e.At.IsZero() {
+		e.At = time.Now().UTC()
+	}
+	return postgres.Notify(ctx, e)
+}
+
+// Run delivers events to the sockets of this process and keeps their access fresh, until
+// ctx ends. Start it once per API process.
+func (m *Module) Run(ctx context.Context) {
+	go m.refreshLoop(ctx)
+	l := &postgres.Listener{Pool: m.d.Pool, Logger: m.d.Logger, OnEvent: m.hub.Dispatch, OnReconnect: m.hub.Resync}
+	_ = l.Run(ctx)
+}
+
+// Mount registers GET /api/v1/realtime behind the API middlewares.
+func (m *Module) Mount(r chi.Router) {
+	r.Get("/api/v1/realtime", rthttp.Handler(connector{m}, m.d.PublicOrigin, m.d.Logger))
+}
+
+type connector struct{ m *Module }
+
+func (c connector) Open(ctx context.Context, kick func(string)) (*app.Client, error) {
+	member, err := tenancy.Authorize(ctx, tenancy.PermConversationsRead)
+	if err != nil {
+		return nil, err
+	}
+	g, err := c.m.grant(ctx, member.TenantID, member.UserID)
+	if err != nil {
+		return nil, err
+	}
+	cl := app.NewClient(member.TenantID, member.UserID, g.Admin, g.Inboxes, kick)
+	if err := c.m.hub.Register(cl); err != nil {
+		return nil, err
+	}
+	return cl, nil
+}
+
+func (c connector) Close(cl *app.Client) { c.m.hub.Unregister(cl) }
+
+func (m *Module) grant(ctx context.Context, tenant, user uuid.UUID) (Grant, error) {
+	var g Grant
+	err := m.runr.WithTenant(tenantCtx(ctx, tenant), func(ctx context.Context) error {
+		var err error
+		g, err = m.d.Access.Resolve(ctx, user)
+		return err
+	})
+	return g, err
+}
+
+func (m *Module) refreshLoop(ctx context.Context) {
+	t := time.NewTicker(RefreshEvery)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			for _, c := range m.hub.Clients() {
+				gctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+				g, err := m.grant(gctx, c.Tenant, c.User)
+				cancel()
+				switch {
+				case errors.Is(err, ErrForbidden):
+					c.Kick("access removed")
+				case err == nil:
+					c.SetAccess(g.Admin, g.Inboxes)
+				}
+				// Any other error keeps the previous access until the next round or MaxAge.
+			}
+		}
+	}
+}

@@ -46,6 +46,10 @@ type (
 	IncomingMessage = app.IncomingMessage
 	// Delivery is the state of an outgoing message at the provider.
 	Delivery = domain.Delivery
+	// Publisher announces a change in the transaction of ctx.
+	Publisher = app.Publisher
+	// Notice is what a Publisher announces: ids and positions, never text.
+	Notice = app.Notice
 	// JobInserter enqueues jobs in the transaction of the context.
 	JobInserter = cvjobs.Inserter
 )
@@ -84,6 +88,8 @@ type Deps struct {
 	Clock     clock.Clock
 	Jobs      JobInserter // nil in processes that never send
 	Deliverer Deliverer
+	// Publisher announces changes to the realtime gateway; nil disables it.
+	Publisher Publisher
 }
 
 // Module wires the conversations use cases and adapters.
@@ -99,7 +105,7 @@ func New(d Deps) *Module {
 	}
 	return &Module{logger: d.Logger, svc: app.NewService(app.Deps{
 		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Messages: postgres.Messages{},
-		Enqueuer: cvjobs.Enqueuer{Jobs: d.Jobs}, Deliverer: d.Deliverer, Inboxes: d.Inboxes,
+		Enqueuer: cvjobs.Enqueuer{Jobs: d.Jobs}, Deliverer: d.Deliverer, Publisher: d.Publisher, Inboxes: d.Inboxes,
 		Contacts: d.Contacts, Clock: d.Clock, IDs: id.Random{}, Logger: d.Logger,
 	})}
 }

@@ -25,6 +25,20 @@ type Outcome struct {
 // pair, and the unique index of active conversations as the safety net). The actor is who
 // caused it (the contact for an incoming message, a person for an outgoing one).
 func (s *Service) FindOrCreate(ctx context.Context, inbox, contact uuid.UUID, actorType string, actorID *uuid.UUID) (Outcome, error) {
+	o, err := s.findOrCreate(ctx, inbox, contact, actorType, actorID)
+	if err != nil {
+		return o, err
+	}
+	switch {
+	case o.Created:
+		err = s.announce(ctx, NoticeConversationCreated, o.Conversation, nil)
+	case o.Reopened:
+		err = s.announce(ctx, NoticeConversationUpdated, o.Conversation, nil)
+	}
+	return o, err
+}
+
+func (s *Service) findOrCreate(ctx context.Context, inbox, contact uuid.UUID, actorType string, actorID *uuid.UUID) (Outcome, error) {
 	tenant, ok := ptenancy.TenantID(ctx)
 	if !ok {
 		return Outcome{}, ptenancy.ErrNoTenant

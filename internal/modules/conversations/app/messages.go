@@ -112,6 +112,9 @@ func (s *Service) Send(ctx context.Context, conversation uuid.UUID, in SendInput
 			return err
 		}
 		created = true
+		if err := s.announce(ctx, NoticeMessageCreated, c, &m); err != nil {
+			return err
+		}
 		if in.Kind == domain.KindMessage {
 			return s.d.Enqueuer.EnqueueDelivery(ctx, a.TenantID, m.ID)
 		}
@@ -182,7 +185,10 @@ func (s *Service) RecordIncoming(ctx context.Context, in IncomingMessage) (domai
 		Kind: domain.KindMessage, Body: in.Body, SenderType: domain.ActorContact, SenderID: &cid,
 		ConnectionID: &conn, ProviderMessageID: &pid, Delivery: domain.DeliveryNone, CreatedAt: now, UpdatedAt: now,
 	})
-	return m, err == nil, err
+	if err != nil {
+		return domain.Message{}, false, err
+	}
+	return m, true, s.announce(ctx, NoticeMessageCreated, o.Conversation, &m)
 }
 
 // ApplyDelivery records a delivery state the provider reported for a message omni sent.
@@ -193,7 +199,15 @@ func (s *Service) ApplyDelivery(ctx context.Context, connection uuid.UUID, provi
 	default:
 		return false, nil
 	}
-	return s.d.Messages.Advance(ctx, connection, providerMessageID, to, code, s.d.Clock.Now())
+	ok, err := s.d.Messages.Advance(ctx, connection, providerMessageID, to, code, s.d.Clock.Now())
+	if err != nil || !ok {
+		return false, err
+	}
+	m, err := s.d.Messages.ByProviderID(ctx, connection, providerMessageID)
+	if err != nil {
+		return true, err
+	}
+	return true, s.announceMessage(ctx, NoticeMessageUpdated, m)
 }
 
 // Deliver sends one queued message to its provider. The network call happens outside any
@@ -232,9 +246,15 @@ func (s *Service) Deliver(ctx context.Context, tenantID, messageID uuid.UUID) er
 		now := s.d.Clock.Now()
 		switch {
 		case derr == nil:
-			return s.d.Messages.MarkDispatched(ctx, messageID, req.ConnectionID, providerID, now)
+			if err := s.d.Messages.MarkDispatched(ctx, messageID, req.ConnectionID, providerID, now); err != nil {
+				return err
+			}
+			return s.announceStored(ctx, messageID)
 		case errors.Is(derr, domain.ErrPermanentDelivery):
-			return s.d.Messages.MarkFailed(ctx, messageID, "rejected", now)
+			if err := s.d.Messages.MarkFailed(ctx, messageID, "rejected", now); err != nil {
+				return err
+			}
+			return s.announceStored(ctx, messageID)
 		}
 		return fmt.Errorf("conversations: deliver: %w", derr)
 	})
@@ -246,6 +266,18 @@ func (s *Service) GiveUp(ctx context.Context, tenantID, messageID uuid.UUID) err
 		return domain.ErrJobTenantMismatch
 	}
 	return s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
-		return s.d.Messages.MarkFailed(ctx, messageID, "retries_exhausted", s.d.Clock.Now())
+		if err := s.d.Messages.MarkFailed(ctx, messageID, "retries_exhausted", s.d.Clock.Now()); err != nil {
+			return err
+		}
+		return s.announceStored(ctx, messageID)
 	})
+}
+
+// announceStored announces the current state of a stored message (its delivery changed).
+func (s *Service) announceStored(ctx context.Context, id uuid.UUID) error {
+	m, err := s.d.Messages.Get(ctx, id)
+	if err != nil {
+		return err
+	}
+	return s.announceMessage(ctx, NoticeMessageUpdated, m)
 }
