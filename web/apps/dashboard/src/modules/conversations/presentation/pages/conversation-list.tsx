@@ -7,7 +7,7 @@ import { InboxIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { contactDisplayName, useContact } from '@/modules/contacts';
 import type { Conversation, ConversationFilter } from '../../domain/conversation';
-import { useConversationList } from '../hooks/queries';
+import { useConversationList, useCounts } from '../hooks/queries';
 import { cx as cn } from '../view-models/classes';
 import { useDateText } from '../view-models/dates';
 
@@ -21,6 +21,7 @@ export function FilterBar({
   onChange: (f: ConversationFilter) => void;
 }) {
   const { t } = useTranslation();
+  const counts = useCounts().data;
   return (
     <fieldset aria-label={t('conversations.filters.label')} className="m-0 min-w-0 flex flex-wrap gap-1 border-b p-2">
       {FILTERS.map((f) => (
@@ -33,6 +34,7 @@ export function FilterBar({
           onClick={() => onChange(f)}
         >
           {t(`conversations.filters.${f}`)}
+          {counts ? <span className="ml-1 text-xs tabular-nums text-muted-foreground">{counts[f]}</span> : null}
         </Button>
       ))}
     </fieldset>

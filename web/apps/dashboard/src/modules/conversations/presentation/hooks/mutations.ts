@@ -11,6 +11,7 @@ function useRefresh() {
   return (conversation?: Conversation, id?: string) => {
     if (conversation) qc.setQueryData([...CONVERSATIONS_KEY, 'detail', conversation.id], conversation);
     void qc.invalidateQueries({ queryKey: [...CONVERSATIONS_KEY, 'list'] });
+    void qc.invalidateQueries({ queryKey: [...CONVERSATIONS_KEY, 'counts'] });
     const target = conversation?.id ?? id;
     if (target) {
       void qc.invalidateQueries({ queryKey: [...CONVERSATIONS_KEY, 'detail', target] });

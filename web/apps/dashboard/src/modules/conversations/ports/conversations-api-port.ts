@@ -1,5 +1,6 @@
 import type {
   Conversation,
+  ConversationCounts,
   ConversationFilter,
   ConversationPage,
   Message,
@@ -14,6 +15,7 @@ import type {
  */
 export interface ConversationsApiPort {
   list(filter: ConversationFilter, cursor: string | null): Promise<ConversationPage>;
+  counts(): Promise<ConversationCounts>;
   get(id: string): Promise<Conversation>;
   /** The newest messages first page; `beforeSeq` asks for older ones. */
   messages(id: string, beforeSeq: number | null): Promise<MessagePage>;

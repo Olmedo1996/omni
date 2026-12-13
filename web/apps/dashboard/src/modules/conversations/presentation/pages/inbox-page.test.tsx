@@ -77,6 +77,9 @@ function base() {
       }),
     ),
     http.get('*/api/v1/contacts/p1', () => HttpResponse.json(contact)),
+    http.get('*/api/v1/conversations/counts', () =>
+      HttpResponse.json({ mine: 2, unassigned: 5, open: 9, resolved: 40 }),
+    ),
     http.get('*/api/v1/tenant/members', () => HttpResponse.json({ items: [] })),
   ];
 }
@@ -103,7 +106,8 @@ describe('/ (inbox)', () => {
     expect(screen.getByRole('img', { name: 'Sin leer' })).toBeInTheDocument();
     expect(urls[0]?.searchParams.get('status')).toBe('open');
 
-    await user.click(screen.getByRole('button', { name: 'Mías' }));
+    expect(await screen.findByRole('button', { name: /^Sin asignar\s*5$/ })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /^Mías/ }));
     await waitFor(() => expect(urls.at(-1)?.searchParams.get('assignee')).toBe('me'));
   });
 
