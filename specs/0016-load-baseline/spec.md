@@ -21,9 +21,10 @@ La spec 0000 mencionaba k6. Se usa un test de Go (`internal/bootstrap/load_test.
 | Todas las entregas responden 200 | 100 % | spec 0010 |
 | p95 de la respuesta del webhook | ≤ 500 ms (medido: ~35 ms) | `LOAD_P95_MS` |
 | Un mensaje por evento distinto; ≤ 1 conversación activa por contacto | exacto | spec 0000 §12 |
-| Caudal sostenido de punta a punta (primer envío → último mensaje guardado) | ≥ 80 msg/s | `LOAD_MIN_RATE` |
+| Caudal sostenido de punta a punta (primer envío → último mensaje guardado) | ≥ 150 msg/s | `LOAD_MIN_RATE` |
 
-**Hallazgo.** El webhook responde en ~35 ms (p95) a 200 eventos/s, pero el procesamiento sostiene ~100 msg/s en una máquina de 4 núcleos, con un pool de 4 o de 20 conexiones (no escala con el pool): a 200 msg/s el trabajo acumula retraso. El objetivo de 200 msg/s del MVP **no se cumple todavía**; el SLO se fija en el caudal medido (80) para detectar regresiones y se sube cuando se encuentre el cuello de botella (candidatos: serialización por empresa al numerar conversaciones, ritmo de recogida de River). Es trabajo pendiente explícito, no un valor aceptado.
+**Hallazgo y corrección.** El webhook respondía en ~35 ms (p95) a 200 eventos/s, pero el procesamiento sostenía solo ~100 msg/s en 4 núcleos, con un pool de 4 o de 20 conexiones. La causa no era la base de datos (cada job tarda ~8 ms): River recoge como máximo `MaxWorkers` trabajos por cada `FetchCooldown` (100 ms por defecto), es decir ~100 jobs/s por cola. Con `FetchCooldown` de 10 ms (`jobs.FetchCooldown`) se miden 200 msg/s de punta a punta (4 000 eventos en 20 s, sin retraso al terminar). Una cola ociosa no se consulta más a menudo: el cooldown solo separa recogidas consecutivas.
+El SLO de caudal se fija en 150 msg/s (margen sobre lo medido para evitar falsos positivos en un runner compartido) y se endurecerá con los datos de las ejecuciones nocturnas. Aún no se ha ejecutado el perfil completo de 10 minutos.
 
 ## 6. Cómo se ejecuta
 `make test-load` (perfil corto) o `LOAD_RATE=200 LOAD_SECONDS=600 go test -tags='integration load' -run TestLoad_IngestionBaseline -timeout 30m ./internal/bootstrap`. El workflow `nightly-load.yml` lo ejecuta cada noche.

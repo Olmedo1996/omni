@@ -37,7 +37,7 @@ func envInt(name string, def int) int {
 //   - every delivery answers 200; p95 of the answer below LOAD_P95_MS (default 500 ms);
 //   - every message ends up stored (waits up to LOAD_DRAIN_SECONDS, default 60 s + 10 s per second of load);
 //   - the pipeline sustains at least LOAD_MIN_RATE messages per second from first request to last
-//     stored message (default 80: the measured baseline of a 4-core runner, see spec 0016 §5);
+//     stored message (default 150; measured 200 on a 4-core machine, see spec 0016 §5);
 //   - exactly one message per distinct event and at most one active conversation per contact.
 //
 // Run: go test -tags=load -run TestLoad_IngestionBaseline -timeout 30m ./internal/bootstrap
@@ -46,7 +46,7 @@ func TestLoad_IngestionBaseline(t *testing.T) {
 	rate, seconds, contacts := envInt("LOAD_RATE", 50), envInt("LOAD_SECONDS", 10), envInt("LOAD_CONTACTS", 200)
 	p95Limit := time.Duration(envInt("LOAD_P95_MS", 500)) * time.Millisecond
 	drain := time.Duration(envInt("LOAD_DRAIN_SECONDS", 60+10*seconds)) * time.Second
-	minRate := envInt("LOAD_MIN_RATE", 80)
+	minRate := envInt("LOAD_MIN_RATE", 150)
 
 	e := testkit.New(t, func(c *config.Config) {
 		c.RateLimitIPPerMinute, c.RateLimitWebhookIPPerMinute = 0, 0 // the load comes from one address
