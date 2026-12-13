@@ -95,10 +95,11 @@ describe('/settings/profile', () => {
 
     const name = await screen.findByLabelText('Nombre');
     expect(name).toHaveValue('Dev');
-    expect(screen.getByLabelText('Zona horaria')).toHaveValue('Europe/Madrid');
+    expect(screen.getByRole('combobox', { name: 'Zona horaria' })).toHaveTextContent('Europe/Madrid');
     await user.clear(name);
     await user.type(name, 'Dev Ops');
-    await user.selectOptions(screen.getByLabelText('Zona horaria'), 'America/Bogota');
+    await user.click(screen.getByRole('combobox', { name: 'Zona horaria' }));
+    await user.click(await screen.findByRole('option', { name: 'America/Bogota' }));
     await user.click(screen.getByRole('button', { name: 'Guardar perfil' }));
 
     expect(await screen.findByText('Guardado.')).toBeInTheDocument();
@@ -135,7 +136,7 @@ describe('/settings/profile', () => {
     release();
 
     await waitFor(() => expect(bodies).toEqual([{ display_name: 'Dev Ops' }, { locale: 'en' }]));
-    await waitFor(() => expect(screen.getByLabelText('Language')).toHaveValue('en'));
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Language' })).toHaveTextContent('English'));
     expect(screen.getByRole('heading', { name: 'Your account' })).toBeInTheDocument();
 
     // Saving again sends only the name: the language of the menu stays.

@@ -1,7 +1,6 @@
 import { Button } from '@omni/ui/components/button';
 import { FieldGroup, FieldSet } from '@omni/ui/components/field';
 import { FormError, FormStatus } from '@omni/ui/components/form-alert';
-import { NativeSelectOption } from '@omni/ui/components/native-select';
 import { SelectField } from '@omni/ui/components/select-field';
 import { TextField } from '@omni/ui/components/text-field';
 import type { FormEvent } from 'react';
@@ -62,26 +61,16 @@ export function GeneralSettingsForm(props: GeneralSettingsFormProps) {
             label={t('common.language')}
             defaultValue={settings.defaultLocale}
             error={translate(fieldErrors.default_locale)}
-          >
-            {LOCALES.map((locale) => (
-              <NativeSelectOption key={locale} value={locale}>
-                {t(`common.languages.${locale}`)}
-              </NativeSelectOption>
-            ))}
-          </SelectField>
+            options={LOCALES.map((locale) => ({ value: locale, label: t(`common.languages.${locale}`) }))}
+          />
           <SelectField
             id="settings-tz"
             name="time_zone"
             label={t('tenancy.settings.timeZone')}
             defaultValue={settings.timeZone}
             error={translate(fieldErrors.time_zone)}
-          >
-            {zones.map((z) => (
-              <NativeSelectOption key={z} value={z}>
-                {z}
-              </NativeSelectOption>
-            ))}
-          </SelectField>
+            options={zones.map((z) => ({ value: z, label: z }))}
+          />
         </FieldSet>
         {saved ? <FormStatus>{t('tenancy.settings.saved')}</FormStatus> : null}
         <FormError message={translate(error)}>

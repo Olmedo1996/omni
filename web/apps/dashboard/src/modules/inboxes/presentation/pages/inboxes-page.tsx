@@ -1,4 +1,5 @@
 import { Button } from '@omni/ui/components/button';
+import { CheckboxField } from '@omni/ui/components/checkbox-field';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@omni/ui/components/empty';
 import { FormError } from '@omni/ui/components/form-alert';
 import { PageContainer, PageHeader } from '@omni/ui/components/page-header';
@@ -42,10 +43,12 @@ export function InboxesPage() {
               <Link to="/settings/inboxes/new">{t('inboxes.list.new')}</Link>
             </Button>
           )}
-          <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
-            {t('inboxes.list.showArchived')}
-          </label>
+          <CheckboxField
+            id="inboxes-show-archived"
+            label={t('inboxes.list.showArchived')}
+            checked={showArchived}
+            onCheckedChange={setShowArchived}
+          />
         </div>
       ) : null}
       {inboxes.data ? (

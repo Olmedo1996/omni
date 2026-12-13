@@ -118,7 +118,8 @@ export async function newAgent(admin: Page, browser: Browser) {
   const agentName = `Zoe ${Date.now()}`;
   await admin.getByRole('link', { name: 'Miembros' }).click();
   await admin.getByLabel('Email').fill(email);
-  await admin.getByLabel('Rol', { exact: true }).selectOption('agent');
+  await admin.getByRole('combobox', { name: 'Rol', exact: true }).click();
+  await admin.getByRole('option', { name: 'Agente' }).click();
   await admin.getByRole('button', { name: 'Invitar' }).click();
   await expect(admin.getByRole('button', { name: `Revocar la invitación de ${email}` })).toBeVisible();
 

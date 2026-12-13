@@ -1,7 +1,6 @@
 import { Button } from '@omni/ui/components/button';
 import { FieldGroup } from '@omni/ui/components/field';
 import { FormError } from '@omni/ui/components/form-alert';
-import { NativeSelectOption } from '@omni/ui/components/native-select';
 import { SectionCard } from '@omni/ui/components/section-card';
 import { SelectField } from '@omni/ui/components/select-field';
 import { TextField } from '@omni/ui/components/text-field';
@@ -63,13 +62,8 @@ export function InvitationsSection(props: InvitationsSectionProps) {
             label={t('tenancy.members.role')}
             defaultValue="agent"
             error={translate(inviteFieldErrors.role)}
-          >
-            {ROLES.map((r) => (
-              <NativeSelectOption key={r} value={r}>
-                {t(`tenancy.roles.${r}`)}
-              </NativeSelectOption>
-            ))}
-          </SelectField>
+            options={ROLES.map((r) => ({ value: r, label: t(`tenancy.roles.${r}`) }))}
+          />
           <FormError message={translate(inviteError)} />
           <Button type="submit" disabled={invitePending}>
             {invitePending ? t('tenancy.invitations.inviting') : t('tenancy.invitations.invite')}

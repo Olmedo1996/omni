@@ -1,9 +1,9 @@
 import { Button } from '@omni/ui/components/button';
+import { CheckboxField } from '@omni/ui/components/checkbox-field';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@omni/ui/components/empty';
 import { FormError } from '@omni/ui/components/form-alert';
 import { Input } from '@omni/ui/components/input';
 import { Label } from '@omni/ui/components/label';
-import { NativeSelectOption } from '@omni/ui/components/native-select';
 import { PageContainer, PageHeader } from '@omni/ui/components/page-header';
 import { SelectField } from '@omni/ui/components/select-field';
 import { Link, useNavigate } from '@tanstack/react-router';
@@ -175,18 +175,15 @@ export function ContactsPage() {
           id="contact-sort"
           label={t('contacts.list.sort')}
           value={sort}
-          onChange={(e) => setSort(e.target.value === 'recent' ? 'recent' : 'name')}
-        >
-          {SORTS.map((s) => (
-            <NativeSelectOption key={s} value={s}>
-              {t(`contacts.list.sorts.${s}`)}
-            </NativeSelectOption>
-          ))}
-        </SelectField>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" checked={blocked} onChange={(e) => setBlocked(e.target.checked)} />
-          {t('contacts.list.blockedOnly')}
-        </label>
+          onValueChange={(v) => setSort(v === 'recent' ? 'recent' : 'name')}
+          options={SORTS.map((s) => ({ value: s, label: t(`contacts.list.sorts.${s}`) }))}
+        />
+        <CheckboxField
+          id="contact-blocked-only"
+          label={t('contacts.list.blockedOnly')}
+          checked={blocked}
+          onCheckedChange={setBlocked}
+        />
       </div>
 
       {canSeeDeleted ? (
