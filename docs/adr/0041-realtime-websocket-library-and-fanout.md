@@ -26,5 +26,8 @@ Riesgos: un socket abierto no se entera de que le quitaron un inbox → se revis
 ## Cómo se verifica
 `TestRealtime_AuthorizedFanout` (empresa ajena y agente sin inbox no reciben nada, `Origin` ajeno 403, sin sesión 401), `TestRealtime_LimitsConnectionsPerUser`, tests del hub y depguard (`realtime-*`).
 
+## Medición (spec 0016, 2026-12-13)
+`TestLoad_RealtimeFanout`: 8 sockets, ingesta a 200 mensajes/s durante 30 s (6 000 `message.created` por socket, ninguno perdido). Retraso desde que el evento se sella dentro de la transacción hasta que el socket lo lee: **p50 0,76 ms, p95 1,5 ms, p99 2,4 ms** (PostgreSQL 16 local, 4 núcleos). NOTIFY no es el cuello de botella a este volumen, así que **se mantiene** y Valkey pub/sub no se adopta para el fanout. Se revisará si el nocturno muestra p95 > 1 s o si aparecen cientos de réplicas escuchando.
+
 ## Referencias
 ADR-0010, ADR-0008, `specs/0013-realtime-gateway/spec.md`.
