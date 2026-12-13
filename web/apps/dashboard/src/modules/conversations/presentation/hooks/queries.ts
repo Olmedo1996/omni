@@ -1,0 +1,40 @@
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
+
+import { useContainer } from '@/shared/di/container-context';
+
+import { type ConversationFilter, mergeMessages } from '../../domain/conversation';
+
+export const CONVERSATIONS_KEY = ['conversations'] as const;
+
+export function useConversationList(filter: ConversationFilter) {
+  const c = useContainer();
+  return useInfiniteQuery({
+    queryKey: [...CONVERSATIONS_KEY, 'list', filter],
+    queryFn: ({ pageParam }) => c.conversations.list(filter, pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
+  });
+}
+
+export function useConversation(id: string) {
+  const c = useContainer();
+  return useQuery({
+    queryKey: [...CONVERSATIONS_KEY, 'detail', id],
+    queryFn: () => c.conversations.get(id),
+    retry: false,
+  });
+}
+
+/** The thread: the newest page first, older ones on demand; merged into seq order. */
+export function useThread(id: string) {
+  const c = useContainer();
+  const q = useInfiniteQuery({
+    queryKey: [...CONVERSATIONS_KEY, 'messages', id],
+    queryFn: ({ pageParam }) => c.conversations.messages(id, pageParam),
+    initialPageParam: null as number | null,
+    getNextPageParam: (last) => (last.hasMore ? (last.items[0]?.seq ?? null) : null),
+    retry: false,
+  });
+  const messages = mergeMessages([], q.data?.pages.flatMap((p) => p.items) ?? []);
+  return { ...q, messages };
+}

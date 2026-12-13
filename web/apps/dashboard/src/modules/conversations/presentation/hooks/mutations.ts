@@ -1,0 +1,69 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+
+import { useContainer } from '@/shared/di/container-context';
+
+import type { Conversation, OutgoingMessage } from '../../domain/conversation';
+import { CONVERSATIONS_KEY } from './queries';
+
+/** What changes after an action: the detail is replaced, the lists and the thread refetch. */
+function useRefresh() {
+  const qc = useQueryClient();
+  return (conversation?: Conversation, id?: string) => {
+    if (conversation) qc.setQueryData([...CONVERSATIONS_KEY, 'detail', conversation.id], conversation);
+    void qc.invalidateQueries({ queryKey: [...CONVERSATIONS_KEY, 'list'] });
+    const target = conversation?.id ?? id;
+    if (target) {
+      void qc.invalidateQueries({ queryKey: [...CONVERSATIONS_KEY, 'detail', target] });
+      void qc.invalidateQueries({ queryKey: [...CONVERSATIONS_KEY, 'messages', target] });
+    }
+  };
+}
+
+export function useSendMessage(id: string) {
+  const c = useContainer();
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (m: OutgoingMessage) => c.conversations.send(id, m),
+    onSettled: () => refresh(undefined, id),
+  });
+}
+
+export function useClaim(id: string) {
+  const c = useContainer();
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: () => c.conversations.claim(id),
+    onSuccess: (conv) => refresh(conv),
+    onError: () => refresh(undefined, id),
+  });
+}
+
+export function useAssign(id: string) {
+  const c = useContainer();
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (v: { userId: string | null; version: number }) => c.conversations.assign(id, v.userId, v.version),
+    onSuccess: (conv) => refresh(conv),
+    onError: () => refresh(undefined, id),
+  });
+}
+
+export function useSetResolved(id: string) {
+  const c = useContainer();
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (v: { resolved: boolean; version: number }) =>
+      v.resolved ? c.conversations.resolve(id, v.version) : c.conversations.reopen(id, v.version),
+    onSuccess: (conv) => refresh(conv),
+    onError: () => refresh(undefined, id),
+  });
+}
+
+export function useMarkRead(id: string) {
+  const c = useContainer();
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (seq: number) => c.conversations.markRead(id, seq),
+    onSuccess: () => void refresh(undefined, id),
+  });
+}

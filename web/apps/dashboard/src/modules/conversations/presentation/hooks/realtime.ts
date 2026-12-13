@@ -1,0 +1,86 @@
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+
+import { CONVERSATIONS_KEY } from './queries';
+
+export type RealtimeState = 'connecting' | 'open' | 'reconnecting';
+
+interface Frame {
+  v?: unknown;
+  type?: unknown;
+  conversation_id?: unknown;
+}
+
+/**
+ * Which queries an event makes stale (spec 0015 §7). Events carry ids only; the screen refetches
+ * what it is allowed to read. Unknown versions and types are ignored.
+ */
+export function staleKeys(raw: string): (readonly unknown[])[] {
+  let f: Frame;
+  try {
+    f = JSON.parse(raw) as Frame;
+  } catch {
+    return [];
+  }
+  if (f.v !== 1 || typeof f.type !== 'string') return [];
+  if (f.type === 'resync') return [CONVERSATIONS_KEY];
+  const id = typeof f.conversation_id === 'string' ? f.conversation_id : null;
+  if (!id) return [];
+  const keys: (readonly unknown[])[] = [
+    [...CONVERSATIONS_KEY, 'list'],
+    [...CONVERSATIONS_KEY, 'detail', id],
+  ];
+  if (f.type === 'message.created' || f.type === 'message.updated') keys.push([...CONVERSATIONS_KEY, 'messages', id]);
+  return keys;
+}
+
+export function backoff(attempt: number): number {
+  return Math.min(30_000, 1000 * 2 ** Math.min(attempt, 5));
+}
+
+function url(): string {
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${proto}//${window.location.host}/api/v1/realtime`;
+}
+
+function connect(qc: QueryClient, set: (s: RealtimeState) => void, signal: { stop: boolean }): () => void {
+  let ws: WebSocket | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let attempt = 0;
+  const open = () => {
+    if (signal.stop) return;
+    ws = new WebSocket(url());
+    ws.onopen = () => {
+      // Events may have been missed while it was down: refetch what is on screen.
+      if (attempt > 0) void qc.invalidateQueries({ queryKey: CONVERSATIONS_KEY });
+      attempt = 0;
+      set('open');
+    };
+    ws.onmessage = (e: MessageEvent) => {
+      if (typeof e.data !== 'string') return;
+      for (const queryKey of staleKeys(e.data)) void qc.invalidateQueries({ queryKey });
+    };
+    ws.onclose = () => {
+      if (signal.stop) return;
+      set('reconnecting');
+      timer = setTimeout(open, backoff(attempt++));
+    };
+  };
+  open();
+  return () => {
+    signal.stop = true;
+    clearTimeout(timer);
+    ws?.close();
+  };
+}
+
+/** Keeps the inbox live while it is on screen; shows whether the connection is up. */
+export function useRealtime(): RealtimeState {
+  const qc = useQueryClient();
+  const [state, setState] = useState<RealtimeState>('connecting');
+  useEffect(() => {
+    if (typeof WebSocket === 'undefined') return;
+    return connect(qc, setState, { stop: false });
+  }, [qc]);
+  return state;
+}
