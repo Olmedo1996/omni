@@ -16,6 +16,7 @@
     "@omni/ui": "workspace:*",
     "@tanstack/react-query": "5.108.5",
     "@tanstack/react-router": "1.170.46",
+    "@tanstack/react-virtual": "3.14.34",
     "i18next": "27.2.11",
     "lucide-react": "1.84.0",
     "react": "19.3.1",
