@@ -31,6 +31,7 @@ import {
   NotFoundError,
   ProviderUnavailableError,
   RateLimitedError,
+  ReceiptNotReplayableError,
   UnknownProviderError,
   ValidationError,
   VersionConflictError,
@@ -78,6 +79,7 @@ const CODES: Record<string, () => Error> = {
   inbox_limit_reached: () => new InboxLimitReachedError(),
   external_id_mismatch: () => new ExternalIdMismatchError(),
   provider_unavailable: () => new ProviderUnavailableError(),
+  receipt_not_replayable: () => new ReceiptNotReplayableError(),
 };
 
 /** Translates a failed response (problem+json) into a domain error. */

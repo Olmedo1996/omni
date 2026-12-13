@@ -60,6 +60,7 @@ import { createUpdateProfile, type UpdateProfile } from '@/modules/identity/appl
 import { createVerifyEmail, type VerifyEmail } from '@/modules/identity/application/use-cases/verify-email';
 import type { IdentityApiPort } from '@/modules/identity/ports/identity-api-port';
 import { HttpInboxesApiAdapter } from '@/modules/inboxes/adapters/http-inboxes-api-adapter';
+import { HttpWebhooksApiAdapter } from '@/modules/inboxes/adapters/http-webhooks-api-adapter';
 import {
   type AddInboxMembers,
   type ArchiveInbox,
@@ -85,6 +86,7 @@ import {
   type UpdateInbox,
 } from '@/modules/inboxes/application/use-cases/inboxes';
 import type { InboxesApiPort } from '@/modules/inboxes/ports/inboxes-api-port';
+import type { WebhooksApiPort } from '@/modules/inboxes/ports/webhooks-api-port';
 import { HttpTenancyApiAdapter } from '@/modules/tenancy/adapters/http-tenancy-api-adapter';
 import { SessionStorageTokenStore } from '@/modules/tenancy/adapters/session-storage-token-store';
 import {
@@ -141,6 +143,8 @@ import type { TenancyApiPort } from '@/modules/tenancy/ports/tenancy-api-port';
 export interface Container {
   /** The inbox calls the port directly: each one is a single request with no rule of its own. */
   conversations: ConversationsApiPort;
+  /** Webhook diagnostics of an inbox (spec 0017); used directly, no use-case wrappers. */
+  webhooks: WebhooksApiPort;
   contacts: {
     list: ListContacts;
     get: GetContactUseCase;
@@ -217,6 +221,7 @@ export interface ContainerPorts {
   inboxesApi: InboxesApiPort;
   contactsApi: ContactsApiPort;
   conversationsApi: ConversationsApiPort;
+  webhooksApi: WebhooksApiPort;
   invitationTokens: InvitationTokenStore;
 }
 
@@ -227,6 +232,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
     inboxesApi: overrides.inboxesApi ?? new HttpInboxesApiAdapter(),
     contactsApi: overrides.contactsApi ?? new HttpContactsApiAdapter(),
     conversationsApi: overrides.conversationsApi ?? new HttpConversationsApiAdapter(),
+    webhooksApi: overrides.webhooksApi ?? new HttpWebhooksApiAdapter(),
     invitationTokens: overrides.invitationTokens ?? new SessionStorageTokenStore(),
   };
   // tenancy reaches the session through this port, built from identity's use cases, so neither
@@ -243,6 +249,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
   const tokens = ports.invitationTokens;
   return {
     conversations: ports.conversationsApi,
+    webhooks: ports.webhooksApi,
     contacts: {
       list: createListContacts(contacts),
       get: createGetContact(contacts),
