@@ -320,3 +320,99 @@ conversationEvents:
         $ref: ../responses/errors.yaml#/TooManyRequests
       '503':
         $ref: ../responses/errors.yaml#/ServiceUnavailable
+
+conversationMessages:
+  get:
+    operationId: listConversationMessages
+    summary: Messages of a conversation
+    description: >-
+      Permission conversations.read. Newest first, keyset on seq: pass the seq of the oldest message you hold as before_seq to get the older page. 50 by default, 100 at most. Internal notes are included (agents only).
+    tags:
+    - conversations
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: before_seq
+      in: query
+      required: false
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+    responses:
+      '200':
+        description: A page of messages.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/conversations.yaml#/MessageList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  post:
+    operationId: sendConversationMessage
+    summary: Send a message or write an internal note
+    description: >-
+      Permission conversations.write. Requires X-CSRF-Token. Idempotent per client_message_id: a retry returns the first message (200) instead of a duplicate (201). A message (kind message) is queued for delivery and starts as pending; a note is only stored. A resolved conversation is a 409 conversation_resolved (reopen it first); a blocked contact is a 409 contact_not_writable.
+    tags:
+    - conversations
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/conversations.yaml#/SendMessageRequest
+    responses:
+      '200':
+        description: The message already existed (same client_message_id).
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/conversations.yaml#/Message
+      '201':
+        description: The message was stored.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/conversations.yaml#/Message
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable

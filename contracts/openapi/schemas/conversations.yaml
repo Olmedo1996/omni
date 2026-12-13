@@ -96,3 +96,69 @@ ConversationEventList:
       type: array
       items:
         $ref: '#/ConversationEvent'
+SendMessageRequest:
+  type: object
+  required: [kind, body, client_message_id]
+  properties:
+    kind:
+      type: string
+      enum: [message, note]
+    body:
+      type: string
+      minLength: 1
+      maxLength: 20000
+    client_message_id:
+      type: string
+      minLength: 1
+      maxLength: 100
+      description: Idempotency key chosen by the composer; the same one returns the same message.
+Message:
+  type: object
+  required: [id, conversation_id, seq, direction, kind, body, sender_type, delivery_status, created_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    conversation_id:
+      type: string
+      format: uuid
+    seq:
+      type: integer
+      format: int64
+    direction:
+      type: string
+      enum: [incoming, outgoing]
+    kind:
+      type: string
+      enum: [message, note]
+    body:
+      type: string
+    sender_type:
+      type: string
+      enum: [contact, user, system]
+    sender_id:
+      type: string
+      format: uuid
+      nullable: true
+    client_message_id:
+      type: string
+      nullable: true
+    delivery_status:
+      type: string
+      enum: [none, pending, sent, delivered, read, failed, unknown]
+    failure_code:
+      type: string
+      nullable: true
+    created_at:
+      type: string
+      format: date-time
+MessageList:
+  type: object
+  required: [items, has_more]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/Message'
+    has_more:
+      type: boolean

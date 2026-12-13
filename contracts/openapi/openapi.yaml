@@ -135,6 +135,8 @@ paths:
     $ref: "./paths/conversations.yaml#/conversationRead"
   /api/v1/conversations/{id}/events:
     $ref: "./paths/conversations.yaml#/conversationEvents"
+  /api/v1/conversations/{id}/messages:
+    $ref: "./paths/conversations.yaml#/conversationMessages"
 components:
   schemas:
     Problem:
@@ -281,6 +283,12 @@ components:
       $ref: "./schemas/conversations.yaml#/ConversationEvent"
     ConversationEventList:
       $ref: "./schemas/conversations.yaml#/ConversationEventList"
+    SendMessageRequest:
+      $ref: "./schemas/conversations.yaml#/SendMessageRequest"
+    Message:
+      $ref: "./schemas/conversations.yaml#/Message"
+    MessageList:
+      $ref: "./schemas/conversations.yaml#/MessageList"
   parameters:
     IfMatch:
       $ref: "./responses/errors.yaml#/IfMatchParameter"

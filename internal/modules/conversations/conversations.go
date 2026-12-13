@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	convhttp "github.com/Olmedo1996/omni/internal/modules/conversations/adapters/http"
+	cvjobs "github.com/Olmedo1996/omni/internal/modules/conversations/adapters/jobs"
 	"github.com/Olmedo1996/omni/internal/modules/conversations/adapters/postgres"
 	"github.com/Olmedo1996/omni/internal/modules/conversations/app"
 	"github.com/Olmedo1996/omni/internal/modules/conversations/domain"
@@ -19,6 +20,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/platform/clock"
 	"github.com/Olmedo1996/omni/internal/platform/httpx"
 	"github.com/Olmedo1996/omni/internal/platform/id"
+	"github.com/Olmedo1996/omni/internal/platform/jobs"
 	"github.com/Olmedo1996/omni/internal/platform/tx"
 )
 
@@ -34,7 +36,30 @@ type (
 	Inboxes = app.Inboxes
 	// Contacts is what conversations needs of the contacts module (bootstrap implements it).
 	Contacts = app.Contacts
+	// Deliverer sends a message to its provider (bootstrap implements it).
+	Deliverer = app.Deliverer
+	// DeliveryRequest is what a provider needs to send one message.
+	DeliveryRequest = app.DeliveryRequest
+	// Message is an entry of a conversation.
+	Message = domain.Message
+	// IncomingMessage is a message of a contact accepted by ingestion.
+	IncomingMessage = app.IncomingMessage
+	// Delivery is the state of an outgoing message at the provider.
+	Delivery = domain.Delivery
+	// JobInserter enqueues jobs in the transaction of the context.
+	JobInserter = cvjobs.Inserter
 )
+
+// Delivery states a provider reports.
+const (
+	DeliverySent      = domain.DeliverySent
+	DeliveryDelivered = domain.DeliveryDelivered
+	DeliveryRead      = domain.DeliveryRead
+	DeliveryFailed    = domain.DeliveryFailed
+)
+
+// ErrPermanentDelivery wraps the failures a retry cannot fix (the message is marked failed).
+var ErrPermanentDelivery = domain.ErrPermanentDelivery
 
 // Statuses.
 const (
@@ -47,13 +72,18 @@ const (
 // ErrNotFound means the conversation does not exist or is not visible to the person.
 var ErrNotFound = domain.ErrNotFound
 
+// ErrInvalidMessage means the text is empty, too long or has no usable id.
+var ErrInvalidMessage = domain.ErrInvalidMessage
+
 // Deps are what the module needs.
 type Deps struct {
-	Pool     *pgxpool.Pool
-	Logger   *slog.Logger
-	Inboxes  Inboxes
-	Contacts Contacts
-	Clock    clock.Clock
+	Pool      *pgxpool.Pool
+	Logger    *slog.Logger
+	Inboxes   Inboxes
+	Contacts  Contacts
+	Clock     clock.Clock
+	Jobs      JobInserter // nil in processes that never send
+	Deliverer Deliverer
 }
 
 // Module wires the conversations use cases and adapters.
@@ -68,7 +98,8 @@ func New(d Deps) *Module {
 		d.Logger = slog.Default()
 	}
 	return &Module{logger: d.Logger, svc: app.NewService(app.Deps{
-		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Inboxes: d.Inboxes,
+		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Messages: postgres.Messages{},
+		Enqueuer: cvjobs.Enqueuer{Jobs: d.Jobs}, Deliverer: d.Deliverer, Inboxes: d.Inboxes,
 		Contacts: d.Contacts, Clock: d.Clock, IDs: id.Random{}, Logger: d.Logger,
 	})}
 }
@@ -80,6 +111,22 @@ func New(d Deps) *Module {
 func (m *Module) FindOrCreateForIncoming(ctx context.Context, inbox, contact uuid.UUID) (Outcome, error) {
 	return m.svc.FindOrCreate(ctx, inbox, contact, domain.ActorContact, nil)
 }
+
+// RecordIncoming stores a message of a contact in its conversation, creating or reopening
+// the conversation (ADR-0029). Idempotent per provider message id. It runs in the
+// transaction of ctx and checks no permission (spec 0012). The bool is false for a replay.
+func (m *Module) RecordIncoming(ctx context.Context, in IncomingMessage) (Message, bool, error) {
+	return m.svc.RecordIncoming(ctx, in)
+}
+
+// ApplyDelivery records a delivery state the provider reported for an outgoing message;
+// states only move forward. False means it was late, repeated or for an unknown message.
+func (m *Module) ApplyDelivery(ctx context.Context, connection uuid.UUID, providerMessageID string, to Delivery, code string) (bool, error) {
+	return m.svc.ApplyDelivery(ctx, connection, providerMessageID, to, code)
+}
+
+// AddWorkers registers the worker that delivers outgoing messages.
+func (m *Module) AddWorkers(ws *jobs.Workers) { cvjobs.AddWorker(ws, m.svc) }
 
 // Mount registers the HTTP routes on r, behind the API middlewares.
 func (m *Module) Mount(r chi.Router) {

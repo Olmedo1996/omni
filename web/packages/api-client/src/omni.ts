@@ -42,6 +42,7 @@ import type {
   ListContactHistoryParams,
   ListContactNotesParams,
   ListContactsParams,
+  ListConversationMessagesParams,
   ListConversationsParams,
   ListInboxesParams,
   LoginRequest,
@@ -49,6 +50,8 @@ import type {
   Me,
   Member,
   MemberList,
+  Message,
+  MessageList,
   NotFoundResponse,
   NoteRequest,
   PreconditionRequiredResponse,
@@ -56,6 +59,7 @@ import type {
   ProviderList,
   ReconnectInboxRequest,
   ResetPasswordRequest,
+  SendMessageRequest,
   ServiceUnavailableResponse,
   SessionList,
   SetActiveTenantRequest,
@@ -4437,6 +4441,164 @@ export const listConversationEvents = async (id: string, options?: Parameters<ty
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export type listConversationMessagesResponse200 = {
+  data: MessageList
+  status: 200
+}
+
+export type listConversationMessagesResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listConversationMessagesResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listConversationMessagesResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type listConversationMessagesResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listConversationMessagesResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listConversationMessagesResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listConversationMessagesResponseSuccess = (listConversationMessagesResponse200) & {
+  headers: Headers;
+};
+export type listConversationMessagesResponseError = (listConversationMessagesResponse401 | listConversationMessagesResponse403 | listConversationMessagesResponse404 | listConversationMessagesResponse409 | listConversationMessagesResponse429 | listConversationMessagesResponse503) & {
+  headers: Headers;
+};
+
+export type listConversationMessagesResponse = (listConversationMessagesResponseSuccess | listConversationMessagesResponseError)
+
+export const getListConversationMessagesUrl = (id: string,
+    params?: ListConversationMessagesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/conversations/${id}/messages?${stringifiedParams}` : `/api/v1/conversations/${id}/messages`
+}
+
+/**
+ * Permission conversations.read. Newest first, keyset on seq: pass the seq of the oldest message you hold as before_seq to get the older page. 50 by default, 100 at most. Internal notes are included (agents only).
+ * @summary Messages of a conversation
+ */
+export const listConversationMessages = async (id: string,
+    params?: ListConversationMessagesParams, options?: Parameters<typeof customFetch>[1]): Promise<listConversationMessagesResponse> => {
+
+  return customFetch<listConversationMessagesResponse>(getListConversationMessagesUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type sendConversationMessageResponse200 = {
+  data: Message
+  status: 200
+}
+
+export type sendConversationMessageResponse201 = {
+  data: Message
+  status: 201
+}
+
+export type sendConversationMessageResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type sendConversationMessageResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type sendConversationMessageResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type sendConversationMessageResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type sendConversationMessageResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type sendConversationMessageResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type sendConversationMessageResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type sendConversationMessageResponseSuccess = (sendConversationMessageResponse200 | sendConversationMessageResponse201) & {
+  headers: Headers;
+};
+export type sendConversationMessageResponseError = (sendConversationMessageResponse401 | sendConversationMessageResponse403 | sendConversationMessageResponse404 | sendConversationMessageResponse409 | sendConversationMessageResponse422 | sendConversationMessageResponse429 | sendConversationMessageResponse503) & {
+  headers: Headers;
+};
+
+export type sendConversationMessageResponse = (sendConversationMessageResponseSuccess | sendConversationMessageResponseError)
+
+export const getSendConversationMessageUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/messages`
+}
+
+/**
+ * Permission conversations.write. Requires X-CSRF-Token. Idempotent per client_message_id: a retry returns the first message (200) instead of a duplicate (201). A message (kind message) is queued for delivery and starts as pending; a note is only stored. A resolved conversation is a 409 conversation_resolved (reopen it first); a blocked contact is a 409 contact_not_writable.
+ * @summary Send a message or write an internal note
+ */
+export const sendConversationMessage = async (id: string,
+    sendMessageRequest: SendMessageRequest, options?: Parameters<typeof customFetch>[1]): Promise<sendConversationMessageResponse> => {
+
+  return customFetch<sendConversationMessageResponse>(getSendConversationMessageUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(sendMessageRequest)
   }
 );}
 

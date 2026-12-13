@@ -189,6 +189,25 @@ type Membership struct {
 	LastUsedAt *time.Time
 }
 
+type Message struct {
+	ID                uuid.UUID
+	TenantID          uuid.UUID
+	ConversationID    uuid.UUID
+	Seq               int64
+	Direction         string
+	Kind              string
+	Body              string
+	SenderType        string
+	SenderID          *uuid.UUID
+	ClientMessageID   *string
+	ConnectionID      *uuid.UUID
+	ProviderMessageID *string
+	DeliveryStatus    string
+	FailureCode       *string
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
 type Session struct {
 	ID             uuid.UUID
 	TokenHash      []byte

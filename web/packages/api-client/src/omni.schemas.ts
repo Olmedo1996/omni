@@ -780,6 +780,90 @@ export interface ConversationEventList {
   items: ConversationEvent[];
 }
 
+export type SendMessageRequestKind = typeof SendMessageRequestKind[keyof typeof SendMessageRequestKind];
+
+
+export const SendMessageRequestKind = {
+  message: 'message',
+  note: 'note',
+} as const;
+
+export interface SendMessageRequest {
+  kind: SendMessageRequestKind;
+  /**
+     * @minLength 1
+     * @maxLength 20000
+     */
+  body: string;
+  /**
+     * Idempotency key chosen by the composer; the same one returns the same message.
+     * @minLength 1
+     * @maxLength 100
+     */
+  client_message_id: string;
+}
+
+export type MessageDirection = typeof MessageDirection[keyof typeof MessageDirection];
+
+
+export const MessageDirection = {
+  incoming: 'incoming',
+  outgoing: 'outgoing',
+} as const;
+
+export type MessageKind = typeof MessageKind[keyof typeof MessageKind];
+
+
+export const MessageKind = {
+  message: 'message',
+  note: 'note',
+} as const;
+
+export type MessageSenderType = typeof MessageSenderType[keyof typeof MessageSenderType];
+
+
+export const MessageSenderType = {
+  contact: 'contact',
+  user: 'user',
+  system: 'system',
+} as const;
+
+export type MessageDeliveryStatus = typeof MessageDeliveryStatus[keyof typeof MessageDeliveryStatus];
+
+
+export const MessageDeliveryStatus = {
+  none: 'none',
+  pending: 'pending',
+  sent: 'sent',
+  delivered: 'delivered',
+  read: 'read',
+  failed: 'failed',
+  unknown: 'unknown',
+} as const;
+
+export interface Message {
+  id: string;
+  conversation_id: string;
+  seq: number;
+  direction: MessageDirection;
+  kind: MessageKind;
+  body: string;
+  sender_type: MessageSenderType;
+  /** @nullable */
+  sender_id?: string | null;
+  /** @nullable */
+  client_message_id?: string | null;
+  delivery_status: MessageDeliveryStatus;
+  /** @nullable */
+  failure_code?: string | null;
+  created_at: string;
+}
+
+export interface MessageList {
+  items: Message[];
+  has_more: boolean;
+}
+
 /**
  * The request changes a resource with optimistic concurrency and has no If-Match header
  * (code precondition_required). Send the ETag of the version you read; see ADR-0022.
@@ -914,4 +998,14 @@ export const ListConversationsStatus = {
   snoozed: 'snoozed',
   resolved: 'resolved',
 } as const;
+
+export type ListConversationMessagesParams = {
+  /** @minimum 1 */
+  before_seq?: number;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
 
