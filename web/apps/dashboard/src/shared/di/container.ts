@@ -34,6 +34,8 @@ import {
   type UpdateContact,
 } from '@/modules/contacts/application/use-cases/contacts';
 import type { ContactsApiPort } from '@/modules/contacts/ports/contacts-api-port';
+import { HttpConversationsApiAdapter } from '@/modules/conversations/adapters/http-conversations-api-adapter';
+import type { ConversationsApiPort } from '@/modules/conversations/ports/conversations-api-port';
 import { HttpIdentityApiAdapter } from '@/modules/identity/adapters/http-identity-api-adapter';
 import { type ChangePassword, createChangePassword } from '@/modules/identity/application/use-cases/change-password';
 import { createForgotPassword, type ForgotPassword } from '@/modules/identity/application/use-cases/forgot-password';
@@ -137,6 +139,8 @@ import type { InvitationTokenStore, SessionPort } from '@/modules/tenancy/ports/
 import type { TenancyApiPort } from '@/modules/tenancy/ports/tenancy-api-port';
 
 export interface Container {
+  /** The inbox calls the port directly: each one is a single request with no rule of its own. */
+  conversations: ConversationsApiPort;
   contacts: {
     list: ListContacts;
     get: GetContactUseCase;
@@ -212,6 +216,7 @@ export interface ContainerPorts {
   tenancyApi: TenancyApiPort;
   inboxesApi: InboxesApiPort;
   contactsApi: ContactsApiPort;
+  conversationsApi: ConversationsApiPort;
   invitationTokens: InvitationTokenStore;
 }
 
@@ -221,6 +226,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
     tenancyApi: overrides.tenancyApi ?? new HttpTenancyApiAdapter(),
     inboxesApi: overrides.inboxesApi ?? new HttpInboxesApiAdapter(),
     contactsApi: overrides.contactsApi ?? new HttpContactsApiAdapter(),
+    conversationsApi: overrides.conversationsApi ?? new HttpConversationsApiAdapter(),
     invitationTokens: overrides.invitationTokens ?? new SessionStorageTokenStore(),
   };
   // tenancy reaches the session through this port, built from identity's use cases, so neither
@@ -236,6 +242,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
   const contacts = ports.contactsApi;
   const tokens = ports.invitationTokens;
   return {
+    conversations: ports.conversationsApi,
     contacts: {
       list: createListContacts(contacts),
       get: createGetContact(contacts),
