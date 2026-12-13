@@ -99,3 +99,33 @@ func (Repo) FinishReceipt(ctx context.Context, id uuid.UUID, status, outcome str
 	}
 	return nil
 }
+
+// TenantIDs implements app.Repository. It runs in a global transaction.
+func (Repo) TenantIDs(ctx context.Context) ([]uuid.UUID, error) {
+	t, err := tx.From(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, QueryTimeout)
+	defer cancel()
+	ids, err := sqlcgen.New(t).ListTenantIDs(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("channels: list tenants: %w", err)
+	}
+	return ids, nil
+}
+
+// PurgeReceipts implements app.Repository.
+func (Repo) PurgeReceipts(ctx context.Context, before time.Time, batch int) (int64, error) {
+	q, tenant, err := querier(ctx)
+	if err != nil {
+		return 0, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, QueryTimeout)
+	defer cancel()
+	n, err := q.PurgeReceipts(ctx, sqlcgen.PurgeReceiptsParams{TenantID: tenant, Before: before, Batch: int32(batch)}) //nolint:gosec // batch is the constant purgeBatch
+	if err != nil {
+		return 0, fmt.Errorf("channels: purge receipts: %w", err)
+	}
+	return n, nil
+}

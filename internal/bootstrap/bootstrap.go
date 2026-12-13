@@ -216,7 +216,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 		Pool: pool, Logger: logger, Contacts: channelContacts{contacts: con},
 		Sink: conversationSink{conversations: conv, inboxes: inb},
 	}).AddWorkers(ws)
-	return jobs.Config{Logger: logger, Workers: ws, Queues: jobs.DefaultQueues(), PeriodicJobs: identity.PeriodicJobs()}, nil
+	return jobs.Config{Logger: logger, Workers: ws, Queues: jobs.DefaultQueues(), PeriodicJobs: append(identity.PeriodicJobs(), channels.PeriodicJobs()...)}, nil
 }
 
 // API configures the middlewares of the API group, in the order they run:

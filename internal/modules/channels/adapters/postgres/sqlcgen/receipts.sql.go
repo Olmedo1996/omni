@@ -72,6 +72,31 @@ func (q *Queries) InsertReceipt(ctx context.Context, arg InsertReceiptParams) (u
 	return id, err
 }
 
+const listTenantIDs = `-- name: ListTenantIDs :many
+SELECT id FROM tenants ORDER BY id
+`
+
+// Global table (tenants has no RLS). Used by the retention job to visit each company.
+func (q *Queries) ListTenantIDs(ctx context.Context) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listTenantIDs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lockReceipt = `-- name: LockReceipt :one
 SELECT id, connection_id, kind, event, status
 FROM webhook_receipts
@@ -103,4 +128,30 @@ func (q *Queries) LockReceipt(ctx context.Context, arg LockReceiptParams) (LockR
 		&i.Status,
 	)
 	return i, err
+}
+
+const purgeReceipts = `-- name: PurgeReceipts :execrows
+DELETE FROM webhook_receipts
+WHERE id IN (
+    SELECT r.id FROM webhook_receipts r
+    WHERE r.tenant_id = $1 AND r.status <> 'pending' AND r.processed_at < $2::timestamptz
+    ORDER BY r.processed_at
+    LIMIT $3::int
+)
+`
+
+type PurgeReceiptsParams struct {
+	TenantID uuid.UUID
+	Before   time.Time
+	Batch    int32
+}
+
+// Retention: a finished receipt keeps the normalised event (personal data) only as long as a
+// provider could still replay it. Pending receipts are never touched. Batched.
+func (q *Queries) PurgeReceipts(ctx context.Context, arg PurgeReceiptsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeReceipts, arg.TenantID, arg.Before, arg.Batch)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

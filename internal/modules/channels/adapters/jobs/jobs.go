@@ -5,6 +5,8 @@ package jobs
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
@@ -95,4 +97,42 @@ func (w *worker) Work(ctx context.Context, job *river.Job[ProcessReceiptArgs]) e
 		return nil
 	}
 	return err
+}
+
+// PurgeArgs is the daily retention job of finished receipts (global: it visits each company).
+type PurgeArgs struct{}
+
+// Kind is the job kind.
+func (PurgeArgs) Kind() string { return "channels.purge_receipts" }
+
+// Purger is the retention use case (*app.Service).
+type Purger interface {
+	PurgeReceipts(ctx context.Context) (int64, error)
+}
+
+type purgeWorker struct {
+	river.WorkerDefaults[PurgeArgs]
+	p      Purger
+	logger *slog.Logger
+}
+
+func (w *purgeWorker) Work(ctx context.Context, _ *river.Job[PurgeArgs]) error {
+	n, err := w.p.PurgeReceipts(ctx)
+	if err != nil {
+		return err
+	}
+	w.logger.InfoContext(ctx, "webhook receipts purged", slog.Int64("deleted", n))
+	return nil
+}
+
+// AddPurgeWorker registers the retention worker.
+func AddPurgeWorker(ws *jobs.Workers, p Purger, logger *slog.Logger) {
+	jobs.AddWorker(ws, &purgeWorker{p: p, logger: logger})
+}
+
+// PurgePeriodicJob runs the retention every 24 hours and once when the leader starts.
+func PurgePeriodicJob() *river.PeriodicJob {
+	return river.NewPeriodicJob(river.PeriodicInterval(24*time.Hour),
+		func() (river.JobArgs, *river.InsertOpts) { return PurgeArgs{}, nil },
+		&river.PeriodicJobOpts{RunOnStart: true})
 }

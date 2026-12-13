@@ -17,3 +17,18 @@ FOR UPDATE;
 UPDATE webhook_receipts
 SET status = @status, outcome = @outcome, processed_at = @now
 WHERE tenant_id = @tenant_id AND id = @id AND status = 'pending';
+
+-- name: ListTenantIDs :many
+-- Global table (tenants has no RLS). Used by the retention job to visit each company.
+SELECT id FROM tenants ORDER BY id;
+
+-- name: PurgeReceipts :execrows
+-- Retention: a finished receipt keeps the normalised event (personal data) only as long as a
+-- provider could still replay it. Pending receipts are never touched. Batched.
+DELETE FROM webhook_receipts
+WHERE id IN (
+    SELECT r.id FROM webhook_receipts r
+    WHERE r.tenant_id = @tenant_id AND r.status <> 'pending' AND r.processed_at < @before::timestamptz
+    ORDER BY r.processed_at
+    LIMIT @batch::int
+);

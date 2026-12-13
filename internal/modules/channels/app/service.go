@@ -41,6 +41,7 @@ type Resolver interface {
 // TxRunner runs fn in a transaction of the company of ctx.
 type TxRunner interface {
 	WithTenant(ctx context.Context, fn func(ctx context.Context) error) error
+	WithoutTenant(ctx context.Context, reason string, fn func(ctx context.Context) error) error
 }
 
 // NewReceipt is a row to insert.
@@ -67,6 +68,11 @@ type Repository interface {
 	// LockReceipt reads and locks a receipt (FOR UPDATE); domain.ErrUnknownWebhook-like
 	// absence is reported as ErrNoReceipt.
 	LockReceipt(ctx context.Context, id uuid.UUID) (Receipt, error)
+	// TenantIDs lists every company (global transaction), for the retention job.
+	TenantIDs(ctx context.Context) ([]uuid.UUID, error)
+	// PurgeReceipts deletes up to batch finished receipts processed before the given time
+	// in the company of ctx and returns how many.
+	PurgeReceipts(ctx context.Context, before time.Time, batch int) (int64, error)
 	FinishReceipt(ctx context.Context, id uuid.UUID, status, outcome string, now time.Time) error
 }
 

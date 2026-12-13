@@ -53,6 +53,11 @@ func ParseRole(s string) (Role, error) {
 // servesHTTP reports whether the role runs the API (and so the rate limit).
 func (r Role) servesHTTP() bool { return r == RoleAPI || r == RoleAll }
 
+// DefaultRateLimitWebhookIPPerMinute is the limit per client IP on the public webhook route
+// (spec 0010, hardening). Generous: a provider sends many events from few addresses; it exists to
+// cap token probing, which costs one database read per well-formed token.
+const DefaultRateLimitWebhookIPPerMinute = 6000
+
 // DefaultRateLimitIPPerMinute is the general limit per client IP (spec 0002 §7).
 const DefaultRateLimitIPPerMinute = 1200
 
@@ -85,6 +90,8 @@ type Config struct {
 	ValkeyURL string
 	// RateLimitIPPerMinute is the general limit per client IP; 0 disables it.
 	RateLimitIPPerMinute int
+	// RateLimitWebhookIPPerMinute is the limit per client IP on POST /webhooks/...; 0 disables it.
+	RateLimitWebhookIPPerMinute int
 	// RateLimitKey is the HMAC key for client IPs in Valkey. The same on every replica;
 	// generated at startup outside production when RATE_LIMIT_KEY is empty.
 	RateLimitKey []byte
@@ -104,7 +111,7 @@ func Load(role Role) (Config, error) { return LoadFrom(role, os.Getenv) }
 
 // LoadFrom reads the configuration using getenv, so tests can inject values.
 func LoadFrom(role Role, getenv func(string) string) (Config, error) {
-	cfg := Config{APIPort: 8080, LogLevel: slog.LevelInfo, RateLimitIPPerMinute: DefaultRateLimitIPPerMinute}
+	cfg := Config{APIPort: 8080, LogLevel: slog.LevelInfo, RateLimitIPPerMinute: DefaultRateLimitIPPerMinute, RateLimitWebhookIPPerMinute: DefaultRateLimitWebhookIPPerMinute}
 
 	switch v := Env(getenv("APP_ENV")); v {
 	case "":
@@ -178,6 +185,14 @@ func loadRateLimit(cfg *Config, role Role, getenv func(string) string) error {
 			return fmt.Errorf("config: RATE_LIMIT_IP_PER_MINUTE %q is not a number >= 0", v)
 		}
 		cfg.RateLimitIPPerMinute = n
+	}
+
+	if v := getenv("RATE_LIMIT_WEBHOOK_IP_PER_MINUTE"); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 0 {
+			return fmt.Errorf("config: RATE_LIMIT_WEBHOOK_IP_PER_MINUTE %q is not a number >= 0", v)
+		}
+		cfg.RateLimitWebhookIPPerMinute = n
 	}
 
 	switch key := getenv("RATE_LIMIT_KEY"); {

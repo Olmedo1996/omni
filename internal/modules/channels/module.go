@@ -1,11 +1,13 @@
 package channels
 
 import (
+	"context"
 	"log/slog"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
 
 	chhttp "github.com/Olmedo1996/omni/internal/modules/channels/adapters/http"
 	chjobs "github.com/Olmedo1996/omni/internal/modules/channels/adapters/jobs"
@@ -84,7 +86,17 @@ func (m *Module) RegisterAdapter(a Adapter) error { return m.svc.RegisterAdapter
 func (m *Module) Mount(r chi.Router) { chhttp.Mount(r, m.svc, m.logger) }
 
 // AddWorkers registers the job worker that processes receipts.
-func (m *Module) AddWorkers(ws *jobs.Workers) { chjobs.AddWorker(ws, m.svc) }
+func (m *Module) AddWorkers(ws *jobs.Workers) {
+	chjobs.AddWorker(ws, m.svc)
+	chjobs.AddPurgeWorker(ws, m.svc, m.logger)
+}
+
+// PurgeReceipts deletes the finished receipts older than the retention (30 days) of every
+// company and returns how many (the daily job calls it).
+func (m *Module) PurgeReceipts(ctx context.Context) (int64, error) { return m.svc.PurgeReceipts(ctx) }
+
+// PeriodicJobs are the module's scheduled jobs: the daily retention of finished receipts.
+func PeriodicJobs() []*river.PeriodicJob { return []*river.PeriodicJob{chjobs.PurgePeriodicJob()} }
 
 // RateLimits are the policies of the module (spec 0010 §7): webhooks per connection.
 func RateLimits() map[string]ratelimit.Limit {
