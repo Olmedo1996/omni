@@ -1,0 +1,98 @@
+Conversation:
+  type: object
+  description: A conversation between a contact and a company through one inbox (spec 0011).
+  required: [id, number, inbox_id, contact_id, status, last_seq, unread, version, last_activity_at, created_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    number:
+      type: integer
+      format: int64
+      description: Visible number, unique per company.
+    inbox_id:
+      type: string
+      format: uuid
+    contact_id:
+      type: string
+      format: uuid
+    status:
+      type: string
+      enum: [open, pending, snoozed, resolved]
+    last_seq:
+      type: integer
+      format: int64
+      description: Position of the last message.
+    unread:
+      type: boolean
+      description: The contact wrote after the position the person last read.
+    version:
+      type: integer
+      description: Optimistic concurrency token; also the ETag.
+    last_activity_at:
+      type: string
+      format: date-time
+    resolved_at:
+      type: string
+      format: date-time
+      nullable: true
+    created_at:
+      type: string
+      format: date-time
+ConversationList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/Conversation'
+    next_cursor:
+      type: string
+      description: Present when there are more.
+StartConversationRequest:
+  type: object
+  required: [inbox_id, contact_id]
+  properties:
+    inbox_id:
+      type: string
+      format: uuid
+    contact_id:
+      type: string
+      format: uuid
+MarkReadRequest:
+  type: object
+  required: [seq]
+  properties:
+    seq:
+      type: integer
+      format: int64
+      minimum: 0
+ConversationEvent:
+  type: object
+  required: [id, kind, actor_type, created_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    kind:
+      type: string
+      enum: [created, reopened, resolved]
+    actor_type:
+      type: string
+      enum: [contact, user, system]
+    actor_id:
+      type: string
+      format: uuid
+      nullable: true
+    created_at:
+      type: string
+      format: date-time
+ConversationEventList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/ConversationEvent'

@@ -104,6 +104,12 @@ func (m *Module) MemberUserIDs(ctx context.Context, inbox uuid.UUID) ([]uuid.UUI
 	return m.svc.MemberUserIDs(ctx, inbox)
 }
 
+// VisibleIDs returns the inboxes a person may see conversations of: all of them for an
+// administrator, the ones they belong to otherwise.
+func (m *Module) VisibleIDs(ctx context.Context, user uuid.UUID, admin bool) ([]uuid.UUID, error) {
+	return m.svc.VisibleIDs(ctx, user, admin)
+}
+
 // Policy returns the reply policy and the reopen window of an inbox.
 func (m *Module) Policy(ctx context.Context, inbox uuid.UUID) (Policy, error) {
 	return m.svc.Policy(ctx, inbox)

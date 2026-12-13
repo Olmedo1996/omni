@@ -1,0 +1,86 @@
+-- Every query filters by tenant_id even though RLS filters too.
+
+-- name: NextNumber :one
+INSERT INTO conversation_counters (tenant_id, last) VALUES (@tenant_id, 1)
+ON CONFLICT (tenant_id) DO UPDATE SET last = conversation_counters.last + 1
+RETURNING last;
+
+-- name: LockPair :exec
+-- Serialises find-or-create for one (inbox, contact) in this transaction. The unique index
+-- stays the safety net; this only avoids losing a race in the common case.
+SELECT pg_advisory_xact_lock(hashtextextended(@inbox_id::text || ':' || @contact_id::text, 0));
+
+-- name: InsertConversation :one
+INSERT INTO conversations (id, tenant_id, number, inbox_id, contact_id, status, last_activity_at, created_at, updated_at)
+VALUES (@id, @tenant_id, @number, @inbox_id, @contact_id, 'open', @now, @now, @now)
+RETURNING *;
+
+-- name: GetConversation :one
+SELECT * FROM conversations WHERE tenant_id = @tenant_id AND id = @id;
+
+-- name: LockConversation :one
+SELECT * FROM conversations WHERE tenant_id = @tenant_id AND id = @id FOR UPDATE;
+
+-- name: ActiveForPair :one
+SELECT * FROM conversations
+WHERE tenant_id = @tenant_id AND inbox_id = @inbox_id AND contact_id = @contact_id
+  AND status IN ('open', 'pending', 'snoozed')
+FOR UPDATE;
+
+-- name: LastResolvedForPair :one
+SELECT * FROM conversations
+WHERE tenant_id = @tenant_id AND inbox_id = @inbox_id AND contact_id = @contact_id AND status = 'resolved'
+ORDER BY resolved_at DESC, id DESC
+LIMIT 1
+FOR UPDATE;
+
+-- name: SetStatus :one
+-- The version check is the optimistic concurrency of ADR-0022; @expected_version = 0 skips
+-- it for system transitions that already hold the row lock.
+UPDATE conversations
+SET status = @status, version = version + 1, updated_at = @now,
+    resolved_at = CASE WHEN @status::text = 'resolved' THEN @now::timestamptz ELSE NULL END,
+    last_activity_at = CASE WHEN @touch::boolean THEN @now::timestamptz ELSE last_activity_at END
+WHERE tenant_id = @tenant_id AND id = @id AND (@expected_version::int = 0 OR version = @expected_version::int)
+RETURNING *;
+
+-- name: ListConversations :many
+-- Keyset pagination on (last_activity_at, id), newest first. @inbox_ids limits the inboxes
+-- the caller can see; empty array = none.
+SELECT * FROM conversations
+WHERE tenant_id = @tenant_id
+  AND inbox_id = ANY(@inbox_ids::uuid[])
+  AND (@status::text = '' OR status = @status::text)
+  AND (@filter_inbox::uuid = '00000000-0000-0000-0000-000000000000' OR inbox_id = @filter_inbox::uuid)
+  AND (@filter_contact::uuid = '00000000-0000-0000-0000-000000000000' OR contact_id = @filter_contact::uuid)
+  AND (@has_cursor::boolean = false OR (last_activity_at, id) < (@cursor_at::timestamptz, @cursor_id::uuid))
+ORDER BY last_activity_at DESC, id DESC
+LIMIT @page_size;
+
+-- name: InsertEvent :exec
+INSERT INTO conversation_events (id, tenant_id, conversation_id, kind, actor_type, actor_id, created_at)
+VALUES (@id, @tenant_id, @conversation_id, @kind, @actor_type, @actor_id, @now);
+
+-- name: ListEvents :many
+SELECT * FROM conversation_events
+WHERE tenant_id = @tenant_id AND conversation_id = @conversation_id
+ORDER BY created_at, id
+LIMIT 500;
+
+-- name: MarkRead :exec
+-- Monotonic: the position only moves forward, so two tabs or a late request never mark
+-- messages unread again.
+INSERT INTO conversation_reads (tenant_id, conversation_id, user_id, last_seen_seq, updated_at)
+VALUES (@tenant_id, @conversation_id, @user_id, @seq, @now)
+ON CONFLICT (conversation_id, user_id) DO UPDATE
+SET last_seen_seq = GREATEST(conversation_reads.last_seen_seq, EXCLUDED.last_seen_seq), updated_at = EXCLUDED.updated_at;
+
+-- name: ReadPositions :many
+SELECT conversation_id, last_seen_seq FROM conversation_reads
+WHERE tenant_id = @tenant_id AND user_id = @user_id AND conversation_id = ANY(@ids::uuid[]);
+
+-- name: Touch :exec
+-- A new message changes what an agent saw, so it bumps the version: a resolve decided on
+-- the old version fails with 409 and the message wins (DOMAIN_MODEL §6).
+UPDATE conversations SET last_activity_at = @now, updated_at = @now, version = version + 1
+WHERE tenant_id = @tenant_id AND id = @id;

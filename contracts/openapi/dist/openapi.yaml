@@ -27,6 +27,11 @@ tags:
     description: |
       Inboxes, their members and settings, and the channel connection each one listens on
       (spec 0008). Credentials are stored encrypted and never returned.
+  - name: conversations
+    description: |
+      Conversations between contacts and the company through an inbox: one active per contact
+      and inbox, states, reopening, read position and timeline (spec 0011). Changing the state
+      uses If-Match and ETag.
 paths:
   /healthz:
     get:
@@ -1955,6 +1960,319 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/conversations:
+    get:
+      operationId: listConversations
+      summary: Conversations
+      description: 'Permission conversations.read. Lists the conversations of the inboxes the person can see (all of them for an administrator, the ones they belong to otherwise), newest activity first. Keyset pagination: 30 by default, 100 at most. An invalid cursor is a 422 invalid_cursor.'
+      tags:
+        - conversations
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - open
+              - pending
+              - snoozed
+              - resolved
+        - name: inbox_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: contact_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 256
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: A page of conversations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      operationId: startConversation
+      summary: Start a conversation with a contact
+      description: Permission conversations.write. Requires X-CSRF-Token. Returns the active conversation of the contact in the inbox (200), reopens a recently resolved one (200) or creates a new one (201). A blocked, deleted or erased contact is a 409 contact_not_writable; an inbox the person cannot see is a 404.
+      tags:
+        - conversations
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartConversationRequest'
+      responses:
+        '200':
+          description: The conversation already existed (or was reopened).
+          headers:
+            ETag:
+              description: The version of the conversation, like "3". Send it back in If-Match.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        '201':
+          description: A new conversation.
+          headers:
+            ETag:
+              description: The version of the conversation, like "3". Send it back in If-Match.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: contact_not_writable. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/conversations/{id}:
+    get:
+      operationId: getConversation
+      summary: A conversation
+      description: Permission conversations.read. A conversation of an inbox the person cannot see is a 404.
+      tags:
+        - conversations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The conversation.
+          headers:
+            ETag:
+              description: The version of the conversation, like "3". Send it back in If-Match.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/conversations/{id}/resolve:
+    post:
+      operationId: resolveConversation
+      summary: Resolve a conversation
+      description: Permission conversations.write. Requires X-CSRF-Token and If-Match with the version read. Only an active conversation can be resolved (409 invalid_transition). If the contact wrote meanwhile the version changed and it is a 409 version_conflict.
+      tags:
+        - conversations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IfMatchParameter'
+      responses:
+        '200':
+          description: The resolved conversation.
+          headers:
+            ETag:
+              description: The version of the conversation, like "3". Send it back in If-Match.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: version_conflict, invalid_transition. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/conversations/{id}/reopen:
+    post:
+      operationId: reopenConversation
+      summary: Reopen a resolved conversation
+      description: Permission conversations.write. Requires X-CSRF-Token and If-Match. Only a resolved conversation can be reopened (409 invalid_transition); if the contact already has another active conversation in the inbox it is a 409 active_conversation_exists.
+      tags:
+        - conversations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IfMatchParameter'
+      responses:
+        '200':
+          description: The reopened conversation.
+          headers:
+            ETag:
+              description: The version of the conversation, like "3". Send it back in If-Match.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: version_conflict, invalid_transition, active_conversation_exists. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/conversations/{id}/read:
+    put:
+      operationId: markConversationRead
+      summary: Mark a conversation as read up to a message
+      description: 'Permission conversations.read. Requires X-CSRF-Token. Idempotent and monotonic: the position of the person only moves forward and never past the last message.'
+      tags:
+        - conversations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MarkReadRequest'
+      responses:
+        '204':
+          description: Marked.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/conversations/{id}/events:
+    get:
+      operationId: listConversationEvents
+      summary: Timeline of a conversation
+      description: Permission conversations.read. What happened to the conversation, oldest first (at most 500).
+      tags:
+        - conversations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The events.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationEventList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 components:
   schemas:
     Problem:
@@ -3047,6 +3365,133 @@ components:
         phone:
           type: string
           maxLength: 40
+    Conversation:
+      type: object
+      description: A conversation between a contact and a company through one inbox (spec 0011).
+      required:
+        - id
+        - number
+        - inbox_id
+        - contact_id
+        - status
+        - last_seq
+        - unread
+        - version
+        - last_activity_at
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int64
+          description: Visible number, unique per company.
+        inbox_id:
+          type: string
+          format: uuid
+        contact_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - open
+            - pending
+            - snoozed
+            - resolved
+        last_seq:
+          type: integer
+          format: int64
+          description: Position of the last message.
+        unread:
+          type: boolean
+          description: The contact wrote after the position the person last read.
+        version:
+          type: integer
+          description: Optimistic concurrency token; also the ETag.
+        last_activity_at:
+          type: string
+          format: date-time
+        resolved_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+    ConversationList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Conversation'
+        next_cursor:
+          type: string
+          description: Present when there are more.
+    StartConversationRequest:
+      type: object
+      required:
+        - inbox_id
+        - contact_id
+      properties:
+        inbox_id:
+          type: string
+          format: uuid
+        contact_id:
+          type: string
+          format: uuid
+    MarkReadRequest:
+      type: object
+      required:
+        - seq
+      properties:
+        seq:
+          type: integer
+          format: int64
+          minimum: 0
+    ConversationEvent:
+      type: object
+      required:
+        - id
+        - kind
+        - actor_type
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+            - created
+            - reopened
+            - resolved
+        actor_type:
+          type: string
+          enum:
+            - contact
+            - user
+            - system
+        actor_id:
+          type: string
+          format: uuid
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+    ConversationEventList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConversationEvent'
   parameters:
     IfMatch:
       $ref: '#/components/parameters/IfMatchParameter'

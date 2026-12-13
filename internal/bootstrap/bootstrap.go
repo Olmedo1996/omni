@@ -15,6 +15,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/channels"
 	"github.com/Olmedo1996/omni/internal/modules/channels/simulator"
 	"github.com/Olmedo1996/omni/internal/modules/contacts"
+	"github.com/Olmedo1996/omni/internal/modules/conversations"
 	"github.com/Olmedo1996/omni/internal/modules/identity"
 	"github.com/Olmedo1996/omni/internal/modules/inboxes"
 	"github.com/Olmedo1996/omni/internal/modules/integrations"
@@ -90,9 +91,12 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		Pool: pool, Logger: logger, Identity: ident, Limiter: limiter,
 		Connections: contactConnections{integrations: integ, inboxes: inb}, CursorSecret: cfg.Auth.Secret,
 	})
+	conv := conversations.New(conversations.Deps{
+		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb}, Contacts: conversationContacts{contacts: con},
+	})
 	chn := channels.New(channels.Deps{
 		Pool: pool, Logger: logger, Jobs: jobsInserter(infra.Jobs), Resolver: channelResolver{integrations: integ},
-		Contacts: channelContacts{contacts: con}, Limiter: limiter,
+		Contacts: channelContacts{contacts: con}, Sink: conversationSink{conversations: conv, inboxes: inb}, Limiter: limiter,
 	})
 	if cfg.SimulatorEnabled {
 		if err := chn.RegisterAdapter(simulator.New()); err != nil {
@@ -116,7 +120,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		// simulator sends many from one address); the token, the signature and the limit
 		// per connection protect them.
 		Public: []func(chi.Router){chn.Mount},
-	}, ident.Mount, ten.Mount, inb.Mount, con.Mount), nil
+	}, ident.Mount, ten.Mount, inb.Mount, con.Mount, conv.Mount), nil
 }
 
 // buildIntegrations creates the integrations module and registers the providers. The
@@ -202,7 +206,13 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 		Pool: pool, Logger: logger, Identity: ident,
 		Connections: contactConnections{integrations: integ, inboxes: inb}, CursorSecret: cfg.Auth.Secret,
 	})
-	channels.New(channels.Deps{Pool: pool, Logger: logger, Contacts: channelContacts{contacts: con}}).AddWorkers(ws)
+	conv := conversations.New(conversations.Deps{
+		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb}, Contacts: conversationContacts{contacts: con},
+	})
+	channels.New(channels.Deps{
+		Pool: pool, Logger: logger, Contacts: channelContacts{contacts: con},
+		Sink: conversationSink{conversations: conv, inboxes: inb},
+	}).AddWorkers(ws)
 	return jobs.Config{Logger: logger, Workers: ws, Queues: jobs.DefaultQueues(), PeriodicJobs: identity.PeriodicJobs()}, nil
 }
 

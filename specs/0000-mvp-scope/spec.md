@@ -92,7 +92,7 @@ Repo privado hasta H3; `LICENSE` y apertura del repo antes de H4 (ADR-0027). Cad
 
 ## 15. Preguntas abiertas
 No bloquean el backlog; las resuelve la spec indicada.
-1. Número visible de conversación o UUID corto → spec 0011.
+1. ~~Número visible de conversación o UUID corto~~ → resuelta en la spec 0011: número secuencial por empresa (`#1`, `#2`…) sin huecos.
 2. Atributos personalizados: jsonb libre o tipados → spec 0024.
 3. Soft delete o borrado real; retención → spec 0007 (contactos) y 0012 (mensajes).
 4. Política al reabrir con el dueño desconectado → spec 0026.

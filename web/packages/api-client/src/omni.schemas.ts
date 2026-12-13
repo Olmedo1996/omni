@@ -701,6 +701,85 @@ export interface UpdateContactRequest {
   phone?: string;
 }
 
+export type ConversationStatus = typeof ConversationStatus[keyof typeof ConversationStatus];
+
+
+export const ConversationStatus = {
+  open: 'open',
+  pending: 'pending',
+  snoozed: 'snoozed',
+  resolved: 'resolved',
+} as const;
+
+/**
+ * A conversation between a contact and a company through one inbox (spec 0011).
+ */
+export interface Conversation {
+  id: string;
+  /** Visible number, unique per company. */
+  number: number;
+  inbox_id: string;
+  contact_id: string;
+  status: ConversationStatus;
+  /** Position of the last message. */
+  last_seq: number;
+  /** The contact wrote after the position the person last read. */
+  unread: boolean;
+  /** Optimistic concurrency token; also the ETag. */
+  version: number;
+  last_activity_at: string;
+  /** @nullable */
+  resolved_at?: string | null;
+  created_at: string;
+}
+
+export interface ConversationList {
+  items: Conversation[];
+  /** Present when there are more. */
+  next_cursor?: string;
+}
+
+export interface StartConversationRequest {
+  inbox_id: string;
+  contact_id: string;
+}
+
+export interface MarkReadRequest {
+  /** @minimum 0 */
+  seq: number;
+}
+
+export type ConversationEventKind = typeof ConversationEventKind[keyof typeof ConversationEventKind];
+
+
+export const ConversationEventKind = {
+  created: 'created',
+  reopened: 'reopened',
+  resolved: 'resolved',
+} as const;
+
+export type ConversationEventActorType = typeof ConversationEventActorType[keyof typeof ConversationEventActorType];
+
+
+export const ConversationEventActorType = {
+  contact: 'contact',
+  user: 'user',
+  system: 'system',
+} as const;
+
+export interface ConversationEvent {
+  id: string;
+  kind: ConversationEventKind;
+  actor_type: ConversationEventActorType;
+  /** @nullable */
+  actor_id?: string | null;
+  created_at: string;
+}
+
+export interface ConversationEventList {
+  items: ConversationEvent[];
+}
+
 /**
  * The request changes a resource with optimistic concurrency and has no If-Match header
  * (code precondition_required). Send the ETag of the version you read; see ADR-0022.
@@ -812,4 +891,27 @@ export type ListContactHistoryParams = {
   /** @maxLength 1024 */
   cursor?: string;
 };
+
+export type ListConversationsParams = {
+  status?: ListConversationsStatus;
+  inbox_id?: string;
+  contact_id?: string;
+  /** @maxLength 256 */
+  cursor?: string;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
+
+export type ListConversationsStatus = typeof ListConversationsStatus[keyof typeof ListConversationsStatus];
+
+
+export const ListConversationsStatus = {
+  open: 'open',
+  pending: 'pending',
+  snoozed: 'snoozed',
+  resolved: 'resolved',
+} as const;
 

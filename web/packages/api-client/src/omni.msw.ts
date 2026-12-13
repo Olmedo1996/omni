@@ -28,6 +28,7 @@ import {
   getCreateTenantResponseMock,
   getForgotPasswordResponseMock,
   getGetContactResponseMock,
+  getGetConversationResponseMock,
   getGetHealthzResponseMock,
   getGetInboxResponseMock,
   getGetMeResponseMock,
@@ -37,6 +38,8 @@ import {
   getListContactHistoryResponseMock,
   getListContactNotesResponseMock,
   getListContactsResponseMock,
+  getListConversationEventsResponseMock,
+  getListConversationsResponseMock,
   getListInboxMembersResponseMock,
   getListInboxesResponseMock,
   getListInvitationsResponseMock,
@@ -47,10 +50,13 @@ import {
   getLoginResponseMock,
   getPreviewInvitationResponseMock,
   getReconnectInboxResponseMock,
+  getReopenConversationResponseMock,
   getResendVerificationResponseMock,
+  getResolveConversationResponseMock,
   getRestoreContactResponseMock,
   getSetActiveTenantResponseMock,
   getSignupResponseMock,
+  getStartConversationResponseMock,
   getUnblockContactResponseMock,
   getUpdateContactNoteResponseMock,
   getUpdateContactResponseMock,
@@ -72,6 +78,9 @@ import type {
   ContactList,
   ContactNote,
   ContactNoteList,
+  Conversation,
+  ConversationEventList,
+  ConversationList,
   CreateContactRequest,
   CreateInboxRequest,
   CreateInvitationRequest,
@@ -87,6 +96,7 @@ import type {
   InvitationPreview,
   InvitationTokenRequest,
   LoginRequest,
+  MarkReadRequest,
   Me,
   Member,
   MemberList,
@@ -99,6 +109,7 @@ import type {
   SetupRequest,
   SetupStatus,
   SignupRequest,
+  StartConversationRequest,
   Tenant,
   TenantMembershipList,
   TokenRequest,
@@ -109,7 +120,7 @@ import type {
   UpdateTenantRequest
 } from './omni.schemas';
 
-export { getGetHealthzResponseMock, getGetReadyzResponseMock, getGetMeResponseMock, getUpdateMeResponseMock, getListSessionsResponseMock, getSignupResponseMock, getResendVerificationResponseMock, getLoginResponseMock, getForgotPasswordResponseMock, getCreateTenantResponseMock, getListMyTenantsResponseMock, getSetActiveTenantResponseMock, getGetTenantResponseMock, getUpdateTenantResponseMock, getListMembersResponseMock, getUpdateMemberResponseMock, getListInvitationsResponseMock, getCreateInvitationResponseMock, getPreviewInvitationResponseMock, getAcceptInvitationResponseMock, getGetSetupStatusResponseMock, getListProvidersResponseMock, getListInboxesResponseMock, getCreateInboxResponseMock, getGetInboxResponseMock, getUpdateInboxResponseMock, getListInboxMembersResponseMock, getAddInboxMembersResponseMock, getReconnectInboxResponseMock, getListContactsResponseMock, getCreateContactResponseMock, getGetContactResponseMock, getUpdateContactResponseMock, getBlockContactResponseMock, getUnblockContactResponseMock, getRestoreContactResponseMock, getListContactNotesResponseMock, getCreateContactNoteResponseMock, getUpdateContactNoteResponseMock, getListContactHistoryResponseMock } from './omni.faker';
+export { getGetHealthzResponseMock, getGetReadyzResponseMock, getGetMeResponseMock, getUpdateMeResponseMock, getListSessionsResponseMock, getSignupResponseMock, getResendVerificationResponseMock, getLoginResponseMock, getForgotPasswordResponseMock, getCreateTenantResponseMock, getListMyTenantsResponseMock, getSetActiveTenantResponseMock, getGetTenantResponseMock, getUpdateTenantResponseMock, getListMembersResponseMock, getUpdateMemberResponseMock, getListInvitationsResponseMock, getCreateInvitationResponseMock, getPreviewInvitationResponseMock, getAcceptInvitationResponseMock, getGetSetupStatusResponseMock, getListProvidersResponseMock, getListInboxesResponseMock, getCreateInboxResponseMock, getGetInboxResponseMock, getUpdateInboxResponseMock, getListInboxMembersResponseMock, getAddInboxMembersResponseMock, getReconnectInboxResponseMock, getListContactsResponseMock, getCreateContactResponseMock, getGetContactResponseMock, getUpdateContactResponseMock, getBlockContactResponseMock, getUnblockContactResponseMock, getRestoreContactResponseMock, getListContactNotesResponseMock, getCreateContactNoteResponseMock, getUpdateContactNoteResponseMock, getListContactHistoryResponseMock, getListConversationsResponseMock, getStartConversationResponseMock, getGetConversationResponseMock, getResolveConversationResponseMock, getReopenConversationResponseMock, getListConversationEventsResponseMock } from './omni.faker';
 
 
 export const getGetHealthzMockHandler = (overrideResponse?: Health | ((info: Parameters<HttpResponseResolver>[0]) => Promise<Health> | Health), options?: RequestHandlerOptions) => {
@@ -771,6 +782,88 @@ export const getListContactHistoryMockHandler = (overrideResponse?: ContactEvent
       })
   }, options)
 }
+
+export const getListConversationsMockHandler = (overrideResponse?: ConversationList | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ConversationList> | ConversationList), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/conversations', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListConversationsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getStartConversationMockHandler = (overrideResponse?: Conversation | ((info: Parameters<HttpResponseResolver<PathParams, StartConversationRequest>>[0]) => Promise<Conversation> | Conversation), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, StartConversationRequest>('*/api/v1/conversations', async (info: Parameters<HttpResponseResolver<PathParams, StartConversationRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getStartConversationResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetConversationMockHandler = (overrideResponse?: Conversation | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<Conversation> | Conversation), options?: RequestHandlerOptions) => {
+  return http.get<{ id: string }>('*/api/v1/conversations/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetConversationResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getResolveConversationMockHandler = (overrideResponse?: Conversation | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<Conversation> | Conversation), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }>('*/api/v1/conversations/:id/resolve', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getResolveConversationResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getReopenConversationMockHandler = (overrideResponse?: Conversation | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<Conversation> | Conversation), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }>('*/api/v1/conversations/:id/reopen', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getReopenConversationResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getMarkConversationReadMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }, MarkReadRequest>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.put<{ id: string }, MarkReadRequest>('*/api/v1/conversations/:id/read', async (info: Parameters<HttpResponseResolver<{ id: string }, MarkReadRequest>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getListConversationEventsMockHandler = (overrideResponse?: ConversationEventList | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<ConversationEventList> | ConversationEventList), options?: RequestHandlerOptions) => {
+  return http.get<{ id: string }>('*/api/v1/conversations/:id/events', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListConversationEventsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
 export const getOmniAPIMock = () => [
   getGetHealthzMockHandler(),
   getGetReadyzMockHandler(),
@@ -829,4 +922,11 @@ export const getOmniAPIMock = () => [
   getCreateContactNoteMockHandler(),
   getUpdateContactNoteMockHandler(),
   getDeleteContactNoteMockHandler(),
-  getListContactHistoryMockHandler()]
+  getListContactHistoryMockHandler(),
+  getListConversationsMockHandler(),
+  getStartConversationMockHandler(),
+  getGetConversationMockHandler(),
+  getResolveConversationMockHandler(),
+  getReopenConversationMockHandler(),
+  getMarkConversationReadMockHandler(),
+  getListConversationEventsMockHandler()]

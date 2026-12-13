@@ -1,0 +1,210 @@
+package http
+
+import (
+	"context"
+	"errors"
+	"math"
+	"net/http"
+	"strconv"
+
+	"github.com/google/uuid"
+
+	"github.com/Olmedo1996/omni/internal/modules/conversations/app"
+	"github.com/Olmedo1996/omni/internal/modules/conversations/domain"
+	"github.com/Olmedo1996/omni/internal/platform/httpx"
+)
+
+// MaxBodyBytes is the largest request body: these requests carry two ids at most.
+const MaxBodyBytes = 4 << 10
+
+// UseCases are the conversation use cases as the handler needs them (*app.Service). Each
+// one checks its own permission.
+type UseCases interface {
+	List(ctx context.Context, f app.ListFilter) (app.Page, error)
+	Get(ctx context.Context, id uuid.UUID) (app.View, error)
+	Events(ctx context.Context, id uuid.UUID) ([]domain.Event, error)
+	Start(ctx context.Context, inbox, contact uuid.UUID) (app.View, bool, error)
+	Resolve(ctx context.Context, id uuid.UUID, version int32) (app.View, error)
+	Reopen(ctx context.Context, id uuid.UUID, version int32) (app.View, error)
+	MarkRead(ctx context.Context, id uuid.UUID, seq int64) error
+}
+
+// Server implements the generated StrictServerInterface for the conversations tag.
+type Server struct{ uc UseCases }
+
+// NewServer returns the conversations HTTP server.
+func NewServer(uc UseCases) *Server { return &Server{uc: uc} }
+
+var _ StrictServerInterface = (*Server)(nil)
+
+// BodyLimit rejects request bodies over MaxBodyBytes.
+func BodyLimit(next http.Handler) http.Handler { return http.MaxBytesHandler(next, MaxBodyBytes) }
+
+// ToHTTP translates the domain errors of the use cases. An *httpx.Error passes as it is.
+func ToHTTP(err error) error {
+	var he *httpx.Error
+	if errors.As(err, &he) {
+		return he
+	}
+	for _, m := range []struct {
+		err    error
+		status int
+		code   string
+		detail string
+	}{
+		{domain.ErrNotFound, http.StatusNotFound, httpx.CodeNotFound, ""},
+		{domain.ErrVersionConflict, http.StatusConflict, "version_conflict", "Someone changed this conversation. Reload."},
+		{domain.ErrInvalidTransition, http.StatusConflict, "invalid_transition", "The conversation is not in a state that allows this."},
+		{domain.ErrActiveExists, http.StatusConflict, "active_conversation_exists", "The contact already has an active conversation in this inbox."},
+		{domain.ErrContactBlocked, http.StatusConflict, "contact_not_writable", "The contact is blocked, deleted or erased."},
+		{domain.ErrInvalidCursor, http.StatusUnprocessableEntity, "invalid_cursor", "The cursor is not valid."},
+	} {
+		if errors.Is(err, m.err) {
+			return httpx.NewError(m.status, m.code, m.detail)
+		}
+	}
+	return httpx.ServiceUnavailable(err)
+}
+
+// ifMatchVersion reads the version of If-Match. One that does not fit an int32 cannot be a
+// version we handed out (and must not wrap around into one that is).
+func ifMatchVersion(header *string) (int32, error) {
+	v, herr := httpx.ParseIfMatchValue(deref(header))
+	if herr != nil {
+		return 0, herr
+	}
+	if v > math.MaxInt32 {
+		return 0, httpx.BadRequest("The If-Match version is not valid.")
+	}
+	return int32(v), nil //nolint:gosec // checked above; ParseIfMatchValue rejects negatives
+}
+
+func etag(version int32) *string {
+	s := `"` + strconv.Itoa(int(version)) + `"`
+	return &s
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+func toConversation(v app.View) Conversation {
+	return Conversation{
+		Id: v.ID, Number: v.Number, InboxId: v.InboxID, ContactId: v.ContactID, Status: ConversationStatus(v.Status),
+		LastSeq: v.LastSeq, Unread: v.Unread, Version: int(v.Version), LastActivityAt: v.LastActivityAt,
+		ResolvedAt: v.ResolvedAt, CreatedAt: v.CreatedAt,
+	}
+}
+
+// ListConversations implements GET /api/v1/conversations.
+func (s *Server) ListConversations(ctx context.Context, req ListConversationsRequestObject) (ListConversationsResponseObject, error) {
+	p := req.Params
+	f := app.ListFilter{Cursor: deref(p.Cursor)}
+	if p.Status != nil {
+		f.Status = domain.Status(*p.Status)
+	}
+	if p.InboxId != nil {
+		f.InboxID = *p.InboxId
+	}
+	if p.ContactId != nil {
+		f.ContactID = *p.ContactId
+	}
+	if p.Limit != nil {
+		f.Limit = *p.Limit
+	}
+	page, err := s.uc.List(ctx, f)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := ListConversations200JSONResponse{Items: make([]Conversation, len(page.Items))}
+	for i, v := range page.Items {
+		out.Items[i] = toConversation(v)
+	}
+	if page.NextCursor != "" {
+		out.NextCursor = &page.NextCursor
+	}
+	return out, nil
+}
+
+// StartConversation implements POST /api/v1/conversations.
+func (s *Server) StartConversation(ctx context.Context, req StartConversationRequestObject) (StartConversationResponseObject, error) {
+	if req.Body == nil {
+		return nil, httpx.BadRequest("A JSON body is required.")
+	}
+	v, created, err := s.uc.Start(ctx, req.Body.InboxId, req.Body.ContactId)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	if created {
+		return StartConversation201JSONResponse{Body: toConversation(v), Headers: StartConversation201ResponseHeaders{ETag: etag(v.Version)}}, nil
+	}
+	return StartConversation200JSONResponse{Body: toConversation(v), Headers: StartConversation200ResponseHeaders{ETag: etag(v.Version)}}, nil
+}
+
+// GetConversation implements GET /api/v1/conversations/{id}.
+func (s *Server) GetConversation(ctx context.Context, req GetConversationRequestObject) (GetConversationResponseObject, error) {
+	v, err := s.uc.Get(ctx, req.Id)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return GetConversation200JSONResponse{Body: toConversation(v), Headers: GetConversation200ResponseHeaders{ETag: etag(v.Version)}}, nil
+}
+
+// ResolveConversation implements POST /api/v1/conversations/{id}/resolve.
+func (s *Server) ResolveConversation(ctx context.Context, req ResolveConversationRequestObject) (ResolveConversationResponseObject, error) {
+	version, herr := ifMatchVersion(req.Params.IfMatch)
+	if herr != nil {
+		return nil, herr
+	}
+	v, err := s.uc.Resolve(ctx, req.Id, version)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return ResolveConversation200JSONResponse{Body: toConversation(v), Headers: ResolveConversation200ResponseHeaders{ETag: etag(v.Version)}}, nil
+}
+
+// ReopenConversation implements POST /api/v1/conversations/{id}/reopen.
+func (s *Server) ReopenConversation(ctx context.Context, req ReopenConversationRequestObject) (ReopenConversationResponseObject, error) {
+	version, herr := ifMatchVersion(req.Params.IfMatch)
+	if herr != nil {
+		return nil, herr
+	}
+	v, err := s.uc.Reopen(ctx, req.Id, version)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return ReopenConversation200JSONResponse{Body: toConversation(v), Headers: ReopenConversation200ResponseHeaders{ETag: etag(v.Version)}}, nil
+}
+
+// MarkConversationRead implements PUT /api/v1/conversations/{id}/read.
+func (s *Server) MarkConversationRead(ctx context.Context, req MarkConversationReadRequestObject) (MarkConversationReadResponseObject, error) {
+	if req.Body == nil {
+		return nil, httpx.BadRequest("A JSON body is required.")
+	}
+	if req.Body.Seq < 0 {
+		return nil, httpx.Validation(httpx.FieldError{Field: "seq", Code: "invalid"})
+	}
+	if err := s.uc.MarkRead(ctx, req.Id, req.Body.Seq); err != nil {
+		return nil, ToHTTP(err)
+	}
+	return MarkConversationRead204Response{}, nil
+}
+
+// ListConversationEvents implements GET /api/v1/conversations/{id}/events.
+func (s *Server) ListConversationEvents(ctx context.Context, req ListConversationEventsRequestObject) (ListConversationEventsResponseObject, error) {
+	evs, err := s.uc.Events(ctx, req.Id)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := ListConversationEvents200JSONResponse{Items: make([]ConversationEvent, len(evs))}
+	for i, e := range evs {
+		out.Items[i] = ConversationEvent{
+			Id: e.ID, Kind: ConversationEventKind(e.Kind), ActorType: ConversationEventActorType(e.ActorType),
+			ActorId: e.ActorID, CreatedAt: e.CreatedAt,
+		}
+	}
+	return out, nil
+}

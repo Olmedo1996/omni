@@ -66,3 +66,28 @@ func (s *Service) Policy(ctx context.Context, inbox uuid.UUID) (domain.Policy, e
 	}
 	return domain.Policy{ReplyPolicy: in.ReplyPolicy, ReopenWindowDays: in.ReopenWindowDays}, nil
 }
+
+// VisibleIDs returns the ids of the inboxes a person may see conversations of: every inbox
+// (archived ones too: their history stays readable) for an administrator, the ones they
+// belong to otherwise.
+func (s *Service) VisibleIDs(ctx context.Context, user uuid.UUID, admin bool) ([]uuid.UUID, error) {
+	t, ok := ptenancy.TenantID(ctx)
+	if !ok {
+		return nil, ptenancy.ErrNoTenant
+	}
+	var list []domain.Inbox
+	var err error
+	if admin {
+		list, err = s.d.Repo.ListAll(ctx, t, true)
+	} else {
+		list, err = s.d.Repo.ListForUser(ctx, t, user)
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := make([]uuid.UUID, len(list))
+	for i, in := range list {
+		out[i] = in.ID
+	}
+	return out, nil
+}

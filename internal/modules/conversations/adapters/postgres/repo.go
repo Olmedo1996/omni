@@ -1,0 +1,295 @@
+// Package postgres implements the conversations persistence port with sqlc. Every method
+// runs in the transaction of the context (tx.From), so row level security applies, and for
+// the company of the context.
+package postgres
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/Olmedo1996/omni/internal/modules/conversations/adapters/postgres/sqlcgen"
+	"github.com/Olmedo1996/omni/internal/modules/conversations/app"
+	"github.com/Olmedo1996/omni/internal/modules/conversations/domain"
+	ptenancy "github.com/Olmedo1996/omni/internal/platform/tenancy"
+	"github.com/Olmedo1996/omni/internal/platform/tx"
+)
+
+// QueryTimeout bounds every query so a dead database answers fast.
+const QueryTimeout = 2 * time.Second
+
+const (
+	uniqueViolation = "23505"
+	activeIndex     = "conversations_one_active"
+)
+
+// Repo is the conversations repository. It has no state.
+type Repo struct{}
+
+var _ app.Repository = Repo{}
+
+func querier(ctx context.Context) (*sqlcgen.Queries, uuid.UUID, context.Context, context.CancelFunc, error) {
+	tenant, ok := ptenancy.TenantID(ctx)
+	if !ok {
+		return nil, uuid.Nil, ctx, func() {}, ptenancy.ErrNoTenant
+	}
+	t, err := tx.From(ctx)
+	if err != nil {
+		return nil, uuid.Nil, ctx, func() {}, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, QueryTimeout)
+	return sqlcgen.New(t), tenant, ctx, cancel, nil
+}
+
+func toDomain(c sqlcgen.Conversation) domain.Conversation {
+	return domain.Conversation{
+		ID: c.ID, TenantID: c.TenantID, InboxID: c.InboxID, ContactID: c.ContactID, Number: c.Number,
+		Status: domain.Status(c.Status), LastSeq: c.LastSeq, LastIncomingSeq: c.LastIncomingSeq, Version: c.Version,
+		LastActivityAt: c.LastActivityAt, ResolvedAt: c.ResolvedAt, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
+	}
+}
+
+func notFound(err error, what string) error {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.ErrNotFound
+	}
+	return fmt.Errorf("conversations: %s: %w", what, err)
+}
+
+// NextNumber implements app.Repository.
+func (Repo) NextNumber(ctx context.Context) (int64, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer cancel()
+	n, err := q.NextNumber(ctx, tenant)
+	if err != nil {
+		return 0, fmt.Errorf("conversations: next number: %w", err)
+	}
+	return n, nil
+}
+
+// LockPair implements app.Repository.
+func (Repo) LockPair(ctx context.Context, inbox, contact uuid.UUID) error {
+	q, _, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return err
+	}
+	defer cancel()
+	if err := q.LockPair(ctx, sqlcgen.LockPairParams{InboxID: inbox.String(), ContactID: contact.String()}); err != nil {
+		return fmt.Errorf("conversations: lock pair: %w", err)
+	}
+	return nil
+}
+
+// Insert implements app.Repository. The unique index of active conversations is the last
+// word: losing it is domain.ErrActiveExists.
+func (Repo) Insert(ctx context.Context, c domain.Conversation) (domain.Conversation, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return domain.Conversation{}, err
+	}
+	defer cancel()
+	row, err := q.InsertConversation(ctx, sqlcgen.InsertConversationParams{
+		ID: c.ID, TenantID: tenant, Number: c.Number, InboxID: c.InboxID, ContactID: c.ContactID, Now: c.CreatedAt,
+	})
+	if err != nil {
+		return domain.Conversation{}, translate("insert", err)
+	}
+	return toDomain(row), nil
+}
+
+func translate(what string, err error) error {
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) && pg.Code == uniqueViolation && pg.ConstraintName == activeIndex {
+		return domain.ErrActiveExists
+	}
+	return fmt.Errorf("conversations: %s: %w", what, err)
+}
+
+// Get implements app.Repository.
+func (Repo) Get(ctx context.Context, id uuid.UUID) (domain.Conversation, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return domain.Conversation{}, err
+	}
+	defer cancel()
+	row, err := q.GetConversation(ctx, sqlcgen.GetConversationParams{TenantID: tenant, ID: id})
+	if err != nil {
+		return domain.Conversation{}, notFound(err, "get")
+	}
+	return toDomain(row), nil
+}
+
+// Lock implements app.Repository.
+func (Repo) Lock(ctx context.Context, id uuid.UUID) (domain.Conversation, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return domain.Conversation{}, err
+	}
+	defer cancel()
+	row, err := q.LockConversation(ctx, sqlcgen.LockConversationParams{TenantID: tenant, ID: id})
+	if err != nil {
+		return domain.Conversation{}, notFound(err, "lock")
+	}
+	return toDomain(row), nil
+}
+
+// ActiveForPair implements app.Repository.
+func (Repo) ActiveForPair(ctx context.Context, inbox, contact uuid.UUID) (domain.Conversation, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return domain.Conversation{}, err
+	}
+	defer cancel()
+	row, err := q.ActiveForPair(ctx, sqlcgen.ActiveForPairParams{TenantID: tenant, InboxID: inbox, ContactID: contact})
+	if err != nil {
+		return domain.Conversation{}, notFound(err, "active for pair")
+	}
+	return toDomain(row), nil
+}
+
+// LastResolvedForPair implements app.Repository.
+func (Repo) LastResolvedForPair(ctx context.Context, inbox, contact uuid.UUID) (domain.Conversation, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return domain.Conversation{}, err
+	}
+	defer cancel()
+	row, err := q.LastResolvedForPair(ctx, sqlcgen.LastResolvedForPairParams{TenantID: tenant, InboxID: inbox, ContactID: contact})
+	if err != nil {
+		return domain.Conversation{}, notFound(err, "last resolved")
+	}
+	return toDomain(row), nil
+}
+
+// SetStatus implements app.Repository.
+func (Repo) SetStatus(ctx context.Context, id uuid.UUID, status domain.Status, expectedVersion int32, touch bool, now time.Time) (domain.Conversation, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return domain.Conversation{}, err
+	}
+	defer cancel()
+	row, err := q.SetStatus(ctx, sqlcgen.SetStatusParams{
+		Status: string(status), Now: now, Touch: touch, TenantID: tenant, ID: id, ExpectedVersion: expectedVersion,
+	})
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return domain.Conversation{}, domain.ErrVersionConflict
+	case err != nil:
+		return domain.Conversation{}, translate("set status", err)
+	}
+	return toDomain(row), nil
+}
+
+// Touch implements app.Repository.
+func (Repo) Touch(ctx context.Context, id uuid.UUID, now time.Time) error {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return err
+	}
+	defer cancel()
+	if err := q.Touch(ctx, sqlcgen.TouchParams{Now: now, TenantID: tenant, ID: id}); err != nil {
+		return fmt.Errorf("conversations: touch: %w", err)
+	}
+	return nil
+}
+
+// List implements app.Repository.
+func (Repo) List(ctx context.Context, inboxes []uuid.UUID, f app.ListFilter, after *app.Cursor, limit int) ([]domain.Conversation, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer cancel()
+	p := sqlcgen.ListConversationsParams{
+		TenantID: tenant, InboxIds: inboxes, Status: string(f.Status),
+		FilterInbox: f.InboxID, FilterContact: f.ContactID,
+		PageSize: int32(limit), //nolint:gosec // limit is bounded by app.MaxPage
+	}
+	if p.InboxIds == nil {
+		p.InboxIds = []uuid.UUID{}
+	}
+	if after != nil {
+		p.HasCursor, p.CursorAt, p.CursorID = true, after.At, after.ID
+	}
+	rows, err := q.ListConversations(ctx, p)
+	if err != nil {
+		return nil, fmt.Errorf("conversations: list: %w", err)
+	}
+	out := make([]domain.Conversation, len(rows))
+	for i, r := range rows {
+		out[i] = toDomain(r)
+	}
+	return out, nil
+}
+
+// InsertEvent implements app.Repository.
+func (Repo) InsertEvent(ctx context.Context, e domain.Event) error {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return err
+	}
+	defer cancel()
+	if err := q.InsertEvent(ctx, sqlcgen.InsertEventParams{
+		ID: e.ID, TenantID: tenant, ConversationID: e.ConversationID, Kind: e.Kind, ActorType: e.ActorType, ActorID: e.ActorID, Now: e.CreatedAt,
+	}); err != nil {
+		return fmt.Errorf("conversations: insert event: %w", err)
+	}
+	return nil
+}
+
+// ListEvents implements app.Repository.
+func (Repo) ListEvents(ctx context.Context, conversation uuid.UUID) ([]domain.Event, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer cancel()
+	rows, err := q.ListEvents(ctx, sqlcgen.ListEventsParams{TenantID: tenant, ConversationID: conversation})
+	if err != nil {
+		return nil, fmt.Errorf("conversations: list events: %w", err)
+	}
+	out := make([]domain.Event, len(rows))
+	for i, r := range rows {
+		out[i] = domain.Event{ID: r.ID, ConversationID: r.ConversationID, Kind: r.Kind, ActorType: r.ActorType, ActorID: r.ActorID, CreatedAt: r.CreatedAt}
+	}
+	return out, nil
+}
+
+// MarkRead implements app.Repository.
+func (Repo) MarkRead(ctx context.Context, conversation, user uuid.UUID, seq int64, now time.Time) error {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return err
+	}
+	defer cancel()
+	if err := q.MarkRead(ctx, sqlcgen.MarkReadParams{TenantID: tenant, ConversationID: conversation, UserID: user, Seq: seq, Now: now}); err != nil {
+		return fmt.Errorf("conversations: mark read: %w", err)
+	}
+	return nil
+}
+
+// ReadPositions implements app.Repository.
+func (Repo) ReadPositions(ctx context.Context, user uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]int64, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer cancel()
+	rows, err := q.ReadPositions(ctx, sqlcgen.ReadPositionsParams{TenantID: tenant, UserID: user, Ids: ids})
+	if err != nil {
+		return nil, fmt.Errorf("conversations: read positions: %w", err)
+	}
+	out := make(map[uuid.UUID]int64, len(rows))
+	for _, r := range rows {
+		out[r.ConversationID] = r.LastSeenSeq
+	}
+	return out, nil
+}

@@ -18,11 +18,13 @@ func TestPermissionsByRole(t *testing.T) {
 		domain.PermTenantRead, domain.PermMembersRead, domain.PermTenantUpdate, domain.PermMembersManage, domain.PermInvitationsManage,
 		domain.PermInboxesRead, domain.PermInboxesManage, // spec 0008 §3
 		domain.PermContactsRead, domain.PermContactsWrite, domain.PermContactsBlock, domain.PermContactsDelete, domain.PermContactsErase,
+		domain.PermConversationsRead, domain.PermConversationsWrite, // spec 0011 §3
 	}
 	// Spec 0004 §3, spec 0008 §3 and spec 0007 §3.
 	everyone := []domain.Permission{
 		domain.PermTenantRead, domain.PermMembersRead, domain.PermInboxesRead,
 		domain.PermContactsRead, domain.PermContactsWrite,
+		domain.PermConversationsRead, domain.PermConversationsWrite,
 	}
 	want := map[domain.Role][]domain.Permission{
 		domain.RoleAdmin:      all,
