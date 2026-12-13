@@ -1,0 +1,92 @@
+package channels
+
+import (
+	"log/slog"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	chhttp "github.com/Olmedo1996/omni/internal/modules/channels/adapters/http"
+	chjobs "github.com/Olmedo1996/omni/internal/modules/channels/adapters/jobs"
+	"github.com/Olmedo1996/omni/internal/modules/channels/adapters/postgres"
+	"github.com/Olmedo1996/omni/internal/modules/channels/app"
+	"github.com/Olmedo1996/omni/internal/modules/channels/domain"
+	"github.com/Olmedo1996/omni/internal/platform/clock"
+	"github.com/Olmedo1996/omni/internal/platform/id"
+	"github.com/Olmedo1996/omni/internal/platform/jobs"
+	"github.com/Olmedo1996/omni/internal/platform/ratelimit"
+	"github.com/Olmedo1996/omni/internal/platform/tx"
+)
+
+// Ports and types other code implements or receives. They are aliases.
+type (
+	// Adapter is the port of one provider: verify a webhook and parse it.
+	Adapter = app.Adapter
+	// Connection is what the receiver needs of a connection.
+	Connection = app.Connection
+	// Resolver finds a connection and its credentials by webhook token.
+	Resolver = app.Resolver
+	// Contacts finds or creates the contact of a sender.
+	Contacts = app.Contacts
+	// ResolveInput is a sender seen by ingestion.
+	ResolveInput = app.ResolveInput
+	// Resolved is the contact of a sender.
+	Resolved = app.Resolved
+	// Sink consumes accepted events (conversations, spec 0011).
+	Sink = app.Sink
+	// Accepted is an event that passed ingestion.
+	Accepted = app.Accepted
+	// Limiter spends one event of a policy for a value.
+	Limiter = app.Limiter
+	// JobInserter enqueues jobs in the transaction of the context (*jobs.Client).
+	JobInserter = chjobs.Inserter
+)
+
+// ErrUnknownWebhook is what a Resolver returns when no active connection matches.
+var ErrUnknownWebhook = domain.ErrUnknownWebhook
+
+// Deps are what the module needs. Sink and Limiter are optional; the rest is required.
+type Deps struct {
+	Pool     *pgxpool.Pool
+	Logger   *slog.Logger
+	Jobs     JobInserter // nil in processes that never receive webhooks
+	Resolver Resolver
+	Contacts Contacts
+	Sink     Sink
+	Limiter  Limiter
+	Clock    clock.Clock
+}
+
+// Module wires receiving and processing of webhooks.
+type Module struct {
+	svc    *app.Service
+	logger *slog.Logger
+}
+
+// New wires the module.
+func New(d Deps) *Module {
+	if d.Logger == nil {
+		d.Logger = slog.Default()
+	}
+	return &Module{logger: d.Logger, svc: app.NewService(app.Deps{
+		Resolver: d.Resolver, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{},
+		Enqueuer: chjobs.Enqueuer{Jobs: d.Jobs}, Contacts: d.Contacts, Sink: d.Sink, Limiter: d.Limiter,
+		Clock: d.Clock, IDs: id.Random{}, Logger: d.Logger,
+	})}
+}
+
+// RegisterAdapter adds a provider adapter. Call it while the application starts.
+func (m *Module) RegisterAdapter(a Adapter) error { return m.svc.RegisterAdapter(a) }
+
+// Mount registers the public webhook route. It must NOT be behind the session or CSRF
+// middlewares: the token and the provider's signature authenticate the request.
+func (m *Module) Mount(r chi.Router) { chhttp.Mount(r, m.svc, m.logger) }
+
+// AddWorkers registers the job worker that processes receipts.
+func (m *Module) AddWorkers(ws *jobs.Workers) { chjobs.AddWorker(ws, m.svc) }
+
+// RateLimits are the policies of the module (spec 0010 §7): webhooks per connection.
+func RateLimits() map[string]ratelimit.Limit {
+	return map[string]ratelimit.Limit{app.PolicyWebhook: {Rate: 3000, Period: time.Minute}}
+}

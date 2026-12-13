@@ -72,8 +72,10 @@ func TestTenantJobs(t *testing.T) {
 				// Control: the args are right, so a rejection below means something.
 				a := w.NewA()
 				require.Equal(t, rivertype.JobStateCompleted, run(t, job.Args(a.ID, a), a.ID))
-				sent++
-				require.Len(t, mail.Messages(t), sent, "control: one email")
+				if !job.NoEmail {
+					sent++
+					require.Len(t, mail.Messages(t), sent, "control: one email")
+				}
 
 				for _, hostile := range []struct {
 					name             string

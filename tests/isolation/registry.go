@@ -95,6 +95,9 @@ const (
 type Job struct {
 	Kind  string
 	Class JobClass
+	// NoEmail says the job sends no email, so the suite does not look for one. Its effect
+	// is on the data of the company.
+	NoEmail bool
 	// Args builds the args of a TenantJob: argsTenant is the company written in them and
 	// object the company that owns the object they point to.
 	Args func(argsTenant uuid.UUID, object Company) river.JobArgs
@@ -111,5 +114,5 @@ type Module struct {
 
 // Modules are the registries of every module. A new module adds its file here.
 func Modules() []Module {
-	return []Module{platformModule(), identityModule(), tenancyModule(), inboxesModule(), contactsModule()}
+	return []Module{platformModule(), identityModule(), tenancyModule(), inboxesModule(), contactsModule(), channelsModule()}
 }

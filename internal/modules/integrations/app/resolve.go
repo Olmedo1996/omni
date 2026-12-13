@@ -2,8 +2,12 @@ package app
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
 
 	"github.com/Olmedo1996/omni/internal/modules/integrations/domain"
+	"github.com/Olmedo1996/omni/internal/platform/credcrypt"
 	ptenancy "github.com/Olmedo1996/omni/internal/platform/tenancy"
 )
 
@@ -28,4 +32,44 @@ func (s *Service) ResolveWebhook(ctx context.Context, token string) (domain.Conn
 	}
 	out.Config = nil
 	return out, nil
+}
+
+// ResolveWebhookSecrets is ResolveWebhook plus the decrypted credentials of the
+// connection, in the same transaction: the receiver of a webhook needs the secret to
+// verify its signature before it stores anything (spec 0010). The credentials never leave
+// the caller's memory: it must not log or store them. A connection whose secrets cannot be
+// decrypted (unknown key) gives an error without data, not ErrNotFound.
+func (s *Service) ResolveWebhookSecrets(ctx context.Context, token string) (domain.Connection, map[string]string, error) {
+	tenant, hash, err := domain.ParseToken(token)
+	if err != nil {
+		return domain.Connection{}, nil, err
+	}
+	var (
+		out   domain.Connection
+		creds map[string]string
+	)
+	err = s.d.Tx.WithTenant(ptenancy.WithTenantID(ctx, tenant), func(ctx context.Context) error {
+		c, err := s.d.Repo.ActiveByWebhookHash(ctx, tenant, hash)
+		if err != nil {
+			return err
+		}
+		sealed, err := s.d.Repo.Sealed(ctx, tenant, c.ID)
+		if err != nil {
+			return err
+		}
+		plain, err := s.d.Keyring.Open(sealed.CredentialsEnc, credcrypt.AAD(tenant, c.ID, purposeCredentials), sealed.KeyID)
+		if err != nil {
+			return fmt.Errorf("integrations: cannot open the credentials: %s", errorKind(err))
+		}
+		if err := json.Unmarshal(plain, &creds); err != nil {
+			return errors.New("integrations: damaged credentials")
+		}
+		out = c
+		return nil
+	})
+	if err != nil {
+		return domain.Connection{}, nil, err
+	}
+	out.Config = nil
+	return out, creds, nil
 }

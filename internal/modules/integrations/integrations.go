@@ -163,6 +163,13 @@ func (m *Module) ResolveWebhook(ctx context.Context, token string) (Connection, 
 	return m.svc.ResolveWebhook(ctx, token)
 }
 
+// ResolveWebhookSecrets is ResolveWebhook plus the decrypted credentials, for the
+// receiver of a webhook that must verify a signature. ctx must have no transaction. The
+// caller must not log or store the credentials.
+func (m *Module) ResolveWebhookSecrets(ctx context.Context, token string) (Connection, map[string]string, error) {
+	return m.svc.ResolveWebhookSecrets(ctx, token)
+}
+
 // List returns the connections of ids, with their configuration, keyed by id. The caller
 // decides who may see the configuration.
 func (m *Module) List(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Connection, error) {

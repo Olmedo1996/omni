@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
+	"github.com/Olmedo1996/omni/internal/modules/channels"
 	"github.com/Olmedo1996/omni/internal/modules/channels/simulator"
 	"github.com/Olmedo1996/omni/internal/modules/contacts"
 	"github.com/Olmedo1996/omni/internal/modules/identity"
@@ -89,6 +90,15 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		Pool: pool, Logger: logger, Identity: ident, Limiter: limiter,
 		Connections: contactConnections{integrations: integ, inboxes: inb}, CursorSecret: cfg.Auth.Secret,
 	})
+	chn := channels.New(channels.Deps{
+		Pool: pool, Logger: logger, Jobs: jobsInserter(infra.Jobs), Resolver: channelResolver{integrations: integ},
+		Contacts: channelContacts{contacts: con}, Limiter: limiter,
+	})
+	if cfg.SimulatorEnabled {
+		if err := chn.RegisterAdapter(simulator.New()); err != nil {
+			return nil, fmt.Errorf("bootstrap: %w", err)
+		}
+	}
 	ping := func(ctx context.Context) error { return db.Ping(ctx, pool) }
 	var rateLimit func(http.Handler) http.Handler
 	if rdb != nil && cfg.RateLimitIPPerMinute > 0 {
@@ -102,6 +112,10 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		AfterAuth: []func(http.Handler) http.Handler{ident.ClearInvalidSessionCookies},
 		CSRF:      protect,
 		AfterCSRF: []func(http.Handler) http.Handler{ten.Middleware()},
+		// Webhooks of providers: no session, no CSRF, no per-IP limit (a provider or the
+		// simulator sends many from one address); the token, the signature and the limit
+		// per connection protect them.
+		Public: []func(chi.Router){chn.Mount},
 	}, ident.Mount, ten.Mount, inb.Mount, con.Mount), nil
 }
 
@@ -135,7 +149,7 @@ func buildIntegrations(cfg config.Config, pool *pgxpool.Pool, infra Infra, logge
 // rateLimits are the policies of every module, for one keyed limiter.
 func rateLimits() map[string]ratelimit.Limit {
 	all := identity.RateLimits()
-	for _, m := range []map[string]ratelimit.Limit{tenancy.RateLimits(), inboxes.RateLimits(), contacts.RateLimits()} {
+	for _, m := range []map[string]ratelimit.Limit{tenancy.RateLimits(), inboxes.RateLimits(), contacts.RateLimits(), channels.RateLimits()} {
 		for k, v := range m {
 			all[k] = v
 		}
@@ -177,7 +191,18 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	ws := jobs.NewWorkers()
 	ident := identity.New(identity.Deps{Pool: pool, Logger: logger, Auth: cfg.Auth, LogKey: cfg.RateLimitKey, Mail: sender})
 	ident.AddWorkers(ws)
-	tenancy.New(tenancy.Deps{Pool: pool, Logger: logger, Auth: cfg.Auth, Identity: ident, LogKey: cfg.RateLimitKey, Mail: sender}).AddWorkers(ws)
+	ten := tenancy.New(tenancy.Deps{Pool: pool, Logger: logger, Auth: cfg.Auth, Identity: ident, LogKey: cfg.RateLimitKey, Mail: sender})
+	ten.AddWorkers(ws)
+	integ, err := buildIntegrations(cfg, pool, Infra{}, logger)
+	if err != nil {
+		return jobs.Config{}, err
+	}
+	inb := inboxes.New(inboxes.Deps{Pool: pool, Logger: logger, Tenancy: ten, Identity: ident, Integrations: integ})
+	con := contacts.New(contacts.Deps{
+		Pool: pool, Logger: logger, Identity: ident,
+		Connections: contactConnections{integrations: integ, inboxes: inb}, CursorSecret: cfg.Auth.Secret,
+	})
+	channels.New(channels.Deps{Pool: pool, Logger: logger, Contacts: channelContacts{contacts: con}}).AddWorkers(ws)
 	return jobs.Config{Logger: logger, Workers: ws, Queues: jobs.DefaultQueues(), PeriodicJobs: identity.PeriodicJobs()}, nil
 }
 
@@ -191,6 +216,9 @@ type API struct {
 	AfterAuth []func(http.Handler) http.Handler
 	CSRF      func(http.Handler) http.Handler
 	AfterCSRF []func(http.Handler) http.Handler
+	// Public routes are mounted outside the group above: no authentication, no CSRF, no
+	// per-IP limit. Each one must authenticate the request itself (provider webhooks).
+	Public []func(chi.Router)
 }
 
 // NewRouter assembles middlewares, the public probes and the authenticated API.
@@ -209,6 +237,9 @@ func NewRouter(logger *slog.Logger, ping health.Pinger, api API, mounts ...func(
 		ResponseErrorHandlerFunc: httpx.ResponseErrorHandler(logger),
 	}), health.ChiServerOptions{BaseRouter: r, ErrorHandlerFunc: httpx.RequestErrorHandler})
 
+	for _, mount := range api.Public {
+		mount(r)
+	}
 	r.Group(func(r chi.Router) {
 		if api.RateLimit != nil {
 			r.Use(api.RateLimit)
@@ -224,4 +255,13 @@ func NewRouter(logger *slog.Logger, ping health.Pinger, api API, mounts ...func(
 		}
 	})
 	return r
+}
+
+// jobsInserter turns a possibly nil *jobs.Client into the interface channels takes, so a
+// nil client stays a nil interface (and the receiver fails with an error, not a panic).
+func jobsInserter(c *jobs.Client) channels.JobInserter {
+	if c == nil {
+		return nil
+	}
+	return c
 }
