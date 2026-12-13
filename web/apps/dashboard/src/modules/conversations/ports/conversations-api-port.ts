@@ -1,0 +1,27 @@
+import type {
+  Conversation,
+  ConversationFilter,
+  ConversationPage,
+  Message,
+  MessagePage,
+  OutgoingMessage,
+} from '../domain/conversation';
+
+/**
+ * What the inbox needs from the backend, one method per endpoint (spec 0015 §7). Failures reject
+ * with the errors of domain/errors.ts; a 401 rejects with UnauthenticatedError. There are no use
+ * case wrappers: each call is one request with no rule of its own.
+ */
+export interface ConversationsApiPort {
+  list(filter: ConversationFilter, cursor: string | null): Promise<ConversationPage>;
+  get(id: string): Promise<Conversation>;
+  /** The newest messages first page; `beforeSeq` asks for older ones. */
+  messages(id: string, beforeSeq: number | null): Promise<MessagePage>;
+  send(id: string, message: OutgoingMessage): Promise<Message>;
+  claim(id: string): Promise<Conversation>;
+  /** `userId` null returns the conversation to the queue. */
+  assign(id: string, userId: string | null, version: number): Promise<Conversation>;
+  resolve(id: string, version: number): Promise<Conversation>;
+  reopen(id: string, version: number): Promise<Conversation>;
+  markRead(id: string, seq: number): Promise<void>;
+}
