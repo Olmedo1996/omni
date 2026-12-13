@@ -531,6 +531,67 @@ export interface AddInboxMembersRequest {
   user_ids: string[];
 }
 
+export type ReceiptStatus = typeof ReceiptStatus[keyof typeof ReceiptStatus];
+
+
+export const ReceiptStatus = {
+  pending: 'pending',
+  processed: 'processed',
+  discarded: 'discarded',
+  failed: 'failed',
+} as const;
+
+/**
+ * waiting = nothing received yet; failing = failed receipts in the last 24 h; backlog = pending for more than 15 minutes; healthy otherwise.
+ */
+export type WebhookHealth = typeof WebhookHealth[keyof typeof WebhookHealth];
+
+
+export const WebhookHealth = {
+  waiting: 'waiting',
+  failing: 'failing',
+  backlog: 'backlog',
+  healthy: 'healthy',
+} as const;
+
+export interface WebhookSummary {
+  pending: number;
+  processed: number;
+  discarded: number;
+  failed: number;
+  /** The newest receipt ever; absent when none. */
+  last_received_at?: string;
+}
+
+export type WebhookReceiptKind = typeof WebhookReceiptKind[keyof typeof WebhookReceiptKind];
+
+
+export const WebhookReceiptKind = {
+  message: 'message',
+  status: 'status',
+  echo: 'echo',
+  reaction: 'reaction',
+} as const;
+
+export interface WebhookReceipt {
+  id: string;
+  kind: WebhookReceiptKind;
+  status: ReceiptStatus;
+  /** Fixed code of the result (accepted, retries_exhausted…); never content. */
+  outcome?: string;
+  provider_event_id: string;
+  received_at: string;
+  processed_at?: string;
+  replay_count: number;
+}
+
+export interface WebhookDiagnostics {
+  health: WebhookHealth;
+  summary: WebhookSummary;
+  items: WebhookReceipt[];
+  next_cursor?: string;
+}
+
 /**
  * A person of the company as shown next to a block, a note or a history entry.
  */
@@ -976,6 +1037,17 @@ export type IfMatchParameterParameter = string;
 
 export type ListInboxesParams = {
   include_archived?: boolean;
+};
+
+export type ListWebhookReceiptsParams = {
+  status?: ReceiptStatus;
+  /** @maxLength 200 */
+  cursor?: string;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
 };
 
 export type ListContactsParams = {

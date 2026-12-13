@@ -40,3 +40,25 @@ const (
 	OutcomeUnsupported    = "unsupported_kind"
 	OutcomeRetriesOut     = "retries_exhausted"
 )
+
+// Errors of diagnostics and replay (spec 0017).
+var (
+	// ErrInboxNotFound: the inbox does not exist for the company (or has no connection).
+	ErrInboxNotFound = errors.New("channels: inbox not found")
+	// ErrReceiptNotFound: the connection has no such receipt (also for another company's).
+	ErrReceiptNotFound = errors.New("channels: receipt not found")
+	// ErrReceiptNotReplayable: the receipt is not failed.
+	ErrReceiptNotReplayable = errors.New("channels: receipt is not replayable")
+	// ErrInvalidCursor: the pagination cursor is not one this API issued.
+	ErrInvalidCursor = errors.New("channels: invalid cursor")
+	// ErrInvalidFilter: the status filter is not a receipt state.
+	ErrInvalidFilter = errors.New("channels: invalid status filter")
+)
+
+// Health of a connection, derived from its receipts (spec 0017 §4).
+const (
+	HealthWaiting = "waiting"
+	HealthFailing = "failing"
+	HealthBacklog = "backlog"
+	HealthHealthy = "healthy"
+)

@@ -72,6 +72,75 @@ func (q *Queries) InsertReceipt(ctx context.Context, arg InsertReceiptParams) (u
 	return id, err
 }
 
+const listReceipts = `-- name: ListReceipts :many
+SELECT id, kind, status, outcome, provider_event_id, received_at, processed_at, replay_count
+FROM webhook_receipts
+WHERE tenant_id = $1 AND connection_id = $2
+  AND ($3::text = '' OR status = $3::text)
+  AND ($4::boolean = false OR (received_at, id) < ($5::timestamptz, $6::uuid))
+ORDER BY received_at DESC, id DESC
+LIMIT $7::int
+`
+
+type ListReceiptsParams struct {
+	TenantID        uuid.UUID
+	ConnectionID    uuid.UUID
+	Status          string
+	HasCursor       bool
+	AfterReceivedAt time.Time
+	AfterID         uuid.UUID
+	PageSize        int32
+}
+
+type ListReceiptsRow struct {
+	ID              uuid.UUID
+	Kind            string
+	Status          string
+	Outcome         *string
+	ProviderEventID string
+	ReceivedAt      time.Time
+	ProcessedAt     *time.Time
+	ReplayCount     int32
+}
+
+// Newest first, keyset on (received_at, id). Never selects the event (personal data).
+func (q *Queries) ListReceipts(ctx context.Context, arg ListReceiptsParams) ([]ListReceiptsRow, error) {
+	rows, err := q.db.Query(ctx, listReceipts,
+		arg.TenantID,
+		arg.ConnectionID,
+		arg.Status,
+		arg.HasCursor,
+		arg.AfterReceivedAt,
+		arg.AfterID,
+		arg.PageSize,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListReceiptsRow
+	for rows.Next() {
+		var i ListReceiptsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.Status,
+			&i.Outcome,
+			&i.ProviderEventID,
+			&i.ReceivedAt,
+			&i.ProcessedAt,
+			&i.ReplayCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTenantIDs = `-- name: ListTenantIDs :many
 SELECT id FROM tenants ORDER BY id
 `
@@ -154,4 +223,95 @@ func (q *Queries) PurgeReceipts(ctx context.Context, arg PurgeReceiptsParams) (i
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const receiptExists = `-- name: ReceiptExists :one
+SELECT EXISTS (
+    SELECT 1 FROM webhook_receipts
+    WHERE tenant_id = $1 AND connection_id = $2 AND id = $3
+) AS found
+`
+
+type ReceiptExistsParams struct {
+	TenantID     uuid.UUID
+	ConnectionID uuid.UUID
+	ID           uuid.UUID
+}
+
+func (q *Queries) ReceiptExists(ctx context.Context, arg ReceiptExistsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, receiptExists, arg.TenantID, arg.ConnectionID, arg.ID)
+	var found bool
+	err := row.Scan(&found)
+	return found, err
+}
+
+const receiptSummary = `-- name: ReceiptSummary :one
+SELECT
+    count(*) FILTER (WHERE r.status = 'pending')   AS pending,
+    count(*) FILTER (WHERE r.status = 'processed') AS processed,
+    count(*) FILTER (WHERE r.status = 'discarded') AS discarded,
+    count(*) FILTER (WHERE r.status = 'failed')    AS failed,
+    count(*) FILTER (WHERE r.status = 'pending' AND r.received_at < $1::timestamptz) AS stale_pending,
+    -- 'epoch' stands for "never received" (sqlc cannot type a nullable subselect).
+    COALESCE((SELECT max(l.received_at) FROM webhook_receipts l
+      WHERE l.tenant_id = $2 AND l.connection_id = $3), 'epoch'::timestamptz)::timestamptz AS last_received_at
+FROM webhook_receipts r
+WHERE r.tenant_id = $2 AND r.connection_id = $3 AND r.received_at >= $4::timestamptz
+`
+
+type ReceiptSummaryParams struct {
+	StaleBefore  time.Time
+	TenantID     uuid.UUID
+	ConnectionID uuid.UUID
+	Since        time.Time
+}
+
+type ReceiptSummaryRow struct {
+	Pending        int64
+	Processed      int64
+	Discarded      int64
+	Failed         int64
+	StalePending   int64
+	LastReceivedAt time.Time
+}
+
+// Health of one connection: counters of the window and the last receipt ever.
+func (q *Queries) ReceiptSummary(ctx context.Context, arg ReceiptSummaryParams) (ReceiptSummaryRow, error) {
+	row := q.db.QueryRow(ctx, receiptSummary,
+		arg.StaleBefore,
+		arg.TenantID,
+		arg.ConnectionID,
+		arg.Since,
+	)
+	var i ReceiptSummaryRow
+	err := row.Scan(
+		&i.Pending,
+		&i.Processed,
+		&i.Discarded,
+		&i.Failed,
+		&i.StalePending,
+		&i.LastReceivedAt,
+	)
+	return i, err
+}
+
+const replayReceipt = `-- name: ReplayReceipt :one
+UPDATE webhook_receipts
+SET status = 'pending', outcome = NULL, processed_at = NULL, replay_count = replay_count + 1
+WHERE tenant_id = $1 AND connection_id = $2 AND id = $3 AND status = 'failed'
+RETURNING replay_count
+`
+
+type ReplayReceiptParams struct {
+	TenantID     uuid.UUID
+	ConnectionID uuid.UUID
+	ID           uuid.UUID
+}
+
+// Only a failed receipt goes back to pending; no row means it was not failed (or not there).
+func (q *Queries) ReplayReceipt(ctx context.Context, arg ReplayReceiptParams) (int32, error) {
+	row := q.db.QueryRow(ctx, replayReceipt, arg.TenantID, arg.ConnectionID, arg.ID)
+	var replay_count int32
+	err := row.Scan(&replay_count)
+	return replay_count, err
 }

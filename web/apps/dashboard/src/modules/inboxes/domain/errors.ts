@@ -119,3 +119,10 @@ export class ValidationError extends InboxesError {
     this.fields = fields;
   }
 }
+
+/** Only a failed receipt can be replayed (it was replayed already, or it is not failed). */
+export class ReceiptNotReplayableError extends InboxesError {
+  constructor() {
+    super('ReceiptNotReplayableError', 'receipt not replayable');
+  }
+}

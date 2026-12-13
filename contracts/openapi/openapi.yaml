@@ -27,6 +27,10 @@ tags:
     description: |
       Inboxes, their members and settings, and the channel connection each one listens on
       (spec 0008). Credentials are stored encrypted and never returned.
+  - name: webhook-diagnostics
+    description: |
+      Health of a channel connection, its webhook receipts (without content) and the replay of
+      failed ones (spec 0017).
   - name: conversations
     description: |
       Conversations between contacts and the company through an inbox: one active per contact
@@ -103,6 +107,10 @@ paths:
     $ref: "./paths/inboxes.yaml#/disconnectInbox"
   /api/v1/inboxes/{id}/reconnect:
     $ref: "./paths/inboxes.yaml#/reconnectInbox"
+  /api/v1/inboxes/{id}/webhooks:
+    $ref: "./paths/inboxes.yaml#/inboxWebhooks"
+  /api/v1/inboxes/{id}/webhooks/{receipt_id}/replay:
+    $ref: "./paths/inboxes.yaml#/replayWebhookReceipt"
   /api/v1/inboxes/{id}/archive:
     $ref: "./paths/inboxes.yaml#/archiveInbox"
   /api/v1/contacts:
@@ -249,6 +257,16 @@ components:
       $ref: "./schemas/inboxes.yaml#/InboxMemberList"
     AddInboxMembersRequest:
       $ref: "./schemas/inboxes.yaml#/AddInboxMembersRequest"
+    ReceiptStatus:
+      $ref: "./schemas/inboxes.yaml#/ReceiptStatus"
+    WebhookHealth:
+      $ref: "./schemas/inboxes.yaml#/WebhookHealth"
+    WebhookSummary:
+      $ref: "./schemas/inboxes.yaml#/WebhookSummary"
+    WebhookReceipt:
+      $ref: "./schemas/inboxes.yaml#/WebhookReceipt"
+    WebhookDiagnostics:
+      $ref: "./schemas/inboxes.yaml#/WebhookDiagnostics"
     UserRef:
       $ref: "./schemas/contacts.yaml#/UserRef"
     ContactIdentity:

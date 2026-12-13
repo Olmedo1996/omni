@@ -47,6 +47,7 @@ import type {
   ListConversationMessagesParams,
   ListConversationsParams,
   ListInboxesParams,
+  ListWebhookReceiptsParams,
   LoginRequest,
   MarkReadRequest,
   Me,
@@ -80,7 +81,8 @@ import type {
   UpdateMeRequest,
   UpdateMemberRequest,
   UpdateTenantRequest,
-  ValidationFailedResponse
+  ValidationFailedResponse,
+  WebhookDiagnostics
 } from './omni.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -2818,6 +2820,160 @@ export const reconnectInbox = async (id: string,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(reconnectInboxRequest)
+  }
+);}
+
+
+
+export type listWebhookReceiptsResponse200 = {
+  data: WebhookDiagnostics
+  status: 200
+}
+
+export type listWebhookReceiptsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listWebhookReceiptsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listWebhookReceiptsResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type listWebhookReceiptsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listWebhookReceiptsResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type listWebhookReceiptsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listWebhookReceiptsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listWebhookReceiptsResponseSuccess = (listWebhookReceiptsResponse200) & {
+  headers: Headers;
+};
+export type listWebhookReceiptsResponseError = (listWebhookReceiptsResponse401 | listWebhookReceiptsResponse403 | listWebhookReceiptsResponse404 | listWebhookReceiptsResponse409 | listWebhookReceiptsResponse422 | listWebhookReceiptsResponse429 | listWebhookReceiptsResponse503) & {
+  headers: Headers;
+};
+
+export type listWebhookReceiptsResponse = (listWebhookReceiptsResponseSuccess | listWebhookReceiptsResponseError)
+
+export const getListWebhookReceiptsUrl = (id: string,
+    params?: ListWebhookReceiptsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/inboxes/${id}/webhooks?${stringifiedParams}` : `/api/v1/inboxes/${id}/webhooks`
+}
+
+/**
+ * Health of the connection, counters of the last 24 hours and one page of receipts, newest first. Receipts never include the event (it holds the contact's text) nor credentials. Permission inboxes.manage.
+ * @summary Webhook diagnostics of an inbox
+ */
+export const listWebhookReceipts = async (id: string,
+    params?: ListWebhookReceiptsParams, options?: Parameters<typeof customFetch>[1]): Promise<listWebhookReceiptsResponse> => {
+
+  return customFetch<listWebhookReceiptsResponse>(getListWebhookReceiptsUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type replayWebhookReceiptResponse202 = {
+  data: void
+  status: 202
+}
+
+export type replayWebhookReceiptResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type replayWebhookReceiptResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type replayWebhookReceiptResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type replayWebhookReceiptResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type replayWebhookReceiptResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type replayWebhookReceiptResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type replayWebhookReceiptResponseSuccess = (replayWebhookReceiptResponse202) & {
+  headers: Headers;
+};
+export type replayWebhookReceiptResponseError = (replayWebhookReceiptResponse401 | replayWebhookReceiptResponse403 | replayWebhookReceiptResponse404 | replayWebhookReceiptResponse409 | replayWebhookReceiptResponse429 | replayWebhookReceiptResponse503) & {
+  headers: Headers;
+};
+
+export type replayWebhookReceiptResponse = (replayWebhookReceiptResponseSuccess | replayWebhookReceiptResponseError)
+
+export const getReplayWebhookReceiptUrl = (id: string,
+    receiptId: string,) => {
+
+
+
+
+  return `/api/v1/inboxes/${id}/webhooks/${receiptId}/replay`
+}
+
+/**
+ * Puts a failed receipt back in the queue (idempotent processing). Any other state answers 409 receipt_not_replayable. Permission inboxes.manage. Requires X-CSRF-Token.
+ * @summary Replay a failed webhook receipt
+ */
+export const replayWebhookReceipt = async (id: string,
+    receiptId: string, options?: Parameters<typeof customFetch>[1]): Promise<replayWebhookReceiptResponse> => {
+
+  return customFetch<replayWebhookReceiptResponse>(getReplayWebhookReceiptUrl(id,receiptId),
+  {
+    ...options,
+    method: 'POST'
+
+
   }
 );}
 

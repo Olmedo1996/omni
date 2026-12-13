@@ -27,6 +27,10 @@ tags:
     description: |
       Inboxes, their members and settings, and the channel connection each one listens on
       (spec 0008). Credentials are stored encrypted and never returned.
+  - name: webhook-diagnostics
+    description: |
+      Health of a channel connection, its webhook receipts (without content) and the replay of
+      failed ones (spec 0017).
   - name: conversations
     description: |
       Conversations between contacts and the company through an inbox: one active per contact
@@ -1323,6 +1327,99 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /api/v1/inboxes/{id}/webhooks:
+    get:
+      operationId: listWebhookReceipts
+      summary: Webhook diagnostics of an inbox
+      description: Health of the connection, counters of the last 24 hours and one page of receipts, newest first. Receipts never include the event (it holds the contact's text) nor credentials. Permission inboxes.manage.
+      tags:
+        - webhook-diagnostics
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/ReceiptStatus'
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+      responses:
+        '200':
+          description: The diagnostics.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookDiagnostics'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/inboxes/{id}/webhooks/{receipt_id}/replay:
+    post:
+      operationId: replayWebhookReceipt
+      summary: Replay a failed webhook receipt
+      description: Puts a failed receipt back in the queue (idempotent processing). Any other state answers 409 receipt_not_replayable. Permission inboxes.manage. Requires X-CSRF-Token.
+      tags:
+        - webhook-diagnostics
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: receipt_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '202':
+          description: Queued again.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: receipt_not_replayable (the receipt is not failed). Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/inboxes/{id}/archive:
     post:
       operationId: archiveInbox
@@ -3295,6 +3392,102 @@ components:
           items:
             type: string
             format: uuid
+    ReceiptStatus:
+      type: string
+      enum:
+        - pending
+        - processed
+        - discarded
+        - failed
+    WebhookHealth:
+      type: string
+      description: waiting = nothing received yet; failing = failed receipts in the last 24 h; backlog = pending for more than 15 minutes; healthy otherwise.
+      enum:
+        - waiting
+        - failing
+        - backlog
+        - healthy
+    WebhookSummary:
+      type: object
+      required:
+        - pending
+        - processed
+        - discarded
+        - failed
+      properties:
+        pending:
+          type: integer
+          format: int64
+        processed:
+          type: integer
+          format: int64
+        discarded:
+          type: integer
+          format: int64
+        failed:
+          type: integer
+          format: int64
+        last_received_at:
+          type: string
+          format: date-time
+          description: The newest receipt ever; absent when none.
+          x-omitempty: true
+    WebhookReceipt:
+      type: object
+      required:
+        - id
+        - kind
+        - status
+        - provider_event_id
+        - received_at
+        - replay_count
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+            - message
+            - status
+            - echo
+            - reaction
+        status:
+          $ref: '#/components/schemas/ReceiptStatus'
+        outcome:
+          type: string
+          description: Fixed code of the result (accepted, retries_exhausted…); never content.
+          x-omitempty: true
+        provider_event_id:
+          type: string
+        received_at:
+          type: string
+          format: date-time
+        processed_at:
+          type: string
+          format: date-time
+          x-omitempty: true
+        replay_count:
+          type: integer
+          format: int32
+    WebhookDiagnostics:
+      type: object
+      required:
+        - health
+        - summary
+        - items
+      properties:
+        health:
+          $ref: '#/components/schemas/WebhookHealth'
+        summary:
+          $ref: '#/components/schemas/WebhookSummary'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/WebhookReceipt'
+        next_cursor:
+          type: string
+          x-omitempty: true
     UserRef:
       type: object
       description: A person of the company as shown next to a block, a note or a history entry.

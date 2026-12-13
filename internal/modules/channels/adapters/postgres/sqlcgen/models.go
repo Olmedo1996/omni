@@ -257,4 +257,5 @@ type WebhookReceipt struct {
 	Outcome         *string
 	ReceivedAt      time.Time
 	ProcessedAt     *time.Time
+	ReplayCount     int32
 }

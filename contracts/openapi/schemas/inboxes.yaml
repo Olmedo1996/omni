@@ -217,3 +217,74 @@ AddInboxMembersRequest:
       items:
         type: string
         format: uuid
+ReceiptStatus:
+  type: string
+  enum: [pending, processed, discarded, failed]
+WebhookHealth:
+  type: string
+  description: waiting = nothing received yet; failing = failed receipts in the last 24 h; backlog = pending for more than 15 minutes; healthy otherwise.
+  enum: [waiting, failing, backlog, healthy]
+WebhookSummary:
+  type: object
+  required: [pending, processed, discarded, failed]
+  properties:
+    pending:
+      type: integer
+      format: int64
+    processed:
+      type: integer
+      format: int64
+    discarded:
+      type: integer
+      format: int64
+    failed:
+      type: integer
+      format: int64
+    last_received_at:
+      type: string
+      format: date-time
+      description: The newest receipt ever; absent when none.
+      x-omitempty: true
+WebhookReceipt:
+  type: object
+  required: [id, kind, status, provider_event_id, received_at, replay_count]
+  properties:
+    id:
+      type: string
+      format: uuid
+    kind:
+      type: string
+      enum: [message, status, echo, reaction]
+    status:
+      $ref: "#/ReceiptStatus"
+    outcome:
+      type: string
+      description: Fixed code of the result (accepted, retries_exhausted…); never content.
+      x-omitempty: true
+    provider_event_id:
+      type: string
+    received_at:
+      type: string
+      format: date-time
+    processed_at:
+      type: string
+      format: date-time
+      x-omitempty: true
+    replay_count:
+      type: integer
+      format: int32
+WebhookDiagnostics:
+  type: object
+  required: [health, summary, items]
+  properties:
+    health:
+      $ref: "#/WebhookHealth"
+    summary:
+      $ref: "#/WebhookSummary"
+    items:
+      type: array
+      items:
+        $ref: "#/WebhookReceipt"
+    next_cursor:
+      type: string
+      x-omitempty: true

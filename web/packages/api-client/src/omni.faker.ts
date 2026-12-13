@@ -15,9 +15,11 @@ import {
   AccountState,
   InvitationStatus,
   Locale,
+  ReceiptStatus,
   ReplyPolicy,
   Role,
-  SenderNameStyle
+  SenderNameStyle,
+  WebhookHealth
 } from './omni.schemas';
 import type {
   Accepted,
@@ -47,7 +49,8 @@ import type {
   SessionList,
   SetupStatus,
   Tenant,
-  TenantMembershipList
+  TenantMembershipList,
+  WebhookDiagnostics
 } from './omni.schemas';
 
 
@@ -118,6 +121,8 @@ export const getAddInboxMembersResponseMock = (overrideResponse: Partial<Extract
 export const getReconnectInboxResponseMock = (overrideResponse: Partial<Extract<Inbox, object>> = {}): Inbox => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 100}}), reply_policy: faker.helpers.arrayElement(Object.values(ReplyPolicy)), reopen_window_days: faker.number.int({min: 0, max: 365}), sender_name_style: faker.helpers.arrayElement(Object.values(SenderNameStyle)), business_name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 100}}), null]), version: faker.number.int(), archived: faker.datatype.boolean(), member_count: faker.number.int(), my_access: faker.helpers.arrayElement(['admin','member'] as const), connection: {provider: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['active','disconnected'] as const), external_id: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), config: faker.helpers.arrayElement([{
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
       }, undefined]), credentials_set: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), connected_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), disconnected_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), webhook_url: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null])}, created_at: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
+
+export const getListWebhookReceiptsResponseMock = (overrideResponse: Partial<Extract<WebhookDiagnostics, object>> = {}): WebhookDiagnostics => ({health: faker.helpers.arrayElement(Object.values(WebhookHealth)), summary: {pending: faker.number.int(), processed: faker.number.int(), discarded: faker.number.int(), failed: faker.number.int(), last_received_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined])}, items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), kind: faker.helpers.arrayElement(['message','status','echo','reaction'] as const), status: faker.helpers.arrayElement(Object.values(ReceiptStatus)), outcome: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), provider_event_id: faker.string.alpha({length: {min: 10, max: 20}}), received_at: faker.date.past().toISOString().slice(0, 19) + 'Z', processed_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), replay_count: faker.number.int()})), next_cursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), ...overrideResponse})
 
 export const getListContactsResponseMock = (overrideResponse: Partial<Extract<ContactList, object>> = {}): ContactList => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), email: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), phone: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), blocked: faker.datatype.boolean(), deleted: faker.datatype.boolean(), created_at: faker.date.past().toISOString().slice(0, 19) + 'Z'})), next_cursor: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), ...overrideResponse})
 

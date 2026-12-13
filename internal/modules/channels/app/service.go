@@ -128,9 +128,14 @@ type Deps struct {
 	Contacts Contacts
 	Sink     Sink
 	Limiter  Limiter
-	Clock    clock.Clock
-	IDs      interface{ New() uuid.UUID }
-	Logger   *slog.Logger
+	// Diagnostics (spec 0017); optional, the endpoints answer 503 without them.
+	Auth    Authorizer
+	Inboxes Inboxes
+	Diag    DiagnosticsRepo
+	Replays ReplayEnqueuer
+	Clock   clock.Clock
+	IDs     interface{ New() uuid.UUID }
+	Logger  *slog.Logger
 	// Tolerance of the webhook timestamp is the adapter's business; not here.
 }
 
