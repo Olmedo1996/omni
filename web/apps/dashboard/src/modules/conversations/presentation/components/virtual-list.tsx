@@ -1,5 +1,5 @@
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { type ReactNode, useEffect, useRef } from 'react';
+import { type ReactNode, type UIEvent, useEffect, useRef } from 'react';
 
 /**
  * A scrollable list that renders only what is on screen (ADR-0042). Rows have their height
@@ -42,18 +42,16 @@ export function VirtualList<T>({
     if (stickToEnd && atEnd.current && last >= 0) v.scrollToIndex(last, { align: 'end' });
   }, [stickToEnd, last, v]);
 
-  return (
-    <div
-      ref={scroller}
-      className="min-h-0 flex-1 overflow-y-auto"
-      onScroll={(e) => {
-        const el = e.currentTarget;
-        atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-      }}
-      role={role ?? 'region'}
-      aria-live={role === 'log' ? 'polite' : undefined}
-      aria-label={label}
-    >
+  const props = {
+    ref: scroller,
+    className: 'min-h-0 flex-1 overflow-y-auto',
+    onScroll: (e: UIEvent<HTMLDivElement>) => {
+      const el = e.currentTarget;
+      atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    },
+  };
+  const rows = (
+    <>
       {header}
       <ul
         aria-label={role === 'log' ? undefined : label}
@@ -76,6 +74,15 @@ export function VirtualList<T>({
         })}
       </ul>
       {footer}
+    </>
+  );
+  return role === 'log' ? (
+    <div {...props} role="log" aria-live="polite" aria-label={label}>
+      {rows}
     </div>
+  ) : (
+    <section {...props} aria-label={label}>
+      {rows}
+    </section>
   );
 }
