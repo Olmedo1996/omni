@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { Message } from '../../domain/conversation';
 import { cx as cn } from '../view-models/classes';
 import { useDateText } from '../view-models/dates';
+import { VirtualList } from './virtual-list';
 
 function Delivery({ m }: { m: Message }) {
   const { t } = useTranslation();
@@ -38,7 +39,7 @@ function Bubble({ m }: { m: Message }) {
         ? t('conversations.thread.system')
         : t('conversations.thread.you');
   return (
-    <li className={cn('flex flex-col gap-1', mine ? 'items-end' : 'items-start')}>
+    <div className={cn('flex flex-col gap-1 px-4 pb-3', mine ? 'items-end' : 'items-start')}>
       <div
         className={cn(
           'max-w-[85%] whitespace-pre-wrap break-words rounded-lg border px-3 py-2 text-sm',
@@ -61,7 +62,7 @@ function Bubble({ m }: { m: Message }) {
         {who} · <time dateTime={m.createdAt.toISOString()}>{date(m.createdAt)}</time>
         <Delivery m={m} />
       </span>
-    </li>
+    </div>
   );
 }
 
@@ -88,29 +89,35 @@ export function Thread({
       </div>
     );
   }
-  return (
-    <div
-      className="min-h-0 flex-1 overflow-y-auto p-4"
-      role="log"
-      aria-live="polite"
-      aria-label={t('conversations.thread.messages')}
-    >
-      {hasOlder ? (
-        <div className="mb-3 text-center">
-          <Button type="button" size="sm" variant="ghost" disabled={loadingOlder} onClick={onOlder}>
-            {t('conversations.thread.older')}
-          </Button>
-        </div>
-      ) : null}
-      {messages.length === 0 ? (
+  if (messages.length === 0) {
+    return (
+      <div className="min-h-0 flex-1 p-4">
+        {hasOlder ? <OlderButton disabled={loadingOlder} onClick={onOlder} /> : null}
         <p className="text-center text-sm text-muted-foreground">{t('conversations.thread.empty')}</p>
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {messages.map((m) => (
-            <Bubble key={m.id} m={m} />
-          ))}
-        </ul>
-      )}
+      </div>
+    );
+  }
+  return (
+    <VirtualList
+      role="log"
+      label={t('conversations.thread.messages')}
+      items={messages}
+      itemKey={(m) => m.id}
+      estimate={64}
+      stickToEnd
+      header={hasOlder ? <OlderButton disabled={loadingOlder} onClick={onOlder} /> : undefined}
+      render={(m) => <Bubble m={m} />}
+    />
+  );
+}
+
+function OlderButton({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div className="p-3 text-center">
+      <Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={onClick}>
+        {t('conversations.thread.older')}
+      </Button>
     </div>
   );
 }

@@ -248,4 +248,16 @@ describe('/ (inbox)', () => {
     await user.keyboard('?');
     expect(await screen.findByRole('dialog', { name: 'Atajos de teclado' })).toBeInTheDocument();
   });
+  it('renders only the rows that fit on screen when the list is long', async () => {
+    const many = Array.from({ length: 300 }, (_, i) => conv({ id: `k${i}`, number: i + 1 }));
+    server.use(
+      ...base(),
+      http.get('*/api/v1/conversations', () => HttpResponse.json({ items: many })),
+    );
+    renderApp('/');
+    await screen.findByRole('link', { name: 'Conversación n.º 1' });
+    const rows = screen.getAllByRole('link', { name: /^Conversación n\.º/ });
+    expect(rows.length).toBeGreaterThan(5);
+    expect(rows.length).toBeLessThan(80);
+  });
 });
