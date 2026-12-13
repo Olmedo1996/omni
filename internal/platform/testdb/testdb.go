@@ -8,9 +8,12 @@ package testdb
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/url"
+	"os"
+	"sync/atomic"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -46,6 +49,9 @@ type DB struct {
 func New(t testing.TB) *DB {
 	t.Helper()
 	ctx := context.Background()
+	if admin := os.Getenv("OMNI_TEST_PG_URL"); admin != "" {
+		return newOnServer(t, admin)
+	}
 	ctr, err := postgres.Run(ctx, Image,
 		postgres.WithDatabase("omni"),
 		postgres.WithUsername("omni"),
@@ -119,4 +125,35 @@ func open(t testing.TB, u string) *pgxpool.Pool {
 	}
 	t.Cleanup(pool.Close)
 	return pool
+}
+
+var dbSeq atomic.Int64
+
+// newOnServer is the Docker-free path: when OMNI_TEST_PG_URL points to a superuser
+// connection of a running PostgreSQL, every test gets its own database there. It is meant
+// for machines without Docker; CI keeps using Testcontainers.
+func newOnServer(t testing.TB, adminURL string) *DB {
+	t.Helper()
+	ctx := context.Background()
+	name := fmt.Sprintf("omni_t_%d_%d", os.Getpid(), dbSeq.Add(1))
+	admin, err := db.Open(ctx, adminURL)
+	if err != nil {
+		t.Fatalf("testdb: open admin: %v", err)
+	}
+	if _, err := admin.Exec(ctx, `CREATE DATABASE `+name); err != nil {
+		admin.Close()
+		t.Fatalf("testdb: create database: %v", err)
+	}
+	u, err := url.Parse(adminURL)
+	if err != nil {
+		t.Fatalf("testdb: parse url: %v", err)
+	}
+	u.Path = "/" + name
+	pool := open(t, u.String())
+	t.Cleanup(func() {
+		pool.Close()
+		_, _ = admin.Exec(ctx, `DROP DATABASE IF EXISTS `+name+` WITH (FORCE)`)
+		admin.Close()
+	})
+	return &DB{URL: u.String(), Pool: pool}
 }

@@ -12,7 +12,9 @@ Adaptador `simulator` que emite webhooks firmados reales y permite inyectar dupl
 Probar solo contra proveedores reales (lento, caro, no reproducible).
 
 ## Consecuencias
-A completar al pasar a Accepted (positivas, negativas, riesgos).
+- Positivas: el núcleo se prueba sin proveedores reales; duplicados, desorden y firmas malas son reproducibles (semilla); la misma herramienta sirve a la prueba de carga (0016).
+- Negativas: hay que mantenerlo alineado con lo que hacen los proveedores reales (su comportamiento se valida con los fixtures de cada canal).
+- Riesgo: que un entorno de producción acepte conexiones falsas. Mitigación: `SIMULATOR_ENABLED` es `false` por defecto en producción.
 
 ## Cómo se verifica
-A completar (test, lint o revisión que comprueba que se cumple).
+Specs 0009 (implementada): tests de `channels` y `channels/simulator`, `TestLoad_SimulatorEnabled`, regla depguard `channels-providers`.
