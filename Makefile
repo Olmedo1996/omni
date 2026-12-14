@@ -39,7 +39,7 @@ db-shell-ro: ## psql como usuario de solo lectura (seguro para Claude)
 	$(COMPOSE) exec -e PGPASSWORD=omni_ro postgres psql -h localhost -U omni_ro -d omni
 
 # ---------- Canales y referencias ----------
-.PHONY: tunnel telegram-webhook whatsapp-hello chatwoot-ref
+.PHONY: tunnel telegram-webhook whatsapp-hello whatsapp-fake chatwoot-ref
 TUNNEL_IMAGE ?= cloudflare/cloudflared:latest
 tunnel: ## URL pública temporal hacia el backend local (webhooks de Telegram/Meta). Copia la URL a PUBLIC_BASE_URL
 	@if command -v cloudflared >/dev/null; then cloudflared tunnel --no-autoupdate --url http://localhost:$${API_PORT:-8080}; \
@@ -48,6 +48,8 @@ telegram-webhook: ## Registra el webhook del bot de Telegram en PUBLIC_BASE_URL 
 	@bash scripts/channels/telegram.sh set-webhook
 whatsapp-hello: ## Envía la plantilla hello_world al número de prueba (docs/guides/channels/WHATSAPP_CLOUD_API.md)
 	@bash scripts/channels/whatsapp.sh hello
+whatsapp-fake: ## Meta falso local para probar WhatsApp sin cuenta de Meta (cmd/fakemeta, guía de WhatsApp)
+	go run ./cmd/fakemeta
 chatwoot-ref: ## Clona/actualiza Chatwoot en ../chatwoot como referencia de solo lectura para Claude
 	@bash scripts/reference/chatwoot.sh
 

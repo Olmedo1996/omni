@@ -368,9 +368,10 @@ describe('/settings/inboxes/$inboxId', () => {
     const token = within(form).getByLabelText('Token de acceso');
     expect(token).toHaveAttribute('type', 'password');
     await user.type(token, 'EAAG-short');
+    await user.type(within(form).getByLabelText('Clave secreta de la app'), 'appsecret0123456');
     await user.click(within(form).getByRole('button', { name: 'Guardar credenciales' }));
     expect(await within(form).findByText(/no tiene los permisos necesarios/)).toBeInTheDocument();
-    expect(bodies[0]).toEqual({ credentials: { access_token: 'EAAG-short' } });
+    expect(bodies[0]).toEqual({ credentials: { access_token: 'EAAG-short', app_secret: 'appsecret0123456' } });
 
     await user.clear(token);
     await user.type(token, 'EAAG-good');

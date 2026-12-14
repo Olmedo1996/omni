@@ -107,7 +107,8 @@ export const inboxes = {
     credentialsInvalidAgent:
       'The channel rejected the token. Messages do not go out until an administrator updates it.',
     replaceTitle: 'Update credentials',
-    replaceHelp: 'Type a new token of the same account, for example when it expires. The webhook URL does not change.',
+    replaceHelp:
+      'Type all the credentials of the same account again, with the new token, for example when it expires. The webhook URL does not change.',
     replace: 'Save credentials',
     replacing: 'Checking…',
     credentialsReplaced: 'Credentials updated. Messages go out again.',

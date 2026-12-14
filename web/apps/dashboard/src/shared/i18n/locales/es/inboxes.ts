@@ -104,7 +104,8 @@ export const inboxes = {
     credentialsInvalidAgent:
       'El canal rechazó el token. Los mensajes no salen hasta que un administrador lo actualice.',
     replaceTitle: 'Actualizar credenciales',
-    replaceHelp: 'Escribe un token nuevo de la misma cuenta, por ejemplo cuando caduca. La URL del webhook no cambia.',
+    replaceHelp:
+      'Escribe de nuevo todas las credenciales de la misma cuenta, con el token nuevo, por ejemplo cuando caduca. La URL del webhook no cambia.',
     replace: 'Guardar credenciales',
     replacing: 'Comprobando…',
     credentialsReplaced: 'Credenciales actualizadas. Los mensajes vuelven a salir.',
