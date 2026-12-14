@@ -35,27 +35,47 @@ type AuthToken struct {
 }
 
 type ChannelConnection struct {
-	ID                 uuid.UUID
-	TenantID           uuid.UUID
-	Provider           string
-	ExternalID         string
-	Status             string
-	Config             []byte
-	CredentialsEnc     []byte
-	WebhookTokenEnc    []byte
-	WebhookTokenHash   []byte
-	KeyID              pgtype.Int2
-	ConnectedAt        *time.Time
-	DisconnectedAt     *time.Time
-	CreatedBy          *uuid.UUID
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
-	CredentialsState   string
-	CredentialsStateAt *time.Time
-	CredentialsVersion int32
-	WebhookState       *string
-	WebhookStateCode   *string
-	WebhookStateAt     *time.Time
+	ID                    uuid.UUID
+	TenantID              uuid.UUID
+	Provider              string
+	ExternalID            string
+	Status                string
+	Config                []byte
+	CredentialsEnc        []byte
+	WebhookTokenEnc       []byte
+	WebhookTokenHash      []byte
+	KeyID                 pgtype.Int2
+	ConnectedAt           *time.Time
+	DisconnectedAt        *time.Time
+	CreatedBy             *uuid.UUID
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
+	CredentialsState      string
+	CredentialsStateAt    *time.Time
+	CredentialsVersion    int32
+	WebhookState          *string
+	WebhookStateCode      *string
+	WebhookStateAt        *time.Time
+	WebhookTokenPrevHash  []byte
+	WebhookTokenPrevUntil *time.Time
+}
+
+type ConnectionHealth struct {
+	ConnectionID     uuid.UUID
+	TenantID         uuid.UUID
+	State            string
+	Reasons          []byte
+	Provider         []byte
+	ProviderFlags    []byte
+	CheckedAt        *time.Time
+	EvaluatedAt      *time.Time
+	CheckStartedAt   *time.Time
+	NextCheckAt      time.Time
+	CheckRequestedAt *time.Time
+	UnknownStreak    int16
+	NotifiedState    *string
+	AlertedProblem   bool
+	UpdatedAt        time.Time
 }
 
 type Contact struct {
@@ -160,19 +180,20 @@ type ConversationTag struct {
 }
 
 type Inbox struct {
-	ID               uuid.UUID
-	TenantID         uuid.UUID
-	ConnectionID     uuid.UUID
-	Name             string
-	ReplyPolicy      string
-	ReopenWindowDays int16
-	SenderNameStyle  string
-	BusinessName     *string
-	Version          int32
-	ArchivedAt       *time.Time
-	CreatedBy        *uuid.UUID
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
+	ID                uuid.UUID
+	TenantID          uuid.UUID
+	ConnectionID      uuid.UUID
+	Name              string
+	ReplyPolicy       string
+	ReopenWindowDays  int16
+	SenderNameStyle   string
+	BusinessName      *string
+	Version           int32
+	ArchivedAt        *time.Time
+	CreatedBy         *uuid.UUID
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	SilenceAlertHours pgtype.Int2
 }
 
 type InboxMember struct {
@@ -354,15 +375,16 @@ type User struct {
 }
 
 type WebhookReceipt struct {
-	ID              uuid.UUID
-	TenantID        uuid.UUID
-	ConnectionID    uuid.UUID
-	ProviderEventID string
-	Kind            string
-	Event           []byte
-	Status          string
-	Outcome         *string
-	ReceivedAt      time.Time
-	ProcessedAt     *time.Time
-	ReplayCount     int32
+	ID               uuid.UUID
+	TenantID         uuid.UUID
+	ConnectionID     uuid.UUID
+	ProviderEventID  string
+	Kind             string
+	Event            []byte
+	Status           string
+	Outcome          *string
+	ReceivedAt       time.Time
+	ProcessedAt      *time.Time
+	ReplayCount      int32
+	ViaPreviousToken bool
 }

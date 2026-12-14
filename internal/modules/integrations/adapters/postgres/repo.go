@@ -122,15 +122,16 @@ func (Repo) ActiveByAccount(ctx context.Context, tenant uuid.UUID, provider, ext
 }
 
 // ActiveByWebhookHash implements app.Repository.
-func (Repo) ActiveByWebhookHash(ctx context.Context, tenant uuid.UUID, hash []byte) (domain.Connection, error) {
+func (Repo) ActiveByWebhookHash(ctx context.Context, tenant uuid.UUID, hash []byte, now time.Time) (domain.Connection, error) {
 	r, err := run(ctx, "get by webhook hash", func(ctx context.Context, q *sqlcgen.Queries) (sqlcgen.GetActiveByWebhookHashRow, error) {
-		return q.GetActiveByWebhookHash(ctx, sqlcgen.GetActiveByWebhookHashParams{TenantID: tenant, Hash: hash})
+		return q.GetActiveByWebhookHash(ctx, sqlcgen.GetActiveByWebhookHashParams{TenantID: tenant, Hash: hash, Now: now})
 	})
 	if err != nil {
 		return domain.Connection{}, err
 	}
 	return domain.Connection{ID: r.ID, TenantID: r.TenantID, Provider: r.Provider, ExternalID: r.ExternalID,
-		Status: domain.Status(r.Status), CredentialsSet: true}, nil
+		Status: domain.Status(r.Status), CredentialsSet: true,
+		ViaPreviousToken: r.ViaPrevious, HasPreviousToken: r.HasPrevious}, nil
 }
 
 // Disconnect implements app.Repository.

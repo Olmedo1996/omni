@@ -36,6 +36,12 @@ type Connection struct {
 	// Webhook is the last registration of the webhook at the provider, for providers that
 	// register it themselves (spec 0021). Pending for the rest.
 	Webhook WebhookRegistration
+	// ViaPreviousToken: the webhook that found the connection used the previous token,
+	// still valid after a rotation (spec 0023 §4). Set only by the webhook lookup.
+	ViaPreviousToken bool
+	// HasPreviousToken: a previous token is still in its grace period. Set only by the
+	// webhook lookup, so the first webhook with the new token can end it.
+	HasPreviousToken bool
 }
 
 // WebhookState is whether omni registered the webhook at the provider (spec 0021).

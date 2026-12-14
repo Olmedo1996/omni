@@ -12,6 +12,8 @@ import (
 // TxRunner opens the transaction of a company (*tx.Runner).
 type TxRunner interface {
 	WithTenant(ctx context.Context, fn func(ctx context.Context) error) error
+	// WithoutTenant opens a global transaction (listing companies for the jobs).
+	WithoutTenant(ctx context.Context, reason string, fn func(ctx context.Context) error) error
 }
 
 // NewConnection is a row to insert. The blobs are already encrypted.
@@ -55,8 +57,9 @@ type Repository interface {
 	// domain.ErrNotFound.
 	ActiveByAccount(ctx context.Context, tenant uuid.UUID, provider, externalID string) (uuid.UUID, error)
 	// ActiveByWebhookHash returns the active connection of the company whose token has
-	// that hash, or domain.ErrNotFound.
-	ActiveByWebhookHash(ctx context.Context, tenant uuid.UUID, hash []byte) (domain.Connection, error)
+	// that hash, or whose previous token has it until its grace ends at now (spec 0023:
+	// ViaPreviousToken and HasPreviousToken are set), or domain.ErrNotFound.
+	ActiveByWebhookHash(ctx context.Context, tenant uuid.UUID, hash []byte, now time.Time) (domain.Connection, error)
 	// Disconnect turns an active connection into a disconnected one and erases its
 	// secrets. It returns false when it was not active (idempotent).
 	Disconnect(ctx context.Context, tenant, id uuid.UUID, now time.Time) (bool, error)

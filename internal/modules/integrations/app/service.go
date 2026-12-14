@@ -35,10 +35,16 @@ type Deps struct {
 	PublicURL string
 	// Cache keeps provider answers for a short time (spec 0020); nil means no cache.
 	Cache Cache
+	// Health stores the health of connections, the rotation of webhook tokens and the
+	// re-encryption (spec 0023); nil turns those use cases off.
+	Health HealthRepository
 }
 
 // Service holds the integrations use cases.
-type Service struct{ d Deps }
+type Service struct {
+	d      Deps
+	health HealthDeps
+}
 
 // NewService returns the use cases over d.
 func NewService(d Deps) *Service { return &Service{d: d} }

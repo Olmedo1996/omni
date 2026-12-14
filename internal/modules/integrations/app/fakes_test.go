@@ -38,6 +38,11 @@ func (f *fakeTx) WithTenant(ctx context.Context, fn func(context.Context) error)
 	return fn(context.WithValue(ctx, txKey{}, true))
 }
 
+func (f *fakeTx) WithoutTenant(ctx context.Context, _ string, fn func(context.Context) error) error {
+	f.opened++
+	return fn(context.WithValue(ctx, txKey{}, true))
+}
+
 // row is a stored connection as the fake repository keeps it.
 type row struct {
 	app.NewConnection
@@ -191,7 +196,7 @@ func newEnvWith(t *testing.T, p domain.Provider, prov *fakeProvider, cache app.C
 
 func (e env) ctx() context.Context { return ptenancy.WithTenantID(context.Background(), e.tenant) }
 
-func (r *fakeRepo) ActiveByWebhookHash(_ context.Context, tenant uuid.UUID, hash []byte) (domain.Connection, error) {
+func (r *fakeRepo) ActiveByWebhookHash(_ context.Context, tenant uuid.UUID, hash []byte, _ time.Time) (domain.Connection, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for _, x := range r.rows {
