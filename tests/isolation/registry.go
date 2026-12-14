@@ -69,6 +69,10 @@ type Operation struct {
 	// with NoCompanyRef when the contract has path, query or body ids.
 	NotACompany string
 
+	// ReadOnly explains why a Tenant operation that is not a GET changes nothing (a
+	// connection check): the suite then does not expect its control to change the company.
+	ReadOnly string
+
 	// Only Tenant: which object goes in each path or query parameter and in each body
 	// property with an id.
 	PathIDs map[string]Ref
@@ -114,5 +118,5 @@ type Module struct {
 
 // Modules are the registries of every module. A new module adds its file here.
 func Modules() []Module {
-	return []Module{platformModule(), identityModule(), tenancyModule(), inboxesModule(), teamsModule(), contactsModule(), channelsModule(), conversationsModule()}
+	return []Module{platformModule(), identityModule(), tenancyModule(), inboxesModule(), teamsModule(), contactsModule(), channelsModule(), conversationsModule(), ssoModule()}
 }
