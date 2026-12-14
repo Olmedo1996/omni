@@ -27,7 +27,7 @@ export function MethodsForm({ settings, busy, saved, error, onSubmit }: MethodsF
   const [f, setF] = useState<SettingsFields>(settings);
   const set = <K extends keyof SettingsFields>(k: K, v: SettingsFields[K]) => setF((s) => ({ ...s, [k]: v }));
   const blockers = ssoOnlyBlockers(settings);
-  const roles = SSO_ROLES.map((r) => ({ value: r, label: t(`sso.roles.${r}`) }));
+  const roles = SSO_ROLES.map((r) => ({ value: r, label: t(`ssoSettings.roles.${r}`) }));
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -38,13 +38,13 @@ export function MethodsForm({ settings, busy, saved, error, onSubmit }: MethodsF
     <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
       <CheckboxField
         id="sso-password-login"
-        label={t('sso.methods.passwordLogin')}
+        label={t('ssoSettings.methods.passwordLogin')}
         checked={f.passwordLoginEnabled}
         onCheckedChange={(v) => set('passwordLoginEnabled', v)}
       />
       <CheckboxField
         id="sso-only"
-        label={t('sso.methods.ssoOnly')}
+        label={t('ssoSettings.methods.ssoOnly')}
         checked={f.ssoOnly}
         // Turning it off is always possible; turning it on needs what the list below names.
         disabled={!f.ssoOnly && blockers.length > 0}
@@ -52,15 +52,15 @@ export function MethodsForm({ settings, busy, saved, error, onSubmit }: MethodsF
       />
       {!f.ssoOnly && blockers.length > 0 ? (
         <div className="text-sm text-muted-foreground">
-          {t('sso.methods.ssoOnlyBlocked')}
+          {t('ssoSettings.methods.ssoOnlyBlocked')}
           <ul className="ml-5 list-disc">
             {blockers.map((b) => (
               <li key={b}>
                 {b === 'provider'
-                  ? t('sso.methods.needsProvider')
+                  ? t('ssoSettings.methods.needsProvider')
                   : b === 'domain'
-                    ? t('sso.methods.needsDomain')
-                    : t('sso.methods.needsSession')}
+                    ? t('ssoSettings.methods.needsDomain')
+                    : t('ssoSettings.methods.needsSession')}
               </li>
             ))}
           </ul>
@@ -69,7 +69,7 @@ export function MethodsForm({ settings, busy, saved, error, onSubmit }: MethodsF
       {f.ssoOnly ? (
         <CheckboxField
           id="sso-admins"
-          label={t('sso.methods.appliesToAdmins')}
+          label={t('ssoSettings.methods.appliesToAdmins')}
           checked={f.ssoAppliesToAdmins}
           onCheckedChange={(v) => set('ssoAppliesToAdmins', v)}
         />
@@ -79,32 +79,32 @@ export function MethodsForm({ settings, busy, saved, error, onSubmit }: MethodsF
         type="number"
         min={1}
         max={MAX_SESSION_HOURS}
-        label={t('sso.methods.sessionMaxHours')}
+        label={t('ssoSettings.methods.sessionMaxHours')}
         value={String(f.sessionMaxHours)}
         onChange={(e) => set('sessionMaxHours', Number.parseInt(e.target.value, 10) || 1)}
       />
       <CheckboxField
         id="sso-auto-provision"
-        label={t('sso.methods.autoProvision')}
+        label={t('ssoSettings.methods.autoProvision')}
         checked={f.autoProvision}
         onCheckedChange={(v) => set('autoProvision', v)}
       />
       <SelectField
         id="sso-default-role"
-        label={t('sso.methods.defaultRole')}
+        label={t('ssoSettings.methods.defaultRole')}
         value={f.defaultRole}
         options={roles}
         onValueChange={(v) => set('defaultRole', v as SettingsFields['defaultRole'])}
       />
       <fieldset className="flex flex-col gap-2">
-        <legend className="text-sm font-medium">{t('sso.methods.mapping')}</legend>
-        <p className="text-sm text-muted-foreground">{t('sso.methods.mappingHint')}</p>
+        <legend className="text-sm font-medium">{t('ssoSettings.methods.mapping')}</legend>
+        <p className="text-sm text-muted-foreground">{t('ssoSettings.methods.mappingHint')}</p>
         {f.roleMapping.map((rule, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: rules have no id and keep their order.
           <div key={i} className="flex items-end gap-2">
             <div className="flex-1">
               <Input
-                aria-label={t('sso.methods.group')}
+                aria-label={t('ssoSettings.methods.group')}
                 value={rule.group}
                 maxLength={255}
                 onChange={(e) =>
@@ -117,7 +117,7 @@ export function MethodsForm({ settings, busy, saved, error, onSubmit }: MethodsF
             </div>
             <SelectField
               id={`sso-rule-role-${i}`}
-              label={t('sso.methods.role')}
+              label={t('ssoSettings.methods.role')}
               value={rule.role}
               options={roles}
               onValueChange={(v) =>
@@ -131,7 +131,7 @@ export function MethodsForm({ settings, busy, saved, error, onSubmit }: MethodsF
               type="button"
               variant="ghost"
               size="icon"
-              aria-label={t('sso.methods.removeRule', { group: rule.group })}
+              aria-label={t('ssoSettings.methods.removeRule', { group: rule.group })}
               onClick={() =>
                 set(
                   'roleMapping',
@@ -150,23 +150,23 @@ export function MethodsForm({ settings, busy, saved, error, onSubmit }: MethodsF
             size="sm"
             onClick={() => set('roleMapping', [...f.roleMapping, { group: '', role: 'agent' }])}
           >
-            {t('sso.methods.addRule')}
+            {t('ssoSettings.methods.addRule')}
           </Button>
         </div>
       </fieldset>
       {f.roleMapping.length > 0 ? (
         <CheckboxField
           id="sso-require-group"
-          label={t('sso.methods.requireGroup')}
+          label={t('ssoSettings.methods.requireGroup')}
           checked={f.requireGroup}
           onCheckedChange={(v) => set('requireGroup', v)}
         />
       ) : null}
       <FormError message={translate(error)} />
-      {saved ? <FormStatus>{t('sso.methods.saved')}</FormStatus> : null}
+      {saved ? <FormStatus>{t('ssoSettings.methods.saved')}</FormStatus> : null}
       <div>
         <Button type="submit" disabled={busy}>
-          {busy ? t('sso.methods.saving') : t('sso.methods.save')}
+          {busy ? t('ssoSettings.methods.saving') : t('ssoSettings.methods.save')}
         </Button>
       </div>
     </form>

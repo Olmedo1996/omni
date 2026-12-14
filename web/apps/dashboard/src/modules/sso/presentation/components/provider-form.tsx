@@ -72,7 +72,7 @@ export function ProviderForm({ initial, busy, error, fieldErrors, onSubmit }: Pr
     <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
       <SelectField
         id="provider-kind"
-        label={t('sso.providerForm.kind')}
+        label={t('ssoSettings.providerForm.kind')}
         value={kind}
         disabled={initial !== undefined}
         onValueChange={(v) => setKind(v as ProviderKind)}
@@ -81,8 +81,8 @@ export function ProviderForm({ initial, busy, error, fieldErrors, onSubmit }: Pr
       <TextField
         id="provider-display-name"
         name="displayName"
-        label={t('sso.providerForm.displayName')}
-        hint={t('sso.providerForm.displayNameHint')}
+        label={t('ssoSettings.providerForm.displayName')}
+        hint={t('ssoSettings.providerForm.displayNameHint')}
         defaultValue={initial?.displayName ?? ''}
         maxLength={MAX_DISPLAY_NAME}
         required
@@ -93,8 +93,8 @@ export function ProviderForm({ initial, busy, error, fieldErrors, onSubmit }: Pr
           id="provider-issuer"
           name="issuer"
           type="url"
-          label={t('sso.providerForm.issuer')}
-          hint={t('sso.providerForm.issuerHint')}
+          label={t('ssoSettings.providerForm.issuer')}
+          hint={t('ssoSettings.providerForm.issuerHint')}
           defaultValue={issuer.issuer ?? ''}
           required
           error={err('issuer.issuer') ?? err('issuer')}
@@ -104,8 +104,8 @@ export function ProviderForm({ initial, busy, error, fieldErrors, onSubmit }: Pr
         <TextField
           id="provider-directory-id"
           name="directoryId"
-          label={t('sso.providerForm.directoryId')}
-          hint={t('sso.providerForm.directoryIdHint')}
+          label={t('ssoSettings.providerForm.directoryId')}
+          hint={t('ssoSettings.providerForm.directoryIdHint')}
           defaultValue={issuer.directoryId ?? ''}
           required
           error={err('issuer.directory_id') ?? err('issuer')}
@@ -116,8 +116,8 @@ export function ProviderForm({ initial, busy, error, fieldErrors, onSubmit }: Pr
           id="provider-base-url"
           name="baseUrl"
           type="url"
-          label={t('sso.providerForm.baseUrl')}
-          hint={t('sso.providerForm.baseUrlHint')}
+          label={t('ssoSettings.providerForm.baseUrl')}
+          hint={t('ssoSettings.providerForm.baseUrlHint')}
           defaultValue={issuer.baseUrl ?? ''}
           required
           error={err('issuer.base_url') ?? err('issuer')}
@@ -127,7 +127,7 @@ export function ProviderForm({ initial, busy, error, fieldErrors, onSubmit }: Pr
         <TextField
           id="provider-realm"
           name="realm"
-          label={t('sso.providerForm.realm')}
+          label={t('ssoSettings.providerForm.realm')}
           defaultValue={issuer.realm ?? ''}
           required
           error={err('issuer.realm')}
@@ -136,7 +136,7 @@ export function ProviderForm({ initial, busy, error, fieldErrors, onSubmit }: Pr
       <TextField
         id="provider-client-id"
         name="clientId"
-        label={t('sso.providerForm.clientId')}
+        label={t('ssoSettings.providerForm.clientId')}
         defaultValue={initial?.clientId ?? ''}
         required
         autoComplete="off"
@@ -147,16 +147,16 @@ export function ProviderForm({ initial, busy, error, fieldErrors, onSubmit }: Pr
         name="clientSecret"
         type="password"
         autoComplete="new-password"
-        label={t('sso.providerForm.clientSecret')}
-        hint={initial ? t('sso.providerForm.clientSecretKeep') : undefined}
+        label={t('ssoSettings.providerForm.clientSecret')}
+        hint={initial ? t('ssoSettings.providerForm.clientSecretKeep') : undefined}
         required={initial === undefined}
         error={err('client_secret')}
       />
       <TextField
         id="provider-groups-claim"
         name="groupsClaim"
-        label={t('sso.providerForm.groupsClaim')}
-        hint={t('sso.providerForm.groupsClaimHint')}
+        label={t('ssoSettings.providerForm.groupsClaim')}
+        hint={t('ssoSettings.providerForm.groupsClaimHint')}
         defaultValue={initial?.groupsClaim ?? ''}
         error={err('groups_claim')}
       />
@@ -164,8 +164,8 @@ export function ProviderForm({ initial, busy, error, fieldErrors, onSubmit }: Pr
         <TextField
           id="provider-hosted-domain"
           name="hostedDomain"
-          label={t('sso.providerForm.hostedDomain')}
-          hint={t('sso.providerForm.hostedDomainHint')}
+          label={t('ssoSettings.providerForm.hostedDomain')}
+          hint={t('ssoSettings.providerForm.hostedDomainHint')}
           defaultValue={initial?.hostedDomain ?? ''}
           error={err('hosted_domain')}
         />
@@ -173,7 +173,11 @@ export function ProviderForm({ initial, busy, error, fieldErrors, onSubmit }: Pr
       <FormError message={translate(error)} />
       <div>
         <Button type="submit" disabled={busy}>
-          {busy ? t('sso.providerForm.saving') : initial ? t('sso.providerForm.save') : t('sso.providerForm.create')}
+          {busy
+            ? t('ssoSettings.providerForm.saving')
+            : initial
+              ? t('ssoSettings.providerForm.save')
+              : t('ssoSettings.providerForm.create')}
         </Button>
       </div>
     </form>

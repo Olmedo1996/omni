@@ -3,6 +3,7 @@
 import { describe, expect, it } from 'vitest';
 
 import i18n from './index';
+import { lazyTexts, loadLazyTexts } from './lazy-texts';
 import { en } from './locales/en';
 import { es } from './locales/es';
 import type { Translation } from './translation';
@@ -31,6 +32,13 @@ function differences(a: Record<string, string>, b: Record<string, string>): stri
 describe('translations', () => {
   it('has the same keys and placeholders in es and en, none empty', () => {
     expect(differences(flatten(es), flatten(en))).toEqual([]);
+  });
+
+  it('has the same keys and placeholders in the lazy texts, and they load in both languages', () => {
+    expect(differences(flatten(lazyTexts.es), flatten(lazyTexts.en))).toEqual([]);
+    loadLazyTexts();
+    expect(i18n.t('ssoSettings.settings.title', { lng: 'es' })).toBe('Inicio de sesión');
+    expect(i18n.t('ssoSettings.settings.title', { lng: 'en' })).toBe(lazyTexts.en.ssoSettings.settings.title);
   });
 
   it('detects a missing key, an empty text and a lost placeholder', () => {

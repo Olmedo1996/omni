@@ -5,13 +5,14 @@ import { initReactI18next } from 'react-i18next';
 
 import { LIMITS } from '@/shared/limits';
 import { type Locale, rememberLocale, resolveLocale, storedLocale } from '@/shared/preferences/locale';
-
+import type { lazyTexts } from './lazy-texts';
 import { en } from './locales/en';
 import { es } from './locales/es';
 
 declare module 'i18next' {
   interface CustomTypeOptions {
-    resources: { translation: typeof es };
+    // The texts of lazy pages are part of the type: a key is checked even before they load.
+    resources: { translation: typeof es & typeof lazyTexts.es };
   }
 }
 
