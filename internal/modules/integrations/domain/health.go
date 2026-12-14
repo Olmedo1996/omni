@@ -33,7 +33,7 @@ func (s HealthState) rank() int {
 // Codes of the reasons (spec 0023 §7). They are fixed words, never the provider's text.
 const (
 	ReasonCredentialsInvalid = "credentials_invalid"
-	ReasonTokenExpiring      = "token_expiring"
+	ReasonTokenExpiring      = "token_expiring" //nolint:gosec // a reason code, not a token
 	ReasonWebhookMoved       = "webhook_moved"
 	ReasonDeliveryErrors     = "delivery_errors"
 	ReasonPhoneRestricted    = "phone_restricted"

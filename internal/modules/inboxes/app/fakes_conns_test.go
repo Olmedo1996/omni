@@ -193,7 +193,7 @@ func (f *fakeConns) RegisterWebhook(ctx context.Context, cid uuid.UUID) (integra
 	return f.registration, nil
 }
 
-func (f *fakeConns) Health(ctx context.Context, cid uuid.UUID) (integrations.HealthView, error) {
+func (f *fakeConns) Health(_ context.Context, cid uuid.UUID) (integrations.HealthView, error) {
 	f.rec("health")
 	if _, ok := f.conns[cid]; !ok {
 		return integrations.HealthView{}, integrations.ErrNotFound

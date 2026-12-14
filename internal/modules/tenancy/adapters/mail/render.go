@@ -87,7 +87,7 @@ func (m Mailer) SendInvitation(ctx context.Context, locale string, e app.Invitat
 // reasonTexts are the reasons of a health alert in words (spec 0023 §7). A code without a
 // text is left out: the email never shows a raw code.
 var reasonTexts = map[string]map[string]string{
-	domain.LocaleES: {
+	domain.LocaleES: { //nolint:gosec // texts of reason codes, no secret
 		"credentials_invalid": "El proveedor rechazó las credenciales.",
 		"webhook_moved":       "El webhook registrado en el proveedor ya no apunta a omni.",
 		"phone_restricted":    "La cuenta está restringida o bloqueada en el proveedor.",
@@ -99,7 +99,7 @@ var reasonTexts = map[string]map[string]string{
 		"receipts_backlog":    "Hay mensajes recibidos esperando ser procesados.",
 		"check_failing":       "omni no pudo consultar al proveedor varias veces seguidas.",
 	},
-	domain.LocaleEN: {
+	domain.LocaleEN: { //nolint:gosec // texts of reason codes, no secret
 		"credentials_invalid": "The provider rejected the credentials.",
 		"webhook_moved":       "The webhook registered at the provider no longer points to omni.",
 		"phone_restricted":    "The account is restricted or blocked at the provider.",
