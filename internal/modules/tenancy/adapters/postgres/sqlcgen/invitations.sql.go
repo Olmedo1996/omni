@@ -46,6 +46,41 @@ func (q *Queries) ConsumeInvitation(ctx context.Context, arg ConsumeInvitationPa
 	return i, err
 }
 
+const consumeInvitationByEmail = `-- name: ConsumeInvitationByEmail :one
+UPDATE invitations
+SET accepted_at = $1::timestamptz, accepted_by = $2
+WHERE tenant_id = $3 AND email = $4
+  AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > $1::timestamptz
+RETURNING id, role
+`
+
+type ConsumeInvitationByEmailParams struct {
+	Now        time.Time
+	AcceptedBy *uuid.UUID
+	TenantID   uuid.UUID
+	Email      string
+}
+
+type ConsumeInvitationByEmailRow struct {
+	ID   uuid.UUID
+	Role string
+}
+
+// A login through the company's provider (spec 0022) accepts the open invitation of
+// that email: the provider vouched for the address, like the link does. One use: only
+// one of concurrent logins gets the row.
+func (q *Queries) ConsumeInvitationByEmail(ctx context.Context, arg ConsumeInvitationByEmailParams) (ConsumeInvitationByEmailRow, error) {
+	row := q.db.QueryRow(ctx, consumeInvitationByEmail,
+		arg.Now,
+		arg.AcceptedBy,
+		arg.TenantID,
+		arg.Email,
+	)
+	var i ConsumeInvitationByEmailRow
+	err := row.Scan(&i.ID, &i.Role)
+	return i, err
+}
+
 const extendInvitation = `-- name: ExtendInvitation :execrows
 UPDATE invitations
 SET expires_at = $1

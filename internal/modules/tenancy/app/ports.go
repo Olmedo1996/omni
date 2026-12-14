@@ -120,6 +120,9 @@ type Invitations interface {
 	// open and unexpired. acceptedBy may be uuid.Nil (SetAcceptedBy later).
 	Consume(ctx context.Context, tenantID uuid.UUID, hash []byte, acceptedBy uuid.UUID, now time.Time) (Invitation, error)
 	SetAcceptedBy(ctx context.Context, tenantID, id, userID uuid.UUID) error
+	// ConsumeByEmail accepts the open, unexpired invitation of email (spec 0022: a login
+	// through the company's provider); domain.ErrNotFound when there is none.
+	ConsumeByEmail(ctx context.Context, tenantID uuid.UUID, email string, acceptedBy uuid.UUID, now time.Time) (Invitation, error)
 }
 
 // Installation is the one row of the first-admin setup (global).

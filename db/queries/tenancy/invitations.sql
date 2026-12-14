@@ -64,3 +64,13 @@ RETURNING id, email, role;
 UPDATE invitations
 SET accepted_by = @accepted_by
 WHERE tenant_id = @tenant_id AND id = @id;
+
+-- name: ConsumeInvitationByEmail :one
+-- A login through the company's provider (spec 0022) accepts the open invitation of
+-- that email: the provider vouched for the address, like the link does. One use: only
+-- one of concurrent logins gets the row.
+UPDATE invitations
+SET accepted_at = @now::timestamptz, accepted_by = @accepted_by
+WHERE tenant_id = @tenant_id AND email = @email
+  AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > @now::timestamptz
+RETURNING id, role;
