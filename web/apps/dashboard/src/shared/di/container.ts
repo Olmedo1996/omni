@@ -74,6 +74,7 @@ import {
   createListInboxMembers,
   createListProviders,
   createReconnectInbox,
+  createRegisterInboxWebhook,
   createRemoveInboxMember,
   createReplaceInboxCredentials,
   createUpdateInbox,
@@ -83,6 +84,7 @@ import {
   type ListInboxMembers,
   type ListProviders,
   type ReconnectInbox,
+  type RegisterInboxWebhook,
   type RemoveInboxMember,
   type ReplaceInboxCredentials,
   type UpdateInbox,
@@ -195,6 +197,7 @@ export interface Container {
     disconnect: DisconnectInbox;
     reconnect: ReconnectInbox;
     replaceCredentials: ReplaceInboxCredentials;
+    registerWebhook: RegisterInboxWebhook;
     archive: ArchiveInbox;
   };
   teams: {
@@ -314,6 +317,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
       disconnect: createDisconnectInbox(inboxes),
       reconnect: createReconnectInbox(inboxes),
       replaceCredentials: createReplaceInboxCredentials(inboxes),
+      registerWebhook: createRegisterInboxWebhook(inboxes),
       archive: createArchiveInbox(inboxes),
     },
     teams: {

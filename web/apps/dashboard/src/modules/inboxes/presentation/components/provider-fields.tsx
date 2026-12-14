@@ -45,7 +45,11 @@ export function ProviderFields({ provider, values, onChange, errors, idPrefix, d
             disabled={disabled}
             value={values[f.key] ?? ''}
             onChange={(e) => onChange(f.key, e.target.value)}
-            hint={secret ? t('inboxes.wizard.account.secretHint') : undefined}
+            hint={
+              [text.hint(provider.key, f.key), secret ? t('inboxes.wizard.account.secretHint') : undefined]
+                .filter(Boolean)
+                .join(' ') || undefined
+            }
             error={translate(errors[`${secret ? 'credentials' : 'config'}.${f.key}`])}
           />
         );

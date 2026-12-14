@@ -12,6 +12,7 @@ export type RemoveInboxMember = (id: string, userId: string) => Promise<void>;
 export type DisconnectInbox = (id: string) => Promise<void>;
 export type ReconnectInbox = (id: string, input: Reconnection) => Promise<Inbox>;
 export type ReplaceInboxCredentials = (id: string, credentials: Record<string, string>) => Promise<Inbox>;
+export type RegisterInboxWebhook = (id: string) => Promise<Inbox>;
 export type ArchiveInbox = (id: string) => Promise<void>;
 
 const byName =
@@ -87,6 +88,10 @@ export function createReconnectInbox(api: InboxesApiPort): ReconnectInbox {
 
 export function createReplaceInboxCredentials(api: InboxesApiPort): ReplaceInboxCredentials {
   return (id, credentials) => api.replaceCredentials(id, withoutEmpty(credentials));
+}
+
+export function createRegisterInboxWebhook(api: InboxesApiPort): RegisterInboxWebhook {
+  return (id) => api.registerWebhook(id);
 }
 
 export function createArchiveInbox(api: InboxesApiPort): ArchiveInbox {

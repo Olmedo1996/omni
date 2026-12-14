@@ -244,4 +244,21 @@ describe('WhatsApp composer (spec 0020)', () => {
     expect(screen.getByText('la factura')).toBeInTheDocument();
     expect(screen.getByText('Mensaje no compatible')).toBeInTheDocument();
   });
+
+  it('says why a Telegram message failed when the agent can act on it (spec 0021)', async () => {
+    const out = { direction: 'outgoing', sender_type: 'user', sender_id: ME.id, delivery_status: 'failed' };
+    server.use(
+      ...base(conv({ channel: { templates: false, max_text_length: 4096 } }), [
+        message({ id: 'a', seq: 1, body: 'Hola', ...out, failure_code: 'blocked' }),
+        message({ id: 'b', seq: 2, body: 'Seguís?', ...out, failure_code: 'chat_not_found' }),
+        message({ id: 'c', seq: 3, body: 'Último', ...out, failure_code: 'rejected' }),
+      ]),
+    );
+    renderApp('/c/k1');
+    expect(
+      await screen.findByText('No se pudo entregar: el cliente bloqueó el bot o borró su cuenta de Telegram'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('No se pudo entregar: Telegram no encuentra este chat')).toBeInTheDocument();
+    expect(screen.getByText('No se pudo entregar')).toBeInTheDocument();
+  });
 });

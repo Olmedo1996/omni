@@ -23,10 +23,18 @@ import { cx as cn } from '../view-models/classes';
 import { useDateText } from '../view-models/dates';
 import { VirtualList } from './virtual-list';
 
+/** Failures with a reason the agent can act on (spec 0021); the rest say only that it failed. */
+const FAILURE_REASONS = ['blocked', 'chat_not_found'] as const;
+type FailureReason = (typeof FAILURE_REASONS)[number];
+const isFailureReason = (code: string | null): code is FailureReason => FAILURE_REASONS.some((r) => r === code);
+
 function Delivery({ m }: { m: Message }) {
   const { t } = useTranslation();
   if (m.kind === 'note' || m.direction !== 'outgoing' || m.deliveryStatus === 'none') return null;
-  const label = t(`conversations.delivery.${m.deliveryStatus}`);
+  let label: string = t(`conversations.delivery.${m.deliveryStatus}`);
+  if (m.deliveryStatus === 'failed' && isFailureReason(m.failureCode)) {
+    label = `${label}: ${t(`conversations.failure.${m.failureCode}`)}`;
+  }
   const Icon =
     m.deliveryStatus === 'pending'
       ? ClockIcon

@@ -86,6 +86,7 @@ export const inboxes = {
     credentialsSet: 'Saved. They cannot be viewed again.',
     webhook: 'Webhook URL',
     webhookHelp: 'Paste it in the channel panel. Treat it as a secret.',
+    webhookRegisteredHelp: 'Omni registers it at the channel for you: no need to paste it. Treat it as a secret.',
     webhookNone: 'It cannot be shown. Reconnect the inbox to get a new one.',
     copy: 'Copy',
     copied: 'Copied',
@@ -112,6 +113,20 @@ export const inboxes = {
     replace: 'Save credentials',
     replacing: 'Checking…',
     credentialsReplaced: 'Credentials updated. Messages go out again.',
+    registration: {
+      label: 'Registration at the channel',
+      pending: 'Not registered at the channel yet: no messages arrive. Register it again.',
+      registered: 'Registered on {{date}}. Messages arrive on their own.',
+      failed: {
+        url_rejected:
+          "The channel does not accept Omni's public URL: it must be https and reachable from the internet. No messages arrive.",
+        credentials_rejected: 'The channel rejected the token. Update it below: saving it registers again.',
+        unavailable: 'The channel could not be reached. No messages arrive until you register it again.',
+      },
+      retry: 'Register again',
+      retrying: 'Registering…',
+    },
+    openBot: 'Open in Telegram',
   },
   wizard: {
     title: 'New inbox',
@@ -157,6 +172,15 @@ export const inboxes = {
         verified_name: 'Verified name',
       },
     },
+    telegram: {
+      name: 'Telegram',
+      fields: {
+        bot_token: 'Bot token',
+        bot_username: 'Bot username',
+        bot_name: 'Bot name',
+      },
+      hints: { bot_token: '@BotFather gives it to you when you create the bot with /newbot.' },
+    },
   },
   errors: {
     forbidden: 'Your role does not allow this.',
@@ -180,6 +204,7 @@ export const inboxes = {
     missingPermission:
       'The token lacks the permissions needed. Generate it with whatsapp_business_messaging and whatsapp_business_management.',
     notConnected: 'The inbox is disconnected. Reconnect it instead of changing the token.',
+    capabilityUnsupported: 'This channel does not allow it.',
   },
   webhooks: {
     title: 'Webhook diagnostics',

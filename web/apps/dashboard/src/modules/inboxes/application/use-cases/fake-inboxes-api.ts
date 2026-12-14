@@ -16,6 +16,7 @@ export function fakeInboxesApi(overrides: Partial<InboxesApiPort> = {}): Inboxes
     'disconnect',
     'reconnect',
     'replaceCredentials',
+    'registerWebhook',
     'archive',
   ];
   return Object.fromEntries(names.map((n) => [n, overrides[n] ?? notFaked(n)])) as unknown as InboxesApiPort;
