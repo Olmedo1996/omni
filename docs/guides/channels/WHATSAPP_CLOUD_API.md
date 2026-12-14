@@ -38,6 +38,7 @@ En *API Setup*:
 1. Pulsa **Generate access token** (token temporal: caduca en unas 24 h; para algo estable, el Paso 5.1).
 2. **From**: deja el número de prueba. **To**: añade tu móvil y confirma el código que te llega por WhatsApp (pocos destinatarios de prueba, el panel indica el máximo).
 3. Pulsa **Send message**: te llega la plantilla «Hello World».
+   Si Meta responde `131030` (destinatario no permitido) con un móvil de Argentina, prueba a registrarlo y enviarlo con y sin el `9` después del `54`. Otros usuarios lo informan así y Chatwoot tiene una regla para esa variante, pero la documentación de Meta no lo confirma ([análisis](../../research/chatwoot-whatsapp.md#5-preguntas-abiertas)).
 4. **Responde desde tu móvil** cualquier cosa: eso abre la ventana de 24 h.
 5. Copia a tu `.env` (solo para los scripts de desarrollo; omni guarda las credenciales de cada bandeja cifradas en la base de datos):
    ```bash
