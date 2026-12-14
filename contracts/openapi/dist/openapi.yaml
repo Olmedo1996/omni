@@ -1331,6 +1331,108 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /api/v1/inboxes/{id}/credentials:
+    put:
+      operationId: replaceInboxCredentials
+      summary: Replace the credentials of an inbox
+      description: New credentials for the same account of an active inbox, checked with the provider first. The webhook URL does not change and the credentials become valid again. Permission inboxes.manage. Requires X-CSRF-Token.
+      tags:
+        - inboxes
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReplaceCredentialsRequest'
+      responses:
+        '200':
+          description: The inbox, with its credentials valid again.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Inbox'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: inbox_archived, not_connected (the inbox is disconnected: reconnect it). Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: Code credentials_rejected, external_id_mismatch (the credentials are of another account), phone_not_in_business_account, credentials_missing_permission, or validation_failed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          description: The provider could not be reached (code provider_unavailable) or a dependency is down (code service_unavailable).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/inboxes/{id}/templates:
+    get:
+      operationId: listInboxTemplates
+      summary: Approved templates of the inbox
+      description: The templates the provider account has approved, a page at a time (spec 0020), read from the provider and kept for 5 minutes. Permission inboxes.read and membership of the inbox (admins see all). An inbox that is not yours does not exist (404); a channel without templates is a 409 capability_unsupported.
+      tags:
+        - inboxes
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 512
+      responses:
+        '200':
+          description: A page of templates.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageTemplatePage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: capability_unsupported, inbox_archived, not_connected, credentials_invalid. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          description: The provider could not be reached (code provider_unavailable) or a dependency is down (code service_unavailable).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/v1/inboxes/{id}/webhooks:
     get:
       operationId: listWebhookReceipts
@@ -3015,7 +3117,7 @@ paths:
     post:
       operationId: sendConversationMessage
       summary: Send a message or write an internal note
-      description: 'Permission conversations.write. Requires X-CSRF-Token. Idempotent per client_message_id: a retry returns the first message (200) instead of a duplicate (201). A message (kind message) is queued for delivery and starts as pending; a note is only stored. A resolved conversation is a 409 conversation_resolved (reopen it first); a blocked contact is a 409 contact_not_writable.'
+      description: 'Permission conversations.write. Requires X-CSRF-Token. Idempotent per client_message_id: a retry returns the first message (200) instead of a duplicate (201). A message (kind message) is queued for delivery and starts as pending; a note is only stored. A resolved conversation is a 409 conversation_resolved (reopen it first); a blocked contact is a 409 contact_not_writable. On a channel with a reply window (spec 0020) free text with the window closed is a 422 reply_window_closed; a template (kind template) can always be sent: a template the account does not have approved is a 422 template_not_found and missing or extra variables a 422 template_variables. A channel without templates answers kind template with 422 capability_unsupported; the provider being unreachable while checking the template is a 503 provider_unavailable, credentials the provider rejected a 409 credentials_invalid and a disconnected inbox a 409 not_connected. Text longer than the channel allows is a 422 invalid_message.'
       tags:
         - conversations
       parameters:
@@ -3640,6 +3742,7 @@ components:
       required:
         - key
         - fields
+        - capabilities
       properties:
         key:
           type: string
@@ -3647,6 +3750,8 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ProviderField'
+        capabilities:
+          $ref: '#/components/schemas/ProviderCapabilities'
     ProviderList:
       type: object
       required:
@@ -3697,6 +3802,18 @@ components:
           type: string
           nullable: true
           x-omitempty: true
+        verify_token:
+          type: string
+          nullable: true
+          x-omitempty: true
+          description: The token to type in the provider's webhook settings (Meta's "Verify token"). It is the token of webhook_url, present with it for providers with webhook_verification. Not a provider secret.
+        credentials_state:
+          type: string
+          enum:
+            - ok
+            - invalid
+          x-omitempty: true
+          description: invalid when the provider rejected the credentials while sending; PUT /inboxes/{id}/credentials makes them ok again.
     Inbox:
       type: object
       required:
@@ -4336,6 +4453,8 @@ components:
           format: date-time
           description: When a person first answered the contact; absent until then.
           x-omitempty: true
+        reply_window:
+          $ref: '#/components/schemas/ReplyWindow'
     ConversationList:
       type: object
       required:
@@ -4589,7 +4708,6 @@ components:
       type: object
       required:
         - kind
-        - body
         - client_message_id
       properties:
         kind:
@@ -4597,10 +4715,14 @@ components:
           enum:
             - message
             - note
+            - template
+          description: message and note need body; template needs template and sends an approved template, also with the reply window closed.
         body:
           type: string
           minLength: 1
           maxLength: 20000
+        template:
+          $ref: '#/components/schemas/TemplateToSend'
         client_message_id:
           type: string
           minLength: 1
@@ -4623,6 +4745,7 @@ components:
         - sender_type
         - delivery_status
         - created_at
+        - content_type
       properties:
         id:
           type: string
@@ -4671,6 +4794,26 @@ components:
         failure_code:
           type: string
           nullable: true
+        content_type:
+          type: string
+          enum:
+            - text
+            - image
+            - audio
+            - video
+            - document
+            - sticker
+            - location
+            - contacts
+            - unsupported
+            - template
+          description: What the message is. For media, body holds the caption or the file name (spec 0020).
+        template_name:
+          type: string
+          x-omitempty: true
+        template_language:
+          type: string
+          x-omitempty: true
         created_at:
           type: string
           format: date-time
@@ -4686,6 +4829,91 @@ components:
             $ref: '#/components/schemas/Message'
         has_more:
           type: boolean
+    ProviderCapabilities:
+      type: object
+      description: What the channel supports (spec 0020). The interface adapts to these, never to the provider key.
+      required:
+        - reply_window_hours
+        - templates
+        - webhook_verification
+        - max_text_length
+      properties:
+        reply_window_hours:
+          type: integer
+          minimum: 0
+          description: Hours after the contact's last message during which free text can be sent; 0 means no window.
+        templates:
+          type: boolean
+          description: The channel sends approved templates (GET /inboxes/{id}/templates).
+        webhook_verification:
+          type: boolean
+          description: The provider checks the webhook URL with the verify token (Connection.verify_token).
+        max_text_length:
+          type: integer
+          minimum: 0
+          description: Most characters of a text message; 0 means only the general limit.
+    ReplaceCredentialsRequest:
+      type: object
+      description: New credentials for the same account of an active connection. The webhook URL does not change.
+      required:
+        - credentials
+      properties:
+        credentials:
+          $ref: '#/components/schemas/StringMap'
+    MessageTemplate:
+      type: object
+      description: An approved template of the provider account (spec 0020).
+      required:
+        - name
+        - language
+        - category
+        - body
+        - variables
+      properties:
+        name:
+          type: string
+        language:
+          type: string
+        category:
+          type: string
+        body:
+          type: string
+          description: The body text with its variables, such as {{1}} or {{first_name}}.
+        variables:
+          type: array
+          description: The variables of the body in order of first use.
+          items:
+            type: string
+    MessageTemplatePage:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MessageTemplate'
+        next_cursor:
+          type: string
+          nullable: true
+          x-omitempty: true
+          description: Pass it as cursor for the next page; absent on the last page.
+    ReplyWindow:
+      type: object
+      description: 'Whether free text can be sent now (spec 0020). none: the channel has no window. open: until closes_at. closed: only a template can be sent. Only in GET /conversations/{id}.'
+      required:
+        - state
+      properties:
+        state:
+          type: string
+          enum:
+            - open
+            - closed
+            - none
+        closes_at:
+          type: string
+          format: date-time
+          x-omitempty: true
     ConversationCounts:
       type: object
       required:
@@ -4706,6 +4934,25 @@ components:
         resolved:
           type: integer
           minimum: 0
+    TemplateToSend:
+      type: object
+      required:
+        - name
+        - language
+      properties:
+        name:
+          type: string
+          maxLength: 512
+        language:
+          type: string
+          maxLength: 16
+        variables:
+          type: object
+          maxProperties: 32
+          description: The value of each body variable, by position ("1") or by name.
+          additionalProperties:
+            type: string
+            maxLength: 1024
   parameters:
     IfMatch:
       $ref: '#/components/parameters/IfMatchParameter'

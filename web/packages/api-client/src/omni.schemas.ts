@@ -389,11 +389,32 @@ export interface ProviderField {
 }
 
 /**
+ * What the channel supports (spec 0020). The interface adapts to these, never to the provider key.
+ */
+export interface ProviderCapabilities {
+  /**
+     * Hours after the contact's last message during which free text can be sent; 0 means no window.
+     * @minimum 0
+     */
+  reply_window_hours: number;
+  /** The channel sends approved templates (GET /inboxes/{id}/templates). */
+  templates: boolean;
+  /** The provider checks the webhook URL with the verify token (Connection.verify_token). */
+  webhook_verification: boolean;
+  /**
+     * Most characters of a text message; 0 means only the general limit.
+     * @minimum 0
+     */
+  max_text_length: number;
+}
+
+/**
  * A channel that can be connected and the fields it needs.
  */
 export interface Provider {
   key: string;
   fields: ProviderField[];
+  capabilities: ProviderCapabilities;
 }
 
 export interface ProviderList {
@@ -409,6 +430,17 @@ export const ConnectionStatus = {
 } as const;
 
 export type ConnectionConfig = {[key: string]: string};
+
+/**
+ * invalid when the provider rejected the credentials while sending; PUT /inboxes/{id}/credentials makes them ok again.
+ */
+export type ConnectionCredentialsState = typeof ConnectionCredentialsState[keyof typeof ConnectionCredentialsState];
+
+
+export const ConnectionCredentialsState = {
+  ok: 'ok',
+  invalid: 'invalid',
+} as const;
 
 /**
  * The account an inbox listens on. Everybody who sees the inbox gets provider and status.
@@ -429,6 +461,13 @@ export interface Connection {
   disconnected_at?: string | null;
   /** @nullable */
   webhook_url?: string | null;
+  /**
+     * The token to type in the provider's webhook settings (Meta's "Verify token"). It is the token of webhook_url, present with it for providers with webhook_verification. Not a provider secret.
+     * @nullable
+     */
+  verify_token?: string | null;
+  /** invalid when the provider rejected the credentials while sending; PUT /inboxes/{id}/credentials makes them ok again. */
+  credentials_state?: ConnectionCredentialsState;
 }
 
 export type InboxMyAccess = typeof InboxMyAccess[keyof typeof InboxMyAccess];
@@ -794,6 +833,23 @@ export const ConversationPriority = {
   urgent: 'urgent',
 } as const;
 
+export type ReplyWindowState = typeof ReplyWindowState[keyof typeof ReplyWindowState];
+
+
+export const ReplyWindowState = {
+  open: 'open',
+  closed: 'closed',
+  none: 'none',
+} as const;
+
+/**
+ * Whether free text can be sent now (spec 0020). none: the channel has no window. open: until closes_at. closed: only a template can be sent. Only in GET /conversations/{id}.
+ */
+export interface ReplyWindow {
+  state: ReplyWindowState;
+  closes_at?: string;
+}
+
 /**
  * A conversation between a contact and a company through one inbox (spec 0011).
  */
@@ -833,6 +889,7 @@ export interface Conversation {
   last_message_direction?: ConversationLastMessageDirection;
   /** When a person first answered the contact; absent until then. */
   first_reply_at?: string;
+  reply_window?: ReplyWindow;
 }
 
 export interface ConversationList {
@@ -986,21 +1043,41 @@ export interface AddTeamMembersRequest {
   user_ids: string[];
 }
 
+/**
+ * message and note need body; template needs template and sends an approved template, also with the reply window closed.
+ */
 export type SendMessageRequestKind = typeof SendMessageRequestKind[keyof typeof SendMessageRequestKind];
 
 
 export const SendMessageRequestKind = {
   message: 'message',
   note: 'note',
+  template: 'template',
 } as const;
 
+/**
+ * The value of each body variable, by position ("1") or by name.
+ */
+export type TemplateToSendVariables = {[key: string]: string};
+
+export interface TemplateToSend {
+  /** @maxLength 512 */
+  name: string;
+  /** @maxLength 16 */
+  language: string;
+  /** The value of each body variable, by position ("1") or by name. */
+  variables?: TemplateToSendVariables;
+}
+
 export interface SendMessageRequest {
+  /** message and note need body; template needs template and sends an approved template, also with the reply window closed. */
   kind: SendMessageRequestKind;
   /**
      * @minLength 1
      * @maxLength 20000
      */
-  body: string;
+  body?: string;
+  template?: TemplateToSend;
   /**
      * Idempotency key chosen by the composer; the same one returns the same message.
      * @minLength 1
@@ -1052,6 +1129,25 @@ export const MessageDeliveryStatus = {
   unknown: 'unknown',
 } as const;
 
+/**
+ * What the message is. For media, body holds the caption or the file name (spec 0020).
+ */
+export type MessageContentType = typeof MessageContentType[keyof typeof MessageContentType];
+
+
+export const MessageContentType = {
+  text: 'text',
+  image: 'image',
+  audio: 'audio',
+  video: 'video',
+  document: 'document',
+  sticker: 'sticker',
+  location: 'location',
+  contacts: 'contacts',
+  unsupported: 'unsupported',
+  template: 'template',
+} as const;
+
 export interface Message {
   id: string;
   conversation_id: string;
@@ -1067,12 +1163,45 @@ export interface Message {
   delivery_status: MessageDeliveryStatus;
   /** @nullable */
   failure_code?: string | null;
+  /** What the message is. For media, body holds the caption or the file name (spec 0020). */
+  content_type: MessageContentType;
+  template_name?: string;
+  template_language?: string;
   created_at: string;
 }
 
 export interface MessageList {
   items: Message[];
   has_more: boolean;
+}
+
+/**
+ * New credentials for the same account of an active connection. The webhook URL does not change.
+ */
+export interface ReplaceCredentialsRequest {
+  credentials: StringMap;
+}
+
+/**
+ * An approved template of the provider account (spec 0020).
+ */
+export interface MessageTemplate {
+  name: string;
+  language: string;
+  category: string;
+  /** The body text with its variables, such as {{1}} or {{first_name}}. */
+  body: string;
+  /** The variables of the body in order of first use. */
+  variables: string[];
+}
+
+export interface MessageTemplatePage {
+  items: MessageTemplate[];
+  /**
+     * Pass it as cursor for the next page; absent on the last page.
+     * @nullable
+     */
+  next_cursor?: string | null;
 }
 
 export interface ConversationCounts {
@@ -1163,6 +1292,11 @@ export type IfMatchParameterParameter = string;
 
 export type ListInboxesParams = {
   include_archived?: boolean;
+};
+
+export type ListInboxTemplatesParams = {
+  /** @maxLength 512 */
+  cursor?: string;
 };
 
 export type ListWebhookReceiptsParams = {

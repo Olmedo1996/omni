@@ -79,4 +79,7 @@ var (
 type Details struct {
 	Connection
 	WebhookURL string
+	// VerifyToken is the token of WebhookURL when the provider checks the URL with one
+	// (Capabilities.WebhookVerification); the administrator types it at the provider.
+	VerifyToken string
 }

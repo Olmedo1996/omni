@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/google/uuid"
 
@@ -67,7 +68,7 @@ type Deliverer interface {
 	Deliver(ctx context.Context, r DeliveryRequest) (providerMessageID string, err error)
 }
 
-// SendInput is a message or note written by an agent.
+// SendInput is a message or note written by an agent, or an approved template.
 type SendInput struct {
 	Kind            domain.MessageKind
 	Body            string
@@ -75,20 +76,59 @@ type SendInput struct {
 	// LastSeenSeq is the last contact message the composer had on screen. When the contact
 	// wrote after it, the message is refused (ErrNewMessages) so nobody answers blind.
 	LastSeenSeq *int64
+	// Template, with Kind message, sends an approved template of the provider instead of
+	// Body (spec 0020). It can be sent with the reply window closed.
+	Template *domain.TemplateRequest
+}
+
+func (in SendInput) validate() error {
+	if domain.ValidateClientID(in.ClientMessageID) != nil {
+		return domain.ErrInvalidMessage
+	}
+	switch {
+	case in.Template != nil:
+		if in.Kind != domain.KindMessage {
+			return domain.ErrInvalidMessage
+		}
+		return in.Template.Validate()
+	case in.Kind == domain.KindMessage || in.Kind == domain.KindNote:
+		return domain.ValidateBody(in.Body)
+	}
+	return domain.ErrInvalidMessage
 }
 
 // Send stores an outgoing message or internal note and queues its delivery, in one
 // transaction. It is idempotent per (conversation, ClientMessageID): a retry returns the
 // first message with created=false.
+//
+// A template is first looked up and filled at the provider, with no transaction open;
+// a retry that finds its first message does not ask the provider again.
 func (s *Service) Send(ctx context.Context, conversation uuid.UUID, in SendInput) (m domain.Message, created bool, err error) {
 	a, err := s.d.Auth.Write(ctx)
 	if err != nil {
 		return m, false, err
 	}
-	if (in.Kind != domain.KindMessage && in.Kind != domain.KindNote) || domain.ValidateBody(in.Body) != nil || domain.ValidateClientID(in.ClientMessageID) != nil {
-		return m, false, domain.ErrInvalidMessage
+	if err := in.validate(); err != nil {
+		return m, false, err
 	}
-	err = s.d.Tx.WithTenant(ctxTenant(ctx, a), func(ctx context.Context) error {
+	ctx = ctxTenant(ctx, a)
+	body := in.Body
+	if in.Template != nil {
+		prev, found, err := s.sentBefore(ctx, a, conversation, in.ClientMessageID)
+		switch {
+		case err != nil:
+			return m, false, err
+		case found:
+			return prev, false, nil
+		}
+		if body, err = s.renderTemplate(ctx, a, conversation, *in.Template); err != nil {
+			return m, false, err
+		}
+		if domain.ValidateBody(body) != nil {
+			return m, false, domain.ErrTemplateVariables
+		}
+	}
+	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
 		// The row lock turns two requests with the same client id into a queue: the second
 		// finds the first one's message. The unique index is the safety net.
 		c, err := s.d.Repo.Lock(ctx, conversation)
@@ -108,25 +148,10 @@ func (s *Service) Send(ctx context.Context, conversation uuid.UUID, in SendInput
 		}
 		delivery := domain.DeliveryNone
 		if in.Kind == domain.KindMessage {
-			if !c.Status.Active() {
-				return domain.ErrConversationResolved
-			}
-			ok, err := s.d.Contacts.Writable(ctx, c.ContactID)
-			if err != nil {
+			if err := s.canAnswer(ctx, a, c, in); err != nil {
 				return err
-			}
-			if !ok {
-				return domain.ErrContactBlocked
 			}
 			delivery = domain.DeliveryPending
-			if only, err := s.d.Inboxes.AssigneeOnly(ctx, c.InboxID); err != nil {
-				return err
-			} else if only && (c.AssigneeID == nil || *c.AssigneeID != a.UserID) {
-				return domain.ErrNotAssignee
-			}
-			if in.LastSeenSeq != nil && c.LastIncomingSeq > *in.LastSeenSeq {
-				return domain.ErrNewMessages
-			}
 		}
 		now := s.d.Clock.Now()
 		seq, err := s.d.Messages.AllocateSeq(ctx, conversation, false, now)
@@ -134,17 +159,22 @@ func (s *Service) Send(ctx context.Context, conversation uuid.UUID, in SendInput
 			return err
 		}
 		uid, cid := a.UserID, in.ClientMessageID
-		m, err = s.d.Messages.Insert(ctx, domain.Message{
+		msg := domain.Message{
 			ID: s.d.IDs.New(), ConversationID: conversation, Seq: seq, Direction: domain.DirectionOutgoing, Kind: in.Kind,
-			Body: in.Body, SenderType: domain.ActorUser, SenderID: &uid, ClientMessageID: &cid, Delivery: delivery,
+			Body: body, SenderType: domain.ActorUser, SenderID: &uid, ClientMessageID: &cid, Delivery: delivery,
 			CreatedAt: now, UpdatedAt: now,
-		})
+		}
+		if t := in.Template; t != nil {
+			name, lang := t.Name, t.Language
+			msg.ContentType, msg.TemplateName, msg.TemplateLanguage, msg.TemplateVariables = domain.ContentTemplate, &name, &lang, t.Variables
+		}
+		m, err = s.d.Messages.Insert(ctx, msg)
 		if err != nil {
 			return err
 		}
 		created = true
 		if in.Kind == domain.KindMessage {
-			if err := s.d.Repo.SetLastMessage(ctx, conversation, domain.Preview(in.Body), string(domain.DirectionOutgoing), true, now); err != nil {
+			if err := s.d.Repo.SetLastMessage(ctx, conversation, domain.Preview(body), string(domain.DirectionOutgoing), true, now); err != nil {
 				return err
 			}
 		}
@@ -157,6 +187,115 @@ func (s *Service) Send(ctx context.Context, conversation uuid.UUID, in SendInput
 		return nil
 	})
 	return m, created, err
+}
+
+// canAnswer checks, under the row lock, that the agent may send a message to the contact
+// now: the conversation is active, the contact writable, the reply policy allows them,
+// they saw the last message, and on a channel with a reply window free text is sent only
+// while it is open (spec 0020 §5.2).
+func (s *Service) canAnswer(ctx context.Context, a Actor, c domain.Conversation, in SendInput) error {
+	if !c.Status.Active() {
+		return domain.ErrConversationResolved
+	}
+	ok, err := s.d.Contacts.Writable(ctx, c.ContactID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return domain.ErrContactBlocked
+	}
+	if only, err := s.d.Inboxes.AssigneeOnly(ctx, c.InboxID); err != nil {
+		return err
+	} else if only && (c.AssigneeID == nil || *c.AssigneeID != a.UserID) {
+		return domain.ErrNotAssignee
+	}
+	if in.LastSeenSeq != nil && c.LastIncomingSeq > *in.LastSeenSeq {
+		return domain.ErrNewMessages
+	}
+	if in.Template != nil || s.d.Channels == nil {
+		return nil
+	}
+	w, caps, err := s.window(ctx, c)
+	if err != nil {
+		return err
+	}
+	if caps.MaxTextLength > 0 && utf8.RuneCountInString(in.Body) > caps.MaxTextLength {
+		return domain.ErrInvalidMessage
+	}
+	if w.State == domain.WindowClosed {
+		return domain.ErrReplyWindowClosed
+	}
+	return nil
+}
+
+// window is the reply window of the conversation now, with the capabilities of its
+// channel, in the transaction of ctx.
+func (s *Service) window(ctx context.Context, c domain.Conversation) (domain.ReplyWindow, ChannelCaps, error) {
+	conn, provider, err := s.d.Inboxes.Channel(ctx, c.InboxID)
+	if err != nil {
+		return domain.ReplyWindow{}, ChannelCaps{}, err
+	}
+	caps := s.caps(provider)
+	if caps.ReplyWindow <= 0 {
+		return domain.ReplyWindow{State: domain.WindowNone}, caps, nil
+	}
+	_, last, err := s.d.Contacts.ReplyTarget(ctx, c.ContactID, conn)
+	if err != nil && !errors.Is(err, domain.ErrNotFound) {
+		return domain.ReplyWindow{}, ChannelCaps{}, err
+	}
+	return domain.WindowAt(caps.ReplyWindow, last, s.d.Clock.Now()), caps, nil
+}
+
+// sentBefore finds, in a short read, the message an earlier request with the same client
+// id stored, after checking the person may see the conversation.
+func (s *Service) sentBefore(ctx context.Context, a Actor, conversation uuid.UUID, clientID string) (m domain.Message, found bool, err error) {
+	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+		c, err := s.d.Repo.Get(ctx, conversation)
+		if err != nil {
+			return err
+		}
+		if err := s.visible(ctx, a, c); err != nil {
+			return err
+		}
+		m, err = s.d.Messages.ByClientID(ctx, conversation, clientID)
+		switch {
+		case err == nil:
+			found = true
+			return nil
+		case errors.Is(err, domain.ErrNotFound):
+			return nil
+		}
+		return err
+	})
+	return m, found, err
+}
+
+// renderTemplate finds the channel of the conversation in a short read and then, with no
+// transaction open, asks the provider for the approved template and fills it.
+func (s *Service) renderTemplate(ctx context.Context, a Actor, conversation uuid.UUID, t domain.TemplateRequest) (string, error) {
+	var conn uuid.UUID
+	err := s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+		c, err := s.d.Repo.Get(ctx, conversation)
+		if err != nil {
+			return err
+		}
+		if err := s.visible(ctx, a, c); err != nil {
+			return err
+		}
+		var provider string
+		conn, provider, err = s.d.Inboxes.Channel(ctx, c.InboxID)
+		if err != nil {
+			return err
+		}
+		if !s.caps(provider).Templates {
+			return domain.ErrCapabilityUnsupported
+		}
+		return nil
+	})
+	if err != nil {
+		return "", err
+	}
+	return s.d.Channels.RenderTemplate(ctx, conn, t)
 }
 
 // Messages returns a page of the conversation, newest first. before is the seq of the last

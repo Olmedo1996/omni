@@ -48,6 +48,7 @@ import type {
   ListContactsParams,
   ListConversationMessagesParams,
   ListConversationsParams,
+  ListInboxTemplatesParams,
   ListInboxesParams,
   ListWebhookReceiptsParams,
   LoginRequest,
@@ -57,12 +58,14 @@ import type {
   MemberList,
   Message,
   MessageList,
+  MessageTemplatePage,
   NotFoundResponse,
   NoteRequest,
   PreconditionRequiredResponse,
   Problem,
   ProviderList,
   ReconnectInboxRequest,
+  ReplaceCredentialsRequest,
   ResetPasswordRequest,
   SendMessageRequest,
   ServiceUnavailableResponse,
@@ -2830,6 +2833,164 @@ export const reconnectInbox = async (id: string,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(reconnectInboxRequest)
+  }
+);}
+
+
+
+export type replaceInboxCredentialsResponse200 = {
+  data: Inbox
+  status: 200
+}
+
+export type replaceInboxCredentialsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type replaceInboxCredentialsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type replaceInboxCredentialsResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type replaceInboxCredentialsResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type replaceInboxCredentialsResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type replaceInboxCredentialsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type replaceInboxCredentialsResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type replaceInboxCredentialsResponseSuccess = (replaceInboxCredentialsResponse200) & {
+  headers: Headers;
+};
+export type replaceInboxCredentialsResponseError = (replaceInboxCredentialsResponse401 | replaceInboxCredentialsResponse403 | replaceInboxCredentialsResponse404 | replaceInboxCredentialsResponse409 | replaceInboxCredentialsResponse422 | replaceInboxCredentialsResponse429 | replaceInboxCredentialsResponse503) & {
+  headers: Headers;
+};
+
+export type replaceInboxCredentialsResponse = (replaceInboxCredentialsResponseSuccess | replaceInboxCredentialsResponseError)
+
+export const getReplaceInboxCredentialsUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/inboxes/${id}/credentials`
+}
+
+/**
+ * New credentials for the same account of an active inbox, checked with the provider first. The webhook URL does not change and the credentials become valid again. Permission inboxes.manage. Requires X-CSRF-Token.
+ * @summary Replace the credentials of an inbox
+ */
+export const replaceInboxCredentials = async (id: string,
+    replaceCredentialsRequest: ReplaceCredentialsRequest, options?: Parameters<typeof customFetch>[1]): Promise<replaceInboxCredentialsResponse> => {
+
+  return customFetch<replaceInboxCredentialsResponse>(getReplaceInboxCredentialsUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(replaceCredentialsRequest)
+  }
+);}
+
+
+
+export type listInboxTemplatesResponse200 = {
+  data: MessageTemplatePage
+  status: 200
+}
+
+export type listInboxTemplatesResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listInboxTemplatesResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listInboxTemplatesResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type listInboxTemplatesResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type listInboxTemplatesResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type listInboxTemplatesResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listInboxTemplatesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type listInboxTemplatesResponseSuccess = (listInboxTemplatesResponse200) & {
+  headers: Headers;
+};
+export type listInboxTemplatesResponseError = (listInboxTemplatesResponse401 | listInboxTemplatesResponse403 | listInboxTemplatesResponse404 | listInboxTemplatesResponse409 | listInboxTemplatesResponse422 | listInboxTemplatesResponse429 | listInboxTemplatesResponse503) & {
+  headers: Headers;
+};
+
+export type listInboxTemplatesResponse = (listInboxTemplatesResponseSuccess | listInboxTemplatesResponseError)
+
+export const getListInboxTemplatesUrl = (id: string,
+    params?: ListInboxTemplatesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/inboxes/${id}/templates?${stringifiedParams}` : `/api/v1/inboxes/${id}/templates`
+}
+
+/**
+ * The templates the provider account has approved, a page at a time (spec 0020), read from the provider and kept for 5 minutes. Permission inboxes.read and membership of the inbox (admins see all). An inbox that is not yours does not exist (404); a channel without templates is a 409 capability_unsupported.
+ * @summary Approved templates of the inbox
+ */
+export const listInboxTemplates = async (id: string,
+    params?: ListInboxTemplatesParams, options?: Parameters<typeof customFetch>[1]): Promise<listInboxTemplatesResponse> => {
+
+  return customFetch<listInboxTemplatesResponse>(getListInboxTemplatesUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 
@@ -5828,7 +5989,7 @@ export const getSendConversationMessageUrl = (id: string,) => {
 }
 
 /**
- * Permission conversations.write. Requires X-CSRF-Token. Idempotent per client_message_id: a retry returns the first message (200) instead of a duplicate (201). A message (kind message) is queued for delivery and starts as pending; a note is only stored. A resolved conversation is a 409 conversation_resolved (reopen it first); a blocked contact is a 409 contact_not_writable.
+ * Permission conversations.write. Requires X-CSRF-Token. Idempotent per client_message_id: a retry returns the first message (200) instead of a duplicate (201). A message (kind message) is queued for delivery and starts as pending; a note is only stored. A resolved conversation is a 409 conversation_resolved (reopen it first); a blocked contact is a 409 contact_not_writable. On a channel with a reply window (spec 0020) free text with the window closed is a 422 reply_window_closed; a template (kind template) can always be sent: a template the account does not have approved is a 422 template_not_found and missing or extra variables a 422 template_variables. A channel without templates answers kind template with 422 capability_unsupported; the provider being unreachable while checking the template is a 503 provider_unavailable, credentials the provider rejected a 409 credentials_invalid and a disconnected inbox a 409 not_connected. Text longer than the channel allows is a 422 invalid_message.
  * @summary Send a message or write an internal note
  */
 export const sendConversationMessage = async (id: string,

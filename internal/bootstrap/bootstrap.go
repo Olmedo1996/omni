@@ -98,6 +98,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	conv := conversations.New(conversations.Deps{
 		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb, integrations: integ}, Contacts: conversationContacts{contacts: con},
 		Teams: tms, Jobs: conversationJobs(infra.Jobs), Deliverer: deliverers(cfg, integ), Publisher: conversationPublisher{},
+		Channels: conversationChannels{integrations: integ},
 	})
 	rt := realtime.New(realtime.Deps{
 		Pool: pool, Logger: logger, Access: realtimeAccess{tenancy: ten, inboxes: inb}, PublicOrigin: cfg.Auth.PublicOrigin(),
@@ -150,6 +151,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 func buildIntegrations(cfg config.Config, pool *pgxpool.Pool, infra Infra, logger *slog.Logger) (*integrations.Module, error) {
 	m := integrations.New(integrations.Deps{
 		Pool: pool, Logger: logger, Keyring: cfg.Keyring, PublicURL: cfg.Auth.PublicURL.String(),
+		Cache: providerCache(infra.Valkey),
 	})
 	if cfg.Env != config.Production {
 		if err := devprovider.Register(m); err != nil {

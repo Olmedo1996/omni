@@ -69,6 +69,10 @@ type Connections interface {
 	List(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]integrations.Connection, error)
 	Details(ctx context.Context, id uuid.UUID) (integrations.Details, error)
 	Record(ctx context.Context, provider, action, result string)
+	// Spec 0020.
+	PrepareReplacement(ctx context.Context, id uuid.UUID, credentials map[string]string) (integrations.Prepared, error)
+	ReplaceCredentialsTx(ctx context.Context, id uuid.UUID, p integrations.Prepared) (integrations.Connection, error)
+	Templates(ctx context.Context, id uuid.UUID, cursor string) (integrations.TemplatePage, error)
 }
 
 // NewInbox is an inbox to insert.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -395,4 +396,51 @@ func TestTemplates_ApprovedBodyOnly(t *testing.T) {
 
 	_, err = c.Templates(context.Background(), wabaID, token, "../../x")
 	require.ErrorIs(t, err, whatsapp.ErrBadTemplate)
+}
+
+func TestTemplateByName_ExactMatchOnly(t *testing.T) {
+	body := fixture(t, "templates.json")
+	_, c := newMeta(t, func(w http.ResponseWriter, r *http.Request) {
+		require.Equal(t, "order_ready", r.URL.Query().Get("name"))
+		require.Equal(t, "es_AR", r.URL.Query().Get("language"))
+		_, _ = w.Write(body)
+	})
+	tpl, err := c.TemplateByName(context.Background(), wabaID, token, "order_ready", "es_AR")
+	require.NoError(t, err)
+	require.Equal(t, []string{"1", "2"}, tpl.Variables)
+
+	// Meta's filter also matches parts of names: "order" is not "order_ready".
+	_, c = newMeta(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(body) })
+	_, err = c.TemplateByName(context.Background(), wabaID, token, "order_ready", "es")
+	require.ErrorIs(t, err, integrations.ErrTemplateNotFound, "same name, another language")
+	_, err = c.TemplateByName(context.Background(), wabaID, token, "with_header_var", "es")
+	require.ErrorIs(t, err, integrations.ErrTemplateNotFound, "a variable outside the body cannot be filled")
+	_, err = c.TemplateByName(context.Background(), wabaID, token, "pending_one", "es")
+	require.ErrorIs(t, err, integrations.ErrTemplateNotFound, "not approved")
+}
+
+func TestProviderTemplates_Errors(t *testing.T) {
+	a := integrations.Account{ExternalID: phoneID,
+		Config:      map[string]string{whatsapp.FieldBusinessAccountID: wabaID},
+		Credentials: map[string]string{whatsapp.FieldAccessToken: token}}
+	status, code := http.StatusUnauthorized, 190
+	_, c := newMeta(t, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(status)
+		_, _ = fmt.Fprintf(w, `{"error":{"code":%d,"message":"x"}}`, code)
+	})
+	p := whatsapp.Provider{Graph: c}
+	_, err := p.Templates(context.Background(), a, "")
+	require.ErrorIs(t, err, integrations.ErrRejected, "an expired token")
+
+	status, code = http.StatusForbidden, 200
+	_, err = p.Templates(context.Background(), a, "")
+	require.ErrorIs(t, err, integrations.ErrUnavailable, "a missing permission must not block sending")
+	_, err = p.Template(context.Background(), a, "order_ready", "es")
+	require.ErrorIs(t, err, integrations.ErrUnavailable)
+
+	var ve *integrations.ValidationError
+	_, err = p.Templates(context.Background(), a, "../x")
+	require.ErrorAs(t, err, &ve)
+	_, err = p.Template(context.Background(), a, "Bad Name", "es")
+	require.ErrorIs(t, err, integrations.ErrTemplateNotFound)
 }

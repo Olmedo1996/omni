@@ -6,10 +6,12 @@ package whatsapp
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 	"regexp"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/Olmedo1996/omni/internal/modules/integrations"
@@ -50,10 +52,20 @@ type Provider struct{ Graph *Client }
 var (
 	_ integrations.Provider  = Provider{}
 	_ integrations.Describer = Provider{}
+	_ integrations.Capable   = Provider{}
 )
 
 // Key implements integrations.Provider.
 func (Provider) Key() string { return Key }
+
+// ReplyWindow is Meta's customer service window: free text only within 24 hours of the
+// contact's last message.
+const ReplyWindow = 24 * time.Hour
+
+// Capabilities implements integrations.Capable.
+func (Provider) Capabilities() integrations.Capabilities {
+	return integrations.Capabilities{ReplyWindow: ReplyWindow, Templates: true, WebhookVerification: true, MaxTextLength: MaxTextLen}
+}
 
 // Fields implements integrations.Provider.
 func (Provider) Fields() []integrations.Field {
@@ -207,4 +219,38 @@ func clip(s string, n int) string {
 		cut--
 	}
 	return s[:cut]
+}
+
+var _ integrations.TemplateSource = Provider{}
+
+// Templates reads one page of the approved templates of the account (spec 0020 §5.3).
+func (p Provider) Templates(ctx context.Context, a integrations.Account, cursor string) (integrations.TemplatePage, error) {
+	page, err := p.Graph.Templates(ctx, a.Config[FieldBusinessAccountID], a.Credentials[FieldAccessToken], cursor)
+	if errors.Is(err, ErrBadTemplate) {
+		return integrations.TemplatePage{}, &integrations.ValidationError{Fields: []integrations.FieldError{{Field: "cursor", Code: "invalid"}}}
+	}
+	return page, templateError(err)
+}
+
+// Template finds the approved template with that name and language.
+func (p Provider) Template(ctx context.Context, a integrations.Account, name, language string) (integrations.Template, error) {
+	t, err := p.Graph.TemplateByName(ctx, a.Config[FieldBusinessAccountID], a.Credentials[FieldAccessToken], name, language)
+	if errors.Is(err, ErrBadTemplate) {
+		// A name or language Meta could never have approved.
+		return integrations.Template{}, integrations.ErrTemplateNotFound
+	}
+	return t, templateError(err)
+}
+
+// templateError cuts a Graph failure while reading templates down to the integrations
+// errors. Only a token failure says the credentials are bad; a missing permission or any
+// other answer is "unavailable", so reading the catalogue never blocks sending.
+func templateError(err error) error {
+	if err == nil || errors.Is(err, integrations.ErrTemplateNotFound) {
+		return err
+	}
+	if ge, ok := AsError(err); ok && ge.Class == ClassToken {
+		return integrations.ErrRejected
+	}
+	return integrations.ErrUnavailable
 }

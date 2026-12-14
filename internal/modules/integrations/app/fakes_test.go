@@ -149,17 +149,23 @@ type env struct {
 
 func newEnv(t *testing.T) env {
 	t.Helper()
+	prov := &fakeProvider{}
+	return newEnvWith(t, prov, prov, nil)
+}
+
+// newEnvWith registers p (built on prov) and uses cache, which may be nil.
+func newEnvWith(t *testing.T, p domain.Provider, prov *fakeProvider, cache app.Cache) env {
+	t.Helper()
 	k, err := credcrypt.NewKeyring("1:" + base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{9}, 32)))
 	require.NoError(t, err)
 	reg := app.NewRegistry()
-	prov := &fakeProvider{}
-	require.NoError(t, reg.Register(prov))
+	require.NoError(t, reg.Register(p))
 	logs := &bytes.Buffer{}
 	e := env{repo: newRepo(), prov: prov, tx: &fakeTx{}, keys: k, logs: logs, tenant: id.New()}
 	e.svc = app.NewService(app.Deps{
 		Tx: e.tx, Repo: e.repo, Registry: reg, Keyring: k, Clock: fixedClock{}, IDs: id.Random{}, Random: rand.Reader,
 		Logger:    slog.New(slog.NewTextHandler(io.MultiWriter(logs), &slog.HandlerOptions{Level: slog.LevelDebug})),
-		PublicURL: "https://app.example.com",
+		PublicURL: "https://app.example.com", Cache: cache,
 	})
 	return e
 }

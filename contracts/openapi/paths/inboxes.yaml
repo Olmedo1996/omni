@@ -521,3 +521,113 @@ replayWebhookReceipt:
         $ref: ../responses/errors.yaml#/TooManyRequests
       '503':
         $ref: ../responses/errors.yaml#/ServiceUnavailable
+inboxTemplates:
+  get:
+    operationId: listInboxTemplates
+    summary: Approved templates of the inbox
+    description: >-
+      The templates the provider account has approved, a page at a time (spec 0020), read from the provider and kept for
+      5 minutes. Permission inboxes.read and membership of the inbox (admins see all). An inbox that is not
+      yours does not exist (404); a channel without templates is a 409 capability_unsupported.
+    tags:
+    - inboxes
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 512
+    responses:
+      '200':
+        description: A page of templates.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/inboxes.yaml#/MessageTemplatePage
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: >-
+          Codes: capability_unsupported, inbox_archived, not_connected, credentials_invalid. Also active_tenant_changed when X-Omni-Tenant names another company than the session's active one.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        description: The provider could not be reached (code provider_unavailable) or a dependency is down (code service_unavailable).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+inboxCredentials:
+  put:
+    operationId: replaceInboxCredentials
+    summary: Replace the credentials of an inbox
+    description: >-
+      New credentials for the same account of an active inbox, checked with the provider first. The webhook URL does not
+      change and the credentials become valid again. Permission inboxes.manage. Requires X-CSRF-Token.
+    tags:
+    - inboxes
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/inboxes.yaml#/ReplaceCredentialsRequest
+    responses:
+      '200':
+        description: The inbox, with its credentials valid again.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/inboxes.yaml#/Inbox
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: >-
+          Codes: inbox_archived, not_connected (the inbox is disconnected: reconnect it). Also active_tenant_changed when X-Omni-Tenant names another company than the session's active one.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        description: >-
+          Code credentials_rejected, external_id_mismatch (the credentials are of another account), phone_not_in_business_account, credentials_missing_permission, or validation_failed.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        description: The provider could not be reached (code provider_unavailable) or a dependency is down (code service_unavailable).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem

@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/Olmedo1996/omni/internal/modules/integrations"
 )
 
 // MaxTextLen is Meta's limit for the body of a text message, in characters.
@@ -138,63 +140,29 @@ func (s Sender) SendTemplate(ctx context.Context, to string, t TemplateSend) (st
 var (
 	templateName = regexp.MustCompile(`^[a-z0-9_]{1,512}$`)
 	languageCode = regexp.MustCompile(`^[A-Za-z]{2,3}(_[A-Za-z0-9]{2,8})?$`)
-	positional   = regexp.MustCompile(`\{\{\s*([0-9]{1,2})\s*\}\}`)
-	namedVar     = regexp.MustCompile(`\{\{\s*([a-z][a-z0-9_]{0,63})\s*\}\}`)
+	cursorRe     = regexp.MustCompile(`^[A-Za-z0-9_=\-]{1,512}$`)
 )
 
 // Template is an approved template as the composer shows it.
-type Template struct {
-	Name      string
-	Language  string
-	Category  string
-	Body      string
-	Named     bool
-	Variables []string // "1", "2"… or the names, in order of first use
-}
-
-// Render fills the body with values; it reports whether every variable has a non-empty
-// value and no value is for a variable the body does not have.
-func (t Template) Render(values map[string]string) (string, bool) {
-	want := map[string]bool{}
-	for _, v := range t.Variables {
-		want[v] = true
-	}
-	if len(values) != len(want) {
-		return "", false
-	}
-	for k, v := range values {
-		if !want[k] || strings.TrimSpace(v) == "" || utf8.RuneCountInString(v) > 1024 {
-			return "", false
-		}
-	}
-	re := positional
-	if t.Named {
-		re = namedVar
-	}
-	out := re.ReplaceAllStringFunc(t.Body, func(m string) string {
-		return values[re.FindStringSubmatch(m)[1]]
-	})
-	return out, true
-}
+type Template = integrations.Template
 
 // TemplatePage is one page of the catalogue; Next is empty on the last page.
-type TemplatePage struct {
-	Templates []Template
-	Next      string
+type TemplatePage = integrations.TemplatePage
+
+type templateData struct {
+	Name            string `json:"name"`
+	Language        string `json:"language"`
+	Status          string `json:"status"`
+	Category        string `json:"category"`
+	ParameterFormat string `json:"parameter_format"`
+	Components      []struct {
+		Type string `json:"type"`
+		Text string `json:"text"`
+	} `json:"components"`
 }
 
 type templatesResponse struct {
-	Data []struct {
-		Name            string `json:"name"`
-		Language        string `json:"language"`
-		Status          string `json:"status"`
-		Category        string `json:"category"`
-		ParameterFormat string `json:"parameter_format"`
-		Components      []struct {
-			Type string `json:"type"`
-			Text string `json:"text"`
-		} `json:"components"`
-	} `json:"data"`
+	Data   []templateData `json:"data"`
 	Paging struct {
 		Cursors struct {
 			After string `json:"after"`
@@ -206,7 +174,7 @@ type templatesResponse struct {
 // TemplatePageSize is how many templates a page asks Meta for.
 const TemplatePageSize = 50
 
-var cursorRe = regexp.MustCompile(`^[A-Za-z0-9_=\-]{1,512}$`)
+const templateFields = "name,language,status,category,parameter_format,components"
 
 // Templates reads one page of the approved templates of the business account. Templates
 // whose body Meta does not give, or that use variables outside the body, are left out:
@@ -216,7 +184,7 @@ func (c *Client) Templates(ctx context.Context, businessAccountID, token, cursor
 		return TemplatePage{}, ErrBadTemplate
 	}
 	q := url.Values{
-		"fields": {"name,language,status,category,parameter_format,components"},
+		"fields": {templateFields},
 		"status": {"APPROVED"},
 		"limit":  {strconv.Itoa(TemplatePageSize)},
 	}
@@ -229,27 +197,9 @@ func (c *Client) Templates(ctx context.Context, businessAccountID, token, cursor
 	}
 	var out TemplatePage
 	for _, d := range r.Data {
-		if d.Status != "APPROVED" || !templateName.MatchString(d.Name) || !languageCode.MatchString(d.Language) {
-			continue
+		if t, ok := usableTemplate(d); ok {
+			out.Templates = append(out.Templates, t)
 		}
-		t := Template{Name: d.Name, Language: d.Language, Category: clip(strings.ToLower(d.Category), 64),
-			Named: strings.EqualFold(d.ParameterFormat, "NAMED")}
-		ok := true
-		for _, comp := range d.Components {
-			switch strings.ToUpper(comp.Type) {
-			case "BODY":
-				t.Body = comp.Text
-			case "HEADER", "BUTTONS":
-				if strings.Contains(comp.Text, "{{") {
-					ok = false
-				}
-			}
-		}
-		if !ok || strings.TrimSpace(t.Body) == "" || len(t.Body) > MaxText {
-			continue
-		}
-		t.Variables = variables(t.Body, t.Named)
-		out.Templates = append(out.Templates, t)
 	}
 	if r.Paging.Next != "" && cursorRe.MatchString(r.Paging.Cursors.After) {
 		out.Next = r.Paging.Cursors.After
@@ -257,21 +207,60 @@ func (c *Client) Templates(ctx context.Context, businessAccountID, token, cursor
 	return out, nil
 }
 
-func variables(body string, named bool) []string {
-	re := positional
-	if named {
-		re = namedVar
+// TemplateByName finds the approved template with exactly that name and language. It
+// returns integrations.ErrTemplateNotFound when there is none omni can send.
+func (c *Client) TemplateByName(ctx context.Context, businessAccountID, token, name, language string) (Template, error) {
+	if !numericID.MatchString(businessAccountID) || !templateName.MatchString(name) || !languageCode.MatchString(language) {
+		return Template{}, ErrBadTemplate
 	}
-	seen := map[string]bool{}
-	var out []string
-	for _, m := range re.FindAllStringSubmatch(body, -1) {
-		if !seen[m[1]] {
-			seen[m[1]] = true
-			out = append(out, m[1])
+	q := url.Values{
+		"fields":   {templateFields},
+		"status":   {"APPROVED"},
+		"name":     {name},
+		"language": {language},
+		"limit":    {strconv.Itoa(TemplatePageSize)},
+	}
+	var r templatesResponse
+	if err := c.call(ctx, http.MethodGet, businessAccountID+"/message_templates", token, q, nil, &r); err != nil {
+		return Template{}, err
+	}
+	// Meta's name filter also matches parts of names: only the exact one counts.
+	for _, d := range r.Data {
+		if d.Name != name || d.Language != language {
+			continue
+		}
+		if t, ok := usableTemplate(d); ok {
+			return t, nil
 		}
 	}
-	if !named {
-		sort.Slice(out, func(i, j int) bool { a, _ := strconv.Atoi(out[i]); b, _ := strconv.Atoi(out[j]); return a < b })
+	return Template{}, integrations.ErrTemplateNotFound
+}
+
+// usableTemplate turns what Meta lists into a Template, or reports false for one omni
+// cannot send: not approved, a name or language out of shape, no body, or variables
+// outside the body.
+func usableTemplate(d templateData) (Template, bool) {
+	if d.Status != "APPROVED" || !templateName.MatchString(d.Name) || !languageCode.MatchString(d.Language) {
+		return Template{}, false
 	}
-	return out
+	t := Template{Name: d.Name, Language: d.Language, Category: clip(strings.ToLower(d.Category), 64),
+		Named: strings.EqualFold(d.ParameterFormat, "NAMED")}
+	for _, comp := range d.Components {
+		switch strings.ToUpper(comp.Type) {
+		case "BODY":
+			t.Body = comp.Text
+		case "HEADER", "BUTTONS":
+			if strings.Contains(comp.Text, "{{") {
+				return Template{}, false
+			}
+		}
+	}
+	if strings.TrimSpace(t.Body) == "" || len(t.Body) > MaxText {
+		return Template{}, false
+	}
+	t.Variables = integrations.BodyVariables(t.Body, t.Named)
+	if len(t.Variables) > integrations.MaxTemplateVariables {
+		return Template{}, false
+	}
+	return t, true
 }

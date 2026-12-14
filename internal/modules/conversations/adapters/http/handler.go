@@ -77,6 +77,13 @@ func ToHTTP(err error) error {
 		{domain.ErrInvalidPriority, http.StatusUnprocessableEntity, "invalid_priority", "The priority is not valid."},
 		{domain.ErrUnknownTeam, http.StatusUnprocessableEntity, "unknown_team", "The team does not exist."},
 		{domain.ErrInvalidTags, http.StatusUnprocessableEntity, "invalid_tags", "At most 10 tags of 32 characters, without control characters."},
+		{domain.ErrReplyWindowClosed, http.StatusUnprocessableEntity, "reply_window_closed", "The contact has not written in the last 24 hours. Send an approved template."},
+		{domain.ErrTemplateNotFound, http.StatusUnprocessableEntity, "template_not_found", "The account has no approved template with that name and language."},
+		{domain.ErrTemplateVariables, http.StatusUnprocessableEntity, "template_variables", "Fill in every variable of the template, and only those."},
+		{domain.ErrCapabilityUnsupported, http.StatusUnprocessableEntity, "capability_unsupported", "This channel does not support it."},
+		{domain.ErrNotConnected, http.StatusConflict, "not_connected", "The inbox is disconnected. An administrator must reconnect it."},
+		{domain.ErrCredentialsInvalid, http.StatusConflict, "credentials_invalid", "The channel rejected the credentials. An administrator must update them."},
+		{domain.ErrProviderUnavailable, http.StatusServiceUnavailable, "provider_unavailable", "The channel could not be reached. Try again."},
 	} {
 		if errors.Is(err, m.err) {
 			return httpx.NewError(m.status, m.code, m.detail)
@@ -124,6 +131,9 @@ func toConversation(v app.View) Conversation {
 	if v.LastMessageDirection != "" {
 		d := ConversationLastMessageDirection(v.LastMessageDirection)
 		out.LastMessageDirection = &d
+	}
+	if w := v.ReplyWindow; w != nil {
+		out.ReplyWindow = &ReplyWindow{State: ReplyWindowState(w.State), ClosesAt: w.ClosesAt}
 	}
 	return out
 }
@@ -262,11 +272,16 @@ func (s *Server) ListConversationEvents(ctx context.Context, req ListConversatio
 }
 
 func toMessage(m domain.Message) Message {
+	content := m.ContentType
+	if content == "" {
+		content = domain.ContentText
+	}
 	return Message{
 		Id: m.ID, ConversationId: m.ConversationID, Seq: m.Seq, Direction: MessageDirection(m.Direction),
 		Kind: MessageKind(m.Kind), Body: m.Body, SenderType: MessageSenderType(m.SenderType), SenderId: m.SenderID,
 		ClientMessageId: m.ClientMessageID, DeliveryStatus: MessageDeliveryStatus(m.Delivery), FailureCode: m.FailureCode,
-		CreatedAt: m.CreatedAt,
+		CreatedAt: m.CreatedAt, ContentType: MessageContentType(content), TemplateName: m.TemplateName,
+		TemplateLanguage: m.TemplateLanguage,
 	}
 }
 
@@ -296,9 +311,23 @@ func (s *Server) SendConversationMessage(ctx context.Context, req SendConversati
 	if req.Body == nil {
 		return nil, httpx.BadRequest("A JSON body is required.")
 	}
-	m, created, err := s.uc.Send(ctx, req.Id, app.SendInput{
-		Kind: domain.MessageKind(req.Body.Kind), Body: req.Body.Body, ClientMessageID: req.Body.ClientMessageId, LastSeenSeq: req.Body.LastSeenSeq,
-	})
+	in := app.SendInput{
+		Kind: domain.MessageKind(req.Body.Kind), Body: deref(req.Body.Body), ClientMessageID: req.Body.ClientMessageId,
+		LastSeenSeq: req.Body.LastSeenSeq,
+	}
+	if req.Body.Kind == SendMessageRequestKindTemplate {
+		// A template is a message whose text comes from the provider.
+		t := req.Body.Template
+		if t == nil {
+			return nil, ToHTTP(domain.ErrInvalidMessage)
+		}
+		in.Kind, in.Body = domain.KindMessage, ""
+		in.Template = &domain.TemplateRequest{Name: t.Name, Language: t.Language}
+		if t.Variables != nil {
+			in.Template.Variables = *t.Variables
+		}
+	}
+	m, created, err := s.uc.Send(ctx, req.Id, in)
 	if err != nil {
 		return nil, ToHTTP(err)
 	}

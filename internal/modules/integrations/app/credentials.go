@@ -26,6 +26,12 @@ type Sending struct {
 // can then call the provider without holding it. domain.ErrNotFound when the connection
 // is not active or belongs to another company.
 func (s *Service) SendingCredentials(ctx context.Context, id uuid.UUID) (Sending, error) {
+	return s.sending(ctx, id, nil)
+}
+
+// sending is SendingCredentials with a check of the connection before its credentials
+// are opened: an error of check is returned as it is.
+func (s *Service) sending(ctx context.Context, id uuid.UUID, check func(domain.Connection) error) (Sending, error) {
 	tenant, ok := ptenancy.TenantID(ctx)
 	if !ok {
 		return Sending{}, ptenancy.ErrNoTenant
@@ -38,6 +44,11 @@ func (s *Service) SendingCredentials(ctx context.Context, id uuid.UUID) (Sending
 		}
 		if !c.Active() {
 			return domain.ErrNotFound
+		}
+		if check != nil {
+			if err := check(c); err != nil {
+				return err
+			}
 		}
 		sealed, err := s.d.Repo.Sealed(ctx, tenant, id)
 		if err != nil {

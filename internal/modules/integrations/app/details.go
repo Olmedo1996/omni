@@ -40,6 +40,9 @@ func (s *Service) Details(ctx context.Context, id uuid.UUID) (domain.Details, er
 		return d, nil
 	}
 	d.WebhookURL = s.d.PublicURL + "/webhooks/" + c.Provider + "/" + string(token)
+	if s.d.Registry.Capabilities(c.Provider).WebhookVerification {
+		d.VerifyToken = string(token)
+	}
 	return d, nil
 }
 

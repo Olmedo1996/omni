@@ -205,6 +205,10 @@ var (
 	ErrExternalIDInUse    = errors.New("inboxes: the account is already connected elsewhere")
 	ErrAlreadyActive      = errors.New("inboxes: the connection is already active")
 	ErrExternalIDMismatch = errors.New("inboxes: the account is not the one of the inbox")
+	// Spec 0020.
+	ErrNotConnected          = errors.New("inboxes: the inbox is not connected")
+	ErrCapabilityUnsupported = errors.New("inboxes: the channel does not support this")
+	ErrCredentialsInvalid    = errors.New("inboxes: the provider rejected the credentials while sending")
 )
 
 // AlreadyConnectedError says the company already has the account in another inbox.

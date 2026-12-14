@@ -16,6 +16,24 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for ConnectionCredentialsState.
+const (
+	Invalid ConnectionCredentialsState = "invalid"
+	Ok      ConnectionCredentialsState = "ok"
+)
+
+// Valid indicates whether the value is a known member of the ConnectionCredentialsState enum.
+func (e ConnectionCredentialsState) Valid() bool {
+	switch e {
+	case Invalid:
+		return true
+	case Ok:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ConnectionStatus.
 const (
 	Active       ConnectionStatus = "active"
@@ -141,12 +159,21 @@ type Connection struct {
 	Config         *map[string]string `json:"config,omitempty"`
 	ConnectedAt    *time.Time         `json:"connected_at,omitempty"`
 	CredentialsSet *bool              `json:"credentials_set,omitempty"`
-	DisconnectedAt *time.Time         `json:"disconnected_at,omitempty"`
-	ExternalId     *string            `json:"external_id,omitempty"`
-	Provider       string             `json:"provider"`
-	Status         ConnectionStatus   `json:"status"`
-	WebhookUrl     *string            `json:"webhook_url,omitempty"`
+
+	// CredentialsState invalid when the provider rejected the credentials while sending; PUT /inboxes/{id}/credentials makes them ok again.
+	CredentialsState *ConnectionCredentialsState `json:"credentials_state,omitempty"`
+	DisconnectedAt   *time.Time                  `json:"disconnected_at,omitempty"`
+	ExternalId       *string                     `json:"external_id,omitempty"`
+	Provider         string                      `json:"provider"`
+	Status           ConnectionStatus            `json:"status"`
+
+	// VerifyToken The token to type in the provider's webhook settings (Meta's "Verify token"). It is the token of webhook_url, present with it for providers with webhook_verification. Not a provider secret.
+	VerifyToken *string `json:"verify_token,omitempty"`
+	WebhookUrl  *string `json:"webhook_url,omitempty"`
 }
+
+// ConnectionCredentialsState invalid when the provider rejected the credentials while sending; PUT /inboxes/{id}/credentials makes them ok again.
+type ConnectionCredentialsState string
 
 // ConnectionStatus defines model for Connection.Status.
 type ConnectionStatus string
@@ -234,6 +261,26 @@ type InboxMemberList struct {
 	Items []InboxMember `json:"items"`
 }
 
+// MessageTemplate An approved template of the provider account (spec 0020).
+type MessageTemplate struct {
+	// Body The body text with its variables, such as {{1}} or {{first_name}}.
+	Body     string `json:"body"`
+	Category string `json:"category"`
+	Language string `json:"language"`
+	Name     string `json:"name"`
+
+	// Variables The variables of the body in order of first use.
+	Variables []string `json:"variables"`
+}
+
+// MessageTemplatePage defines model for MessageTemplatePage.
+type MessageTemplatePage struct {
+	Items []MessageTemplate `json:"items"`
+
+	// NextCursor Pass it as cursor for the next page; absent on the last page.
+	NextCursor *string `json:"next_cursor,omitempty"`
+}
+
 // Problem RFC 9457 problem details. Every API error uses it. Clients translate by `code`, never
 // by `title` or `detail`. Generic codes: bad_request (400), validation_failed (422),
 // unauthorized (401), forbidden (403), not_found (404, also when the resource belongs
@@ -288,8 +335,25 @@ type Problem struct {
 
 // Provider A channel that can be connected and the fields it needs.
 type Provider struct {
-	Fields []ProviderField `json:"fields"`
-	Key    string          `json:"key"`
+	// Capabilities What the channel supports (spec 0020). The interface adapts to these, never to the provider key.
+	Capabilities ProviderCapabilities `json:"capabilities"`
+	Fields       []ProviderField      `json:"fields"`
+	Key          string               `json:"key"`
+}
+
+// ProviderCapabilities What the channel supports (spec 0020). The interface adapts to these, never to the provider key.
+type ProviderCapabilities struct {
+	// MaxTextLength Most characters of a text message; 0 means only the general limit.
+	MaxTextLength int `json:"max_text_length"`
+
+	// ReplyWindowHours Hours after the contact's last message during which free text can be sent; 0 means no window.
+	ReplyWindowHours int `json:"reply_window_hours"`
+
+	// Templates The channel sends approved templates (GET /inboxes/{id}/templates).
+	Templates bool `json:"templates"`
+
+	// WebhookVerification The provider checks the webhook URL with the verify token (Connection.verify_token).
+	WebhookVerification bool `json:"webhook_verification"`
 }
 
 // ProviderField defines model for ProviderField.
@@ -313,6 +377,11 @@ type ProviderList struct {
 type ReconnectInboxRequest struct {
 	Config      *StringMap `json:"config,omitempty"`
 	Credentials StringMap  `json:"credentials"`
+}
+
+// ReplaceCredentialsRequest New credentials for the same account of an active connection. The webhook URL does not change.
+type ReplaceCredentialsRequest struct {
+	Credentials StringMap `json:"credentials"`
 }
 
 // ReplyPolicy Who may answer a conversation of the inbox (ADR-0030).
@@ -400,11 +469,19 @@ type ListInboxesParams struct {
 	IncludeArchived *bool `form:"include_archived,omitempty" json:"include_archived,omitempty"`
 }
 
+// ListInboxTemplatesParams defines parameters for ListInboxTemplates.
+type ListInboxTemplatesParams struct {
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // CreateInboxJSONRequestBody defines body for CreateInbox for application/json ContentType.
 type CreateInboxJSONRequestBody = CreateInboxRequest
 
 // UpdateInboxJSONRequestBody defines body for UpdateInbox for application/json ContentType.
 type UpdateInboxJSONRequestBody = UpdateInboxRequest
+
+// ReplaceInboxCredentialsJSONRequestBody defines body for ReplaceInboxCredentials for application/json ContentType.
+type ReplaceInboxCredentialsJSONRequestBody = ReplaceCredentialsRequest
 
 // AddInboxMembersJSONRequestBody defines body for AddInboxMembers for application/json ContentType.
 type AddInboxMembersJSONRequestBody = AddInboxMembersRequest
@@ -429,6 +506,9 @@ type ServerInterface interface {
 	// ArchiveInbox Archive an inbox
 	// (POST /api/v1/inboxes/{id}/archive)
 	ArchiveInbox(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ReplaceInboxCredentials Replace the credentials of an inbox
+	// (PUT /api/v1/inboxes/{id}/credentials)
+	ReplaceInboxCredentials(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// DisconnectInbox Disconnect an inbox
 	// (POST /api/v1/inboxes/{id}/disconnect)
 	DisconnectInbox(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -444,6 +524,9 @@ type ServerInterface interface {
 	// ReconnectInbox Reconnect an inbox
 	// (POST /api/v1/inboxes/{id}/reconnect)
 	ReconnectInbox(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListInboxTemplates Approved templates of the inbox
+	// (GET /api/v1/inboxes/{id}/templates)
+	ListInboxTemplates(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ListInboxTemplatesParams)
 	// ListProviders Connectable channels
 	// (GET /api/v1/providers)
 	ListProviders(w http.ResponseWriter, r *http.Request)
@@ -482,6 +565,12 @@ func (_ Unimplemented) ArchiveInbox(w http.ResponseWriter, r *http.Request, id o
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ReplaceInboxCredentials Replace the credentials of an inbox
+// (PUT /api/v1/inboxes/{id}/credentials)
+func (_ Unimplemented) ReplaceInboxCredentials(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // DisconnectInbox Disconnect an inbox
 // (POST /api/v1/inboxes/{id}/disconnect)
 func (_ Unimplemented) DisconnectInbox(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
@@ -509,6 +598,12 @@ func (_ Unimplemented) RemoveInboxMember(w http.ResponseWriter, r *http.Request,
 // ReconnectInbox Reconnect an inbox
 // (POST /api/v1/inboxes/{id}/reconnect)
 func (_ Unimplemented) ReconnectInbox(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListInboxTemplates Approved templates of the inbox
+// (GET /api/v1/inboxes/{id}/templates)
+func (_ Unimplemented) ListInboxTemplates(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ListInboxTemplatesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -652,6 +747,32 @@ func (siw *ServerInterfaceWrapper) ArchiveInbox(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// ReplaceInboxCredentials operation middleware
+func (siw *ServerInterfaceWrapper) ReplaceInboxCredentials(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplaceInboxCredentials(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DisconnectInbox operation middleware
 func (siw *ServerInterfaceWrapper) DisconnectInbox(w http.ResponseWriter, r *http.Request) {
 
@@ -782,6 +903,48 @@ func (siw *ServerInterfaceWrapper) ReconnectInbox(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReconnectInbox(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListInboxTemplates operation middleware
+func (siw *ServerInterfaceWrapper) ListInboxTemplates(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListInboxTemplatesParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListInboxTemplates(w, r, id, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -948,6 +1111,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/inboxes/{id}/reconnect", wrapper.ReconnectInbox)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/inboxes/{id}/credentials", wrapper.ReplaceInboxCredentials)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/inboxes/{id}/templates", wrapper.ListInboxTemplates)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/inboxes/{id}/archive", wrapper.ArchiveInbox)
@@ -1591,6 +1760,144 @@ func (response ArchiveInbox503ApplicationProblemPlusJSONResponse) VisitArchiveIn
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceInboxCredentialsRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *ReplaceInboxCredentialsJSONRequestBody
+}
+
+type ReplaceInboxCredentialsResponseObject interface {
+	VisitReplaceInboxCredentialsResponse(w http.ResponseWriter) error
+}
+
+type ReplaceInboxCredentials200JSONResponse Inbox
+
+func (response ReplaceInboxCredentials200JSONResponse) VisitReplaceInboxCredentialsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceInboxCredentials401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ReplaceInboxCredentials401ApplicationProblemPlusJSONResponse) VisitReplaceInboxCredentialsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceInboxCredentials403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ReplaceInboxCredentials403ApplicationProblemPlusJSONResponse) VisitReplaceInboxCredentialsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceInboxCredentials404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReplaceInboxCredentials404ApplicationProblemPlusJSONResponse) VisitReplaceInboxCredentialsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceInboxCredentials409ApplicationProblemPlusJSONResponse Problem
+
+func (response ReplaceInboxCredentials409ApplicationProblemPlusJSONResponse) VisitReplaceInboxCredentialsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceInboxCredentials422ApplicationProblemPlusJSONResponse Problem
+
+func (response ReplaceInboxCredentials422ApplicationProblemPlusJSONResponse) VisitReplaceInboxCredentialsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceInboxCredentials429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ReplaceInboxCredentials429ApplicationProblemPlusJSONResponse) VisitReplaceInboxCredentialsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceInboxCredentials503ApplicationProblemPlusJSONResponse Problem
+
+func (response ReplaceInboxCredentials503ApplicationProblemPlusJSONResponse) VisitReplaceInboxCredentialsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
@@ -2245,6 +2552,146 @@ func (response ReconnectInbox503ApplicationProblemPlusJSONResponse) VisitReconne
 	return err
 }
 
+type ListInboxTemplatesRequestObject struct {
+	Id     openapi_types.UUID `json:"id"`
+	Params ListInboxTemplatesParams
+}
+
+type ListInboxTemplatesResponseObject interface {
+	VisitListInboxTemplatesResponse(w http.ResponseWriter) error
+}
+
+type ListInboxTemplates200JSONResponse MessageTemplatePage
+
+func (response ListInboxTemplates200JSONResponse) VisitListInboxTemplatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInboxTemplates401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListInboxTemplates401ApplicationProblemPlusJSONResponse) VisitListInboxTemplatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInboxTemplates403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListInboxTemplates403ApplicationProblemPlusJSONResponse) VisitListInboxTemplatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInboxTemplates404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListInboxTemplates404ApplicationProblemPlusJSONResponse) VisitListInboxTemplatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInboxTemplates409ApplicationProblemPlusJSONResponse Problem
+
+func (response ListInboxTemplates409ApplicationProblemPlusJSONResponse) VisitListInboxTemplatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInboxTemplates422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ListInboxTemplates422ApplicationProblemPlusJSONResponse) VisitListInboxTemplatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInboxTemplates429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListInboxTemplates429ApplicationProblemPlusJSONResponse) VisitListInboxTemplatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInboxTemplates503ApplicationProblemPlusJSONResponse Problem
+
+func (response ListInboxTemplates503ApplicationProblemPlusJSONResponse) VisitListInboxTemplatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListProvidersRequestObject struct {
 }
 
@@ -2372,6 +2819,9 @@ type StrictServerInterface interface {
 	// ArchiveInbox Archive an inbox
 	// (POST /api/v1/inboxes/{id}/archive)
 	ArchiveInbox(ctx context.Context, request ArchiveInboxRequestObject) (ArchiveInboxResponseObject, error)
+	// ReplaceInboxCredentials Replace the credentials of an inbox
+	// (PUT /api/v1/inboxes/{id}/credentials)
+	ReplaceInboxCredentials(ctx context.Context, request ReplaceInboxCredentialsRequestObject) (ReplaceInboxCredentialsResponseObject, error)
 	// DisconnectInbox Disconnect an inbox
 	// (POST /api/v1/inboxes/{id}/disconnect)
 	DisconnectInbox(ctx context.Context, request DisconnectInboxRequestObject) (DisconnectInboxResponseObject, error)
@@ -2387,6 +2837,9 @@ type StrictServerInterface interface {
 	// ReconnectInbox Reconnect an inbox
 	// (POST /api/v1/inboxes/{id}/reconnect)
 	ReconnectInbox(ctx context.Context, request ReconnectInboxRequestObject) (ReconnectInboxResponseObject, error)
+	// ListInboxTemplates Approved templates of the inbox
+	// (GET /api/v1/inboxes/{id}/templates)
+	ListInboxTemplates(ctx context.Context, request ListInboxTemplatesRequestObject) (ListInboxTemplatesResponseObject, error)
 	// ListProviders Connectable channels
 	// (GET /api/v1/providers)
 	ListProviders(ctx context.Context, request ListProvidersRequestObject) (ListProvidersResponseObject, error)
@@ -2576,6 +3029,39 @@ func (sh *strictHandler) ArchiveInbox(w http.ResponseWriter, r *http.Request, id
 	}
 }
 
+// ReplaceInboxCredentials operation middleware
+func (sh *strictHandler) ReplaceInboxCredentials(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request ReplaceInboxCredentialsRequestObject
+
+	request.Id = id
+
+	var body ReplaceInboxCredentialsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReplaceInboxCredentials(ctx, request.(ReplaceInboxCredentialsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReplaceInboxCredentials")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReplaceInboxCredentialsResponseObject); ok {
+		if err := validResponse.VisitReplaceInboxCredentialsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // DisconnectInbox operation middleware
 func (sh *strictHandler) DisconnectInbox(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	var request DisconnectInboxRequestObject
@@ -2714,6 +3200,33 @@ func (sh *strictHandler) ReconnectInbox(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ReconnectInboxResponseObject); ok {
 		if err := validResponse.VisitReconnectInboxResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListInboxTemplates operation middleware
+func (sh *strictHandler) ListInboxTemplates(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ListInboxTemplatesParams) {
+	var request ListInboxTemplatesRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListInboxTemplates(ctx, request.(ListInboxTemplatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListInboxTemplates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListInboxTemplatesResponseObject); ok {
+		if err := validResponse.VisitListInboxTemplatesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

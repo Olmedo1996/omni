@@ -56,3 +56,28 @@ func TestRegister(t *testing.T) {
 	require.Equal(t, "dev_fake", infos[0].Key)
 	m.Freeze()
 }
+
+func TestTemplates(t *testing.T) {
+	p := devprovider.New()
+	a := integrations.Account{ExternalID: "acct", Credentials: map[string]string{"token": "ok"}}
+	require.True(t, p.Capabilities().Templates)
+
+	page, err := p.Templates(context.Background(), a, "")
+	require.NoError(t, err)
+	require.Len(t, page.Templates, 2)
+	empty, err := p.Templates(context.Background(), a, "more")
+	require.NoError(t, err)
+	require.Empty(t, empty.Templates)
+
+	tpl, err := p.Template(context.Background(), a, "order_ready", "es")
+	require.NoError(t, err)
+	out, ok := tpl.Render(map[string]string{"1": "Ana", "2": "#7"})
+	require.True(t, ok)
+	require.Equal(t, "Hola Ana, tu pedido #7 está listo.", out)
+	_, err = p.Template(context.Background(), a, "order_ready", "en")
+	require.ErrorIs(t, err, integrations.ErrTemplateNotFound)
+
+	a.Credentials["token"] = "invalid"
+	_, err = p.Templates(context.Background(), a, "")
+	require.ErrorIs(t, err, integrations.ErrRejected)
+}

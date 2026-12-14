@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"time"
 )
 
 // Kind says where the value of a Field goes: Config is stored as is and may be shown;
@@ -219,3 +220,31 @@ func (a Account) Describe(fields []Field, extra map[string]string) Account {
 
 // MaxDescribeLen bounds a value a Describer adds.
 const MaxDescribeLen = 256
+
+// Capabilities are what a channel supports beyond receiving and sending text (spec 0020).
+// The core decides with them, never with the provider key (ADR-0007). The zero value is a
+// channel with none of them.
+type Capabilities struct {
+	// ReplyWindow is how long after the contact's last message free text can be sent; 0
+	// means the channel has no window.
+	ReplyWindow time.Duration
+	// Templates: the channel sends templates approved at the provider.
+	Templates bool
+	// WebhookVerification: the provider checks the webhook URL with a verify token.
+	WebhookVerification bool
+	// MaxTextLength is the most characters of a text message; 0 means no limit of its own.
+	MaxTextLength int
+}
+
+// Capable is implemented by a provider with capabilities. A provider without it has none.
+type Capable interface {
+	Capabilities() Capabilities
+}
+
+// CapabilitiesOf returns the capabilities of p.
+func CapabilitiesOf(p Provider) Capabilities {
+	if c, ok := p.(Capable); ok {
+		return c.Capabilities()
+	}
+	return Capabilities{}
+}

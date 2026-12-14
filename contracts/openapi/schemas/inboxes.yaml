@@ -17,10 +17,29 @@ ProviderField:
       description: config values are stored as they are and shown to admins; secret values are stored encrypted and never returned.
     required:
       type: boolean
+ProviderCapabilities:
+  type: object
+  description: What the channel supports (spec 0020). The interface adapts to these, never to the provider key.
+  required: [reply_window_hours, templates, webhook_verification, max_text_length]
+  properties:
+    reply_window_hours:
+      type: integer
+      minimum: 0
+      description: Hours after the contact's last message during which free text can be sent; 0 means no window.
+    templates:
+      type: boolean
+      description: The channel sends approved templates (GET /inboxes/{id}/templates).
+    webhook_verification:
+      type: boolean
+      description: The provider checks the webhook URL with the verify token (Connection.verify_token).
+    max_text_length:
+      type: integer
+      minimum: 0
+      description: Most characters of a text message; 0 means only the general limit.
 Provider:
   type: object
   description: A channel that can be connected and the fields it needs.
-  required: [key, fields]
+  required: [key, fields, capabilities]
   properties:
     key:
       type: string
@@ -28,6 +47,8 @@ Provider:
       type: array
       items:
         $ref: "#/ProviderField"
+    capabilities:
+      $ref: "#/ProviderCapabilities"
 ProviderList:
   type: object
   required: [items]
@@ -73,6 +94,19 @@ Connection:
       type: string
       nullable: true
       x-omitempty: true
+    verify_token:
+      type: string
+      nullable: true
+      x-omitempty: true
+      description: >-
+        The token to type in the provider's webhook settings (Meta's "Verify token"). It is the
+        token of webhook_url, present with it for providers with webhook_verification. Not a
+        provider secret.
+    credentials_state:
+      type: string
+      enum: [ok, invalid]
+      x-omitempty: true
+      description: invalid when the provider rejected the credentials while sending; PUT /inboxes/{id}/credentials makes them ok again.
 Inbox:
   type: object
   required: [id, name, reply_policy, reopen_window_days, sender_name_style, version, archived, member_count, my_access, connection, created_at]
@@ -182,6 +216,45 @@ ReconnectInboxRequest:
       $ref: "#/StringMap"
     credentials:
       $ref: "#/StringMap"
+ReplaceCredentialsRequest:
+  type: object
+  description: New credentials for the same account of an active connection. The webhook URL does not change.
+  required: [credentials]
+  properties:
+    credentials:
+      $ref: "#/StringMap"
+MessageTemplate:
+  type: object
+  description: An approved template of the provider account (spec 0020).
+  required: [name, language, category, body, variables]
+  properties:
+    name:
+      type: string
+    language:
+      type: string
+    category:
+      type: string
+    body:
+      type: string
+      description: The body text with its variables, such as {{1}} or {{first_name}}.
+    variables:
+      type: array
+      description: The variables of the body in order of first use.
+      items:
+        type: string
+MessageTemplatePage:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/MessageTemplate"
+    next_cursor:
+      type: string
+      nullable: true
+      x-omitempty: true
+      description: Pass it as cursor for the next page; absent on the last page.
 InboxMember:
   type: object
   required: [user_id, display_name, email, role, joined_at]

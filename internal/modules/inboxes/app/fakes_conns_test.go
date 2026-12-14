@@ -16,7 +16,9 @@ type fakeConns struct {
 	log   *[]string
 
 	prepareErr, verifyErr, connectErr, reconnectErr error
-	verifyInTx                                      bool
+	replaceErr, templatesErr                        error
+	verifyInTx, templatesInTx                       bool
+	templates                                       integrations.TemplatePage
 	connectedProvider                               string
 	counted                                         []string
 }
@@ -118,4 +120,35 @@ func (f *fakeConns) Details(_ context.Context, cid uuid.UUID) (integrations.Deta
 
 func (f *fakeConns) Record(_ context.Context, provider, action, result string) {
 	f.counted = append(f.counted, provider+"/"+action+"/"+result)
+}
+
+func (f *fakeConns) PrepareReplacement(_ context.Context, cid uuid.UUID, _ map[string]string) (integrations.Prepared, error) {
+	f.rec("prepare_replacement")
+	if c, ok := f.conns[cid]; !ok || c.Status != integrations.StatusActive {
+		return integrations.Prepared{}, integrations.ErrNotActive
+	}
+	return integrations.Prepared{}, f.prepareErr
+}
+
+func (f *fakeConns) ReplaceCredentialsTx(_ context.Context, cid uuid.UUID, _ integrations.Prepared) (integrations.Connection, error) {
+	f.rec("replace")
+	if f.replaceErr != nil {
+		return integrations.Connection{}, f.replaceErr
+	}
+	c, ok := f.conns[cid]
+	if !ok || c.Status != integrations.StatusActive {
+		return integrations.Connection{}, integrations.ErrNotActive
+	}
+	c.CredentialsState = integrations.CredentialsOK
+	c.CredentialsVersion++
+	return *c, nil
+}
+
+func (f *fakeConns) Templates(ctx context.Context, cid uuid.UUID, _ string) (integrations.TemplatePage, error) {
+	f.rec("templates")
+	f.templatesInTx = inTx(ctx)
+	if _, ok := f.conns[cid]; !ok {
+		return integrations.TemplatePage{}, integrations.ErrNotFound
+	}
+	return f.templates, f.templatesErr
 }
