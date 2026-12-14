@@ -28,7 +28,7 @@ import (
 // Default client credentials of the fake.
 const (
 	ClientID     = "omni-dev"
-	ClientSecret = "omni-dev-secret"
+	ClientSecret = "omni-dev-secret" //nolint:gosec // the fake's public test secret
 )
 
 // User is an account of the fake provider.
@@ -226,7 +226,7 @@ func (p *Provider) authorize(w http.ResponseWriter, r *http.Request) {
 		params.Set("state", q.Get("state"))
 		u := *ru
 		u.RawQuery = params.Encode()
-		http.Redirect(w, r, u.String(), http.StatusFound)
+		http.Redirect(w, r, u.String(), http.StatusFound) //nolint:gosec // a test-only fake: it returns to the redirect_uri it was given, as a provider does with a registered one
 	}
 	if e := q.Get("error"); e != "" {
 		back(url.Values{"error": {e}, "error_description": {"the user cancelled"}})

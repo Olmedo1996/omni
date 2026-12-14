@@ -2,9 +2,6 @@ package app
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/hex"
 	"log/slog"
 	"sync"
 	"time"
@@ -23,7 +20,7 @@ const CallbackPath = "/api/v1/auth/sso/callback"
 
 // Purposes of the credcrypt AAD.
 const (
-	aadClientSecret = "oidc_client_secret"
+	aadClientSecret = "oidc_client_secret" //nolint:gosec // an AAD purpose label, not a credential
 	aadPKCE         = "oidc_pkce_verifier"
 )
 
@@ -51,9 +48,8 @@ type Service struct {
 }
 
 type cachedSettings struct {
-	s   domain.Settings
-	at  time.Time
-	has bool // the company has an active tested provider
+	s  domain.Settings
+	at time.Time
 }
 
 // NewService builds the service.
@@ -109,16 +105,6 @@ func (s *Service) limit(ctx context.Context, policy, value string) error {
 		return &domain.RateLimitedError{RetryAfter: max(1, int(wait.Seconds()+0.999))}
 	}
 	return nil
-}
-
-// ipKey is the HMAC of a client IP for security logs: never the address itself.
-func (s *Service) ipKey(ip string) string {
-	if ip == "" || len(s.d.LogKey) == 0 {
-		return ""
-	}
-	m := hmac.New(sha256.New, s.d.LogKey)
-	m.Write([]byte(ip))
-	return hex.EncodeToString(m.Sum(nil))[:16]
 }
 
 // event writes a security log entry (spec 0022 §7). Only ids, codes and results: never

@@ -52,7 +52,7 @@ func login(t *testing.T, c *oidc.Client, pc app.ProviderConfig, user, nonce, ver
 	if err != nil {
 		t.Fatalf("authorize: %v", err)
 	}
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	loc, err := resp.Location()
 	if err != nil {
 		t.Fatalf("authorize did not redirect: %d", resp.StatusCode)

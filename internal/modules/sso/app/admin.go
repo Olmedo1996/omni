@@ -406,7 +406,7 @@ func (s *Service) VerifyDomain(ctx context.Context, domainID uuid.UUID) (EmailDo
 		return EmailDomain{}, err
 	}
 	if d.VerifiedAt == nil {
-		if !(s.d.Development && domain.AutoVerifiedInDevelopment(d.Domain)) {
+		if !s.d.Development || !domain.AutoVerifiedInDevelopment(d.Domain) {
 			txt, err := s.d.DNS.LookupTXT(ctx, d.Domain)
 			if err != nil || !domain.HasVerificationRecord(txt, d.Token) {
 				s.event(ctx, "tenant.auth_domain_verified", "not_found", uid("tenant_id", a.TenantID), uid("domain_id", d.ID))
@@ -543,7 +543,7 @@ func (s *Service) UpdateSettings(ctx context.Context, in domain.Settings) (Setti
 			if out.ActiveProviders == 0 || out.VerifiedDomains == 0 {
 				return domain.ErrWouldLockOut
 			}
-			if !cur.Restricted() && !(a.Session.OIDC && a.Session.TenantID == a.TenantID.String()) {
+			if !cur.Restricted() && (!a.Session.OIDC || a.Session.TenantID != a.TenantID.String()) {
 				return domain.ErrSSOOnlyNeedsSSOSession
 			}
 		}

@@ -291,6 +291,4 @@ type Deps struct {
 	Development bool
 	// Enabled is SSO_ENABLED.
 	Enabled bool
-	// LogKey is the HMAC key of client IPs in security logs.
-	LogKey []byte
 }

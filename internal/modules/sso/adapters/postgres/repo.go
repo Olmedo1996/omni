@@ -319,8 +319,8 @@ func (Repo) UpdateSettings(ctx context.Context, tenantID uuid.UUID, s domain.Set
 	v, err := run(ctx, "update settings", nil, func(ctx context.Context, q *sqlcgen.Queries) (int32, error) {
 		return q.UpdateSettings(ctx, sqlcgen.UpdateSettingsParams{
 			PasswordLoginEnabled: s.PasswordLoginEnabled, SsoOnly: s.SSOOnly, SsoAppliesToAdmins: s.SSOAppliesToAdmins,
-			SsoSessionMaxHours: int16(s.SessionMaxHours), AutoProvision: s.AutoProvision, DefaultRole: s.DefaultRole,
-			RoleMapping: mapping, RequireGroup: s.RequireGroup, Now: now, TenantID: tenantID, Version: s.Version,
+			SsoSessionMaxHours: int16(s.SessionMaxHours), //nolint:gosec // validated to 1..72 by domain.Settings AutoProvision: s.AutoProvision, DefaultRole: s.DefaultRole,
+			RoleMapping:        mapping, RequireGroup: s.RequireGroup, Now: now, TenantID: tenantID, Version: s.Version,
 		})
 	})
 	switch {

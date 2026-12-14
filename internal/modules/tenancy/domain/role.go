@@ -62,7 +62,7 @@ const (
 	PermTeamsManage Permission = "teams.manage"
 )
 
-// Permission of spec 0022: how people sign in to the company (providers, domains, SSO
+// PermAuthSettingsManage is the permission of spec 0022: how people sign in to the company (providers, domains, SSO
 // only). Admins only.
 const PermAuthSettingsManage Permission = "auth_settings.manage"
 

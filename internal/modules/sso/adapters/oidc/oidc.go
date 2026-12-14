@@ -190,7 +190,7 @@ func (c *Client) countKeys(ctx context.Context, jwksURI string) (int, error) {
 	if err != nil {
 		return 0, classify(err, "keys_unavailable")
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode >= 500 {
 		return 0, app.ErrProviderUnavailable
 	}

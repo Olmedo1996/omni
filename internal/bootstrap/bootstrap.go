@@ -160,7 +160,6 @@ func newSSO(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger, ident *i
 	d := sso.Deps{
 		Pool: pool, Logger: logger, Identity: ident, Tenancy: ten, PublicURL: cfg.Auth.PublicOrigin(),
 		Enabled: cfg.SSO.Enabled, Development: cfg.IsDevelopment() || (cfg.SSO.DevelopmentRules && cfg.Env != config.Production), AllowPrivateNetwork: cfg.SSO.AllowPrivateNetwork,
-		LogKey: cfg.RateLimitKey,
 	}
 	if cfg.Keyring != nil {
 		d.Keyring = cfg.Keyring

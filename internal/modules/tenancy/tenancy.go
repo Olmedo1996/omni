@@ -84,7 +84,7 @@ const (
 	PermContactsErase  = domain.PermContactsErase
 )
 
-// PermAuthSettingsManage: manage how people sign in to the company (spec 0022).
+// PermAuthSettingsManage lets a role manage how people sign in to the company (spec 0022).
 const PermAuthSettingsManage = domain.PermAuthSettingsManage
 
 // ParseRole validates a role name.
@@ -97,12 +97,14 @@ func WithAccessDenied(ctx context.Context, err *httpx.Error) context.Context {
 	return app.WithAccessDenied(ctx, err)
 }
 
-// SSO provisioning (spec 0022).
-type (
-	SSOProvisionInput = app.SSOProvisionInput
-	SSOMembership     = app.SSOMembership
-	SSOProvisioning   = app.SSOProvisioning
-)
+// SSOProvisionInput is what a login through the company's provider asks for (spec 0022).
+type SSOProvisionInput = app.SSOProvisionInput
+
+// SSOMembership is the membership that such a login ends with.
+type SSOMembership = app.SSOMembership
+
+// SSOProvisioning says how that membership came about.
+type SSOProvisioning = app.SSOProvisioning
 
 // Provisioning results of a login through the company's provider.
 const (

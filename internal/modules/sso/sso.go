@@ -56,8 +56,6 @@ type Deps struct {
 	Enabled, Development bool
 	// AllowPrivateNetwork is OIDC_ALLOW_PRIVATE_NETWORK.
 	AllowPrivateNetwork bool
-	// LogKey is the HMAC key of client IPs in security logs (RATE_LIMIT_KEY).
-	LogKey []byte
 	// OIDC and DNS replace the network adapters in tests.
 	OIDC app.OIDC
 	DNS  app.DNS
@@ -95,7 +93,7 @@ func New(d Deps) *Module {
 		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, OIDC: d.OIDC, DNS: d.DNS,
 		Keyring: kr, Identity: identityAdapter{d.Identity}, Tenancy: tenancyAdapter{d.Tenancy}, Limiter: lim,
 		Clock: d.Clock, IDs: id.Random{}, Logger: d.Logger, PublicURL: d.PublicURL, Development: d.Development,
-		Enabled: d.Enabled, LogKey: d.LogKey,
+		Enabled: d.Enabled,
 	})}
 }
 

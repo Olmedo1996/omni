@@ -133,7 +133,7 @@ func (w *ssoEnv) pick(authURL, user string) string {
 	noFollow := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	resp, err := noFollow.Get(u.String())
 	require.NoError(w.t, err)
-	resp.Body.Close()
+	_ = resp.Body.Close()
 	require.Equal(w.t, http.StatusFound, resp.StatusCode)
 	cb, err := resp.Location()
 	require.NoError(w.t, err)
