@@ -42,7 +42,7 @@
    | Token de acceso | `EAAdevfakemetaaccesstoken0001` |
    | Clave secreta de la app | `devfakemetaappsecret0001` |
 
-   Un token distinto devuelve «Meta rechazó las credenciales», como con Meta real.
+   En el paso de miembros marca tu usuario: solo los miembros de la bandeja pueden tomar sus conversaciones. Un token distinto devuelve «Meta rechazó las credenciales», como con Meta real.
 4. En la pestaña **Conexión** copia la URL del webhook y el token de verificación. Comprueba el handshake que haría Meta (responde `4242`) y registra la URL en el Meta falso:
    ```bash
    curl "<URL del webhook>?hub.mode=subscribe&hub.verify_token=<token de verificación>&hub.challenge=4242"
