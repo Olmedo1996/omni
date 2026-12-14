@@ -28,6 +28,8 @@ func TestPublicAuthRoute(t *testing.T) {
 		"/api/v1/setup":                          true,
 		"/api/v1/tenants":                        false,
 		"/api/v1/me/active-tenant":               false,
+		"/api/v1/auth/sso/discover":              true,
+		"/api/v1/auth/sso/callback":              false,
 	} {
 		r := httptest.NewRequest(http.MethodPost, path, nil)
 		require.Equal(t, want, bootstrap.PublicAuthRoute(r), path)
@@ -39,7 +41,11 @@ func TestPublicAuthRoute(t *testing.T) {
 // check only) or protected (logout, accepting with a session). A new route under those
 // prefixes makes this fail until someone decides which it is.
 func TestPublicAuthRoute_CoversTheContract(t *testing.T) {
-	protected := map[string]bool{"/api/v1/auth/logout": true, "/api/v1/invitations/accept": true}
+	protected := map[string]bool{
+		"/api/v1/auth/logout": true, "/api/v1/invitations/accept": true,
+		// Spec 0022: GET only (the browser navigates to them), never a POST.
+		"/api/v1/auth/sso/tenants/{tenant_id}": true, "/api/v1/auth/sso/start": true, "/api/v1/auth/sso/callback": true,
+	}
 	raw, err := os.ReadFile("../../contracts/openapi/openapi.yaml")
 	require.NoError(t, err)
 	paths := regexp.MustCompile(`(?m)^  (/api/v1/(?:auth/|invitations/|setup)[^:]*):`).FindAllStringSubmatch(string(raw), -1)

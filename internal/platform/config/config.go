@@ -79,6 +79,8 @@ type Config struct {
 	WhatsApp WhatsApp
 	// Telegram configures the Telegram Bot API channel (spec 0021).
 	Telegram Telegram
+	// SSO configures company sign-in with OpenID Connect (spec 0022).
+	SSO SSO
 	// PublicBaseURL is the public base of the webhook URLs (PUBLIC_BASE_URL, spec 0021): a
 	// tunnel to the local backend in development, the public domain in production. Nil
 	// means the webhooks hang from APP_PUBLIC_URL. See WebhookBaseURL.
@@ -185,6 +187,9 @@ func LoadFrom(role Role, getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 	if err := loadPublicBaseURL(&cfg, getenv); err != nil {
+		return Config{}, err
+	}
+	if err := loadSSO(&cfg, getenv); err != nil {
 		return Config{}, err
 	}
 	return cfg, nil
@@ -355,4 +360,34 @@ func parsePrefix(s string) (netip.Prefix, error) {
 		return netip.Prefix{}, err
 	}
 	return p.Masked(), nil
+}
+
+// SSO configures company sign-in with OpenID Connect (spec 0022). Providers, domains and
+// methods are per company, in the database; only these switches are per installation.
+type SSO struct {
+	// Enabled turns the feature on (SSO_ENABLED). Default: on in development and test,
+	// off in production until the private beta.
+	Enabled bool
+	// AllowPrivateNetwork lets providers live in a private network (OIDC_ALLOW_PRIVATE_NETWORK,
+	// default false): an on-premises Keycloak or AD FS in a self-hosted installation.
+	AllowPrivateNetwork bool
+}
+
+func loadSSO(cfg *Config, getenv func(string) string) error {
+	cfg.SSO.Enabled = cfg.Env != Production
+	for _, f := range []struct {
+		name string
+		dst  *bool
+	}{{"SSO_ENABLED", &cfg.SSO.Enabled}, {"OIDC_ALLOW_PRIVATE_NETWORK", &cfg.SSO.AllowPrivateNetwork}} {
+		v := strings.TrimSpace(getenv(f.name))
+		if v == "" {
+			continue
+		}
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return fmt.Errorf("config: %s %q is not true or false", f.name, v)
+		}
+		*f.dst = b
+	}
+	return nil
 }

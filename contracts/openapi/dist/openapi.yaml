@@ -40,6 +40,13 @@ tags:
       Conversations between contacts and the company through an inbox: one active per contact
       and inbox, states, reopening, read position and timeline (spec 0011). Changing the state
       uses If-Match and ETag.
+  - name: sso
+    description: |
+      Single sign-on per company with OpenID Connect (spec 0022): providers (Google
+      Workspace, Microsoft Entra ID, Keycloak, Okta or any OIDC), verified email domains,
+      automatic accounts and "SSO only". Any company route can answer 403 sso_required with
+      meta.start_url when the company requires its provider and the session was not opened
+      by it.
 paths:
   /healthz:
     get:
@@ -243,6 +250,12 @@ paths:
                 $ref: '#/components/schemas/Accepted'
         '403':
           description: Sign-up is disabled (code signup_disabled), or the CSRF check failed (code csrf_failed).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: The email's domain belongs to a company that signs its people in with its own provider (code sso_required, spec 0022). Nothing was created and no email was sent; the client offers Sign in with SSO (POST /api/v1/auth/sso/discover). Decided before looking at accounts, so it reveals none.
           content:
             application/problem+json:
               schema:
@@ -3201,8 +3214,1217 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/auth/sso/discover:
+    post:
+      operationId: discoverSSO
+      summary: Find the single sign-on of a work email
+      description: No session. Returns the active providers of the company that verified the email's domain. A domain without single sign-on and an unknown domain get the same answer, so it reveals nothing about accounts. Limited per IP.
+      tags:
+        - sso
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SSODiscoverRequest'
+      responses:
+        '200':
+          description: The sign-in options.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SSOTenantLogin'
+        '404':
+          description: Single sign-on is off in this installation (not_found).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/auth/sso/tenants/{tenant_id}:
+    get:
+      operationId: getSSOTenantLogin
+      summary: Sign-in options of a company
+      description: No session. The company's direct sign-in link (/login/sso/{tenant_id}). An unknown company, or one without active providers, gets no providers.
+      tags:
+        - sso
+      parameters:
+        - name: tenant_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The sign-in options.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SSOTenantLogin'
+        '404':
+          description: Single sign-on is off in this installation (not_found).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/auth/sso/start:
+    get:
+      operationId: startSSOLogin
+      summary: Start signing in with a provider
+      description: No session. Stores a one-use login attempt (10 minutes) and sends the browser to the provider with state, nonce and a PKCE S256 challenge. next must be a path inside the app. On error the browser goes to /login?error=<code> (sso_failed, provider_unavailable, rate_limited).
+      tags:
+        - sso
+      parameters:
+        - name: tenant_id
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: provider_id
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: next
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 500
+      responses:
+        '302':
+          description: To the provider, or to /login?error=<code>.
+          headers:
+            Location:
+              description: Where the browser goes next.
+              schema:
+                type: string
+  /api/v1/auth/sso/callback:
+    get:
+      operationId: ssoCallback
+      summary: Finish signing in with a provider
+      description: No session. The provider sends the browser here. omni consumes the attempt, trades the code, validates the ID token and opens a session of the company (it sets the session cookies). Then the browser goes to the attempt's next path, or to /login?error=<code> with sso_failed, account_link_required, not_provisioned, provider_unavailable or link_taken. No error says whether an email exists.
+      tags:
+        - sso
+      parameters:
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 4096
+        - name: code
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 4096
+        - name: error
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 4096
+        - name: error_description
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 4096
+      responses:
+        '302':
+          description: To the app, or to /login?error=<code>. Sets the session and CSRF cookies on success.
+          headers:
+            Location:
+              description: Where the browser goes next.
+              schema:
+                type: string
+  /api/v1/tenant/auth-settings:
+    get:
+      operationId: getAuthSettings
+      summary: Sign-in settings of the company
+      description: Permission auth_settings.manage.
+      tags:
+        - sso
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSettings'
+          headers:
+            ETag:
+              description: The version, like "3". Send it back in If-Match.
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The session has no active company or is not a member (no_active_tenant), the role lacks auth_settings.manage (forbidden), the CSRF check failed (csrf_failed), or the company requires its single sign-on (sso_required, with meta.start_url).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Single sign-on is off in this installation, or the resource does not exist in the company (not_found).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    put:
+      operationId: updateAuthSettings
+      summary: Change the sign-in settings
+      description: Permission auth_settings.manage. Requires X-CSRF-Token and If-Match. Restricting the company ("SSO only", or passwords off) needs an active tested provider, a verified domain and a session opened by this company's provider.
+      tags:
+        - sso
+      parameters:
+        - $ref: '#/components/parameters/IfMatchParameter'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthSettingsInput'
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSettings'
+          headers:
+            ETag:
+              description: The version, like "3". Send it back in If-Match.
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The session has no active company or is not a member (no_active_tenant), the role lacks auth_settings.manage (forbidden), the CSRF check failed (csrf_failed), or the company requires its single sign-on (sso_required, with meta.start_url).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Single sign-on is off in this installation, or the resource does not exist in the company (not_found).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: 'Codes: version_conflict, would_lock_out (no active tested provider or verified domain), sso_session_required (your session was not opened by this company''s provider). Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: 'Invalid fields (validation_failed): out_of_range, invalid_role, too_long, required.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/tenant/auth-providers:
+    get:
+      operationId: listAuthProviders
+      summary: Sign-in providers of the company
+      description: Permission auth_settings.manage. Never returns client secrets.
+      tags:
+        - sso
+      responses:
+        '200':
+          description: The providers and the redirect URL to register in them.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthProviderList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The session has no active company or is not a member (no_active_tenant), the role lacks auth_settings.manage (forbidden), the CSRF check failed (csrf_failed), or the company requires its single sign-on (sso_required, with meta.start_url).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Single sign-on is off in this installation, or the resource does not exist in the company (not_found).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      operationId: createAuthProvider
+      summary: Add a sign-in provider
+      description: Permission auth_settings.manage. Requires X-CSRF-Token. The provider starts as draft. At most 5 per company. The client secret is stored encrypted.
+      tags:
+        - sso
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAuthProviderRequest'
+      responses:
+        '201':
+          description: The provider.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthProvider'
+          headers:
+            ETag:
+              description: The version, like "3". Send it back in If-Match.
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The session has no active company or is not a member (no_active_tenant), the role lacks auth_settings.manage (forbidden), the CSRF check failed (csrf_failed), or the company requires its single sign-on (sso_required, with meta.start_url).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Single sign-on is off in this installation, or the resource does not exist in the company (not_found).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: 'Codes: duplicate (another provider has that name). Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: 'Invalid fields (validation_failed): required, too_long, invalid, invalid_url, https_required, multi_tenant_directory, public_domain. Or code too_many_providers.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          description: The database is not available, or credentials cannot be encrypted (CREDENTIALS_KEYS missing; code service_unavailable).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/tenant/auth-providers/{id}:
+    get:
+      operationId: getAuthProvider
+      summary: Sign-in provider
+      description: Permission auth_settings.manage.
+      tags:
+        - sso
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The provider.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthProvider'
+          headers:
+            ETag:
+              description: The version, like "3". Send it back in If-Match.
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The session has no active company or is not a member (no_active_tenant), the role lacks auth_settings.manage (forbidden), the CSRF check failed (csrf_failed), or the company requires its single sign-on (sso_required, with meta.start_url).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Single sign-on is off in this installation, or the resource does not exist in the company (not_found).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    patch:
+      operationId: updateAuthProvider
+      summary: Change a sign-in provider
+      description: Permission auth_settings.manage. Requires X-CSRF-Token and If-Match. Changing the issuer, client ID or secret makes it untested again; status active needs a successful test login.
+      tags:
+        - sso
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IfMatchParameter'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAuthProviderRequest'
+      responses:
+        '200':
+          description: The provider.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthProvider'
+          headers:
+            ETag:
+              description: The version, like "3". Send it back in If-Match.
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The session has no active company or is not a member (no_active_tenant), the role lacks auth_settings.manage (forbidden), the CSRF check failed (csrf_failed), or the company requires its single sign-on (sso_required, with meta.start_url).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Single sign-on is off in this installation, or the resource does not exist in the company (not_found).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: 'Codes: version_conflict, duplicate, issuer_locked (people are linked: add a new provider instead), would_lock_out (last active provider of a restricted company). Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: Invalid fields (validation_failed), or code not_tested (activate it after a successful test login).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: deleteAuthProvider
+      summary: Delete a sign-in provider
+      description: 'Permission auth_settings.manage. Requires X-CSRF-Token and If-Match. A provider people are linked to cannot be deleted: disable it.'
+      tags:
+        - sso
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - $ref: '#/components/parameters/IfMatchParameter'
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The session has no active company or is not a member (no_active_tenant), the role lacks auth_settings.manage (forbidden), the CSRF check failed (csrf_failed), or the company requires its single sign-on (sso_required, with meta.start_url).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Single sign-on is off in this installation, or the resource does not exist in the company (not_found).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: 'Codes: version_conflict, provider_in_use, would_lock_out. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '428':
+          $ref: '#/components/responses/PreconditionRequired'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/tenant/auth-providers/{id}/check:
+    post:
+      operationId: checkAuthProvider
+      summary: Check the connection with a provider
+      description: Permission auth_settings.manage. Requires X-CSRF-Token. Reads the discovery document and the keys.
+      tags:
+        - sso
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: What the provider published.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthProviderCheck'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The session has no active company or is not a member (no_active_tenant), the role lacks auth_settings.manage (forbidden), the CSRF check failed (csrf_failed), or the company requires its single sign-on (sso_required, with meta.start_url).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Single sign-on is off in this installation, or the resource does not exist in the company (not_found).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          description: 'Codes: provider_unavailable (no answer or 5xx), provider_address_blocked (the issuer is in a private network and OIDC_ALLOW_PRIVATE_NETWORK is off), provider_protocol_error (meta.reason says what was wrong).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/tenant/auth-providers/{id}/test-login:
+    post:
+      operationId: startAuthProviderTest
+      summary: Start a test login with a provider
+      description: Permission auth_settings.manage. Requires X-CSRF-Token. Draft providers too. The browser opens redirect_url; a successful login marks the provider tested and links it to you when the email matches.
+      tags:
+        - sso
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Where to send the browser.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SSORedirect'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The session has no active company or is not a member (no_active_tenant), the role lacks auth_settings.manage (forbidden), the CSRF check failed (csrf_failed), or the company requires its single sign-on (sso_required, with meta.start_url).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Single sign-on is off in this installation, or the resource does not exist in the company (not_found).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          description: 'Codes: provider_unavailable, provider_address_blocked, provider_protocol_error.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/tenant/auth-domains:
+    get:
+      operationId: listAuthDomains
+      summary: Email domains of the company
+      description: Permission auth_settings.manage.
+      tags:
+        - sso
+      responses:
+        '200':
+          description: The domains.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthDomainList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The session has no active company or is not a member (no_active_tenant), the role lacks auth_settings.manage (forbidden), the CSRF check failed (csrf_failed), or the company requires its single sign-on (sso_required, with meta.start_url).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Single sign-on is off in this installation, or the resource does not exist in the company (not_found).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      operationId: addAuthDomain
+      summary: Add an email domain
+      description: Permission auth_settings.manage. Requires X-CSRF-Token. Returns the TXT record to publish.
+      tags:
+        - sso
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddAuthDomainRequest'
+      responses:
+        '201':
+          description: The domain.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthDomain'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The session has no active company or is not a member (no_active_tenant), the role lacks auth_settings.manage (forbidden), the CSRF check failed (csrf_failed), or the company requires its single sign-on (sso_required, with meta.start_url).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Single sign-on is off in this installation, or the resource does not exist in the company (not_found).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: 'Codes: duplicate (the company has it already). Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: 'Invalid fields (validation_failed): required, invalid_domain, public_domain.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/tenant/auth-domains/{id}:
+    delete:
+      operationId: deleteAuthDomain
+      summary: Remove an email domain
+      description: Permission auth_settings.manage. Requires X-CSRF-Token.
+      tags:
+        - sso
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Removed.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The session has no active company or is not a member (no_active_tenant), the role lacks auth_settings.manage (forbidden), the CSRF check failed (csrf_failed), or the company requires its single sign-on (sso_required, with meta.start_url).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Single sign-on is off in this installation, or the resource does not exist in the company (not_found).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: 'Codes: would_lock_out (last verified domain of a restricted company). Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/tenant/auth-domains/{id}/verify:
+    post:
+      operationId: verifyAuthDomain
+      summary: Verify an email domain
+      description: Permission auth_settings.manage. Requires X-CSRF-Token. Looks up the TXT record. A domain stays verified once it is.
+      tags:
+        - sso
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The domain.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthDomain'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: The session has no active company or is not a member (no_active_tenant), the role lacks auth_settings.manage (forbidden), the CSRF check failed (csrf_failed), or the company requires its single sign-on (sso_required, with meta.start_url).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '404':
+          description: Single sign-on is off in this installation, or the resource does not exist in the company (not_found).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: 'Codes: domain_taken (another company verified it). Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: 'Codes: domain_not_verified (the TXT record was not found; DNS can take a while).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/me/sso-links:
+    get:
+      operationId: listMySSOLinks
+      summary: My single sign-on links
+      description: Session needed. The active providers of the active company and whether you are linked to each.
+      tags:
+        - sso
+      responses:
+        '200':
+          description: The providers.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MySSOLinkList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/me/sso-links/{provider_id}:
+    post:
+      operationId: startSSOLink
+      summary: Link my account to a provider
+      description: Session needed. Requires X-CSRF-Token. The browser opens redirect_url; signing in there links the provider to your account, even if its domain is not verified, because you proved both.
+      tags:
+        - sso
+      parameters:
+        - name: provider_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Where to send the browser.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SSORedirect'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          description: Single sign-on is off, the provider is not active, or you are not a member of its company (not_found).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: 'Codes: provider_unavailable, provider_address_blocked, provider_protocol_error.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 components:
   schemas:
+    SSOProviderKind:
+      type: string
+      description: Template of the provider. Each one builds the issuer from a few fields.
+      enum:
+        - google_workspace
+        - entra_id
+        - keycloak
+        - okta
+        - oidc
+    SSOProviderStatus:
+      type: string
+      description: Only active providers show on the login page. Activating needs a successful test login.
+      enum:
+        - draft
+        - active
+        - disabled
+    SSORole:
+      type: string
+      enum:
+        - admin
+        - supervisor
+        - agent
+    SSODiscoverRequest:
+      type: object
+      required:
+        - email
+      properties:
+        email:
+          type: string
+          maxLength: 254
+          description: The work email the person typed.
+    SSOLoginOption:
+      type: object
+      required:
+        - provider_id
+        - display_name
+        - kind
+        - start_url
+      properties:
+        provider_id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+        kind:
+          $ref: '#/components/schemas/SSOProviderKind'
+        start_url:
+          type: string
+          description: Relative URL the browser opens to sign in with this provider.
+    SSOTenantLogin:
+      type: object
+      description: |
+        The sign-in options of a company. A domain without single sign-on, an unknown domain
+        and an unknown company get the same answer: no providers and password allowed.
+      required:
+        - providers
+        - password_allowed
+      properties:
+        tenant_id:
+          type: string
+          format: uuid
+          description: Present only when the company has active providers.
+        tenant_name:
+          type: string
+          description: Present only when the company has active providers.
+        providers:
+          type: array
+          items:
+            $ref: '#/components/schemas/SSOLoginOption'
+        password_allowed:
+          type: boolean
+          description: False when the company signs people in only through its provider.
+    SSORedirect:
+      type: object
+      required:
+        - redirect_url
+      properties:
+        redirect_url:
+          type: string
+          description: The provider's authorization URL. The browser opens it.
+    SSOIssuerInput:
+      type: object
+      description: |
+        What the template needs. google_workspace needs nothing (issuer https://accounts.google.com);
+        entra_id needs directory_id (not common, organizations or consumers); keycloak needs
+        base_url and realm; okta needs base_url (the Okta domain or authorization server);
+        oidc needs issuer.
+      properties:
+        issuer:
+          type: string
+          maxLength: 500
+        directory_id:
+          type: string
+          maxLength: 100
+        base_url:
+          type: string
+          maxLength: 500
+        realm:
+          type: string
+          maxLength: 100
+    AuthProvider:
+      type: object
+      description: A sign-in provider of the company. The client secret is never returned.
+      required:
+        - id
+        - kind
+        - display_name
+        - issuer
+        - client_id
+        - secret_set
+        - secret_updated_at
+        - scopes
+        - groups_claim
+        - hosted_domain
+        - status
+        - linked_count
+        - version
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/SSOProviderKind'
+        display_name:
+          type: string
+        issuer:
+          type: string
+        client_id:
+          type: string
+        secret_set:
+          type: boolean
+        secret_updated_at:
+          type: string
+          format: date-time
+        scopes:
+          type: array
+          items:
+            type: string
+        groups_claim:
+          type: string
+        hosted_domain:
+          type: string
+          description: The Google Workspace domain (hd claim) of a google_workspace provider.
+        status:
+          $ref: '#/components/schemas/SSOProviderStatus'
+        tested_at:
+          type: string
+          format: date-time
+        linked_count:
+          type: integer
+          minimum: 0
+          description: People linked to this provider. While above 0 the issuer cannot change and the provider cannot be deleted.
+        version:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    AuthProviderList:
+      type: object
+      required:
+        - items
+        - redirect_url
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuthProvider'
+        redirect_url:
+          type: string
+          description: The URL to register in the provider ({APP_PUBLIC_URL}/api/v1/auth/sso/callback).
+    CreateAuthProviderRequest:
+      type: object
+      required:
+        - kind
+        - display_name
+        - issuer
+        - client_id
+        - client_secret
+      properties:
+        kind:
+          $ref: '#/components/schemas/SSOProviderKind'
+        display_name:
+          type: string
+          maxLength: 60
+        issuer:
+          $ref: '#/components/schemas/SSOIssuerInput'
+        client_id:
+          type: string
+          maxLength: 255
+        client_secret:
+          type: string
+          maxLength: 2048
+          writeOnly: true
+        scopes:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 100
+        groups_claim:
+          type: string
+          maxLength: 100
+        hosted_domain:
+          type: string
+          maxLength: 253
+    UpdateAuthProviderRequest:
+      type: object
+      description: Fields left out stay as they are. An empty or missing client_secret keeps the secret.
+      properties:
+        display_name:
+          type: string
+          maxLength: 60
+        issuer:
+          $ref: '#/components/schemas/SSOIssuerInput'
+        client_id:
+          type: string
+          maxLength: 255
+        client_secret:
+          type: string
+          maxLength: 2048
+          writeOnly: true
+        scopes:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 100
+        groups_claim:
+          type: string
+          maxLength: 100
+        hosted_domain:
+          type: string
+          maxLength: 253
+        status:
+          $ref: '#/components/schemas/SSOProviderStatus'
+    AuthProviderCheck:
+      type: object
+      description: What "Check connection" found in the provider's discovery document and keys.
+      required:
+        - issuer
+        - authorization_endpoint
+        - token_endpoint
+        - key_count
+        - supports_pkce
+      properties:
+        issuer:
+          type: string
+        authorization_endpoint:
+          type: string
+        token_endpoint:
+          type: string
+        key_count:
+          type: integer
+        supports_pkce:
+          type: boolean
+    AuthDomain:
+      type: object
+      required:
+        - id
+        - domain
+        - txt_name
+        - txt_value
+        - verified
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        domain:
+          type: string
+        txt_name:
+          type: string
+          description: Where to publish the TXT record (the domain itself).
+        txt_value:
+          type: string
+          description: The TXT record to publish, omni-verification=<token>.
+        verified:
+          type: boolean
+        verified_at:
+          type: string
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+    AuthDomainList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuthDomain'
+    AddAuthDomainRequest:
+      type: object
+      required:
+        - domain
+      properties:
+        domain:
+          type: string
+          maxLength: 253
+    SSORoleMappingRule:
+      type: object
+      required:
+        - group
+        - role
+      properties:
+        group:
+          type: string
+          maxLength: 255
+        role:
+          $ref: '#/components/schemas/SSORole'
+    AuthSettingsInput:
+      type: object
+      required:
+        - password_login_enabled
+        - sso_only
+        - sso_applies_to_admins
+        - session_max_hours
+        - auto_provision
+        - default_role
+        - role_mapping
+        - require_group
+      properties:
+        password_login_enabled:
+          type: boolean
+        sso_only:
+          type: boolean
+        sso_applies_to_admins:
+          type: boolean
+          description: Off by default, so admins keep their password as a way back in.
+        session_max_hours:
+          type: integer
+          minimum: 1
+          maximum: 72
+        auto_provision:
+          type: boolean
+        default_role:
+          $ref: '#/components/schemas/SSORole'
+        role_mapping:
+          type: array
+          maxItems: 50
+          items:
+            $ref: '#/components/schemas/SSORoleMappingRule'
+        require_group:
+          type: boolean
+    AuthSettings:
+      allOf:
+        - $ref: '#/components/schemas/AuthSettingsInput'
+        - type: object
+          required:
+            - version
+            - active_providers
+            - verified_domains
+            - session_is_sso
+            - redirect_url
+          properties:
+            version:
+              type: integer
+            active_providers:
+              type: integer
+              description: Active, tested providers.
+            verified_domains:
+              type: integer
+            session_is_sso:
+              type: boolean
+              description: Whether this admin's session was opened by a provider of this company. Turning on "SSO only" needs it.
+            redirect_url:
+              type: string
+    MySSOLink:
+      type: object
+      required:
+        - provider_id
+        - display_name
+        - kind
+        - linked
+      properties:
+        provider_id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+        kind:
+          $ref: '#/components/schemas/SSOProviderKind'
+        linked:
+          type: boolean
+    MySSOLinkList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MySSOLink'
     Problem:
       type: object
       description: |

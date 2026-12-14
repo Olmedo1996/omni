@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -23,6 +24,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/integrations"
 	"github.com/Olmedo1996/omni/internal/modules/integrations/devprovider"
 	"github.com/Olmedo1996/omni/internal/modules/realtime"
+	"github.com/Olmedo1996/omni/internal/modules/sso"
 	"github.com/Olmedo1996/omni/internal/modules/teams"
 	"github.com/Olmedo1996/omni/internal/modules/tenancy"
 	"github.com/Olmedo1996/omni/internal/platform/auth"
@@ -96,6 +98,8 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		Connections: contactConnections{integrations: integ, inboxes: inb}, CursorSecret: cfg.Auth.Secret,
 	})
 	tms := teams.New(teams.Deps{Pool: pool, Logger: logger, Tenancy: ten, Identity: ident})
+	sign := newSSO(cfg, pool, logger, ident, ten, limiter)
+	ident.SetSignupGuard(sign.SignupNeedsSSO)
 	conv := conversations.New(conversations.Deps{
 		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb, integrations: integ}, Contacts: conversationContacts{contacts: con},
 		Teams: tms, Jobs: conversationJobs(infra.Jobs), Deliverer: deliverers(cfg, integ), Publisher: conversationPublisher{},
@@ -142,12 +146,29 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		RateLimit: rateLimit,
 		AfterAuth: []func(http.Handler) http.Handler{ident.ClearInvalidSessionCookies},
 		CSRF:      protect,
-		AfterCSRF: []func(http.Handler) http.Handler{ten.Middleware()},
+		AfterCSRF: []func(http.Handler) http.Handler{ten.Middleware(), sign.Middleware()},
 		// Webhooks of providers: no session, no CSRF, no per-IP limit (a provider or the
 		// simulator sends many from one address); the token, the signature, the limit per
 		// connection and a generous limit per IP (it caps token probing) protect them.
 		Public: []func(chi.Router){webhooks},
-	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rt.Mount), nil
+	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, sign.Mount, rt.Mount), nil
+}
+
+// newSSO builds the company sign-in module (spec 0022). A nil keyring or limiter stays a
+// nil interface, so the module sees "not configured" and not a nil pointer.
+func newSSO(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger, ident *identity.Module, ten *tenancy.Module, limiter *ratelimit.KeyedLimiter) *sso.Module {
+	d := sso.Deps{
+		Pool: pool, Logger: logger, Identity: ident, Tenancy: ten, PublicURL: cfg.Auth.PublicOrigin(),
+		Enabled: cfg.SSO.Enabled, Development: cfg.IsDevelopment(), AllowPrivateNetwork: cfg.SSO.AllowPrivateNetwork,
+		LogKey: cfg.RateLimitKey,
+	}
+	if cfg.Keyring != nil {
+		d.Keyring = cfg.Keyring
+	}
+	if limiter != nil {
+		d.Limiter = limiter
+	}
+	return sso.New(d)
 }
 
 // buildIntegrations creates the integrations module and registers the providers. The
@@ -211,7 +232,7 @@ func deliverers(cfg config.Config, integ *integrations.Module) providerDeliverer
 // rateLimits are the policies of every module, for one keyed limiter.
 func rateLimits() map[string]ratelimit.Limit {
 	all := identity.RateLimits()
-	for _, m := range []map[string]ratelimit.Limit{tenancy.RateLimits(), inboxes.RateLimits(), contacts.RateLimits(), channels.RateLimits()} {
+	for _, m := range []map[string]ratelimit.Limit{tenancy.RateLimits(), inboxes.RateLimits(), contacts.RateLimits(), channels.RateLimits(), sso.RateLimits()} {
 		for k, v := range m {
 			all[k] = v
 		}
@@ -235,6 +256,8 @@ var publicAuthRoutes = map[string]bool{
 	"/api/v1/invitations/preview":    true,
 	"/api/v1/invitations/accept-new": true,
 	"/api/v1/setup":                  true,
+	// Spec 0022: finding the single sign-on of a work email.
+	"/api/v1/auth/sso/discover": true,
 }
 
 // PublicAuthRoute reports whether r is a POST to one of publicAuthRoutes.
@@ -269,11 +292,12 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 		Teams: teams.New(teams.Deps{Pool: pool, Logger: logger, Tenancy: ten, Identity: ident}), Deliverer: deliverers(cfg, integ), Publisher: conversationPublisher{},
 	})
 	conv.AddWorkers(ws)
+	newSSO(cfg, pool, logger, ident, ten, nil).AddWorkers(ws)
 	channels.New(channels.Deps{
 		Pool: pool, Logger: logger, Contacts: channelContacts{contacts: con},
 		Sink: conversationSink{conversations: conv, inboxes: inb},
 	}).AddWorkers(ws)
-	return jobs.Config{Logger: logger, Workers: ws, Queues: jobs.DefaultQueues(), PeriodicJobs: append(identity.PeriodicJobs(), channels.PeriodicJobs()...)}, nil
+	return jobs.Config{Logger: logger, Workers: ws, Queues: jobs.DefaultQueues(), PeriodicJobs: slices.Concat(identity.PeriodicJobs(), channels.PeriodicJobs(), sso.PeriodicJobs())}, nil
 }
 
 // API configures the middlewares of the API group, in the order they run:

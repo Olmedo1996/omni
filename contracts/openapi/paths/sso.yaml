@@ -1,0 +1,808 @@
+ssoDiscover:
+  post:
+    operationId: discoverSSO
+    summary: Find the single sign-on of a work email
+    description: No session. Returns the active providers of the company that verified the email's domain. A domain without single sign-on and an unknown domain get the same answer, so it reveals nothing
+      about accounts. Limited per IP.
+    tags:
+    - sso
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/sso.yaml#/SSODiscoverRequest
+    responses:
+      '200':
+        description: The sign-in options.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/sso.yaml#/SSOTenantLogin
+      '404':
+        description: Single sign-on is off in this installation (not_found).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+ssoTenantLogin:
+  get:
+    operationId: getSSOTenantLogin
+    summary: Sign-in options of a company
+    description: No session. The company's direct sign-in link (/login/sso/{tenant_id}). An unknown company, or one without active providers, gets no providers.
+    tags:
+    - sso
+    parameters:
+    - name: tenant_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The sign-in options.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/sso.yaml#/SSOTenantLogin
+      '404':
+        description: Single sign-on is off in this installation (not_found).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+ssoStart:
+  get:
+    operationId: startSSOLogin
+    summary: Start signing in with a provider
+    description: No session. Stores a one-use login attempt (10 minutes) and sends the browser to the provider with state, nonce and a PKCE S256 challenge. next must be a path inside the app. On error the
+      browser goes to /login?error=<code> (sso_failed, provider_unavailable, rate_limited).
+    tags:
+    - sso
+    parameters:
+    - name: tenant_id
+      in: query
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: provider_id
+      in: query
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: next
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 500
+    responses:
+      '302':
+        description: To the provider, or to /login?error=<code>.
+        headers:
+          Location:
+            description: Where the browser goes next.
+            schema:
+              type: string
+ssoCallback:
+  get:
+    operationId: ssoCallback
+    summary: Finish signing in with a provider
+    description: No session. The provider sends the browser here. omni consumes the attempt, trades the code, validates the ID token and opens a session of the company (it sets the session cookies). Then
+      the browser goes to the attempt's next path, or to /login?error=<code> with sso_failed, account_link_required, not_provisioned, provider_unavailable or link_taken. No error says whether an email exists.
+    tags:
+    - sso
+    parameters:
+    - name: state
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 4096
+    - name: code
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 4096
+    - name: error
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 4096
+    - name: error_description
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 4096
+    responses:
+      '302':
+        description: To the app, or to /login?error=<code>. Sets the session and CSRF cookies on success.
+        headers:
+          Location:
+            description: Where the browser goes next.
+            schema:
+              type: string
+authSettings:
+  get:
+    operationId: getAuthSettings
+    summary: Sign-in settings of the company
+    description: Permission auth_settings.manage.
+    tags:
+    - sso
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        description: The session has no active company or is not a member (no_active_tenant), the role lacks auth_settings.manage (forbidden), the CSRF check failed (csrf_failed), or the company requires
+          its single sign-on (sso_required, with meta.start_url).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '404':
+        description: Single sign-on is off in this installation, or the resource does not exist in the company (not_found).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '200':
+        description: The settings.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/sso.yaml#/AuthSettings
+        headers:
+          ETag:
+            description: The version, like "3". Send it back in If-Match.
+            schema:
+              type: string
+  put:
+    operationId: updateAuthSettings
+    summary: Change the sign-in settings
+    description: Permission auth_settings.manage. Requires X-CSRF-Token and If-Match. Restricting the company ("SSO only", or passwords off) needs an active tested provider, a verified domain and a session
+      opened by this company's provider.
+    tags:
+    - sso
+    parameters:
+    - &id002
+      $ref: ../responses/errors.yaml#/IfMatchParameter
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/sso.yaml#/AuthSettingsInput
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        description: The session has no active company or is not a member (no_active_tenant), the role lacks auth_settings.manage (forbidden), the CSRF check failed (csrf_failed), or the company requires
+          its single sign-on (sso_required, with meta.start_url).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '404':
+        description: Single sign-on is off in this installation, or the resource does not exist in the company (not_found).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '409':
+        description: 'Codes: version_conflict, would_lock_out (no active tested provider or verified domain), sso_session_required (your session was not opened by this company''s provider). Also active_tenant_changed
+          when X-Omni-Tenant names another company than the session''s active one.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '200':
+        description: The settings.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/sso.yaml#/AuthSettings
+        headers:
+          ETag:
+            description: The version, like "3". Send it back in If-Match.
+            schema:
+              type: string
+      '422':
+        description: 'Invalid fields (validation_failed): out_of_range, invalid_role, too_long, required.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '428':
+        $ref: ../responses/errors.yaml#/PreconditionRequired
+authProviders:
+  get:
+    operationId: listAuthProviders
+    summary: Sign-in providers of the company
+    description: Permission auth_settings.manage. Never returns client secrets.
+    tags:
+    - sso
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        description: The session has no active company or is not a member (no_active_tenant), the role lacks auth_settings.manage (forbidden), the CSRF check failed (csrf_failed), or the company requires
+          its single sign-on (sso_required, with meta.start_url).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '404':
+        description: Single sign-on is off in this installation, or the resource does not exist in the company (not_found).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '200':
+        description: The providers and the redirect URL to register in them.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/sso.yaml#/AuthProviderList
+  post:
+    operationId: createAuthProvider
+    summary: Add a sign-in provider
+    description: Permission auth_settings.manage. Requires X-CSRF-Token. The provider starts as draft. At most 5 per company. The client secret is stored encrypted.
+    tags:
+    - sso
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/sso.yaml#/CreateAuthProviderRequest
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        description: The session has no active company or is not a member (no_active_tenant), the role lacks auth_settings.manage (forbidden), the CSRF check failed (csrf_failed), or the company requires
+          its single sign-on (sso_required, with meta.start_url).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '404':
+        description: Single sign-on is off in this installation, or the resource does not exist in the company (not_found).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '409':
+        description: 'Codes: duplicate (another provider has that name). Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        description: The database is not available, or credentials cannot be encrypted (CREDENTIALS_KEYS missing; code service_unavailable).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '201':
+        description: The provider.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/sso.yaml#/AuthProvider
+        headers:
+          ETag:
+            description: The version, like "3". Send it back in If-Match.
+            schema:
+              type: string
+      '422':
+        description: 'Invalid fields (validation_failed): required, too_long, invalid, invalid_url, https_required, multi_tenant_directory, public_domain. Or code too_many_providers.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+authProvider:
+  get:
+    operationId: getAuthProvider
+    summary: Sign-in provider
+    description: Permission auth_settings.manage.
+    tags:
+    - sso
+    parameters:
+    - &id001
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        description: The session has no active company or is not a member (no_active_tenant), the role lacks auth_settings.manage (forbidden), the CSRF check failed (csrf_failed), or the company requires
+          its single sign-on (sso_required, with meta.start_url).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '404':
+        description: Single sign-on is off in this installation, or the resource does not exist in the company (not_found).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '200':
+        description: The provider.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/sso.yaml#/AuthProvider
+        headers:
+          ETag:
+            description: The version, like "3". Send it back in If-Match.
+            schema:
+              type: string
+  patch:
+    operationId: updateAuthProvider
+    summary: Change a sign-in provider
+    description: Permission auth_settings.manage. Requires X-CSRF-Token and If-Match. Changing the issuer, client ID or secret makes it untested again; status active needs a successful test login.
+    tags:
+    - sso
+    parameters:
+    - *id001
+    - *id002
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/sso.yaml#/UpdateAuthProviderRequest
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        description: The session has no active company or is not a member (no_active_tenant), the role lacks auth_settings.manage (forbidden), the CSRF check failed (csrf_failed), or the company requires
+          its single sign-on (sso_required, with meta.start_url).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '404':
+        description: Single sign-on is off in this installation, or the resource does not exist in the company (not_found).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '409':
+        description: 'Codes: version_conflict, duplicate, issuer_locked (people are linked: add a new provider instead), would_lock_out (last active provider of a restricted company). Also active_tenant_changed
+          when X-Omni-Tenant names another company than the session''s active one.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '200':
+        description: The provider.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/sso.yaml#/AuthProvider
+        headers:
+          ETag:
+            description: The version, like "3". Send it back in If-Match.
+            schema:
+              type: string
+      '422':
+        description: Invalid fields (validation_failed), or code not_tested (activate it after a successful test login).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '428':
+        $ref: ../responses/errors.yaml#/PreconditionRequired
+  delete:
+    operationId: deleteAuthProvider
+    summary: Delete a sign-in provider
+    description: 'Permission auth_settings.manage. Requires X-CSRF-Token and If-Match. A provider people are linked to cannot be deleted: disable it.'
+    tags:
+    - sso
+    parameters:
+    - *id001
+    - *id002
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        description: The session has no active company or is not a member (no_active_tenant), the role lacks auth_settings.manage (forbidden), the CSRF check failed (csrf_failed), or the company requires
+          its single sign-on (sso_required, with meta.start_url).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '404':
+        description: Single sign-on is off in this installation, or the resource does not exist in the company (not_found).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '409':
+        description: 'Codes: version_conflict, provider_in_use, would_lock_out. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '204':
+        description: Deleted.
+      '428':
+        $ref: ../responses/errors.yaml#/PreconditionRequired
+checkAuthProvider:
+  post:
+    operationId: checkAuthProvider
+    summary: Check the connection with a provider
+    description: Permission auth_settings.manage. Requires X-CSRF-Token. Reads the discovery document and the keys.
+    tags:
+    - sso
+    parameters:
+    - *id001
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        description: The session has no active company or is not a member (no_active_tenant), the role lacks auth_settings.manage (forbidden), the CSRF check failed (csrf_failed), or the company requires
+          its single sign-on (sso_required, with meta.start_url).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '404':
+        description: Single sign-on is off in this installation, or the resource does not exist in the company (not_found).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '200':
+        description: What the provider published.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/sso.yaml#/AuthProviderCheck
+      '422':
+        description: 'Codes: provider_unavailable (no answer or 5xx), provider_address_blocked (the issuer is in a private network and OIDC_ALLOW_PRIVATE_NETWORK is off), provider_protocol_error (meta.reason
+          says what was wrong).'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+testAuthProvider:
+  post:
+    operationId: startAuthProviderTest
+    summary: Start a test login with a provider
+    description: Permission auth_settings.manage. Requires X-CSRF-Token. Draft providers too. The browser opens redirect_url; a successful login marks the provider tested and links it to you when the email
+      matches.
+    tags:
+    - sso
+    parameters:
+    - *id001
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        description: The session has no active company or is not a member (no_active_tenant), the role lacks auth_settings.manage (forbidden), the CSRF check failed (csrf_failed), or the company requires
+          its single sign-on (sso_required, with meta.start_url).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '404':
+        description: Single sign-on is off in this installation, or the resource does not exist in the company (not_found).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '200':
+        description: Where to send the browser.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/sso.yaml#/SSORedirect
+      '422':
+        description: 'Codes: provider_unavailable, provider_address_blocked, provider_protocol_error.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+authDomains:
+  get:
+    operationId: listAuthDomains
+    summary: Email domains of the company
+    description: Permission auth_settings.manage.
+    tags:
+    - sso
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        description: The session has no active company or is not a member (no_active_tenant), the role lacks auth_settings.manage (forbidden), the CSRF check failed (csrf_failed), or the company requires
+          its single sign-on (sso_required, with meta.start_url).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '404':
+        description: Single sign-on is off in this installation, or the resource does not exist in the company (not_found).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '200':
+        description: The domains.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/sso.yaml#/AuthDomainList
+  post:
+    operationId: addAuthDomain
+    summary: Add an email domain
+    description: Permission auth_settings.manage. Requires X-CSRF-Token. Returns the TXT record to publish.
+    tags:
+    - sso
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/sso.yaml#/AddAuthDomainRequest
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        description: The session has no active company or is not a member (no_active_tenant), the role lacks auth_settings.manage (forbidden), the CSRF check failed (csrf_failed), or the company requires
+          its single sign-on (sso_required, with meta.start_url).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '404':
+        description: Single sign-on is off in this installation, or the resource does not exist in the company (not_found).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '409':
+        description: 'Codes: duplicate (the company has it already). Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '201':
+        description: The domain.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/sso.yaml#/AuthDomain
+      '422':
+        description: 'Invalid fields (validation_failed): required, invalid_domain, public_domain.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+authDomain:
+  delete:
+    operationId: deleteAuthDomain
+    summary: Remove an email domain
+    description: Permission auth_settings.manage. Requires X-CSRF-Token.
+    tags:
+    - sso
+    parameters:
+    - &id003
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        description: The session has no active company or is not a member (no_active_tenant), the role lacks auth_settings.manage (forbidden), the CSRF check failed (csrf_failed), or the company requires
+          its single sign-on (sso_required, with meta.start_url).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '404':
+        description: Single sign-on is off in this installation, or the resource does not exist in the company (not_found).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '409':
+        description: 'Codes: would_lock_out (last verified domain of a restricted company). Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '204':
+        description: Removed.
+verifyAuthDomain:
+  post:
+    operationId: verifyAuthDomain
+    summary: Verify an email domain
+    description: Permission auth_settings.manage. Requires X-CSRF-Token. Looks up the TXT record. A domain stays verified once it is.
+    tags:
+    - sso
+    parameters:
+    - *id003
+    responses:
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        description: The session has no active company or is not a member (no_active_tenant), the role lacks auth_settings.manage (forbidden), the CSRF check failed (csrf_failed), or the company requires
+          its single sign-on (sso_required, with meta.start_url).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '404':
+        description: Single sign-on is off in this installation, or the resource does not exist in the company (not_found).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '409':
+        description: 'Codes: domain_taken (another company verified it). Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+      '200':
+        description: The domain.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/sso.yaml#/AuthDomain
+      '422':
+        description: 'Codes: domain_not_verified (the TXT record was not found; DNS can take a while).'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+mySSOLinks:
+  get:
+    operationId: listMySSOLinks
+    summary: My single sign-on links
+    description: Session needed. The active providers of the active company and whether you are linked to each.
+    tags:
+    - sso
+    responses:
+      '200':
+        description: The providers.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/sso.yaml#/MySSOLinkList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+mySSOLink:
+  post:
+    operationId: startSSOLink
+    summary: Link my account to a provider
+    description: Session needed. Requires X-CSRF-Token. The browser opens redirect_url; signing in there links the provider to your account, even if its domain is not verified, because you proved both.
+    tags:
+    - sso
+    parameters:
+    - name: provider_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: Where to send the browser.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/sso.yaml#/SSORedirect
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        description: Single sign-on is off, the provider is not active, or you are not a member of its company (not_found).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        description: 'Codes: provider_unavailable, provider_address_blocked, provider_protocol_error.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable

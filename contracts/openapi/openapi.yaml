@@ -40,6 +40,13 @@ tags:
       Conversations between contacts and the company through an inbox: one active per contact
       and inbox, states, reopening, read position and timeline (spec 0011). Changing the state
       uses If-Match and ETag.
+  - name: sso
+    description: |
+      Single sign-on per company with OpenID Connect (spec 0022): providers (Google
+      Workspace, Microsoft Entra ID, Keycloak, Okta or any OIDC), verified email domains,
+      automatic accounts and "SSO only". Any company route can answer 403 sso_required with
+      meta.start_url when the company requires its provider and the session was not opened
+      by it.
 paths:
   /healthz:
     $ref: "./paths/platform.yaml#/healthz"
@@ -177,8 +184,78 @@ paths:
     $ref: "./paths/conversations.yaml#/conversationEvents"
   /api/v1/conversations/{id}/messages:
     $ref: "./paths/conversations.yaml#/conversationMessages"
+  /api/v1/auth/sso/discover:
+    $ref: "./paths/sso.yaml#/ssoDiscover"
+  /api/v1/auth/sso/tenants/{tenant_id}:
+    $ref: "./paths/sso.yaml#/ssoTenantLogin"
+  /api/v1/auth/sso/start:
+    $ref: "./paths/sso.yaml#/ssoStart"
+  /api/v1/auth/sso/callback:
+    $ref: "./paths/sso.yaml#/ssoCallback"
+  /api/v1/tenant/auth-settings:
+    $ref: "./paths/sso.yaml#/authSettings"
+  /api/v1/tenant/auth-providers:
+    $ref: "./paths/sso.yaml#/authProviders"
+  /api/v1/tenant/auth-providers/{id}:
+    $ref: "./paths/sso.yaml#/authProvider"
+  /api/v1/tenant/auth-providers/{id}/check:
+    $ref: "./paths/sso.yaml#/checkAuthProvider"
+  /api/v1/tenant/auth-providers/{id}/test-login:
+    $ref: "./paths/sso.yaml#/testAuthProvider"
+  /api/v1/tenant/auth-domains:
+    $ref: "./paths/sso.yaml#/authDomains"
+  /api/v1/tenant/auth-domains/{id}:
+    $ref: "./paths/sso.yaml#/authDomain"
+  /api/v1/tenant/auth-domains/{id}/verify:
+    $ref: "./paths/sso.yaml#/verifyAuthDomain"
+  /api/v1/me/sso-links:
+    $ref: "./paths/sso.yaml#/mySSOLinks"
+  /api/v1/me/sso-links/{provider_id}:
+    $ref: "./paths/sso.yaml#/mySSOLink"
 components:
   schemas:
+    SSOProviderKind:
+      $ref: "./schemas/sso.yaml#/SSOProviderKind"
+    SSOProviderStatus:
+      $ref: "./schemas/sso.yaml#/SSOProviderStatus"
+    SSORole:
+      $ref: "./schemas/sso.yaml#/SSORole"
+    SSODiscoverRequest:
+      $ref: "./schemas/sso.yaml#/SSODiscoverRequest"
+    SSOLoginOption:
+      $ref: "./schemas/sso.yaml#/SSOLoginOption"
+    SSOTenantLogin:
+      $ref: "./schemas/sso.yaml#/SSOTenantLogin"
+    SSORedirect:
+      $ref: "./schemas/sso.yaml#/SSORedirect"
+    SSOIssuerInput:
+      $ref: "./schemas/sso.yaml#/SSOIssuerInput"
+    AuthProvider:
+      $ref: "./schemas/sso.yaml#/AuthProvider"
+    AuthProviderList:
+      $ref: "./schemas/sso.yaml#/AuthProviderList"
+    CreateAuthProviderRequest:
+      $ref: "./schemas/sso.yaml#/CreateAuthProviderRequest"
+    UpdateAuthProviderRequest:
+      $ref: "./schemas/sso.yaml#/UpdateAuthProviderRequest"
+    AuthProviderCheck:
+      $ref: "./schemas/sso.yaml#/AuthProviderCheck"
+    AuthDomain:
+      $ref: "./schemas/sso.yaml#/AuthDomain"
+    AuthDomainList:
+      $ref: "./schemas/sso.yaml#/AuthDomainList"
+    AddAuthDomainRequest:
+      $ref: "./schemas/sso.yaml#/AddAuthDomainRequest"
+    SSORoleMappingRule:
+      $ref: "./schemas/sso.yaml#/SSORoleMappingRule"
+    AuthSettingsInput:
+      $ref: "./schemas/sso.yaml#/AuthSettingsInput"
+    AuthSettings:
+      $ref: "./schemas/sso.yaml#/AuthSettings"
+    MySSOLink:
+      $ref: "./schemas/sso.yaml#/MySSOLink"
+    MySSOLinkList:
+      $ref: "./schemas/sso.yaml#/MySSOLinkList"
     Problem:
       $ref: "./schemas/problem.yaml#/Problem"
     FieldError:

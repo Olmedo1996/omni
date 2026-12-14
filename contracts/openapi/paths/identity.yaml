@@ -72,6 +72,12 @@ signup:
           application/problem+json:
             schema:
               $ref: ../schemas/problem.yaml#/Problem
+      '409':
+        description: The email's domain belongs to a company that signs its people in with its own provider (code sso_required, spec 0022). Nothing was created and no email was sent; the client offers Sign in with SSO (POST /api/v1/auth/sso/discover). Decided before looking at accounts, so it reveals none.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
       '422':
         $ref: ../responses/errors.yaml#/ValidationFailed
       '429':

@@ -466,3 +466,46 @@ func normEmail(e string) string {
 	}
 	return n
 }
+
+// MyLink is a provider of the active company and whether the person is linked to it.
+type MyLink struct {
+	LoginOption
+	Linked bool
+}
+
+// MyLinks lists the active providers of the person's active company and which ones the
+// person is linked to (profile, "Métodos de inicio de sesión").
+func (s *Service) MyLinks(ctx context.Context) ([]MyLink, error) {
+	if !s.d.Enabled {
+		return []MyLink{}, nil
+	}
+	userID, tenantID, ok := s.d.Auth.Principal(ctx)
+	if !ok || tenantID == uuid.Nil {
+		return []MyLink{}, nil
+	}
+	out := []MyLink{}
+	err := s.d.Tx.WithTenant(ptenancy.WithTenantID(ctx, tenantID), func(ctx context.Context) error {
+		if _, member, err := s.d.Tenancy.MemberRoleTx(ctx, tenantID, userID); err != nil || !member {
+			return err
+		}
+		ps, err := s.d.Repo.ListProviders(ctx, tenantID)
+		if err != nil {
+			return err
+		}
+		links, err := s.d.Identity.LinksTx(ctx, userID)
+		if err != nil {
+			return err
+		}
+		linked := make(map[uuid.UUID]bool, len(links))
+		for _, l := range links {
+			linked[l] = true
+		}
+		for _, p := range ps {
+			if p.Status == domain.StatusActive {
+				out = append(out, MyLink{LoginOption: LoginOption{ProviderID: p.ID, DisplayName: p.DisplayName, Kind: p.Kind}, Linked: linked[p.ID]})
+			}
+		}
+		return nil
+	})
+	return out, err
+}

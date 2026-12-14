@@ -232,6 +232,8 @@ type Identity interface {
 	LinkTx(ctx context.Context, userID, providerID uuid.UUID, subject string) error
 	OpenSessionTx(ctx context.Context, userID, tenantID, providerID uuid.UUID, c Client) (Session, error)
 	CountLinkedTx(ctx context.Context, providerID uuid.UUID) (int64, error)
+	// LinksTx returns the providers userID is linked to.
+	LinksTx(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
 }
 
 // Errors the Identity and Tenancy adapters translate to.
