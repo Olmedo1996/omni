@@ -81,14 +81,15 @@ func TestTeams_HandOverEndToEnd(t *testing.T) {
 	require.Equal(t, http.StatusOK, admin.Do(http.MethodPost, "/api/v1/inboxes/"+conv.InboxID+"/members",
 		`{"user_ids":["`+ana.UserID.String()+`","`+ben.UserID.String()+`","`+cris.UserID.String()+`"]}`).Code)
 	get := func() teamConv { return testkit.Decode[teamConv](t, admin.Do(http.MethodGet, url, ""), http.StatusOK) }
+	// setTeam sends with a copy of the client, so concurrent calls never share its headers.
 	setTeam := func(c *testkit.Client, team string, version int) *httptest.ResponseRecorder {
-		c.Extra = map[string]string{"If-Match": `"` + itoa(version) + `"`}
-		defer func() { c.Extra = nil }()
+		withVersion := *c
+		withVersion.Extra = map[string]string{"If-Match": `"` + itoa(version) + `"`}
 		body := `{"team_id":null}`
 		if team != "" {
 			body = `{"team_id":"` + team + `"}`
 		}
-		return c.Do(http.MethodPut, url+"/team", body)
+		return withVersion.Do(http.MethodPut, url+"/team", body)
 	}
 	events := func(kind string) int {
 		return e.Count(`SELECT count(*) FROM conversation_events WHERE conversation_id = $1 AND kind = $2`, conv.ID, kind)
