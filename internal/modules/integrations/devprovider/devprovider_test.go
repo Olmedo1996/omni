@@ -61,6 +61,7 @@ func TestTemplates(t *testing.T) {
 	p := devprovider.New()
 	a := integrations.Account{ExternalID: "acct", Credentials: map[string]string{"token": "ok"}}
 	require.True(t, p.Capabilities().Templates)
+	require.True(t, p.Capabilities().WebhookRegistration)
 
 	page, err := p.Templates(context.Background(), a, "")
 	require.NoError(t, err)

@@ -113,6 +113,8 @@ paths:
     $ref: "./paths/inboxes.yaml#/reconnectInbox"
   /api/v1/inboxes/{id}/credentials:
     $ref: "./paths/inboxes.yaml#/inboxCredentials"
+  /api/v1/inboxes/{id}/webhook-registration:
+    $ref: "./paths/inboxes.yaml#/inboxWebhookRegistration"
   /api/v1/inboxes/{id}/templates:
     $ref: "./paths/inboxes.yaml#/inboxTemplates"
   /api/v1/inboxes/{id}/webhooks:

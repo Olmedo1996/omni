@@ -27,6 +27,9 @@ type AdminConnection struct {
 	WebhookURL *string
 	// VerifyToken is set with WebhookURL for providers that check it with a token.
 	VerifyToken *string
+	// Webhook is the result of registering the webhook URL with the provider, for
+	// providers where omni registers it (spec 0021 §5.1); nil for the rest.
+	Webhook *integrations.WebhookRegistration
 }
 
 // ConnectionView is a connection as an inbox shows it. Everybody sees Provider and
@@ -56,7 +59,7 @@ type MemberView struct {
 	JoinedAt    time.Time
 }
 
-func connectionView(c integrations.Connection, admin bool, d integrations.Details) ConnectionView {
+func connectionView(c integrations.Connection, admin bool, d integrations.Details, caps integrations.Capabilities) ConnectionView {
 	v := ConnectionView{Provider: c.Provider, Status: string(c.Status), CredentialsState: string(c.CredentialsState)}
 	if !admin {
 		return v
@@ -70,6 +73,10 @@ func connectionView(c integrations.Connection, admin bool, d integrations.Detail
 		if tok := d.VerifyToken; tok != "" {
 			a.VerifyToken = &tok
 		}
+	}
+	if caps.WebhookRegistration {
+		w := c.Webhook
+		a.Webhook = &w
 	}
 	v.Admin = a
 	return v

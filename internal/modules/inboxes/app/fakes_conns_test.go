@@ -21,6 +21,11 @@ type fakeConns struct {
 	templates                                       integrations.TemplatePage
 	connectedProvider                               string
 	counted                                         []string
+
+	registers    map[string]bool // providers whose webhook omni registers
+	registration integrations.WebhookRegistration
+	registerErr  error
+	registerInTx bool
 }
 
 func newFakeConns(log *[]string) *fakeConns {
@@ -151,4 +156,29 @@ func (f *fakeConns) Templates(ctx context.Context, cid uuid.UUID, _ string) (int
 		return integrations.TemplatePage{}, integrations.ErrNotFound
 	}
 	return f.templates, f.templatesErr
+}
+
+// Capabilities says the providers listed in registers register their webhook.
+func (f *fakeConns) Capabilities(provider string) integrations.Capabilities {
+	return integrations.Capabilities{WebhookRegistration: f.registers[provider]}
+}
+
+func (f *fakeConns) RegisterWebhook(ctx context.Context, cid uuid.UUID) (integrations.WebhookRegistration, error) {
+	f.rec("register_webhook")
+	f.registerInTx = inTx(ctx)
+	if f.registerErr != nil {
+		return integrations.WebhookRegistration{}, f.registerErr
+	}
+	c, ok := f.conns[cid]
+	if !ok {
+		return integrations.WebhookRegistration{}, integrations.ErrNotFound
+	}
+	if c.Status != integrations.StatusActive {
+		return integrations.WebhookRegistration{}, integrations.ErrNotActive
+	}
+	c.Webhook = f.registration
+	if f.registration.Code == integrations.WebhookCredentialsRejected {
+		c.CredentialsState = integrations.CredentialsInvalid
+	}
+	return f.registration, nil
 }

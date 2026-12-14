@@ -72,9 +72,19 @@ func (Provider) Verify(ctx context.Context, a integrations.Account) error {
 var _ integrations.TemplateSource = Provider{}
 
 // Capabilities implements integrations.Capable: the fake channel has templates, so the
-// template picker can be tried without a Meta account (spec 0020). It has no reply window.
+// template picker can be tried without a Meta account (spec 0020), and registers its
+// webhook, so the registration state and its retry can be tried locally (spec 0021). It
+// has no reply window.
 func (Provider) Capabilities() integrations.Capabilities {
-	return integrations.Capabilities{Templates: true}
+	return integrations.Capabilities{Templates: true, WebhookRegistration: true}
+}
+
+var _ integrations.WebhookRegistrar = Provider{}
+
+// RegisterWebhook implements integrations.WebhookRegistrar. Nothing is called: the
+// tokens "invalid" and "down" fail as in Verify, any other token registers.
+func (p Provider) RegisterWebhook(ctx context.Context, a integrations.Account, _ string) error {
+	return p.Verify(ctx, a)
 }
 
 // templates is the fixed catalogue of every fake account.

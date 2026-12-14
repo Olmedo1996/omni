@@ -12,7 +12,8 @@ import (
 
 // ReplaceCredentials stores new credentials of the same account for a connected inbox
 // (permission inboxes.manage), such as a new token after the old one expired (spec 0020
-// §7). The webhook URL stays, so nothing changes at the provider. Same steps as
+// §7). The webhook URL stays; a provider where omni registers the webhook gets it again
+// with the new secret (spec 0021 §4). Same steps as
 // Reconnect: a check with no network, the provider's answer outside any transaction, and
 // the change under the inbox lock.
 func (s *Service) ReplaceCredentials(ctx context.Context, id uuid.UUID, credentials map[string]string) (InboxView, error) {
@@ -77,6 +78,7 @@ func (s *Service) ReplaceCredentials(ctx context.Context, id uuid.UUID, credenti
 	}
 	s.d.Connections.Record(ctx, provider, "credentials_replaced", "ok")
 	s.event(ctx, "connection.credentials_replaced", "ok", a, id, conn, provider)
+	s.afterConnect(ctx, a, provider, &out)
 	return out, nil
 }
 

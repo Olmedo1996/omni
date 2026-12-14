@@ -574,13 +574,62 @@ inboxTemplates:
           application/problem+json:
             schema:
               $ref: ../schemas/problem.yaml#/Problem
+inboxWebhookRegistration:
+  post:
+    operationId: registerInboxWebhook
+    summary: Register the inbox's webhook with the provider again
+    description: >-
+      Asks the provider to send updates to the inbox's webhook URL, for channels with the webhook_registration
+      capability (Telegram, spec 0021). omni already does it when the inbox is created, reconnected or its
+      credentials change; this retries after a failure or after the public URL changed. A refusal by the provider is
+      not an error: the response says it in connection.webhook_registration. Permission inboxes.manage. Requires
+      X-CSRF-Token.
+    tags:
+    - inboxes
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The inbox, with the result of the registration.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/inboxes.yaml#/Inbox
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: >-
+          Codes: inbox_archived, not_connected (reconnect it first), capability_unsupported (the channel's webhook is
+          set in the provider's settings). Also active_tenant_changed when X-Omni-Tenant names another company than
+          the session's active one.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        description: A dependency is down (code service_unavailable).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
 inboxCredentials:
   put:
     operationId: replaceInboxCredentials
     summary: Replace the credentials of an inbox
     description: >-
       New credentials for the same account of an active inbox, checked with the provider first. The webhook URL does not
-      change and the credentials become valid again. Permission inboxes.manage. Requires X-CSRF-Token.
+      change and the credentials become valid again; channels with webhook_registration register it again. Permission inboxes.manage. Requires X-CSRF-Token.
     tags:
     - inboxes
     parameters:

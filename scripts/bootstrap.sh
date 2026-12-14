@@ -32,14 +32,6 @@ else
   done < .env.example
   echo ".env ya existe; variables nuevas añadidas: ${added}"
 fi
-# Secretos aleatorios de desarrollo para los webhooks (solo si están vacíos)
-fill_secret() { # fill_secret <VAR>
-  if grep -q "^$1=$" .env; then
-    v="$(head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | head -c 32)"
-    tmp="$(mktemp)"; sed "s|^$1=$|$1=${v}|" .env > "$tmp" && mv "$tmp" .env
-  fi
-}
-fill_secret TELEGRAM_WEBHOOK_SECRET
 
 say "Notas personales para Claude (CLAUDE.local.md, ignorado por git)"
 if [ ! -f CLAUDE.local.md ]; then

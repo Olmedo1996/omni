@@ -113,6 +113,7 @@ func (s *Service) Reconnect(ctx context.Context, id uuid.UUID, in ReconnectInput
 		return InboxView{}, s.fail(ctx, provider, "reconnected", err)
 	}
 	s.event(ctx, "connection.reconnected", "ok", a, id, out.ConnectionID, provider)
+	s.afterConnect(ctx, a, provider, &out)
 	return out, nil
 }
 
