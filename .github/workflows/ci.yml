@@ -4,16 +4,41 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
 
+# Una corrida por PR: un push nuevo cancela la anterior. En main no se cancela, para que cada merge quede verificado.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 # mise.toml carga .env (solo existe en local). En CI se crea vacío para que mise no dependa de él.
 jobs:
+  # Decide si hay que compilar y probar: un cambio que solo toca documentación (docs/, specs/, *.md) no lo necesita.
+  # El escaneo de secretos corre siempre. Un job saltado cuenta como correcto para un check requerido.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD: ${{ github.sha }}
+        run: |
+          code=true
+          if [ "$EVENT" != "workflow_dispatch" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            files="$(git diff --name-only "$BASE" "$HEAD")"
+            if [ -n "$files" ] && ! grep -vqE '^(docs|specs)/|\.md$' <<<"$files"; then code=false; fi
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "Cambios de código: $code"
+
   secrets:
     runs-on: ubuntu-latest
     steps:
@@ -25,11 +50,31 @@ jobs:
       - run: gitleaks git --no-banner --redact .
 
   backend:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - run: touch .env
       - uses: jdx/mise-action@v3
+      - name: Caché de Go (módulos, compilación y golangci-lint)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+            ~/.cache/golangci-lint
+          key: go-${{ runner.os }}-${{ github.job }}-${{ hashFiles('go.sum', 'mise.toml') }}
+          restore-keys: go-${{ runner.os }}-${{ github.job }}-
+      - name: Ruta del store de pnpm
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - name: Caché de pnpm
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
       # El bundle del contrato (redocly) y Orval viven en el workspace web: make gen los necesita.
       - run: pnpm -C web install --frozen-lockfile
       - name: Generado al día (bundle OpenAPI, oapi-codegen, sqlc, Orval)
@@ -46,11 +91,22 @@ jobs:
         run: docker build --build-arg VERSION=${{ github.sha }} -t omni:ci .
 
   frontend:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
       - run: touch .env
       - uses: jdx/mise-action@v3
+      - name: Ruta del store de pnpm
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - name: Caché de pnpm
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
       - run: pnpm -C web install --frozen-lockfile
       - name: Generado al día (bundle OpenAPI, Orval)
         run: |
@@ -94,25 +150,39 @@ jobs:
       - uses: actions/checkout@v5
       - run: touch .env
       - uses: jdx/mise-action@v3
+      - name: Caché de Go (módulos, compilación y golangci-lint)
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+            ~/.cache/golangci-lint
+          key: go-${{ runner.os }}-${{ github.job }}-${{ hashFiles('go.sum', 'mise.toml') }}
+          restore-keys: go-${{ runner.os }}-${{ github.job }}-
+      - name: Ruta del store de pnpm
+        id: pnpm-store
+        run: echo "path=$(pnpm store path --silent)" >> "$GITHUB_OUTPUT"
+      - name: Caché de pnpm
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.pnpm-store.outputs.path }}
+          key: pnpm-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml') }}
+          restore-keys: pnpm-${{ runner.os }}-
       - run: pnpm -C web install --frozen-lockfile
-      - name: Backend (migrate, usuario de la app, omni all)
-        run: |
-          go build -o "$RUNNER_TEMP/omni" ./cmd/omni
-          go build -o "$RUNNER_TEMP/fakemeta" ./cmd/fakemeta
-          nohup "$RUNNER_TEMP/fakemeta" > "$RUNNER_TEMP/fakemeta.log" 2>&1 &
-          "$RUNNER_TEMP/omni" migrate up
-          bash scripts/db/create-app-user.sh
-          nohup "$RUNNER_TEMP/omni" all > "$RUNNER_TEMP/omni.log" 2>&1 &
-          for _ in $(seq 1 30); do
-            curl -fsS http://localhost:8080/readyz && exit 0
-            sleep 1
-          done
-          cat "$RUNNER_TEMP/omni.log"
-          exit 1
-      - run: pnpm -C web/apps/dashboard exec playwright install --with-deps chromium
-      - run: pnpm -C web e2e
-      - if: failure()
-        run: cat "$RUNNER_TEMP/omni.log" "$RUNNER_TEMP/fakemeta.log"
+      - name: Caché del navegador de Playwright
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('web/pnpm-lock.yaml') }}
+      - if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: pnpm -C web/apps/dashboard exec playwright install --with-deps chromium
+      - if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: pnpm -C web/apps/dashboard exec playwright install-deps chromium
+      # El mismo script que `make e2e` en local; aquí la infraestructura son los services del job.
+      - name: E2E (backend con proveedores falsos + Playwright)
+        env: { E2E_INFRA: external }
+        run: bash scripts/e2e.sh
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
