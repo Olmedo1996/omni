@@ -1,6 +1,6 @@
 # 0022 · Inicio de sesión con OIDC y SSO por empresa
 
-**Estado:** Draft (preguntas de §15 pendientes de Diego) · **Módulo dueño:** identity (proveedores, identidades y sesiones); cambios en tenancy (ajustes de la empresa, alta de miembros) y web · **Depende de:** 0003, 0004, 0005, 0006, 0008 (credcrypt) · **Fecha:** 2026-12-14
+**Estado:** Approved (Diego aprobó las 7 recomendaciones de §15 el 2026-12-14) · **Módulo dueño:** identity (proveedores, identidades y sesiones); cambios en tenancy (ajustes de la empresa, alta de miembros) y web · **Depende de:** 0003, 0004, 0005, 0006, 0008 (credcrypt) · **Fecha:** 2026-12-14
 
 > Backlog: línea 0020 `auth-oidc` de la [0000](../0000-mvp-scope/spec.md#16-backlog-ordenado-de-specs). La carpeta usa el siguiente número libre (0020 y 0021 son WhatsApp y Telegram). Entra antes de la beta privada (H3).
 > Referencias: [ADR-0031](../../docs/adr/0031-authentication-providers.md) (proveedores de autenticación), [ADR-0037](../../docs/adr/0037-tenant-root-and-user-scoped-reads.md), [ADR-0040](../../docs/adr/0040-encrypted-provider-credentials.md), [MULTITENANCY_SECURITY](../../docs/MULTITENANCY_SECURITY.md), JOURNEYS D7, [chatwoot-sso-oidc](../../docs/research/chatwoot-sso-oidc.md) (cómo lo resuelve Chatwoot v4.20.3), [chatwoot-identity-auth](../../docs/research/chatwoot-identity-auth.md). Estándares: OpenID Connect Core 1.0 y Discovery 1.0, OAuth 2.0 con PKCE (RFC 7636). Solo comportamiento; no se copia código de Chatwoot.
@@ -220,9 +220,9 @@ Retención: los intentos caducan a los 10 minutos y se borran; las identidades s
 - P: ¿Qué significa "hasta podría desactivar la suscripción"? → R (Diego, 2026-12-14): el registro. Si una empresa ya tiene sus usuarios, nadie de ella necesita registrarse. Recogido en §5.6 y en el alta automática (§5.3).
 - P: ¿Qué proveedores? → R (Diego, 2026-12-14): Active Directory, Keycloak, Google, Microsoft "o algo así"; la idea es que a una empresa le sea fácil conectar a sus usuarios. Recogido en §2 (plantillas y caminos para AD).
 
-## 15. Preguntas abiertas
+## 15. Preguntas abiertas (decididas el 2026-12-14 con la recomendación)
 
-Cada una con la recomendación. No se implementa hasta que Diego las conteste.
+Diego aprobó las 7 recomendaciones tal como están el 2026-12-14 ("Apruebo los 7").
 
 1. **Verificar dominios por DNS.** Recomendación: sí, obligatorio para encontrar la empresa por email, crear usuarios y vincular cuentas existentes (§5.3). Alternativa: dominios declarados sin verificar, más cómodo pero permite a una empresa apoderarse de emails ajenos.
 2. **Acceso de recuperación de los administradores en "Solo SSO".** Recomendación: los administradores conservan la contraseña por defecto, con un interruptor para exigirles SSO también. Alternativa: SSO para todos sin excepción, con riesgo de quedarse fuera si el proveedor falla.
