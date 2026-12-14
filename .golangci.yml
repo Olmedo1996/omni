@@ -89,6 +89,8 @@ linters:
           deny:
             - pkg: github.com/Olmedo1996/omni/internal/modules/channels/simulator
               desc: solo internal/bootstrap importa los adaptadores de canal (ADR-0007)
+            - pkg: github.com/Olmedo1996/omni/internal/modules/channels/whatsapp
+              desc: solo internal/bootstrap importa los adaptadores de canal (ADR-0007)
         channels-internals:
           list-mode: lax
           files: ["**/internal/modules/**", "!**/internal/modules/channels/**"]

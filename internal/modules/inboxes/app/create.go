@@ -61,7 +61,8 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (InboxView, error)
 	if err != nil {
 		return InboxView{}, s.fail(ctx, in.Provider, "created", err)
 	}
-	if err := s.verify(ctx, in.Provider, "created", prepared); err != nil {
+	prepared, err = s.verify(ctx, in.Provider, "created", prepared)
+	if err != nil {
 		return InboxView{}, err
 	}
 
@@ -132,19 +133,34 @@ func (s *Service) prepare(ctx context.Context, a Actor, provider string, config,
 	return integrations.Prepared{}, translate(err)
 }
 
-// verify asks the provider with no transaction open and cuts its answer down.
-func (s *Service) verify(ctx context.Context, provider, action string, p integrations.Prepared) error {
-	err := s.d.Connections.Verify(ctx, p)
+// verify asks the provider with no transaction open and cuts its answer down. It
+// returns p with what the provider described of the account.
+func (s *Service) verify(ctx context.Context, provider, action string, p integrations.Prepared) (integrations.Prepared, error) {
+	p, err := s.d.Connections.Verify(ctx, p)
+	var rej *integrations.RejectedError
 	switch {
 	case err == nil:
-		return nil
+		return p, nil
+	case errors.As(err, &rej):
+		s.d.Connections.Record(ctx, provider, action, "rejected")
+		if mapped, ok := rejectCodes[rej.Code]; ok {
+			return integrations.Prepared{}, mapped
+		}
+		return integrations.Prepared{}, domain.ErrCredentialsRejected
 	case errors.Is(err, integrations.ErrRejected):
 		s.d.Connections.Record(ctx, provider, action, "rejected")
-		return domain.ErrCredentialsRejected
+		return integrations.Prepared{}, domain.ErrCredentialsRejected
 	default:
 		s.d.Connections.Record(ctx, provider, action, "unavailable")
-		return domain.ErrProviderUnavailable
+		return integrations.Prepared{}, domain.ErrProviderUnavailable
 	}
+}
+
+// rejectCodes are the coded rejections this module turns into their own answer (spec
+// 0020 §4). Any other code is a plain credentials_rejected.
+var rejectCodes = map[string]error{
+	"phone_not_in_business_account":  domain.ErrPhoneNotInAccount,
+	"credentials_missing_permission": domain.ErrMissingPermission,
 }
 
 // mapConnectError turns the errors of integrations into this module's. It reads in the

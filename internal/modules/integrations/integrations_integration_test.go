@@ -69,7 +69,7 @@ func (e env) connect(t *testing.T, c company, account, token string) (integratio
 	if err != nil {
 		return integrations.Connection{}, err
 	}
-	if err := e.m.Verify(c.ctx(), p); err != nil {
+	if p, err = e.m.Verify(c.ctx(), p); err != nil {
 		return integrations.Connection{}, err
 	}
 	var conn integrations.Connection
@@ -131,7 +131,7 @@ func TestVerify_InsideATransactionFailsBeforeTheProvider(t *testing.T) {
 	c := e.company(t)
 	p, err := e.m.Prepare(c.ctx(), "dev_fake", map[string]string{"account": "x1"}, map[string]string{"token": "ok"})
 	require.NoError(t, err)
-	err = e.r.WithTenant(c.ctx(), func(ctx context.Context) error { return e.m.Verify(ctx, p) })
+	err = e.r.WithTenant(c.ctx(), func(ctx context.Context) error { _, err := e.m.Verify(ctx, p); return err })
 	require.ErrorContains(t, err, "inside a transaction")
 }
 

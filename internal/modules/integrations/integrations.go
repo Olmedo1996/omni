@@ -42,6 +42,10 @@ type (
 	FieldError = domain.FieldError
 	// AccountInUseError says who holds an account that is already connected.
 	AccountInUseError = domain.AccountInUseError
+	// RejectedError is a rejection with a code (see domain.RejectedError).
+	RejectedError = domain.RejectedError
+	// Describer is the optional provider interface that describes an account.
+	Describer = domain.Describer
 	// Details is a connection with its configuration and webhook URL (administrators).
 	Details = domain.Details
 	// ProviderInfo is a provider as the API lists it.
@@ -118,8 +122,11 @@ func (m *Module) Prepare(ctx context.Context, provider string, config, credentia
 	return m.svc.Prepare(ctx, provider, config, credentials)
 }
 
-// Verify asks the provider whether the credentials work. ctx must have no transaction.
-func (m *Module) Verify(ctx context.Context, p Prepared) error { return m.svc.Verify(ctx, p) }
+// Verify asks the provider whether the credentials work and returns p with what the
+// provider described of the account (if any) in its config. ctx must have no transaction.
+func (m *Module) Verify(ctx context.Context, p Prepared) (Prepared, error) {
+	return m.svc.Verify(ctx, p)
+}
 
 // ConnectTx stores the account as an active connection in the transaction of ctx. A taken
 // account is an *AccountInUseError.

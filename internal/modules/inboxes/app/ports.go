@@ -61,7 +61,7 @@ type Users interface {
 type Connections interface {
 	Providers() []integrations.ProviderInfo
 	Prepare(ctx context.Context, provider string, config, credentials map[string]string) (integrations.Prepared, error)
-	Verify(ctx context.Context, p integrations.Prepared) error
+	Verify(ctx context.Context, p integrations.Prepared) (integrations.Prepared, error)
 	ConnectTx(ctx context.Context, p integrations.Prepared, createdBy uuid.UUID) (integrations.Connection, error)
 	ReconnectTx(ctx context.Context, id uuid.UUID, p integrations.Prepared) (integrations.Connection, error)
 	DisconnectTx(ctx context.Context, id uuid.UUID) error

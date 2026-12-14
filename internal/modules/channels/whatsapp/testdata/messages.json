@@ -1,0 +1,51 @@
+{
+  "object": "whatsapp_business_account",
+  "entry": [
+    {
+      "id": "100000000000001",
+      "changes": [
+        {
+          "field": "messages",
+          "value": {
+            "messaging_product": "whatsapp",
+            "metadata": {"display_phone_number": "15550000000", "phone_number_id": "200000000000001"},
+            "contacts": [
+              {"profile": {"name": "Ana"}, "wa_id": "5491100000001", "user_id": "AR.Ab12Cd34Ef56"},
+              {"profile": {"name": "Beto"}, "wa_id": "5491100000002"}
+            ],
+            "messages": [
+              {"from": "5491100000001", "from_user_id": "AR.Ab12Cd34Ef56", "id": "wamid.T1", "timestamp": "1765700000", "type": "text", "text": {"body": "hola"}},
+              {"from": "5491100000002", "id": "wamid.I1", "timestamp": "1765700001", "type": "image", "image": {"id": "m1", "mime_type": "image/jpeg", "caption": "la factura"}},
+              {"from": "5491100000002", "id": "wamid.D1", "timestamp": "1765700002", "type": "document", "document": {"id": "m2", "filename": "presupuesto.pdf"}},
+              {"from": "5491100000002", "id": "wamid.L1", "timestamp": "1765700003", "type": "location", "location": {"latitude": -34.6037, "longitude": -58.3816}},
+              {"from": "5491100000002", "id": "wamid.C1", "timestamp": "1765700004", "type": "contacts", "contacts": [{"name": {"formatted_name": "Carla"}}, {"name": {"formatted_name": "Dani"}}]},
+              {"from": "5491100000002", "id": "wamid.B1", "timestamp": "1765700005", "type": "interactive", "interactive": {"type": "button_reply", "button_reply": {"id": "b1", "title": "Sí, confirmo"}}},
+              {"from": "5491100000002", "id": "wamid.R1", "timestamp": "1765700006", "type": "reaction", "reaction": {"message_id": "wamid.X", "emoji": "x"}},
+              {"from": "5491100000002", "id": "wamid.U1", "timestamp": "1765700007", "type": "poll"},
+              {"from": "5491100000002", "id": "wamid.A1", "timestamp": "1765700008", "type": "audio", "audio": {"id": "m3"}}
+            ]
+          }
+        },
+        {"field": "account_update", "value": {}}
+      ]
+    },
+    {
+      "id": "100000000000001",
+      "changes": [
+        {
+          "field": "messages",
+          "value": {
+            "metadata": {"phone_number_id": "200000000000001"},
+            "statuses": [
+              {"id": "wamid.O1", "status": "delivered", "timestamp": "1765700100", "recipient_id": "5491100000001", "recipient_user_id": "AR.Ab12Cd34Ef56",
+               "pricing": {"billable": true, "pricing_model": "PMP", "category": "utility"}},
+              {"id": "wamid.O2", "status": "failed", "timestamp": "1765700101", "recipient_id": "5491100000002",
+               "errors": [{"code": 131026, "title": "Message undeliverable"}]},
+              {"id": "wamid.O3", "status": "deleted", "timestamp": "1765700102", "recipient_id": "5491100000002"}
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

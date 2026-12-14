@@ -86,6 +86,8 @@ func ToHTTP(err error) error {
 		{domain.ErrInvalidMember, http.StatusUnprocessableEntity, "invalid_member", "A person is not a member of the company."},
 		{domain.ErrLimitReached, http.StatusUnprocessableEntity, "inbox_limit_reached", "The company reached the limit of inboxes."},
 		{domain.ErrCredentialsRejected, http.StatusUnprocessableEntity, "credentials_rejected", "The provider rejected the credentials."},
+		{domain.ErrPhoneNotInAccount, http.StatusUnprocessableEntity, "phone_not_in_business_account", "The phone number is not in that business account."},
+		{domain.ErrMissingPermission, http.StatusUnprocessableEntity, "credentials_missing_permission", "The token is missing a permission the channel needs."},
 		{domain.ErrExternalIDMismatch, http.StatusUnprocessableEntity, "external_id_mismatch", "That is not the account of this inbox."},
 		{domain.ErrUnknownProvider, http.StatusUnprocessableEntity, "unknown_provider", "That channel is not available."},
 		{domain.ErrProviderUnavailable, http.StatusServiceUnavailable, "provider_unavailable", "The channel could not be reached. Try again."},

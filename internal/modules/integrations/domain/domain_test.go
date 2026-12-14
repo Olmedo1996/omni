@@ -150,3 +150,27 @@ func TestAccountInUse(t *testing.T) {
 	require.True(t, errors.As(error(mine), &as))
 	require.Equal(t, mine.ConnectionID, as.ConnectionID)
 }
+
+func TestRejectedError_IsRejected(t *testing.T) {
+	err := error(&domain.RejectedError{Code: "phone_not_in_business_account"})
+	require.ErrorIs(t, err, domain.ErrRejected)
+	require.True(t, domain.ValidRejectCode("phone_not_in_business_account"))
+	require.False(t, domain.ValidRejectCode("Bad code"))
+	require.False(t, domain.ValidRejectCode(strings.Repeat("a", domain.MaxRejectCode+1)))
+}
+
+func TestAccountDescribe_NeverReplacesFieldsOrTakesJunk(t *testing.T) {
+	fields := []domain.Field{{Key: "account", Kind: domain.KindConfig}, {Key: "token", Kind: domain.KindSecret}}
+	a := domain.Account{ExternalID: "x", Config: map[string]string{"account": "x"}, Credentials: map[string]string{"token": "t"}}
+	got := a.Describe(fields, map[string]string{
+		"account":      "other",
+		"token":        "leak",
+		"display_name": "Shop",
+		"Bad Key":      "v",
+		"empty":        "",
+		"huge":         strings.Repeat("a", domain.MaxDescribeLen+1),
+	})
+	require.Equal(t, map[string]string{"account": "x", "display_name": "Shop"}, got.Config)
+	require.Equal(t, map[string]string{"account": "x"}, a.Config, "the original is not changed")
+	require.Equal(t, a.Credentials, got.Credentials)
+}

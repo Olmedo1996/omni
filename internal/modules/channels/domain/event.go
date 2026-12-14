@@ -95,7 +95,46 @@ type InboundEvent struct {
 	Text        string    `json:"text,omitempty"`
 	Status      string    `json:"status,omitempty"` // KindStatus only
 	OccurredAt  time.Time `json:"occurred_at"`
+	// AccountRef is the provider account the event was addressed to (a WhatsApp
+	// phone_number_id). When set and different from the connection's external id, the
+	// receiver drops the event: the tenant comes from the URL token, never from the body.
+	AccountRef string `json:"account_ref,omitempty"`
+	// ContentType is what the contact sent (ContentText when empty); Text then holds the
+	// caption or a short description (file name, place) of the content.
+	ContentType string `json:"content_type,omitempty"`
+	// FailureCode is the provider's error code of a failed delivery (KindStatus only).
+	FailureCode string `json:"failure_code,omitempty"`
+	// Pricing of a delivery state as the provider reports it (KindStatus only).
+	PricingCategory string `json:"pricing_category,omitempty"`
+	Billable        *bool  `json:"billable,omitempty"`
 }
+
+// Content types of an inbound message. Only text is fully supported; the rest are shown as
+// a card with the caption until the attachments spec downloads them.
+const (
+	ContentText        = "text"
+	ContentImage       = "image"
+	ContentAudio       = "audio"
+	ContentVideo       = "video"
+	ContentDocument    = "document"
+	ContentSticker     = "sticker"
+	ContentLocation    = "location"
+	ContentContacts    = "contacts"
+	ContentUnsupported = "unsupported"
+)
+
+// ValidContentType reports whether t is a content type of an inbound message ("" is text).
+func ValidContentType(t string) bool {
+	switch t {
+	case "", ContentText, ContentImage, ContentAudio, ContentVideo, ContentDocument, ContentSticker,
+		ContentLocation, ContentContacts, ContentUnsupported:
+		return true
+	}
+	return false
+}
+
+// MaxCodeLen bounds provider codes and pricing categories.
+const MaxCodeLen = 64
 
 // Validate checks the shape of the event. It does not look at business rules.
 func (e InboundEvent) Validate() error {
@@ -109,6 +148,12 @@ func (e InboundEvent) Validate() error {
 		return bad("occurred_at")
 	case len(e.MessageID) > MaxIDLen:
 		return bad("message_id")
+	case len(e.AccountRef) > MaxIDLen:
+		return bad("account_ref")
+	case !ValidContentType(e.ContentType):
+		return bad("content_type")
+	case len(e.FailureCode) > MaxCodeLen || len(e.PricingCategory) > MaxCodeLen:
+		return bad("status details")
 	}
 	switch e.Kind {
 	case KindMessage, KindEcho:

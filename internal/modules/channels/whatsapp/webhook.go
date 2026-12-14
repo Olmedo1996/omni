@@ -1,0 +1,388 @@
+package whatsapp
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"crypto/subtle"
+	"encoding/hex"
+	"encoding/json"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
+
+	"github.com/Olmedo1996/omni/internal/modules/channels"
+)
+
+// HeaderSignature is where Meta puts "sha256=" + hex(HMAC-SHA256(app secret, raw body)).
+const HeaderSignature = "X-Hub-Signature-256"
+
+const objectWABA = "whatsapp_business_account"
+
+var meter = otel.Meter("github.com/Olmedo1996/omni/internal/modules/channels/whatsapp")
+
+var webhookEvents, _ = meter.Int64Counter("omni.whatsapp.webhook.events",
+	metric.WithDescription("WhatsApp webhook items by kind (message|status|ignored|dropped)."))
+
+func count(kind string) {
+	webhookEvents.Add(context.Background(), 1, metric.WithAttributes(attribute.String("kind", kind)))
+}
+
+// Adapter is the channels adapter of WhatsApp: it checks Meta's signature and turns the
+// body into provider-neutral events. It is pure: no network, no database, no logs.
+type Adapter struct{}
+
+var _ channels.Adapter = Adapter{}
+
+// Key implements channels.Adapter.
+func (Adapter) Key() string { return Key }
+
+// Receive implements channels.Adapter. The App Secret is mandatory, so an unsigned or
+// wrongly signed body is refused before it is parsed (spec 0020 §5.1).
+func (Adapter) Receive(credentials map[string]string, header http.Header, body []byte, _ time.Time) ([]channels.InboundEvent, error) {
+	if !ValidSignature([]byte(credentials[FieldAppSecret]), header.Get(HeaderSignature), body) {
+		return nil, channels.ErrUnauthorized
+	}
+	return Parse(body)
+}
+
+// ValidSignature checks Meta's signature of body in constant time. An empty secret never
+// validates.
+func ValidSignature(secret []byte, header string, body []byte) bool {
+	if len(secret) == 0 {
+		return false
+	}
+	hexSig, ok := strings.CutPrefix(header, "sha256=")
+	if !ok {
+		return false
+	}
+	got, err := hex.DecodeString(hexSig)
+	if err != nil {
+		return false
+	}
+	h := hmac.New(sha256.New, secret)
+	h.Write(body)
+	return hmac.Equal(got, h.Sum(nil))
+}
+
+// Sign returns the header value Meta would send for body; tests and the local guide use it.
+func Sign(secret, body []byte) string {
+	h := hmac.New(sha256.New, secret)
+	h.Write(body)
+	return "sha256=" + hex.EncodeToString(h.Sum(nil))
+}
+
+// Handshake answers Meta's subscription check (GET with hub.mode, hub.verify_token and
+// hub.challenge). The verify token is the token of the webhook URL, which the resolver
+// already matched, so a request that reaches here has proven nothing yet: the value in
+// the query must equal it too (constant time). It returns the challenge to echo.
+func Handshake(urlToken string, q map[string][]string) (string, bool) {
+	get := func(k string) string {
+		if v := q[k]; len(v) == 1 {
+			return v[0]
+		}
+		return ""
+	}
+	if get("hub.mode") != "subscribe" || urlToken == "" {
+		return "", false
+	}
+	if subtle.ConstantTimeCompare([]byte(get("hub.verify_token")), []byte(urlToken)) != 1 {
+		return "", false
+	}
+	ch := get("hub.challenge")
+	if ch == "" || len(ch) > 128 || strings.ContainsAny(ch, "<>\"'&\r\n") {
+		return "", false
+	}
+	return ch, true
+}
+
+// ---- payload ----
+
+type payload struct {
+	Object string `json:"object"`
+	Entry  []struct {
+		Changes []struct {
+			Field string `json:"field"`
+			Value value  `json:"value"`
+		} `json:"changes"`
+	} `json:"entry"`
+}
+
+type value struct {
+	Metadata struct {
+		PhoneNumberID string `json:"phone_number_id"`
+	} `json:"metadata"`
+	Contacts []struct {
+		WaID    string `json:"wa_id"`
+		UserID  string `json:"user_id"`
+		Profile struct {
+			Name string `json:"name"`
+		} `json:"profile"`
+	} `json:"contacts"`
+	Messages []message `json:"messages"`
+	Statuses []status  `json:"statuses"`
+}
+
+type media struct {
+	Caption  string `json:"caption"`
+	Filename string `json:"filename"`
+}
+
+type message struct {
+	From       string `json:"from"`
+	FromUserID string `json:"from_user_id"`
+	ID         string `json:"id"`
+	Timestamp  string `json:"timestamp"`
+	Type       string `json:"type"`
+	Text       struct {
+		Body string `json:"body"`
+	} `json:"text"`
+	Image    media `json:"image"`
+	Video    media `json:"video"`
+	Audio    media `json:"audio"`
+	Document media `json:"document"`
+	Sticker  media `json:"sticker"`
+	Location struct {
+		Latitude  float64 `json:"latitude"`
+		Longitude float64 `json:"longitude"`
+		Name      string  `json:"name"`
+		Address   string  `json:"address"`
+	} `json:"location"`
+	Contacts []struct {
+		Name struct {
+			FormattedName string `json:"formatted_name"`
+		} `json:"name"`
+	} `json:"contacts"`
+	Button struct {
+		Text string `json:"text"`
+	} `json:"button"`
+	Interactive struct {
+		Type        string `json:"type"`
+		ButtonReply struct {
+			Title string `json:"title"`
+		} `json:"button_reply"`
+		ListReply struct {
+			Title string `json:"title"`
+		} `json:"list_reply"`
+	} `json:"interactive"`
+}
+
+type status struct {
+	ID              string `json:"id"`
+	Status          string `json:"status"`
+	Timestamp       string `json:"timestamp"`
+	RecipientID     string `json:"recipient_id"`
+	RecipientUserID string `json:"recipient_user_id"`
+	Pricing         *struct {
+		Billable *bool  `json:"billable"`
+		Category string `json:"category"`
+	} `json:"pricing"`
+	Errors []struct {
+		Code int `json:"code"`
+	} `json:"errors"`
+}
+
+// MaxText bounds the text of an inbound event (messages.body allows 20000).
+const MaxText = 20000
+
+// Parse turns a webhook body into events. It reads every entry and change of the batch;
+// changes other than "messages" are counted as ignored. Message types omni does not model
+// as conversation content (reactions, system notices) are dropped and counted; unknown
+// types arrive as ContentUnsupported, so the agent sees that something came.
+func Parse(body []byte) ([]channels.InboundEvent, error) {
+	var p payload
+	if err := json.Unmarshal(body, &p); err != nil || p.Object != objectWABA {
+		return nil, channels.ErrMalformed
+	}
+	var out []channels.InboundEvent
+	for _, e := range p.Entry {
+		for _, c := range e.Changes {
+			if c.Field != "messages" {
+				count("ignored")
+				continue
+			}
+			out = append(out, parseValue(c.Value)...)
+		}
+	}
+	return out, nil
+}
+
+func parseValue(v value) []channels.InboundEvent {
+	account := v.Metadata.PhoneNumberID
+	names := map[string]string{}
+	bsuids := map[string]string{}
+	for _, c := range v.Contacts {
+		for _, k := range []string{c.WaID, c.UserID} {
+			if k != "" {
+				names[k] = c.Profile.Name
+			}
+		}
+		if c.WaID != "" && c.UserID != "" {
+			bsuids[c.WaID] = c.UserID
+		}
+	}
+	var out []channels.InboundEvent
+	for _, m := range v.Messages {
+		ev, ok := messageEvent(m, account, names, bsuids)
+		if !ok {
+			count("dropped")
+			continue
+		}
+		count("message")
+		out = append(out, ev)
+	}
+	for _, s := range v.Statuses {
+		ev, ok := statusEvent(s, account)
+		if !ok {
+			count("dropped")
+			continue
+		}
+		count("status")
+		out = append(out, ev)
+	}
+	return out
+}
+
+// contactRef prefers the business-scoped user id (BSUID), which survives a hidden phone
+// number, and falls back to the WhatsApp id. Numbers are never normalised (spec 0020 §5.3).
+func contactRef(userID, waID string, bsuids map[string]string) string {
+	if userID != "" {
+		return userID
+	}
+	if b := bsuids[waID]; b != "" {
+		return b
+	}
+	return waID
+}
+
+func messageEvent(m message, account string, names, bsuids map[string]string) (channels.InboundEvent, bool) {
+	at, ok := unix(m.Timestamp)
+	if !ok || m.ID == "" {
+		return channels.InboundEvent{}, false
+	}
+	ref := contactRef(m.FromUserID, m.From, bsuids)
+	ev := channels.InboundEvent{
+		EventID:    m.ID,
+		Kind:       channels.KindMessage,
+		ContactRef: ref,
+		MessageID:  m.ID,
+		OccurredAt: at,
+		AccountRef: account,
+	}
+	if n := names[ref]; n != "" {
+		ev.ContactName = clip(n, 200)
+	} else if n := names[m.From]; n != "" {
+		ev.ContactName = clip(n, 200)
+	}
+	switch m.Type {
+	case "text":
+		ev.ContentType, ev.Text = channels.ContentText, m.Text.Body
+	case "image":
+		ev.ContentType, ev.Text = channels.ContentImage, m.Image.Caption
+	case "video":
+		ev.ContentType, ev.Text = channels.ContentVideo, m.Video.Caption
+	case "audio":
+		ev.ContentType = channels.ContentAudio
+	case "sticker":
+		ev.ContentType = channels.ContentSticker
+	case "document":
+		ev.ContentType, ev.Text = channels.ContentDocument, firstNonEmpty(m.Document.Caption, m.Document.Filename)
+	case "location":
+		ev.ContentType, ev.Text = channels.ContentLocation, location(m)
+	case "contacts":
+		var ns []string
+		for _, c := range m.Contacts {
+			if n := strings.TrimSpace(c.Name.FormattedName); n != "" {
+				ns = append(ns, n)
+			}
+		}
+		ev.ContentType, ev.Text = channels.ContentContacts, strings.Join(ns, ", ")
+	case "button":
+		ev.ContentType, ev.Text = channels.ContentText, m.Button.Text
+	case "interactive":
+		ev.ContentType, ev.Text = channels.ContentText, firstNonEmpty(m.Interactive.ButtonReply.Title, m.Interactive.ListReply.Title)
+		if ev.Text == "" {
+			ev.ContentType = channels.ContentUnsupported
+		}
+	case "reaction", "system", "ephemeral", "request_welcome":
+		return channels.InboundEvent{}, false
+	default:
+		ev.ContentType = channels.ContentUnsupported
+	}
+	ev.Text = clip(ev.Text, MaxText)
+	if ev.Validate() != nil {
+		return channels.InboundEvent{}, false
+	}
+	return ev, true
+}
+
+func statusEvent(s status, account string) (channels.InboundEvent, bool) {
+	at, ok := unix(s.Timestamp)
+	if !ok || s.ID == "" {
+		return channels.InboundEvent{}, false
+	}
+	switch s.Status {
+	case channels.StatusSent, channels.StatusDelivered, channels.StatusRead, channels.StatusFailed:
+	default:
+		return channels.InboundEvent{}, false
+	}
+	ev := channels.InboundEvent{
+		EventID:    s.ID + ":" + s.Status,
+		Kind:       channels.KindStatus,
+		ContactRef: contactRef(s.RecipientUserID, s.RecipientID, nil),
+		MessageID:  s.ID,
+		Status:     s.Status,
+		OccurredAt: at,
+		AccountRef: account,
+	}
+	if s.Status == channels.StatusFailed && len(s.Errors) > 0 && s.Errors[0].Code > 0 {
+		ev.FailureCode = strconv.Itoa(s.Errors[0].Code)
+	}
+	if s.Pricing != nil {
+		ev.PricingCategory = clip(s.Pricing.Category, channels.MaxCodeLen)
+		ev.Billable = s.Pricing.Billable
+	}
+	if ev.Validate() != nil {
+		return channels.InboundEvent{}, false
+	}
+	return ev, true
+}
+
+func location(m message) string {
+	l := m.Location
+	parts := []string{}
+	for _, s := range []string{l.Name, l.Address} {
+		if s = strings.TrimSpace(s); s != "" {
+			parts = append(parts, s)
+		}
+	}
+	if len(parts) > 0 {
+		return strings.Join(parts, ", ")
+	}
+	if l.Latitude == 0 && l.Longitude == 0 {
+		return ""
+	}
+	return strconv.FormatFloat(l.Latitude, 'f', 6, 64) + "," + strconv.FormatFloat(l.Longitude, 'f', 6, 64)
+}
+
+func unix(s string) (time.Time, bool) {
+	n, err := strconv.ParseInt(s, 10, 64)
+	if err != nil || n <= 0 {
+		return time.Time{}, false
+	}
+	return time.Unix(n, 0).UTC(), true
+}
+
+func firstNonEmpty(ss ...string) string {
+	for _, s := range ss {
+		if s = strings.TrimSpace(s); s != "" {
+			return s
+		}
+	}
+	return ""
+}

@@ -42,10 +42,13 @@ func (f *fakeConns) Prepare(_ context.Context, provider string, _, _ map[string]
 	return integrations.Prepared{}, f.prepareErr
 }
 
-func (f *fakeConns) Verify(ctx context.Context, _ integrations.Prepared) error {
+func (f *fakeConns) Verify(ctx context.Context, p integrations.Prepared) (integrations.Prepared, error) {
 	f.rec("verify")
 	f.verifyInTx = inTx(ctx)
-	return f.verifyErr
+	if f.verifyErr != nil {
+		return integrations.Prepared{}, f.verifyErr
+	}
+	return p, nil
 }
 
 func (f *fakeConns) ConnectTx(_ context.Context, _ integrations.Prepared, _ uuid.UUID) (integrations.Connection, error) {

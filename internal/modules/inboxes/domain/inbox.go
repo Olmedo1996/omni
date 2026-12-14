@@ -197,10 +197,14 @@ var (
 	ErrLimitReached        = errors.New("inboxes: the company has too many inboxes")
 	ErrCredentialsRejected = errors.New("inboxes: the provider rejected the credentials")
 	ErrProviderUnavailable = errors.New("inboxes: the provider is unavailable")
-	ErrUnknownProvider     = errors.New("inboxes: unknown provider")
-	ErrExternalIDInUse     = errors.New("inboxes: the account is already connected elsewhere")
-	ErrAlreadyActive       = errors.New("inboxes: the connection is already active")
-	ErrExternalIDMismatch  = errors.New("inboxes: the account is not the one of the inbox")
+	// ErrPhoneNotInAccount: the number is not in the business account given (spec 0020).
+	ErrPhoneNotInAccount = errors.New("inboxes: the phone number is not in the business account")
+	// ErrMissingPermission: the token cannot do everything the channel needs (spec 0020).
+	ErrMissingPermission  = errors.New("inboxes: the credentials miss a permission")
+	ErrUnknownProvider    = errors.New("inboxes: unknown provider")
+	ErrExternalIDInUse    = errors.New("inboxes: the account is already connected elsewhere")
+	ErrAlreadyActive      = errors.New("inboxes: the connection is already active")
+	ErrExternalIDMismatch = errors.New("inboxes: the account is not the one of the inbox")
 )
 
 // AlreadyConnectedError says the company already has the account in another inbox.

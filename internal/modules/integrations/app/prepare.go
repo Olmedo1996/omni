@@ -80,14 +80,16 @@ func (s *Service) Prepare(ctx context.Context, provider string, config, credenti
 // Verify asks the provider whether the credentials are valid. It uses the network, so
 // ctx must carry no transaction: a call with one open is a programming error and fails
 // before touching the provider (spec 0008: no network inside a transaction). Whatever the
-// provider says is cut down to ErrRejected or ErrUnavailable: its text never travels.
-func (s *Service) Verify(ctx context.Context, p Prepared) error {
+// provider says is cut down to ErrRejected (or a *RejectedError with a valid code) or
+// ErrUnavailable: its text never travels. A provider that is a Describer also returns
+// what to show of the account, added to the config of the returned Prepared.
+func (s *Service) Verify(ctx context.Context, p Prepared) (Prepared, error) {
 	if _, inTx, _ := tx.Scope(ctx); inTx {
-		return errors.New("integrations: Verify called inside a transaction")
+		return Prepared{}, errors.New("integrations: Verify called inside a transaction")
 	}
 	prov, ok := s.d.Registry.Lookup(p.provider)
 	if !ok {
-		return domain.ErrUnknownProvider
+		return Prepared{}, domain.ErrUnknownProvider
 	}
 	ctx, cancel := context.WithTimeout(ctx, VerifyTimeout)
 	defer cancel()
@@ -95,15 +97,30 @@ func (s *Service) Verify(ctx context.Context, p Prepared) error {
 	defer span.End()
 
 	start := time.Now()
-	err := prov.Verify(ctx, p.account)
+	var (
+		extra map[string]string
+		err   error
+	)
+	if d, ok := prov.(domain.Describer); ok {
+		extra, err = d.Describe(ctx, p.account)
+	} else {
+		err = prov.Verify(ctx, p.account)
+	}
 	result := "ok"
+	var rej *domain.RejectedError
 	switch {
 	case err == nil:
+	case errors.As(err, &rej) && domain.ValidRejectCode(rej.Code):
+		result, err = "rejected", &domain.RejectedError{Code: rej.Code}
 	case errors.Is(err, domain.ErrRejected):
 		result, err = "rejected", domain.ErrRejected
 	default:
 		result, err = "unavailable", domain.ErrUnavailable
 	}
 	observeVerify(ctx, p.provider, result, time.Since(start))
-	return err
+	if err != nil {
+		return Prepared{}, err
+	}
+	p.account = p.account.Describe(prov.Fields(), extra)
+	return p, nil
 }

@@ -166,3 +166,56 @@ func ValidateFields(fields []Field, config, credentials map[string]string) error
 	})
 	return &ValidationError{Fields: bad}
 }
+
+// Describer is implemented by a provider that, while it verifies, also learns what to
+// show of the account (a display number, a verified name). Describe does what Verify
+// does and returns those values; they are stored as config, so they may be shown.
+type Describer interface {
+	Describe(ctx context.Context, a Account) (map[string]string, error)
+}
+
+// MaxRejectCode bounds the code of a RejectedError.
+const MaxRejectCode = 64
+
+var rejectCode = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
+
+// RejectedError is a rejection with a reason the caller can act on, such as a number that
+// is not in the business account. It is ErrRejected for errors.Is. Code is a fixed word
+// chosen by the provider, never text from the provider's answer.
+type RejectedError struct{ Code string }
+
+func (e *RejectedError) Error() string { return ErrRejected.Error() + " (" + e.Code + ")" }
+
+// Is makes a RejectedError match ErrRejected.
+func (e *RejectedError) Is(target error) bool { return target == ErrRejected }
+
+// ValidRejectCode reports whether code may name a rejection.
+func ValidRejectCode(code string) bool { return rejectCode.MatchString(code) }
+
+// Describe adds what a Describer learned to the config of the account. A value never
+// replaces a declared field, a key must be a valid field key, and values are bounded, so
+// a provider cannot use it to smuggle a secret or a huge value into config.
+func (a Account) Describe(fields []Field, extra map[string]string) Account {
+	if len(extra) == 0 {
+		return a
+	}
+	declared := make(map[string]bool, len(fields))
+	for _, f := range fields {
+		declared[f.Key] = true
+	}
+	cfg := make(map[string]string, len(a.Config)+len(extra))
+	for k, v := range a.Config {
+		cfg[k] = v
+	}
+	for k, v := range extra {
+		if declared[k] || !fieldKey.MatchString(k) || v == "" || len(v) > MaxDescribeLen {
+			continue
+		}
+		cfg[k] = v
+	}
+	a.Config = cfg
+	return a
+}
+
+// MaxDescribeLen bounds a value a Describer adds.
+const MaxDescribeLen = 256
