@@ -1,6 +1,6 @@
 # WhatsApp Cloud API (Meta): configuración paso a paso
 
-> Estado en omni: desactivado por defecto (`WHATSAPP_ENABLED=false`). Todo está preparado en `.env.example` y `scripts/channels/whatsapp.sh`; el adaptador se define en la [spec 0020](../../../specs/0020-whatsapp-cloud-api/spec.md). Los pasos 1 y 2 sirven ya, sin omni.
+> Estado en omni: implementado en la [spec 0020](../../../specs/0020-whatsapp-cloud-api/spec.md) y desactivado por defecto (`WHATSAPP_ENABLED=false`). Para probarlo sin cuenta de Meta usa el [Paso 0](#paso-0--probar-sin-cuenta-de-meta-meta-falso); con el número de prueba de Meta, los pasos 1 a 3.
 > Fuente de verdad: https://developers.facebook.com/documentation/business-messaging/whatsapp/ . Meta cambia precios, límites y versiones de la Graph API con frecuencia: **verifica cada punto marcado con ⚠️ el día que implementes**. Consulta de esta guía: 2026-11-30.
 
 ## Resumen de costes (lo que preocupa)
@@ -22,6 +22,41 @@
 | Ventana de atención (24 h) | Se abre/renueva cada vez que el **cliente** te escribe. Dentro: mensajes libres. Fuera: solo plantillas aprobadas |
 | Plantilla (template) | Mensaje pre-aprobado por Meta, con variables. Única forma de escribir primero o fuera de la ventana |
 | System user token | Token permanente para producción (el del panel caduca en 24 h) |
+
+## Paso 0 · Probar sin cuenta de Meta (Meta falso)
+
+`make whatsapp-fake` levanta en `127.0.0.1:9099` un servidor que imita la Graph API de Meta: un número (`+1 555 010 0001`, «Omni Dev»), tres plantillas aprobadas (`hello_world`, `order_ready` con `{{1}}` y `{{2}}`, `appointment_reminder` con variables con nombre) y webhooks firmados como los de Meta. Es el mismo servidor de los tests de integración y del E2E de CI. Solo para desarrollo: en producción la configuración rechaza una Graph URL sin https.
+
+1. En `.env`:
+   ```bash
+   WHATSAPP_ENABLED=true
+   WHATSAPP_GRAPH_BASE_URL=http://127.0.0.1:9099
+   ```
+2. Terminal 1: `make whatsapp-fake` (imprime los valores para la bandeja). Terminal 2: `make dev`.
+3. En omni (http://localhost:5173): **Ajustes → Bandejas → Nueva → WhatsApp** con estos valores:
+
+   | Campo | Valor |
+   |---|---|
+   | Identificador del número de teléfono | `100000000000001` |
+   | Identificador de la cuenta de WhatsApp Business | `200000000000001` |
+   | Token de acceso | `EAAdevfakemetaaccesstoken0001` |
+   | Clave secreta de la app | `devfakemetaappsecret0001` |
+
+   Un token distinto devuelve «Meta rechazó las credenciales», como con Meta real.
+4. En la pestaña **Conexión** copia la URL del webhook y el token de verificación. Comprueba el handshake que haría Meta (responde `4242`) y registra la URL en el Meta falso:
+   ```bash
+   curl "<URL del webhook>?hub.mode=subscribe&hub.verify_token=<token de verificación>&hub.challenge=4242"
+   curl -X POST localhost:9099/_fake/webhook -d '{"url":"<URL del webhook>"}'
+   ```
+5. Un cliente escribe:
+   ```bash
+   curl -X POST localhost:9099/_fake/inbound -d '{"from":"5491155550000","name":"Beto","text":"Hola, ¿tienen stock?"}'
+   ```
+   La conversación aparece en la bandeja con la pastilla «Ventana abierta». Tómala y contesta: el mensaje pasa a entregado y a leído (el falso manda los dos estados, un segundo entre ellos). `curl localhost:9099/_fake/sent` lista lo que omni envió.
+6. **Plantilla**: botón «Plantilla» del composer → `order_ready` → rellena las dos variables → «Enviar plantilla».
+7. **Token caducado**: `curl -X POST localhost:9099/_fake/token -d '{"ok":false}'` y envía un mensaje: queda «No se pudo entregar» y la bandeja muestra «Token inválido». Para «renovarlo»: `curl -X POST localhost:9099/_fake/token -d '{"token":"EAAdevfakemetaaccesstoken0002","ok":true}'` y en **Conexión → Actualizar credenciales** pega ese token y la misma clave secreta. La URL del webhook no cambia y el siguiente envío llega.
+
+Otros tipos de entrante: `/_fake/inbound` acepta `"type":"image"` (o `audio`, `video`, `document`, `sticker`) y `"caption"`. Al reiniciar el Meta falso se pierde su estado (webhook registrado y token); vuelve a hacer el paso 4.
 
 ## Paso 1 · Cuentas y app (15 min)
 
@@ -54,12 +89,14 @@ En *API Setup*:
 ## Paso 3 · Bandeja en omni y webhook (spec 0020)
 
 1. `WHATSAPP_ENABLED=true` en `.env` y `make dev`.
-2. `make tunnel` y copia la URL `https://….trycloudflare.com` a `PUBLIC_BASE_URL` en `.env`; reinicia el backend. Meta exige HTTPS con certificado válido (no acepta autofirmados): el túnel lo da.
+2. `make tunnel` y deja la terminal abierta: te da una URL `https://….trycloudflare.com` hacia el backend. Meta exige HTTPS con certificado válido (no acepta autofirmados): el túnel lo da.
 3. En omni: **Ajustes → Bandejas → Nueva → WhatsApp** y pega Phone number ID, WhatsApp Business Account ID, el token y el App Secret. omni los verifica con Meta antes de guardar.
-4. En la pestaña **Conexión** de la bandeja copia la **URL del webhook** y el **token de verificación**.
+4. En la pestaña **Conexión** de la bandeja copia la **URL del webhook** y el **token de verificación**. En local la URL empieza por `APP_PUBLIC_URL` (`http://localhost:5173`): para Meta usa la URL del túnel seguida de la parte `/webhooks/whatsapp/<token>`.
 5. En Meta: **Use cases → Customize → Configuration** (o *WhatsApp → Configuration*) → *Webhook* → **Edit**: pega la URL en **Callback URL** y el token en **Verify token** → *Verify and save*. Meta llama a la URL con `GET` y omni le devuelve el `challenge`.
 6. En *Webhook fields*, suscribe **messages** (mensajes entrantes y estados `sent/delivered/read/failed`).
 7. Escribe al número de prueba desde tu móvil: el mensaje aparece en la bandeja. Contesta desde omni y mira los checks de entrega.
+
+Si el envío falla con «Meta rechazó el token» (el temporal del panel caduca en unas 24 h), genera otro en *API Setup* y pégalo en **Conexión → Actualizar credenciales** junto con el App Secret. La URL del webhook no cambia.
 
 Cada POST de Meta trae `X-Hub-Signature-256: sha256=<HMAC del cuerpo crudo con el App Secret>`; omni lo verifica en tiempo constante **antes** de leer el JSON. Meta reintenta durante 7 días si no recibe `200`, y omni descarta los repetidos.
 
