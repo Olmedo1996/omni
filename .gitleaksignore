@@ -16,3 +16,7 @@ eea7466cbbf485cc1cefdde9d6098b2b750b4c83:internal/platform/config/auth_test.go:g
 b6e319c1c040a89e1eddd19b7237a30e59c572e7:internal/modules/tenancy/helpers_integration_test.go:generic-api-key:73
 # App Secret de prueba en el test de la pestaña Conexión de WhatsApp (no es un secreto real; spec 0020).
 1d20a13f00aba628b035a54bf28010c6282236ae:web/apps/dashboard/src/modules/inboxes/presentation/pages/inboxes-pages.test.tsx:generic-api-key:374
+# Las mismas claves de prueba de AUTH_SECRET y RATE_LIMIT_KEY, vistas otra vez en el merge del PR #45 (no son secretos reales).
+123b222a57053a4eed7602378f9fde0724031cf0:internal/bootstrap/bootstrap_integration_test.go:generic-api-key:30
+123b222a57053a4eed7602378f9fde0724031cf0:internal/bootstrap/bootstrap_integration_test.go:generic-api-key:31
+123b222a57053a4eed7602378f9fde0724031cf0:internal/platform/config/auth_test.go:generic-api-key:18
