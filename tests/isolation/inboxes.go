@@ -1,12 +1,14 @@
 package isolation
 
 import (
-	"crypto/rand"
+	"crypto/sha256"
 	"fmt"
 	"net/http"
 
 	"github.com/google/uuid"
+	"github.com/riverqueue/river"
 
+	intjobs "github.com/Olmedo1996/omni/internal/modules/integrations/adapters/jobs"
 	"github.com/Olmedo1996/omni/internal/platform/credcrypt"
 	"github.com/Olmedo1996/omni/internal/platform/id"
 	"github.com/Olmedo1996/omni/tests/testkit"
@@ -62,6 +64,19 @@ func inboxesModule() Module {
 			{ID: "replaceInboxCredentials", Class: Tenant, PathIDs: map[string]Ref{"id": inbox},
 				Body: func(Company) map[string]any { return map[string]any{"credentials": credentials} }},
 			{ID: "registerInboxWebhook", Class: Tenant, PathIDs: map[string]Ref{"id": inbox}},
+			// Spec 0023.
+			{ID: "getInboxHealth", Class: Tenant, PathIDs: map[string]Ref{"id": inbox}},
+			{ID: "checkInboxHealth", Class: Tenant, PathIDs: map[string]Ref{"id": inbox}},
+			{ID: "rotateInboxWebhookToken", Class: Tenant, PathIDs: map[string]Ref{"id": inbox}},
+		},
+		Jobs: []Job{
+			{Kind: "integrations.check_connection", Class: TenantJob, NoEmail: true,
+				Args: func(argsTenant uuid.UUID, object Company) river.JobArgs {
+					return intjobs.CheckConnectionArgs{Tenant: argsTenant, ConnectionID: object.ConnectionID}
+				}},
+			// Global: they list the companies and visit each in its own transaction.
+			{Kind: "integrations.schedule_health_checks", Class: SystemJob},
+			{Kind: "integrations.reencrypt_credentials", Class: SystemJob},
 		},
 	}
 }
@@ -76,13 +91,15 @@ func seedInboxes(e *testkit.Env, c *Company) {
 	c.ConnectionID, c.InboxID = id.New(), id.New()
 	c.OffConnectionID, c.OffInboxID = id.New(), id.New()
 	c.OffAccount = fmt.Sprintf("iso-off-%s", c.OffConnectionID)
-	hash := make([]byte, 32)
-	_, _ = rand.Read(hash) // never fails since Go 1.24
+	// The hash matches the sealed token, as on a real connection: a rotation checks it.
+	token := "iso-webhook-" + c.ConnectionID.String()
+	sum := sha256.Sum256([]byte(token))
+	hash := sum[:]
 	creds, keyID, err := e.Cfg.Keyring.Seal([]byte(`{"token":"iso"}`), credcrypt.AAD(c.ID, c.ConnectionID, "credentials"))
 	if err != nil {
 		panic(err)
 	}
-	webhook, _, err := e.Cfg.Keyring.Seal([]byte("iso-webhook-token"), credcrypt.AAD(c.ID, c.ConnectionID, "webhook_token"))
+	webhook, _, err := e.Cfg.Keyring.Seal([]byte(token), credcrypt.AAD(c.ID, c.ConnectionID, "webhook_token"))
 	if err != nil {
 		panic(err)
 	}
@@ -99,4 +116,12 @@ func seedInboxes(e *testkit.Env, c *Company) {
 	e.Exec(`INSERT INTO inboxes (id, tenant_id, connection_id, name, created_by) VALUES ($1, $2, $3, $4, $5)`,
 		c.OffInboxID, c.ID, c.OffConnectionID, fmt.Sprintf("%s off inbox %s", c.Mark, c.OffInboxID), c.AdminID)
 	e.Exec(`INSERT INTO inbox_members (tenant_id, inbox_id, user_id) VALUES ($1, $2, $3)`, c.ID, c.InboxID, c.AgentID)
+	// Spec 0023: the health of the active connection, checked an hour ago. The seeded failed
+	// receipt (seedChannels) is a problem the admins already heard about, so a check in the
+	// suite changes data but sends no new alert.
+	e.Exec(`INSERT INTO connection_health (connection_id, tenant_id, state, reasons, checked_at, evaluated_at,
+			next_check_at, notified_state, alerted_problem)
+		VALUES ($1, $2, 'problem', jsonb_build_array(jsonb_build_object('code', 'receipts_failing', 'since', now() - interval '1 hour')),
+			now() - interval '1 hour', now() - interval '1 hour', now() + interval '5 hours', 'problem', true)`,
+		c.ConnectionID, c.ID)
 }

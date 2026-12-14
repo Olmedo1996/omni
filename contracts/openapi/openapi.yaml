@@ -122,6 +122,12 @@ paths:
     $ref: "./paths/inboxes.yaml#/inboxCredentials"
   /api/v1/inboxes/{id}/webhook-registration:
     $ref: "./paths/inboxes.yaml#/inboxWebhookRegistration"
+  /api/v1/inboxes/{id}/health:
+    $ref: "./paths/inboxes.yaml#/inboxHealth"
+  /api/v1/inboxes/{id}/health/check:
+    $ref: "./paths/inboxes.yaml#/inboxHealthCheck"
+  /api/v1/inboxes/{id}/connection/webhook-token/rotate:
+    $ref: "./paths/inboxes.yaml#/rotateInboxWebhookToken"
   /api/v1/inboxes/{id}/templates:
     $ref: "./paths/inboxes.yaml#/inboxTemplates"
   /api/v1/inboxes/{id}/webhooks:

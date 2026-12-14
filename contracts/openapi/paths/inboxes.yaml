@@ -623,6 +623,130 @@ inboxWebhookRegistration:
           application/problem+json:
             schema:
               $ref: ../schemas/problem.yaml#/Problem
+inboxHealth:
+  get:
+    operationId: getInboxHealth
+    summary: Health of the inbox's connection
+    description: >-
+      Spec 0023: the state, its reasons, the last and next check, what the provider said of the account and the
+      receipts the evaluation looked at. Permission inboxes.manage (others see only Inbox.health_state).
+    tags:
+    - inboxes
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The health.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/inboxes.yaml#/InboxHealth
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+inboxHealthCheck:
+  post:
+    operationId: checkInboxHealth
+    summary: Check the inbox's connection now
+    description: >-
+      Spec 0023: queues a check with the provider. The result arrives as the realtime event inbox.health_changed when
+      the state changes, and in GET /inboxes/{id}/health. At most once a minute per inbox. Permission
+      inboxes.manage. Requires X-CSRF-Token.
+    tags:
+    - inboxes
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '202':
+        description: Queued.
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: >-
+          Codes: inbox_archived, not_connected. Also active_tenant_changed when X-Omni-Tenant names another company
+          than the session's active one.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        description: Code check_too_soon (checked less than a minute ago), with Retry-After.
+        headers:
+          Retry-After:
+            schema:
+              type: integer
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+rotateInboxWebhookToken:
+  post:
+    operationId: rotateInboxWebhookToken
+    summary: Change the inbox's webhook URL
+    description: >-
+      Spec 0023: gives the connection a new webhook URL. The previous one keeps working for 24 hours, or until the
+      first webhook on the new one, so nothing in flight is lost. Channels with webhook_registration (Telegram) are
+      registered again right away; for the rest (WhatsApp) the new URL and verify token must be pasted in the
+      provider's settings. Permission inboxes.manage. Requires X-CSRF-Token.
+    tags:
+    - inboxes
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The new URL.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/inboxes.yaml#/WebhookTokenRotation
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: >-
+          Codes: inbox_archived, not_connected, stale_connection (changed at the same time; reload). Also
+          active_tenant_changed when X-Omni-Tenant names another company than the session's active one.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
 inboxCredentials:
   put:
     operationId: replaceInboxCredentials

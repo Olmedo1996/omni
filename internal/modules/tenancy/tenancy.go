@@ -174,6 +174,10 @@ func (m *Module) RolesByUsersTx(ctx context.Context, ids []uuid.UUID) (map[uuid.
 // isolation suite can enqueue it with a mismatched company (spec 0005).
 type SendInvitationArgs = tenancyjobs.SendInvitationArgs
 
+// SendHealthAlertArgs are the args of the email about an inbox's health (spec 0023),
+// exported for the isolation suite.
+type SendHealthAlertArgs = tenancyjobs.SendHealthAlertArgs
+
 // RateLimits are the rate limit policies of the module (spec 0004 §4 and §7).
 func RateLimits() map[string]ratelimit.Limit {
 	return map[string]ratelimit.Limit{

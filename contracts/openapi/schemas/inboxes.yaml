@@ -176,6 +176,15 @@ Inbox:
     created_at:
       type: string
       format: date-time
+    health_state:
+      $ref: "#/HealthState"
+    silence_alert_hours:
+      type: integer
+      minimum: 1
+      maximum: 168
+      x-omitempty: true
+      description: >-
+        Spec 0023: hours without any message after which the inbox is marked as silent. Absent when the alert is off.
 InboxList:
   type: object
   required: [items]
@@ -238,6 +247,11 @@ UpdateInboxRequest:
     business_name:
       type: string
       nullable: true
+    silence_alert_hours:
+      type: integer
+      minimum: 0
+      maximum: 168
+      description: Spec 0023. 1 to 168 hours turns the silence alert on; 0 turns it off.
 ReconnectInboxRequest:
   type: object
   description: New credentials for the same account.
@@ -392,3 +406,104 @@ WebhookDiagnostics:
     next_cursor:
       type: string
       x-omitempty: true
+HealthState:
+  type: string
+  description: >-
+    Health of the inbox's active connection (spec 0023): unknown (not checked yet), ok, warning (worth a look),
+    problem (messages are probably not arriving or not being sent). Absent for a disconnected inbox. Everybody who
+    sees the inbox sees it; the details are in GET /inboxes/{id}/health.
+  enum: [unknown, ok, warning, problem]
+  x-omitempty: true
+HealthReasonCode:
+  type: string
+  enum: [credentials_invalid, webhook_moved, phone_restricted, receipts_failing, token_expiring, delivery_errors,
+    quality_low, silent, receipts_backlog, check_failing]
+HealthReason:
+  type: object
+  required: [code, since]
+  properties:
+    code:
+      $ref: "#/HealthReasonCode"
+    since:
+      type: string
+      format: date-time
+      description: Since when the reason holds.
+HealthReceipts:
+  type: object
+  description: The webhook receipts the evaluation looked at (spec 0017).
+  required: [failed, stale_pending]
+  properties:
+    failed:
+      type: integer
+      format: int64
+      description: Failed receipts in the last 24 hours.
+    stale_pending:
+      type: integer
+      format: int64
+      description: Receipts pending for more than 15 minutes.
+    last_received_at:
+      type: string
+      format: date-time
+      x-omitempty: true
+      description: The newest receipt ever; absent when none.
+InboxHealth:
+  type: object
+  required: [state, active, checking, reasons, provider, receipts]
+  properties:
+    state:
+      type: string
+      enum: [unknown, ok, warning, problem]
+    active:
+      type: boolean
+      description: false for a disconnected inbox, which is not checked.
+    checking:
+      type: boolean
+      description: A check is running now.
+    reasons:
+      type: array
+      items:
+        $ref: "#/HealthReason"
+    checked_at:
+      type: string
+      format: date-time
+      x-omitempty: true
+      description: When the provider last answered a check.
+    next_check_at:
+      type: string
+      format: date-time
+      x-omitempty: true
+    provider:
+      type: object
+      description: >-
+        What the provider said of the account, from a fixed list of keys (a WhatsApp number's status,
+        quality_rating, name_status, messaging_limit_tier; a Telegram bot's webhook, pending_updates, bot_username).
+        Never a token or a raw error.
+      additionalProperties:
+        type: string
+    receipts:
+      $ref: "#/HealthReceipts"
+    silence_alert_hours:
+      type: integer
+      x-omitempty: true
+    previous_token_valid_until:
+      type: string
+      format: date-time
+      x-omitempty: true
+      description: Until when the previous webhook URL keeps working after a change.
+WebhookTokenRotation:
+  type: object
+  required: [webhook_url, previous_valid_until]
+  properties:
+    webhook_url:
+      type: string
+      description: The new webhook URL.
+    verify_token:
+      type: string
+      x-omitempty: true
+      description: For channels with webhook_verification, the verify token to paste with the URL.
+    previous_valid_until:
+      type: string
+      format: date-time
+      description: The previous URL keeps working until then, or until the first webhook on the new one.
+    webhook_registration:
+      $ref: "#/WebhookRegistration"

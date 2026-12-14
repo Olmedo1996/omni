@@ -231,7 +231,14 @@ var (
 	ErrNotConnected          = errors.New("inboxes: the inbox is not connected")
 	ErrCapabilityUnsupported = errors.New("inboxes: the channel does not support this")
 	ErrCredentialsInvalid    = errors.New("inboxes: the provider rejected the credentials while sending")
+	// Spec 0023.
+	ErrStaleConnection = errors.New("inboxes: the connection changed meanwhile")
 )
+
+// CheckTooSoonError is a health check asked less than a minute after the previous one.
+type CheckTooSoonError struct{ RetryAfter time.Duration }
+
+func (e *CheckTooSoonError) Error() string { return "inboxes: health check asked too soon" }
 
 // AlreadyConnectedError says the company already has the account in another inbox.
 type AlreadyConnectedError struct{ InboxID uuid.UUID }

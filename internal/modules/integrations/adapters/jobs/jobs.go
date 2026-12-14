@@ -41,8 +41,8 @@ func (CheckConnectionArgs) InsertOpts() river.InsertOpts {
 	return river.InsertOpts{
 		MaxAttempts: CheckMaxAttempts,
 		UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: []rivertype.JobState{
-			rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateScheduled,
-			rivertype.JobStateRetryable,
+			rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRunning,
+			rivertype.JobStateScheduled, rivertype.JobStateRetryable,
 		}},
 	}
 }

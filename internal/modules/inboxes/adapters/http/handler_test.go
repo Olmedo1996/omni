@@ -39,6 +39,8 @@ func TestToHTTP(t *testing.T) {
 		{domain.ErrProviderUnavailable, 503, "provider_unavailable"},
 		{&domain.ValidationError{Fields: []domain.FieldError{{Field: "name", Code: "required"}}}, 422, "validation_failed"},
 		{&domain.RateLimitedError{RetryAfter: time.Minute}, 429, "rate_limited"},
+		{&domain.CheckTooSoonError{RetryAfter: 30 * time.Second}, 429, "check_too_soon"},
+		{domain.ErrStaleConnection, 409, "stale_connection"},
 		{errors.New("connection refused to 10.0.0.1"), 503, "service_unavailable"},
 		{httpx.NewError(403, "forbidden", ""), 403, "forbidden"},
 	}
@@ -50,6 +52,8 @@ func TestToHTTP(t *testing.T) {
 	}
 
 	var he *httpx.Error
+	require.ErrorAs(t, inboxeshttp.ToHTTP(&domain.CheckTooSoonError{RetryAfter: 30 * time.Second}), &he)
+	require.Equal(t, 30*time.Second, he.RetryAfter, "Retry-After says when to try again")
 	require.ErrorAs(t, inboxeshttp.ToHTTP(&domain.AlreadyConnectedError{InboxID: inbox}), &he)
 	require.Equal(t, map[string]string{"inbox_id": inbox.String()}, he.Meta, "the client learns which inbox")
 	require.ErrorAs(t, inboxeshttp.ToHTTP(domain.ErrExternalIDInUse), &he)

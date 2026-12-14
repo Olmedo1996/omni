@@ -18,16 +18,16 @@ import (
 
 // Defines values for ConnectionCredentialsState.
 const (
-	Invalid ConnectionCredentialsState = "invalid"
-	Ok      ConnectionCredentialsState = "ok"
+	ConnectionCredentialsStateInvalid ConnectionCredentialsState = "invalid"
+	ConnectionCredentialsStateOk      ConnectionCredentialsState = "ok"
 )
 
 // Valid indicates whether the value is a known member of the ConnectionCredentialsState enum.
 func (e ConnectionCredentialsState) Valid() bool {
 	switch e {
-	case Invalid:
+	case ConnectionCredentialsStateInvalid:
 		return true
-	case Ok:
+	case ConnectionCredentialsStateOk:
 		return true
 	default:
 		return false
@@ -52,6 +52,72 @@ func (e ConnectionStatus) Valid() bool {
 	}
 }
 
+// Defines values for HealthReasonCode.
+const (
+	CheckFailing       HealthReasonCode = "check_failing"
+	CredentialsInvalid HealthReasonCode = "credentials_invalid"
+	DeliveryErrors     HealthReasonCode = "delivery_errors"
+	PhoneRestricted    HealthReasonCode = "phone_restricted"
+	QualityLow         HealthReasonCode = "quality_low"
+	ReceiptsBacklog    HealthReasonCode = "receipts_backlog"
+	ReceiptsFailing    HealthReasonCode = "receipts_failing"
+	Silent             HealthReasonCode = "silent"
+	TokenExpiring      HealthReasonCode = "token_expiring"
+	WebhookMoved       HealthReasonCode = "webhook_moved"
+)
+
+// Valid indicates whether the value is a known member of the HealthReasonCode enum.
+func (e HealthReasonCode) Valid() bool {
+	switch e {
+	case CheckFailing:
+		return true
+	case CredentialsInvalid:
+		return true
+	case DeliveryErrors:
+		return true
+	case PhoneRestricted:
+		return true
+	case QualityLow:
+		return true
+	case ReceiptsBacklog:
+		return true
+	case ReceiptsFailing:
+		return true
+	case Silent:
+		return true
+	case TokenExpiring:
+		return true
+	case WebhookMoved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HealthState.
+const (
+	HealthStateOk      HealthState = "ok"
+	HealthStateProblem HealthState = "problem"
+	HealthStateUnknown HealthState = "unknown"
+	HealthStateWarning HealthState = "warning"
+)
+
+// Valid indicates whether the value is a known member of the HealthState enum.
+func (e HealthState) Valid() bool {
+	switch e {
+	case HealthStateOk:
+		return true
+	case HealthStateProblem:
+		return true
+	case HealthStateUnknown:
+		return true
+	case HealthStateWarning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InboxMyAccess.
 const (
 	InboxMyAccessAdmin  InboxMyAccess = "admin"
@@ -64,6 +130,30 @@ func (e InboxMyAccess) Valid() bool {
 	case InboxMyAccessAdmin:
 		return true
 	case InboxMyAccessMember:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InboxHealthState.
+const (
+	InboxHealthStateOk      InboxHealthState = "ok"
+	InboxHealthStateProblem InboxHealthState = "problem"
+	InboxHealthStateUnknown InboxHealthState = "unknown"
+	InboxHealthStateWarning InboxHealthState = "warning"
+)
+
+// Valid indicates whether the value is a known member of the InboxHealthState enum.
+func (e InboxHealthState) Valid() bool {
+	switch e {
+	case InboxHealthStateOk:
+		return true
+	case InboxHealthStateProblem:
+		return true
+	case InboxHealthStateUnknown:
+		return true
+	case InboxHealthStateWarning:
 		return true
 	default:
 		return false
@@ -254,6 +344,32 @@ type FieldError struct {
 	Field string `json:"field"`
 }
 
+// HealthReason defines model for HealthReason.
+type HealthReason struct {
+	Code HealthReasonCode `json:"code"`
+
+	// Since Since when the reason holds.
+	Since time.Time `json:"since"`
+}
+
+// HealthReasonCode defines model for HealthReasonCode.
+type HealthReasonCode string
+
+// HealthReceipts The webhook receipts the evaluation looked at (spec 0017).
+type HealthReceipts struct {
+	// Failed Failed receipts in the last 24 hours.
+	Failed int64 `json:"failed"`
+
+	// LastReceivedAt The newest receipt ever; absent when none.
+	LastReceivedAt *time.Time `json:"last_received_at,omitempty"`
+
+	// StalePending Receipts pending for more than 15 minutes.
+	StalePending int64 `json:"stale_pending"`
+}
+
+// HealthState Health of the inbox's active connection (spec 0023): unknown (not checked yet), ok, warning (worth a look), problem (messages are probably not arriving or not being sent). Absent for a disconnected inbox. Everybody who sees the inbox sees it; the details are in GET /inboxes/{id}/health.
+type HealthState string
+
 // Inbox defines model for Inbox.
 type Inbox struct {
 	Archived     bool    `json:"archived"`
@@ -264,8 +380,11 @@ type Inbox struct {
 	// GET /inboxes/{id}, in the creation and in the reconnection response, never in lists;
 	// it is absent (or null) if the connection is disconnected or its token could not be decrypted.
 	// Credentials are never returned: credentials_set says whether they exist.
-	Connection  Connection         `json:"connection"`
-	CreatedAt   time.Time          `json:"created_at"`
+	Connection Connection `json:"connection"`
+	CreatedAt  time.Time  `json:"created_at"`
+
+	// HealthState Health of the inbox's active connection (spec 0023): unknown (not checked yet), ok, warning (worth a look), problem (messages are probably not arriving or not being sent). Absent for a disconnected inbox. Everybody who sees the inbox sees it; the details are in GET /inboxes/{id}/health.
+	HealthState *HealthState       `json:"health_state,omitempty"`
 	Id          openapi_types.UUID `json:"id"`
 	MemberCount int                `json:"member_count"`
 	MyAccess    InboxMyAccess      `json:"my_access"`
@@ -278,12 +397,43 @@ type Inbox struct {
 	ReplyPolicy     ReplyPolicy     `json:"reply_policy"`
 	SenderNameStyle SenderNameStyle `json:"sender_name_style"`
 
+	// SilenceAlertHours Spec 0023: hours without any message after which the inbox is marked as silent. Absent when the alert is off.
+	SilenceAlertHours *int `json:"silence_alert_hours,omitempty"`
+
 	// Version Optimistic concurrency version. Send it back in PATCH /inboxes/{id}.
 	Version int `json:"version"`
 }
 
 // InboxMyAccess defines model for Inbox.MyAccess.
 type InboxMyAccess string
+
+// InboxHealth defines model for InboxHealth.
+type InboxHealth struct {
+	// Active false for a disconnected inbox, which is not checked.
+	Active bool `json:"active"`
+
+	// CheckedAt When the provider last answered a check.
+	CheckedAt *time.Time `json:"checked_at,omitempty"`
+
+	// Checking A check is running now.
+	Checking    bool       `json:"checking"`
+	NextCheckAt *time.Time `json:"next_check_at,omitempty"`
+
+	// PreviousTokenValidUntil Until when the previous webhook URL keeps working after a change.
+	PreviousTokenValidUntil *time.Time `json:"previous_token_valid_until,omitempty"`
+
+	// Provider What the provider said of the account, from a fixed list of keys (a WhatsApp number's status, quality_rating, name_status, messaging_limit_tier; a Telegram bot's webhook, pending_updates, bot_username). Never a token or a raw error.
+	Provider map[string]string `json:"provider"`
+	Reasons  []HealthReason    `json:"reasons"`
+
+	// Receipts The webhook receipts the evaluation looked at (spec 0017).
+	Receipts          HealthReceipts   `json:"receipts"`
+	SilenceAlertHours *int             `json:"silence_alert_hours,omitempty"`
+	State             InboxHealthState `json:"state"`
+}
+
+// InboxHealthState defines model for InboxHealth.State.
+type InboxHealthState string
 
 // InboxList defines model for InboxList.
 type InboxList struct {
@@ -453,7 +603,10 @@ type UpdateInboxRequest struct {
 	// ReplyPolicy Who may answer a conversation of the inbox (ADR-0030).
 	ReplyPolicy     *ReplyPolicy     `json:"reply_policy,omitempty"`
 	SenderNameStyle *SenderNameStyle `json:"sender_name_style,omitempty"`
-	Version         int              `json:"version"`
+
+	// SilenceAlertHours Spec 0023. 1 to 168 hours turns the silence alert on; 0 turns it off.
+	SilenceAlertHours *int `json:"silence_alert_hours,omitempty"`
+	Version           int  `json:"version"`
 }
 
 // WebhookRegistration Whether the provider accepted the webhook URL omni registered (spec 0021 §5.1). Only for providers with the webhook_registration capability, only for people with inboxes.manage. pending means it was never tried with the current credentials; POST /inboxes/{id}/webhook-registration tries again.
@@ -471,6 +624,21 @@ type WebhookRegistrationCode string
 
 // WebhookRegistrationState defines model for WebhookRegistration.State.
 type WebhookRegistrationState string
+
+// WebhookTokenRotation defines model for WebhookTokenRotation.
+type WebhookTokenRotation struct {
+	// PreviousValidUntil The previous URL keeps working until then, or until the first webhook on the new one.
+	PreviousValidUntil time.Time `json:"previous_valid_until"`
+
+	// VerifyToken For channels with webhook_verification, the verify token to paste with the URL.
+	VerifyToken *string `json:"verify_token,omitempty"`
+
+	// WebhookRegistration Whether the provider accepted the webhook URL omni registered (spec 0021 §5.1). Only for providers with the webhook_registration capability, only for people with inboxes.manage. pending means it was never tried with the current credentials; POST /inboxes/{id}/webhook-registration tries again.
+	WebhookRegistration *WebhookRegistration `json:"webhook_registration,omitempty"`
+
+	// WebhookUrl The new webhook URL.
+	WebhookUrl string `json:"webhook_url"`
+}
 
 // ActiveTenantChanged RFC 9457 problem details. Every API error uses it. Clients translate by `code`, never
 // by `title` or `detail`. Generic codes: bad_request (400), validation_failed (422),
@@ -570,12 +738,21 @@ type ServerInterface interface {
 	// ArchiveInbox Archive an inbox
 	// (POST /api/v1/inboxes/{id}/archive)
 	ArchiveInbox(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// RotateInboxWebhookToken Change the inbox's webhook URL
+	// (POST /api/v1/inboxes/{id}/connection/webhook-token/rotate)
+	RotateInboxWebhookToken(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// ReplaceInboxCredentials Replace the credentials of an inbox
 	// (PUT /api/v1/inboxes/{id}/credentials)
 	ReplaceInboxCredentials(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// DisconnectInbox Disconnect an inbox
 	// (POST /api/v1/inboxes/{id}/disconnect)
 	DisconnectInbox(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// GetInboxHealth Health of the inbox's connection
+	// (GET /api/v1/inboxes/{id}/health)
+	GetInboxHealth(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// CheckInboxHealth Check the inbox's connection now
+	// (POST /api/v1/inboxes/{id}/health/check)
+	CheckInboxHealth(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// ListInboxMembers Members of an inbox
 	// (GET /api/v1/inboxes/{id}/members)
 	ListInboxMembers(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -632,6 +809,12 @@ func (_ Unimplemented) ArchiveInbox(w http.ResponseWriter, r *http.Request, id o
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// RotateInboxWebhookToken Change the inbox's webhook URL
+// (POST /api/v1/inboxes/{id}/connection/webhook-token/rotate)
+func (_ Unimplemented) RotateInboxWebhookToken(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ReplaceInboxCredentials Replace the credentials of an inbox
 // (PUT /api/v1/inboxes/{id}/credentials)
 func (_ Unimplemented) ReplaceInboxCredentials(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
@@ -641,6 +824,18 @@ func (_ Unimplemented) ReplaceInboxCredentials(w http.ResponseWriter, r *http.Re
 // DisconnectInbox Disconnect an inbox
 // (POST /api/v1/inboxes/{id}/disconnect)
 func (_ Unimplemented) DisconnectInbox(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetInboxHealth Health of the inbox's connection
+// (GET /api/v1/inboxes/{id}/health)
+func (_ Unimplemented) GetInboxHealth(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CheckInboxHealth Check the inbox's connection now
+// (POST /api/v1/inboxes/{id}/health/check)
+func (_ Unimplemented) CheckInboxHealth(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -820,6 +1015,32 @@ func (siw *ServerInterfaceWrapper) ArchiveInbox(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// RotateInboxWebhookToken operation middleware
+func (siw *ServerInterfaceWrapper) RotateInboxWebhookToken(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RotateInboxWebhookToken(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ReplaceInboxCredentials operation middleware
 func (siw *ServerInterfaceWrapper) ReplaceInboxCredentials(w http.ResponseWriter, r *http.Request) {
 
@@ -863,6 +1084,58 @@ func (siw *ServerInterfaceWrapper) DisconnectInbox(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DisconnectInbox(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetInboxHealth operation middleware
+func (siw *ServerInterfaceWrapper) GetInboxHealth(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetInboxHealth(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckInboxHealth operation middleware
+func (siw *ServerInterfaceWrapper) CheckInboxHealth(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckInboxHealth(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1216,6 +1489,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/inboxes/{id}/webhook-registration", wrapper.RegisterInboxWebhook)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/inboxes/{id}/health", wrapper.GetInboxHealth)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/inboxes/{id}/health/check", wrapper.CheckInboxHealth)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/inboxes/{id}/connection/webhook-token/rotate", wrapper.RotateInboxWebhookToken)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/inboxes/{id}/templates", wrapper.ListInboxTemplates)
@@ -1870,6 +2152,131 @@ func (response ArchiveInbox503ApplicationProblemPlusJSONResponse) VisitArchiveIn
 	return err
 }
 
+type RotateInboxWebhookTokenRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type RotateInboxWebhookTokenResponseObject interface {
+	VisitRotateInboxWebhookTokenResponse(w http.ResponseWriter) error
+}
+
+type RotateInboxWebhookToken200JSONResponse WebhookTokenRotation
+
+func (response RotateInboxWebhookToken200JSONResponse) VisitRotateInboxWebhookTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateInboxWebhookToken401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RotateInboxWebhookToken401ApplicationProblemPlusJSONResponse) VisitRotateInboxWebhookTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateInboxWebhookToken403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RotateInboxWebhookToken403ApplicationProblemPlusJSONResponse) VisitRotateInboxWebhookTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateInboxWebhookToken404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RotateInboxWebhookToken404ApplicationProblemPlusJSONResponse) VisitRotateInboxWebhookTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateInboxWebhookToken409ApplicationProblemPlusJSONResponse Problem
+
+func (response RotateInboxWebhookToken409ApplicationProblemPlusJSONResponse) VisitRotateInboxWebhookTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateInboxWebhookToken429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RotateInboxWebhookToken429ApplicationProblemPlusJSONResponse) VisitRotateInboxWebhookTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RotateInboxWebhookToken503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response RotateInboxWebhookToken503ApplicationProblemPlusJSONResponse) VisitRotateInboxWebhookTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ReplaceInboxCredentialsRequestObject struct {
 	Id   openapi_types.UUID `json:"id"`
 	Body *ReplaceInboxCredentialsJSONRequestBody
@@ -2118,6 +2525,257 @@ type DisconnectInbox503ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response DisconnectInbox503ApplicationProblemPlusJSONResponse) VisitDisconnectInboxResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInboxHealthRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type GetInboxHealthResponseObject interface {
+	VisitGetInboxHealthResponse(w http.ResponseWriter) error
+}
+
+type GetInboxHealth200JSONResponse InboxHealth
+
+func (response GetInboxHealth200JSONResponse) VisitGetInboxHealthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInboxHealth401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetInboxHealth401ApplicationProblemPlusJSONResponse) VisitGetInboxHealthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInboxHealth403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetInboxHealth403ApplicationProblemPlusJSONResponse) VisitGetInboxHealthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInboxHealth404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetInboxHealth404ApplicationProblemPlusJSONResponse) VisitGetInboxHealthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInboxHealth409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response GetInboxHealth409ApplicationProblemPlusJSONResponse) VisitGetInboxHealthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInboxHealth429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetInboxHealth429ApplicationProblemPlusJSONResponse) VisitGetInboxHealthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInboxHealth503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response GetInboxHealth503ApplicationProblemPlusJSONResponse) VisitGetInboxHealthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckInboxHealthRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type CheckInboxHealthResponseObject interface {
+	VisitCheckInboxHealthResponse(w http.ResponseWriter) error
+}
+
+type CheckInboxHealth202Response struct {
+}
+
+func (response CheckInboxHealth202Response) VisitCheckInboxHealthResponse(w http.ResponseWriter) error {
+	w.WriteHeader(202)
+	return nil
+}
+
+type CheckInboxHealth401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CheckInboxHealth401ApplicationProblemPlusJSONResponse) VisitCheckInboxHealthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckInboxHealth403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CheckInboxHealth403ApplicationProblemPlusJSONResponse) VisitCheckInboxHealthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckInboxHealth404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CheckInboxHealth404ApplicationProblemPlusJSONResponse) VisitCheckInboxHealthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckInboxHealth409ApplicationProblemPlusJSONResponse Problem
+
+func (response CheckInboxHealth409ApplicationProblemPlusJSONResponse) VisitCheckInboxHealthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckInboxHealth429ResponseHeaders struct {
+	RetryAfter *int
+}
+
+type CheckInboxHealth429ApplicationProblemPlusJSONResponse struct {
+	Body    Problem
+	Headers CheckInboxHealth429ResponseHeaders
+}
+
+func (response CheckInboxHealth429ApplicationProblemPlusJSONResponse) VisitCheckInboxHealthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CheckInboxHealth503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response CheckInboxHealth503ApplicationProblemPlusJSONResponse) VisitCheckInboxHealthResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
@@ -3044,12 +3702,21 @@ type StrictServerInterface interface {
 	// ArchiveInbox Archive an inbox
 	// (POST /api/v1/inboxes/{id}/archive)
 	ArchiveInbox(ctx context.Context, request ArchiveInboxRequestObject) (ArchiveInboxResponseObject, error)
+	// RotateInboxWebhookToken Change the inbox's webhook URL
+	// (POST /api/v1/inboxes/{id}/connection/webhook-token/rotate)
+	RotateInboxWebhookToken(ctx context.Context, request RotateInboxWebhookTokenRequestObject) (RotateInboxWebhookTokenResponseObject, error)
 	// ReplaceInboxCredentials Replace the credentials of an inbox
 	// (PUT /api/v1/inboxes/{id}/credentials)
 	ReplaceInboxCredentials(ctx context.Context, request ReplaceInboxCredentialsRequestObject) (ReplaceInboxCredentialsResponseObject, error)
 	// DisconnectInbox Disconnect an inbox
 	// (POST /api/v1/inboxes/{id}/disconnect)
 	DisconnectInbox(ctx context.Context, request DisconnectInboxRequestObject) (DisconnectInboxResponseObject, error)
+	// GetInboxHealth Health of the inbox's connection
+	// (GET /api/v1/inboxes/{id}/health)
+	GetInboxHealth(ctx context.Context, request GetInboxHealthRequestObject) (GetInboxHealthResponseObject, error)
+	// CheckInboxHealth Check the inbox's connection now
+	// (POST /api/v1/inboxes/{id}/health/check)
+	CheckInboxHealth(ctx context.Context, request CheckInboxHealthRequestObject) (CheckInboxHealthResponseObject, error)
 	// ListInboxMembers Members of an inbox
 	// (GET /api/v1/inboxes/{id}/members)
 	ListInboxMembers(ctx context.Context, request ListInboxMembersRequestObject) (ListInboxMembersResponseObject, error)
@@ -3257,6 +3924,32 @@ func (sh *strictHandler) ArchiveInbox(w http.ResponseWriter, r *http.Request, id
 	}
 }
 
+// RotateInboxWebhookToken operation middleware
+func (sh *strictHandler) RotateInboxWebhookToken(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request RotateInboxWebhookTokenRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RotateInboxWebhookToken(ctx, request.(RotateInboxWebhookTokenRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RotateInboxWebhookToken")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RotateInboxWebhookTokenResponseObject); ok {
+		if err := validResponse.VisitRotateInboxWebhookTokenResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ReplaceInboxCredentials operation middleware
 func (sh *strictHandler) ReplaceInboxCredentials(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	var request ReplaceInboxCredentialsRequestObject
@@ -3309,6 +4002,58 @@ func (sh *strictHandler) DisconnectInbox(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DisconnectInboxResponseObject); ok {
 		if err := validResponse.VisitDisconnectInboxResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetInboxHealth operation middleware
+func (sh *strictHandler) GetInboxHealth(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request GetInboxHealthRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetInboxHealth(ctx, request.(GetInboxHealthRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetInboxHealth")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetInboxHealthResponseObject); ok {
+		if err := validResponse.VisitGetInboxHealthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CheckInboxHealth operation middleware
+func (sh *strictHandler) CheckInboxHealth(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request CheckInboxHealthRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CheckInboxHealth(ctx, request.(CheckInboxHealthRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CheckInboxHealth")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CheckInboxHealthResponseObject); ok {
+		if err := validResponse.VisitCheckInboxHealthResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

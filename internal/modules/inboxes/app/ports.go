@@ -78,6 +78,12 @@ type Connections interface {
 	// RegisterWebhook registers the connection's webhook URL with the provider (spec
 	// 0021 §5.1). It uses the network: call it with no transaction open.
 	RegisterWebhook(ctx context.Context, id uuid.UUID) (integrations.WebhookRegistration, error)
+	// Spec 0023: the health of a connection, in the transaction of ctx.
+	Health(ctx context.Context, id uuid.UUID) (integrations.HealthView, error)
+	HealthStates(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]integrations.HealthState, error)
+	RequestCheckTx(ctx context.Context, id uuid.UUID) error
+	RotateWebhookTokenTx(ctx context.Context, id uuid.UUID) (integrations.Rotated, error)
+	PreviousTokenUntil(ctx context.Context, id uuid.UUID) (*time.Time, error)
 }
 
 // NewInbox is an inbox to insert.

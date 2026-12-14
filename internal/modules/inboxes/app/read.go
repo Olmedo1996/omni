@@ -73,9 +73,16 @@ func (s *Service) List(ctx context.Context, includeArchived bool) ([]InboxView, 
 		if err != nil {
 			return err
 		}
+		states, err := s.d.Connections.HealthStates(ctx, ids)
+		if err != nil {
+			return err
+		}
 		out = make([]InboxView, 0, len(list))
 		for _, in := range list {
-			out = append(out, InboxView{Inbox: in, MyAccess: access(a), Connection: connectionView(conns[in.ConnectionID], a.Admin, integrations.Details{}, s.d.Connections.Capabilities(conns[in.ConnectionID].Provider))})
+			c := conns[in.ConnectionID]
+			out = append(out, InboxView{Inbox: in, MyAccess: access(a),
+				Connection:  connectionView(c, a.Admin, integrations.Details{}, s.d.Connections.Capabilities(c.Provider)),
+				HealthState: healthState(c, states)})
 		}
 		return nil
 	})
@@ -119,5 +126,25 @@ func (s *Service) view(ctx context.Context, a Actor, id uuid.UUID) (InboxView, e
 		}
 		cv = connectionView(c, false, integrations.Details{}, integrations.Capabilities{})
 	}
-	return InboxView{Inbox: in, MyAccess: access(a), Connection: cv}, nil
+	out := InboxView{Inbox: in, MyAccess: access(a), Connection: cv}
+	if cv.Status == string(integrations.StatusActive) {
+		states, err := s.d.Connections.HealthStates(ctx, []uuid.UUID{in.ConnectionID})
+		if err != nil {
+			return InboxView{}, err
+		}
+		out.HealthState = string(states[in.ConnectionID])
+	}
+	return out, nil
+}
+
+// healthState is the health of an active connection for a list: "" for a disconnected one,
+// unknown for one never evaluated.
+func healthState(c integrations.Connection, states map[uuid.UUID]integrations.HealthState) string {
+	if c.Status != integrations.StatusActive {
+		return ""
+	}
+	if st, ok := states[c.ID]; ok {
+		return string(st)
+	}
+	return string(integrations.HealthUnknown)
 }
