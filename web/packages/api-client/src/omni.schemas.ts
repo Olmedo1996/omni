@@ -8,6 +8,245 @@
  * OpenAPI spec version: 0.1.0
  */
 /**
+ * Template of the provider. Each one builds the issuer from a few fields.
+ */
+export type SSOProviderKind = typeof SSOProviderKind[keyof typeof SSOProviderKind];
+
+
+export const SSOProviderKind = {
+  google_workspace: 'google_workspace',
+  entra_id: 'entra_id',
+  keycloak: 'keycloak',
+  okta: 'okta',
+  oidc: 'oidc',
+} as const;
+
+/**
+ * Only active providers show on the login page. Activating needs a successful test login.
+ */
+export type SSOProviderStatus = typeof SSOProviderStatus[keyof typeof SSOProviderStatus];
+
+
+export const SSOProviderStatus = {
+  draft: 'draft',
+  active: 'active',
+  disabled: 'disabled',
+} as const;
+
+export type SSORole = typeof SSORole[keyof typeof SSORole];
+
+
+export const SSORole = {
+  admin: 'admin',
+  supervisor: 'supervisor',
+  agent: 'agent',
+} as const;
+
+export interface SSODiscoverRequest {
+  /**
+     * The work email the person typed.
+     * @maxLength 254
+     */
+  email: string;
+}
+
+export interface SSOLoginOption {
+  provider_id: string;
+  display_name: string;
+  kind: SSOProviderKind;
+  /** Relative URL the browser opens to sign in with this provider. */
+  start_url: string;
+}
+
+/**
+ * The sign-in options of a company. A domain without single sign-on, an unknown domain
+ * and an unknown company get the same answer: no providers and password allowed.
+ */
+export interface SSOTenantLogin {
+  /** Present only when the company has active providers. */
+  tenant_id?: string;
+  /** Present only when the company has active providers. */
+  tenant_name?: string;
+  providers: SSOLoginOption[];
+  /** False when the company signs people in only through its provider. */
+  password_allowed: boolean;
+}
+
+export interface SSORedirect {
+  /** The provider's authorization URL. The browser opens it. */
+  redirect_url: string;
+}
+
+/**
+ * What the template needs. google_workspace needs nothing (issuer https://accounts.google.com);
+ * entra_id needs directory_id (not common, organizations or consumers); keycloak needs
+ * base_url and realm; okta needs base_url (the Okta domain or authorization server);
+ * oidc needs issuer.
+ */
+export interface SSOIssuerInput {
+  /** @maxLength 500 */
+  issuer?: string;
+  /** @maxLength 100 */
+  directory_id?: string;
+  /** @maxLength 500 */
+  base_url?: string;
+  /** @maxLength 100 */
+  realm?: string;
+}
+
+/**
+ * A sign-in provider of the company. The client secret is never returned.
+ */
+export interface AuthProvider {
+  id: string;
+  kind: SSOProviderKind;
+  display_name: string;
+  issuer: string;
+  client_id: string;
+  secret_set: boolean;
+  secret_updated_at: string;
+  scopes: string[];
+  groups_claim: string;
+  /** The Google Workspace domain (hd claim) of a google_workspace provider. */
+  hosted_domain: string;
+  status: SSOProviderStatus;
+  tested_at?: string;
+  /**
+     * People linked to this provider. While above 0 the issuer cannot change and the provider cannot be deleted.
+     * @minimum 0
+     */
+  linked_count: number;
+  version: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AuthProviderList {
+  items: AuthProvider[];
+  /** The URL to register in the provider ({APP_PUBLIC_URL}/api/v1/auth/sso/callback). */
+  redirect_url: string;
+}
+
+export interface CreateAuthProviderRequest {
+  kind: SSOProviderKind;
+  /** @maxLength 60 */
+  display_name: string;
+  issuer: SSOIssuerInput;
+  /** @maxLength 255 */
+  client_id: string;
+  /** @maxLength 2048 */
+  client_secret: string;
+  /**
+     * @maxItems 20
+     * @items.maxLength 100
+     */
+  scopes?: string[];
+  /** @maxLength 100 */
+  groups_claim?: string;
+  /** @maxLength 253 */
+  hosted_domain?: string;
+}
+
+/**
+ * Fields left out stay as they are. An empty or missing client_secret keeps the secret.
+ */
+export interface UpdateAuthProviderRequest {
+  /** @maxLength 60 */
+  display_name?: string;
+  issuer?: SSOIssuerInput;
+  /** @maxLength 255 */
+  client_id?: string;
+  /** @maxLength 2048 */
+  client_secret?: string;
+  /**
+     * @maxItems 20
+     * @items.maxLength 100
+     */
+  scopes?: string[];
+  /** @maxLength 100 */
+  groups_claim?: string;
+  /** @maxLength 253 */
+  hosted_domain?: string;
+  status?: SSOProviderStatus;
+}
+
+/**
+ * What "Check connection" found in the provider's discovery document and keys.
+ */
+export interface AuthProviderCheck {
+  issuer: string;
+  authorization_endpoint: string;
+  token_endpoint: string;
+  key_count: number;
+  supports_pkce: boolean;
+}
+
+export interface AuthDomain {
+  id: string;
+  domain: string;
+  /** Where to publish the TXT record (the domain itself). */
+  txt_name: string;
+  /** The TXT record to publish, omni-verification=<token>. */
+  txt_value: string;
+  verified: boolean;
+  verified_at?: string;
+  created_at: string;
+}
+
+export interface AuthDomainList {
+  items: AuthDomain[];
+}
+
+export interface AddAuthDomainRequest {
+  /** @maxLength 253 */
+  domain: string;
+}
+
+export interface SSORoleMappingRule {
+  /** @maxLength 255 */
+  group: string;
+  role: SSORole;
+}
+
+export interface AuthSettingsInput {
+  password_login_enabled: boolean;
+  sso_only: boolean;
+  /** Off by default, so admins keep their password as a way back in. */
+  sso_applies_to_admins: boolean;
+  /**
+     * @minimum 1
+     * @maximum 72
+     */
+  session_max_hours: number;
+  auto_provision: boolean;
+  default_role: SSORole;
+  /** @maxItems 50 */
+  role_mapping: SSORoleMappingRule[];
+  require_group: boolean;
+}
+
+export type AuthSettings = AuthSettingsInput & {
+  version: number;
+  /** Active, tested providers. */
+  active_providers: number;
+  verified_domains: number;
+  /** Whether this admin's session was opened by a provider of this company. Turning on "SSO only" needs it. */
+  session_is_sso: boolean;
+  redirect_url: string;
+};
+
+export interface MySSOLink {
+  provider_id: string;
+  display_name: string;
+  kind: SSOProviderKind;
+  linked: boolean;
+}
+
+export interface MySSOLinkList {
+  items: MySSOLink[];
+}
+
+/**
  * Ids a client needs to act on the error, for example inbox_id in already_connected. Only on 4xx.
  */
 export type ProblemMeta = {[key: string]: string};
@@ -1445,5 +1684,23 @@ export type ListConversationMessagesParams = {
    * @maximum 100
    */
   limit?: number;
+};
+
+export type StartSSOLoginParams = {
+  tenant_id: string;
+  provider_id: string;
+  /** @maxLength 500 */
+  next?: string;
+};
+
+export type SsoCallbackParams = {
+  /** @maxLength 4096 */
+  state?: string;
+  /** @maxLength 4096 */
+  code?: string;
+  /** @maxLength 4096 */
+  error?: string;
+  /** @maxLength 4096 */
+  error_description?: string;
 };
 
