@@ -75,7 +75,7 @@ func (w *ssoEnv) ready() {
 	w.t.Helper()
 	w.verifyDomain(w.admin, "acme.test", http.StatusOK)
 	res := w.callback(w.admin, w.startTest(), "u-ana")
-	require.Equal(w.t, "/settings/security/sign-in", res.Header().Get("Location"))
+	require.Equal(w.t, "/settings/security/sign-in?tested=1", res.Header().Get("Location"))
 	w.admin.Cookies = mergeCookies(w.admin.Cookies, res.Result().Cookies())
 	for _, k := range w.admin.Cookies {
 		if k.Name == "omni_csrf" {

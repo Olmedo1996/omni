@@ -22,6 +22,7 @@ import {
   ContactIcon,
   HouseIcon,
   InboxIcon,
+  KeyRoundIcon,
   type LucideIcon,
   PlugIcon,
   UserIcon,
@@ -45,6 +46,7 @@ interface Entry {
     | '/settings/members'
     | '/settings/inboxes'
     | '/settings/teams'
+    | '/settings/security/sign-in'
     | '/settings/profile';
   label: string;
   icon: LucideIcon;
@@ -85,7 +87,11 @@ function AppSidebar() {
         { to: '/settings/inboxes', label: t('common.shell.inboxes'), icon: PlugIcon },
         // Only admins manage teams (spec 0019 §8); the others meet them in the inbox.
         ...(company?.role === 'admin'
-          ? [{ to: '/settings/teams', label: t('common.shell.teams'), icon: UsersRoundIcon } as Entry]
+          ? [
+              { to: '/settings/teams', label: t('common.shell.teams'), icon: UsersRoundIcon } as Entry,
+              // Only admins choose how people sign in (spec 0022 §8).
+              { to: '/settings/security/sign-in', label: t('common.shell.signIn'), icon: KeyRoundIcon } as Entry,
+            ]
           : []),
         profile,
       ]

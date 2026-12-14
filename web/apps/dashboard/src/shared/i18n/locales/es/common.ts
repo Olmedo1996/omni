@@ -15,6 +15,7 @@ export const common = {
     members: 'Miembros',
     inboxes: 'Bandejas',
     teams: 'Equipos',
+    signIn: 'Inicio de sesión',
     contacts: 'Contactos',
     profile: 'Perfil',
   },

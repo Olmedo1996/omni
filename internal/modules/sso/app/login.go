@@ -124,7 +124,7 @@ func (s *Service) StartTest(ctx context.Context, providerID uuid.UUID) (string, 
 	if err != nil {
 		return "", err
 	}
-	return s.start(ctx, a.TenantID, providerID, domain.PurposeTest, a.UserID, "/settings/security/sign-in")
+	return s.start(ctx, a.TenantID, providerID, domain.PurposeTest, a.UserID, "/settings/security/sign-in?tested=1")
 }
 
 // StartLink links the signed-in person to a provider of their active company (spec
@@ -137,7 +137,7 @@ func (s *Service) StartLink(ctx context.Context, providerID uuid.UUID) (string, 
 	if err != nil {
 		return "", err
 	}
-	return s.start(ctx, a.TenantID, providerID, domain.PurposeLink, a.UserID, "/settings/profile")
+	return s.start(ctx, a.TenantID, providerID, domain.PurposeLink, a.UserID, "/settings/profile?sso_linked=1")
 }
 
 func (s *Service) start(ctx context.Context, tenantID, providerID uuid.UUID, purpose domain.Purpose, userID uuid.UUID, next string) (string, error) {

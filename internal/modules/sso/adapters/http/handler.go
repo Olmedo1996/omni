@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Olmedo1996/omni/internal/modules/sso/app"
@@ -229,8 +230,8 @@ func (s *Server) SsoCallback(ctx context.Context, req SsoCallbackRequestObject) 
 		to := loginError(code)
 		if res.Purpose == domain.PurposeTest || res.Purpose == domain.PurposeLink {
 			// The admin's test and the profile link come back to their own page.
-			if res.Next != "" {
-				to = res.Next + "?sso_error=" + url.QueryEscape(code)
+			if page, _, _ := strings.Cut(res.Next, "?"); page != "" {
+				to = page + "?sso_error=" + url.QueryEscape(code)
 			}
 		}
 		return callbackRedirect{location: to}, nil

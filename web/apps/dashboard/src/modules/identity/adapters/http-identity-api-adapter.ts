@@ -24,6 +24,7 @@ import {
   RateLimitedError,
   SessionNotFoundError,
   SignupDisabledError,
+  SsoRequiredError,
   UnauthenticatedError,
   ValidationError,
 } from '../domain/errors';
@@ -85,6 +86,8 @@ export function toError(res: Res): Error {
       return new InvalidTokenError();
     case 'signup_disabled':
       return new SignupDisabledError();
+    case 'sso_required':
+      return new SsoRequiredError();
     case 'validation_failed': {
       const errs = isRec(res.data) && Array.isArray(res.data.errors) ? (res.data.errors as unknown[]) : [];
       const fields: FieldError[] = errs.flatMap((e) =>

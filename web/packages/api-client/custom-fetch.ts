@@ -9,11 +9,20 @@
 //   answers 409 active_tenant_changed when another tab switched the session's company.
 // - Requests that change data copy the CSRF cookie (readable by our JavaScript only) into the
 //   X-CSRF-Token header. The backend compares it with an HMAC of the session.
+// - A 403 sso_required (spec 0022: the company signs its people in with its own provider and
+//   this session was not opened by it) is handed to the handler the app installs, with the
+//   meta.start_url of the problem, so whichever module asked, the browser goes to sign in.
 
 const CSRF_COOKIES = ['__Host-omni_csrf', 'omni_csrf'];
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 let expectedTenant: string | null = null;
+let onSsoRequired: ((startUrl: string) => void) | null = null;
+
+/** Sets (or clears, with null) what to do with the start_url of a 403 sso_required. */
+export function setSsoRequiredHandler(handler: ((startUrl: string) => void) | null): void {
+  onSsoRequired = handler;
+}
 
 /** Sets (or clears, with null) the company sent as X-Omni-Tenant from this tab. */
 export function setExpectedTenant(id: string | null): void {
@@ -42,5 +51,13 @@ export async function customFetch<T>(url: string, options: RequestInit = {}): Pr
   const res = await fetch(url, { ...options, headers, credentials: 'same-origin' });
   const body = [204, 205, 304].includes(res.status) ? null : await res.text();
   const data = body ? JSON.parse(body) : undefined;
+  if (
+    res.status === 403 &&
+    onSsoRequired &&
+    data?.code === 'sso_required' &&
+    typeof data.meta?.start_url === 'string'
+  ) {
+    onSsoRequired(data.meta.start_url);
+  }
   return { data, status: res.status, headers: res.headers } as T;
 }

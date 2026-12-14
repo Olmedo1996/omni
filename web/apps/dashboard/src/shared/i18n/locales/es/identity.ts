@@ -31,6 +31,7 @@ export const identity = {
     emailNotVerified: 'Confirma tu email antes de iniciar sesión.',
     invalidToken: 'El enlace no es válido, ya se usó o caducó.',
     signupDisabled: 'El registro está desactivado. Pide una invitación.',
+    ssoRequired: 'Tu empresa inicia sesión con su propio proveedor: usa «Entrar con SSO».',
   },
   validation: {
     emailRequired: 'Escribe tu email.',
@@ -55,6 +56,15 @@ export const identity = {
     forgot: 'He olvidado mi contraseña',
     resend: 'Reenviar el correo de confirmación',
     resent: 'Si la cuenta necesita confirmarse, te llegará un correo nuevo.',
+    sso: 'Entrar con SSO',
+    ssoErrors: {
+      failed: 'No se pudo iniciar sesión con el proveedor de tu empresa. Inténtalo de nuevo.',
+      notProvisioned: 'Tu empresa no tiene una cuenta para ti en Omni. Pide a un administrador que te invite.',
+      providerUnavailable: 'El proveedor de tu empresa no responde ahora. Inténtalo en unos minutos.',
+      linkRequired:
+        'Ya tienes una cuenta con ese email. Entra con tu contraseña y vincula el proveedor desde tu perfil.',
+      linkTaken: 'Esa cuenta del proveedor ya está vinculada a otra persona.',
+    },
   },
   signup: {
     title: 'Crear una cuenta',

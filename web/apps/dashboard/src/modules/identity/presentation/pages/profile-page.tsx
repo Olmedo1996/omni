@@ -2,6 +2,7 @@ import { PageContainer, PageHeader } from '@omni/ui/components/page-header';
 import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
+import { SsoLinksSection } from '@/modules/sso';
 import { useTranslateMessage } from '@/shared/i18n/message';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
 
@@ -139,6 +140,7 @@ export function ProfilePage() {
       <PageHeader title={t('identity.profile.pageTitle')} />
       <ProfileSection user={user} />
       <PasswordSection />
+      <SsoLinksSection />
       <SessionsSection timeZone={user.timeZone} />
     </PageContainer>
   );
