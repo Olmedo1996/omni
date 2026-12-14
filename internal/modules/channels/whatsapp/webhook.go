@@ -326,6 +326,11 @@ func messageEvent(m message, account string, names, bsuids map[string]string) (c
 		ev.ContentType = channels.ContentUnsupported
 	}
 	ev.Text = clip(ev.Text, MaxText)
+	if ev.ContentType == channels.ContentUnsupported {
+		// Meta may resend the same wamid later with the real content (spec 0020 §5.3). With
+		// the same event id the receipt would be taken for a repeat and the content lost.
+		ev.EventID = m.ID + ":unsupported"
+	}
 	if ev.Validate() != nil {
 		return channels.InboundEvent{}, false
 	}

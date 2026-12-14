@@ -153,7 +153,9 @@ func (e *Env) WithMailpit() *mailtest.Mailpit {
 func (e *Env) WithWorker() {
 	e.T.Helper()
 	ctx := context.Background()
-	jobsCfg, err := bootstrap.Workers(e.Cfg, e.DB.AppPool, Discard)
+	// The worker logs to Logs too, so tests can check what jobs record and that no secret
+	// or message content reaches a log.
+	jobsCfg, err := bootstrap.Workers(e.Cfg, e.DB.AppPool, slog.New(slog.NewJSONHandler(e.Logs, nil)))
 	require.NoError(e.T, err)
 	worker, err := jobs.New(e.DB.AppPool, jobsCfg)
 	require.NoError(e.T, err)

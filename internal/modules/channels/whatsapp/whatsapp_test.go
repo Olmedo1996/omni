@@ -225,7 +225,9 @@ func TestParse_WholeBatch(t *testing.T) {
 	require.Equal(t, "Carla, Dani", byID["wamid.C1"].Text)
 	require.Equal(t, channels.ContentText, byID["wamid.B1"].ContentType)
 	require.Equal(t, "Sí, confirmo", byID["wamid.B1"].Text)
-	require.Equal(t, channels.ContentUnsupported, byID["wamid.U1"].ContentType)
+	unsupported := byID["wamid.U1:unsupported"]
+	require.Equal(t, channels.ContentUnsupported, unsupported.ContentType)
+	require.Equal(t, "wamid.U1", unsupported.MessageID, "an own event id, so the real content resent under the same wamid is not a repeat")
 	require.Equal(t, channels.ContentAudio, byID["wamid.A1"].ContentType)
 	require.Empty(t, byID["wamid.A1"].Text)
 	_, reaction := byID["wamid.R1"]
