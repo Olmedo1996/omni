@@ -61,14 +61,16 @@ func inboxesModule() Module {
 			{ID: "listInboxTemplates", Class: Tenant, PathIDs: map[string]Ref{"id": inbox}, Plain: map[string]string{"cursor": "next"}},
 			{ID: "replaceInboxCredentials", Class: Tenant, PathIDs: map[string]Ref{"id": inbox},
 				Body: func(Company) map[string]any { return map[string]any{"credentials": credentials} }},
+			{ID: "registerInboxWebhook", Class: Tenant, PathIDs: map[string]Ref{"id": inbox}},
 		},
 	}
 }
 
 // seedInboxes adds to a company an active connection with its inbox (and one member), and
 // a disconnected connection with its inbox, to reconnect. The credentials are sealed with
-// the keyring of the suite, so the operations that read them (the templates) work; the
-// webhook token is a stand-in nothing opens. Accounts are valid dev_fake accounts, so the
+// the keyring of the suite, so the operations that read them (the templates) work, and so
+// is a webhook token, which registering the webhook puts in its URL (spec 0021); its hash
+// is random, so no webhook resolves to it. Accounts are valid dev_fake accounts, so the
 // operations that go through the provider can use them.
 func seedInboxes(e *testkit.Env, c *Company) {
 	c.ConnectionID, c.InboxID = id.New(), id.New()
@@ -80,11 +82,15 @@ func seedInboxes(e *testkit.Env, c *Company) {
 	if err != nil {
 		panic(err)
 	}
+	webhook, _, err := e.Cfg.Keyring.Seal([]byte("iso-webhook-token"), credcrypt.AAD(c.ID, c.ConnectionID, "webhook_token"))
+	if err != nil {
+		panic(err)
+	}
 	account := fmt.Sprintf("iso-%s", c.ConnectionID)
 	e.Exec(`INSERT INTO channel_connections
 		(id, tenant_id, provider, external_id, status, config, credentials_enc, webhook_token_enc, webhook_token_hash, key_id, connected_at)
-		VALUES ($1, $2, 'dev_fake', $3, 'active', jsonb_build_object('account', $3::text), $4, '\x02', $5, $6, now())`,
-		c.ConnectionID, c.ID, account, creds, hash, keyID)
+		VALUES ($1, $2, 'dev_fake', $3, 'active', jsonb_build_object('account', $3::text), $4, $5, $6, $7, now())`,
+		c.ConnectionID, c.ID, account, creds, webhook, hash, keyID)
 	e.Exec(`INSERT INTO channel_connections (id, tenant_id, provider, external_id, status, connected_at, disconnected_at)
 		VALUES ($1, $2, 'dev_fake', $3, 'disconnected', now() - interval '1 day', now())`,
 		c.OffConnectionID, c.ID, c.OffAccount)

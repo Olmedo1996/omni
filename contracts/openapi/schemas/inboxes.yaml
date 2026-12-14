@@ -20,7 +20,7 @@ ProviderField:
 ProviderCapabilities:
   type: object
   description: What the channel supports (spec 0020). The interface adapts to these, never to the provider key.
-  required: [reply_window_hours, templates, webhook_verification, max_text_length]
+  required: [reply_window_hours, templates, webhook_verification, webhook_registration, max_text_length]
   properties:
     reply_window_hours:
       type: integer
@@ -32,6 +32,11 @@ ProviderCapabilities:
     webhook_verification:
       type: boolean
       description: The provider checks the webhook URL with the verify token (Connection.verify_token).
+    webhook_registration:
+      type: boolean
+      description: >-
+        omni registers the webhook URL with the provider itself (spec 0021), so nothing has to be pasted in the
+        provider's settings; Connection.webhook_registration says how it went.
     max_text_length:
       type: integer
       minimum: 0
@@ -107,6 +112,32 @@ Connection:
       enum: [ok, invalid]
       x-omitempty: true
       description: invalid when the provider rejected the credentials while sending; PUT /inboxes/{id}/credentials makes them ok again.
+    webhook_registration:
+      $ref: "#/WebhookRegistration"
+WebhookRegistration:
+  type: object
+  description: >-
+    Whether the provider accepted the webhook URL omni registered (spec 0021 §5.1). Only for providers with the
+    webhook_registration capability, only for people with inboxes.manage. pending means it was never tried with the
+    current credentials; POST /inboxes/{id}/webhook-registration tries again.
+  required: [state]
+  properties:
+    state:
+      type: string
+      enum: [pending, registered, failed]
+    code:
+      type: string
+      enum: [url_rejected, credentials_rejected, unavailable]
+      x-omitempty: true
+      description: >-
+        Why it failed: url_rejected (the provider does not accept the public URL: it must be https and reachable from
+        the internet), credentials_rejected (the token was revoked), unavailable (the provider did not answer).
+    at:
+      type: string
+      format: date-time
+      nullable: true
+      x-omitempty: true
+      description: When the last attempt ended.
 Inbox:
   type: object
   required: [id, name, reply_policy, reopen_window_days, sender_name_style, version, archived, member_count, my_access, connection, created_at]

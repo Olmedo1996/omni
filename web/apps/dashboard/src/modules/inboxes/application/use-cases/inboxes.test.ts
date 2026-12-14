@@ -29,6 +29,7 @@ const inbox = (name: string, archived = false): Inbox => ({
     webhookUrl: null,
     verifyToken: null,
     credentialsState: 'ok',
+    webhookRegistration: null,
   },
   createdAt: new Date(0),
 });

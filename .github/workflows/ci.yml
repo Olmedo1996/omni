@@ -146,6 +146,9 @@ jobs:
       # WhatsApp contra el Meta falso de cmd/fakemeta (spec 0020): el E2E de WhatsApp lo usa.
       WHATSAPP_ENABLED: "true"
       WHATSAPP_GRAPH_BASE_URL: http://127.0.0.1:9099
+      # Telegram contra el Telegram falso de cmd/faketelegram (spec 0021): el E2E de Telegram lo usa.
+      TELEGRAM_ENABLED: "true"
+      TELEGRAM_API_BASE_URL: http://127.0.0.1:9098
     steps:
       - uses: actions/checkout@v5
       - run: touch .env

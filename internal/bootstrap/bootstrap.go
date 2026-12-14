@@ -14,6 +14,7 @@ import (
 
 	"github.com/Olmedo1996/omni/internal/modules/channels"
 	"github.com/Olmedo1996/omni/internal/modules/channels/simulator"
+	"github.com/Olmedo1996/omni/internal/modules/channels/telegram"
 	"github.com/Olmedo1996/omni/internal/modules/channels/whatsapp"
 	"github.com/Olmedo1996/omni/internal/modules/contacts"
 	"github.com/Olmedo1996/omni/internal/modules/conversations"
@@ -119,6 +120,11 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 			return nil, fmt.Errorf("bootstrap: %w", err)
 		}
 	}
+	if cfg.Telegram.Enabled {
+		if err := chn.RegisterAdapter(telegram.Adapter{}); err != nil {
+			return nil, fmt.Errorf("bootstrap: %w", err)
+		}
+	}
 	ping := func(ctx context.Context) error { return db.Ping(ctx, pool) }
 	var rateLimit func(http.Handler) http.Handler
 	if rdb != nil && cfg.RateLimitIPPerMinute > 0 {
@@ -150,7 +156,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 // providers, production has none. The registry is closed before serving requests.
 func buildIntegrations(cfg config.Config, pool *pgxpool.Pool, infra Infra, logger *slog.Logger) (*integrations.Module, error) {
 	m := integrations.New(integrations.Deps{
-		Pool: pool, Logger: logger, Keyring: cfg.Keyring, PublicURL: cfg.Auth.PublicURL.String(),
+		Pool: pool, Logger: logger, Keyring: cfg.Keyring, PublicURL: cfg.WebhookBaseURL(),
 		Cache: providerCache(infra.Valkey),
 	})
 	if cfg.Env != config.Production {
@@ -165,6 +171,11 @@ func buildIntegrations(cfg config.Config, pool *pgxpool.Pool, infra Infra, logge
 	}
 	if cfg.WhatsApp.Enabled {
 		if err := m.Register(whatsapp.Provider{Graph: graphClient(cfg)}); err != nil {
+			return nil, fmt.Errorf("bootstrap: %w", err)
+		}
+	}
+	if cfg.Telegram.Enabled {
+		if err := m.Register(telegram.Provider{API: telegramClient(cfg)}); err != nil {
 			return nil, fmt.Errorf("bootstrap: %w", err)
 		}
 	}
@@ -190,6 +201,9 @@ func deliverers(cfg config.Config, integ *integrations.Module) providerDeliverer
 	}
 	if cfg.WhatsApp.Enabled {
 		d[whatsapp.Key] = whatsappDeliverer{integrations: integ, graph: graphClient(cfg)}
+	}
+	if cfg.Telegram.Enabled {
+		d[telegram.Key] = telegramDeliverer{integrations: integ, api: telegramClient(cfg)}
 	}
 	return d
 }

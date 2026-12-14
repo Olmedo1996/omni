@@ -73,7 +73,20 @@ func toDomain(r sqlcgen.GetConnectionRow) (domain.Connection, error) {
 		Status: domain.Status(r.Status), Config: cfg, CredentialsSet: r.CredentialsSet,
 		ConnectedAt: r.ConnectedAt, DisconnectedAt: r.DisconnectedAt, CreatedAt: r.CreatedAt,
 		CredentialsState: domain.CredentialsState(r.CredentialsState), CredentialsVersion: r.CredentialsVersion,
+		Webhook: webhookState(r.WebhookState, r.WebhookStateCode, r.WebhookStateAt),
 	}, nil
+}
+
+// webhookState is the last registration of the webhook at the provider (spec 0021).
+func webhookState(state, code *string, at *time.Time) domain.WebhookRegistration {
+	if state == nil || at == nil {
+		return domain.WebhookRegistration{State: domain.WebhookPending}
+	}
+	w := domain.WebhookRegistration{State: domain.WebhookState(*state), At: at}
+	if code != nil {
+		w.Code = *code
+	}
+	return w
 }
 
 // Get implements app.Repository.
@@ -210,3 +223,19 @@ func (Repo) ReplaceCredentials(ctx context.Context, r app.Replacement) (bool, er
 	})
 	return n == 1, err
 }
+
+// SetWebhookState implements app.Repository.
+func (Repo) SetWebhookState(ctx context.Context, tenant, id uuid.UUID, version int32, w domain.WebhookRegistration, now time.Time) (bool, error) {
+	var code *string
+	if w.Code != "" {
+		code = &w.Code
+	}
+	n, err := run(ctx, "set webhook state", func(ctx context.Context, q *sqlcgen.Queries) (int64, error) {
+		return q.SetWebhookState(ctx, sqlcgen.SetWebhookStateParams{
+			TenantID: tenant, ID: id, Version: version, WebhookState: ptr(string(w.State)), WebhookStateCode: code, Now: now,
+		})
+	})
+	return n == 1, err
+}
+
+func ptr[T any](v T) *T { return &v }

@@ -49,6 +49,10 @@ export const conversations = {
     failed: 'Could not be delivered',
     unknown: 'Delivery uncertain',
   },
+  failure: {
+    blocked: 'the customer blocked the bot or deleted their Telegram account',
+    chat_not_found: 'Telegram cannot find this chat',
+  },
   actions: {
     claim: 'Take and reply',
     assignTo: 'Assign',

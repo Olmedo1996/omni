@@ -12,5 +12,10 @@ export function useProviderText() {
   return {
     name: (provider: string) => text(`inboxes.providers.${provider}.name`, provider),
     field: (provider: string, field: string) => text(`inboxes.providers.${provider}.fields.${field}`, field),
+    /** Where to find the value of a field, when the translations say; undefined otherwise. */
+    hint: (provider: string, field: string) => {
+      const key = `inboxes.providers.${provider}.hints.${field}`;
+      return i18n.exists(key) ? tr(key) : undefined;
+    },
   };
 }

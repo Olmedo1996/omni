@@ -49,6 +49,17 @@ export function useDisconnect(id: string) {
   });
 }
 
+/** Registers the webhook at the provider again (spec 0021); the result shows on the connection. */
+export function useRegisterWebhook(id: string) {
+  const c = useContainer();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => c.inboxes.registerWebhook(id),
+    onSuccess: (saved) => queryClient.setQueryData([...INBOXES_KEY, 'detail', id], saved),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: [...INBOXES_KEY, 'list'] }),
+  });
+}
+
 export function useArchive(id: string) {
   const c = useContainer();
   const queryClient = useQueryClient();

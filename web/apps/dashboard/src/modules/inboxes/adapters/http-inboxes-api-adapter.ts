@@ -8,6 +8,7 @@ import {
   listInboxMembers,
   listProviders,
   reconnectInbox,
+  registerInboxWebhook,
   removeInboxMember,
   replaceInboxCredentials,
   updateInbox,
@@ -19,6 +20,7 @@ import {
   ActiveTenantChangedError,
   AlreadyActiveError,
   AlreadyConnectedError,
+  CapabilityUnsupportedError,
   CredentialsMissingPermissionError,
   CredentialsRejectedError,
   ExternalIdInUseError,
@@ -49,6 +51,8 @@ import type {
   NewInbox,
   Provider,
   Reconnection,
+  WebhookRegistration,
+  WebhookRegistrationCode,
 } from '../domain/inbox';
 import type { InboxesApiPort } from '../ports/inboxes-api-port';
 
@@ -87,6 +91,7 @@ const CODES: Record<string, () => Error> = {
   phone_not_in_business_account: () => new PhoneNotInAccountError(),
   credentials_missing_permission: () => new CredentialsMissingPermissionError(),
   not_connected: () => new NotConnectedError(),
+  capability_unsupported: () => new CapabilityUnsupportedError(),
 };
 
 /** Translates a failed response (problem+json) into a domain error. */
@@ -127,6 +132,15 @@ function strings(v: unknown): Record<string, string> | undefined {
   return Object.fromEntries(Object.entries(v).filter((e): e is [string, string] => str(e[1])));
 }
 
+const REGISTRATION_CODES: readonly WebhookRegistrationCode[] = ['url_rejected', 'credentials_rejected', 'unavailable'];
+
+function toRegistration(r: unknown): WebhookRegistration | null {
+  if (!isRec(r) || (r.state !== 'pending' && r.state !== 'registered' && r.state !== 'failed')) return null;
+  const code = REGISTRATION_CODES.find((c) => c === r.code) ?? null;
+  // A failure always has a reason; one the screen does not know reads as "unavailable".
+  return { state: r.state, code: r.state === 'failed' ? (code ?? 'unavailable') : null, at: date(r.at) };
+}
+
 function toConnection(res: Res, c: unknown): Connection {
   if (!isRec(c) || !str(c.provider) || (c.status !== 'active' && c.status !== 'disconnected')) throw bad(res);
   return {
@@ -140,6 +154,7 @@ function toConnection(res: Res, c: unknown): Connection {
     webhookUrl: str(c.webhook_url) ? c.webhook_url : null,
     verifyToken: str(c.verify_token) ? c.verify_token : null,
     credentialsState: c.credentials_state === 'invalid' ? 'invalid' : 'ok',
+    webhookRegistration: toRegistration(c.webhook_registration),
   };
 }
 
@@ -202,6 +217,7 @@ export class HttpInboxesApiAdapter implements InboxesApiPort {
           templates: caps.templates === true,
           webhookVerification: caps.webhook_verification === true,
           maxTextLength: int(caps.max_text_length),
+          webhookRegistration: caps.webhook_registration === true,
         },
         fields: (p.fields as unknown[]).map((f) => {
           if (!isRec(f) || !str(f.key)) throw bad(res);
@@ -280,6 +296,12 @@ export class HttpInboxesApiAdapter implements InboxesApiPort {
 
   async replaceCredentials(id: string, credentials: Record<string, string>): Promise<Inbox> {
     const res = await replaceInboxCredentials(id, { credentials });
+    ensureStatus(res, 200);
+    return toInbox(res);
+  }
+
+  async registerWebhook(id: string): Promise<Inbox> {
+    const res = await registerInboxWebhook(id);
     ensureStatus(res, 200);
     return toInbox(res);
   }

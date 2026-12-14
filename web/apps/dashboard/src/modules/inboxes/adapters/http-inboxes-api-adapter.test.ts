@@ -4,6 +4,7 @@ import { ApiError, UnauthenticatedError } from '@/shared/http/api-error';
 
 import {
   AlreadyConnectedError,
+  CapabilityUnsupportedError,
   CredentialsMissingPermissionError,
   CredentialsRejectedError,
   ExternalIdInUseError,
@@ -37,6 +38,7 @@ describe('toError', () => {
     ['phone_not_in_business_account', 422, PhoneNotInAccountError],
     ['credentials_missing_permission', 422, CredentialsMissingPermissionError],
     ['not_connected', 409, NotConnectedError],
+    ['capability_unsupported', 409, CapabilityUnsupportedError],
   ])('translates %s', (code, status, cls) => {
     expect(toError(res(status, { code }))).toBeInstanceOf(cls);
   });

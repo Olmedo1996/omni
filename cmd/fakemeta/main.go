@@ -163,7 +163,12 @@ func (f *fake) inbound(w http.ResponseWriter, r *http.Request) {
 }
 
 func (f *fake) sent(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, f.meta.Sent())
+	// Always a JSON list, [] before the first send: a null breaks whoever polls it.
+	sent := f.meta.Sent()
+	if sent == nil {
+		sent = []whatsapptest.Sent{}
+	}
+	writeJSON(w, sent)
 }
 
 // acknowledge answers a message omni sent with delivered, then read, as a phone would.
