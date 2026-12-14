@@ -164,18 +164,18 @@ func (q *Queries) GetDomain(ctx context.Context, arg GetDomainParams) (TenantAut
 }
 
 const getDomainRoute = `-- name: GetDomainRoute :one
-SELECT tenant_id, domain_id FROM sso_domain_routes WHERE domain = $1
+SELECT route_tenant_id, domain_id FROM sso_domain_routes WHERE domain = $1
 `
 
 type GetDomainRouteRow struct {
-	TenantID uuid.UUID
-	DomainID uuid.UUID
+	RouteTenantID uuid.UUID
+	DomainID      uuid.UUID
 }
 
 func (q *Queries) GetDomainRoute(ctx context.Context, domain string) (GetDomainRouteRow, error) {
 	row := q.db.QueryRow(ctx, getDomainRoute, domain)
 	var i GetDomainRouteRow
-	err := row.Scan(&i.TenantID, &i.DomainID)
+	err := row.Scan(&i.RouteTenantID, &i.DomainID)
 	return i, err
 }
 
@@ -345,20 +345,20 @@ func (q *Queries) InsertDomain(ctx context.Context, arg InsertDomainParams) (int
 }
 
 const insertDomainRoute = `-- name: InsertDomainRoute :execrows
-INSERT INTO sso_domain_routes (domain, tenant_id, domain_id)
+INSERT INTO sso_domain_routes (domain, route_tenant_id, domain_id)
 VALUES ($1, $2, $3)
 ON CONFLICT (domain) DO NOTHING
 `
 
 type InsertDomainRouteParams struct {
-	Domain   string
-	TenantID uuid.UUID
-	DomainID uuid.UUID
+	Domain        string
+	RouteTenantID uuid.UUID
+	DomainID      uuid.UUID
 }
 
 // 0 rows: the domain is verified already, here or in another company.
 func (q *Queries) InsertDomainRoute(ctx context.Context, arg InsertDomainRouteParams) (int64, error) {
-	result, err := q.db.Exec(ctx, insertDomainRoute, arg.Domain, arg.TenantID, arg.DomainID)
+	result, err := q.db.Exec(ctx, insertDomainRoute, arg.Domain, arg.RouteTenantID, arg.DomainID)
 	if err != nil {
 		return 0, err
 	}

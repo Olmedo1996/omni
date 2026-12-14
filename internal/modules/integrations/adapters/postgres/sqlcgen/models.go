@@ -252,9 +252,9 @@ type Session struct {
 }
 
 type SsoDomainRoute struct {
-	Domain   string
-	TenantID uuid.UUID
-	DomainID uuid.UUID
+	Domain        string
+	RouteTenantID uuid.UUID
+	DomainID      uuid.UUID
 }
 
 type SsoLoginAttempt struct {

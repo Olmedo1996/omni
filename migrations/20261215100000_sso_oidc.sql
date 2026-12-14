@@ -47,11 +47,12 @@ CREATE TABLE tenant_auth_domains (
 -- Global route of a verified domain to its company. The primary key is what makes a domain
 -- verified in one company at most: two concurrent verifications end with one row.
 CREATE TABLE sso_domain_routes (
-    domain    text PRIMARY KEY,
-    tenant_id uuid NOT NULL REFERENCES tenants (id) ON DELETE CASCADE,
-    domain_id uuid NOT NULL REFERENCES tenant_auth_domains (id) ON DELETE CASCADE
+    domain          text PRIMARY KEY,
+    -- Named like users.active_tenant_id: tenant_id is the column of tables under RLS.
+    route_tenant_id uuid NOT NULL REFERENCES tenants (id) ON DELETE CASCADE,
+    domain_id       uuid NOT NULL REFERENCES tenant_auth_domains (id) ON DELETE CASCADE
 );
-CREATE INDEX sso_domain_routes_by_tenant ON sso_domain_routes (tenant_id);
+CREATE INDEX sso_domain_routes_by_tenant ON sso_domain_routes (route_tenant_id);
 
 CREATE TABLE tenant_auth_settings (
     tenant_id              uuid        PRIMARY KEY REFERENCES tenants (id) ON DELETE CASCADE,

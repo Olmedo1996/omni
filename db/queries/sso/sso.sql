@@ -68,12 +68,12 @@ WHERE tenant_id = @tenant_id AND id = @id;
 
 -- name: InsertDomainRoute :execrows
 -- 0 rows: the domain is verified already, here or in another company.
-INSERT INTO sso_domain_routes (domain, tenant_id, domain_id)
-VALUES (@domain, @tenant_id, @domain_id)
+INSERT INTO sso_domain_routes (domain, route_tenant_id, domain_id)
+VALUES (@domain, @route_tenant_id, @domain_id)
 ON CONFLICT (domain) DO NOTHING;
 
 -- name: GetDomainRoute :one
-SELECT tenant_id, domain_id FROM sso_domain_routes WHERE domain = $1;
+SELECT route_tenant_id, domain_id FROM sso_domain_routes WHERE domain = $1;
 
 -- name: MarkDomainVerified :exec
 UPDATE tenant_auth_domains SET verified_at = coalesce(verified_at, @now::timestamptz)

@@ -210,7 +210,7 @@ func (Repo) GetDomain(ctx context.Context, tenantID, id uuid.UUID) (app.EmailDom
 // InsertRoute claims a verified domain for the company.
 func (Repo) InsertRoute(ctx context.Context, d string, tenantID, domainID uuid.UUID) (bool, error) {
 	return run(ctx, "insert domain route", nil, func(ctx context.Context, q *sqlcgen.Queries) (bool, error) {
-		n, err := q.InsertDomainRoute(ctx, sqlcgen.InsertDomainRouteParams{Domain: d, TenantID: tenantID, DomainID: domainID})
+		n, err := q.InsertDomainRoute(ctx, sqlcgen.InsertDomainRouteParams{Domain: d, RouteTenantID: tenantID, DomainID: domainID})
 		return n == 1, err
 	})
 }
@@ -226,7 +226,7 @@ func (Repo) GetRoute(ctx context.Context, d string) (uuid.UUID, uuid.UUID, bool,
 	case err != nil:
 		return uuid.Nil, uuid.Nil, false, err
 	}
-	return r.TenantID, r.DomainID, true, nil
+	return r.RouteTenantID, r.DomainID, true, nil
 }
 
 // MarkDomainVerified sets verified_at once.
