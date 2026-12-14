@@ -65,7 +65,9 @@ describe('HttpSsoApiAdapter', () => {
       tenantId: ACME,
       tenantName: 'Acme',
       passwordAllowed: false,
-      providers: [{ providerId: P1, displayName: 'Acme SSO', kind: 'keycloak', startUrl: '/api/v1/auth/sso/start?x=1' }],
+      providers: [
+        { providerId: P1, displayName: 'Acme SSO', kind: 'keycloak', startUrl: '/api/v1/auth/sso/start?x=1' },
+      ],
     });
     expect(sent).toEqual({ email: 'ana@acme.test' });
   });

@@ -1,6 +1,6 @@
 # 0022 · Inicio de sesión con OIDC y SSO por empresa
 
-**Estado:** Approved (Diego aprobó las 7 recomendaciones de §15 el 2026-12-14) · **Módulo dueño:** identity (proveedores, identidades y sesiones); cambios en tenancy (ajustes de la empresa, alta de miembros) y web · **Depende de:** 0003, 0004, 0005, 0006, 0008 (credcrypt) · **Fecha:** 2026-12-14
+**Estado:** Approved (Diego aprobó las 7 recomendaciones de §15 el 2026-12-14) · **Módulo dueño:** sso (proveedores, dominios, ajustes y el flujo OIDC); cambios en identity (identidades y sesiones), tenancy (alta de miembros y roles) y web · **Depende de:** 0003, 0004, 0005, 0006, 0008 (credcrypt) · **Fecha:** 2026-12-14
 
 > Backlog: línea 0020 `auth-oidc` de la [0000](../0000-mvp-scope/spec.md#16-backlog-ordenado-de-specs). La carpeta usa el siguiente número libre (0020 y 0021 son WhatsApp y Telegram). Entra antes de la beta privada (H3).
 > Referencias: [ADR-0031](../../docs/adr/0031-authentication-providers.md) (proveedores de autenticación), [ADR-0037](../../docs/adr/0037-tenant-root-and-user-scoped-reads.md), [ADR-0040](../../docs/adr/0040-encrypted-provider-credentials.md), [MULTITENANCY_SECURITY](../../docs/MULTITENANCY_SECURITY.md), JOURNEYS D7, [chatwoot-sso-oidc](../../docs/research/chatwoot-sso-oidc.md) (cómo lo resuelve Chatwoot v4.20.3), [chatwoot-identity-auth](../../docs/research/chatwoot-identity-auth.md). Estándares: OpenID Connect Core 1.0 y Discovery 1.0, OAuth 2.0 con PKCE (RFC 7636). Solo comportamiento; no se copia código de Chatwoot.
@@ -138,18 +138,19 @@ API (OpenAPI, prefijo `/api/v1`):
 | Método y ruta | Qué hace | Errores |
 |---|---|---|
 | `POST /auth/sso/discover` | Email → proveedores de su empresa (nombre y enlace de inicio). Respuesta igual para dominio sin SSO o desconocido | 422, 429 |
-| `GET /auth/sso/start?provider=…&next=…` | Crea el intento y redirige (302) al proveedor. `next` solo rutas internas | 404, 429 |
+| `GET /auth/sso/start?provider_id=…&next=…` | Crea el intento y redirige (302) al proveedor. `next` solo rutas internas | 404, 429 |
 | `GET /auth/sso/callback` | Consume el intento, crea la sesión y redirige a la web | redirección a `/login?error=…` |
-| `GET /login/sso/{code}` (web) | Enlace directo de la empresa | |
+| `GET /auth/sso/tenants/{tenant_id}` y `/login/sso/{tenant_id}` (web) | Enlace directo de la empresa: sus proveedores activos | |
 | `GET/PUT /tenant/auth-settings` | Métodos de la empresa, duración máxima, aprovisionamiento | 403, 409 `would_lock_out`, 409 `version_conflict`, 422 |
 | `GET/POST /tenant/auth-providers`, `GET/PATCH/DELETE /tenant/auth-providers/{id}` | Proveedores (sin secret en las respuestas) | 403, 409 `issuer_locked`, 409 `would_lock_out`, 422 |
 | `POST /tenant/auth-providers/{id}/check` | Probar conexión (discovery y claves) | 422 con el motivo |
-| `GET /tenant/auth-providers/{id}/test-login` | Prueba de login del administrador | |
+| `POST /tenant/auth-providers/{id}/test-login` | Prueba de login del administrador: devuelve `redirect_url` (POST por CSRF) | 403, 404 |
 | `GET/POST /tenant/auth-domains`, `POST /tenant/auth-domains/{id}/verify`, `DELETE …/{id}` | Dominios | 409 `domain_taken`, 409 `would_lock_out`, 422 `public_domain` |
-| `POST /me/sso-links/{provider}` | Vincular desde el perfil | 409 |
+| `GET /me/sso-links`, `POST /me/sso-links/{provider_id}` | Proveedores de la empresa activa y si estoy vinculado; vincular devuelve `redirect_url` | 403 sin empresa activa, 409 |
 
 - `POST /auth/signup` gana el error 409 `sso_required` (con el enlace) para dominios con SSO.
-- Cualquier ruta de empresa puede responder 403 `sso_required` con `{ "start_url": "…" }`.
+- Cualquier ruta de empresa puede responder 403 `sso_required` con `meta.start_url` = `/login/sso/{tenant_id}`; la web redirige ahí.
+- Vueltas a la web: la prueba de login vuelve a `/settings/security/sign-in?tested=1`, la vinculación a `/settings/profile?sso_linked=1`; si fallan, a la misma página con `?sso_error={código}`.
 - Errores del callback hacia la web: `sso_failed`, `account_link_required`, `not_provisioned`, `provider_unavailable`. Ninguno revela si el email existe.
 
 Eventos de auditoría (sin tokens, sin claims completos): `auth.sso_login` (resultado, empresa, proveedor), `auth.sso_user_provisioned`, `auth.sso_identity_linked`, `tenant.auth_provider_changed`, `tenant.auth_domain_verified`, `tenant.auth_settings_changed`, `tenant.member_role_mapped`.
@@ -161,11 +162,12 @@ Realtime: ninguno nuevo. Si "Solo SSO" se enciende, las sesiones que dejan de va
 Migración nueva (las fusionadas no se tocan):
 
 - `tenant_auth_providers`: `id`, `tenant_id`, `kind` (`google_workspace`, `entra_id`, `keycloak`, `okta`, `oidc`), `display_name`, `issuer`, `client_id`, `client_secret_sealed` (bytea, credcrypt), `scopes`, `groups_claim`, `status` (`draft`, `active`, `disabled`), `tested_at`, `version`, fechas, `created_by`. RLS por `tenant_id`. Único `(tenant_id, display_name)`.
-- `tenant_auth_domains`: `id`, `tenant_id`, `domain`, `verification_token_hash`, `verified_at`, fechas. Único `(tenant_id, domain)`; único parcial `(domain) WHERE verified_at IS NOT NULL`. RLS por `tenant_id`, con una lectura global de solo dominio → empresa para el login (patrón ADR-0037).
-- `tenant_auth_settings` (o columnas en `tenants`, se decide en el plan): `password_login_enabled`, `sso_only`, `sso_applies_to_admins`, `sso_session_max_hours`, `auto_provision`, `default_role`, `role_mapping` (jsonb: lista ordenada `{grupo, rol}`), `require_group`, `version`.
+- `tenant_auth_domains`: `id`, `tenant_id`, `domain`, `verification_token_hash`, `verified_at`, fechas. Único `(tenant_id, domain)`. RLS por `tenant_id`.
+- `sso_domain_routes` (global, sin RLS): `domain` (PK), `route_tenant_id`, `domain_id`. Es la lectura dominio → empresa del login; su clave primaria hace que un dominio verificado sea de una sola empresa. La columna no se llama `tenant_id` porque ese nombre queda para las tablas con RLS (como `users.active_tenant_id`).
+- `tenant_auth_settings` (una fila por empresa, versión inicial 1): `password_login_enabled`, `sso_only`, `sso_applies_to_admins`, `sso_session_max_hours`, `auto_provision`, `default_role`, `role_mapping` (jsonb: lista ordenada `{grupo, rol}`), `require_group`, `version`.
 - `sso_login_attempts`: `state_hash` (PK), `tenant_id`, `provider_id`, `nonce_hash`, `pkce_verifier_sealed`, `next_path`, `purpose` (`login`, `test`, `link`), `user_id` (para `test` y `link`), `expires_at`. Limpieza por job de River cada hora.
-- `auth_identities`: `provider` admite `'oidc'`; nueva columna `tenant_auth_provider_id` (FK, `ON DELETE RESTRICT`); `UNIQUE (tenant_auth_provider_id, subject)` para OIDC. Un usuario puede tener varias identidades OIDC (una por proveedor).
-- `sessions`: `auth_method` admite `'oidc'`; nuevas `auth_provider_id` y `authenticated_at`.
+- `auth_identities`: `provider` admite `'oidc'`; nueva columna `sso_provider_id` (FK); únicos `(sso_provider_id, subject)` y `(user_id, sso_provider_id)` para OIDC. Un usuario puede tener varias identidades OIDC (una por proveedor).
+- `sessions`: `auth_method` admite `'oidc'`; nuevas `auth_tenant_id` y `auth_provider_id` (`authenticated_at` es la fecha de creación de la sesión).
 
 Retención: los intentos caducan a los 10 minutos y se borran; las identidades se borran con el usuario; los proveedores desactivados se conservan mientras tengan identidades.
 
@@ -193,7 +195,7 @@ Retención: los intentos caducan a los 10 minutos y se borran; las identidades s
 
 ## 11. Tests
 - **Unitarios**: plantillas → emisor; validación de emisor (https, red privada); resolución de §5.3 con todas sus ramas; mapeo de roles; dominios públicos; normalización de dominios.
-- **Integración** (`-tags=integration`): Keycloak en Testcontainers con un realm importado (usuarios, grupos, cliente) como dice el ADR-0031. Login completo, alta automática, vinculación, rechazo por dominio no verificado, `nonce` cambiado, `state` reutilizado, token caducado, cambio de claves del proveedor.
+- **Integración** (`-tags=integration`): proveedor OIDC falso (`internal/modules/sso/ssotest`) en un servidor de pruebas, con claves de firma propias (ver §14). Login completo, alta automática, vinculación, rechazo por dominio no verificado, `nonce` cambiado, `state` reutilizado, token caducado, cambio de claves del proveedor.
 - **Concurrencia**: dos callbacks con el mismo `state`; dos primeros logins del mismo usuario; dos empresas verificando el mismo dominio; apagar el último proveedor mientras otro enciende "Solo SSO".
 - **Aislamiento de tenant** (`tests/isolation`): las tablas nuevas se declaran; una empresa no lee ni cambia proveedores, dominios ni intentos de otra; un token de un proveedor de la empresa A no abre sesión en la B; `sso_required` de la empresa A no afecta a la B del mismo usuario.
 - **E2E**: con un proveedor OIDC falso (`cmd/fakeoidc`) que firma tokens con una clave de prueba: el administrador conecta el proveedor, verifica el dominio (DNS falso en el modo de desarrollo), un empleado nuevo entra sin registrarse y aterriza en la bandeja; "Solo SSO" redirige el login con contraseña.
@@ -213,12 +215,14 @@ Retención: los intentos caducan a los 10 minutos y se borran; las identidades s
 - Feature flag de instalación `SSO_ENABLED` (encendido en desarrollo, apagado por defecto en producción hasta la beta privada).
 - Migración aditiva: las sesiones y las identidades existentes siguen siendo `local`.
 - Guías nuevas: `docs/guides/sso/` con una página por proveedor (Google Workspace, Entra ID, Keycloak, Okta, AD FS y AD con Keycloak) con los pasos y capturas del lado del proveedor.
-- Prueba local: `make sso-fake` levanta Keycloak con un realm de ejemplo (`docker compose --profile sso`), o el proveedor falso para E2E.
+- Prueba local: `make sso-fake` levanta el proveedor falso (`cmd/fakeoidc`). La guía de Keycloak explica cómo probar con un Keycloak real en Docker.
 - Dependencias: `github.com/coreos/go-oidc/v3` y `golang.org/x/oauth2`, ya aceptadas en el ADR-0031.
 
 ## 14. Clarificaciones
 - P: ¿Qué significa "hasta podría desactivar la suscripción"? → R (Diego, 2026-12-14): el registro. Si una empresa ya tiene sus usuarios, nadie de ella necesita registrarse. Recogido en §5.6 y en el alta automática (§5.3).
 - P: ¿Qué proveedores? → R (Diego, 2026-12-14): Active Directory, Keycloak, Google, Microsoft "o algo así"; la idea es que a una empresa le sea fácil conectar a sus usuarios. Recogido en §2 (plantillas y caminos para AD).
+- Implementación (2026-12-15): el flujo vive en un módulo propio `sso`, que llama a identity y tenancy por sus paquetes raíz; así identity no depende de proveedores de empresa.
+- Implementación (2026-12-15): en lugar de Keycloak en Testcontainers, la integración y el E2E usan un proveedor OIDC falso con claves de firma reales (discovery, JWKS, PKCE, `nonce`, grupos y cuentas a medida). Cubre las mismas ramas sin traer una imagen de Keycloak al CI. Las reglas de desarrollo (emisor `http`, dominios `.test` sin DNS) solo las enciende `APP_ENV=development` o los tests.
 
 ## 15. Preguntas abiertas (decididas el 2026-12-14 con la recomendación)
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { issuerFieldsOf, isOwnSignInUrl, type Settings, ssoOnlyBlockers } from './sso';
+import { isOwnSignInUrl, issuerFieldsOf, type Settings, ssoOnlyBlockers } from './sso';
 
 describe('isOwnSignInUrl', () => {
   it('accepts only our own sign-in addresses', () => {
