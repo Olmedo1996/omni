@@ -685,3 +685,20 @@ func (s *Service) reseal(ctx context.Context, tenant uuid.UUID, r StaleSealed) (
 		slog.Int("key_id", int(r.KeyID)), slog.String("reason", errorKind(err)))
 	return false, nil
 }
+
+// PreviousTokenUntil returns until when the previous webhook token of a connection of the
+// company keeps working (nil: there is none), in the transaction of ctx.
+func (s *Service) PreviousTokenUntil(ctx context.Context, id uuid.UUID) (*time.Time, error) {
+	tenant, ok := ptenancy.TenantID(ctx)
+	if !ok {
+		return nil, ptenancy.ErrNoTenant
+	}
+	if s.d.Health == nil {
+		return nil, nil
+	}
+	until, err := s.d.Health.PreviousTokenUntil(ctx, tenant, id)
+	if err != nil || until == nil || !until.After(s.now()) {
+		return nil, err
+	}
+	return until, nil
+}

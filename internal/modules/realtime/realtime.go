@@ -31,6 +31,7 @@ const (
 	ConversationUpdated = domain.ConversationUpdated
 	MessageCreated      = domain.MessageCreated
 	MessageUpdated      = domain.MessageUpdated
+	InboxHealthChanged  = domain.InboxHealthChanged
 )
 
 // ErrForbidden is what Access returns when the person is no longer a member of the company.

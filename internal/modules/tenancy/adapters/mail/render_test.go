@@ -34,3 +34,27 @@ func TestRender_Invitation(t *testing.T) {
 	require.Equal(t, "Someone invited you to Acme on omni", en.Subject)
 	require.Contains(t, en.Text, "as agent")
 }
+
+// Spec 0023: the health alert email names the inbox, explains each reason in words and
+// keeps the subject on one line even when the inbox name has line breaks.
+func TestRenderHealthAlert(t *testing.T) {
+	e := app.HealthAlertEmail{
+		To: "admin@example.com", TenantName: "Acme", InboxName: "Ventas\nWhatsApp", Kind: app.HealthAlertProblem,
+		Reasons: []string{"credentials_invalid", "unknown_code"}, Link: "https://app.example.com/settings/inboxes/x?tab=health",
+	}
+	msg, err := mail.RenderHealthAlert("es", e)
+	require.NoError(t, err)
+	require.Equal(t, "La bandeja Ventas WhatsApp tiene un problema de conexión", msg.Subject)
+	require.Contains(t, msg.Text, "El proveedor rechazó las credenciales.")
+	require.NotContains(t, msg.Text, "unknown_code")
+	require.Contains(t, msg.HTML, "https://app.example.com/settings/inboxes/x?tab=health")
+
+	e.Kind = app.HealthAlertRecovered
+	msg, err = mail.RenderHealthAlert("en", e)
+	require.NoError(t, err)
+	require.Equal(t, "The inbox Ventas WhatsApp is working again", msg.Subject)
+
+	e.Kind = "other"
+	_, err = mail.RenderHealthAlert("en", e)
+	require.Error(t, err)
+}

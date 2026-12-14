@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="es">
+<body style="font-family: system-ui, sans-serif; color: #111; line-height: 1.5;">
+<p>Hola:</p>
+{{if eq .Kind "problem"}}<p>La conexión de la bandeja <strong>{{.InboxName}}</strong> de {{.TenantName}} tiene un problema y puede que no estén llegando o saliendo mensajes.</p>
+<ul>{{range .Reasons}}<li>{{.}}</li>{{end}}</ul>
+<p><a href="{{.Link}}" style="display: inline-block; padding: 10px 16px; background: #111; color: #fff; text-decoration: none; border-radius: 6px;">Revisar la conexión</a></p>
+{{else}}<p>La conexión de la bandeja <strong>{{.InboxName}}</strong> de {{.TenantName}} volvió a funcionar. No hace falta que hagas nada.</p>
+<p><a href="{{.Link}}">Ver la salud de la conexión</a></p>
+{{end}}<p style="color: #555; font-size: 14px;">Recibes este correo porque eres administrador/a de {{.TenantName}} en omni.</p>
+</body>
+</html>

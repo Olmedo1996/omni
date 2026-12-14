@@ -2,8 +2,8 @@
 
 -- name: InsertReceipt :one
 -- No row (sql.ErrNoRows) means the event was already received: a duplicate.
-INSERT INTO webhook_receipts (id, tenant_id, connection_id, provider_event_id, kind, event, received_at)
-VALUES (@id, @tenant_id, @connection_id, @provider_event_id, @kind, @event, @now)
+INSERT INTO webhook_receipts (id, tenant_id, connection_id, provider_event_id, kind, event, received_at, via_previous_token)
+VALUES (@id, @tenant_id, @connection_id, @provider_event_id, @kind, @event, @now, @via_previous_token)
 ON CONFLICT (tenant_id, connection_id, provider_event_id) DO NOTHING
 RETURNING id;
 

@@ -153,6 +153,10 @@ func (s *Service) ReplaceCredentialsTx(ctx context.Context, id uuid.UUID, p Prep
 		return domain.Connection{}, domain.ErrNotActive
 	}
 	s.event(ctx, "connection.credentials_replaced", "ok", tenant, id, c.Provider)
+	// Spec 0023: new credentials get their health checked now, not at the next round.
+	if err := s.queueCheckTx(ctx, tenant, id); err != nil {
+		return domain.Connection{}, err
+	}
 	c.Config, c.CredentialsState, c.CredentialsVersion = nil, domain.CredentialsOK, c.CredentialsVersion+1
 	return c, nil
 }

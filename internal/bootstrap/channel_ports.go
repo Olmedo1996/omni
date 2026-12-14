@@ -33,7 +33,9 @@ func (r channelResolver) ResolveWebhookSecrets(ctx context.Context, token string
 		}
 		return channels.Connection{}, nil, err
 	}
-	return channels.Connection{ID: c.ID, TenantID: c.TenantID, Provider: c.Provider, ExternalID: c.ExternalID}, creds, nil
+	return channels.Connection{
+		ID: c.ID, TenantID: c.TenantID, Provider: c.Provider, ExternalID: c.ExternalID, ViaPreviousToken: c.ViaPreviousToken,
+	}, creds, nil
 }
 
 // channelInboxes answers channels which connection feeds an inbox (diagnostics, spec 0017).

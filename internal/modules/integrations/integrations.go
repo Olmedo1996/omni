@@ -8,16 +8,20 @@ import (
 	"crypto/rand"
 	"log/slog"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
 
+	intjobs "github.com/Olmedo1996/omni/internal/modules/integrations/adapters/jobs"
 	"github.com/Olmedo1996/omni/internal/modules/integrations/adapters/postgres"
 	"github.com/Olmedo1996/omni/internal/modules/integrations/app"
 	"github.com/Olmedo1996/omni/internal/modules/integrations/domain"
 	"github.com/Olmedo1996/omni/internal/platform/clock"
 	"github.com/Olmedo1996/omni/internal/platform/credcrypt"
 	"github.com/Olmedo1996/omni/internal/platform/id"
+	"github.com/Olmedo1996/omni/internal/platform/jobs"
 	"github.com/Olmedo1996/omni/internal/platform/tx"
 )
 
@@ -74,6 +78,41 @@ type (
 	WebhookRegistration = domain.WebhookRegistration
 	// WebhookState is the state of a WebhookRegistration.
 	WebhookState = domain.WebhookState
+	// HealthState is the health of a connection (spec 0023).
+	HealthState = domain.HealthState
+	// HealthReason is one active reason of a health state and since when.
+	HealthReason = domain.Reason
+	// HealthView is the stored health of a connection with its receipt counters.
+	HealthView = app.HealthView
+	// HealthSignals reads what an evaluation needs of inboxes and channels (bootstrap).
+	HealthSignals = app.HealthSignals
+	// HealthSignalValues are the values HealthSignals returns.
+	HealthSignalValues = app.Signals
+	// ReceiptSignals are the receipt counters an evaluation uses.
+	ReceiptSignals = domain.ReceiptSignals
+	// HealthAlerts announces a change of health in the transaction of ctx (bootstrap).
+	HealthAlerts = app.HealthAlerts
+	// HealthAlert is a change of health to announce.
+	HealthAlert = app.Alert
+	// HealthEmail is which email a change sends to the administrators.
+	HealthEmail = domain.HealthEmail
+	// CheckTooSoonError is a "check now" asked less than a minute after the previous one.
+	CheckTooSoonError = app.CheckTooSoonError
+	// Rotated is the result of a rotation of the webhook token.
+	Rotated = app.Rotated
+	// JobInserter enqueues jobs in the transaction of the context (*jobs.Client).
+	JobInserter = intjobs.Inserter
+)
+
+// Health states and emails (spec 0023).
+const (
+	HealthUnknown        = domain.HealthUnknown
+	HealthOK             = domain.HealthOK
+	HealthWarning        = domain.HealthWarning
+	HealthProblem        = domain.HealthProblem
+	HealthEmailNone      = domain.HealthEmailNone
+	HealthEmailProblem   = domain.HealthEmailProblem
+	HealthEmailRecovered = domain.HealthEmailRecovered
 )
 
 // Constants and errors, re-exported.
@@ -108,6 +147,8 @@ var (
 	ErrTemplateNotFound   = domain.ErrTemplateNotFound
 	ErrUnsupported        = domain.ErrUnsupported
 	ErrCredentialsInvalid = domain.ErrCredentialsInvalid
+	ErrCheckTooSoon       = domain.ErrCheckTooSoon
+	ErrStaleConnection    = domain.ErrStaleConnection
 )
 
 // Limits of templates, re-exported.
@@ -129,12 +170,16 @@ type Deps struct {
 	PublicURL string
 	// Cache keeps provider answers, such as templates, for a short time; nil: no cache.
 	Cache Cache
+	// Jobs enqueues the health checks (spec 0023); nil turns the health checks off.
+	Jobs JobInserter
 }
 
 // Module is the integrations module.
 type Module struct {
 	registry *app.Registry
 	svc      *app.Service
+	logger   *slog.Logger
+	jobs     JobInserter
 }
 
 // New wires the module. The provider registry starts empty.
@@ -146,12 +191,68 @@ func New(d Deps) *Module {
 		d.Logger = slog.Default()
 	}
 	reg := app.NewRegistry()
-	return &Module{registry: reg, svc: app.NewService(app.Deps{
+	return &Module{registry: reg, logger: d.Logger, jobs: d.Jobs, svc: app.NewService(app.Deps{
 		Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Registry: reg, Keyring: d.Keyring,
 		Clock: d.Clock, IDs: id.Random{}, Random: rand.Reader, Logger: d.Logger,
-		PublicURL: strings.TrimRight(d.PublicURL, "/"), Cache: d.Cache,
+		PublicURL: strings.TrimRight(d.PublicURL, "/"), Cache: d.Cache, Health: postgres.HealthRepo{},
 	})}
 }
+
+// UseHealth turns the health checks on (spec 0023) with the ports bootstrap adapts from
+// inboxes, channels, realtime and tenancy. Without Deps.Jobs it does nothing. Call it
+// while the application starts.
+func (m *Module) UseHealth(signals HealthSignals, alerts HealthAlerts) {
+	if m.jobs == nil {
+		return
+	}
+	m.svc.UseHealth(app.HealthDeps{Signals: signals, Alerts: alerts, Jobs: intjobs.Enqueuer{Jobs: m.jobs}})
+}
+
+// AddWorkers registers the workers of the health checks and the re-encryption.
+func (m *Module) AddWorkers(ws *jobs.Workers) { intjobs.AddWorkers(ws, m.svc, m.logger) }
+
+// PeriodicJobs are the hourly scheduler of health checks and the daily re-encryption.
+func PeriodicJobs() []*river.PeriodicJob { return intjobs.PeriodicJobs() }
+
+// Health returns the stored health of a connection of the company in the transaction of
+// ctx (HealthUnknown before the first evaluation). The caller checks the permission.
+func (m *Module) Health(ctx context.Context, id uuid.UUID) (HealthView, error) {
+	return m.svc.Health(ctx, id)
+}
+
+// HealthStates returns the health of each connection of ids that has one, in the
+// transaction of ctx.
+func (m *Module) HealthStates(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]HealthState, error) {
+	return m.svc.HealthStates(ctx, ids)
+}
+
+// RequestCheckTx makes the next check of an active connection ask the provider and enqueues
+// it, in the transaction of ctx. At most once a minute: *CheckTooSoonError.
+func (m *Module) RequestCheckTx(ctx context.Context, id uuid.UUID) error {
+	return m.svc.RequestCheckTx(ctx, id)
+}
+
+// RotateWebhookTokenTx gives an active connection a new webhook token, in the transaction
+// of ctx; the previous one keeps working for a day. A provider whose webhook omni
+// registers must be registered again after the commit (RegisterWebhook). Errors:
+// ErrNotFound, ErrNotActive, ErrStaleConnection.
+func (m *Module) RotateWebhookTokenTx(ctx context.Context, id uuid.UUID) (Rotated, error) {
+	return m.svc.RotateWebhookTokenTx(ctx, id)
+}
+
+// PreviousTokenUntil returns until when the previous webhook token of a connection keeps
+// working (nil: none), in the transaction of ctx.
+func (m *Module) PreviousTokenUntil(ctx context.Context, id uuid.UUID) (*time.Time, error) {
+	return m.svc.PreviousTokenUntil(ctx, id)
+}
+
+// CheckConnection runs the health check of one connection now (the job's work; tests).
+func (m *Module) CheckConnection(ctx context.Context, tenant, id uuid.UUID) error {
+	return m.svc.CheckConnection(ctx, tenant, id)
+}
+
+// Reencrypt seals again with the active key every connection sealed with an old one.
+func (m *Module) Reencrypt(ctx context.Context) (int, error) { return m.svc.Reencrypt(ctx) }
 
 // Register adds a provider. Call it while the application starts, before Freeze.
 func (m *Module) Register(p Provider) error { return m.registry.Register(p) }

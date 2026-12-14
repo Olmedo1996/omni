@@ -20,6 +20,9 @@ const (
 	MessageCreated      = "message.created"      // a message or note was stored (Seq is its position)
 	MessageUpdated      = "message.updated"      // the delivery state of a message changed
 	Resync              = "resync"               // events may have been missed: refetch what is on screen
+	// InboxHealthChanged: the health of the connection of an inbox changed (spec 0023). It
+	// has no conversation; the client refetches the health of the inbox.
+	InboxHealthChanged = "inbox.health_changed"
 )
 
 // Event is what the bus carries. TenantID and InboxID decide who receives it and are not
@@ -41,10 +44,17 @@ var ErrInvalid = errors.New("realtime: invalid event")
 func (e Event) Validate() error {
 	switch e.Type {
 	case ConversationCreated, ConversationUpdated, MessageCreated, MessageUpdated:
+		if e.ConversationID == uuid.Nil {
+			return ErrInvalid
+		}
+	case InboxHealthChanged:
+		if e.ConversationID != uuid.Nil || e.MessageID != nil {
+			return ErrInvalid
+		}
 	default:
 		return ErrInvalid
 	}
-	if e.TenantID == uuid.Nil || e.InboxID == uuid.Nil || e.ConversationID == uuid.Nil {
+	if e.TenantID == uuid.Nil || e.InboxID == uuid.Nil {
 		return ErrInvalid
 	}
 	return nil
@@ -63,7 +73,11 @@ type wire struct {
 // ClientJSON is the frame a client receives: the company is implicit in the connection.
 func (e Event) ClientJSON() []byte {
 	w := wire{V: Version, Type: e.Type, MessageID: e.MessageID, Seq: e.Seq, At: e.At}
-	if e.Type != Resync {
+	switch e.Type {
+	case Resync:
+	case InboxHealthChanged:
+		w.InboxID = &e.InboxID
+	default:
 		w.InboxID, w.ConversationID = &e.InboxID, &e.ConversationID
 	}
 	b, _ := json.Marshal(w) // cannot fail: plain fields

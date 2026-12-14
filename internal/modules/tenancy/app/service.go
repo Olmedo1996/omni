@@ -31,6 +31,9 @@ type Deps struct {
 	Limiter      RateLimiter
 	Enqueuer     Enqueuer
 	Mailer       Mailer
+	// HealthEnqueuer and HealthMailer carry the health alert emails (spec 0023).
+	HealthEnqueuer HealthAlertEnqueuer
+	HealthMailer   HealthMailer
 	Secrets      Secrets
 	Clock        clock.Clock
 	IDs          id.Generator
