@@ -41,7 +41,7 @@ type Settings struct {
 func DefaultSettings() Settings {
 	return Settings{
 		PasswordLoginEnabled: true, SessionMaxHours: 12, AutoProvision: true,
-		DefaultRole: RoleAgent, RoleMapping: []MappingRule{}, Version: 0,
+		DefaultRole: RoleAgent, RoleMapping: []MappingRule{}, Version: 1, // the row's default
 	}
 }
 

@@ -29,8 +29,9 @@ type Actor struct {
 // (auth_settings.manage). Its errors are returned as they come.
 type Authorizer interface {
 	AuthorizeManage(ctx context.Context) (Actor, error)
-	// Principal returns the signed-in user of the request (for linking from the profile).
-	Principal(ctx context.Context) (userID, activeTenant uuid.UUID, ok bool)
+	// ActiveMember returns the member of the active company acting in the request (for
+	// linking from the profile). Its errors are the platform's, returned as they are.
+	ActiveMember(ctx context.Context) (Actor, error)
 }
 
 // TxRunner opens transactions (*tx.Runner).

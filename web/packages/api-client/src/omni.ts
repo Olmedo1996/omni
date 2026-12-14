@@ -7255,6 +7255,16 @@ export type listMySSOLinksResponse401 = {
   status: 401
 }
 
+export type listMySSOLinksResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listMySSOLinksResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
 export type listMySSOLinksResponse429 = {
   data: TooManyRequestsResponse
   status: 429
@@ -7268,7 +7278,7 @@ export type listMySSOLinksResponse503 = {
 export type listMySSOLinksResponseSuccess = (listMySSOLinksResponse200) & {
   headers: Headers;
 };
-export type listMySSOLinksResponseError = (listMySSOLinksResponse401 | listMySSOLinksResponse429 | listMySSOLinksResponse503) & {
+export type listMySSOLinksResponseError = (listMySSOLinksResponse401 | listMySSOLinksResponse403 | listMySSOLinksResponse409 | listMySSOLinksResponse429 | listMySSOLinksResponse503) & {
   headers: Headers;
 };
 
@@ -7283,7 +7293,7 @@ export const getListMySSOLinksUrl = () => {
 }
 
 /**
- * Session needed. The active providers of the active company and whether you are linked to each.
+ * Session and active company needed. The active providers of the active company and whether you are linked to each.
  * @summary My single sign-on links
  */
 export const listMySSOLinks = async ( options?: Parameters<typeof customFetch>[1]): Promise<listMySSOLinksResponse> => {
@@ -7319,6 +7329,11 @@ export type startSSOLinkResponse404 = {
   status: 404
 }
 
+export type startSSOLinkResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
 export type startSSOLinkResponse422 = {
   data: Problem
   status: 422
@@ -7337,7 +7352,7 @@ export type startSSOLinkResponse503 = {
 export type startSSOLinkResponseSuccess = (startSSOLinkResponse200) & {
   headers: Headers;
 };
-export type startSSOLinkResponseError = (startSSOLinkResponse401 | startSSOLinkResponse403 | startSSOLinkResponse404 | startSSOLinkResponse422 | startSSOLinkResponse429 | startSSOLinkResponse503) & {
+export type startSSOLinkResponseError = (startSSOLinkResponse401 | startSSOLinkResponse403 | startSSOLinkResponse404 | startSSOLinkResponse409 | startSSOLinkResponse422 | startSSOLinkResponse429 | startSSOLinkResponse503) & {
   headers: Headers;
 };
 

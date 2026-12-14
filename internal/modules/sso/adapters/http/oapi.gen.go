@@ -1694,6 +1694,38 @@ func (response ListMySSOLinks401ApplicationProblemPlusJSONResponse) VisitListMyS
 	return err
 }
 
+type ListMySSOLinks403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListMySSOLinks403ApplicationProblemPlusJSONResponse) VisitListMySSOLinksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMySSOLinks409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response ListMySSOLinks409ApplicationProblemPlusJSONResponse) VisitListMySSOLinksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListMySSOLinks429ApplicationProblemPlusJSONResponse struct {
 	TooManyRequestsApplicationProblemPlusJSONResponse
 }
@@ -1799,6 +1831,22 @@ func (response StartSSOLink404ApplicationProblemPlusJSONResponse) VisitStartSSOL
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartSSOLink409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response StartSSOLink409ApplicationProblemPlusJSONResponse) VisitStartSSOLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }

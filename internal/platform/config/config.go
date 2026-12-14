@@ -371,6 +371,10 @@ type SSO struct {
 	// AllowPrivateNetwork lets providers live in a private network (OIDC_ALLOW_PRIVATE_NETWORK,
 	// default false): an on-premises Keycloak or AD FS in a self-hosted installation.
 	AllowPrivateNetwork bool
+	// DevelopmentRules applies the development rules (http issuers, reserved test domains
+	// verified without DNS) outside APP_ENV=development. No variable sets it: only tests
+	// do, to run a fake provider on an http test server.
+	DevelopmentRules bool
 }
 
 func loadSSO(cfg *Config, getenv func(string) string) error {

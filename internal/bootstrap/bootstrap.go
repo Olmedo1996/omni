@@ -159,7 +159,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 func newSSO(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger, ident *identity.Module, ten *tenancy.Module, limiter *ratelimit.KeyedLimiter) *sso.Module {
 	d := sso.Deps{
 		Pool: pool, Logger: logger, Identity: ident, Tenancy: ten, PublicURL: cfg.Auth.PublicOrigin(),
-		Enabled: cfg.SSO.Enabled, Development: cfg.IsDevelopment(), AllowPrivateNetwork: cfg.SSO.AllowPrivateNetwork,
+		Enabled: cfg.SSO.Enabled, Development: cfg.IsDevelopment() || (cfg.SSO.DevelopmentRules && cfg.Env != config.Production), AllowPrivateNetwork: cfg.SSO.AllowPrivateNetwork,
 		LogKey: cfg.RateLimitKey,
 	}
 	if cfg.Keyring != nil {

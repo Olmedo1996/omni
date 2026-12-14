@@ -143,6 +143,17 @@ func Authorize(ctx context.Context, p Permission) (Member, error) {
 	return m, nil
 }
 
+// ActiveMember returns the membership of the request for what every role may do on the
+// active company, or the *httpx.Error of Authorize (unauthorized, no_active_tenant,
+// active_tenant_changed, or the access-denied hook's error).
+func ActiveMember(ctx context.Context) (Member, error) {
+	m, err := app.ActiveMember(ctx)
+	if err != nil {
+		return Member{}, tenancyhttp.ToHTTP(err)
+	}
+	return m, nil
+}
+
 // MemberFrom returns the validated membership of the request, if any.
 func MemberFrom(ctx context.Context) (Member, bool) { return app.MemberFrom(ctx) }
 

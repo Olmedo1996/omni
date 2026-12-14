@@ -133,21 +133,11 @@ func (s *Service) StartLink(ctx context.Context, providerID uuid.UUID) (string, 
 	if !s.d.Enabled {
 		return "", domain.ErrDisabled
 	}
-	userID, tenantID, ok := s.d.Auth.Principal(ctx)
-	if !ok || tenantID == uuid.Nil {
-		return "", domain.ErrNotFound
-	}
-	var member bool
-	if err := s.d.Tx.WithTenant(ptenancy.WithTenantID(ctx, tenantID), func(ctx context.Context) (err error) {
-		_, member, err = s.d.Tenancy.MemberRoleTx(ctx, tenantID, userID)
-		return err
-	}); err != nil {
+	a, err := s.d.Auth.ActiveMember(ctx)
+	if err != nil {
 		return "", err
 	}
-	if !member {
-		return "", domain.ErrNotFound
-	}
-	return s.start(ctx, tenantID, providerID, domain.PurposeLink, userID, "/settings/profile")
+	return s.start(ctx, a.TenantID, providerID, domain.PurposeLink, a.UserID, "/settings/profile")
 }
 
 func (s *Service) start(ctx context.Context, tenantID, providerID uuid.UUID, purpose domain.Purpose, userID uuid.UUID, next string) (string, error) {
@@ -476,18 +466,16 @@ type MyLink struct {
 // MyLinks lists the active providers of the person's active company and which ones the
 // person is linked to (profile, "Métodos de inicio de sesión").
 func (s *Service) MyLinks(ctx context.Context) ([]MyLink, error) {
-	if !s.d.Enabled {
-		return []MyLink{}, nil
-	}
-	userID, tenantID, ok := s.d.Auth.Principal(ctx)
-	if !ok || tenantID == uuid.Nil {
-		return []MyLink{}, nil
+	a, err := s.d.Auth.ActiveMember(ctx)
+	if err != nil {
+		return nil, err
 	}
 	out := []MyLink{}
-	err := s.d.Tx.WithTenant(ptenancy.WithTenantID(ctx, tenantID), func(ctx context.Context) error {
-		if _, member, err := s.d.Tenancy.MemberRoleTx(ctx, tenantID, userID); err != nil || !member {
-			return err
-		}
+	if !s.d.Enabled {
+		return out, nil
+	}
+	userID, tenantID := a.UserID, a.TenantID
+	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
 		ps, err := s.d.Repo.ListProviders(ctx, tenantID)
 		if err != nil {
 			return err

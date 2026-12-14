@@ -30,12 +30,16 @@ func (authAdapter) AuthorizeManage(ctx context.Context) (app.Actor, error) {
 	return a, nil
 }
 
-func (authAdapter) Principal(ctx context.Context) (uuid.UUID, uuid.UUID, bool) {
-	p, ok := auth.PrincipalFrom(ctx)
-	if !ok {
-		return uuid.Nil, uuid.Nil, false
+func (authAdapter) ActiveMember(ctx context.Context) (app.Actor, error) {
+	m, err := tenancy.ActiveMember(ctx) // an *httpx.Error as is
+	if err != nil {
+		return app.Actor{}, err
 	}
-	return p.UserID, p.ActiveTenantID, true
+	a := app.Actor{TenantID: m.TenantID, UserID: m.UserID}
+	if p, ok := auth.PrincipalFrom(ctx); ok {
+		a.Session = sessionOf(p)
+	}
+	return a, nil
 }
 
 // identityAdapter is the app.Identity port over the identity module.

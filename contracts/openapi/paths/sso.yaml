@@ -749,7 +749,7 @@ mySSOLinks:
   get:
     operationId: listMySSOLinks
     summary: My single sign-on links
-    description: Session needed. The active providers of the active company and whether you are linked to each.
+    description: Session and active company needed. The active providers of the active company and whether you are linked to each.
     tags:
     - sso
     responses:
@@ -761,6 +761,10 @@ mySSOLinks:
               $ref: ../schemas/sso.yaml#/MySSOLinkList
       '401':
         $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
       '429':
         $ref: ../responses/errors.yaml#/TooManyRequests
       '503':
@@ -791,11 +795,13 @@ mySSOLink:
       '403':
         $ref: ../responses/errors.yaml#/TenantForbidden
       '404':
-        description: Single sign-on is off, the provider is not active, or you are not a member of its company (not_found).
+        description: Single sign-on is off, or the provider is not an active provider of the active company (not_found).
         content:
           application/problem+json:
             schema:
               $ref: ../schemas/problem.yaml#/Problem
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
       '422':
         description: 'Codes: provider_unavailable, provider_address_blocked, provider_protocol_error.'
         content:
