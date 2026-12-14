@@ -1,0 +1,324 @@
+// Package telegramtest is a fake of the Telegram Bot API for tests and local trials (spec
+// 0021 §11): the methods omni calls (getMe, setWebhook, getWebhookInfo, sendMessage) and
+// the updates Telegram posts to a registered webhook with its secret header. It keeps
+// everything in memory and is safe for concurrent use. Never use it against real data.
+package telegramtest
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+)
+
+// HeaderSecret is the header Telegram puts the webhook secret in.
+const HeaderSecret = "X-Telegram-Bot-Api-Secret-Token" //nolint:gosec // a header name, not a credential
+
+// Bot is a bot the fake knows, with its token ("<ID>:<secret>").
+type Bot struct {
+	ID        int64
+	Token     string
+	Username  string
+	FirstName string
+}
+
+// Webhook is what setWebhook registered for a bot.
+type Webhook struct {
+	URL            string
+	Secret         string
+	AllowedUpdates []string
+}
+
+// Sent is one message the fake accepted on sendMessage.
+type Sent struct {
+	BotID     int64
+	ChatID    int64
+	MessageID int64
+	Text      string
+	ParseMode string
+	Preview   bool // link preview left enabled
+}
+
+// From is the sender of an inbound message.
+type From struct {
+	ID        int64
+	FirstName string
+	LastName  string
+	Username  string
+}
+
+// Telegram is the fake. Create it with New, serve it with httptest.NewServer(t) and point
+// TELEGRAM_API_BASE_URL at it.
+type Telegram struct {
+	mu       sync.Mutex
+	bots     map[string]Bot // by token
+	revoked  map[string]bool
+	hooks    map[int64]Webhook
+	blocked  map[int64]bool // chats that blocked the bot
+	sent     []Sent
+	attempts int
+	nextMsg  map[int64]int64 // message ids are per chat
+	nextUpd  int64
+	refuse   bool // setWebhook answers 400 (a URL Telegram cannot use)
+	fail5xx  int  // next sendMessage calls answer 502
+}
+
+// New returns a fake that knows the given bots.
+func New(bots ...Bot) *Telegram {
+	t := &Telegram{bots: map[string]Bot{}, revoked: map[string]bool{}, hooks: map[int64]Webhook{},
+		blocked: map[int64]bool{}, nextMsg: map[int64]int64{}}
+	for _, b := range bots {
+		t.bots[b.Token] = b
+	}
+	return t
+}
+
+// Revoke makes the fake refuse (true) or accept again (false) a token, as when it is
+// revoked in BotFather.
+func (t *Telegram) Revoke(token string, revoked bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.revoked[token] = revoked
+}
+
+// Block makes a chat refuse the bot's messages with 403, as when the user blocks the bot.
+func (t *Telegram) Block(chatID int64, blocked bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.blocked[chatID] = blocked
+}
+
+// RefuseWebhooks makes setWebhook answer 400, as Telegram does for a URL it cannot use.
+func (t *Telegram) RefuseWebhooks(refuse bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.refuse = refuse
+}
+
+// FailSends makes the next n sendMessage calls answer 502.
+func (t *Telegram) FailSends(n int) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.fail5xx = n
+}
+
+// Webhook returns what a bot registered, if anything.
+func (t *Telegram) Webhook(botID int64) (Webhook, bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	w, ok := t.hooks[botID]
+	return w, ok
+}
+
+// Sent returns a copy of the messages sent so far.
+func (t *Telegram) Sent() []Sent {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return append([]Sent(nil), t.sent...)
+}
+
+// SendAttempts counts every sendMessage call, answered or not.
+func (t *Telegram) SendAttempts() int {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.attempts
+}
+
+// ServeHTTP implements http.Handler for POST /bot<token>/<method>.
+func (t *Telegram) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	rest, ok := strings.CutPrefix(r.URL.Path, "/bot")
+	token, method, ok2 := strings.Cut(rest, "/")
+	if !ok || !ok2 || r.Method != http.MethodPost {
+		writeError(w, http.StatusNotFound, "Not Found")
+		return
+	}
+	t.mu.Lock()
+	bot, known := t.bots[token]
+	revoked := t.revoked[token]
+	t.mu.Unlock()
+	if !known {
+		writeError(w, http.StatusNotFound, "Not Found")
+		return
+	}
+	if revoked {
+		writeError(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	var body map[string]json.RawMessage
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&body); err != nil {
+		writeError(w, http.StatusBadRequest, "Bad Request: invalid JSON")
+		return
+	}
+	switch method {
+	case "getMe":
+		writeResult(w, map[string]any{"id": bot.ID, "is_bot": true, "first_name": bot.FirstName, "username": bot.Username})
+	case "setWebhook":
+		t.setWebhook(w, bot, body)
+	case "getWebhookInfo":
+		h, _ := t.Webhook(bot.ID)
+		writeResult(w, map[string]any{"url": h.URL, "has_custom_certificate": false, "pending_update_count": 0})
+	case "sendMessage":
+		t.send(w, bot, body)
+	default:
+		writeError(w, http.StatusNotFound, "Not Found: method not found")
+	}
+}
+
+func (t *Telegram) setWebhook(w http.ResponseWriter, bot Bot, body map[string]json.RawMessage) {
+	var h Webhook
+	_ = json.Unmarshal(body["url"], &h.URL)
+	_ = json.Unmarshal(body["secret_token"], &h.Secret)
+	_ = json.Unmarshal(body["allowed_updates"], &h.AllowedUpdates)
+	t.mu.Lock()
+	refuse := t.refuse
+	t.mu.Unlock()
+	if refuse || (!strings.HasPrefix(h.URL, "https://") && !strings.HasPrefix(h.URL, "http://")) {
+		writeError(w, http.StatusBadRequest, "Bad Request: bad webhook: An HTTPS URL must be provided for webhook")
+		return
+	}
+	t.mu.Lock()
+	t.hooks[bot.ID] = h
+	t.mu.Unlock()
+	writeResult(w, true)
+}
+
+func (t *Telegram) send(w http.ResponseWriter, bot Bot, body map[string]json.RawMessage) {
+	var s Sent
+	_ = json.Unmarshal(body["chat_id"], &s.ChatID)
+	_ = json.Unmarshal(body["text"], &s.Text)
+	_ = json.Unmarshal(body["parse_mode"], &s.ParseMode)
+	var lp struct {
+		IsDisabled bool `json:"is_disabled"`
+	}
+	_ = json.Unmarshal(body["link_preview_options"], &lp)
+	s.Preview = !lp.IsDisabled
+	s.BotID = bot.ID
+
+	t.mu.Lock()
+	t.attempts++
+	if t.fail5xx > 0 {
+		t.fail5xx--
+		t.mu.Unlock()
+		writeError(w, http.StatusBadGateway, "Bad Gateway")
+		return
+	}
+	blocked := t.blocked[s.ChatID]
+	if s.ChatID <= 0 || blocked || s.Text == "" {
+		t.mu.Unlock()
+		switch {
+		case blocked:
+			writeError(w, http.StatusForbidden, "Forbidden: bot was blocked by the user")
+		case s.Text == "":
+			writeError(w, http.StatusBadRequest, "Bad Request: message text is empty")
+		default:
+			writeError(w, http.StatusBadRequest, "Bad Request: chat not found")
+		}
+		return
+	}
+	t.nextMsg[s.ChatID]++
+	s.MessageID = t.nextMsg[s.ChatID]
+	t.sent = append(t.sent, s)
+	t.mu.Unlock()
+	writeResult(w, map[string]any{
+		"message_id": s.MessageID,
+		"date":       time.Now().Unix(),
+		"chat":       map[string]any{"id": s.ChatID, "type": "private"},
+		"text":       s.Text,
+	})
+}
+
+// Message builds the update of a private message from the user to a bot, with a fresh
+// update_id and the next message id of the chat. extra adds fields to the message (photo,
+// document…) and may be nil.
+func (t *Telegram) Message(from From, text string, extra map[string]any) []byte {
+	t.mu.Lock()
+	t.nextUpd++
+	upd := t.nextUpd
+	t.nextMsg[from.ID]++
+	id := t.nextMsg[from.ID]
+	t.mu.Unlock()
+	return Update(upd, from, id, text, time.Now(), extra)
+}
+
+// Update builds a private-chat message update.
+func Update(updateID int64, from From, messageID int64, text string, at time.Time, extra map[string]any) []byte {
+	user := map[string]any{"id": from.ID, "is_bot": false, "first_name": from.FirstName}
+	if from.LastName != "" {
+		user["last_name"] = from.LastName
+	}
+	if from.Username != "" {
+		user["username"] = from.Username
+	}
+	msg := map[string]any{
+		"message_id": messageID,
+		"from":       user,
+		"chat":       map[string]any{"id": from.ID, "type": "private", "first_name": from.FirstName},
+		"date":       at.Unix(),
+	}
+	if text != "" {
+		msg["text"] = text
+	}
+	for k, v := range extra {
+		msg[k] = v
+	}
+	b, _ := json.Marshal(map[string]any{"update_id": updateID, "message": msg})
+	return b
+}
+
+// Deliver posts an update to the webhook a bot registered, with its secret, and returns
+// the status omni answered.
+func (t *Telegram) Deliver(ctx context.Context, client *http.Client, botID int64, update []byte) (int, error) {
+	h, ok := t.Webhook(botID)
+	if !ok {
+		return 0, errNoWebhook
+	}
+	return Post(ctx, client, h.URL, h.Secret, update)
+}
+
+// Post sends an update to url with the secret header.
+func Post(ctx context.Context, client *http.Client, url, secret string, update []byte) (int, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(update))
+	if err != nil {
+		return 0, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if secret != "" {
+		req.Header.Set(HeaderSecret, secret)
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return 0, err
+	}
+	_ = resp.Body.Close()
+	return resp.StatusCode, nil
+}
+
+type fakeError string
+
+func (e fakeError) Error() string { return string(e) }
+
+const errNoWebhook = fakeError("telegramtest: the bot has no webhook")
+
+func writeResult(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"ok": true, "result": v})
+}
+
+func writeError(w http.ResponseWriter, status int, description string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	body := map[string]any{"ok": false, "error_code": status, "description": description}
+	if status == http.StatusTooManyRequests {
+		body["parameters"] = map[string]any{"retry_after": 1}
+	}
+	_ = json.NewEncoder(w).Encode(body)
+}
+
+// Token builds a bot token in BotFather's format for id.
+func Token(id int64, secret string) string {
+	return strconv.FormatInt(id, 10) + ":" + secret
+}
