@@ -1,6 +1,6 @@
 # WhatsApp Cloud API (Meta): configuración paso a paso
 
-> Estado en omni: desactivado por defecto (`WHATSAPP_ENABLED=false`). Todo está preparado en `.env.example` y `scripts/channels/whatsapp.sh`; el adaptador se implementa en la Fase 3 con `/new-channel whatsapp`.
+> Estado en omni: implementado en la [spec 0020](../../../specs/0020-whatsapp-cloud-api/spec.md) y desactivado por defecto (`WHATSAPP_ENABLED=false`). Para probarlo sin cuenta de Meta usa el [Paso 0](#paso-0--probar-sin-cuenta-de-meta-meta-falso); con el número de prueba de Meta, los pasos 1 a 3.
 > Fuente de verdad: https://developers.facebook.com/documentation/business-messaging/whatsapp/ . Meta cambia precios, límites y versiones de la Graph API con frecuencia: **verifica cada punto marcado con ⚠️ el día que implementes**. Consulta de esta guía: 2026-11-30.
 
 ## Resumen de costes (lo que preocupa)
@@ -23,39 +23,84 @@
 | Plantilla (template) | Mensaje pre-aprobado por Meta, con variables. Única forma de escribir primero o fuera de la ventana |
 | System user token | Token permanente para producción (el del panel caduca en 24 h) |
 
-## Paso 1 · Cuentas (15 min)
+## Paso 0 · Probar sin cuenta de Meta (Meta falso)
+
+`make whatsapp-fake` levanta en `127.0.0.1:9099` un servidor que imita la Graph API de Meta: un número (`+1 555 010 0001`, «Omni Dev»), tres plantillas aprobadas (`hello_world`, `order_ready` con `{{1}}` y `{{2}}`, `appointment_reminder` con variables con nombre) y webhooks firmados como los de Meta. Es el mismo servidor de los tests de integración y del E2E de CI. Solo para desarrollo: en producción la configuración rechaza una Graph URL sin https.
+
+1. En `.env`:
+   ```bash
+   WHATSAPP_ENABLED=true
+   WHATSAPP_GRAPH_BASE_URL=http://127.0.0.1:9099
+   ```
+2. Terminal 1: `make whatsapp-fake` (imprime los valores para la bandeja). Terminal 2: `make dev`.
+3. En omni (http://localhost:5173): **Ajustes → Bandejas → Nueva → WhatsApp** con estos valores:
+
+   | Campo | Valor |
+   |---|---|
+   | Identificador del número de teléfono | `100000000000001` |
+   | Identificador de la cuenta de WhatsApp Business | `200000000000001` |
+   | Token de acceso | `EAAdevfakemetaaccesstoken0001` |
+   | Clave secreta de la app | `devfakemetaappsecret0001` |
+
+   En el paso de miembros marca tu usuario: solo los miembros de la bandeja pueden tomar sus conversaciones. Un token distinto devuelve «Meta rechazó las credenciales», como con Meta real.
+4. En la pestaña **Conexión** copia la URL del webhook y el token de verificación. Comprueba el handshake que haría Meta (responde `4242`) y registra la URL en el Meta falso:
+   ```bash
+   curl "<URL del webhook>?hub.mode=subscribe&hub.verify_token=<token de verificación>&hub.challenge=4242"
+   curl -X POST localhost:9099/_fake/webhook -d '{"url":"<URL del webhook>"}'
+   ```
+5. Un cliente escribe:
+   ```bash
+   curl -X POST localhost:9099/_fake/inbound -d '{"from":"5491155550000","name":"Beto","text":"Hola, ¿tienen stock?"}'
+   ```
+   La conversación aparece en la bandeja con la pastilla «Ventana abierta». Tómala y contesta: el mensaje pasa a entregado y a leído (el falso manda los dos estados, un segundo entre ellos). `curl localhost:9099/_fake/sent` lista lo que omni envió.
+6. **Plantilla**: botón «Plantilla» del composer → `order_ready` → rellena las dos variables → «Enviar plantilla».
+7. **Token caducado**: `curl -X POST localhost:9099/_fake/token -d '{"ok":false}'` y envía un mensaje: queda «No se pudo entregar» y la bandeja muestra «Token inválido». Para «renovarlo»: `curl -X POST localhost:9099/_fake/token -d '{"token":"EAAdevfakemetaaccesstoken0002","ok":true}'` y en **Conexión → Actualizar credenciales** pega ese token y la misma clave secreta. La URL del webhook no cambia y el siguiente envío llega.
+
+Otros tipos de entrante: `/_fake/inbound` acepta `"type":"image"` (o `audio`, `video`, `document`, `sticker`) y `"caption"`. Al reiniciar el Meta falso se pierde su estado (webhook registrado y token); vuelve a hacer el paso 4.
+
+## Paso 1 · Cuentas y app (15 min)
+
+Menús verificados el 2026-12-14 en [Get started](https://developers.facebook.com/documentation/business-messaging/whatsapp/get-started); Meta los cambia a menudo.
 
 1. Entra en https://developers.facebook.com con tu cuenta de Facebook y regístrate como desarrollador (pide verificar teléfono o tarjeta).
-2. **My Apps → Create app**. Caso de uso: *Connect with customers through WhatsApp* (o tipo *Business*). Asóciala a un Business portfolio (si no tienes, el asistente crea uno).
-3. En la app, añade el producto **WhatsApp** → *API Setup* (o *Quickstart*). Meta crea automáticamente una WABA de prueba y un **número de prueba**.
+2. **My Apps → Create App**. Escribe un nombre y un email, elige el caso de uso **Connect with customers through WhatsApp** → *Next*. Elige o crea un **Business portfolio**, revisa los requisitos y pulsa **Create app**.
+3. Meta te lleva a **Customize use case → Connect on WhatsApp → Quickstart**. Pulsa **Start using the API**: se abre **API Setup**.
+4. En *API Setup*, conecta una cuenta de mensajería: elige una existente o **Create a WhatsApp Business account**. Meta asigna un **número de prueba**.
 
 ## Paso 2 · Primer mensaje con el número de prueba (10 min, gratis)
 
-En *WhatsApp → API Setup*:
-1. Copia a tu `.env`:
+En *API Setup*:
+1. Pulsa **Generate access token** (token temporal: caduca en unas 24 h; para algo estable, el Paso 5.1).
+2. **From**: deja el número de prueba. **To**: añade tu móvil y confirma el código que te llega por WhatsApp (pocos destinatarios de prueba, el panel indica el máximo).
+3. Pulsa **Send message**: te llega la plantilla «Hello World».
+   Si Meta responde `131030` (destinatario no permitido) con un móvil de Argentina, prueba a registrarlo y enviarlo con y sin el `9` después del `54`. Otros usuarios lo informan así y Chatwoot tiene una regla para esa variante, pero la documentación de Meta no lo confirma ([análisis](../../research/chatwoot-whatsapp.md#5-preguntas-abiertas)).
+4. **Responde desde tu móvil** cualquier cosa: eso abre la ventana de 24 h.
+5. Copia a tu `.env` (solo para los scripts de desarrollo; omni guarda las credenciales de cada bandeja cifradas en la base de datos):
    ```bash
    WHATSAPP_PHONE_NUMBER_ID=...        # "Phone number ID" del número de prueba
    WHATSAPP_BUSINESS_ACCOUNT_ID=...    # "WhatsApp Business Account ID"
-   WHATSAPP_ACCESS_TOKEN=...           # "Temporary access token" (caduca en 24 h)
+   WHATSAPP_ACCESS_TOKEN=...           # el token que generaste
    WHATSAPP_TEST_RECIPIENT=595...      # tu móvil, formato internacional sin "+"
    ```
-2. En **To**, añade tu número y confirma el código que te llega por WhatsApp (máx. 5 destinatarios de prueba).
-3. Comprueba: `bash scripts/channels/whatsapp.sh phone`.
-4. Envía la plantilla de ejemplo: `make whatsapp-hello` → te llega "Hello World".
-5. **Responde desde tu móvil** cualquier cosa: eso abre la ventana de 24 h. Ahora sí funciona texto libre: `bash scripts/channels/whatsapp.sh text "hola desde omni"`.
-6. ⚠️ Versión de la API: `WHATSAPP_GRAPH_API_VERSION` (por defecto `v24.0`). Usa la que muestre el panel de *API Setup* en sus ejemplos de `curl`.
+6. Comprueba desde la terminal: `bash scripts/channels/whatsapp.sh phone`, `make whatsapp-hello` y, con la ventana abierta, `bash scripts/channels/whatsapp.sh text "hola desde omni"`.
+7. ⚠️ Versión de la API: `WHATSAPP_GRAPH_API_VERSION`. Usa la que muestren los ejemplos de `curl` del panel.
+8. Copia también el **App Secret**: *App settings → Basic → App secret → Show*. omni lo usa para comprobar la firma de cada webhook.
 
-## Paso 3 · Webhook (cuando exista el endpoint del backend)
+## Paso 3 · Bandeja en omni y webhook (spec 0020)
 
-1. `make tunnel` → copia la URL a `PUBLIC_BASE_URL` en `.env`.
-2. En la app: *WhatsApp → Configuration → Webhook → Edit*:
-   - **Callback URL**: `$PUBLIC_BASE_URL/webhooks/whatsapp`
-   - **Verify token**: el valor de `WHATSAPP_WEBHOOK_VERIFY_TOKEN` de tu `.env` (lo genera `make bootstrap`).
-3. Meta hace un `GET ?hub.mode=subscribe&hub.verify_token=...&hub.challenge=...`: el backend responde `hub.challenge` si el token coincide.
-4. *Webhook fields* → suscribe **messages** (incluye mensajes entrantes y estados `sent/delivered/read/failed`).
-5. Copia el **App Secret** (*App settings → Basic*) a `WHATSAPP_APP_SECRET`. Cada POST trae `X-Hub-Signature-256: sha256=<HMAC del cuerpo crudo con el App Secret>`: el backend lo verifica en tiempo constante **antes** de parsear el JSON.
+1. `WHATSAPP_ENABLED=true` en `.env` y `make dev`.
+2. `make tunnel` y deja la terminal abierta: te da una URL `https://….trycloudflare.com` hacia el backend. Meta exige HTTPS con certificado válido (no acepta autofirmados): el túnel lo da.
+3. En omni: **Ajustes → Bandejas → Nueva → WhatsApp** y pega Phone number ID, WhatsApp Business Account ID, el token y el App Secret. omni los verifica con Meta antes de guardar.
+4. En la pestaña **Conexión** de la bandeja copia la **URL del webhook** y el **token de verificación**. En local la URL empieza por `APP_PUBLIC_URL` (`http://localhost:5173`): para Meta usa la URL del túnel seguida de la parte `/webhooks/whatsapp/<token>`.
+5. En Meta: **Use cases → Customize → Configuration** (o *WhatsApp → Configuration*) → *Webhook* → **Edit**: pega la URL en **Callback URL** y el token en **Verify token** → *Verify and save*. Meta llama a la URL con `GET` y omni le devuelve el `challenge`.
+6. En *Webhook fields*, suscribe **messages** (mensajes entrantes y estados `sent/delivered/read/failed`).
+7. Escribe al número de prueba desde tu móvil: el mensaje aparece en la bandeja. Contesta desde omni y mira los checks de entrega.
 
-Cada vez que cambie la URL del túnel hay que actualizar la Callback URL. Para no hacerlo a diario, más adelante puedes crear un túnel con nombre fijo en Cloudflare (gratis con un dominio propio).
+Si el envío falla con «Meta rechazó el token» (el temporal del panel caduca en unas 24 h), genera otro en *API Setup* y pégalo en **Conexión → Actualizar credenciales** junto con el App Secret. La URL del webhook no cambia.
+
+Cada POST de Meta trae `X-Hub-Signature-256: sha256=<HMAC del cuerpo crudo con el App Secret>`; omni lo verifica en tiempo constante **antes** de leer el JSON. Meta reintenta durante 7 días si no recibe `200`, y omni descarta los repetidos.
+
+Cada vez que cambie la URL del túnel hay que actualizar la Callback URL en Meta (la parte `/webhooks/whatsapp/<token>` no cambia). Para no hacerlo a diario, más adelante puedes crear un túnel con nombre fijo en Cloudflare (gratis con un dominio propio).
 
 ## Paso 4 · Plantillas
 

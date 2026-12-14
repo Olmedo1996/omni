@@ -111,6 +111,10 @@ paths:
     $ref: "./paths/inboxes.yaml#/disconnectInbox"
   /api/v1/inboxes/{id}/reconnect:
     $ref: "./paths/inboxes.yaml#/reconnectInbox"
+  /api/v1/inboxes/{id}/credentials:
+    $ref: "./paths/inboxes.yaml#/inboxCredentials"
+  /api/v1/inboxes/{id}/templates:
+    $ref: "./paths/inboxes.yaml#/inboxTemplates"
   /api/v1/inboxes/{id}/webhooks:
     $ref: "./paths/inboxes.yaml#/inboxWebhooks"
   /api/v1/inboxes/{id}/webhooks/{receipt_id}/replay:

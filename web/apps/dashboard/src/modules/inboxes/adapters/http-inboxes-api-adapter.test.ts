@@ -4,11 +4,14 @@ import { ApiError, UnauthenticatedError } from '@/shared/http/api-error';
 
 import {
   AlreadyConnectedError,
+  CredentialsMissingPermissionError,
   CredentialsRejectedError,
   ExternalIdInUseError,
   InboxLimitReachedError,
   InboxNameTakenError,
+  NotConnectedError,
   NotFoundError,
+  PhoneNotInAccountError,
   ProviderUnavailableError,
   type RateLimitedError,
   ValidationError,
@@ -31,6 +34,9 @@ describe('toError', () => {
     ['credentials_rejected', 422, CredentialsRejectedError],
     ['inbox_limit_reached', 422, InboxLimitReachedError],
     ['provider_unavailable', 503, ProviderUnavailableError],
+    ['phone_not_in_business_account', 422, PhoneNotInAccountError],
+    ['credentials_missing_permission', 422, CredentialsMissingPermissionError],
+    ['not_connected', 409, NotConnectedError],
   ])('translates %s', (code, status, cls) => {
     expect(toError(res(status, { code }))).toBeInstanceOf(cls);
   });

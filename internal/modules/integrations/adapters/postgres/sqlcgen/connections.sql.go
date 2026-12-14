@@ -88,7 +88,7 @@ func (q *Queries) GetActiveByWebhookHash(ctx context.Context, arg GetActiveByWeb
 
 const getConnection = `-- name: GetConnection :one
 SELECT id, tenant_id, provider, external_id, status, config, (key_id IS NOT NULL)::boolean AS credentials_set,
-       connected_at, disconnected_at, created_at
+       connected_at, disconnected_at, created_at, credentials_state, credentials_version
 FROM channel_connections
 WHERE tenant_id = $1 AND id = $2
 `
@@ -99,16 +99,18 @@ type GetConnectionParams struct {
 }
 
 type GetConnectionRow struct {
-	ID             uuid.UUID
-	TenantID       uuid.UUID
-	Provider       string
-	ExternalID     string
-	Status         string
-	Config         []byte
-	CredentialsSet bool
-	ConnectedAt    *time.Time
-	DisconnectedAt *time.Time
-	CreatedAt      time.Time
+	ID                 uuid.UUID
+	TenantID           uuid.UUID
+	Provider           string
+	ExternalID         string
+	Status             string
+	Config             []byte
+	CredentialsSet     bool
+	ConnectedAt        *time.Time
+	DisconnectedAt     *time.Time
+	CreatedAt          time.Time
+	CredentialsState   string
+	CredentialsVersion int32
 }
 
 func (q *Queries) GetConnection(ctx context.Context, arg GetConnectionParams) (GetConnectionRow, error) {
@@ -125,12 +127,14 @@ func (q *Queries) GetConnection(ctx context.Context, arg GetConnectionParams) (G
 		&i.ConnectedAt,
 		&i.DisconnectedAt,
 		&i.CreatedAt,
+		&i.CredentialsState,
+		&i.CredentialsVersion,
 	)
 	return i, err
 }
 
 const getConnectionSecrets = `-- name: GetConnectionSecrets :one
-SELECT credentials_enc, webhook_token_enc, key_id
+SELECT credentials_enc, webhook_token_enc, key_id, credentials_state, credentials_version
 FROM channel_connections
 WHERE tenant_id = $1 AND id = $2 AND status = 'active'
 `
@@ -141,15 +145,23 @@ type GetConnectionSecretsParams struct {
 }
 
 type GetConnectionSecretsRow struct {
-	CredentialsEnc  []byte
-	WebhookTokenEnc []byte
-	KeyID           pgtype.Int2
+	CredentialsEnc     []byte
+	WebhookTokenEnc    []byte
+	KeyID              pgtype.Int2
+	CredentialsState   string
+	CredentialsVersion int32
 }
 
 func (q *Queries) GetConnectionSecrets(ctx context.Context, arg GetConnectionSecretsParams) (GetConnectionSecretsRow, error) {
 	row := q.db.QueryRow(ctx, getConnectionSecrets, arg.TenantID, arg.ID)
 	var i GetConnectionSecretsRow
-	err := row.Scan(&i.CredentialsEnc, &i.WebhookTokenEnc, &i.KeyID)
+	err := row.Scan(
+		&i.CredentialsEnc,
+		&i.WebhookTokenEnc,
+		&i.KeyID,
+		&i.CredentialsState,
+		&i.CredentialsVersion,
+	)
 	return i, err
 }
 
@@ -204,7 +216,7 @@ func (q *Queries) InsertConnection(ctx context.Context, arg InsertConnectionPara
 
 const listConnectionsByIDs = `-- name: ListConnectionsByIDs :many
 SELECT id, tenant_id, provider, external_id, status, config, (key_id IS NOT NULL)::boolean AS credentials_set,
-       connected_at, disconnected_at, created_at
+       connected_at, disconnected_at, created_at, credentials_state, credentials_version
 FROM channel_connections
 WHERE tenant_id = $1 AND id = ANY($2::uuid[])
 `
@@ -215,16 +227,18 @@ type ListConnectionsByIDsParams struct {
 }
 
 type ListConnectionsByIDsRow struct {
-	ID             uuid.UUID
-	TenantID       uuid.UUID
-	Provider       string
-	ExternalID     string
-	Status         string
-	Config         []byte
-	CredentialsSet bool
-	ConnectedAt    *time.Time
-	DisconnectedAt *time.Time
-	CreatedAt      time.Time
+	ID                 uuid.UUID
+	TenantID           uuid.UUID
+	Provider           string
+	ExternalID         string
+	Status             string
+	Config             []byte
+	CredentialsSet     bool
+	ConnectedAt        *time.Time
+	DisconnectedAt     *time.Time
+	CreatedAt          time.Time
+	CredentialsState   string
+	CredentialsVersion int32
 }
 
 func (q *Queries) ListConnectionsByIDs(ctx context.Context, arg ListConnectionsByIDsParams) ([]ListConnectionsByIDsRow, error) {
@@ -247,6 +261,8 @@ func (q *Queries) ListConnectionsByIDs(ctx context.Context, arg ListConnectionsB
 			&i.ConnectedAt,
 			&i.DisconnectedAt,
 			&i.CreatedAt,
+			&i.CredentialsState,
+			&i.CredentialsVersion,
 		); err != nil {
 			return nil, err
 		}
@@ -258,11 +274,42 @@ func (q *Queries) ListConnectionsByIDs(ctx context.Context, arg ListConnectionsB
 	return items, nil
 }
 
+const markCredentialsInvalid = `-- name: MarkCredentialsInvalid :execrows
+UPDATE channel_connections
+SET credentials_state = 'invalid', credentials_state_at = $1::timestamptz, updated_at = $1::timestamptz
+WHERE tenant_id = $2 AND id = $3 AND status = 'active'
+  AND credentials_state = 'ok' AND credentials_version = $4
+`
+
+type MarkCredentialsInvalidParams struct {
+	Now      time.Time
+	TenantID uuid.UUID
+	ID       uuid.UUID
+	Version  int32
+}
+
+// Spec 0020 §6: the provider rejected the credentials of version @version. 0 rows: they
+// were already invalid, or replaced since they were read (a rejection of the old token
+// never invalidates the new one).
+func (q *Queries) MarkCredentialsInvalid(ctx context.Context, arg MarkCredentialsInvalidParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markCredentialsInvalid,
+		arg.Now,
+		arg.TenantID,
+		arg.ID,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const reactivateConnection = `-- name: ReactivateConnection :execrows
 UPDATE channel_connections
 SET status = 'active', config = $1::jsonb, credentials_enc = $2,
     webhook_token_enc = $3, webhook_token_hash = $4,
-    key_id = $5, connected_at = $6::timestamptz, disconnected_at = NULL, updated_at = $6::timestamptz
+    key_id = $5, connected_at = $6::timestamptz, disconnected_at = NULL, updated_at = $6::timestamptz,
+    credentials_state = 'ok', credentials_state_at = $6::timestamptz, credentials_version = credentials_version + 1
 WHERE tenant_id = $7 AND id = $8 AND status = 'disconnected'
 `
 
@@ -289,6 +336,43 @@ func (q *Queries) ReactivateConnection(ctx context.Context, arg ReactivateConnec
 		arg.Now,
 		arg.TenantID,
 		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const replaceCredentials = `-- name: ReplaceCredentials :execrows
+UPDATE channel_connections
+SET config = $1::jsonb, credentials_enc = $2, key_id = $3,
+    credentials_state = 'ok', credentials_state_at = $4::timestamptz,
+    credentials_version = credentials_version + 1, updated_at = $4::timestamptz
+WHERE tenant_id = $5 AND id = $6 AND status = 'active' AND external_id = $7
+`
+
+type ReplaceCredentialsParams struct {
+	Config         []byte
+	CredentialsEnc []byte
+	KeyID          pgtype.Int2
+	Now            time.Time
+	TenantID       uuid.UUID
+	ID             uuid.UUID
+	ExternalID     string
+}
+
+// Spec 0020 §7: new verified credentials of the same account for an active connection,
+// valid again in the same statement. The webhook token does not change. 0 rows: the
+// connection is not active or is another account.
+func (q *Queries) ReplaceCredentials(ctx context.Context, arg ReplaceCredentialsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, replaceCredentials,
+		arg.Config,
+		arg.CredentialsEnc,
+		arg.KeyID,
+		arg.Now,
+		arg.TenantID,
+		arg.ID,
+		arg.ExternalID,
 	)
 	if err != nil {
 		return 0, err

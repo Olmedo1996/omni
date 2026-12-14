@@ -5,6 +5,30 @@ export type DeliveryStatus = 'none' | 'pending' | 'sent' | 'delivered' | 'read' 
 export type MessageKind = 'message' | 'note';
 export type SenderType = 'contact' | 'user' | 'system';
 export type Priority = 'none' | 'low' | 'medium' | 'high' | 'urgent';
+/** What a message carries (spec 0020); attachments are shown as a card, not downloaded yet. */
+export type ContentType =
+  | 'text'
+  | 'image'
+  | 'audio'
+  | 'video'
+  | 'document'
+  | 'sticker'
+  | 'location'
+  | 'contacts'
+  | 'unsupported'
+  | 'template';
+export const CONTENT_TYPES: readonly ContentType[] = [
+  'text',
+  'image',
+  'audio',
+  'video',
+  'document',
+  'sticker',
+  'location',
+  'contacts',
+  'unsupported',
+  'template',
+];
 
 export const PRIORITIES: readonly Priority[] = ['none', 'low', 'medium', 'high', 'urgent'];
 /** Limits of a tag (spec 0018); the backend enforces them, the editor avoids the round trip. */
@@ -31,6 +55,65 @@ export interface Conversation {
   firstReplyAt: Date | null;
   /** The team it was handed to (spec 0019); null when it has none. */
   teamId: string | null;
+  /** Only in the detail (spec 0020): whether free text can be sent now. */
+  replyWindow?: ReplyWindow;
+  /** Only in the detail (spec 0020): what the channel can send. */
+  channel?: ChannelFeatures;
+}
+
+/**
+ * The channel's customer service window (spec 0020). `none`: the channel has none. `open`: free
+ * text until `closesAt`. `closed`: only an approved template.
+ */
+export interface ReplyWindow {
+  state: 'open' | 'closed' | 'none';
+  closesAt: Date | null;
+}
+
+export interface ChannelFeatures {
+  templates: boolean;
+  /** Most characters of a free text message; null when the channel sets none. */
+  maxTextLength: number | null;
+}
+
+/** The window as it stands at `now`: an open one closes on its own at closesAt. */
+export function windowAt(w: ReplyWindow | undefined, now: Date): ReplyWindow['state'] {
+  if (!w) return 'none';
+  if (w.state === 'open' && w.closesAt && now.getTime() >= w.closesAt.getTime()) return 'closed';
+  return w.state;
+}
+
+/** An approved template of the inbox's channel; variables are the keys of the body, in order. */
+export interface MessageTemplate {
+  name: string;
+  language: string;
+  category: string;
+  body: string;
+  variables: string[];
+}
+
+export interface TemplatePage {
+  items: MessageTemplate[];
+  nextCursor: string | null;
+}
+
+/** The template with its variables filled in, as the contact will read it. Missing ones stay as {{key}}. */
+export function renderTemplate(body: string, values: Readonly<Record<string, string>>): string {
+  return body.replace(/\{\{\s*([A-Za-z0-9_]+)\s*\}\}/g, (all, key: string) => {
+    const v = values[key]?.trim();
+    return v ? v : all;
+  });
+}
+
+/** Limits of a variable value (spec 0020); the backend enforces them. */
+export const MAX_TEMPLATE_VALUE_LENGTH = 1024;
+
+/** Whether every variable has a value within the limit. */
+export function templateReady(t: MessageTemplate, values: Readonly<Record<string, string>>): boolean {
+  return t.variables.every((k) => {
+    const v = values[k]?.trim() ?? '';
+    return v !== '' && v.length <= MAX_TEMPLATE_VALUE_LENGTH;
+  });
 }
 
 /** A tag as the backend stores it: trimmed and lowercase. Empty means "nothing to add". */
@@ -57,6 +140,10 @@ export interface Message {
   deliveryStatus: DeliveryStatus;
   failureCode: string | null;
   createdAt: Date;
+  contentType: ContentType;
+  /** Set when contentType is template. */
+  templateName: string | null;
+  templateLanguage: string | null;
 }
 
 export type ConversationFilter = 'mine' | 'unassigned' | 'open' | 'resolved';
@@ -74,9 +161,18 @@ export interface MessagePage {
   hasMore: boolean;
 }
 
+export interface TemplateToSend {
+  name: string;
+  language: string;
+  variables: Record<string, string>;
+}
+
 export interface OutgoingMessage {
-  kind: MessageKind;
+  kind: MessageKind | 'template';
+  /** Empty for a template: the backend writes the body from it. */
   body: string;
+  /** Required when kind is template. */
+  template?: TemplateToSend;
   /** Stable per draft: sending twice returns the same message (spec 0012). */
   clientMessageId: string;
   lastSeenSeq: number;

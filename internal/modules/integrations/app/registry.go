@@ -12,8 +12,9 @@ import (
 
 // Info is what the API shows of a provider.
 type Info struct {
-	Key    string
-	Fields []domain.Field
+	Key          string
+	Fields       []domain.Field
+	Capabilities domain.Capabilities
 }
 
 // Registry knows the providers of this process. Providers register while the
@@ -64,13 +65,22 @@ func (r *Registry) Lookup(key string) (domain.Provider, bool) {
 	return p, ok
 }
 
+// Capabilities returns the capabilities of the provider with key (none for an unknown
+// provider, such as one no longer registered).
+func (r *Registry) Capabilities(key string) domain.Capabilities {
+	if p, ok := r.Lookup(key); ok {
+		return domain.CapabilitiesOf(p)
+	}
+	return domain.Capabilities{}
+}
+
 // List returns the providers sorted by key. The fields are copies.
 func (r *Registry) List() []Info {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	out := make([]Info, 0, len(r.providers))
 	for k, p := range r.providers {
-		out = append(out, Info{Key: k, Fields: slices.Clone(p.Fields())})
+		out = append(out, Info{Key: k, Fields: slices.Clone(p.Fields()), Capabilities: domain.CapabilitiesOf(p)})
 	}
 	slices.SortFunc(out, func(a, b Info) int {
 		switch {

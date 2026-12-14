@@ -59,3 +59,20 @@ export function useTagSuggestions() {
     staleTime: 60_000,
   });
 }
+
+/**
+ * The approved templates of an inbox (spec 0020), page by page. Only asked for when the picker
+ * opens; the backend caches Meta's answer, so a short stale time is enough.
+ */
+export function useTemplates(inboxId: string, enabled: boolean) {
+  const c = useContainer();
+  return useInfiniteQuery({
+    queryKey: [...CONVERSATIONS_KEY, 'templates', inboxId],
+    queryFn: ({ pageParam }) => c.conversations.templates(inboxId, pageParam),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.nextCursor,
+    enabled,
+    retry: false,
+    staleTime: 60_000,
+  });
+}

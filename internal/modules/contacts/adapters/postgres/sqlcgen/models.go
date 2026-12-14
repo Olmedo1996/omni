@@ -34,21 +34,24 @@ type AuthToken struct {
 }
 
 type ChannelConnection struct {
-	ID               uuid.UUID
-	TenantID         uuid.UUID
-	Provider         string
-	ExternalID       string
-	Status           string
-	Config           []byte
-	CredentialsEnc   []byte
-	WebhookTokenEnc  []byte
-	WebhookTokenHash []byte
-	KeyID            pgtype.Int2
-	ConnectedAt      *time.Time
-	DisconnectedAt   *time.Time
-	CreatedBy        *uuid.UUID
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
+	ID                 uuid.UUID
+	TenantID           uuid.UUID
+	Provider           string
+	ExternalID         string
+	Status             string
+	Config             []byte
+	CredentialsEnc     []byte
+	WebhookTokenEnc    []byte
+	WebhookTokenHash   []byte
+	KeyID              pgtype.Int2
+	ConnectedAt        *time.Time
+	DisconnectedAt     *time.Time
+	CreatedBy          *uuid.UUID
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+	CredentialsState   string
+	CredentialsStateAt *time.Time
+	CredentialsVersion int32
 }
 
 type Contact struct {
@@ -80,12 +83,13 @@ type ContactEvent struct {
 }
 
 type ContactIdentity struct {
-	ID           uuid.UUID
-	TenantID     uuid.UUID
-	ContactID    uuid.UUID
-	ConnectionID uuid.UUID
-	ExternalID   string
-	CreatedAt    time.Time
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	ContactID     uuid.UUID
+	ConnectionID  uuid.UUID
+	ExternalID    string
+	CreatedAt     time.Time
+	LastInboundAt *time.Time
 }
 
 type ContactNote struct {
@@ -220,6 +224,12 @@ type Message struct {
 	FailureCode       *string
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
+	ContentType       string
+	TemplateName      *string
+	TemplateLanguage  *string
+	TemplateVariables []byte
+	PricingCategory   *string
+	Billable          pgtype.Bool
 }
 
 type Session struct {

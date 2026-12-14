@@ -14,6 +14,8 @@ type Identity struct {
 	ConnectionID uuid.UUID
 	ExternalID   string
 	CreatedAt    time.Time
+	// LastInboundAt is when the contact last wrote from this identity (spec 0020).
+	LastInboundAt *time.Time
 }
 
 // Note is an internal note on a contact (plain text, never shown to the customer).

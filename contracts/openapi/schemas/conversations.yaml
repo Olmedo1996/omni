@@ -69,6 +69,38 @@ Conversation:
       format: date-time
       description: When a person first answered the contact; absent until then.
       x-omitempty: true
+    reply_window:
+      $ref: '#/ReplyWindow'
+    channel:
+      $ref: '#/ChannelFeatures'
+ChannelFeatures:
+  type: object
+  description: >-
+    What the channel of the conversation can send (spec 0020), so the composer offers only that.
+    Only in GET /conversations/{id}.
+  required: [templates]
+  properties:
+    templates:
+      type: boolean
+      description: Approved templates can be sent (GET /inboxes/{id}/templates lists them).
+    max_text_length:
+      type: integer
+      description: Most characters of a free text message on this channel; absent when the channel sets none.
+      x-omitempty: true
+ReplyWindow:
+  type: object
+  description: >-
+    Whether free text can be sent now (spec 0020). none: the channel has no window. open: until
+    closes_at. closed: only a template can be sent. Only in GET /conversations/{id}.
+  required: [state]
+  properties:
+    state:
+      type: string
+      enum: [open, closed, none]
+    closes_at:
+      type: string
+      format: date-time
+      x-omitempty: true
 ConversationPriority:
   type: string
   enum: [none, low, medium, high, urgent]
@@ -169,15 +201,18 @@ ConversationEventList:
         $ref: '#/ConversationEvent'
 SendMessageRequest:
   type: object
-  required: [kind, body, client_message_id]
+  required: [kind, client_message_id]
   properties:
     kind:
       type: string
-      enum: [message, note]
+      enum: [message, note, template]
+      description: message and note need body; template needs template and sends an approved template, also with the reply window closed.
     body:
       type: string
       minLength: 1
       maxLength: 20000
+    template:
+      $ref: '#/TemplateToSend'
     client_message_id:
       type: string
       minLength: 1
@@ -188,9 +223,26 @@ SendMessageRequest:
       format: int64
       minimum: 0
       description: Last contact message the composer had on screen; if the contact wrote after it the answer is 409 new_messages.
+TemplateToSend:
+  type: object
+  required: [name, language]
+  properties:
+    name:
+      type: string
+      maxLength: 512
+    language:
+      type: string
+      maxLength: 16
+    variables:
+      type: object
+      maxProperties: 32
+      description: The value of each body variable, by position ("1") or by name.
+      additionalProperties:
+        type: string
+        maxLength: 1024
 Message:
   type: object
-  required: [id, conversation_id, seq, direction, kind, body, sender_type, delivery_status, created_at]
+  required: [id, conversation_id, seq, direction, kind, body, sender_type, delivery_status, created_at, content_type]
   properties:
     id:
       type: string
@@ -225,6 +277,16 @@ Message:
     failure_code:
       type: string
       nullable: true
+    content_type:
+      type: string
+      enum: [text, image, audio, video, document, sticker, location, contacts, unsupported, template]
+      description: What the message is. For media, body holds the caption or the file name (spec 0020).
+    template_name:
+      type: string
+      x-omitempty: true
+    template_language:
+      type: string
+      x-omitempty: true
     created_at:
       type: string
       format: date-time

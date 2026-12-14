@@ -1,5 +1,5 @@
 import { getGetMeMockHandler } from '@omni/api-client/msw';
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
@@ -269,10 +269,12 @@ describe('/settings/inboxes/$inboxId', () => {
     await user.click(screen.getByRole('button', { name: 'Desconectar' }));
     await user.click(screen.getByRole('button', { name: 'Sí, desconectar' }));
     // The account is prefilled and the secret is a password field, empty.
-    const token = await screen.findByLabelText('Token');
+    const form = await screen.findByRole('form', { name: 'Reconectar' });
+    expect(screen.queryByRole('form', { name: 'Actualizar credenciales' })).not.toBeInTheDocument();
+    const token = within(form).getByLabelText('Token');
     expect(token).toHaveAttribute('type', 'password');
     expect(token).toHaveValue('');
-    expect(screen.getByLabelText('Cuenta')).toHaveValue('acct-1');
+    expect(within(form).getByLabelText('Cuenta')).toHaveValue('acct-1');
 
     await user.type(token, 'wrong-secret');
     await user.click(screen.getByRole('button', { name: 'Reconectar' }));
@@ -294,5 +296,91 @@ describe('/settings/inboxes/$inboxId', () => {
     renderApp('/settings/inboxes/zzz');
     expect(await screen.findByText('No existe o ya no tienes acceso.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Volver a las bandejas' })).toBeInTheDocument();
+  });
+
+  it('shows the WhatsApp number, the verify token and replaces a rejected token without changing the URL', async () => {
+    let state: 'ok' | 'invalid' = 'invalid';
+    const bodies: unknown[] = [];
+    const wa = () =>
+      inbox({
+        connection: {
+          provider: 'whatsapp',
+          status: 'active',
+          external_id: '100000000000001',
+          config: {
+            phone_number_id: '100000000000001',
+            business_account_id: '200000000000001',
+            display_phone_number: '+54 9 11 5555-0000',
+            verified_name: 'Acme Ventas',
+          },
+          credentials_set: true,
+          connected_at: '2026-12-01T10:00:00Z',
+          disconnected_at: null,
+          webhook_url: 'https://app.example.com/webhooks/whatsapp/TOKEN-WA',
+          verify_token: 'TOKEN-WA',
+          credentials_state: state,
+        },
+      });
+    server.use(
+      ...as('admin'),
+      http.get('*/api/v1/teams', () => HttpResponse.json({ items: [] })),
+      http.get('*/api/v1/providers', () =>
+        HttpResponse.json({
+          items: [
+            {
+              key: 'whatsapp',
+              fields: [
+                { key: 'phone_number_id', kind: 'config', required: true },
+                { key: 'business_account_id', kind: 'config', required: true },
+                { key: 'access_token', kind: 'secret', required: true },
+                { key: 'app_secret', kind: 'secret', required: true },
+              ],
+              capabilities: {
+                reply_window_hours: 24,
+                templates: true,
+                webhook_verification: true,
+                max_text_length: 4096,
+              },
+            },
+          ],
+        }),
+      ),
+      http.get('*/api/v1/inboxes/i1', () => HttpResponse.json(wa())),
+      http.get('*/api/v1/inboxes', () => HttpResponse.json({ items: [wa()] })),
+      http.put('*/api/v1/inboxes/i1/credentials', async ({ request }) => {
+        bodies.push(await request.json());
+        if (bodies.length === 1) return problem(422, 'credentials_missing_permission');
+        state = 'ok';
+        return HttpResponse.json(wa());
+      }),
+    );
+    renderApp('/settings/inboxes/i1');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('tab', { name: 'Conexión' }));
+    expect(await screen.findByText('+54 9 11 5555-0000')).toBeInTheDocument();
+    expect(screen.getByText('Acme Ventas')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Token de verificación' })).toHaveValue('TOKEN-WA');
+    expect(screen.getByText(/El canal rechazó el token al enviar/)).toBeInTheDocument();
+    expect(screen.getAllByText('Token inválido').length).toBeGreaterThan(0);
+
+    const form = screen.getByRole('form', { name: 'Actualizar credenciales' });
+    expect(within(form).queryByLabelText('Identificador del número de teléfono')).not.toBeInTheDocument();
+    const token = within(form).getByLabelText('Token de acceso');
+    expect(token).toHaveAttribute('type', 'password');
+    await user.type(token, 'EAAG-short');
+    await user.type(within(form).getByLabelText('Clave secreta de la app'), 'appsecret0123456');
+    await user.click(within(form).getByRole('button', { name: 'Guardar credenciales' }));
+    expect(await within(form).findByText(/no tiene los permisos necesarios/)).toBeInTheDocument();
+    expect(bodies[0]).toEqual({ credentials: { access_token: 'EAAG-short', app_secret: 'appsecret0123456' } });
+
+    await user.clear(token);
+    await user.type(token, 'EAAG-good');
+    await user.click(within(form).getByRole('button', { name: 'Guardar credenciales' }));
+    expect(await screen.findByText(/Credenciales actualizadas/)).toBeInTheDocument();
+    expect(screen.queryByText(/El canal rechazó el token al enviar/)).not.toBeInTheDocument();
+    expect(screen.queryByDisplayValue('EAAG-good')).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'URL del webhook' })).toHaveValue(
+      'https://app.example.com/webhooks/whatsapp/TOKEN-WA',
+    );
   });
 });

@@ -9,6 +9,7 @@ import {
   listProviders,
   reconnectInbox,
   removeInboxMember,
+  replaceInboxCredentials,
   updateInbox,
 } from '@omni/api-client';
 
@@ -18,6 +19,7 @@ import {
   ActiveTenantChangedError,
   AlreadyActiveError,
   AlreadyConnectedError,
+  CredentialsMissingPermissionError,
   CredentialsRejectedError,
   ExternalIdInUseError,
   ExternalIdMismatchError,
@@ -28,7 +30,9 @@ import {
   InboxNameTakenError,
   InvalidMemberError,
   NoActiveTenantError,
+  NotConnectedError,
   NotFoundError,
+  PhoneNotInAccountError,
   ProviderUnavailableError,
   RateLimitedError,
   ReceiptNotReplayableError,
@@ -80,6 +84,9 @@ const CODES: Record<string, () => Error> = {
   external_id_mismatch: () => new ExternalIdMismatchError(),
   provider_unavailable: () => new ProviderUnavailableError(),
   receipt_not_replayable: () => new ReceiptNotReplayableError(),
+  phone_not_in_business_account: () => new PhoneNotInAccountError(),
+  credentials_missing_permission: () => new CredentialsMissingPermissionError(),
+  not_connected: () => new NotConnectedError(),
 };
 
 /** Translates a failed response (problem+json) into a domain error. */
@@ -131,6 +138,8 @@ function toConnection(res: Res, c: unknown): Connection {
     connectedAt: date(c.connected_at),
     disconnectedAt: date(c.disconnected_at),
     webhookUrl: str(c.webhook_url) ? c.webhook_url : null,
+    verifyToken: str(c.verify_token) ? c.verify_token : null,
+    credentialsState: c.credentials_state === 'invalid' ? 'invalid' : 'ok',
   };
 }
 
@@ -184,8 +193,16 @@ export class HttpInboxesApiAdapter implements InboxesApiPort {
     ensureStatus(res, 200);
     return items(res).map((p) => {
       if (!isRec(p) || !str(p.key) || !Array.isArray(p.fields)) throw bad(res);
+      const caps = isRec(p.capabilities) ? p.capabilities : {};
+      const int = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0);
       return {
         key: p.key,
+        capabilities: {
+          replyWindowHours: int(caps.reply_window_hours),
+          templates: caps.templates === true,
+          webhookVerification: caps.webhook_verification === true,
+          maxTextLength: int(caps.max_text_length),
+        },
         fields: (p.fields as unknown[]).map((f) => {
           if (!isRec(f) || !str(f.key)) throw bad(res);
           return { key: f.key, kind: f.kind === 'secret' ? 'secret' : 'config', required: f.required === true };
@@ -257,6 +274,12 @@ export class HttpInboxesApiAdapter implements InboxesApiPort {
 
   async reconnect(id: string, input: Reconnection): Promise<Inbox> {
     const res = await reconnectInbox(id, { config: input.config, credentials: input.credentials });
+    ensureStatus(res, 200);
+    return toInbox(res);
+  }
+
+  async replaceCredentials(id: string, credentials: Record<string, string>): Promise<Inbox> {
+    const res = await replaceInboxCredentials(id, { credentials });
     ensureStatus(res, 200);
     return toInbox(res);
   }

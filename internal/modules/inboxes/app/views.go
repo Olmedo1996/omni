@@ -25,6 +25,8 @@ type AdminConnection struct {
 	// WebhookURL is set only by Get, Create and Reconnect, and nil if the connection is
 	// disconnected or its token could not be decrypted.
 	WebhookURL *string
+	// VerifyToken is set with WebhookURL for providers that check it with a token.
+	VerifyToken *string
 }
 
 // ConnectionView is a connection as an inbox shows it. Everybody sees Provider and
@@ -32,7 +34,10 @@ type AdminConnection struct {
 type ConnectionView struct {
 	Provider string
 	Status   string
-	Admin    *AdminConnection
+	// CredentialsState is "invalid" when the provider rejected the credentials while
+	// sending (spec 0020); everybody sees it, because nothing can be sent until it is fixed.
+	CredentialsState string
+	Admin            *AdminConnection
 }
 
 // InboxView is an inbox with what the person is allowed to see of its connection.
@@ -51,8 +56,8 @@ type MemberView struct {
 	JoinedAt    time.Time
 }
 
-func connectionView(c integrations.Connection, admin bool, url string) ConnectionView {
-	v := ConnectionView{Provider: c.Provider, Status: string(c.Status)}
+func connectionView(c integrations.Connection, admin bool, d integrations.Details) ConnectionView {
+	v := ConnectionView{Provider: c.Provider, Status: string(c.Status), CredentialsState: string(c.CredentialsState)}
 	if !admin {
 		return v
 	}
@@ -60,8 +65,11 @@ func connectionView(c integrations.Connection, admin bool, url string) Connectio
 		ExternalID: c.ExternalID, Config: c.Config, CredentialsSet: c.CredentialsSet,
 		ConnectedAt: c.ConnectedAt, DisconnectedAt: c.DisconnectedAt,
 	}
-	if url != "" {
+	if url := d.WebhookURL; url != "" {
 		a.WebhookURL = &url
+		if tok := d.VerifyToken; tok != "" {
+			a.VerifyToken = &tok
+		}
 	}
 	v.Admin = a
 	return v

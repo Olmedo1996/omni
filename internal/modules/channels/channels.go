@@ -46,5 +46,22 @@ const (
 	StatusRead      = domain.StatusRead
 	StatusFailed    = domain.StatusFailed
 
-	MaxIDLen = domain.MaxIDLen
+	MaxIDLen   = domain.MaxIDLen
+	MaxCodeLen = domain.MaxCodeLen
+
+	ContentText        = domain.ContentText
+	ContentImage       = domain.ContentImage
+	ContentAudio       = domain.ContentAudio
+	ContentVideo       = domain.ContentVideo
+	ContentDocument    = domain.ContentDocument
+	ContentSticker     = domain.ContentSticker
+	ContentLocation    = domain.ContentLocation
+	ContentContacts    = domain.ContentContacts
+	ContentUnsupported = domain.ContentUnsupported
+)
+
+// ErrUnauthorized and ErrMalformed are what an Adapter returns for a webhook it refuses.
+var (
+	ErrUnauthorized = domain.ErrUnauthorized
+	ErrMalformed    = domain.ErrMalformed
 )

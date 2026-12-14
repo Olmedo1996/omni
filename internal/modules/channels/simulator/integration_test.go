@@ -49,7 +49,7 @@ func TestSimulatorConnectsLikeAnyProvider(t *testing.T) {
 		if err != nil {
 			return integrations.Connection{}, err
 		}
-		if err := m.Verify(ctx, p); err != nil {
+		if p, err = m.Verify(ctx, p); err != nil {
 			return integrations.Connection{}, err
 		}
 		var c integrations.Connection

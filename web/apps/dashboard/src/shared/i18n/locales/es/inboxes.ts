@@ -15,7 +15,12 @@ export const inboxes = {
     open: 'Abrir {{name}}',
     memberCount: '{{count}}',
   },
-  status: { active: 'Conectada', disconnected: 'Desconectada', archived: 'Archivada' },
+  status: {
+    active: 'Conectada',
+    disconnected: 'Desconectada',
+    archived: 'Archivada',
+    credentialsInvalid: 'Token inválido',
+  },
   detail: {
     back: 'Volver a las bandejas',
     tabs: 'Secciones de la bandeja',
@@ -92,6 +97,18 @@ export const inboxes = {
     reconnecting: 'Reconectando…',
     reconnected: 'Reconectada. Copia la nueva URL del webhook.',
     adminOnly: 'Solo un administrador ve los datos de la conexión.',
+    verifyToken: 'Token de verificación',
+    verifyTokenHelp: 'Pégalo en el campo "Token de verificación" del webhook en Meta, junto con la URL.',
+    credentialsInvalid:
+      'El canal rechazó el token al enviar un mensaje. Los mensajes no salen hasta que lo actualices abajo.',
+    credentialsInvalidAgent:
+      'El canal rechazó el token. Los mensajes no salen hasta que un administrador lo actualice.',
+    replaceTitle: 'Actualizar credenciales',
+    replaceHelp:
+      'Escribe de nuevo todas las credenciales de la misma cuenta, con el token nuevo, por ejemplo cuando caduca. La URL del webhook no cambia.',
+    replace: 'Guardar credenciales',
+    replacing: 'Comprobando…',
+    credentialsReplaced: 'Credenciales actualizadas. Los mensajes vuelven a salir.',
   },
   wizard: {
     title: 'Nueva bandeja',
@@ -126,6 +143,17 @@ export const inboxes = {
       name: 'Canal de prueba',
       fields: { account: 'Cuenta', token: 'Token' },
     },
+    whatsapp: {
+      name: 'WhatsApp',
+      fields: {
+        phone_number_id: 'Identificador del número de teléfono',
+        business_account_id: 'Identificador de la cuenta de WhatsApp Business',
+        access_token: 'Token de acceso',
+        app_secret: 'Clave secreta de la app',
+        display_phone_number: 'Número',
+        verified_name: 'Nombre verificado',
+      },
+    },
   },
   errors: {
     forbidden: 'Tu rol no permite hacer esto.',
@@ -145,6 +173,10 @@ export const inboxes = {
     accountMismatch: 'Esa no es la cuenta de esta bandeja. Reconecta con la misma cuenta.',
     providerUnavailable: 'No se pudo contactar con el canal. No se guardó nada: inténtalo de nuevo.',
     receiptNotReplayable: 'Solo se puede reintentar un recibo fallido. Recarga la lista.',
+    phoneNotInAccount: 'Ese número no pertenece a la cuenta de WhatsApp Business indicada.',
+    missingPermission:
+      'El token no tiene los permisos necesarios. Genéralo con whatsapp_business_messaging y whatsapp_business_management.',
+    notConnected: 'La bandeja está desconectada. Reconéctala en lugar de cambiar el token.',
   },
   webhooks: {
     title: 'Diagnóstico de webhooks',

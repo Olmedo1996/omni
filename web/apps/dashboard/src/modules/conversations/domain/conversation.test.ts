@@ -8,8 +8,11 @@ import {
   mergeMessages,
   normalizeTag,
   parseTeamScope,
+  renderTemplate,
   teamParams,
   teamScopeParam,
+  templateReady,
+  windowAt,
 } from './conversation';
 
 const msg = (id: string, seq: number, over: Partial<Message> = {}): Message => ({
@@ -24,6 +27,9 @@ const msg = (id: string, seq: number, over: Partial<Message> = {}): Message => (
   deliveryStatus: 'none',
   failureCode: null,
   createdAt: new Date(0),
+  contentType: 'text',
+  templateName: null,
+  templateLanguage: null,
   ...over,
 });
 
@@ -82,5 +88,32 @@ describe('team scope (spec 0019)', () => {
     expect(teamParams({ teamId: 'abc' })).toEqual({ team_id: 'abc' });
     expect(teamScopeParam(parseTeamScope('none'))).toBe('none');
     expect(teamScopeParam(null)).toBeUndefined();
+  });
+});
+
+describe('reply window and templates (spec 0020)', () => {
+  const at = (iso: string) => new Date(iso);
+  it('closes an open window once its time has passed', () => {
+    const w = { state: 'open' as const, closesAt: at('2026-12-14T12:00:00Z') };
+    expect(windowAt(w, at('2026-12-14T11:59:59Z'))).toBe('open');
+    expect(windowAt(w, at('2026-12-14T12:00:00Z'))).toBe('closed');
+    expect(windowAt(undefined, at('2026-12-14T12:00:00Z'))).toBe('none');
+    expect(windowAt({ state: 'none', closesAt: null }, at('2026-12-14T12:00:00Z'))).toBe('none');
+  });
+
+  it('fills positional and named variables and leaves the missing ones visible', () => {
+    expect(renderTemplate('Hola {{1}}, tu pedido {{ 2 }} está listo.', { '1': ' Beto ', '2': '42' })).toBe(
+      'Hola Beto, tu pedido 42 está listo.',
+    );
+    expect(renderTemplate('Hola {{name}}, {{code}}', { name: 'Ana' })).toBe('Hola Ana, {{code}}');
+  });
+
+  it('is ready only when every variable has a value within the limit', () => {
+    const tpl = { name: 'x', language: 'es', category: 'UTILITY', body: '{{1}} {{2}}', variables: ['1', '2'] };
+    expect(templateReady(tpl, { '1': 'a' })).toBe(false);
+    expect(templateReady(tpl, { '1': 'a', '2': '   ' })).toBe(false);
+    expect(templateReady(tpl, { '1': 'a', '2': 'x'.repeat(1025) })).toBe(false);
+    expect(templateReady(tpl, { '1': 'a', '2': 'b' })).toBe(true);
+    expect(templateReady({ ...tpl, variables: [] }, {})).toBe(true);
   });
 });

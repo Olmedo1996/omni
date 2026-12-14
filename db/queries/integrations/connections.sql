@@ -14,12 +14,12 @@ ON CONFLICT (provider, external_id) WHERE status = 'active' DO NOTHING;
 
 -- name: GetConnection :one
 SELECT id, tenant_id, provider, external_id, status, config, (key_id IS NOT NULL)::boolean AS credentials_set,
-       connected_at, disconnected_at, created_at
+       connected_at, disconnected_at, created_at, credentials_state, credentials_version
 FROM channel_connections
 WHERE tenant_id = @tenant_id AND id = @id;
 
 -- name: GetConnectionSecrets :one
-SELECT credentials_enc, webhook_token_enc, key_id
+SELECT credentials_enc, webhook_token_enc, key_id, credentials_state, credentials_version
 FROM channel_connections
 WHERE tenant_id = @tenant_id AND id = @id AND status = 'active';
 
@@ -35,7 +35,7 @@ WHERE tenant_id = @tenant_id AND provider = @provider AND external_id = @externa
 
 -- name: ListConnectionsByIDs :many
 SELECT id, tenant_id, provider, external_id, status, config, (key_id IS NOT NULL)::boolean AS credentials_set,
-       connected_at, disconnected_at, created_at
+       connected_at, disconnected_at, created_at, credentials_state, credentials_version
 FROM channel_connections
 WHERE tenant_id = @tenant_id AND id = ANY(@ids::uuid[]);
 
@@ -52,5 +52,25 @@ WHERE tenant_id = @tenant_id AND id = @id AND status = 'active';
 UPDATE channel_connections
 SET status = 'active', config = @config::jsonb, credentials_enc = @credentials_enc,
     webhook_token_enc = @webhook_token_enc, webhook_token_hash = @webhook_token_hash,
-    key_id = @key_id, connected_at = @now::timestamptz, disconnected_at = NULL, updated_at = @now::timestamptz
+    key_id = @key_id, connected_at = @now::timestamptz, disconnected_at = NULL, updated_at = @now::timestamptz,
+    credentials_state = 'ok', credentials_state_at = @now::timestamptz, credentials_version = credentials_version + 1
 WHERE tenant_id = @tenant_id AND id = @id AND status = 'disconnected';
+
+-- name: MarkCredentialsInvalid :execrows
+-- Spec 0020 §6: the provider rejected the credentials of version @version. 0 rows: they
+-- were already invalid, or replaced since they were read (a rejection of the old token
+-- never invalidates the new one).
+UPDATE channel_connections
+SET credentials_state = 'invalid', credentials_state_at = @now::timestamptz, updated_at = @now::timestamptz
+WHERE tenant_id = @tenant_id AND id = @id AND status = 'active'
+  AND credentials_state = 'ok' AND credentials_version = @version;
+
+-- name: ReplaceCredentials :execrows
+-- Spec 0020 §7: new verified credentials of the same account for an active connection,
+-- valid again in the same statement. The webhook token does not change. 0 rows: the
+-- connection is not active or is another account.
+UPDATE channel_connections
+SET config = @config::jsonb, credentials_enc = @credentials_enc, key_id = @key_id,
+    credentials_state = 'ok', credentials_state_at = @now::timestamptz,
+    credentials_version = credentials_version + 1, updated_at = @now::timestamptz
+WHERE tenant_id = @tenant_id AND id = @id AND status = 'active' AND external_id = @external_id;

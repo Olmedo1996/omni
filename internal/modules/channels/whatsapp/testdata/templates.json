@@ -1,0 +1,13 @@
+{
+  "data": [
+    {"name": "order_ready", "language": "es_AR", "status": "APPROVED", "category": "UTILITY", "parameter_format": "POSITIONAL",
+     "components": [{"type": "BODY", "text": "Hola {{1}}, tu pedido {{2}} está listo. Gracias {{1}}."}]},
+    {"name": "welcome", "language": "es", "status": "APPROVED", "category": "MARKETING", "parameter_format": "NAMED",
+     "components": [{"type": "HEADER", "format": "TEXT", "text": "Bienvenida"}, {"type": "BODY", "text": "Hola {{first_name}}"}]},
+    {"name": "with_header_var", "language": "es", "status": "APPROVED", "category": "UTILITY",
+     "components": [{"type": "HEADER", "format": "TEXT", "text": "Hola {{1}}"}, {"type": "BODY", "text": "Texto"}]},
+    {"name": "pending_one", "language": "es", "status": "PENDING", "category": "UTILITY",
+     "components": [{"type": "BODY", "text": "x"}]}
+  ],
+  "paging": {"cursors": {"before": "QVFIUmxx", "after": "QVFIUnext"}, "next": "https://graph.example/next"}
+}

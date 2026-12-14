@@ -87,6 +87,9 @@ jobs:
       # Dos usuarios de BD (spec 0002): el dueño migra, omni_api (miembro de omni_app) sirve la API.
       MIGRATION_DATABASE_URL: postgres://omni:omni@localhost:5432/omni?sslmode=disable
       DATABASE_URL: postgres://omni_api:omni_api@localhost:5432/omni?sslmode=disable
+      # WhatsApp contra el Meta falso de cmd/fakemeta (spec 0020): el E2E de WhatsApp lo usa.
+      WHATSAPP_ENABLED: "true"
+      WHATSAPP_GRAPH_BASE_URL: http://127.0.0.1:9099
     steps:
       - uses: actions/checkout@v5
       - run: touch .env
@@ -95,6 +98,8 @@ jobs:
       - name: Backend (migrate, usuario de la app, omni all)
         run: |
           go build -o "$RUNNER_TEMP/omni" ./cmd/omni
+          go build -o "$RUNNER_TEMP/fakemeta" ./cmd/fakemeta
+          nohup "$RUNNER_TEMP/fakemeta" > "$RUNNER_TEMP/fakemeta.log" 2>&1 &
           "$RUNNER_TEMP/omni" migrate up
           bash scripts/db/create-app-user.sh
           nohup "$RUNNER_TEMP/omni" all > "$RUNNER_TEMP/omni.log" 2>&1 &
@@ -107,7 +112,7 @@ jobs:
       - run: pnpm -C web/apps/dashboard exec playwright install --with-deps chromium
       - run: pnpm -C web e2e
       - if: failure()
-        run: cat "$RUNNER_TEMP/omni.log"
+        run: cat "$RUNNER_TEMP/omni.log" "$RUNNER_TEMP/fakemeta.log"
       - if: failure()
         uses: actions/upload-artifact@v4
         with:

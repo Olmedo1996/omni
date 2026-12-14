@@ -1,8 +1,24 @@
 import { Button } from '@omni/ui/components/button';
 import { Skeleton } from '@omni/ui/components/skeleton';
-import { AlertTriangleIcon, CheckCheckIcon, CheckIcon, ClockIcon, StickyNoteIcon } from 'lucide-react';
+import {
+  AlertTriangleIcon,
+  CheckCheckIcon,
+  CheckIcon,
+  ClockIcon,
+  ContactIcon,
+  FileIcon,
+  FileTextIcon,
+  HelpCircleIcon,
+  ImageIcon,
+  type LucideIcon,
+  MapPinIcon,
+  MicIcon,
+  SmileIcon,
+  StickyNoteIcon,
+  VideoIcon,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import type { Message } from '../../domain/conversation';
+import type { ContentType, Message } from '../../domain/conversation';
 import { cx as cn } from '../view-models/classes';
 import { useDateText } from '../view-models/dates';
 import { VirtualList } from './virtual-list';
@@ -26,6 +42,40 @@ function Delivery({ m }: { m: Message }) {
     </span>
   );
 }
+
+const CONTENT_ICONS: Partial<Record<ContentType, LucideIcon>> = {
+  image: ImageIcon,
+  audio: MicIcon,
+  video: VideoIcon,
+  document: FileIcon,
+  sticker: SmileIcon,
+  location: MapPinIcon,
+  contacts: ContactIcon,
+  unsupported: HelpCircleIcon,
+  template: FileTextIcon,
+};
+
+/**
+ * What a message carries when it is not plain text (spec 0020): a label with its kind. Attachments
+ * are not downloaded yet, so the card says where to see them.
+ */
+function ContentLabel({ m }: { m: Message }) {
+  const { t } = useTranslation();
+  const Icon = CONTENT_ICONS[m.contentType];
+  if (!Icon) return null;
+  const label =
+    m.contentType === 'template'
+      ? t('conversations.content.templateNamed', { name: m.templateName ?? '' })
+      : t(`conversations.content.${m.contentType as Exclude<ContentType, 'text' | 'template'>}`);
+  return (
+    <span className="mb-1 flex items-center gap-1 text-xs font-medium opacity-80">
+      <Icon className="size-3" aria-hidden="true" />
+      {label}
+    </span>
+  );
+}
+
+const ATTACHMENTS: readonly ContentType[] = ['image', 'audio', 'video', 'document', 'sticker'];
 
 function Bubble({ m }: { m: Message }) {
   const { t } = useTranslation();
@@ -56,7 +106,14 @@ function Bubble({ m }: { m: Message }) {
             {t('conversations.thread.note')}
           </span>
         ) : null}
+        <ContentLabel m={m} />
         {m.body}
+        {m.contentType === 'unsupported' ? (
+          <span className="block text-xs opacity-80">{t('conversations.content.unsupportedHelp')}</span>
+        ) : null}
+        {ATTACHMENTS.includes(m.contentType) ? (
+          <span className="block text-xs opacity-80">{t('conversations.content.attachmentHelp')}</span>
+        ) : null}
       </div>
       <span className="flex items-center gap-2 text-xs text-muted-foreground">
         {who} · <time dateTime={m.createdAt.toISOString()}>{date(m.createdAt)}</time>

@@ -29,7 +29,7 @@ func (q *Queries) DeleteIdentitiesByContact(ctx context.Context, arg DeleteIdent
 
 const findIdentity = `-- name: FindIdentity :one
 
-SELECT id, tenant_id, contact_id, connection_id, external_id, created_at FROM contact_identities
+SELECT id, tenant_id, contact_id, connection_id, external_id, created_at, last_inbound_at FROM contact_identities
 WHERE tenant_id = $1 AND connection_id = $2 AND external_id = $3
 `
 
@@ -51,6 +51,7 @@ func (q *Queries) FindIdentity(ctx context.Context, arg FindIdentityParams) (Con
 		&i.ConnectionID,
 		&i.ExternalID,
 		&i.CreatedAt,
+		&i.LastInboundAt,
 	)
 	return i, err
 }
@@ -59,7 +60,7 @@ const insertIdentity = `-- name: InsertIdentity :one
 INSERT INTO contact_identities (id, tenant_id, contact_id, connection_id, external_id, created_at)
 VALUES ($1, $2, $3, $4, $5, $6::timestamptz)
 ON CONFLICT (tenant_id, connection_id, external_id) DO NOTHING
-RETURNING id, tenant_id, contact_id, connection_id, external_id, created_at
+RETURNING id, tenant_id, contact_id, connection_id, external_id, created_at, last_inbound_at
 `
 
 type InsertIdentityParams struct {
@@ -90,12 +91,13 @@ func (q *Queries) InsertIdentity(ctx context.Context, arg InsertIdentityParams) 
 		&i.ConnectionID,
 		&i.ExternalID,
 		&i.CreatedAt,
+		&i.LastInboundAt,
 	)
 	return i, err
 }
 
 const listIdentitiesByContact = `-- name: ListIdentitiesByContact :many
-SELECT id, tenant_id, contact_id, connection_id, external_id, created_at FROM contact_identities
+SELECT id, tenant_id, contact_id, connection_id, external_id, created_at, last_inbound_at FROM contact_identities
 WHERE tenant_id = $1 AND contact_id = $2
 ORDER BY created_at, id
 `
@@ -121,6 +123,7 @@ func (q *Queries) ListIdentitiesByContact(ctx context.Context, arg ListIdentitie
 			&i.ConnectionID,
 			&i.ExternalID,
 			&i.CreatedAt,
+			&i.LastInboundAt,
 		); err != nil {
 			return nil, err
 		}
@@ -130,4 +133,58 @@ func (q *Queries) ListIdentitiesByContact(ctx context.Context, arg ListIdentitie
 		return nil, err
 	}
 	return items, nil
+}
+
+const replyIdentity = `-- name: ReplyIdentity :one
+SELECT id, tenant_id, contact_id, connection_id, external_id, created_at, last_inbound_at FROM contact_identities
+WHERE tenant_id = $1 AND contact_id = $2 AND connection_id = $3
+ORDER BY last_inbound_at DESC NULLS LAST, created_at DESC, id
+LIMIT 1
+`
+
+type ReplyIdentityParams struct {
+	TenantID     uuid.UUID
+	ContactID    uuid.UUID
+	ConnectionID uuid.UUID
+}
+
+// The identity to answer a contact on a connection: the one the contact wrote from last.
+func (q *Queries) ReplyIdentity(ctx context.Context, arg ReplyIdentityParams) (ContactIdentity, error) {
+	row := q.db.QueryRow(ctx, replyIdentity, arg.TenantID, arg.ContactID, arg.ConnectionID)
+	var i ContactIdentity
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.ContactID,
+		&i.ConnectionID,
+		&i.ExternalID,
+		&i.CreatedAt,
+		&i.LastInboundAt,
+	)
+	return i, err
+}
+
+const touchIdentityInbound = `-- name: TouchIdentityInbound :exec
+UPDATE contact_identities
+SET last_inbound_at = GREATEST(COALESCE(last_inbound_at, $1::timestamptz), $1::timestamptz)
+WHERE tenant_id = $2 AND connection_id = $3 AND external_id = $4
+`
+
+type TouchIdentityInboundParams struct {
+	At           time.Time
+	TenantID     uuid.UUID
+	ConnectionID uuid.UUID
+	ExternalID   string
+}
+
+// The contact wrote at @at (the provider's time). Monotonic: a message that arrives late
+// never moves the window back (spec 0020 §5.2).
+func (q *Queries) TouchIdentityInbound(ctx context.Context, arg TouchIdentityInboundParams) error {
+	_, err := q.db.Exec(ctx, touchIdentityInbound,
+		arg.At,
+		arg.TenantID,
+		arg.ConnectionID,
+		arg.ExternalID,
+	)
+	return err
 }

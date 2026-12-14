@@ -46,6 +46,32 @@ type Inboxes interface {
 	Channel(ctx context.Context, inbox uuid.UUID) (connection uuid.UUID, provider string, err error)
 }
 
+// ChannelCaps are what the channel of a conversation supports beyond plain text (spec
+// 0020). The zero value is a channel without window, templates or limit of its own.
+type ChannelCaps struct {
+	ReplyWindow   time.Duration
+	Templates     bool
+	MaxTextLength int
+}
+
+// Channels is what conversations needs of the providers (integrations, adapted).
+type Channels interface {
+	// Capabilities of the provider with that key (none when unknown).
+	Capabilities(provider string) ChannelCaps
+	// RenderTemplate finds the approved template of the connection and fills its body
+	// with the values. It may call the provider: ctx must have no transaction. Errors:
+	// domain.ErrTemplateNotFound, ErrTemplateVariables, ErrCapabilityUnsupported,
+	// ErrCredentialsInvalid, ErrProviderUnavailable, ErrNotConnected.
+	RenderTemplate(ctx context.Context, connection uuid.UUID, t domain.TemplateRequest) (string, error)
+}
+
+func (s *Service) caps(provider string) ChannelCaps {
+	if s.d.Channels == nil {
+		return ChannelCaps{}
+	}
+	return s.d.Channels.Capabilities(provider)
+}
+
 // Teams is what conversations needs of the teams module (spec 0019), in the transaction of ctx.
 type Teams interface {
 	// Exists reports whether the team is one of the company of ctx.
@@ -62,6 +88,10 @@ type Contacts interface {
 	// is not blocked, deleted or erased. A contact that does not exist (or is another
 	// company's) is domain.ErrNotFound.
 	Writable(ctx context.Context, contact uuid.UUID) (bool, error)
+	// ReplyTarget is how to address the contact on a connection (its id at the provider)
+	// and when it last wrote there (nil: never). domain.ErrNotFound when it has no
+	// identity on the connection.
+	ReplyTarget(ctx context.Context, contact, connection uuid.UUID) (ref string, lastInbound *time.Time, err error)
 }
 
 // ListFilter selects conversations. Zero values mean "any".
@@ -163,9 +193,12 @@ type Deps struct {
 	Inboxes   Inboxes
 	Contacts  Contacts
 	Teams     Teams // nil in processes that never list nor hand over (the worker)
-	Clock     clock.Clock
-	IDs       interface{ New() uuid.UUID }
-	Logger    *slog.Logger
+	// Channels is nil in processes that never send nor show a conversation (the worker):
+	// then no channel has capabilities.
+	Channels Channels
+	Clock    clock.Clock
+	IDs      interface{ New() uuid.UUID }
+	Logger   *slog.Logger
 }
 
 // Service is the conversations use cases.

@@ -1,6 +1,7 @@
 package domain_test
 
 import (
+	"errors"
 	"strings"
 	"testing"
 
@@ -21,13 +22,14 @@ func TestDeliveryNeverGoesBack(t *testing.T) {
 	}
 }
 
-func TestFailedOnlyBeforeConfirmation(t *testing.T) {
-	for _, from := range []domain.Delivery{domain.DeliveryPending, domain.DeliveryUnknown} {
+func TestFailedOnlyBeforeDelivery(t *testing.T) {
+	// Spec 0020 §5.4: a provider may report a failure after accepting the message (sent).
+	for _, from := range []domain.Delivery{domain.DeliveryPending, domain.DeliveryUnknown, domain.DeliverySent} {
 		if !from.CanAdvance(domain.DeliveryFailed) {
 			t.Errorf("%s should fail", from)
 		}
 	}
-	for _, from := range []domain.Delivery{domain.DeliverySent, domain.DeliveryDelivered, domain.DeliveryRead, domain.DeliveryFailed} {
+	for _, from := range []domain.Delivery{domain.DeliveryDelivered, domain.DeliveryRead, domain.DeliveryFailed} {
 		if from.CanAdvance(domain.DeliveryFailed) {
 			t.Errorf("%s must not become failed", from)
 		}
@@ -45,5 +47,12 @@ func TestValidateBody(t *testing.T) {
 	}
 	if domain.ValidateClientID("") == nil || domain.ValidateClientID(strings.Repeat("x", 101)) == nil || domain.ValidateClientID("c-1") != nil {
 		t.Error("client id validation")
+	}
+}
+
+func TestPermanentErrorIsPermanent(t *testing.T) {
+	var err error = &domain.PermanentError{Code: "131047"}
+	if !errors.Is(err, domain.ErrPermanentDelivery) {
+		t.Error("a coded permanent failure must be ErrPermanentDelivery")
 	}
 }

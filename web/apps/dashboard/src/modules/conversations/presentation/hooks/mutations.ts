@@ -9,7 +9,14 @@ import { CONVERSATIONS_KEY } from './queries';
 function useRefresh() {
   const qc = useQueryClient();
   return (conversation?: Conversation, id?: string) => {
-    if (conversation) qc.setQueryData([...CONVERSATIONS_KEY, 'detail', conversation.id], conversation);
+    // Only GET /conversations/{id} carries the window and the channel: keep them until it refetches.
+    if (conversation) {
+      qc.setQueryData<Conversation>([...CONVERSATIONS_KEY, 'detail', conversation.id], (old) => ({
+        ...conversation,
+        replyWindow: conversation.replyWindow ?? old?.replyWindow,
+        channel: conversation.channel ?? old?.channel,
+      }));
+    }
     void qc.invalidateQueries({ queryKey: [...CONVERSATIONS_KEY, 'list'] });
     void qc.invalidateQueries({ queryKey: [...CONVERSATIONS_KEY, 'counts'] });
     const target = conversation?.id ?? id;

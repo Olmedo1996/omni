@@ -68,3 +68,45 @@ func (Provider) Verify(ctx context.Context, a integrations.Account) error {
 	}
 	return nil
 }
+
+var _ integrations.TemplateSource = Provider{}
+
+// Capabilities implements integrations.Capable: the fake channel has templates, so the
+// template picker can be tried without a Meta account (spec 0020). It has no reply window.
+func (Provider) Capabilities() integrations.Capabilities {
+	return integrations.Capabilities{Templates: true}
+}
+
+// templates is the fixed catalogue of every fake account.
+var templates = []integrations.Template{
+	{Name: "order_ready", Language: "es", Category: "utility", Body: "Hola {{1}}, tu pedido {{2}} está listo.",
+		Variables: []string{"1", "2"}},
+	{Name: "welcome", Language: "es", Category: "marketing", Body: "Hola {{first_name}}, gracias por escribirnos.",
+		Named: true, Variables: []string{"first_name"}},
+}
+
+// Templates implements integrations.TemplateSource: the fixed catalogue is the first and
+// only page, any cursor reads an empty one. The tokens "invalid" and "down" fail as in
+// Verify.
+func (p Provider) Templates(ctx context.Context, a integrations.Account, cursor string) (integrations.TemplatePage, error) {
+	if err := p.Verify(ctx, a); err != nil {
+		return integrations.TemplatePage{}, err
+	}
+	if cursor != "" {
+		return integrations.TemplatePage{}, nil
+	}
+	return integrations.TemplatePage{Templates: templates}, nil
+}
+
+// Template implements integrations.TemplateSource.
+func (p Provider) Template(ctx context.Context, a integrations.Account, name, language string) (integrations.Template, error) {
+	if err := p.Verify(ctx, a); err != nil {
+		return integrations.Template{}, err
+	}
+	for _, t := range templates {
+		if t.Name == name && t.Language == language {
+			return t, nil
+		}
+	}
+	return integrations.Template{}, integrations.ErrTemplateNotFound
+}

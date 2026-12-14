@@ -75,7 +75,7 @@ func (s *Service) List(ctx context.Context, includeArchived bool) ([]InboxView, 
 		}
 		out = make([]InboxView, 0, len(list))
 		for _, in := range list {
-			out = append(out, InboxView{Inbox: in, MyAccess: access(a), Connection: connectionView(conns[in.ConnectionID], a.Admin, "")})
+			out = append(out, InboxView{Inbox: in, MyAccess: access(a), Connection: connectionView(conns[in.ConnectionID], a.Admin, integrations.Details{})})
 		}
 		return nil
 	})
@@ -111,13 +111,13 @@ func (s *Service) view(ctx context.Context, a Actor, id uuid.UUID) (InboxView, e
 		if err != nil {
 			return InboxView{}, err
 		}
-		cv = connectionView(d.Connection, true, d.WebhookURL)
+		cv = connectionView(d.Connection, true, d)
 	} else {
 		c, err := s.d.Connections.Get(ctx, in.ConnectionID)
 		if err != nil {
 			return InboxView{}, err
 		}
-		cv = connectionView(c, false, "")
+		cv = connectionView(c, false, integrations.Details{})
 	}
 	return InboxView{Inbox: in, MyAccess: access(a), Connection: cv}, nil
 }

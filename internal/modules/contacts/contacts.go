@@ -43,6 +43,8 @@ type (
 	ResolveInput = app.ResolveInput
 	// ResolveResult is the contact of a sender and what happened to it.
 	ResolveResult = app.ResolveResult
+	// Identity is how a contact is known on a connection.
+	Identity = domain.Identity
 )
 
 // Errors other modules can test for.
@@ -97,6 +99,12 @@ func New(d Deps) *Module {
 // when the result is Blocked. Safe to call concurrently for the same sender.
 func (m *Module) ResolveByIdentity(ctx context.Context, in ResolveInput) (ResolveResult, error) {
 	return m.svc.ResolveByIdentity(ctx, in)
+}
+
+// ReplyIdentity is the identity to answer the contact on a connection (the one it wrote
+// from last) with when it last wrote, in the transaction of ctx. ErrNotFound when none.
+func (m *Module) ReplyIdentity(ctx context.Context, contactID, connectionID uuid.UUID) (Identity, error) {
+	return m.svc.ReplyIdentity(ctx, contactID, connectionID)
 }
 
 // IsBlocked reports whether the contact is blocked. A conversation or an agent that wants to

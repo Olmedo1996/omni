@@ -3,6 +3,7 @@ package app_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -71,7 +72,8 @@ func TestVerify_CallsTheProviderWithoutATransaction(t *testing.T) {
 	e := newEnv(t)
 	p, err := e.svc.Prepare(e.ctx(), "fake_one", cfg(account), cred(secretToken))
 	require.NoError(t, err)
-	require.NoError(t, e.svc.Verify(e.ctx(), p))
+	_, err = e.svc.Verify(e.ctx(), p)
+	require.NoError(t, err)
 	require.Equal(t, 1, e.prov.verified)
 	require.False(t, e.prov.verifyCtxInTx, "the provider is called outside any transaction")
 }
@@ -81,13 +83,28 @@ func TestVerify_CutsProviderErrorsDown(t *testing.T) {
 	p, _ := e.svc.Prepare(e.ctx(), "fake_one", cfg(account), cred(secretToken))
 
 	e.prov.verifyErr = errors.New("HTTP 401 for token " + secretToken)
-	err := e.svc.Verify(e.ctx(), p)
+	_, err := e.svc.Verify(e.ctx(), p)
 	require.ErrorIs(t, err, domain.ErrUnavailable)
 	require.NotContains(t, err.Error(), secretToken)
 
 	e.prov.verifyErr = errors.Join(domain.ErrRejected, errors.New("bad "+secretToken))
-	err = e.svc.Verify(e.ctx(), p)
+	_, err = e.svc.Verify(e.ctx(), p)
 	require.Equal(t, domain.ErrRejected, err, "exactly the sentinel: no provider text")
+}
+
+func TestVerify_KeepsAValidRejectionCode(t *testing.T) {
+	e := newEnv(t)
+	p, _ := e.svc.Prepare(e.ctx(), "fake_one", cfg(account), cred(secretToken))
+
+	e.prov.verifyErr = fmt.Errorf("wrapped: %w", &domain.RejectedError{Code: "phone_not_in_business_account"})
+	_, err := e.svc.Verify(e.ctx(), p)
+	var rej *domain.RejectedError
+	require.ErrorAs(t, err, &rej)
+	require.Equal(t, "phone_not_in_business_account", rej.Code)
+
+	e.prov.verifyErr = &domain.RejectedError{Code: "Text from " + secretToken}
+	_, err = e.svc.Verify(e.ctx(), p)
+	require.Equal(t, domain.ErrRejected, err, "a code that is not a fixed word is dropped")
 }
 
 func TestConnectTx_StoresEncryptedAndBoundToItsRow(t *testing.T) {
@@ -169,7 +186,7 @@ func TestNothingSecretIsLogged(t *testing.T) {
 	e := newEnv(t)
 	p, _ := e.svc.Prepare(e.ctx(), "fake_one", cfg(account), cred(secretToken))
 	e.prov.verifyErr = errors.New("boom " + secretToken)
-	_ = e.svc.Verify(e.ctx(), p)
+	_, _ = e.svc.Verify(e.ctx(), p)
 	e.prov.verifyErr = nil
 	c, err := e.svc.ConnectTx(e.ctx(), p, uuid.New())
 	require.NoError(t, err)

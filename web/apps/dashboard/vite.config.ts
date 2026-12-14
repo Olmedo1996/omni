@@ -14,6 +14,7 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     // In development the API runs on :8080; the dashboard calls relative /api/... URLs.
-    proxy: { '/api': 'http://127.0.0.1:8080' },
+    // /webhooks too: the webhook URL of an inbox is built on APP_PUBLIC_URL (this server in development).
+    proxy: { '/api': 'http://127.0.0.1:8080', '/webhooks': 'http://127.0.0.1:8080' },
   },
 });

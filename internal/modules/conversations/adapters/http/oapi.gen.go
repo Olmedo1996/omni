@@ -142,6 +142,48 @@ func (e ConversationPriority) Valid() bool {
 	}
 }
 
+// Defines values for MessageContentType.
+const (
+	MessageContentTypeAudio       MessageContentType = "audio"
+	MessageContentTypeContacts    MessageContentType = "contacts"
+	MessageContentTypeDocument    MessageContentType = "document"
+	MessageContentTypeImage       MessageContentType = "image"
+	MessageContentTypeLocation    MessageContentType = "location"
+	MessageContentTypeSticker     MessageContentType = "sticker"
+	MessageContentTypeTemplate    MessageContentType = "template"
+	MessageContentTypeText        MessageContentType = "text"
+	MessageContentTypeUnsupported MessageContentType = "unsupported"
+	MessageContentTypeVideo       MessageContentType = "video"
+)
+
+// Valid indicates whether the value is a known member of the MessageContentType enum.
+func (e MessageContentType) Valid() bool {
+	switch e {
+	case MessageContentTypeAudio:
+		return true
+	case MessageContentTypeContacts:
+		return true
+	case MessageContentTypeDocument:
+		return true
+	case MessageContentTypeImage:
+		return true
+	case MessageContentTypeLocation:
+		return true
+	case MessageContentTypeSticker:
+		return true
+	case MessageContentTypeTemplate:
+		return true
+	case MessageContentTypeText:
+		return true
+	case MessageContentTypeUnsupported:
+		return true
+	case MessageContentTypeVideo:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MessageDeliveryStatus.
 const (
 	MessageDeliveryStatusDelivered MessageDeliveryStatus = "delivered"
@@ -232,10 +274,32 @@ func (e MessageSenderType) Valid() bool {
 	}
 }
 
+// Defines values for ReplyWindowState.
+const (
+	ReplyWindowStateClosed ReplyWindowState = "closed"
+	ReplyWindowStateNone   ReplyWindowState = "none"
+	ReplyWindowStateOpen   ReplyWindowState = "open"
+)
+
+// Valid indicates whether the value is a known member of the ReplyWindowState enum.
+func (e ReplyWindowState) Valid() bool {
+	switch e {
+	case ReplyWindowStateClosed:
+		return true
+	case ReplyWindowStateNone:
+		return true
+	case ReplyWindowStateOpen:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SendMessageRequestKind.
 const (
-	SendMessageRequestKindMessage SendMessageRequestKind = "message"
-	SendMessageRequestKindNote    SendMessageRequestKind = "note"
+	SendMessageRequestKindMessage  SendMessageRequestKind = "message"
+	SendMessageRequestKindNote     SendMessageRequestKind = "note"
+	SendMessageRequestKindTemplate SendMessageRequestKind = "template"
 )
 
 // Valid indicates whether the value is a known member of the SendMessageRequestKind enum.
@@ -244,6 +308,8 @@ func (e SendMessageRequestKind) Valid() bool {
 	case SendMessageRequestKindMessage:
 		return true
 	case SendMessageRequestKindNote:
+		return true
+	case SendMessageRequestKindTemplate:
 		return true
 	default:
 		return false
@@ -315,12 +381,24 @@ type AssignConversationRequest struct {
 	UserId *openapi_types.UUID `json:"user_id"`
 }
 
+// ChannelFeatures What the channel of the conversation can send (spec 0020), so the composer offers only that. Only in GET /conversations/{id}.
+type ChannelFeatures struct {
+	// MaxTextLength Most characters of a free text message on this channel; absent when the channel sets none.
+	MaxTextLength *int `json:"max_text_length,omitempty"`
+
+	// Templates Approved templates can be sent (GET /inboxes/{id}/templates lists them).
+	Templates bool `json:"templates"`
+}
+
 // Conversation A conversation between a contact and a company through one inbox (spec 0011).
 type Conversation struct {
 	// AssigneeId The owner (spec 0014); null while the conversation is in the queue.
 	AssigneeId *openapi_types.UUID `json:"assignee_id"`
-	ContactId  openapi_types.UUID  `json:"contact_id"`
-	CreatedAt  time.Time           `json:"created_at"`
+
+	// Channel What the channel of the conversation can send (spec 0020), so the composer offers only that. Only in GET /conversations/{id}.
+	Channel   *ChannelFeatures   `json:"channel,omitempty"`
+	ContactId openapi_types.UUID `json:"contact_id"`
+	CreatedAt time.Time          `json:"created_at"`
 
 	// FirstReplyAt When a person first answered the contact; absent until then.
 	FirstReplyAt   *time.Time         `json:"first_reply_at,omitempty"`
@@ -338,10 +416,13 @@ type Conversation struct {
 	LastSeq int64 `json:"last_seq"`
 
 	// Number Visible number, unique per company.
-	Number     int64                `json:"number"`
-	Priority   ConversationPriority `json:"priority"`
-	ResolvedAt *time.Time           `json:"resolved_at"`
-	Status     ConversationStatus   `json:"status"`
+	Number   int64                `json:"number"`
+	Priority ConversationPriority `json:"priority"`
+
+	// ReplyWindow Whether free text can be sent now (spec 0020). none: the channel has no window. open: until closes_at. closed: only a template can be sent. Only in GET /conversations/{id}.
+	ReplyWindow *ReplyWindow       `json:"reply_window,omitempty"`
+	ResolvedAt  *time.Time         `json:"resolved_at"`
+	Status      ConversationStatus `json:"status"`
 
 	// Tags Free-form tags (spec 0018), lowercase.
 	Tags []string `json:"tags"`
@@ -427,19 +508,27 @@ type MarkReadRequest struct {
 
 // Message defines model for Message.
 type Message struct {
-	Body            string                `json:"body"`
-	ClientMessageId *string               `json:"client_message_id"`
-	ConversationId  openapi_types.UUID    `json:"conversation_id"`
-	CreatedAt       time.Time             `json:"created_at"`
-	DeliveryStatus  MessageDeliveryStatus `json:"delivery_status"`
-	Direction       MessageDirection      `json:"direction"`
-	FailureCode     *string               `json:"failure_code"`
-	Id              openapi_types.UUID    `json:"id"`
-	Kind            MessageKind           `json:"kind"`
-	SenderId        *openapi_types.UUID   `json:"sender_id"`
-	SenderType      MessageSenderType     `json:"sender_type"`
-	Seq             int64                 `json:"seq"`
+	Body            string  `json:"body"`
+	ClientMessageId *string `json:"client_message_id"`
+
+	// ContentType What the message is. For media, body holds the caption or the file name (spec 0020).
+	ContentType      MessageContentType    `json:"content_type"`
+	ConversationId   openapi_types.UUID    `json:"conversation_id"`
+	CreatedAt        time.Time             `json:"created_at"`
+	DeliveryStatus   MessageDeliveryStatus `json:"delivery_status"`
+	Direction        MessageDirection      `json:"direction"`
+	FailureCode      *string               `json:"failure_code"`
+	Id               openapi_types.UUID    `json:"id"`
+	Kind             MessageKind           `json:"kind"`
+	SenderId         *openapi_types.UUID   `json:"sender_id"`
+	SenderType       MessageSenderType     `json:"sender_type"`
+	Seq              int64                 `json:"seq"`
+	TemplateLanguage *string               `json:"template_language,omitempty"`
+	TemplateName     *string               `json:"template_name,omitempty"`
 }
+
+// MessageContentType What the message is. For media, body holds the caption or the file name (spec 0020).
+type MessageContentType string
 
 // MessageDeliveryStatus defines model for Message.DeliveryStatus.
 type MessageDeliveryStatus string
@@ -511,19 +600,31 @@ type Problem struct {
 	Type string `json:"type"`
 }
 
-// SendMessageRequest defines model for SendMessageRequest.
-type SendMessageRequest struct {
-	Body string `json:"body"`
-
-	// ClientMessageId Idempotency key chosen by the composer; the same one returns the same message.
-	ClientMessageId string                 `json:"client_message_id"`
-	Kind            SendMessageRequestKind `json:"kind"`
-
-	// LastSeenSeq Last contact message the composer had on screen; if the contact wrote after it the answer is 409 new_messages.
-	LastSeenSeq *int64 `json:"last_seen_seq,omitempty"`
+// ReplyWindow Whether free text can be sent now (spec 0020). none: the channel has no window. open: until closes_at. closed: only a template can be sent. Only in GET /conversations/{id}.
+type ReplyWindow struct {
+	ClosesAt *time.Time       `json:"closes_at,omitempty"`
+	State    ReplyWindowState `json:"state"`
 }
 
-// SendMessageRequestKind defines model for SendMessageRequest.Kind.
+// ReplyWindowState defines model for ReplyWindow.State.
+type ReplyWindowState string
+
+// SendMessageRequest defines model for SendMessageRequest.
+type SendMessageRequest struct {
+	Body *string `json:"body,omitempty"`
+
+	// ClientMessageId Idempotency key chosen by the composer; the same one returns the same message.
+	ClientMessageId string `json:"client_message_id"`
+
+	// Kind message and note need body; template needs template and sends an approved template, also with the reply window closed.
+	Kind SendMessageRequestKind `json:"kind"`
+
+	// LastSeenSeq Last contact message the composer had on screen; if the contact wrote after it the answer is 409 new_messages.
+	LastSeenSeq *int64          `json:"last_seen_seq,omitempty"`
+	Template    *TemplateToSend `json:"template,omitempty"`
+}
+
+// SendMessageRequestKind message and note need body; template needs template and sends an approved template, also with the reply window closed.
 type SendMessageRequestKind string
 
 // SetPriorityRequest defines model for SetPriorityRequest.
@@ -557,6 +658,15 @@ type TagList struct {
 type TagUse struct {
 	Tag  string `json:"tag"`
 	Uses int64  `json:"uses"`
+}
+
+// TemplateToSend defines model for TemplateToSend.
+type TemplateToSend struct {
+	Language string `json:"language"`
+	Name     string `json:"name"`
+
+	// Variables The value of each body variable, by position ("1") or by name.
+	Variables *map[string]string `json:"variables,omitempty"`
 }
 
 // IfMatchParameter defines model for IfMatchParameter.

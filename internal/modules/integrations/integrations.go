@@ -42,12 +42,32 @@ type (
 	FieldError = domain.FieldError
 	// AccountInUseError says who holds an account that is already connected.
 	AccountInUseError = domain.AccountInUseError
+	// RejectedError is a rejection with a code (see domain.RejectedError).
+	RejectedError = domain.RejectedError
+	// Describer is the optional provider interface that describes an account.
+	Describer = domain.Describer
+	// Capable is a provider with capabilities.
+	Capable = domain.Capable
 	// Details is a connection with its configuration and webhook URL (administrators).
 	Details = domain.Details
 	// ProviderInfo is a provider as the API lists it.
 	ProviderInfo = app.Info
 	// Prepared is an account whose fields were validated; Verify and ConnectTx take it.
 	Prepared = app.Prepared
+	// Capabilities are what a channel supports (spec 0020).
+	Capabilities = domain.Capabilities
+	// Sending is an active connection with its decrypted credentials (spec 0020).
+	Sending = app.Sending
+	// CredentialsState is whether the provider accepted the credentials when last used.
+	CredentialsState = domain.CredentialsState
+	// Template is a message template approved at the provider (spec 0020).
+	Template = domain.Template
+	// TemplatePage is one page of the templates of a connection.
+	TemplatePage = domain.TemplatePage
+	// TemplateSource is a provider that sends approved templates.
+	TemplateSource = domain.TemplateSource
+	// Cache keeps provider answers for a short time.
+	Cache = app.Cache
 )
 
 // Constants and errors, re-exported.
@@ -56,6 +76,8 @@ const (
 	KindSecret         = domain.KindSecret
 	StatusActive       = domain.StatusActive
 	StatusDisconnected = domain.StatusDisconnected
+	CredentialsOK      = domain.CredentialsOK
+	CredentialsInvalid = domain.CredentialsInvalid
 )
 
 // Errors of the provider contract and the registry, re-exported.
@@ -69,7 +91,20 @@ var (
 	ErrUnknownProvider    = domain.ErrUnknownProvider
 	ErrExternalIDMismatch = domain.ErrExternalIDMismatch
 	ErrNotDisconnected    = domain.ErrNotDisconnected
+	ErrNotActive          = domain.ErrNotActive
+	ErrTemplateNotFound   = domain.ErrTemplateNotFound
+	ErrUnsupported        = domain.ErrUnsupported
+	ErrCredentialsInvalid = domain.ErrCredentialsInvalid
 )
+
+// Limits of templates, re-exported.
+const (
+	MaxTemplateValueLen  = domain.MaxTemplateValueLen
+	MaxTemplateVariables = domain.MaxTemplateVariables
+)
+
+// BodyVariables returns the variables of a template body in order of first use.
+func BodyVariables(body string, named bool) []string { return domain.BodyVariables(body, named) }
 
 // Deps are what the module needs. A zero Deps is enough to register providers (tests).
 type Deps struct {
@@ -79,6 +114,8 @@ type Deps struct {
 	Clock   clock.Clock
 	// PublicURL is APP_PUBLIC_URL: the base of the webhook URLs.
 	PublicURL string
+	// Cache keeps provider answers, such as templates, for a short time; nil: no cache.
+	Cache Cache
 }
 
 // Module is the integrations module.
@@ -99,7 +136,7 @@ func New(d Deps) *Module {
 	return &Module{registry: reg, svc: app.NewService(app.Deps{
 		Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Registry: reg, Keyring: d.Keyring,
 		Clock: d.Clock, IDs: id.Random{}, Random: rand.Reader, Logger: d.Logger,
-		PublicURL: strings.TrimRight(d.PublicURL, "/"),
+		PublicURL: strings.TrimRight(d.PublicURL, "/"), Cache: d.Cache,
 	})}
 }
 
@@ -108,6 +145,9 @@ func (m *Module) Register(p Provider) error { return m.registry.Register(p) }
 
 // Freeze closes provider registration.
 func (m *Module) Freeze() { m.registry.Freeze() }
+
+// Capabilities returns what the provider with key supports (none when unknown).
+func (m *Module) Capabilities(provider string) Capabilities { return m.registry.Capabilities(provider) }
 
 // Providers lists the registered providers, sorted by key.
 func (m *Module) Providers() []ProviderInfo { return m.registry.List() }
@@ -118,8 +158,11 @@ func (m *Module) Prepare(ctx context.Context, provider string, config, credentia
 	return m.svc.Prepare(ctx, provider, config, credentials)
 }
 
-// Verify asks the provider whether the credentials work. ctx must have no transaction.
-func (m *Module) Verify(ctx context.Context, p Prepared) error { return m.svc.Verify(ctx, p) }
+// Verify asks the provider whether the credentials work and returns p with what the
+// provider described of the account (if any) in its config. ctx must have no transaction.
+func (m *Module) Verify(ctx context.Context, p Prepared) (Prepared, error) {
+	return m.svc.Verify(ctx, p)
+}
 
 // ConnectTx stores the account as an active connection in the transaction of ctx. A taken
 // account is an *AccountInUseError.
@@ -133,7 +176,8 @@ func (m *Module) Get(ctx context.Context, id uuid.UUID) (Connection, error) {
 }
 
 // Record counts a change of a connection that the caller saw fail or succeed
-// (action: created|reconnected|disconnected|archived; result: ok|conflict|rejected|unavailable).
+// (action: created|reconnected|credentials_replaced|disconnected|archived; result:
+// ok|conflict|rejected|unavailable).
 func (m *Module) Record(ctx context.Context, provider, action, result string) {
 	m.svc.Record(ctx, provider, action, result)
 }
@@ -174,4 +218,42 @@ func (m *Module) ResolveWebhookSecrets(ctx context.Context, token string) (Conne
 // decides who may see the configuration.
 func (m *Module) List(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Connection, error) {
 	return m.svc.List(ctx, ids)
+}
+
+// SendingCredentials returns an active connection with its decrypted credentials, for an
+// outbound adapter. It opens its own transaction; ctx must have none. The caller must not
+// log or store the credentials.
+func (m *Module) SendingCredentials(ctx context.Context, id uuid.UUID) (Sending, error) {
+	return m.svc.SendingCredentials(ctx, id)
+}
+
+// MarkCredentialsInvalid records that the provider rejected the credentials of version.
+// It reports whether this call changed the state. ctx must have no transaction.
+func (m *Module) MarkCredentialsInvalid(ctx context.Context, id uuid.UUID, version int32) (bool, error) {
+	return m.svc.MarkCredentialsInvalid(ctx, id, version)
+}
+
+// ReplaceCredentialsTx stores new verified credentials of the same account for an active
+// connection, in the transaction of ctx. The webhook token does not change.
+func (m *Module) ReplaceCredentialsTx(ctx context.Context, id uuid.UUID, p Prepared) (Connection, error) {
+	return m.svc.ReplaceCredentialsTx(ctx, id, p)
+}
+
+// PrepareReplacement validates new credentials for an active connection against the
+// account it already has, with no network. Verify it, then call ReplaceCredentialsTx.
+func (m *Module) PrepareReplacement(ctx context.Context, id uuid.UUID, credentials map[string]string) (Prepared, error) {
+	return m.svc.PrepareReplacement(ctx, id, credentials)
+}
+
+// Templates returns one page of the approved templates of an active connection (spec
+// 0020), from a short cache when there is one. ctx must have no transaction. Errors:
+// ErrNotFound, ErrUnsupported, ErrCredentialsInvalid, ErrUnavailable, *ValidationError.
+func (m *Module) Templates(ctx context.Context, id uuid.UUID, cursor string) (TemplatePage, error) {
+	return m.svc.Templates(ctx, id, cursor)
+}
+
+// Template returns the approved template with that name and language; as Templates, plus
+// ErrTemplateNotFound.
+func (m *Module) Template(ctx context.Context, id uuid.UUID, name, language string) (Template, error) {
+	return m.svc.Template(ctx, id, name, language)
 }

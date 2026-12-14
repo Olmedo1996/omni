@@ -6,6 +6,7 @@ import {
   listConversationMessages,
   listConversations,
   listConversationTags,
+  listInboxTemplates,
   markConversationRead,
   reopenConversation,
   resolveConversation,
@@ -18,6 +19,7 @@ import {
 import { ApiError, UnauthenticatedError } from '@/shared/http/api-error';
 
 import {
+  CONTENT_TYPES,
   type Conversation,
   type ConversationCounts,
   type ConversationFilter,
@@ -26,22 +28,30 @@ import {
   filterParams,
   type Message,
   type MessagePage,
+  type MessageTemplate,
   type OutgoingMessage,
   PRIORITIES,
   type Priority,
+  type ReplyWindow,
   type TagUse,
   type TeamScope,
+  type TemplatePage,
   teamParams,
 } from '../domain/conversation';
 import {
   AlreadyClaimedError,
+  ChannelError,
   ForbiddenError,
+  InvalidMessageError,
   InvalidTagsError,
   NewMessagesError,
   NotAssignableError,
   NotAssigneeError,
   NotFoundError,
   RateLimitedError,
+  ReplyWindowClosedError,
+  TemplateNotFoundError,
+  TemplateVariablesError,
   UnknownTeamError,
   VersionConflictError,
 } from '../domain/errors';
@@ -71,6 +81,14 @@ const CODES: Record<string, () => Error> = {
   version_conflict: () => new VersionConflictError(),
   invalid_tags: () => new InvalidTagsError(),
   unknown_team: () => new UnknownTeamError(),
+  reply_window_closed: () => new ReplyWindowClosedError(),
+  template_not_found: () => new TemplateNotFoundError(),
+  template_variables: () => new TemplateVariablesError(),
+  invalid_message: () => new InvalidMessageError(),
+  credentials_invalid: () => new ChannelError('credentials_invalid'),
+  not_connected: () => new ChannelError('not_connected'),
+  provider_unavailable: () => new ChannelError('provider_unavailable'),
+  capability_unsupported: () => new ChannelError('capability_unsupported'),
 };
 
 /** Translates a failed response (problem+json) into a domain error. */
@@ -129,7 +147,36 @@ function toConversation(res: Res, c: unknown): Conversation {
         : null,
     firstReplyAt: str(c.first_reply_at) ? new Date(c.first_reply_at) : null,
     teamId: nullableStr(c.team_id),
+    ...(toWindow(c.reply_window) ? { replyWindow: toWindow(c.reply_window) } : {}),
+    ...(isRec(c.channel)
+      ? {
+          channel: {
+            templates: c.channel.templates === true,
+            maxTextLength: num(c.channel.max_text_length) ? c.channel.max_text_length : null,
+          },
+        }
+      : {}),
   };
+}
+
+function toWindow(w: unknown): ReplyWindow | undefined {
+  if (!isRec(w) || (w.state !== 'open' && w.state !== 'closed' && w.state !== 'none')) return undefined;
+  return { state: w.state, closesAt: str(w.closes_at) ? new Date(w.closes_at) : null };
+}
+
+function toTemplate(res: Res, t: unknown): MessageTemplate {
+  if (
+    !isRec(t) ||
+    !str(t.name) ||
+    !str(t.language) ||
+    !str(t.category) ||
+    !str(t.body) ||
+    !Array.isArray(t.variables) ||
+    !t.variables.every(str)
+  ) {
+    throw bad(res);
+  }
+  return { name: t.name, language: t.language, category: t.category, body: t.body, variables: t.variables };
 }
 
 function toMessage(res: Res, m: unknown): Message {
@@ -160,6 +207,11 @@ function toMessage(res: Res, m: unknown): Message {
     deliveryStatus: m.delivery_status as DeliveryStatus,
     failureCode: nullableStr(m.failure_code),
     createdAt: new Date(m.created_at),
+    // An unknown kind from a newer backend shows as unsupported, never breaks the thread.
+    contentType:
+      CONTENT_TYPES.find((c) => c === m.content_type) ?? (m.content_type === undefined ? 'text' : 'unsupported'),
+    templateName: nullableStr(m.template_name),
+    templateLanguage: nullableStr(m.template_language),
   };
 }
 
@@ -203,14 +255,36 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
   }
 
   async send(id: string, message: OutgoingMessage): Promise<Message> {
-    const res = await sendConversationMessage(id, {
-      kind: message.kind,
-      body: message.body,
-      client_message_id: message.clientMessageId,
-      last_seen_seq: message.lastSeenSeq,
-    });
+    const res = await sendConversationMessage(
+      id,
+      message.kind === 'template' && message.template
+        ? {
+            kind: 'template',
+            template: {
+              name: message.template.name,
+              language: message.template.language,
+              variables: message.template.variables,
+            },
+            client_message_id: message.clientMessageId,
+            last_seen_seq: message.lastSeenSeq,
+          }
+        : {
+            kind: message.kind,
+            body: message.body,
+            client_message_id: message.clientMessageId,
+            last_seen_seq: message.lastSeenSeq,
+          },
+    );
     if (res.status !== 200 && res.status !== 201) throw toError(res);
     return toMessage(res, res.data);
+  }
+
+  async templates(inboxId: string, cursor: string | null): Promise<TemplatePage> {
+    const res = await listInboxTemplates(inboxId, cursor ? { cursor } : undefined);
+    ensure(res, 200);
+    const d = res.data as unknown;
+    if (!isRec(d) || !Array.isArray(d.items)) throw bad(res);
+    return { items: d.items.map((t) => toTemplate(res, t)), nextCursor: nullableStr(d.next_cursor) };
   }
 
   async claim(id: string): Promise<Conversation> {

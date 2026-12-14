@@ -4,11 +4,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/channels"
-	"github.com/Olmedo1996/omni/internal/modules/channels/simulator"
 	"github.com/Olmedo1996/omni/internal/modules/contacts"
 	"github.com/Olmedo1996/omni/internal/modules/conversations"
 	"github.com/Olmedo1996/omni/internal/modules/inboxes"
@@ -33,7 +33,7 @@ func (r channelResolver) ResolveWebhookSecrets(ctx context.Context, token string
 		}
 		return channels.Connection{}, nil, err
 	}
-	return channels.Connection{ID: c.ID, TenantID: c.TenantID, Provider: c.Provider}, creds, nil
+	return channels.Connection{ID: c.ID, TenantID: c.TenantID, Provider: c.Provider, ExternalID: c.ExternalID}, creds, nil
 }
 
 // channelInboxes answers channels which connection feeds an inbox (diagnostics, spec 0017).
@@ -62,6 +62,7 @@ var _ channels.Contacts = channelContacts{}
 func (c channelContacts) ResolveByIdentity(ctx context.Context, in channels.ResolveInput) (channels.Resolved, error) {
 	res, err := c.contacts.ResolveByIdentity(ctx, contacts.ResolveInput{
 		ConnectionID: in.ConnectionID, ExternalID: in.ExternalID, ProfileName: in.ProfileName,
+		MatchPhone: in.MatchPhone, InboundAt: in.InboundAt,
 	})
 	if err != nil {
 		return channels.Resolved{}, err
@@ -130,6 +131,19 @@ func (c conversationContacts) Writable(ctx context.Context, contact uuid.UUID) (
 	return ct.BlockedAt == nil && ct.DeletedAt == nil && ct.ErasedAt == nil, nil
 }
 
+// ReplyTarget is the identity a reply goes to: the one the contact wrote from last on the
+// connection (spec 0020 §5.4), with when it last wrote.
+func (c conversationContacts) ReplyTarget(ctx context.Context, contact, connection uuid.UUID) (string, *time.Time, error) {
+	id, err := c.contacts.ReplyIdentity(ctx, contact, connection)
+	switch {
+	case errors.Is(err, contacts.ErrNotFound):
+		return "", nil, conversations.ErrNotFound
+	case err != nil:
+		return "", nil, err
+	}
+	return id.ExternalID, id.LastInboundAt, nil
+}
+
 // conversationSink turns an accepted inbound event into its effect (spec 0012): a message
 // of the contact is stored in its conversation (found, reopened or created, spec 0011), a
 // delivery state moves the matching outgoing message forward. It runs in the transaction of
@@ -154,30 +168,47 @@ func (s conversationSink) Accept(ctx context.Context, a channels.Accepted) error
 		}
 		_, _, err = s.conversations.RecordIncoming(ctx, conversations.IncomingMessage{
 			Inbox: inbox.ID, Contact: a.ContactID, Connection: a.ConnectionID,
-			ProviderMessageID: providerID, Body: a.Event.Text,
+			ProviderMessageID: providerID, Body: a.Event.Text, ContentType: a.Event.ContentType,
 		})
 		if errors.Is(err, conversations.ErrInvalidMessage) {
 			return nil // an empty or oversized text is dropped, not retried for a day
 		}
 		return err
 	case channels.KindStatus:
-		_, err := s.conversations.ApplyDelivery(ctx, a.ConnectionID, a.Event.MessageID, conversations.Delivery(a.Event.Status), "")
+		_, err := s.conversations.ApplyDelivery(ctx, a.ConnectionID, a.Event.MessageID, conversations.DeliveryReport{
+			State: conversations.Delivery(a.Event.Status), Code: a.Event.FailureCode,
+			PricingCategory: a.Event.PricingCategory, Billable: a.Event.Billable,
+		})
+		if errors.Is(err, conversations.ErrUnknownProviderMessage) {
+			// The webhook came before the send stored the provider id: try again later.
+			return channels.ErrNotYet
+		}
 		return err
 	}
 	return nil
 }
 
+// providerDeliverer routes a delivery to the outbound adapter of its provider (spec 0020
+// §5.4). A provider without one is a permanent failure, never a silent drop.
+type providerDeliverer map[string]conversations.Deliverer
+
+var _ conversations.Deliverer = providerDeliverer{}
+
+func (d providerDeliverer) Deliver(ctx context.Context, r conversations.DeliveryRequest) (string, error) {
+	dl, ok := d[r.Provider]
+	if !ok {
+		return "", fmt.Errorf("provider %q cannot send: %w", r.Provider, &conversations.PermanentError{Code: "provider_unavailable"})
+	}
+	return dl.Deliver(ctx, r)
+}
+
 // simulatorDeliverer is the outbound side of the simulator provider: it accepts every
-// message and answers with a provider id. Real providers add their own in specs 0017+;
-// until then any other provider is a permanent failure, never a silent drop.
+// message and answers with a provider id.
 type simulatorDeliverer struct{}
 
 var _ conversations.Deliverer = simulatorDeliverer{}
 
 func (simulatorDeliverer) Deliver(_ context.Context, r conversations.DeliveryRequest) (string, error) {
-	if r.Provider != simulator.Key {
-		return "", fmt.Errorf("provider %q cannot send yet: %w", r.Provider, conversations.ErrPermanentDelivery)
-	}
 	return "sim_" + r.MessageID.String(), nil
 }
 

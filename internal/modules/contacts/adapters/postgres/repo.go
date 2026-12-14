@@ -116,7 +116,7 @@ func toContacts(rows []sqlcgen.Contact) []domain.Contact {
 }
 
 func toIdentity(i sqlcgen.ContactIdentity) domain.Identity {
-	return domain.Identity{ID: i.ID, ContactID: i.ContactID, ConnectionID: i.ConnectionID, ExternalID: i.ExternalID, CreatedAt: i.CreatedAt}
+	return domain.Identity{ID: i.ID, ContactID: i.ContactID, ConnectionID: i.ConnectionID, ExternalID: i.ExternalID, CreatedAt: i.CreatedAt, LastInboundAt: i.LastInboundAt}
 }
 
 func toNote(n sqlcgen.ContactNote) domain.Note {
@@ -330,6 +330,24 @@ func (Repo) ListByCreated(ctx context.Context, f app.ListFilter) ([]domain.Conta
 func (Repo) FindIdentity(ctx context.Context, connectionID uuid.UUID, externalID string) (domain.Identity, error) {
 	return run(ctx, "find identity", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (domain.Identity, error) {
 		r, err := q.FindIdentity(ctx, sqlcgen.FindIdentityParams{TenantID: tenant, ConnectionID: connectionID, ExternalID: externalID})
+		return toIdentity(r), err
+	})
+}
+
+// TouchInbound implements app.Repository.
+func (Repo) TouchInbound(ctx context.Context, connectionID uuid.UUID, externalID string, at time.Time) error {
+	_, err := run(ctx, "touch identity inbound", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (struct{}, error) {
+		return struct{}{}, q.TouchIdentityInbound(ctx, sqlcgen.TouchIdentityInboundParams{
+			At: at, TenantID: tenant, ConnectionID: connectionID, ExternalID: externalID,
+		})
+	})
+	return err
+}
+
+// ReplyIdentity implements app.Repository.
+func (Repo) ReplyIdentity(ctx context.Context, contactID, connectionID uuid.UUID) (domain.Identity, error) {
+	return run(ctx, "reply identity", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (domain.Identity, error) {
+		r, err := q.ReplyIdentity(ctx, sqlcgen.ReplyIdentityParams{TenantID: tenant, ContactID: contactID, ConnectionID: connectionID})
 		return toIdentity(r), err
 	})
 }

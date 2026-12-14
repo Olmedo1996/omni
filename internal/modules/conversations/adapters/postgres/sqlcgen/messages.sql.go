@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const advanceDelivery = `-- name: AdvanceDelivery :one
@@ -18,10 +19,11 @@ SET delivery_status = $1, failure_code = CASE WHEN $1::text = 'failed' THEN $2 E
     updated_at = $3
 WHERE tenant_id = $4 AND connection_id = $5 AND provider_message_id = $6
   AND direction = 'outgoing' AND kind = 'message'
-  AND (CASE delivery_status WHEN 'pending' THEN 0 WHEN 'unknown' THEN 0 WHEN 'sent' THEN 1 WHEN 'delivered' THEN 2 WHEN 'read' THEN 3 ELSE 9 END)
-    < (CASE $1::text WHEN 'sent' THEN 1 WHEN 'delivered' THEN 2 WHEN 'read' THEN 3 WHEN 'failed' THEN 1 ELSE 9 END)
-  AND ($1::text <> 'failed' OR delivery_status IN ('pending', 'unknown'))
-RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at
+  AND CASE WHEN $1::text = 'failed' THEN delivery_status IN ('pending', 'unknown', 'sent')
+      ELSE (CASE delivery_status WHEN 'pending' THEN 0 WHEN 'unknown' THEN 0 WHEN 'sent' THEN 1 WHEN 'delivered' THEN 2 WHEN 'read' THEN 3 ELSE 9 END)
+         < (CASE $1::text WHEN 'sent' THEN 1 WHEN 'delivered' THEN 2 WHEN 'read' THEN 3 ELSE 9 END)
+  END
+RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable
 `
 
 type AdvanceDeliveryParams struct {
@@ -33,8 +35,10 @@ type AdvanceDeliveryParams struct {
 	ProviderMessageID *string
 }
 
-// Delivery states only move forward: sent < delivered < read. failed applies only before
-// the provider confirmed anything. A late or repeated state changes nothing (no row).
+// Delivery states only move forward: sent < delivered < read. failed applies before the
+// provider confirmed delivery: from pending, unknown and also sent, since a provider may
+// report the failure after accepting the message (spec 0020 §5.4). A late or repeated
+// state changes nothing (no row).
 func (q *Queries) AdvanceDelivery(ctx context.Context, arg AdvanceDeliveryParams) (Message, error) {
 	row := q.db.QueryRow(ctx, advanceDelivery,
 		arg.Status,
@@ -62,6 +66,12 @@ func (q *Queries) AdvanceDelivery(ctx context.Context, arg AdvanceDeliveryParams
 		&i.FailureCode,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ContentType,
+		&i.TemplateName,
+		&i.TemplateLanguage,
+		&i.TemplateVariables,
+		&i.PricingCategory,
+		&i.Billable,
 	)
 	return i, err
 }
@@ -102,7 +112,7 @@ func (q *Queries) AllocateSeq(ctx context.Context, arg AllocateSeqParams) (int64
 }
 
 const getMessage = `-- name: GetMessage :one
-SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at FROM messages WHERE tenant_id = $1 AND id = $2
+SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable FROM messages WHERE tenant_id = $1 AND id = $2
 `
 
 type GetMessageParams struct {
@@ -130,16 +140,24 @@ func (q *Queries) GetMessage(ctx context.Context, arg GetMessageParams) (Message
 		&i.FailureCode,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ContentType,
+		&i.TemplateName,
+		&i.TemplateLanguage,
+		&i.TemplateVariables,
+		&i.PricingCategory,
+		&i.Billable,
 	)
 	return i, err
 }
 
 const insertMessage = `-- name: InsertMessage :one
 INSERT INTO messages (id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id,
-                      client_message_id, connection_id, provider_message_id, delivery_status, created_at, updated_at)
+                      client_message_id, connection_id, provider_message_id, delivery_status,
+                      content_type, template_name, template_language, template_variables, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
-        $10, $11, $12, $13, $14, $14)
-RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at
+        $10, $11, $12, $13,
+        $14, $15, $16, $17, $18, $18)
+RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable
 `
 
 type InsertMessageParams struct {
@@ -156,6 +174,10 @@ type InsertMessageParams struct {
 	ConnectionID      *uuid.UUID
 	ProviderMessageID *string
 	DeliveryStatus    string
+	ContentType       string
+	TemplateName      *string
+	TemplateLanguage  *string
+	TemplateVariables []byte
 	Now               time.Time
 }
 
@@ -174,6 +196,10 @@ func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) (M
 		arg.ConnectionID,
 		arg.ProviderMessageID,
 		arg.DeliveryStatus,
+		arg.ContentType,
+		arg.TemplateName,
+		arg.TemplateLanguage,
+		arg.TemplateVariables,
 		arg.Now,
 	)
 	var i Message
@@ -194,12 +220,18 @@ func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) (M
 		&i.FailureCode,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ContentType,
+		&i.TemplateName,
+		&i.TemplateLanguage,
+		&i.TemplateVariables,
+		&i.PricingCategory,
+		&i.Billable,
 	)
 	return i, err
 }
 
 const listMessages = `-- name: ListMessages :many
-SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at FROM messages
+SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable FROM messages
 WHERE tenant_id = $1 AND conversation_id = $2
   AND ($3::bigint = 0 OR seq < $3::bigint)
 ORDER BY seq DESC
@@ -245,6 +277,12 @@ func (q *Queries) ListMessages(ctx context.Context, arg ListMessagesParams) ([]M
 			&i.FailureCode,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ContentType,
+			&i.TemplateName,
+			&i.TemplateLanguage,
+			&i.TemplateVariables,
+			&i.PricingCategory,
+			&i.Billable,
 		); err != nil {
 			return nil, err
 		}
@@ -257,7 +295,7 @@ func (q *Queries) ListMessages(ctx context.Context, arg ListMessagesParams) ([]M
 }
 
 const lockMessage = `-- name: LockMessage :one
-SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at FROM messages WHERE tenant_id = $1 AND id = $2 FOR UPDATE
+SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable FROM messages WHERE tenant_id = $1 AND id = $2 FOR UPDATE
 `
 
 type LockMessageParams struct {
@@ -285,6 +323,12 @@ func (q *Queries) LockMessage(ctx context.Context, arg LockMessageParams) (Messa
 		&i.FailureCode,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ContentType,
+		&i.TemplateName,
+		&i.TemplateLanguage,
+		&i.TemplateVariables,
+		&i.PricingCategory,
+		&i.Billable,
 	)
 	return i, err
 }
@@ -295,7 +339,7 @@ SET provider_message_id = $1, connection_id = $2,
     delivery_status = CASE WHEN delivery_status = 'pending' THEN 'sent' ELSE delivery_status END,
     updated_at = $3
 WHERE tenant_id = $4 AND id = $5
-RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at
+RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable
 `
 
 type MarkDispatchedParams struct {
@@ -333,6 +377,12 @@ func (q *Queries) MarkDispatched(ctx context.Context, arg MarkDispatchedParams) 
 		&i.FailureCode,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ContentType,
+		&i.TemplateName,
+		&i.TemplateLanguage,
+		&i.TemplateVariables,
+		&i.PricingCategory,
+		&i.Billable,
 	)
 	return i, err
 }
@@ -359,8 +409,26 @@ func (q *Queries) MarkFailed(ctx context.Context, arg MarkFailedParams) error {
 	return err
 }
 
+const markUnknown = `-- name: MarkUnknown :exec
+UPDATE messages SET delivery_status = 'unknown', updated_at = $1
+WHERE tenant_id = $2 AND id = $3 AND delivery_status = 'pending'
+`
+
+type MarkUnknownParams struct {
+	Now      time.Time
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+// The provider may have taken the message but never said so (timeout after sending): it
+// is not retried on its own, because a retry could send it twice.
+func (q *Queries) MarkUnknown(ctx context.Context, arg MarkUnknownParams) error {
+	_, err := q.db.Exec(ctx, markUnknown, arg.Now, arg.TenantID, arg.ID)
+	return err
+}
+
 const messageByClientID = `-- name: MessageByClientID :one
-SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at FROM messages WHERE tenant_id = $1 AND conversation_id = $2 AND client_message_id = $3
+SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable FROM messages WHERE tenant_id = $1 AND conversation_id = $2 AND client_message_id = $3
 `
 
 type MessageByClientIDParams struct {
@@ -389,12 +457,18 @@ func (q *Queries) MessageByClientID(ctx context.Context, arg MessageByClientIDPa
 		&i.FailureCode,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ContentType,
+		&i.TemplateName,
+		&i.TemplateLanguage,
+		&i.TemplateVariables,
+		&i.PricingCategory,
+		&i.Billable,
 	)
 	return i, err
 }
 
 const messageByProviderID = `-- name: MessageByProviderID :one
-SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at FROM messages WHERE tenant_id = $1 AND connection_id = $2 AND provider_message_id = $3
+SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable FROM messages WHERE tenant_id = $1 AND connection_id = $2 AND provider_message_id = $3
 `
 
 type MessageByProviderIDParams struct {
@@ -423,6 +497,95 @@ func (q *Queries) MessageByProviderID(ctx context.Context, arg MessageByProvider
 		&i.FailureCode,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ContentType,
+		&i.TemplateName,
+		&i.TemplateLanguage,
+		&i.TemplateVariables,
+		&i.PricingCategory,
+		&i.Billable,
 	)
 	return i, err
+}
+
+const replaceUnsupported = `-- name: ReplaceUnsupported :one
+UPDATE messages SET body = $1, content_type = $2, updated_at = $3
+WHERE tenant_id = $4 AND id = $5 AND content_type = 'unsupported'
+RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable
+`
+
+type ReplaceUnsupportedParams struct {
+	Body        string
+	ContentType string
+	Now         time.Time
+	TenantID    uuid.UUID
+	ID          uuid.UUID
+}
+
+// A provider resends, with the same id, a message it first delivered as unsupported (spec
+// 0020 §5.3). Only an unsupported message is ever replaced.
+func (q *Queries) ReplaceUnsupported(ctx context.Context, arg ReplaceUnsupportedParams) (Message, error) {
+	row := q.db.QueryRow(ctx, replaceUnsupported,
+		arg.Body,
+		arg.ContentType,
+		arg.Now,
+		arg.TenantID,
+		arg.ID,
+	)
+	var i Message
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.ConversationID,
+		&i.Seq,
+		&i.Direction,
+		&i.Kind,
+		&i.Body,
+		&i.SenderType,
+		&i.SenderID,
+		&i.ClientMessageID,
+		&i.ConnectionID,
+		&i.ProviderMessageID,
+		&i.DeliveryStatus,
+		&i.FailureCode,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ContentType,
+		&i.TemplateName,
+		&i.TemplateLanguage,
+		&i.TemplateVariables,
+		&i.PricingCategory,
+		&i.Billable,
+	)
+	return i, err
+}
+
+const setMessagePricing = `-- name: SetMessagePricing :execrows
+UPDATE messages SET pricing_category = $1, billable = $2, updated_at = $3
+WHERE tenant_id = $4 AND connection_id = $5 AND provider_message_id = $6
+  AND direction = 'outgoing' AND kind = 'message'
+`
+
+type SetMessagePricingParams struct {
+	PricingCategory   *string
+	Billable          pgtype.Bool
+	Now               time.Time
+	TenantID          uuid.UUID
+	ConnectionID      *uuid.UUID
+	ProviderMessageID *string
+}
+
+// What the provider says a sent message costs. The last report wins (spec 0020 §5.4).
+func (q *Queries) SetMessagePricing(ctx context.Context, arg SetMessagePricingParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setMessagePricing,
+		arg.PricingCategory,
+		arg.Billable,
+		arg.Now,
+		arg.TenantID,
+		arg.ConnectionID,
+		arg.ProviderMessageID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

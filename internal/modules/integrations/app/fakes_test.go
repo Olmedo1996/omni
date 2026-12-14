@@ -43,6 +43,8 @@ type row struct {
 	app.NewConnection
 	status       domain.Status
 	disconnected bool
+	invalid      bool
+	version      int32
 }
 
 // fakeRepo is an in-memory repository. taken holds accounts of OTHER companies: the
@@ -68,7 +70,7 @@ func (r *fakeRepo) Insert(_ context.Context, c app.NewConnection) (bool, error) 
 			return false, nil
 		}
 	}
-	r.rows[c.ID] = &row{NewConnection: c, status: domain.StatusActive}
+	r.rows[c.ID] = &row{NewConnection: c, status: domain.StatusActive, version: 1}
 	return true, nil
 }
 
@@ -80,7 +82,15 @@ func (r *fakeRepo) Get(_ context.Context, tenant, id uuid.UUID) (domain.Connecti
 		return domain.Connection{}, domain.ErrNotFound
 	}
 	return domain.Connection{ID: x.ID, TenantID: x.TenantID, Provider: x.Provider, ExternalID: x.ExternalID,
-		Status: x.status, Config: x.Config, CredentialsSet: x.CredentialsEnc != nil, CreatedAt: x.Now}, nil
+		Status: x.status, Config: x.Config, CredentialsSet: x.CredentialsEnc != nil, CreatedAt: x.Now,
+		CredentialsState: x.state(), CredentialsVersion: x.version}, nil
+}
+
+func (x *row) state() domain.CredentialsState {
+	if x.invalid {
+		return domain.CredentialsInvalid
+	}
+	return domain.CredentialsOK
 }
 
 func (r *fakeRepo) Sealed(_ context.Context, tenant, id uuid.UUID) (app.Sealed, error) {
@@ -90,7 +100,7 @@ func (r *fakeRepo) Sealed(_ context.Context, tenant, id uuid.UUID) (app.Sealed, 
 	if !ok || x.TenantID != tenant || x.status != domain.StatusActive {
 		return app.Sealed{}, domain.ErrNotFound
 	}
-	return app.Sealed{CredentialsEnc: x.CredentialsEnc, WebhookTokenEnc: x.WebhookTokenEnc, KeyID: x.KeyID}, nil
+	return app.Sealed{CredentialsEnc: x.CredentialsEnc, WebhookTokenEnc: x.WebhookTokenEnc, KeyID: x.KeyID, State: x.state(), Version: x.version}, nil
 }
 
 func (r *fakeRepo) ActiveByAccount(_ context.Context, tenant uuid.UUID, provider, ext string) (uuid.UUID, error) {
@@ -139,17 +149,23 @@ type env struct {
 
 func newEnv(t *testing.T) env {
 	t.Helper()
+	prov := &fakeProvider{}
+	return newEnvWith(t, prov, prov, nil)
+}
+
+// newEnvWith registers p (built on prov) and uses cache, which may be nil.
+func newEnvWith(t *testing.T, p domain.Provider, prov *fakeProvider, cache app.Cache) env {
+	t.Helper()
 	k, err := credcrypt.NewKeyring("1:" + base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{9}, 32)))
 	require.NoError(t, err)
 	reg := app.NewRegistry()
-	prov := &fakeProvider{}
-	require.NoError(t, reg.Register(prov))
+	require.NoError(t, reg.Register(p))
 	logs := &bytes.Buffer{}
 	e := env{repo: newRepo(), prov: prov, tx: &fakeTx{}, keys: k, logs: logs, tenant: id.New()}
 	e.svc = app.NewService(app.Deps{
 		Tx: e.tx, Repo: e.repo, Registry: reg, Keyring: k, Clock: fixedClock{}, IDs: id.Random{}, Random: rand.Reader,
 		Logger:    slog.New(slog.NewTextHandler(io.MultiWriter(logs), &slog.HandlerOptions{Level: slog.LevelDebug})),
-		PublicURL: "https://app.example.com",
+		PublicURL: "https://app.example.com", Cache: cache,
 	})
 	return e
 }
@@ -194,7 +210,8 @@ func (r *fakeRepo) Reactivate(_ context.Context, a app.Reactivation) (bool, erro
 			return false, domain.ErrAccountInUse
 		}
 	}
-	x.status = domain.StatusActive
+	x.status, x.invalid = domain.StatusActive, false
+	x.version++
 	x.CredentialsEnc, x.WebhookTokenEnc, x.WebhookTokenHash, x.KeyID = a.CredentialsEnc, a.WebhookTokenEnc, a.WebhookTokenHash, a.KeyID
 	return true, nil
 }
@@ -207,4 +224,27 @@ func (r *fakeRepo) ListByIDs(_ context.Context, tenant uuid.UUID, ids []uuid.UUI
 		}
 	}
 	return out, nil
+}
+
+func (r *fakeRepo) MarkCredentialsInvalid(_ context.Context, tenant, id uuid.UUID, version int32, _ time.Time) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	x, ok := r.rows[id]
+	if !ok || x.TenantID != tenant || x.status != domain.StatusActive || x.invalid || x.version != version {
+		return false, nil
+	}
+	x.invalid = true
+	return true, nil
+}
+
+func (r *fakeRepo) ReplaceCredentials(_ context.Context, a app.Replacement) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	x, ok := r.rows[a.ID]
+	if !ok || x.TenantID != a.TenantID || x.status != domain.StatusActive || x.ExternalID != a.ExternalID {
+		return false, nil
+	}
+	x.CredentialsEnc, x.KeyID, x.invalid = a.CredentialsEnc, a.KeyID, false
+	x.version++
+	return true, nil
 }

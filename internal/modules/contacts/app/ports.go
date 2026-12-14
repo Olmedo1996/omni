@@ -181,6 +181,11 @@ type Repository interface {
 	// of the company is domain.ErrConnectionNotInTenant.
 	InsertIdentity(ctx context.Context, n NewIdentity) (domain.Identity, bool, error)
 	ListIdentities(ctx context.Context, contactID uuid.UUID) ([]domain.Identity, error)
+	// TouchInbound moves the identity's last_inbound_at forward to at (never back).
+	TouchInbound(ctx context.Context, connectionID uuid.UUID, externalID string, at time.Time) error
+	// ReplyIdentity is the identity of the contact on the connection it wrote from last
+	// (domain.ErrNotFound when it has none).
+	ReplyIdentity(ctx context.Context, contactID, connectionID uuid.UUID) (domain.Identity, error)
 	DeleteIdentities(ctx context.Context, contactID uuid.UUID) error
 
 	InsertNote(ctx context.Context, n NewNote) (domain.Note, error)

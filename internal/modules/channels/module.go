@@ -26,6 +26,8 @@ import (
 type (
 	// Adapter is the port of one provider: verify a webhook and parse it.
 	Adapter = app.Adapter
+	// Handshaker is an optional Adapter part: the provider checks the URL with a GET.
+	Handshaker = app.Handshaker
 	// Connection is what the receiver needs of a connection.
 	Connection = app.Connection
 	// Resolver finds a connection and its credentials by webhook token.
@@ -50,6 +52,10 @@ type (
 
 // ErrUnknownWebhook is what a Resolver returns when no active connection matches.
 var ErrUnknownWebhook = domain.ErrUnknownWebhook
+
+// ErrNotYet is what a Sink returns for an event about something not stored yet; the
+// receipt is tried again for a while (see domain.ErrNotYet).
+var ErrNotYet = domain.ErrNotYet
 
 // ErrInboxNotFound is what an Inboxes port returns for an inbox the company does not have.
 var ErrInboxNotFound = domain.ErrInboxNotFound

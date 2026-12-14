@@ -2,12 +2,14 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/Olmedo1996/omni/internal/modules/conversations/adapters/postgres/sqlcgen"
 	"github.com/Olmedo1996/omni/internal/modules/conversations/app"
@@ -20,12 +22,22 @@ type Messages struct{}
 var _ app.MessageRepository = Messages{}
 
 func toMessage(m sqlcgen.Message) domain.Message {
-	return domain.Message{
+	out := domain.Message{
 		ID: m.ID, ConversationID: m.ConversationID, Seq: m.Seq, Direction: domain.Direction(m.Direction),
 		Kind: domain.MessageKind(m.Kind), Body: m.Body, SenderType: m.SenderType, SenderID: m.SenderID,
 		ClientMessageID: m.ClientMessageID, ConnectionID: m.ConnectionID, ProviderMessageID: m.ProviderMessageID,
 		Delivery: domain.Delivery(m.DeliveryStatus), FailureCode: m.FailureCode, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
+		ContentType: m.ContentType, TemplateName: m.TemplateName, TemplateLanguage: m.TemplateLanguage,
+		PricingCategory: m.PricingCategory,
 	}
+	if m.Billable.Valid {
+		b := m.Billable.Bool
+		out.Billable = &b
+	}
+	if len(m.TemplateVariables) > 0 {
+		_ = json.Unmarshal(m.TemplateVariables, &out.TemplateVariables) // the CHECK keeps it an object
+	}
+	return out
 }
 
 // AllocateSeq implements app.MessageRepository.
@@ -49,11 +61,22 @@ func (Messages) Insert(ctx context.Context, m domain.Message) (domain.Message, e
 		return domain.Message{}, err
 	}
 	defer cancel()
+	content := m.ContentType
+	if content == "" {
+		content = domain.ContentText
+	}
+	var vars []byte
+	if m.TemplateVariables != nil {
+		if vars, err = json.Marshal(m.TemplateVariables); err != nil {
+			return domain.Message{}, fmt.Errorf("conversations: encode template variables: %w", err)
+		}
+	}
 	row, err := q.InsertMessage(ctx, sqlcgen.InsertMessageParams{
 		ID: m.ID, TenantID: tenant, ConversationID: m.ConversationID, Seq: m.Seq, Direction: string(m.Direction),
 		Kind: string(m.Kind), Body: m.Body, SenderType: m.SenderType, SenderID: m.SenderID,
 		ClientMessageID: m.ClientMessageID, ConnectionID: m.ConnectionID, ProviderMessageID: m.ProviderMessageID,
-		DeliveryStatus: string(m.Delivery), Now: m.CreatedAt,
+		DeliveryStatus: string(m.Delivery), ContentType: content, TemplateName: m.TemplateName,
+		TemplateLanguage: m.TemplateLanguage, TemplateVariables: vars, Now: m.CreatedAt,
 	})
 	if err != nil {
 		return domain.Message{}, fmt.Errorf("conversations: insert message: %w", err)
@@ -169,4 +192,57 @@ func (Messages) Advance(ctx context.Context, connection uuid.UUID, providerID st
 		return false, fmt.Errorf("conversations: advance delivery: %w", err)
 	}
 	return true, nil
+}
+
+// SetPricing implements app.MessageRepository.
+func (Messages) SetPricing(ctx context.Context, connection uuid.UUID, providerID, category string, billable *bool, now time.Time) error {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return err
+	}
+	defer cancel()
+	var cat *string
+	if category != "" {
+		cat = &category
+	}
+	b := pgtype.Bool{}
+	if billable != nil {
+		b = pgtype.Bool{Bool: *billable, Valid: true}
+	}
+	if _, err := q.SetMessagePricing(ctx, sqlcgen.SetMessagePricingParams{
+		PricingCategory: cat, Billable: b, Now: now, TenantID: tenant, ConnectionID: &connection, ProviderMessageID: &providerID,
+	}); err != nil {
+		return fmt.Errorf("conversations: set pricing: %w", err)
+	}
+	return nil
+}
+
+// MarkUnknown implements app.MessageRepository.
+func (Messages) MarkUnknown(ctx context.Context, id uuid.UUID, now time.Time) error {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return err
+	}
+	defer cancel()
+	if err := q.MarkUnknown(ctx, sqlcgen.MarkUnknownParams{Now: now, TenantID: tenant, ID: id}); err != nil {
+		return fmt.Errorf("conversations: mark unknown: %w", err)
+	}
+	return nil
+}
+
+// ReplaceUnsupported implements app.MessageRepository.
+func (Messages) ReplaceUnsupported(ctx context.Context, id uuid.UUID, body, contentType string, now time.Time) (domain.Message, bool, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return domain.Message{}, false, err
+	}
+	defer cancel()
+	row, err := q.ReplaceUnsupported(ctx, sqlcgen.ReplaceUnsupportedParams{Body: body, ContentType: contentType, Now: now, TenantID: tenant, ID: id})
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return domain.Message{}, false, nil
+	case err != nil:
+		return domain.Message{}, false, fmt.Errorf("conversations: replace unsupported: %w", err)
+	}
+	return toMessage(row), true, nil
 }

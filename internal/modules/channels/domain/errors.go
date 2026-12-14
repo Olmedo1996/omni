@@ -18,6 +18,8 @@ var (
 	// ErrUnavailable: a dependency failed (the connection's secrets, the database). The
 	// provider must retry.
 	ErrUnavailable = errors.New("channels: webhook receiver unavailable")
+	// ErrHandshakeRefused: the provider's subscription check did not match (403).
+	ErrHandshakeRefused = errors.New("channels: webhook handshake refused")
 	// ErrJobTenantMismatch: the company of a job's metadata is not the one of its args.
 	ErrJobTenantMismatch = errors.New("channels: job tenant does not match its args")
 )
@@ -39,7 +41,27 @@ const (
 	OutcomeOwnEcho        = "own_echo"
 	OutcomeUnsupported    = "unsupported_kind"
 	OutcomeRetriesOut     = "retries_exhausted"
+	// OutcomeUnknownMessage: a delivery state of a message omni never stored as sent,
+	// after waiting NotYetWindow for it (spec 0020 §4).
+	OutcomeUnknownMessage = "unknown_message"
 )
+
+// ErrNotYet is what a Sink returns when an event refers to something that is not stored
+// yet, such as the delivery state of a message whose send has not recorded the provider
+// id. Processing is tried again later, for NotYetWindow after the event happened.
+var ErrNotYet = errors.New("channels: the event refers to something not stored yet")
+
+// How long and how often an ErrNotYet event is tried again.
+const (
+	NotYetWindow = 10 * time.Minute
+	NotYetRetry  = 30 * time.Second
+)
+
+// SnoozeError asks the job runner to try the receipt again after a while, without
+// spending an attempt.
+type SnoozeError struct{ After time.Duration }
+
+func (e *SnoozeError) Error() string { return "channels: try the receipt again later" }
 
 // Errors of diagnostics and replay (spec 0017).
 var (

@@ -98,9 +98,12 @@ type worker struct {
 // (no retries). On the last attempt a failing receipt is marked failed so it shows up.
 func (w *worker) Work(ctx context.Context, job *river.Job[ProcessReceiptArgs]) error {
 	err := w.p.Process(ctx, job.Args.Tenant, job.Args.ReceiptID)
+	var snooze *domain.SnoozeError
 	switch {
 	case err == nil:
 		return nil
+	case errors.As(err, &snooze):
+		return river.JobSnooze(snooze.After)
 	case errors.Is(err, domain.ErrJobTenantMismatch):
 		return river.JobCancel(err)
 	case job.Attempt >= job.MaxAttempts:

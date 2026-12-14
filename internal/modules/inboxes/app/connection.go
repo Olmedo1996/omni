@@ -87,7 +87,8 @@ func (s *Service) Reconnect(ctx context.Context, id uuid.UUID, in ReconnectInput
 		}
 		return InboxView{}, s.fail(ctx, provider, "reconnected", err)
 	}
-	if err := s.verify(ctx, provider, "reconnected", prepared); err != nil {
+	prepared, err = s.verify(ctx, provider, "reconnected", prepared)
+	if err != nil {
 		return InboxView{}, err
 	}
 

@@ -32,6 +32,8 @@ type Deps struct {
 	Logger *slog.Logger
 	// PublicURL is APP_PUBLIC_URL without trailing slash: base of the webhook URL.
 	PublicURL string
+	// Cache keeps provider answers for a short time (spec 0020); nil means no cache.
+	Cache Cache
 }
 
 // Service holds the integrations use cases.

@@ -1,0 +1,201 @@
+// Command fakemeta serves a fake of Meta's WhatsApp Cloud API for local trials (spec 0020 §11),
+// so the whole WhatsApp flow can be tried without a Meta account. Point omni at it with
+// WHATSAPP_ENABLED=true and WHATSAPP_GRAPH_BASE_URL=http://127.0.0.1:9099, create a WhatsApp
+// inbox with the values it prints, then:
+//
+//	curl -X POST localhost:9099/_fake/webhook -d '{"url":"<webhook URL of the inbox>"}'
+//	curl -X POST localhost:9099/_fake/inbound -d '{"from":"5491155550000","name":"Beto","text":"Hola"}'
+//	curl localhost:9099/_fake/sent
+//	curl -X POST localhost:9099/_fake/token -d '{"ok":false}'   # the token "expires"
+//
+// Every message omni sends is answered with delivered and then read webhooks. Never point a
+// production omni at it: the config refuses a non-https Graph URL in production.
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"strconv"
+	"sync"
+	"sync/atomic"
+	"syscall"
+	"time"
+
+	"github.com/Olmedo1996/omni/internal/modules/channels/whatsapp/whatsapptest"
+)
+
+func main() {
+	addr := flag.String("addr", "127.0.0.1:9099", "address to listen on")
+	token := flag.String("token", "EAAdevfakemetaaccesstoken0001", "access token the fake accepts (20 or more characters, no spaces)")
+	secret := flag.String("app-secret", "devfakemetaappsecret0001", "App Secret that signs the webhooks (16 to 128 letters and digits)")
+	flag.Parse()
+
+	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
+	number := whatsapptest.Number{
+		PhoneNumberID:      "100000000000001",
+		BusinessAccountID:  "200000000000001",
+		DisplayPhoneNumber: "+1 555 010 0001",
+		VerifiedName:       "Omni Dev",
+	}
+	f := &fake{
+		meta:   whatsapptest.New([]string{*token}, number),
+		number: number,
+		token:  *token,
+		secret: *secret,
+		client: &http.Client{Timeout: 10 * time.Second},
+		log:    log,
+	}
+	f.meta.SetTemplates(
+		whatsapptest.Template{Name: "hello_world", Language: "en_US", Category: "UTILITY",
+			Body: "Hello World! Welcome to the WhatsApp Cloud API."},
+		whatsapptest.Template{Name: "order_ready", Language: "es", Category: "UTILITY",
+			Body: "Hola {{1}}, tu pedido {{2}} está listo."},
+		whatsapptest.Template{Name: "appointment_reminder", Language: "es", Category: "UTILITY", Named: true,
+			Body: "Hola {{name}}, te esperamos el {{date}}."},
+	)
+	f.meta.BeforeSendAnswer(func(_, wamid string) { go f.acknowledge(wamid) })
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /_fake/webhook", f.setWebhook)
+	mux.HandleFunc("POST /_fake/inbound", f.inbound)
+	mux.HandleFunc("POST /_fake/token", f.setToken)
+	mux.HandleFunc("GET /_fake/sent", f.sent)
+	mux.Handle("/", f.meta)
+
+	srv := &http.Server{Addr: *addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+	fmt.Printf(`fake Meta on http://%s
+  WHATSAPP_ENABLED=true WHATSAPP_GRAPH_BASE_URL=http://%s
+  Inbox fields: phone_number_id=%s business_account_id=%s access_token=%s app_secret=%s
+`, *addr, *addr, number.PhoneNumberID, number.BusinessAccountID, *token, *secret)
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	go func() {
+		<-ctx.Done()
+		shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = srv.Shutdown(shutdown)
+	}()
+	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		log.Error("fakemeta stopped", "err", err)
+		os.Exit(1)
+	}
+}
+
+type fake struct {
+	meta    *whatsapptest.Meta
+	number  whatsapptest.Number
+	token   string
+	secret  string
+	client  *http.Client
+	log     *slog.Logger
+	mu      sync.Mutex
+	webhook string
+	seq     atomic.Int64
+}
+
+func (f *fake) webhookURL() string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.webhook
+}
+
+func (f *fake) setWebhook(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		URL string `json:"url"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&b); err != nil || b.URL == "" {
+		http.Error(w, `send {"url": "<webhook URL of the inbox>"}`, http.StatusBadRequest)
+		return
+	}
+	f.mu.Lock()
+	f.webhook = b.URL
+	f.mu.Unlock()
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (f *fake) setToken(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		Token string `json:"token"`
+		OK    bool   `json:"ok"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&b); err != nil {
+		http.Error(w, `send {"ok": false} or {"token": "EAAdevfakemetaaccesstoken0002", "ok": true}`, http.StatusBadRequest)
+		return
+	}
+	if b.Token == "" {
+		b.Token = f.token
+	}
+	f.meta.AcceptToken(b.Token, b.OK)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// inbound posts a signed message webhook to omni, as if the contact wrote.
+func (f *fake) inbound(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		From    string `json:"from"`
+		Name    string `json:"name"`
+		Text    string `json:"text"`
+		Type    string `json:"type"`
+		Caption string `json:"caption"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&b); err != nil || b.From == "" {
+		http.Error(w, `send {"from": "5491155550000", "name": "Beto", "text": "Hola"}`, http.StatusBadRequest)
+		return
+	}
+	wamid := "wamid.IN" + strconv.FormatInt(f.seq.Add(1), 10) + "." + strconv.FormatInt(time.Now().UnixNano(), 36)
+	body := whatsapptest.Webhook(f.number, []whatsapptest.Inbound{{
+		WAMID: wamid, From: b.From, Name: b.Name, Text: b.Text, Type: b.Type, Caption: b.Caption, At: time.Now(),
+	}}, nil)
+	status, err := f.post(r.Context(), body)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	writeJSON(w, map[string]any{"wamid": wamid, "omni_status": status})
+}
+
+func (f *fake) sent(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, f.meta.Sent())
+}
+
+// acknowledge answers a message omni sent with delivered, then read, as a phone would.
+func (f *fake) acknowledge(wamid string) {
+	for _, state := range []string{"delivered", "read"} {
+		time.Sleep(time.Second)
+		var to string
+		for _, s := range f.meta.Sent() {
+			if s.ID == wamid {
+				to = s.To
+			}
+		}
+		if to == "" {
+			return // refused: nothing was sent
+		}
+		body := whatsapptest.Webhook(f.number, nil, []whatsapptest.Status{{WAMID: wamid, State: state, To: to, At: time.Now()}})
+		if _, err := f.post(context.Background(), body); err != nil {
+			f.log.Warn("status webhook not delivered", "state", state, "err", err)
+			return
+		}
+	}
+}
+
+func (f *fake) post(ctx context.Context, body []byte) (int, error) {
+	url := f.webhookURL()
+	if url == "" {
+		return 0, errors.New(`no webhook yet: POST /_fake/webhook {"url": "<webhook URL of the inbox>"}`)
+	}
+	return whatsapptest.Post(ctx, f.client, url, f.secret, body)
+}
+
+func writeJSON(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(v)
+}

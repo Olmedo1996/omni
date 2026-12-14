@@ -30,6 +30,8 @@ type UseCases interface {
 	Disconnect(ctx context.Context, id uuid.UUID) error
 	Reconnect(ctx context.Context, id uuid.UUID, in app.ReconnectInput) (app.InboxView, error)
 	Archive(ctx context.Context, id uuid.UUID) error
+	ReplaceCredentials(ctx context.Context, id uuid.UUID, credentials map[string]string) (app.InboxView, error)
+	Templates(ctx context.Context, id uuid.UUID, cursor string) (app.TemplatePage, error)
 }
 
 // Server implements the generated StrictServerInterface for the inboxes tag.
@@ -86,9 +88,14 @@ func ToHTTP(err error) error {
 		{domain.ErrInvalidMember, http.StatusUnprocessableEntity, "invalid_member", "A person is not a member of the company."},
 		{domain.ErrLimitReached, http.StatusUnprocessableEntity, "inbox_limit_reached", "The company reached the limit of inboxes."},
 		{domain.ErrCredentialsRejected, http.StatusUnprocessableEntity, "credentials_rejected", "The provider rejected the credentials."},
+		{domain.ErrPhoneNotInAccount, http.StatusUnprocessableEntity, "phone_not_in_business_account", "The phone number is not in that business account."},
+		{domain.ErrMissingPermission, http.StatusUnprocessableEntity, "credentials_missing_permission", "The token is missing a permission the channel needs."},
 		{domain.ErrExternalIDMismatch, http.StatusUnprocessableEntity, "external_id_mismatch", "That is not the account of this inbox."},
 		{domain.ErrUnknownProvider, http.StatusUnprocessableEntity, "unknown_provider", "That channel is not available."},
 		{domain.ErrProviderUnavailable, http.StatusServiceUnavailable, "provider_unavailable", "The channel could not be reached. Try again."},
+		{domain.ErrNotConnected, http.StatusConflict, "not_connected", "The inbox is disconnected. Reconnect it first."},
+		{domain.ErrCapabilityUnsupported, http.StatusConflict, "capability_unsupported", "This channel does not support it."},
+		{domain.ErrCredentialsInvalid, http.StatusConflict, "credentials_invalid", "The channel rejected the credentials. Update them in the inbox settings."},
 	} {
 		if errors.Is(err, m.err) {
 			return httpx.NewError(m.status, m.code, m.detail)
@@ -103,6 +110,10 @@ func badBody() error { return httpx.BadRequest("A JSON body is required.") }
 
 func toConnection(c app.ConnectionView) Connection {
 	out := Connection{Provider: c.Provider, Status: ConnectionStatus(c.Status)}
+	if c.CredentialsState != "" {
+		st := ConnectionCredentialsState(c.CredentialsState)
+		out.CredentialsState = &st
+	}
 	if a := c.Admin; a != nil {
 		cfg := a.Config
 		if cfg == nil {
@@ -110,6 +121,7 @@ func toConnection(c app.ConnectionView) Connection {
 		}
 		out.ExternalId, out.Config, out.CredentialsSet = &a.ExternalID, &cfg, &a.CredentialsSet
 		out.ConnectedAt, out.DisconnectedAt, out.WebhookUrl = a.ConnectedAt, a.DisconnectedAt, a.WebhookURL
+		out.VerifyToken = a.VerifyToken
 	}
 	return out
 }
@@ -168,7 +180,11 @@ func (s *Server) ListProviders(ctx context.Context, _ ListProvidersRequestObject
 		for j, f := range p.Fields {
 			fs[j] = ProviderField{Key: f.Key, Kind: ProviderFieldKind(f.Kind), Required: f.Required}
 		}
-		out.Items[i] = Provider{Key: p.Key, Fields: fs}
+		c := p.Capabilities
+		out.Items[i] = Provider{Key: p.Key, Fields: fs, Capabilities: ProviderCapabilities{
+			ReplyWindowHours: int(c.ReplyWindow.Hours()), Templates: c.Templates,
+			WebhookVerification: c.WebhookVerification, MaxTextLength: c.MaxTextLength,
+		}}
 	}
 	return out, nil
 }
@@ -291,4 +307,40 @@ func (s *Server) ArchiveInbox(ctx context.Context, req ArchiveInboxRequestObject
 		return nil, ToHTTP(err)
 	}
 	return ArchiveInbox204Response{}, nil
+}
+
+// ReplaceInboxCredentials implements PUT /api/v1/inboxes/{id}/credentials (spec 0020).
+func (s *Server) ReplaceInboxCredentials(ctx context.Context, req ReplaceInboxCredentialsRequestObject) (ReplaceInboxCredentialsResponseObject, error) {
+	if req.Body == nil {
+		return nil, badBody()
+	}
+	v, err := s.uc.ReplaceCredentials(ctx, req.Id, map[string]string(req.Body.Credentials))
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return ReplaceInboxCredentials200JSONResponse(toInbox(v)), nil
+}
+
+// ListInboxTemplates implements GET /api/v1/inboxes/{id}/templates (spec 0020).
+func (s *Server) ListInboxTemplates(ctx context.Context, req ListInboxTemplatesRequestObject) (ListInboxTemplatesResponseObject, error) {
+	cursor := ""
+	if req.Params.Cursor != nil {
+		cursor = *req.Params.Cursor
+	}
+	p, err := s.uc.Templates(ctx, req.Id, cursor)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := ListInboxTemplates200JSONResponse{Items: make([]MessageTemplate, len(p.Templates))}
+	for i, t := range p.Templates {
+		vars := t.Variables
+		if vars == nil {
+			vars = []string{}
+		}
+		out.Items[i] = MessageTemplate{Name: t.Name, Language: t.Language, Category: t.Category, Body: t.Body, Variables: vars}
+	}
+	if p.Next != "" {
+		out.NextCursor = &p.Next
+	}
+	return out, nil
 }
