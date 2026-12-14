@@ -234,6 +234,18 @@ type Capabilities struct {
 	WebhookVerification bool
 	// MaxTextLength is the most characters of a text message; 0 means no limit of its own.
 	MaxTextLength int
+	// WebhookRegistration: omni registers the webhook at the provider itself (spec 0021).
+	// The provider is then a WebhookRegistrar.
+	WebhookRegistration bool
+}
+
+// WebhookRegistrar is implemented by a provider whose webhook omni registers through the
+// provider's API (Telegram's setWebhook). It uses the network and is never called inside a
+// database transaction. It returns nil, ErrRejected (the credentials no longer work), a
+// *RejectedError with code WebhookURLRejected (the provider refuses the URL) or
+// ErrUnavailable.
+type WebhookRegistrar interface {
+	RegisterWebhook(ctx context.Context, a Account, url string) error
 }
 
 // Capable is implemented by a provider with capabilities. A provider without it has none.

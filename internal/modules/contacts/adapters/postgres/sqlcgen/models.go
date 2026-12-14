@@ -52,6 +52,9 @@ type ChannelConnection struct {
 	CredentialsState   string
 	CredentialsStateAt *time.Time
 	CredentialsVersion int32
+	WebhookState       *string
+	WebhookStateCode   *string
+	WebhookStateAt     *time.Time
 }
 
 type Contact struct {

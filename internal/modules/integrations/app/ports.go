@@ -72,6 +72,10 @@ type Repository interface {
 	// connection and makes them valid. It returns false when the connection is not active
 	// or is another account.
 	ReplaceCredentials(ctx context.Context, r Replacement) (bool, error)
+	// SetWebhookState records the result of registering the webhook with the credentials
+	// of version. It returns false when they were replaced since or the connection is not
+	// active (spec 0021 §6).
+	SetWebhookState(ctx context.Context, tenant, id uuid.UUID, version int32, w domain.WebhookRegistration, now time.Time) (bool, error)
 }
 
 // Replacement is new credentials of an active connection. The blob is already encrypted.

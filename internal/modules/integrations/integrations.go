@@ -68,6 +68,12 @@ type (
 	TemplateSource = domain.TemplateSource
 	// Cache keeps provider answers for a short time.
 	Cache = app.Cache
+	// WebhookRegistrar is a provider whose webhook omni registers itself (spec 0021).
+	WebhookRegistrar = domain.WebhookRegistrar
+	// WebhookRegistration is the result of the last registration of a webhook.
+	WebhookRegistration = domain.WebhookRegistration
+	// WebhookState is the state of a WebhookRegistration.
+	WebhookState = domain.WebhookState
 )
 
 // Constants and errors, re-exported.
@@ -78,6 +84,13 @@ const (
 	StatusDisconnected = domain.StatusDisconnected
 	CredentialsOK      = domain.CredentialsOK
 	CredentialsInvalid = domain.CredentialsInvalid
+
+	WebhookPending             = domain.WebhookPending
+	WebhookRegistered          = domain.WebhookRegistered
+	WebhookFailed              = domain.WebhookFailed
+	WebhookURLRejected         = domain.WebhookURLRejected
+	WebhookCredentialsRejected = domain.WebhookCredentialsRejected
+	WebhookUnavailable         = domain.WebhookUnavailable
 )
 
 // Errors of the provider contract and the registry, re-exported.
@@ -256,4 +269,12 @@ func (m *Module) Templates(ctx context.Context, id uuid.UUID, cursor string) (Te
 // ErrTemplateNotFound.
 func (m *Module) Template(ctx context.Context, id uuid.UUID, name, language string) (Template, error) {
 	return m.svc.Template(ctx, id, name, language)
+}
+
+// RegisterWebhook registers the webhook of an active connection at its provider and
+// records the result (spec 0021). ctx must have no transaction. A refusal of the provider
+// is the returned registration, not an error. Errors: ErrNotFound, ErrNotActive,
+// ErrUnsupported (the provider does not register webhooks).
+func (m *Module) RegisterWebhook(ctx context.Context, id uuid.UUID) (WebhookRegistration, error) {
+	return m.svc.RegisterWebhook(ctx, id)
 }

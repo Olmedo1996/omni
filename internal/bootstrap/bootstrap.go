@@ -150,7 +150,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 // providers, production has none. The registry is closed before serving requests.
 func buildIntegrations(cfg config.Config, pool *pgxpool.Pool, infra Infra, logger *slog.Logger) (*integrations.Module, error) {
 	m := integrations.New(integrations.Deps{
-		Pool: pool, Logger: logger, Keyring: cfg.Keyring, PublicURL: cfg.Auth.PublicURL.String(),
+		Pool: pool, Logger: logger, Keyring: cfg.Keyring, PublicURL: cfg.WebhookBaseURL(),
 		Cache: providerCache(infra.Valkey),
 	})
 	if cfg.Env != config.Production {

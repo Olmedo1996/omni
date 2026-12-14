@@ -184,3 +184,50 @@ func TestLoad_WhatsApp(t *testing.T) {
 	}))
 	require.ErrorContains(t, err, "WHATSAPP_GRAPH_BASE_URL")
 }
+
+// Spec 0021: Telegram is off unless asked for; the fake Telegram URL is for tests only.
+func TestLoad_Telegram(t *testing.T) {
+	base := map[string]string{"APP_ENV": "development", "DATABASE_URL": "postgres://x"}
+	cfg, err := config.LoadFrom(config.RoleAPI, env(base))
+	require.NoError(t, err)
+	require.Equal(t, config.Telegram{}, cfg.Telegram)
+
+	cfg, err = config.LoadFrom(config.RoleAPI, env(map[string]string{
+		"APP_ENV": "development", "DATABASE_URL": "postgres://x",
+		"TELEGRAM_ENABLED": "true", "TELEGRAM_API_BASE_URL": "http://127.0.0.1:9098/",
+	}))
+	require.NoError(t, err)
+	require.Equal(t, config.Telegram{Enabled: true, APIBaseURL: "http://127.0.0.1:9098"}, cfg.Telegram)
+
+	for _, kv := range [][2]string{
+		{"TELEGRAM_ENABLED", "maybe"},
+		{"TELEGRAM_API_BASE_URL", "file:///etc/passwd"},
+		{"TELEGRAM_API_BASE_URL", "http://user:pass@telegram.test"},
+	} {
+		_, err := config.LoadFrom(config.RoleAPI, env(map[string]string{"APP_ENV": "development", "DATABASE_URL": "postgres://x", kv[0]: kv[1]}))
+		require.Error(t, err, kv)
+	}
+	_, err = config.LoadFrom(config.RoleAPI, env(map[string]string{
+		"APP_ENV": "production", "DATABASE_URL": "postgres://x", "TELEGRAM_API_BASE_URL": "https://telegram.test",
+	}))
+	require.ErrorContains(t, err, "TELEGRAM_API_BASE_URL")
+}
+
+// Spec 0021 §5.1: the webhooks hang from PUBLIC_BASE_URL when set (a tunnel in development),
+// and from APP_PUBLIC_URL otherwise.
+func TestLoad_PublicBaseURL(t *testing.T) {
+	cfg, err := config.LoadFrom(config.RoleAPI, env(map[string]string{"APP_ENV": "development", "DATABASE_URL": "postgres://x"}))
+	require.NoError(t, err)
+	require.Equal(t, "https://app.example.com", cfg.WebhookBaseURL())
+
+	cfg, err = config.LoadFrom(config.RoleAPI, env(map[string]string{
+		"APP_ENV": "development", "DATABASE_URL": "postgres://x", "PUBLIC_BASE_URL": "https://abc.trycloudflare.com/",
+	}))
+	require.NoError(t, err)
+	require.Equal(t, "https://abc.trycloudflare.com", cfg.WebhookBaseURL())
+
+	for _, v := range []string{"abc.trycloudflare.com", "https://x.test/path", "https://x.test/?a=1", "ftp://x.test"} {
+		_, err := config.LoadFrom(config.RoleAPI, env(map[string]string{"APP_ENV": "development", "DATABASE_URL": "postgres://x", "PUBLIC_BASE_URL": v}))
+		require.Error(t, err, v)
+	}
+}

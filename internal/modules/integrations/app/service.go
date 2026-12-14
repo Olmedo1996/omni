@@ -30,7 +30,8 @@ type Deps struct {
 	// Random is the source of webhook tokens (crypto/rand.Reader in production).
 	Random io.Reader
 	Logger *slog.Logger
-	// PublicURL is APP_PUBLIC_URL without trailing slash: base of the webhook URL.
+	// PublicURL is the public base of the webhook URLs without trailing slash:
+	// PUBLIC_BASE_URL when set, APP_PUBLIC_URL otherwise (spec 0021 §5.1).
 	PublicURL string
 	// Cache keeps provider answers for a short time (spec 0020); nil means no cache.
 	Cache Cache
