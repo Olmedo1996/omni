@@ -2,7 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { Inbox } from '../../domain/inbox';
 import { fakeInboxesApi } from './fake-inboxes-api';
-import { createCreateInbox, createListInboxes, createReconnectInbox, createUpdateInbox } from './inboxes';
+import {
+  createCreateInbox,
+  createListInboxes,
+  createReconnectInbox,
+  createReplaceInboxCredentials,
+  createUpdateInbox,
+} from './inboxes';
 
 const inbox = (name: string, archived = false): Inbox => ({
   id: name,
@@ -15,7 +21,15 @@ const inbox = (name: string, archived = false): Inbox => ({
   archived,
   memberCount: 0,
   myAccess: 'admin',
-  connection: { provider: 'dev_fake', status: 'active', connectedAt: null, disconnectedAt: null, webhookUrl: null },
+  connection: {
+    provider: 'dev_fake',
+    status: 'active',
+    connectedAt: null,
+    disconnectedAt: null,
+    webhookUrl: null,
+    verifyToken: null,
+    credentialsState: 'ok',
+  },
   createdAt: new Date(0),
 });
 
@@ -70,5 +84,14 @@ describe('inboxes use cases', () => {
       credentials: { token: '' },
     });
     expect(reconnect).toHaveBeenCalledWith('i1', { config: { account: 'a1' }, credentials: {} });
+  });
+
+  it('sends only the typed secrets when replacing the credentials', async () => {
+    const replaceCredentials = vi.fn(async () => inbox('X'));
+    await createReplaceInboxCredentials(fakeInboxesApi({ replaceCredentials }))('i1', {
+      access_token: 'EAAG',
+      app_secret: ' ',
+    });
+    expect(replaceCredentials).toHaveBeenCalledWith('i1', { access_token: 'EAAG' });
   });
 });

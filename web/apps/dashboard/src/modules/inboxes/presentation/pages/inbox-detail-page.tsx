@@ -176,6 +176,10 @@ function ConnectionTab({ id }: { id: string }) {
   const reconnect = usePrivateAction((config: Record<string, string>, credentials: Record<string, string>) =>
     c.inboxes.reconnect(id, { config, credentials }),
   );
+  const [replaced, setReplaced] = useState(false);
+  const replace = usePrivateAction((credentials: Record<string, string>) =>
+    c.inboxes.replaceCredentials(id, credentials),
+  );
   if (!inbox) return null;
   const provider = providers.data?.find((p) => p.key === inbox.connection.provider);
   return (
@@ -192,7 +196,21 @@ function ConnectionTab({ id }: { id: string }) {
       reconnected={reconnected}
       onDisconnect={() => {
         setReconnected(false);
+        setReplaced(false);
         disconnect.mutate();
+      }}
+      replacing={replace.pending}
+      replaceError={replace.error ? errorMessage(replace.error) : undefined}
+      replaceFieldErrors={fieldErrors(replace.error)}
+      replaced={replaced}
+      onReplaceCredentials={async (credentials) => {
+        setReplaced(false);
+        const { value: saved } = await replace.run(credentials);
+        if (!saved) return false;
+        queryClient.setQueryData([...INBOXES_KEY, 'detail', id], saved);
+        void queryClient.invalidateQueries({ queryKey: [...INBOXES_KEY, 'list'] });
+        setReplaced(true);
+        return true;
       }}
       onReconnect={async (config, credentials) => {
         setReconnected(false);

@@ -97,6 +97,24 @@ export class ProviderUnavailableError extends InboxesError {
   }
 }
 
+/** The phone number is not in the business account given (spec 0020). */
+export class PhoneNotInAccountError extends InboxesError {
+  constructor() {
+    super('PhoneNotInAccountError', 'phone not in business account');
+  }
+}
+/** The token works but lacks the permissions to read or send (spec 0020). */
+export class CredentialsMissingPermissionError extends InboxesError {
+  constructor() {
+    super('CredentialsMissingPermissionError', 'credentials missing permission');
+  }
+}
+/** The inbox is disconnected: it is reconnected, not given a new token. */
+export class NotConnectedError extends InboxesError {
+  constructor() {
+    super('NotConnectedError', 'not connected');
+  }
+}
 export class RateLimitedError extends InboxesError {
   readonly retryAfterSeconds: number;
 

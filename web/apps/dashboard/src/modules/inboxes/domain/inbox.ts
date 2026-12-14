@@ -15,6 +15,10 @@ export interface Connection {
   disconnectedAt: Date | null;
   /** Only in the detail, the creation and the reconnection; null when it cannot be shown. */
   webhookUrl: string | null;
+  /** What to type as the provider's "Verify token" (spec 0020); null when the channel has none. */
+  verifyToken: string | null;
+  /** `invalid` once the provider rejected the credentials while sending; a new token fixes it. */
+  credentialsState: 'ok' | 'invalid';
 }
 
 export interface Inbox {
@@ -42,9 +46,20 @@ export interface ProviderField {
   required: boolean;
 }
 
+/** What a channel supports (spec 0020); the screens adapt to these, never to the provider key. */
+export interface ProviderCapabilities {
+  /** 0 = no reply window. */
+  replyWindowHours: number;
+  templates: boolean;
+  webhookVerification: boolean;
+  /** 0 = only the general limit. */
+  maxTextLength: number;
+}
+
 export interface Provider {
   key: string;
   fields: ProviderField[];
+  capabilities: ProviderCapabilities;
 }
 
 export interface InboxMember {

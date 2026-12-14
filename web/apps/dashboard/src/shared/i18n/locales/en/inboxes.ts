@@ -18,7 +18,12 @@ export const inboxes = {
     open: 'Open {{name}}',
     memberCount: '{{count}}',
   },
-  status: { active: 'Connected', disconnected: 'Disconnected', archived: 'Archived' },
+  status: {
+    active: 'Connected',
+    disconnected: 'Disconnected',
+    archived: 'Archived',
+    credentialsInvalid: 'Invalid token',
+  },
   detail: {
     back: 'Back to inboxes',
     tabs: 'Inbox sections',
@@ -95,6 +100,17 @@ export const inboxes = {
     reconnecting: 'Reconnecting…',
     reconnected: 'Reconnected. Copy the new webhook URL.',
     adminOnly: 'Only an administrator sees the connection details.',
+    verifyToken: 'Verify token',
+    verifyTokenHelp: 'Paste it in the "Verify token" field of the webhook in Meta, next to the URL.',
+    credentialsInvalid:
+      'The channel rejected the token while sending. Messages do not go out until you update it below.',
+    credentialsInvalidAgent:
+      'The channel rejected the token. Messages do not go out until an administrator updates it.',
+    replaceTitle: 'Update credentials',
+    replaceHelp: 'Type a new token of the same account, for example when it expires. The webhook URL does not change.',
+    replace: 'Save credentials',
+    replacing: 'Checking…',
+    credentialsReplaced: 'Credentials updated. Messages go out again.',
   },
   wizard: {
     title: 'New inbox',
@@ -129,6 +145,17 @@ export const inboxes = {
       name: 'Test channel',
       fields: { account: 'Account', token: 'Token' },
     },
+    whatsapp: {
+      name: 'WhatsApp',
+      fields: {
+        phone_number_id: 'Phone number ID',
+        business_account_id: 'WhatsApp Business account ID',
+        access_token: 'Access token',
+        app_secret: 'App secret',
+        display_phone_number: 'Number',
+        verified_name: 'Verified name',
+      },
+    },
   },
   errors: {
     forbidden: 'Your role does not allow this.',
@@ -148,6 +175,10 @@ export const inboxes = {
     accountMismatch: 'That is not the account of this inbox. Reconnect with the same account.',
     providerUnavailable: 'The channel could not be reached. Nothing was saved: try again.',
     receiptNotReplayable: 'Only a failed receipt can be retried. Reload the list.',
+    phoneNotInAccount: 'That number does not belong to the WhatsApp Business account given.',
+    missingPermission:
+      'The token lacks the permissions needed. Generate it with whatsapp_business_messaging and whatsapp_business_management.',
+    notConnected: 'The inbox is disconnected. Reconnect it instead of changing the token.',
   },
   webhooks: {
     title: 'Webhook diagnostics',

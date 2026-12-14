@@ -15,5 +15,7 @@ export interface InboxesApiPort {
   removeMember(id: string, userId: string): Promise<void>;
   disconnect(id: string): Promise<void>;
   reconnect(id: string, input: Reconnection): Promise<Inbox>;
+  /** New secrets for the same account of an active inbox; the webhook URL stays (spec 0020). */
+  replaceCredentials(id: string, credentials: Record<string, string>): Promise<Inbox>;
   archive(id: string): Promise<void>;
 }

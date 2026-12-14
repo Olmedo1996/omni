@@ -30,6 +30,12 @@ export interface ConnectionPanelProps {
   onDisconnect: () => void;
   /** Resolves true when it worked, so the form forgets what was typed. */
   onReconnect: (config: Record<string, string>, credentials: Record<string, string>) => Promise<boolean>;
+  replacing: boolean;
+  replaceError?: Message;
+  replaceFieldErrors: Record<string, string>;
+  replaced: boolean;
+  /** New secrets for the same account (spec 0020). Resolves true when it worked. */
+  onReplaceCredentials: (credentials: Record<string, string>) => Promise<boolean>;
 }
 
 /** The account the inbox listens on, its webhook URL, and disconnect / reconnect. */
@@ -40,6 +46,11 @@ export function ConnectionPanel(props: ConnectionPanelProps) {
   const text = useProviderText();
   const c = inbox.connection;
   const live = !inbox.archived;
+  // What the channel reported about the account (a WhatsApp number's display number and name):
+  // config entries that are not fields the admin typed.
+  const typed = new Set(provider?.fields.map((f) => f.key));
+  const reported = provider ? Object.entries(c.config ?? {}).filter(([k, v]) => !typed.has(k) && v !== '') : [];
+  const secrets = provider?.fields.filter((f) => f.kind === 'secret') ?? [];
   return (
     <div className="flex flex-col gap-4">
       <SectionCard title={t('inboxes.connection.title')}>
@@ -56,6 +67,14 @@ export function ConnectionPanel(props: ConnectionPanelProps) {
               <dd className="break-all">{c.externalId}</dd>
             </>
           ) : null}
+          {canManage
+            ? reported.map(([k, v]) => (
+                <div key={k} className="contents">
+                  <dt className="text-muted-foreground">{text.field(c.provider, k)}</dt>
+                  <dd className="break-all">{v}</dd>
+                </div>
+              ))
+            : null}
           {canManage && c.credentialsSet ? (
             <>
               <dt className="text-muted-foreground">{t('inboxes.connection.credentials')}</dt>
@@ -75,12 +94,26 @@ export function ConnectionPanel(props: ConnectionPanelProps) {
             })}
           </p>
         ) : null}
+        {live && c.status === 'active' && c.credentialsState === 'invalid' ? (
+          <FormError
+            message={
+              canManage ? t('inboxes.connection.credentialsInvalid') : t('inboxes.connection.credentialsInvalidAgent')
+            }
+          />
+        ) : null}
         {!canManage ? <p className="text-muted-foreground">{t('inboxes.connection.adminOnly')}</p> : null}
       </SectionCard>
 
       {canManage && live && c.status === 'active' ? (
         <SectionCard title={t('inboxes.connection.webhook')}>
           <WebhookUrl url={c.webhookUrl} />
+          {c.verifyToken ? (
+            <CopyField
+              value={c.verifyToken}
+              label={t('inboxes.connection.verifyToken')}
+              help={t('inboxes.connection.verifyTokenHelp')}
+            />
+          ) : null}
           <FormError message={translate(error)} />
           <div>
             <ConfirmDialog
@@ -99,6 +132,11 @@ export function ConnectionPanel(props: ConnectionPanelProps) {
         </SectionCard>
       ) : null}
 
+      {canManage && live && c.status === 'active' && provider && secrets.length > 0 ? (
+        <ReplaceCredentialsForm {...props} provider={{ ...provider, fields: secrets }} />
+      ) : null}
+      {props.replaced ? <FormStatus>{t('inboxes.connection.credentialsReplaced')}</FormStatus> : null}
+
       {canManage && live && c.status === 'disconnected' && provider ? (
         <ReconnectForm {...props} provider={provider} />
       ) : null}
@@ -110,18 +148,24 @@ export function ConnectionPanel(props: ConnectionPanelProps) {
 /** The URL to paste in the channel's panel, read-only, with a button to copy it. */
 function WebhookUrl({ url }: { url: string | null }) {
   const { t } = useTranslation();
-  const [copied, setCopied] = useState(false);
   if (!url) return <p className="text-muted-foreground">{t('inboxes.connection.webhookNone')}</p>;
+  return <CopyField value={url} label={t('inboxes.connection.webhook')} help={t('inboxes.connection.webhookHelp')} />;
+}
+
+/** A read-only value to paste somewhere else, with a button to copy it. */
+function CopyField({ value, label, help }: { value: string; label: string; help: string }) {
+  const { t } = useTranslation();
+  const [copied, setCopied] = useState(false);
   const copy = async () => {
-    await navigator.clipboard.writeText(url);
+    await navigator.clipboard.writeText(value);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-muted-foreground text-sm">{t('inboxes.connection.webhookHelp')}</p>
+      <p className="text-muted-foreground text-sm">{help}</p>
       <div className="flex gap-2">
-        <Input readOnly value={url} aria-label={t('inboxes.connection.webhook')} onFocus={(e) => e.target.select()} />
+        <Input readOnly value={value} aria-label={label} onFocus={(e) => e.target.select()} />
         <Button type="button" variant="outline" onClick={() => void copy()}>
           {copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
           <span role="status">{copied ? t('inboxes.connection.copied') : t('inboxes.connection.copy')}</span>
@@ -169,6 +213,50 @@ function ReconnectForm({
           <div>
             <Button type="submit" disabled={reconnecting}>
               {reconnecting ? t('inboxes.connection.reconnecting') : t('inboxes.connection.reconnect')}
+            </Button>
+          </div>
+        </div>
+      </form>
+    </SectionCard>
+  );
+}
+
+/**
+ * New secrets for the same account while the inbox stays active (spec 0020): what to do when the
+ * provider rejected the token. The webhook URL and the verify token stay the same.
+ */
+function ReplaceCredentialsForm({
+  provider,
+  replacing,
+  replaceError,
+  replaceFieldErrors,
+  onReplaceCredentials,
+}: ConnectionPanelProps & { provider: Provider }) {
+  const { t } = useTranslation();
+  const translate = useTranslateMessage();
+  // Secrets are never shown or kept: the form starts empty and forgets them after saving.
+  const [values, setValues] = useState<Record<string, string>>({});
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (await onReplaceCredentials(values)) setValues({});
+  };
+  return (
+    <SectionCard title={t('inboxes.connection.replaceTitle')}>
+      <p className="text-muted-foreground text-sm">{t('inboxes.connection.replaceHelp')}</p>
+      <form onSubmit={(e) => void submit(e)} noValidate aria-label={t('inboxes.connection.replaceTitle')}>
+        <div className="flex flex-col gap-4">
+          <ProviderFields
+            provider={provider}
+            values={values}
+            onChange={(key, value) => setValues((v) => ({ ...v, [key]: value }))}
+            errors={replaceFieldErrors}
+            idPrefix="replace"
+            disabled={replacing}
+          />
+          <FormError message={translate(replaceError)} />
+          <div>
+            <Button type="submit" disabled={replacing || Object.values(values).every((v) => v.trim() === '')}>
+              {replacing ? t('inboxes.connection.replacing') : t('inboxes.connection.replace')}
             </Button>
           </div>
         </div>

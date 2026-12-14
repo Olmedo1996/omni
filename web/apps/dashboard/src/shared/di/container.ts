@@ -75,6 +75,7 @@ import {
   createListProviders,
   createReconnectInbox,
   createRemoveInboxMember,
+  createReplaceInboxCredentials,
   createUpdateInbox,
   type DisconnectInbox,
   type GetInbox,
@@ -83,6 +84,7 @@ import {
   type ListProviders,
   type ReconnectInbox,
   type RemoveInboxMember,
+  type ReplaceInboxCredentials,
   type UpdateInbox,
 } from '@/modules/inboxes/application/use-cases/inboxes';
 import type { InboxesApiPort } from '@/modules/inboxes/ports/inboxes-api-port';
@@ -192,6 +194,7 @@ export interface Container {
     removeMember: RemoveInboxMember;
     disconnect: DisconnectInbox;
     reconnect: ReconnectInbox;
+    replaceCredentials: ReplaceInboxCredentials;
     archive: ArchiveInbox;
   };
   teams: {
@@ -310,6 +313,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
       removeMember: createRemoveInboxMember(inboxes),
       disconnect: createDisconnectInbox(inboxes),
       reconnect: createReconnectInbox(inboxes),
+      replaceCredentials: createReplaceInboxCredentials(inboxes),
       archive: createArchiveInbox(inboxes),
     },
     teams: {
