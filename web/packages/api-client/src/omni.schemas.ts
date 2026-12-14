@@ -851,6 +851,16 @@ export interface ReplyWindow {
 }
 
 /**
+ * What the channel of the conversation can send (spec 0020), so the composer offers only that. Only in GET /conversations/{id}.
+ */
+export interface ChannelFeatures {
+  /** Approved templates can be sent (GET /inboxes/{id}/templates lists them). */
+  templates: boolean;
+  /** Most characters of a free text message on this channel; absent when the channel sets none. */
+  max_text_length?: number;
+}
+
+/**
  * A conversation between a contact and a company through one inbox (spec 0011).
  */
 export interface Conversation {
@@ -890,6 +900,7 @@ export interface Conversation {
   /** When a person first answered the contact; absent until then. */
   first_reply_at?: string;
   reply_window?: ReplyWindow;
+  channel?: ChannelFeatures;
 }
 
 export interface ConversationList {

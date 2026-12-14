@@ -381,12 +381,24 @@ type AssignConversationRequest struct {
 	UserId *openapi_types.UUID `json:"user_id"`
 }
 
+// ChannelFeatures What the channel of the conversation can send (spec 0020), so the composer offers only that. Only in GET /conversations/{id}.
+type ChannelFeatures struct {
+	// MaxTextLength Most characters of a free text message on this channel; absent when the channel sets none.
+	MaxTextLength *int `json:"max_text_length,omitempty"`
+
+	// Templates Approved templates can be sent (GET /inboxes/{id}/templates lists them).
+	Templates bool `json:"templates"`
+}
+
 // Conversation A conversation between a contact and a company through one inbox (spec 0011).
 type Conversation struct {
 	// AssigneeId The owner (spec 0014); null while the conversation is in the queue.
 	AssigneeId *openapi_types.UUID `json:"assignee_id"`
-	ContactId  openapi_types.UUID  `json:"contact_id"`
-	CreatedAt  time.Time           `json:"created_at"`
+
+	// Channel What the channel of the conversation can send (spec 0020), so the composer offers only that. Only in GET /conversations/{id}.
+	Channel   *ChannelFeatures   `json:"channel,omitempty"`
+	ContactId openapi_types.UUID `json:"contact_id"`
+	CreatedAt time.Time          `json:"created_at"`
 
 	// FirstReplyAt When a person first answered the contact; absent until then.
 	FirstReplyAt   *time.Time         `json:"first_reply_at,omitempty"`

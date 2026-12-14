@@ -26,6 +26,8 @@ type View struct {
 	Tags   []string
 	// ReplyWindow is set only by Get (spec 0020): whether free text can be sent now.
 	ReplyWindow *domain.ReplyWindow
+	// Channel is set only by Get: what the channel of the conversation can send.
+	Channel *ChannelCaps
 }
 
 // Page is a page of conversations; NextCursor is empty on the last one.
@@ -186,11 +188,11 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (View, error) {
 		if s.d.Channels == nil {
 			return nil
 		}
-		w, _, err := s.window(ctx, c)
+		w, caps, err := s.window(ctx, c)
 		if err != nil {
 			return err
 		}
-		out.ReplyWindow = &w
+		out.ReplyWindow, out.Channel = &w, &caps
 		return nil
 	})
 	return out, err
@@ -304,11 +306,11 @@ func (s *Service) transition(ctx context.Context, id uuid.UUID, version int32, t
 		if s.d.Channels == nil {
 			return nil
 		}
-		w, _, err := s.window(ctx, c)
+		w, caps, err := s.window(ctx, c)
 		if err != nil {
 			return err
 		}
-		out.ReplyWindow = &w
+		out.ReplyWindow, out.Channel = &w, &caps
 		return nil
 	})
 	return out, err

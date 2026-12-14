@@ -51,6 +51,10 @@ type waConv struct {
 		State    string    `json:"state"`
 		ClosesAt time.Time `json:"closes_at"`
 	} `json:"reply_window"`
+	Channel struct {
+		Templates     bool `json:"templates"`
+		MaxTextLength int  `json:"max_text_length"`
+	} `json:"channel"`
 }
 
 // waEnv is the whole API and a worker against a fake Meta, with one WhatsApp inbox.
@@ -226,6 +230,8 @@ func TestWhatsApp_EndToEnd(t *testing.T) {
 	ana := w.conversation("5491100000001")
 	require.Equal(t, "open", ana.ReplyWindow.State)
 	require.WithinDuration(t, now.Add(24*time.Hour), ana.ReplyWindow.ClosesAt, time.Second)
+	require.True(t, ana.Channel.Templates)
+	require.Equal(t, 4096, ana.Channel.MaxTextLength)
 	reply := testkit.Decode[msgBody](t, w.send(ana.ID, sendBody("c-1", "buenas")), http.StatusCreated)
 	w.waitDelivery(reply.ID, "sent")
 	sent := w.meta.Sent()

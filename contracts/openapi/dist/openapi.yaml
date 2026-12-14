@@ -4455,6 +4455,8 @@ components:
           x-omitempty: true
         reply_window:
           $ref: '#/components/schemas/ReplyWindow'
+        channel:
+          $ref: '#/components/schemas/ChannelFeatures'
     ConversationList:
       type: object
       required:
@@ -4913,6 +4915,19 @@ components:
         closes_at:
           type: string
           format: date-time
+          x-omitempty: true
+    ChannelFeatures:
+      type: object
+      description: What the channel of the conversation can send (spec 0020), so the composer offers only that. Only in GET /conversations/{id}.
+      required:
+        - templates
+      properties:
+        templates:
+          type: boolean
+          description: Approved templates can be sent (GET /inboxes/{id}/templates lists them).
+        max_text_length:
+          type: integer
+          description: Most characters of a free text message on this channel; absent when the channel sets none.
           x-omitempty: true
     ConversationCounts:
       type: object

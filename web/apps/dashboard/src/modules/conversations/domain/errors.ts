@@ -76,3 +76,49 @@ export class UnknownTeamError extends Error {
     this.name = 'UnknownTeamError';
   }
 }
+
+/** The contact has not written within the channel's window: only a template can go (422 reply_window_closed). */
+export class ReplyWindowClosedError extends Error {
+  constructor() {
+    super('reply window closed');
+    this.name = 'ReplyWindowClosedError';
+  }
+}
+
+/** The template is no longer approved or does not exist (422 template_not_found). */
+export class TemplateNotFoundError extends Error {
+  constructor() {
+    super('template not found');
+    this.name = 'TemplateNotFoundError';
+  }
+}
+
+/** A variable of the template is missing, empty or too long (422 template_variables). */
+export class TemplateVariablesError extends Error {
+  constructor() {
+    super('template variables');
+    this.name = 'TemplateVariablesError';
+  }
+}
+
+/**
+ * The channel cannot send now: its credentials stopped working (409 credentials_invalid), the inbox
+ * is disconnected (409 not_connected), the provider did not answer (503 provider_unavailable) or the
+ * channel does not do it (422 capability_unsupported).
+ */
+export class ChannelError extends Error {
+  readonly reason: 'credentials_invalid' | 'not_connected' | 'provider_unavailable' | 'capability_unsupported';
+  constructor(reason: ChannelError['reason']) {
+    super(reason);
+    this.name = 'ChannelError';
+    this.reason = reason;
+  }
+}
+
+/** The text is not valid for the channel, e.g. longer than it allows (422 invalid_message). */
+export class InvalidMessageError extends Error {
+  constructor() {
+    super('invalid message');
+    this.name = 'InvalidMessageError';
+  }
+}

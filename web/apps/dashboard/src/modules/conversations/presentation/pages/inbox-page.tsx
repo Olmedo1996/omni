@@ -27,6 +27,7 @@ import { ContactPanel } from './contact-panel';
 import { ConversationHeader } from './conversation-header';
 import { ConversationList, FilterBar } from './conversation-list';
 import { InboxCommands } from './inbox-commands';
+import { TemplatePicker } from './template-picker';
 
 function OpenConversation({ id, team }: { id: string; team: string | undefined }) {
   const { t } = useTranslation();
@@ -69,7 +70,14 @@ function OpenConversation({ id, team }: { id: string; team: string | undefined }
         loadingOlder={thread.isFetchingNextPage}
         onOlder={() => void thread.fetchNextPage()}
       />
-      <Composer lastSeenSeq={lastContactSeq(thread.messages)} disabledHint={hint} send={(m) => send.mutateAsync(m)} />
+      <Composer
+        lastSeenSeq={lastContactSeq(thread.messages)}
+        disabledHint={hint}
+        window={c.replyWindow}
+        channel={c.channel}
+        templatePicker={(p) => <TemplatePicker inboxId={c.inboxId} {...p} />}
+        send={(m) => send.mutateAsync(m)}
+      />
     </>
   );
 }

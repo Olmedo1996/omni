@@ -2,12 +2,17 @@ import type { TFunction } from 'i18next';
 
 import {
   AlreadyClaimedError,
+  ChannelError,
   ForbiddenError,
+  InvalidMessageError,
   InvalidTagsError,
   NewMessagesError,
   NotAssignableError,
   NotAssigneeError,
   RateLimitedError,
+  ReplyWindowClosedError,
+  TemplateNotFoundError,
+  TemplateVariablesError,
   UnknownTeamError,
   VersionConflictError,
 } from '../../domain/errors';
@@ -22,6 +27,22 @@ export function errorMessage(t: TFunction, err: unknown): string {
   if (err instanceof NotAssignableError) return t('conversations.errors.notAssignable');
   if (err instanceof InvalidTagsError) return t('conversations.errors.invalidTags');
   if (err instanceof UnknownTeamError) return t('conversations.errors.unknownTeam');
+  if (err instanceof ReplyWindowClosedError) return t('conversations.errors.replyWindowClosed');
+  if (err instanceof TemplateNotFoundError) return t('conversations.errors.templateNotFound');
+  if (err instanceof TemplateVariablesError) return t('conversations.errors.templateVariables');
+  if (err instanceof InvalidMessageError) return t('conversations.errors.invalidMessage');
+  if (err instanceof ChannelError) {
+    switch (err.reason) {
+      case 'credentials_invalid':
+        return t('conversations.errors.credentialsInvalid');
+      case 'not_connected':
+        return t('conversations.errors.notConnected');
+      case 'provider_unavailable':
+        return t('conversations.errors.providerUnavailable');
+      case 'capability_unsupported':
+        return t('conversations.errors.capabilityUnsupported');
+    }
+  }
   if (err instanceof RateLimitedError) return t('conversations.errors.rateLimited', { seconds: err.retryAfterSeconds });
   return t('conversations.errors.generic');
 }

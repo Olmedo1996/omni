@@ -71,6 +71,22 @@ Conversation:
       x-omitempty: true
     reply_window:
       $ref: '#/ReplyWindow'
+    channel:
+      $ref: '#/ChannelFeatures'
+ChannelFeatures:
+  type: object
+  description: >-
+    What the channel of the conversation can send (spec 0020), so the composer offers only that.
+    Only in GET /conversations/{id}.
+  required: [templates]
+  properties:
+    templates:
+      type: boolean
+      description: Approved templates can be sent (GET /inboxes/{id}/templates lists them).
+    max_text_length:
+      type: integer
+      description: Most characters of a free text message on this channel; absent when the channel sets none.
+      x-omitempty: true
 ReplyWindow:
   type: object
   description: >-

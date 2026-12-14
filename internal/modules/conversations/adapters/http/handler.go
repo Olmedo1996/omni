@@ -135,6 +135,13 @@ func toConversation(v app.View) Conversation {
 	if w := v.ReplyWindow; w != nil {
 		out.ReplyWindow = &ReplyWindow{State: ReplyWindowState(w.State), ClosesAt: w.ClosesAt}
 	}
+	if c := v.Channel; c != nil {
+		out.Channel = &ChannelFeatures{Templates: c.Templates}
+		if c.MaxTextLength > 0 {
+			n := c.MaxTextLength
+			out.Channel.MaxTextLength = &n
+		}
+	}
 	return out
 }
 

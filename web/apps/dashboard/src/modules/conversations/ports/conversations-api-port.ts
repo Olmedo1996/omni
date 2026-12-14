@@ -9,6 +9,7 @@ import type {
   Priority,
   TagUse,
   TeamScope,
+  TemplatePage,
 } from '../domain/conversation';
 
 /**
@@ -35,4 +36,6 @@ export interface ConversationsApiPort {
   tagSuggestions(): Promise<TagUse[]>;
   /** Hands it to a team, or takes the team away with null (spec 0019). */
   setTeam(id: string, teamId: string | null, version: number): Promise<Conversation>;
+  /** The approved templates of the inbox's channel (spec 0020), one page at a time. */
+  templates(inboxId: string, cursor: string | null): Promise<TemplatePage>;
 }
