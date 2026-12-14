@@ -50,8 +50,8 @@ var (
 type Provider struct{ Graph *Client }
 
 var (
-	_ integrations.Provider  = Provider{}
-	_ integrations.Describer = Provider{}
+	_ integrations.Provider      = Provider{}
+	_ integrations.Describer     = Provider{}
 	_ integrations.Capable       = Provider{}
 	_ integrations.HealthChecker = Provider{}
 )

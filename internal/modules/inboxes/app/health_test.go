@@ -120,4 +120,3 @@ func TestRotateWebhookToken_RegistersAgainAfterTheCommit(t *testing.T) {
 	_, err = e.svc.RotateWebhookToken(e.ctx(), in.ID)
 	require.ErrorIs(t, err, errForbidden)
 }
-

@@ -151,7 +151,6 @@ func TestHealth_TelegramCheckNowAndMovedWebhook(t *testing.T) {
 	require.NotEmpty(t, rec.Header().Get("Retry-After"))
 }
 
-
 // Five "check now" at once: one is queued, the others are told to wait.
 func TestHealth_CheckNowAtOnce(t *testing.T) {
 	w := newTelegram(t)

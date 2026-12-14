@@ -65,9 +65,9 @@ type Telegram struct {
 	attempts int
 	nextMsg  map[int64]int64 // message ids are per chat
 	nextUpd  int64
-	refuse   bool // setWebhook answers 400 (a URL Telegram cannot use)
+	refuse   bool                // setWebhook answers 400 (a URL Telegram cannot use)
 	hookErr  map[int64]HookError // what getWebhookInfo reports of delivery, by bot
-	fail5xx  int  // next sendMessage calls answer 502
+	fail5xx  int                 // next sendMessage calls answer 502
 }
 
 // New returns a fake that knows the given bots.

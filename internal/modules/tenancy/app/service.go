@@ -34,10 +34,10 @@ type Deps struct {
 	// HealthEnqueuer and HealthMailer carry the health alert emails (spec 0023).
 	HealthEnqueuer HealthAlertEnqueuer
 	HealthMailer   HealthMailer
-	Secrets      Secrets
-	Clock        clock.Clock
-	IDs          id.Generator
-	Logger       *slog.Logger
+	Secrets        Secrets
+	Clock          clock.Clock
+	IDs            id.Generator
+	Logger         *slog.Logger
 	// TenantCreationEnabled lets people with a session create companies.
 	TenantCreationEnabled bool
 	// SetupSecret is AUTH_SECRET: the installation code is derived from it.
