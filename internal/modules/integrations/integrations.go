@@ -102,6 +102,12 @@ type (
 	Rotated = app.Rotated
 	// JobInserter enqueues jobs in the transaction of the context (*jobs.Client).
 	JobInserter = intjobs.Inserter
+	// HealthReport is what a provider says of an account when checked (spec 0023).
+	HealthReport = domain.HealthReport
+	// HealthChecker is implemented by a provider that can tell how an account is doing.
+	HealthChecker = domain.HealthChecker
+	// RetryAfterError is a provider that asked to wait.
+	RetryAfterError = domain.RetryAfterError
 )
 
 // Health states and emails (spec 0023).

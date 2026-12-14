@@ -52,7 +52,8 @@ type Provider struct{ Graph *Client }
 var (
 	_ integrations.Provider  = Provider{}
 	_ integrations.Describer = Provider{}
-	_ integrations.Capable   = Provider{}
+	_ integrations.Capable       = Provider{}
+	_ integrations.HealthChecker = Provider{}
 )
 
 // Key implements integrations.Provider.
@@ -183,6 +184,69 @@ func (p Provider) Describe(ctx context.Context, a integrations.Account) (map[str
 		out[ConfigVerifiedName] = v
 	}
 	return out, nil
+}
+
+// Detail keys of a health report (spec 0023 §5.2): Meta's own values, shown as they are.
+const (
+	DetailStatus         = "status"
+	DetailQuality        = "quality_rating"
+	DetailNameStatus     = "name_status"
+	DetailMessagingLimit = "messaging_limit_tier"
+)
+
+// Meta's statuses of a number that stop it from working (blocked, restricted, disconnected
+// or deleted), and those that mean its quality dropped.
+var (
+	restrictedStatus = map[string]bool{"BANNED": true, "RESTRICTED": true, "DISCONNECTED": true, "DELETED": true}
+	flaggedStatus    = map[string]bool{"FLAGGED": true, "RATE_LIMITED": true}
+	lowQuality       = map[string]bool{"YELLOW": true, "RED": true}
+)
+
+type phoneHealth struct {
+	Status         string `json:"status"`
+	QualityRating  string `json:"quality_rating"`
+	NameStatus     string `json:"name_status"`
+	MessagingLimit string `json:"messaging_limit_tier"`
+}
+
+type debugToken struct {
+	Data struct {
+		IsValid   bool  `json:"is_valid"`
+		ExpiresAt int64 `json:"expires_at"`
+	} `json:"data"`
+}
+
+// CheckHealth implements integrations.HealthChecker (spec 0023 §5.2): the number's status,
+// quality, name status and messaging limit, and, when Graph answers debug_token for the
+// token itself, when the token expires. A token Meta no longer accepts (190) is
+// ErrRejected. WhatsApp's webhook is set in Meta's app, so it is never reported as moved.
+func (p Provider) CheckHealth(ctx context.Context, a integrations.Account, _ string) (integrations.HealthReport, error) {
+	token := a.Credentials[FieldAccessToken]
+	var ph phoneHealth
+	q := url.Values{"fields": {"status,quality_rating,name_status,messaging_limit_tier"}}
+	if err := p.Graph.call(ctx, http.MethodGet, url.PathEscape(a.Config[FieldPhoneNumberID]), token, q, nil, &ph); err != nil {
+		return integrations.HealthReport{}, verifyError(err, "")
+	}
+	status, quality := strings.ToUpper(ph.Status), strings.ToUpper(ph.QualityRating)
+	r := integrations.HealthReport{
+		Restricted: restrictedStatus[status],
+		QualityLow: lowQuality[quality] || flaggedStatus[status],
+		Details:    map[string]string{},
+	}
+	for k, v := range map[string]string{DetailStatus: ph.Status, DetailQuality: ph.QualityRating,
+		DetailNameStatus: ph.NameStatus, DetailMessagingLimit: ph.MessagingLimit} {
+		if v = clip(v, 32); v != "" {
+			r.Details[k] = v
+		}
+	}
+	// Best effort: a token that cannot inspect itself is not a problem of the account.
+	var dt debugToken
+	if err := p.Graph.call(ctx, http.MethodGet, "debug_token", token, url.Values{"input_token": {token}}, nil, &dt); err == nil &&
+		dt.Data.IsValid && dt.Data.ExpiresAt > 0 {
+		at := time.Unix(dt.Data.ExpiresAt, 0).UTC()
+		r.TokenExpiresAt = &at
+	}
+	return r, nil
 }
 
 // verifyError cuts a Graph failure down to the integrations errors. A permission or

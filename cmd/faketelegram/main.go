@@ -6,6 +6,8 @@
 //	curl -X POST localhost:9098/_fake/inbound -d '{"from":5550001,"name":"Beto","text":"Hola"}'
 //	curl localhost:9098/_fake/sent
 //	curl -X POST localhost:9098/_fake/token -d '{"ok":false}'   # the token is revoked
+//	curl -X POST localhost:9098/_fake/webhook -d '{"moved":true}'   # someone moved the webhook
+//	curl -X POST localhost:9098/_fake/webhook -d '{"errors":true}'  # deliveries are failing
 //
 // Never point a production omni at it: the config refuses TELEGRAM_API_BASE_URL in
 // production.
@@ -49,6 +51,7 @@ func main() {
 	mux.HandleFunc("POST /_fake/inbound", f.inbound)
 	mux.HandleFunc("POST /_fake/token", f.setToken)
 	mux.HandleFunc("GET /_fake/sent", f.sent)
+	mux.HandleFunc("POST /_fake/webhook", f.webhook)
 	mux.Handle("/", f.tg)
 
 	srv := &http.Server{Addr: *addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
@@ -124,6 +127,32 @@ func (f *fake) setToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f.tg.Revoke(f.token, !b.OK)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// webhook changes what getWebhookInfo reports, to try the connection health (spec 0023):
+// "moved" points the bot at another URL, "errors" reports failed deliveries a minute ago
+// with updates waiting ({"errors": false} clears them). A move is undone by omni itself,
+// when it registers its URL again (rotating the webhook token does).
+func (f *fake) webhook(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		Moved  *bool `json:"moved"`
+		Errors *bool `json:"errors"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&b); err != nil || (b.Moved == nil && b.Errors == nil) {
+		http.Error(w, `send {"moved": true} or {"errors": true} (false to undo)`, http.StatusBadRequest)
+		return
+	}
+	if b.Moved != nil && *b.Moved {
+		f.tg.MoveWebhook(botID, "https://elsewhere.invalid/hook")
+	}
+	if b.Errors != nil {
+		e := telegramtest.HookError{}
+		if *b.Errors {
+			e = telegramtest.HookError{LastErrorAt: time.Now().Add(-time.Minute), Pending: 12}
+		}
+		f.tg.SetHookError(botID, e)
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 

@@ -66,13 +66,14 @@ type Telegram struct {
 	nextMsg  map[int64]int64 // message ids are per chat
 	nextUpd  int64
 	refuse   bool // setWebhook answers 400 (a URL Telegram cannot use)
+	hookErr  map[int64]HookError // what getWebhookInfo reports of delivery, by bot
 	fail5xx  int  // next sendMessage calls answer 502
 }
 
 // New returns a fake that knows the given bots.
 func New(bots ...Bot) *Telegram {
 	t := &Telegram{bots: map[string]Bot{}, revoked: map[string]bool{}, hooks: map[int64]Webhook{},
-		blocked: map[int64]bool{}, nextMsg: map[int64]int64{}}
+		blocked: map[int64]bool{}, nextMsg: map[int64]int64{}, hookErr: map[int64]HookError{}}
 	for _, b := range bots {
 		t.bots[b.Token] = b
 	}
@@ -99,6 +100,31 @@ func (t *Telegram) RefuseWebhooks(refuse bool) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	t.refuse = refuse
+}
+
+// HookError is what getWebhookInfo reports of the deliveries of a bot's webhook.
+type HookError struct {
+	// LastErrorAt is when Telegram last failed to deliver (zero: never).
+	LastErrorAt time.Time
+	// Pending is the number of updates waiting to be delivered.
+	Pending int
+}
+
+// SetHookError makes getWebhookInfo report delivery trouble for a bot (spec 0023).
+func (t *Telegram) SetHookError(botID int64, e HookError) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.hookErr[botID] = e
+}
+
+// MoveWebhook replaces a bot's webhook URL, as when someone calls setWebhook with another
+// tool (spec 0023). An empty url removes it.
+func (t *Telegram) MoveWebhook(botID int64, url string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	h := t.hooks[botID]
+	h.URL = url
+	t.hooks[botID] = h
 }
 
 // FailSends makes the next n sendMessage calls answer 502.
@@ -163,7 +189,15 @@ func (t *Telegram) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		t.setWebhook(w, bot, body)
 	case "getWebhookInfo":
 		h, _ := t.Webhook(bot.ID)
-		writeResult(w, map[string]any{"url": h.URL, "has_custom_certificate": false, "pending_update_count": 0})
+		t.mu.Lock()
+		he := t.hookErr[bot.ID]
+		t.mu.Unlock()
+		info := map[string]any{"url": h.URL, "has_custom_certificate": false, "pending_update_count": he.Pending}
+		if !he.LastErrorAt.IsZero() {
+			info["last_error_date"] = he.LastErrorAt.Unix()
+			info["last_error_message"] = "Connection timed out"
+		}
+		writeResult(w, info)
 	case "sendMessage":
 		t.send(w, bot, body)
 	default:

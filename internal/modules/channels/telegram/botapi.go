@@ -211,5 +211,21 @@ func (c *Client) SetWebhook(ctx context.Context, token, url, secret string) erro
 	return c.call(ctx, token, "setWebhook", body, nil, false)
 }
 
+// WebhookInfo is the part of getWebhookInfo omni reads. Telegram's last_error_message is
+// left out on purpose: it is free text and may hold a URL.
+type WebhookInfo struct {
+	URL                string `json:"url"`
+	PendingUpdateCount int64  `json:"pending_update_count"`
+	// LastErrorDate is the Unix time of the last failed delivery (0: none).
+	LastErrorDate int64 `json:"last_error_date"`
+}
+
+// GetWebhookInfo returns what Telegram has of the bot's webhook.
+func (c *Client) GetWebhookInfo(ctx context.Context, token string) (WebhookInfo, error) {
+	var w WebhookInfo
+	err := c.call(ctx, token, "getWebhookInfo", struct{}{}, &w, false)
+	return w, err
+}
+
 // itoa formats a Telegram id.
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
