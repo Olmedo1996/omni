@@ -17,6 +17,7 @@ func conversationsModule() Module {
 	resolved := Ref(func(c Company) uuid.UUID { return c.ResolvedConversationID })
 	inbox := Ref(func(c Company) uuid.UUID { return c.InboxID })
 	contact := Ref(func(c Company) uuid.UUID { return c.ContactID })
+	team := Ref(func(c Company) uuid.UUID { return c.TeamID })
 	ifMatch := func(Company) map[string]string { return map[string]string{"If-Match": `"1"`} }
 	// A filter by an inbox or contact of another company matches nothing: an empty 200,
 	// the same as for an id that does not exist.
@@ -26,9 +27,9 @@ func conversationsModule() Module {
 		Seed: seedConversations,
 		Operations: []Operation{
 			{ID: "listConversations", Class: Tenant,
-				PathIDs:    map[string]Ref{"inbox_id": inbox, "contact_id": contact},
-				Plain:      map[string]string{"status": "open", "assignee": "me", "cursor": "", "limit": "10"},
-				Rejections: map[string]Rejection{"inbox_id": emptyList, "contact_id": emptyList}},
+				PathIDs:    map[string]Ref{"inbox_id": inbox, "contact_id": contact, "team_id": team},
+				Plain:      map[string]string{"status": "open", "assignee": "me", "team": "mine", "cursor": "", "limit": "10"},
+				Rejections: map[string]Rejection{"inbox_id": emptyList, "contact_id": emptyList, "team_id": emptyList}},
 			{ID: "countConversations", Class: Tenant},
 			{ID: "listConversationTags", Class: Tenant},
 			{ID: "setConversationPriority", Class: Tenant, PathIDs: map[string]Ref{"id": conv}, Headers: ifMatch,
@@ -52,6 +53,11 @@ func conversationsModule() Module {
 				BodyIDs: map[string]Ref{"user_id": Ref(func(c Company) uuid.UUID { return c.AgentID })},
 				// A person of another company is, for this inbox, just not a member.
 				Rejections: map[string]Rejection{"user_id": {Status: http.StatusUnprocessableEntity, Code: "not_assignable"}}},
+			{ID: "setConversationTeam", Class: Tenant, PathIDs: map[string]Ref{"id": conv}, Headers: ifMatch,
+				Body:    func(c Company) map[string]any { return map[string]any{"team_id": c.TeamID.String()} },
+				BodyIDs: map[string]Ref{"team_id": team},
+				// A team of another company does not exist for this one.
+				Rejections: map[string]Rejection{"team_id": {Status: http.StatusUnprocessableEntity, Code: "unknown_team"}}},
 			{ID: "listConversationMessages", Class: Tenant, PathIDs: map[string]Ref{"id": conv},
 				Plain: map[string]string{"before_seq": "10", "limit": "10"}},
 			{ID: "sendConversationMessage", Class: Tenant, PathIDs: map[string]Ref{"id": conv},

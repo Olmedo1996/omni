@@ -47,6 +47,8 @@ type Conversation struct {
 	LastMessagePreview   string
 	LastMessageDirection string // "incoming", "outgoing" or "" when there is none yet
 	FirstReplyAt         *time.Time
+	// Spec 0019: the team the conversation was handed to; nil = none. It grants no access.
+	TeamID *uuid.UUID
 }
 
 // Priority of a conversation, set by agents. It does not change the order of the list.
@@ -132,6 +134,8 @@ const (
 	EventAssigned    = "assigned"
 	EventTransferred = "transferred"
 	EventUnassigned  = "unassigned"
+	// Spec 0019: handed to a team (TargetID) or taken out of one (TargetID nil).
+	EventTeamChanged = "team_changed"
 )
 
 // Event is one fact of the timeline of a conversation.
@@ -140,7 +144,7 @@ type Event struct {
 	Kind               string
 	ActorType          string
 	ActorID            *uuid.UUID
-	TargetID           *uuid.UUID // who it was assigned or transferred to
+	TargetID           *uuid.UUID // who it was assigned or transferred to; the team of team_changed
 	CreatedAt          time.Time
 }
 
@@ -176,6 +180,8 @@ var (
 	ErrInvalidPriority = errors.New("conversations: invalid priority")
 	// ErrInvalidTags: a tag is too long or has control characters, or there are too many.
 	ErrInvalidTags = errors.New("conversations: invalid tags")
+	// ErrUnknownTeam: the team does not exist for the company (another company's looks the same).
+	ErrUnknownTeam = errors.New("conversations: unknown team")
 )
 
 // CanResolve reports whether a conversation in status s may be resolved by an agent.

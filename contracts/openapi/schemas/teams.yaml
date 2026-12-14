@@ -1,0 +1,87 @@
+Team:
+  type: object
+  description: A group of people of the company that conversations are handed to (spec 0019). It grants no access to inboxes.
+  required: [id, name, description, member_count, is_member, created_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+      maxLength: 60
+    description:
+      type: string
+      maxLength: 200
+    member_count:
+      type: integer
+      minimum: 0
+    is_member:
+      type: boolean
+      description: Whether the person who asks belongs to the team.
+    created_at:
+      type: string
+      format: date-time
+TeamList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/Team"
+CreateTeamRequest:
+  type: object
+  required: [name]
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 60
+    description:
+      type: string
+      maxLength: 200
+UpdateTeamRequest:
+  type: object
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 60
+    description:
+      type: string
+      maxLength: 200
+TeamMember:
+  type: object
+  required: [user_id, display_name, email, role, joined_at]
+  properties:
+    user_id:
+      type: string
+      format: uuid
+    display_name:
+      type: string
+    email:
+      type: string
+    role:
+      $ref: "./tenancy.yaml#/Role"
+    joined_at:
+      type: string
+      format: date-time
+TeamMemberList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/TeamMember"
+AddTeamMembersRequest:
+  type: object
+  required: [user_ids]
+  properties:
+    user_ids:
+      type: array
+      minItems: 1
+      maxItems: 50
+      items:
+        type: string
+        format: uuid

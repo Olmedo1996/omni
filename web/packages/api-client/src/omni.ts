@@ -13,6 +13,7 @@ import type {
   ActiveTenant,
   ActiveTenantChangedResponse,
   AddInboxMembersRequest,
+  AddTeamMembersRequest,
   AssignConversationRequest,
   BlockContactRequest,
   ChangePasswordRequest,
@@ -28,6 +29,7 @@ import type {
   CreateContactRequest,
   CreateInboxRequest,
   CreateInvitationRequest,
+  CreateTeamRequest,
   CreateTenantRequest,
   EmailRequest,
   EraseContactRequest,
@@ -68,11 +70,15 @@ import type {
   SetActiveTenantRequest,
   SetPriorityRequest,
   SetTagsRequest,
+  SetTeamRequest,
   SetupRequest,
   SetupStatus,
   SignupRequest,
   StartConversationRequest,
   TagList,
+  Team,
+  TeamList,
+  TeamMemberList,
   Tenant,
   TenantForbiddenResponse,
   TenantMembershipList,
@@ -83,6 +89,7 @@ import type {
   UpdateInboxRequest,
   UpdateMeRequest,
   UpdateMemberRequest,
+  UpdateTeamRequest,
   UpdateTenantRequest,
   ValidationFailedResponse,
   WebhookDiagnostics
@@ -4965,6 +4972,647 @@ export const assignConversation = async (id: string,
     method: 'PUT',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(assignConversationRequest)
+  }
+);}
+
+
+
+export type setConversationTeamResponse200 = {
+  data: Conversation
+  status: 200
+}
+
+export type setConversationTeamResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type setConversationTeamResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type setConversationTeamResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type setConversationTeamResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type setConversationTeamResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type setConversationTeamResponse428 = {
+  data: PreconditionRequiredResponse
+  status: 428
+}
+
+export type setConversationTeamResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type setConversationTeamResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type setConversationTeamResponseSuccess = (setConversationTeamResponse200) & {
+  headers: Headers;
+};
+export type setConversationTeamResponseError = (setConversationTeamResponse401 | setConversationTeamResponse403 | setConversationTeamResponse404 | setConversationTeamResponse409 | setConversationTeamResponse422 | setConversationTeamResponse428 | setConversationTeamResponse429 | setConversationTeamResponse503) & {
+  headers: Headers;
+};
+
+export type setConversationTeamResponse = (setConversationTeamResponseSuccess | setConversationTeamResponseError)
+
+export const getSetConversationTeamUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/team`
+}
+
+/**
+ * Spec 0019. Permission conversations.write; allowed to the owner, to a member of the inbox while nobody owns the conversation, and to supervisors and administrators (otherwise 403 forbidden). When the owner is not a member of the new team the conversation goes back to that team's queue. Requires X-CSRF-Token and If-Match with the version read. Setting the current team again changes nothing.
+ * @summary Hand a conversation to a team
+ */
+export const setConversationTeam = async (id: string,
+    setTeamRequest: SetTeamRequest, options?: Parameters<typeof customFetch>[1]): Promise<setConversationTeamResponse> => {
+
+  return customFetch<setConversationTeamResponse>(getSetConversationTeamUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(setTeamRequest)
+  }
+);}
+
+
+
+export type listTeamsResponse200 = {
+  data: TeamList
+  status: 200
+}
+
+export type listTeamsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listTeamsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listTeamsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listTeamsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listTeamsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listTeamsResponseSuccess = (listTeamsResponse200) & {
+  headers: Headers;
+};
+export type listTeamsResponseError = (listTeamsResponse401 | listTeamsResponse403 | listTeamsResponse409 | listTeamsResponse429 | listTeamsResponse503) & {
+  headers: Headers;
+};
+
+export type listTeamsResponse = (listTeamsResponseSuccess | listTeamsResponseError)
+
+export const getListTeamsUrl = () => {
+
+
+
+
+  return `/api/v1/teams`
+}
+
+/**
+ * Every team of the company, by name, with its number of members and whether the person belongs to it. Permission teams.read.
+ * @summary Teams
+ */
+export const listTeams = async ( options?: Parameters<typeof customFetch>[1]): Promise<listTeamsResponse> => {
+
+  return customFetch<listTeamsResponse>(getListTeamsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createTeamResponse201 = {
+  data: Team
+  status: 201
+}
+
+export type createTeamResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type createTeamResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type createTeamResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type createTeamResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type createTeamResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type createTeamResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type createTeamResponseSuccess = (createTeamResponse201) & {
+  headers: Headers;
+};
+export type createTeamResponseError = (createTeamResponse401 | createTeamResponse403 | createTeamResponse409 | createTeamResponse422 | createTeamResponse429 | createTeamResponse503) & {
+  headers: Headers;
+};
+
+export type createTeamResponse = (createTeamResponseSuccess | createTeamResponseError)
+
+export const getCreateTeamUrl = () => {
+
+
+
+
+  return `/api/v1/teams`
+}
+
+/**
+ * Permission teams.manage. Requires X-CSRF-Token. At most 100 teams per company.
+ * @summary Create a team
+ */
+export const createTeam = async (createTeamRequest: CreateTeamRequest, options?: Parameters<typeof customFetch>[1]): Promise<createTeamResponse> => {
+
+  return customFetch<createTeamResponse>(getCreateTeamUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createTeamRequest)
+  }
+);}
+
+
+
+export type getTeamResponse200 = {
+  data: Team
+  status: 200
+}
+
+export type getTeamResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getTeamResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getTeamResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getTeamResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getTeamResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getTeamResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getTeamResponseSuccess = (getTeamResponse200) & {
+  headers: Headers;
+};
+export type getTeamResponseError = (getTeamResponse401 | getTeamResponse403 | getTeamResponse404 | getTeamResponse409 | getTeamResponse429 | getTeamResponse503) & {
+  headers: Headers;
+};
+
+export type getTeamResponse = (getTeamResponseSuccess | getTeamResponseError)
+
+export const getGetTeamUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/teams/${id}`
+}
+
+/**
+ * Permission teams.read.
+ * @summary Team
+ */
+export const getTeam = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<getTeamResponse> => {
+
+  return customFetch<getTeamResponse>(getGetTeamUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type updateTeamResponse200 = {
+  data: Team
+  status: 200
+}
+
+export type updateTeamResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateTeamResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type updateTeamResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type updateTeamResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type updateTeamResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type updateTeamResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type updateTeamResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type updateTeamResponseSuccess = (updateTeamResponse200) & {
+  headers: Headers;
+};
+export type updateTeamResponseError = (updateTeamResponse401 | updateTeamResponse403 | updateTeamResponse404 | updateTeamResponse409 | updateTeamResponse422 | updateTeamResponse429 | updateTeamResponse503) & {
+  headers: Headers;
+};
+
+export type updateTeamResponse = (updateTeamResponseSuccess | updateTeamResponseError)
+
+export const getUpdateTeamUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/teams/${id}`
+}
+
+/**
+ * Changes the name and/or the description. Permission teams.manage. Requires X-CSRF-Token.
+ * @summary Change a team
+ */
+export const updateTeam = async (id: string,
+    updateTeamRequest: UpdateTeamRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateTeamResponse> => {
+
+  return customFetch<updateTeamResponse>(getUpdateTeamUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateTeamRequest)
+  }
+);}
+
+
+
+export type deleteTeamResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteTeamResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type deleteTeamResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type deleteTeamResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type deleteTeamResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type deleteTeamResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type deleteTeamResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type deleteTeamResponseSuccess = (deleteTeamResponse204) & {
+  headers: Headers;
+};
+export type deleteTeamResponseError = (deleteTeamResponse401 | deleteTeamResponse403 | deleteTeamResponse404 | deleteTeamResponse409 | deleteTeamResponse429 | deleteTeamResponse503) & {
+  headers: Headers;
+};
+
+export type deleteTeamResponse = (deleteTeamResponseSuccess | deleteTeamResponseError)
+
+export const getDeleteTeamUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/teams/${id}`
+}
+
+/**
+ * Its conversations stay, without a team and with their owner. Permission teams.manage. Requires X-CSRF-Token.
+ * @summary Delete a team
+ */
+export const deleteTeam = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<deleteTeamResponse> => {
+
+  return customFetch<deleteTeamResponse>(getDeleteTeamUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type listTeamMembersResponse200 = {
+  data: TeamMemberList
+  status: 200
+}
+
+export type listTeamMembersResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listTeamMembersResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listTeamMembersResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type listTeamMembersResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listTeamMembersResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listTeamMembersResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listTeamMembersResponseSuccess = (listTeamMembersResponse200) & {
+  headers: Headers;
+};
+export type listTeamMembersResponseError = (listTeamMembersResponse401 | listTeamMembersResponse403 | listTeamMembersResponse404 | listTeamMembersResponse409 | listTeamMembersResponse429 | listTeamMembersResponse503) & {
+  headers: Headers;
+};
+
+export type listTeamMembersResponse = (listTeamMembersResponseSuccess | listTeamMembersResponseError)
+
+export const getListTeamMembersUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/teams/${id}/members`
+}
+
+/**
+ * Permission teams.read.
+ * @summary Members of a team
+ */
+export const listTeamMembers = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<listTeamMembersResponse> => {
+
+  return customFetch<listTeamMembersResponse>(getListTeamMembersUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type addTeamMembersResponse200 = {
+  data: TeamMemberList
+  status: 200
+}
+
+export type addTeamMembersResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type addTeamMembersResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type addTeamMembersResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type addTeamMembersResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type addTeamMembersResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type addTeamMembersResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type addTeamMembersResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type addTeamMembersResponseSuccess = (addTeamMembersResponse200) & {
+  headers: Headers;
+};
+export type addTeamMembersResponseError = (addTeamMembersResponse401 | addTeamMembersResponse403 | addTeamMembersResponse404 | addTeamMembersResponse409 | addTeamMembersResponse422 | addTeamMembersResponse429 | addTeamMembersResponse503) & {
+  headers: Headers;
+};
+
+export type addTeamMembersResponse = (addTeamMembersResponseSuccess | addTeamMembersResponseError)
+
+export const getAddTeamMembersUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/teams/${id}/members`
+}
+
+/**
+ * Idempotent: people already in the team are skipped. All or nothing. Permission teams.manage. Requires X-CSRF-Token.
+ * @summary Add members to a team
+ */
+export const addTeamMembers = async (id: string,
+    addTeamMembersRequest: AddTeamMembersRequest, options?: Parameters<typeof customFetch>[1]): Promise<addTeamMembersResponse> => {
+
+  return customFetch<addTeamMembersResponse>(getAddTeamMembersUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(addTeamMembersRequest)
+  }
+);}
+
+
+
+export type removeTeamMemberResponse204 = {
+  data: void
+  status: 204
+}
+
+export type removeTeamMemberResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type removeTeamMemberResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type removeTeamMemberResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type removeTeamMemberResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type removeTeamMemberResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type removeTeamMemberResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type removeTeamMemberResponseSuccess = (removeTeamMemberResponse204) & {
+  headers: Headers;
+};
+export type removeTeamMemberResponseError = (removeTeamMemberResponse401 | removeTeamMemberResponse403 | removeTeamMemberResponse404 | removeTeamMemberResponse409 | removeTeamMemberResponse429 | removeTeamMemberResponse503) & {
+  headers: Headers;
+};
+
+export type removeTeamMemberResponse = (removeTeamMemberResponseSuccess | removeTeamMemberResponseError)
+
+export const getRemoveTeamMemberUrl = (id: string,
+    userId: string,) => {
+
+
+
+
+  return `/api/v1/teams/${id}/members/${userId}`
+}
+
+/**
+ * Idempotent. The conversations the person owns keep their owner. Permission teams.manage. Requires X-CSRF-Token.
+ * @summary Remove a member from a team
+ */
+export const removeTeamMember = async (id: string,
+    userId: string, options?: Parameters<typeof customFetch>[1]): Promise<removeTeamMemberResponse> => {
+
+  return customFetch<removeTeamMemberResponse>(getRemoveTeamMemberUrl(id,userId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
   }
 );}
 

@@ -12,6 +12,7 @@ import {
   sendConversationMessage,
   setConversationPriority,
   setConversationTags,
+  setConversationTeam,
 } from '@omni/api-client';
 
 import { ApiError, UnauthenticatedError } from '@/shared/http/api-error';
@@ -29,6 +30,8 @@ import {
   PRIORITIES,
   type Priority,
   type TagUse,
+  type TeamScope,
+  teamParams,
 } from '../domain/conversation';
 import {
   AlreadyClaimedError,
@@ -39,6 +42,7 @@ import {
   NotAssigneeError,
   NotFoundError,
   RateLimitedError,
+  UnknownTeamError,
   VersionConflictError,
 } from '../domain/errors';
 import type { ConversationsApiPort } from '../ports/conversations-api-port';
@@ -66,6 +70,7 @@ const CODES: Record<string, () => Error> = {
   not_found: () => new NotFoundError(),
   version_conflict: () => new VersionConflictError(),
   invalid_tags: () => new InvalidTagsError(),
+  unknown_team: () => new UnknownTeamError(),
 };
 
 /** Translates a failed response (problem+json) into a domain error. */
@@ -123,6 +128,7 @@ function toConversation(res: Res, c: unknown): Conversation {
         ? c.last_message_direction
         : null,
     firstReplyAt: str(c.first_reply_at) ? new Date(c.first_reply_at) : null,
+    teamId: nullableStr(c.team_id),
   };
 }
 
@@ -161,8 +167,13 @@ const etag = (version: number) => ({ headers: { 'If-Match': `"${version}"` } });
 const PAGE = 30;
 
 export class HttpConversationsApiAdapter implements ConversationsApiPort {
-  async list(filter: ConversationFilter, cursor: string | null): Promise<ConversationPage> {
-    const res = await listConversations({ ...filterParams(filter), limit: PAGE, ...(cursor ? { cursor } : {}) });
+  async list(filter: ConversationFilter, team: TeamScope | null, cursor: string | null): Promise<ConversationPage> {
+    const res = await listConversations({
+      ...filterParams(filter),
+      ...teamParams(team),
+      limit: PAGE,
+      ...(cursor ? { cursor } : {}),
+    });
     ensure(res, 200);
     const d = res.data as unknown;
     if (!isRec(d) || !Array.isArray(d.items)) throw bad(res);
@@ -244,6 +255,12 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
     const d = res.data as unknown;
     if (!isRec(d) || !Array.isArray(d.items)) throw bad(res);
     return d.items.flatMap((i) => (isRec(i) && str(i.tag) && num(i.uses) ? [{ tag: i.tag, uses: i.uses }] : []));
+  }
+
+  async setTeam(id: string, teamId: string | null, version: number): Promise<Conversation> {
+    const res = await setConversationTeam(id, { team_id: teamId }, etag(version));
+    ensure(res, 200);
+    return toConversation(res, res.data);
   }
 
   async markRead(id: string, seq: number): Promise<void> {

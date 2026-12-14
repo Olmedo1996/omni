@@ -46,6 +46,16 @@ type Inboxes interface {
 	Channel(ctx context.Context, inbox uuid.UUID) (connection uuid.UUID, provider string, err error)
 }
 
+// Teams is what conversations needs of the teams module (spec 0019), in the transaction of ctx.
+type Teams interface {
+	// Exists reports whether the team is one of the company of ctx.
+	Exists(ctx context.Context, team uuid.UUID) (bool, error)
+	// IsMember reports whether the person belongs to the team.
+	IsMember(ctx context.Context, team, user uuid.UUID) (bool, error)
+	// IDsOf returns the teams the person belongs to.
+	IDsOf(ctx context.Context, user uuid.UUID) ([]uuid.UUID, error)
+}
+
 // Contacts is what conversations needs of the contacts module.
 type Contacts interface {
 	// Writable reports whether an agent may start a conversation with the contact: it exists,
@@ -63,8 +73,13 @@ type ListFilter struct {
 	Assignee   uuid.UUID
 	Unassigned bool
 	Mine       bool // the conversations of the person who asks
-	Cursor     string
-	Limit      int
+	// Spec 0019. Teams limits to the conversations of those teams (non nil; empty = none);
+	// NoTeam to the ones without a team; MyTeams resolves to the teams of the person.
+	Teams   []uuid.UUID
+	NoTeam  bool
+	MyTeams bool
+	Cursor  string
+	Limit   int
 }
 
 // Counts are the numbers of the inbox tabs.
@@ -95,6 +110,8 @@ type Repository interface {
 	ListEvents(ctx context.Context, conversation uuid.UUID) ([]domain.Event, error)
 	MarkRead(ctx context.Context, conversation, user uuid.UUID, seq int64, now time.Time) error
 	ReadPositions(ctx context.Context, user uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]int64, error)
+	// SetTeam sets the team (uuid.Nil = none) of a conversation the caller holds locked (spec 0019).
+	SetTeam(ctx context.Context, id, team uuid.UUID, now time.Time) (domain.Conversation, error)
 	// Spec 0018. SetPriority checks the version like SetStatus (0 skips it).
 	SetPriority(ctx context.Context, id uuid.UUID, p domain.Priority, expectedVersion int32, now time.Time) (domain.Conversation, error)
 	// SetLastMessage records the preview of the message just stored, under the row lock.
@@ -145,6 +162,7 @@ type Deps struct {
 	Publisher Publisher
 	Inboxes   Inboxes
 	Contacts  Contacts
+	Teams     Teams // nil in processes that never list nor hand over (the worker)
 	Clock     clock.Clock
 	IDs       interface{ New() uuid.UUID }
 	Logger    *slog.Logger

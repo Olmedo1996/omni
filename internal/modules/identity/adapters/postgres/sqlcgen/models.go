@@ -118,6 +118,7 @@ type Conversation struct {
 	LastMessagePreview   string
 	LastMessageDirection *string
 	FirstReplyAt         *time.Time
+	TeamID               *uuid.UUID
 }
 
 type ConversationCounter struct {
@@ -232,6 +233,22 @@ type Session struct {
 	LastSeenAt     time.Time
 	RevokedAt      *time.Time
 	ActiveTenantID *uuid.UUID
+}
+
+type Team struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	Name        string
+	Description string
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type TeamMember struct {
+	TenantID  uuid.UUID
+	TeamID    uuid.UUID
+	UserID    uuid.UUID
+	CreatedAt time.Time
 }
 
 type Tenant struct {

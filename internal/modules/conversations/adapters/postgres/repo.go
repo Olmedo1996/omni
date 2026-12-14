@@ -53,6 +53,7 @@ func toDomain(c sqlcgen.Conversation) domain.Conversation {
 		LastActivityAt: c.LastActivityAt, ResolvedAt: c.ResolvedAt, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
 		Priority: domain.Priority(c.Priority), LastMessagePreview: c.LastMessagePreview,
 		LastMessageDirection: deref(c.LastMessageDirection), FirstReplyAt: c.FirstReplyAt,
+		TeamID: c.TeamID,
 	}
 }
 
@@ -231,6 +232,13 @@ func (Repo) List(ctx context.Context, inboxes []uuid.UUID, f app.ListFilter, aft
 	if p.InboxIds == nil {
 		p.InboxIds = []uuid.UUID{}
 	}
+	p.TeamIds = []uuid.UUID{}
+	switch {
+	case f.NoTeam:
+		p.TeamFilter = "none"
+	case f.Teams != nil:
+		p.TeamFilter, p.TeamIds = "teams", f.Teams
+	}
 	if after != nil {
 		p.HasCursor, p.CursorAt, p.CursorID = true, after.At, after.ID
 	}
@@ -336,6 +344,20 @@ func (Repo) SetAssignee(ctx context.Context, id, assignee uuid.UUID, now time.Ti
 	row, err := q.SetAssignee(ctx, sqlcgen.SetAssigneeParams{AssigneeID: assignee, Now: now, TenantID: tenant, ID: id})
 	if err != nil {
 		return domain.Conversation{}, notFound(err, "set assignee")
+	}
+	return toDomain(row), nil
+}
+
+// SetTeam implements app.Repository.
+func (Repo) SetTeam(ctx context.Context, id, team uuid.UUID, now time.Time) (domain.Conversation, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return domain.Conversation{}, err
+	}
+	defer cancel()
+	row, err := q.SetTeam(ctx, sqlcgen.SetTeamParams{TeamID: team, Now: now, TenantID: tenant, ID: id})
+	if err != nil {
+		return domain.Conversation{}, notFound(err, "set team")
 	}
 	return toDomain(row), nil
 }

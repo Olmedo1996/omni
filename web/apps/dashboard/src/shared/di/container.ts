@@ -87,6 +87,26 @@ import {
 } from '@/modules/inboxes/application/use-cases/inboxes';
 import type { InboxesApiPort } from '@/modules/inboxes/ports/inboxes-api-port';
 import type { WebhooksApiPort } from '@/modules/inboxes/ports/webhooks-api-port';
+import { HttpTeamsApiAdapter } from '@/modules/teams/adapters/http-teams-api-adapter';
+import {
+  type AddTeamMembers,
+  type CreateTeam,
+  createAddTeamMembers,
+  createCreateTeam,
+  createDeleteTeam,
+  createGetTeam,
+  createListTeamMembers,
+  createListTeams,
+  createRemoveTeamMember,
+  createUpdateTeam,
+  type DeleteTeam,
+  type GetTeam,
+  type ListTeamMembers,
+  type ListTeams,
+  type RemoveTeamMember,
+  type UpdateTeam,
+} from '@/modules/teams/application/use-cases/teams';
+import type { TeamsApiPort } from '@/modules/teams/ports/teams-api-port';
 import { HttpTenancyApiAdapter } from '@/modules/tenancy/adapters/http-tenancy-api-adapter';
 import { SessionStorageTokenStore } from '@/modules/tenancy/adapters/session-storage-token-store';
 import {
@@ -174,6 +194,16 @@ export interface Container {
     reconnect: ReconnectInbox;
     archive: ArchiveInbox;
   };
+  teams: {
+    listTeams: ListTeams;
+    getTeam: GetTeam;
+    createTeam: CreateTeam;
+    updateTeam: UpdateTeam;
+    deleteTeam: DeleteTeam;
+    listMembers: ListTeamMembers;
+    addMembers: AddTeamMembers;
+    removeMember: RemoveTeamMember;
+  };
   identity: {
     getCurrentUser: GetCurrentUser;
     login: Login;
@@ -222,6 +252,7 @@ export interface ContainerPorts {
   contactsApi: ContactsApiPort;
   conversationsApi: ConversationsApiPort;
   webhooksApi: WebhooksApiPort;
+  teamsApi: TeamsApiPort;
   invitationTokens: InvitationTokenStore;
 }
 
@@ -233,6 +264,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
     contactsApi: overrides.contactsApi ?? new HttpContactsApiAdapter(),
     conversationsApi: overrides.conversationsApi ?? new HttpConversationsApiAdapter(),
     webhooksApi: overrides.webhooksApi ?? new HttpWebhooksApiAdapter(),
+    teamsApi: overrides.teamsApi ?? new HttpTeamsApiAdapter(),
     invitationTokens: overrides.invitationTokens ?? new SessionStorageTokenStore(),
   };
   // tenancy reaches the session through this port, built from identity's use cases, so neither
@@ -246,6 +278,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
   const api = ports.tenancyApi;
   const inboxes = ports.inboxesApi;
   const contacts = ports.contactsApi;
+  const teams = ports.teamsApi;
   const tokens = ports.invitationTokens;
   return {
     conversations: ports.conversationsApi,
@@ -278,6 +311,16 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
       disconnect: createDisconnectInbox(inboxes),
       reconnect: createReconnectInbox(inboxes),
       archive: createArchiveInbox(inboxes),
+    },
+    teams: {
+      listTeams: createListTeams(teams),
+      getTeam: createGetTeam(teams),
+      createTeam: createCreateTeam(teams),
+      updateTeam: createUpdateTeam(teams),
+      deleteTeam: createDeleteTeam(teams),
+      listMembers: createListTeamMembers(teams),
+      addMembers: createAddTeamMembers(teams),
+      removeMember: createRemoveTeamMember(teams),
     },
     identity: {
       getCurrentUser,

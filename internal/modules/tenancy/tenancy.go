@@ -69,6 +69,12 @@ const (
 	PermConversationsWrite = domain.PermConversationsWrite
 )
 
+// Permissions of spec 0019 §3 (teams).
+const (
+	PermTeamsRead   = domain.PermTeamsRead
+	PermTeamsManage = domain.PermTeamsManage
+)
+
 // Permissions of spec 0007 §3 (contacts).
 const (
 	PermContactsRead   = domain.PermContactsRead

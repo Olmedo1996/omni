@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import { addTag, filterParams, lastContactSeq, type Message, mergeMessages, normalizeTag } from './conversation';
+import {
+  addTag,
+  filterParams,
+  lastContactSeq,
+  type Message,
+  mergeMessages,
+  normalizeTag,
+  parseTeamScope,
+  teamParams,
+  teamScopeParam,
+} from './conversation';
 
 const msg = (id: string, seq: number, over: Partial<Message> = {}): Message => ({
   id,
@@ -51,5 +61,26 @@ describe('tags', () => {
     expect(addTag(['vip'], 'Nuevo')).toEqual(['vip', 'nuevo']);
     const full = Array.from({ length: 10 }, (_, i) => `t${i}`);
     expect(addTag(full, 'otra')).toEqual(full);
+  });
+});
+
+describe('team scope (spec 0019)', () => {
+  const id = '0193A6A4-0000-7000-8000-0000000000B1';
+
+  it('reads mine, none or a team id from the address, and nothing else', () => {
+    expect(parseTeamScope('mine')).toBe('mine');
+    expect(parseTeamScope('none')).toBe('none');
+    expect(parseTeamScope(id)).toEqual({ teamId: id.toLowerCase() });
+    expect(parseTeamScope(undefined)).toBeNull();
+    expect(parseTeamScope('../x')).toBeNull();
+    expect(parseTeamScope('')).toBeNull();
+  });
+
+  it('asks the backend for team or team_id, and writes the address back', () => {
+    expect(teamParams(null)).toEqual({});
+    expect(teamParams('mine')).toEqual({ team: 'mine' });
+    expect(teamParams({ teamId: 'abc' })).toEqual({ team_id: 'abc' });
+    expect(teamScopeParam(parseTeamScope('none'))).toBe('none');
+    expect(teamScopeParam(null)).toBeUndefined();
   });
 });

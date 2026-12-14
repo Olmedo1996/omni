@@ -32,6 +32,20 @@ conversations:
       schema:
         type: string
         enum: [me, unassigned]
+    - name: team_id
+      in: query
+      required: false
+      description: Only the conversations of this team (spec 0019).
+      schema:
+        type: string
+        format: uuid
+    - name: team
+      in: query
+      required: false
+      description: mine = the teams of the person who asks; none = without a team. Ignored with team_id.
+      schema:
+        type: string
+        enum: [mine, none]
     - name: cursor
       in: query
       required: false
@@ -659,6 +673,66 @@ tagSuggestions:
         $ref: ../responses/errors.yaml#/TenantForbidden
       '409':
         $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+conversationTeam:
+  put:
+    operationId: setConversationTeam
+    summary: Hand a conversation to a team
+    description: >-
+      Spec 0019. Permission conversations.write; allowed to the owner, to a member of the inbox while nobody owns the conversation, and to supervisors and administrators (otherwise 403 forbidden). When the owner is not a member of the new team the conversation goes back to that team's queue. Requires X-CSRF-Token and If-Match with the version read. Setting the current team again changes nothing.
+    tags:
+    - conversations
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - $ref: ../responses/errors.yaml#/IfMatchParameter
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/conversations.yaml#/SetTeamRequest
+    responses:
+      '200':
+        description: The conversation.
+        headers:
+          ETag:
+            description: The version of the conversation, like "3". Send it back in If-Match.
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/conversations.yaml#/Conversation
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: >-
+          Codes: version_conflict, invalid_transition (the conversation is resolved). Also active_tenant_changed when X-Omni-Tenant names another company than the session's active one.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        description: >-
+          Invalid fields (code validation_failed) or code unknown_team (no such team in the company).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '428':
+        $ref: ../responses/errors.yaml#/PreconditionRequired
       '429':
         $ref: ../responses/errors.yaml#/TooManyRequests
       '503':

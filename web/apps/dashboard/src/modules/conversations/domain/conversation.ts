@@ -29,6 +29,8 @@ export interface Conversation {
   lastMessagePreview: string;
   lastMessageDirection: 'incoming' | 'outgoing' | null;
   firstReplyAt: Date | null;
+  /** The team it was handed to (spec 0019); null when it has none. */
+  teamId: string | null;
 }
 
 /** A tag as the backend stores it: trimmed and lowercase. Empty means "nothing to add". */
@@ -107,6 +109,32 @@ export function filterParams(f: ConversationFilter): { status?: 'open' | 'resolv
     case 'resolved':
       return { status: 'resolved' };
   }
+}
+
+/**
+ * Which team's conversations the list shows (spec 0019): those of the person's teams, those with
+ * no team, or those of one team. null shows every conversation.
+ */
+export type TeamScope = 'mine' | 'none' | { teamId: string };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The scope written in the address (`?team=mine|none|<id>`); anything else is no scope. */
+export function parseTeamScope(raw: string | undefined): TeamScope | null {
+  if (raw === 'mine' || raw === 'none') return raw;
+  return raw && UUID.test(raw) ? { teamId: raw.toLowerCase() } : null;
+}
+
+/** The value of `?team=` for a scope; the inverse of parseTeamScope. */
+export function teamScopeParam(scope: TeamScope | null): string | undefined {
+  if (scope === null) return undefined;
+  return typeof scope === 'string' ? scope : scope.teamId;
+}
+
+/** What a team scope asks the backend for. */
+export function teamParams(scope: TeamScope | null): { team?: 'mine' | 'none'; team_id?: string } {
+  if (scope === null) return {};
+  return typeof scope === 'string' ? { team: scope } : { team_id: scope.teamId };
 }
 
 export interface TagUse {

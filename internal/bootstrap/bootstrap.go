@@ -21,6 +21,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/integrations"
 	"github.com/Olmedo1996/omni/internal/modules/integrations/devprovider"
 	"github.com/Olmedo1996/omni/internal/modules/realtime"
+	"github.com/Olmedo1996/omni/internal/modules/teams"
 	"github.com/Olmedo1996/omni/internal/modules/tenancy"
 	"github.com/Olmedo1996/omni/internal/platform/auth"
 	"github.com/Olmedo1996/omni/internal/platform/config"
@@ -92,9 +93,10 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		Pool: pool, Logger: logger, Identity: ident, Limiter: limiter,
 		Connections: contactConnections{integrations: integ, inboxes: inb}, CursorSecret: cfg.Auth.Secret,
 	})
+	tms := teams.New(teams.Deps{Pool: pool, Logger: logger, Tenancy: ten, Identity: ident})
 	conv := conversations.New(conversations.Deps{
 		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb, integrations: integ}, Contacts: conversationContacts{contacts: con},
-		Jobs: conversationJobs(infra.Jobs), Deliverer: simulatorDeliverer{}, Publisher: conversationPublisher{},
+		Teams: tms, Jobs: conversationJobs(infra.Jobs), Deliverer: simulatorDeliverer{}, Publisher: conversationPublisher{},
 	})
 	rt := realtime.New(realtime.Deps{
 		Pool: pool, Logger: logger, Access: realtimeAccess{tenancy: ten, inboxes: inb}, PublicOrigin: cfg.Auth.PublicOrigin(),
@@ -132,7 +134,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		// simulator sends many from one address); the token, the signature, the limit per
 		// connection and a generous limit per IP (it caps token probing) protect them.
 		Public: []func(chi.Router){webhooks},
-	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, rt.Mount), nil
+	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rt.Mount), nil
 }
 
 // buildIntegrations creates the integrations module and registers the providers. The
@@ -220,7 +222,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	})
 	conv := conversations.New(conversations.Deps{
 		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb, integrations: integ}, Contacts: conversationContacts{contacts: con},
-		Deliverer: simulatorDeliverer{}, Publisher: conversationPublisher{},
+		Teams: teams.New(teams.Deps{Pool: pool, Logger: logger, Tenancy: ten, Identity: ident}), Deliverer: simulatorDeliverer{}, Publisher: conversationPublisher{},
 	})
 	conv.AddWorkers(ws)
 	channels.New(channels.Deps{

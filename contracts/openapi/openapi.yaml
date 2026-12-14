@@ -31,6 +31,10 @@ tags:
     description: |
       Health of a channel connection, its webhook receipts (without content) and the replay of
       failed ones (spec 0017).
+  - name: teams
+    description: |
+      Teams of a company and their members (spec 0019). A team organises the work inside the
+      inboxes a person already sees; it grants no access.
   - name: conversations
     description: |
       Conversations between contacts and the company through an inbox: one active per contact
@@ -153,6 +157,16 @@ paths:
     $ref: "./paths/conversations.yaml#/claimConversation"
   /api/v1/conversations/{id}/assignee:
     $ref: "./paths/conversations.yaml#/assignConversation"
+  /api/v1/conversations/{id}/team:
+    $ref: "./paths/conversations.yaml#/conversationTeam"
+  /api/v1/teams:
+    $ref: "./paths/teams.yaml#/teams"
+  /api/v1/teams/{id}:
+    $ref: "./paths/teams.yaml#/team"
+  /api/v1/teams/{id}/members:
+    $ref: "./paths/teams.yaml#/teamMembers"
+  /api/v1/teams/{id}/members/{user_id}:
+    $ref: "./paths/teams.yaml#/teamMember"
   /api/v1/conversations/{id}/events:
     $ref: "./paths/conversations.yaml#/conversationEvents"
   /api/v1/conversations/{id}/messages:
@@ -325,6 +339,22 @@ components:
       $ref: "./schemas/conversations.yaml#/ConversationEventList"
     AssignConversationRequest:
       $ref: "./schemas/conversations.yaml#/AssignConversationRequest"
+    SetTeamRequest:
+      $ref: "./schemas/conversations.yaml#/SetTeamRequest"
+    Team:
+      $ref: "./schemas/teams.yaml#/Team"
+    TeamList:
+      $ref: "./schemas/teams.yaml#/TeamList"
+    CreateTeamRequest:
+      $ref: "./schemas/teams.yaml#/CreateTeamRequest"
+    UpdateTeamRequest:
+      $ref: "./schemas/teams.yaml#/UpdateTeamRequest"
+    TeamMember:
+      $ref: "./schemas/teams.yaml#/TeamMember"
+    TeamMemberList:
+      $ref: "./schemas/teams.yaml#/TeamMemberList"
+    AddTeamMembersRequest:
+      $ref: "./schemas/teams.yaml#/AddTeamMembersRequest"
     SendMessageRequest:
       $ref: "./schemas/conversations.yaml#/SendMessageRequest"
     Message:

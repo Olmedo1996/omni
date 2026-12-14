@@ -56,6 +56,11 @@ WHERE tenant_id = @tenant_id
        OR (@assignee_filter::text = 'unassigned' AND assignee_id IS NULL)
        OR (@assignee_filter::text = 'user' AND assignee_id = @assignee_user::uuid))
   AND (@filter_contact::uuid = '00000000-0000-0000-0000-000000000000' OR contact_id = @filter_contact::uuid)
+  -- Spec 0019: '' = any team; 'none' = without a team; 'teams' = one of @team_ids (one team,
+  -- or the teams of the person who asks; an empty array matches nothing).
+  AND (@team_filter::text = ''
+       OR (@team_filter::text = 'none' AND team_id IS NULL)
+       OR (@team_filter::text = 'teams' AND team_id = ANY(@team_ids::uuid[])))
   AND (@has_cursor::boolean = false OR (last_activity_at, id) < (@cursor_at::timestamptz, @cursor_id::uuid))
 ORDER BY last_activity_at DESC, id DESC
 LIMIT @page_size;
@@ -106,6 +111,15 @@ WHERE tenant_id = @tenant_id AND id = @id;
 UPDATE conversations
 SET assignee_id = NULLIF(@assignee_id::uuid, '00000000-0000-0000-0000-000000000000'::uuid),
     assigned_at = CASE WHEN @assignee_id::uuid = '00000000-0000-0000-0000-000000000000'::uuid THEN NULL ELSE @now::timestamptz END,
+    version = version + 1, updated_at = @now
+WHERE tenant_id = @tenant_id AND id = @id
+RETURNING *;
+
+-- name: SetTeam :one
+-- Spec 0019. The caller holds the row lock and decided who may do it; NULL takes the team
+-- away. Bumps version so a stale change of another tab is a conflict.
+UPDATE conversations
+SET team_id = NULLIF(@team_id::uuid, '00000000-0000-0000-0000-000000000000'::uuid),
     version = version + 1, updated_at = @now
 WHERE tenant_id = @tenant_id AND id = @id
 RETURNING *;

@@ -26,11 +26,13 @@ import {
   PlugIcon,
   UserIcon,
   UsersIcon,
+  UsersRoundIcon,
 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { UserMenuSlot } from '@/modules/identity';
+import { TeamsNavSlot } from '@/modules/teams';
 import { TenantSwitcherSlot, useActiveTenant } from '@/modules/tenancy';
 import { useSidebarOpen } from '@/shared/preferences/sidebar';
 
@@ -42,6 +44,7 @@ interface Entry {
     | '/settings/general'
     | '/settings/members'
     | '/settings/inboxes'
+    | '/settings/teams'
     | '/settings/profile';
   label: string;
   icon: LucideIcon;
@@ -80,6 +83,10 @@ function AppSidebar() {
         { to: '/settings/general', label: t('common.shell.company'), icon: Building2Icon },
         { to: '/settings/members', label: t('common.shell.members'), icon: UsersIcon },
         { to: '/settings/inboxes', label: t('common.shell.inboxes'), icon: PlugIcon },
+        // Only admins manage teams (spec 0019 §8); the others meet them in the inbox.
+        ...(company?.role === 'admin'
+          ? [{ to: '/settings/teams', label: t('common.shell.teams'), icon: UsersRoundIcon } as Entry]
+          : []),
         profile,
       ]
     : [profile];
@@ -111,6 +118,7 @@ function AppSidebar() {
               </SidebarGroupContent>
             </SidebarGroup>
           )}
+          {hasCompany ? <TeamsNavSlot /> : null}
           <SidebarGroup>
             <SidebarGroupLabel>{t('common.shell.settings')}</SidebarGroupLabel>
             <SidebarGroupContent>

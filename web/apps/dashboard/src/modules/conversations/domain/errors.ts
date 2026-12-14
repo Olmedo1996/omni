@@ -68,3 +68,11 @@ export class InvalidTagsError extends Error {
     this.name = 'InvalidTagsError';
   }
 }
+
+/** The team does not exist in the company (422 unknown_team): it was deleted meanwhile. */
+export class UnknownTeamError extends Error {
+  constructor() {
+    super('unknown team');
+    this.name = 'UnknownTeamError';
+  }
+}

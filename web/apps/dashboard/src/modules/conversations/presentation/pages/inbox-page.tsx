@@ -1,13 +1,20 @@
 import { AppColumns } from '@omni/ui/components/app-columns';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@omni/ui/components/empty';
-import { useNavigate, useParams } from '@tanstack/react-router';
+import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { MessageSquareIcon } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useTeams } from '@/modules/teams';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
 
-import { type ConversationFilter, lastContactSeq } from '../../domain/conversation';
+import {
+  type ConversationFilter,
+  lastContactSeq,
+  parseTeamScope,
+  type TeamScope,
+  teamScopeParam,
+} from '../../domain/conversation';
 import { NotFoundError } from '../../domain/errors';
 import { neighbor, shortcutFor } from '../../domain/shortcuts';
 import { Composer } from '../components/composer';
@@ -21,7 +28,7 @@ import { ConversationHeader } from './conversation-header';
 import { ConversationList, FilterBar } from './conversation-list';
 import { InboxCommands } from './inbox-commands';
 
-function OpenConversation({ id }: { id: string }) {
+function OpenConversation({ id, team }: { id: string; team: string | undefined }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const conv = useConversation(id);
@@ -54,7 +61,7 @@ function OpenConversation({ id }: { id: string }) {
         : null;
   return (
     <>
-      <ConversationHeader c={c} onBack={() => void navigate({ to: '/' })} />
+      <ConversationHeader c={c} onBack={() => void navigate({ to: '/', search: { team } })} />
       <Thread
         messages={thread.messages}
         loading={thread.isPending}
@@ -72,25 +79,41 @@ function ConversationContact({ id }: { id: string }) {
   return conv ? <ContactPanel conversation={conv} /> : null;
 }
 
+/** The heading of the list: the inbox, or the team view the address asks for (spec 0019). */
+function useListTitle(scope: TeamScope | null): string {
+  const { t } = useTranslation();
+  const teams = useTeams().data;
+  if (scope === null) return t('conversations.inbox.title');
+  if (scope === 'mine') return t('conversations.teams.mine');
+  if (scope === 'none') return t('conversations.teams.none');
+  return teams?.find((team) => team.id === scope.teamId)?.name ?? t('conversations.teams.one');
+}
+
 /** The inbox: filters and list on the left, the open conversation on the right (spec 0015). */
 export function InboxPage() {
   const { t } = useTranslation();
   useDocumentTitle('conversations.inbox.title');
   const params = useParams({ strict: false }) as { conversationId?: string };
   const id = params.conversationId ?? null;
+  const search = useSearch({ strict: false }) as { team?: string };
+  const scope = useMemo(() => parseTeamScope(search.team), [search.team]);
+  const team = teamScopeParam(scope);
+  const title = useListTitle(scope);
   const [filter, setFilter] = useState<ConversationFilter>('open');
   const live = useRealtime();
   const navigate = useNavigate();
   const [palette, setPalette] = useState(false);
   const [help, setHelp] = useState(false);
   // Same query as the list, so it costs nothing: j/k move through what the list shows.
-  const ids = useConversationList(filter).data?.pages.flatMap((p) => p.items.map((c) => c.id)) ?? [];
+  const ids = useConversationList(filter, scope).data?.pages.flatMap((p) => p.items.map((c) => c.id)) ?? [];
   const move = useCallback(
     (direction: 1 | -1) => {
       const next = neighbor(ids, id, direction);
-      if (next && next !== id) void navigate({ to: '/c/$conversationId', params: { conversationId: next } });
+      if (next && next !== id) {
+        void navigate({ to: '/c/$conversationId', params: { conversationId: next }, search: { team } });
+      }
     },
-    [ids, id, navigate],
+    [ids, id, navigate, team],
   );
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -113,19 +136,19 @@ export function InboxPage() {
         panel={id ? <ConversationContact id={id} /> : undefined}
         list={
           <>
-            <h1 className="border-b p-4 text-base font-semibold">{t('conversations.inbox.title')}</h1>
-            <FilterBar value={filter} onChange={setFilter} />
+            <h1 className="border-b p-4 text-base font-semibold">{title}</h1>
+            <FilterBar value={filter} onChange={setFilter} scoped={scope !== null} />
             {live === 'reconnecting' ? (
               <p role="status" className="border-b bg-muted px-3 py-1 text-xs text-muted-foreground">
                 {t('conversations.inbox.reconnecting')}
               </p>
             ) : null}
-            <ConversationList filter={filter} activeId={id} />
+            <ConversationList filter={filter} team={scope} activeId={id} />
           </>
         }
       >
         {id ? (
-          <OpenConversation key={id} id={id} />
+          <OpenConversation key={id} id={id} team={team} />
         ) : (
           <Empty>
             <EmptyHeader>
@@ -143,6 +166,7 @@ export function InboxPage() {
         onOpenChange={setPalette}
         conversationId={id}
         onFilter={setFilter}
+        onTeam={(value) => void navigate({ to: '/', search: { team: value } })}
         onMove={move}
         onHelp={() => setHelp(true)}
       />
