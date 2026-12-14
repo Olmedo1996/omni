@@ -530,6 +530,57 @@ func (q *Queries) ListProviders(ctx context.Context, tenantID uuid.UUID) ([]List
 	return items, nil
 }
 
+const listStaleSecretProviders = `-- name: ListStaleSecretProviders :many
+
+SELECT id, client_secret_enc, client_secret_key_id, version
+FROM tenant_auth_providers
+WHERE tenant_id = $1 AND client_secret_key_id <> $2
+ORDER BY id
+LIMIT $3
+FOR UPDATE SKIP LOCKED
+`
+
+type ListStaleSecretProvidersParams struct {
+	TenantID     uuid.UUID
+	CurrentKeyID int16
+	Lim          int32
+}
+
+type ListStaleSecretProvidersRow struct {
+	ID                uuid.UUID
+	ClientSecretEnc   []byte
+	ClientSecretKeyID int16
+	Version           int32
+}
+
+// ---- re-encryption (spec 0023 §4) ----
+// Providers whose client secret is sealed with another key than the active one. Rows another
+// transaction holds (an admin saving the provider) are skipped and done on the next pass.
+func (q *Queries) ListStaleSecretProviders(ctx context.Context, arg ListStaleSecretProvidersParams) ([]ListStaleSecretProvidersRow, error) {
+	rows, err := q.db.Query(ctx, listStaleSecretProviders, arg.TenantID, arg.CurrentKeyID, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListStaleSecretProvidersRow
+	for rows.Next() {
+		var i ListStaleSecretProvidersRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ClientSecretEnc,
+			&i.ClientSecretKeyID,
+			&i.Version,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTenantIDs = `-- name: ListTenantIDs :many
 SELECT id FROM tenants ORDER BY id
 `
@@ -624,6 +675,38 @@ type MarkProviderTestedParams struct {
 func (q *Queries) MarkProviderTested(ctx context.Context, arg MarkProviderTestedParams) error {
 	_, err := q.db.Exec(ctx, markProviderTested, arg.Now, arg.TenantID, arg.ID)
 	return err
+}
+
+const resealProviderSecret = `-- name: ResealProviderSecret :execrows
+UPDATE tenant_auth_providers
+SET client_secret_enc = $1, client_secret_key_id = $2
+WHERE tenant_id = $3 AND id = $4 AND client_secret_key_id = $5 AND version = $6
+`
+
+type ResealProviderSecretParams struct {
+	ClientSecretEnc   []byte
+	ClientSecretKeyID int16
+	TenantID          uuid.UUID
+	ID                uuid.UUID
+	OldKeyID          int16
+	Version           int32
+}
+
+// The same secret sealed with the active key. The version does not move: nothing an admin
+// sees changed. 0 rows: the row changed since it was read.
+func (q *Queries) ResealProviderSecret(ctx context.Context, arg ResealProviderSecretParams) (int64, error) {
+	result, err := q.db.Exec(ctx, resealProviderSecret,
+		arg.ClientSecretEnc,
+		arg.ClientSecretKeyID,
+		arg.TenantID,
+		arg.ID,
+		arg.OldKeyID,
+		arg.Version,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateProvider = `-- name: UpdateProvider :one

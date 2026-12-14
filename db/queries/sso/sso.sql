@@ -137,3 +137,22 @@ DELETE FROM sso_login_attempts WHERE tenant_id = @tenant_id AND expires_at <= @b
 -- name: ListTenantIDs :many
 -- Global: the companies the cleanup job visits.
 SELECT id FROM tenants ORDER BY id;
+
+-- ---- re-encryption (spec 0023 §4) ----
+
+-- name: ListStaleSecretProviders :many
+-- Providers whose client secret is sealed with another key than the active one. Rows another
+-- transaction holds (an admin saving the provider) are skipped and done on the next pass.
+SELECT id, client_secret_enc, client_secret_key_id, version
+FROM tenant_auth_providers
+WHERE tenant_id = @tenant_id AND client_secret_key_id <> @current_key_id
+ORDER BY id
+LIMIT @lim
+FOR UPDATE SKIP LOCKED;
+
+-- name: ResealProviderSecret :execrows
+-- The same secret sealed with the active key. The version does not move: nothing an admin
+-- sees changed. 0 rows: the row changed since it was read.
+UPDATE tenant_auth_providers
+SET client_secret_enc = @client_secret_enc, client_secret_key_id = @client_secret_key_id
+WHERE tenant_id = @tenant_id AND id = @id AND client_secret_key_id = @old_key_id AND version = @version;

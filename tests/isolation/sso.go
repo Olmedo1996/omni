@@ -92,6 +92,8 @@ func ssoModule() Module {
 		Jobs: []Job{
 			// It walks every company in its own transactions; its args carry none.
 			{Kind: "sso.cleanup_attempts", Class: SystemJob},
+			// Spec 0023: visits each company in its own transactions.
+			{Kind: "sso.reencrypt_secrets", Class: SystemJob},
 		},
 	}
 }
