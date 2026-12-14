@@ -1,6 +1,6 @@
 # 0023 · Salud de las conexiones: comprobación periódica, avisos y rotación (0017 parte 2)
 
-**Estado:** Draft · **Módulo dueño:** integrations (con los adaptadores de channels) · **Depende de:** 0017, 0020, 0021 · **Fecha:** 2026-12-14
+**Estado:** Approved · **Módulo dueño:** integrations (con los adaptadores de channels) · **Depende de:** 0017, 0020, 0021 · **Fecha:** 2026-12-14
 
 ## 1. Problema
 La 0017 dio a los administradores la pantalla de diagnóstico de webhooks y el reintento de recibos fallidos, pero solo **cuando el administrador la abre**, y solo mira lo que ya llegó. Quedan cuatro huecos, los mismos que la 0017 dejó en su §9 y que el hito de beta privada (H3) pide cerrar:
@@ -157,8 +157,9 @@ Migración nueva:
 
 ## 14. Clarificaciones
 - P: ¿La pantalla de diagnóstico de webhooks falta? → R: No, existe desde la 0017 (parte 1). Esta spec es la parte 2 (2026-12-14).
+- P: ¿Qué se decide en §15? → R: Diego aprobó las 6 recomendaciones (2026-12-14): comprobar cada 6 h más «Comprobar ahora»; silencio apagado por defecto con umbral por bandeja; aviso siempre en la app y email solo al pasar a `problem` y al recuperarse; gracia de 24 h al rotar; re-cifrado incluido; calidad amarilla o roja como `warning`, número bloqueado, restringido o desconectado como `problem`.
 
-## 15. Preguntas abiertas (con recomendación)
+## 15. Preguntas abiertas (decididas el 2026-12-14 con la recomendación)
 1. **Frecuencia de la comprobación.** Opciones: cada hora, cada 6 h, cada 24 h. **Recomiendo cada 6 h por conexión** más «Comprobar ahora»: es lo que hace Chatwoot, y Meta limita las llamadas.
 2. **Aviso por silencio.** Opciones: apagado por defecto con umbral por bandeja; encendido con un valor fijo. **Recomiendo apagado por defecto y que cada bandeja elija sus horas**: un canal tranquilo de noche no debe disparar avisos falsos.
 3. **Cómo avisar.** Opciones: solo en la app; app + email a administradores en cada cambio a `problem` o `warning`; app + email solo para `problem`. **Recomiendo app siempre y email solo al pasar a `problem` y al recuperarse**, para que el email no se vuelva ruido.
