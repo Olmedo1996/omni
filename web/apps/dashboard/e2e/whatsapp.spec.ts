@@ -40,6 +40,8 @@ test('an admin connects WhatsApp, answers a contact, sends a template and replac
     await page.getByRole('button', { name: 'Siguiente' }).click();
     await page.getByLabel('Nombre', { exact: true }).fill(name);
     await page.getByRole('button', { name: 'Siguiente' }).click();
+    // Only members of the inbox can take its conversations.
+    await page.getByRole('checkbox', { name: /dev@omni\.local/ }).check();
     await page.getByRole('button', { name: 'Crear bandeja' }).click();
   };
   await create();
