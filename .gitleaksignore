@@ -14,3 +14,5 @@ eea7466cbbf485cc1cefdde9d6098b2b750b4c83:internal/platform/config/auth_test.go:g
 # Claves de prueba de AUTH_SECRET y RATE_LIMIT_KEY en los tests de integración de tenancy (no son secretos reales; spec 0004).
 55157558e6a7965ac02b3506cfa62c24c196010c:internal/modules/tenancy/helpers_integration_test.go:generic-api-key:65
 b6e319c1c040a89e1eddd19b7237a30e59c572e7:internal/modules/tenancy/helpers_integration_test.go:generic-api-key:73
+# App Secret de prueba en el test de la pestaña Conexión de WhatsApp (no es un secreto real; spec 0020).
+1d20a13f00aba628b035a54bf28010c6282236ae:web/apps/dashboard/src/modules/inboxes/presentation/pages/inboxes-pages.test.tsx:generic-api-key:374
