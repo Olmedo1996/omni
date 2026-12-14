@@ -91,7 +91,7 @@ En *API Setup*:
 1. `WHATSAPP_ENABLED=true` en `.env` y `make dev`.
 2. `make tunnel` y deja la terminal abierta: te da una URL `https://….trycloudflare.com` hacia el backend. Meta exige HTTPS con certificado válido (no acepta autofirmados): el túnel lo da.
 3. En omni: **Ajustes → Bandejas → Nueva → WhatsApp** y pega Phone number ID, WhatsApp Business Account ID, el token y el App Secret. omni los verifica con Meta antes de guardar.
-4. En la pestaña **Conexión** de la bandeja copia la **URL del webhook** y el **token de verificación**. En local la URL empieza por `APP_PUBLIC_URL` (`http://localhost:5173`): para Meta usa la URL del túnel seguida de la parte `/webhooks/whatsapp/<token>`.
+4. En la pestaña **Conexión** de la bandeja copia la **URL del webhook** y el **token de verificación**. La URL empieza por `PUBLIC_BASE_URL`: pon ahí la URL del túnel (sin barra final) y reinicia, y la pestaña ya muestra la URL que Meta necesita. Sin `PUBLIC_BASE_URL` empieza por `APP_PUBLIC_URL` (`http://localhost:5173`), que Meta no acepta: cambia esa parte por la URL del túnel.
 5. En Meta: **Use cases → Customize → Configuration** (o *WhatsApp → Configuration*) → *Webhook* → **Edit**: pega la URL en **Callback URL** y el token en **Verify token** → *Verify and save*. Meta llama a la URL con `GET` y omni le devuelve el `challenge`.
 6. En *Webhook fields*, suscribe **messages** (mensajes entrantes y estados `sent/delivered/read/failed`).
 7. Escribe al número de prueba desde tu móvil: el mensaje aparece en la bandeja. Contesta desde omni y mira los checks de entrega.

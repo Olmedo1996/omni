@@ -45,6 +45,7 @@ type row struct {
 	disconnected bool
 	invalid      bool
 	version      int32
+	webhook      domain.WebhookRegistration
 }
 
 // fakeRepo is an in-memory repository. taken holds accounts of OTHER companies: the
@@ -83,7 +84,25 @@ func (r *fakeRepo) Get(_ context.Context, tenant, id uuid.UUID) (domain.Connecti
 	}
 	return domain.Connection{ID: x.ID, TenantID: x.TenantID, Provider: x.Provider, ExternalID: x.ExternalID,
 		Status: x.status, Config: x.Config, CredentialsSet: x.CredentialsEnc != nil, CreatedAt: x.Now,
-		CredentialsState: x.state(), CredentialsVersion: x.version}, nil
+		CredentialsState: x.state(), CredentialsVersion: x.version, Webhook: x.webhookState()}, nil
+}
+
+func (x *row) webhookState() domain.WebhookRegistration {
+	if x.webhook.State == "" {
+		return domain.WebhookRegistration{State: domain.WebhookPending}
+	}
+	return x.webhook
+}
+
+func (r *fakeRepo) SetWebhookState(_ context.Context, tenant, id uuid.UUID, version int32, w domain.WebhookRegistration, _ time.Time) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	x, ok := r.rows[id]
+	if !ok || x.TenantID != tenant || x.status != domain.StatusActive || x.version != version {
+		return false, nil
+	}
+	x.webhook = w
+	return true, nil
 }
 
 func (x *row) state() domain.CredentialsState {
@@ -192,6 +211,7 @@ func (r *fakeRepo) Disconnect(_ context.Context, tenant, id uuid.UUID, _ time.Ti
 	}
 	x.status, x.disconnected = domain.StatusDisconnected, true
 	x.CredentialsEnc, x.WebhookTokenEnc, x.WebhookTokenHash = nil, nil, nil
+	x.webhook = domain.WebhookRegistration{}
 	return true, nil
 }
 
@@ -211,6 +231,7 @@ func (r *fakeRepo) Reactivate(_ context.Context, a app.Reactivation) (bool, erro
 		}
 	}
 	x.status, x.invalid = domain.StatusActive, false
+	x.webhook = domain.WebhookRegistration{}
 	x.version++
 	x.CredentialsEnc, x.WebhookTokenEnc, x.WebhookTokenHash, x.KeyID = a.CredentialsEnc, a.WebhookTokenEnc, a.WebhookTokenHash, a.KeyID
 	return true, nil
@@ -245,6 +266,7 @@ func (r *fakeRepo) ReplaceCredentials(_ context.Context, a app.Replacement) (boo
 		return false, nil
 	}
 	x.CredentialsEnc, x.KeyID, x.invalid = a.CredentialsEnc, a.KeyID, false
+	x.webhook = domain.WebhookRegistration{}
 	x.version++
 	return true, nil
 }

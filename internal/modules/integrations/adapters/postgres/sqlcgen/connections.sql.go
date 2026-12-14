@@ -16,7 +16,8 @@ import (
 const disconnectConnection = `-- name: DisconnectConnection :execrows
 UPDATE channel_connections
 SET status = 'disconnected', credentials_enc = NULL, webhook_token_enc = NULL,
-    webhook_token_hash = NULL, key_id = NULL, disconnected_at = $1::timestamptz, updated_at = $1::timestamptz
+    webhook_token_hash = NULL, key_id = NULL, disconnected_at = $1::timestamptz, updated_at = $1::timestamptz,
+    webhook_state = NULL, webhook_state_code = NULL, webhook_state_at = NULL
 WHERE tenant_id = $2 AND id = $3 AND status = 'active'
 `
 
@@ -88,7 +89,8 @@ func (q *Queries) GetActiveByWebhookHash(ctx context.Context, arg GetActiveByWeb
 
 const getConnection = `-- name: GetConnection :one
 SELECT id, tenant_id, provider, external_id, status, config, (key_id IS NOT NULL)::boolean AS credentials_set,
-       connected_at, disconnected_at, created_at, credentials_state, credentials_version
+       connected_at, disconnected_at, created_at, credentials_state, credentials_version,
+       webhook_state, webhook_state_code, webhook_state_at
 FROM channel_connections
 WHERE tenant_id = $1 AND id = $2
 `
@@ -111,6 +113,9 @@ type GetConnectionRow struct {
 	CreatedAt          time.Time
 	CredentialsState   string
 	CredentialsVersion int32
+	WebhookState       *string
+	WebhookStateCode   *string
+	WebhookStateAt     *time.Time
 }
 
 func (q *Queries) GetConnection(ctx context.Context, arg GetConnectionParams) (GetConnectionRow, error) {
@@ -129,6 +134,9 @@ func (q *Queries) GetConnection(ctx context.Context, arg GetConnectionParams) (G
 		&i.CreatedAt,
 		&i.CredentialsState,
 		&i.CredentialsVersion,
+		&i.WebhookState,
+		&i.WebhookStateCode,
+		&i.WebhookStateAt,
 	)
 	return i, err
 }
@@ -216,7 +224,8 @@ func (q *Queries) InsertConnection(ctx context.Context, arg InsertConnectionPara
 
 const listConnectionsByIDs = `-- name: ListConnectionsByIDs :many
 SELECT id, tenant_id, provider, external_id, status, config, (key_id IS NOT NULL)::boolean AS credentials_set,
-       connected_at, disconnected_at, created_at, credentials_state, credentials_version
+       connected_at, disconnected_at, created_at, credentials_state, credentials_version,
+       webhook_state, webhook_state_code, webhook_state_at
 FROM channel_connections
 WHERE tenant_id = $1 AND id = ANY($2::uuid[])
 `
@@ -239,6 +248,9 @@ type ListConnectionsByIDsRow struct {
 	CreatedAt          time.Time
 	CredentialsState   string
 	CredentialsVersion int32
+	WebhookState       *string
+	WebhookStateCode   *string
+	WebhookStateAt     *time.Time
 }
 
 func (q *Queries) ListConnectionsByIDs(ctx context.Context, arg ListConnectionsByIDsParams) ([]ListConnectionsByIDsRow, error) {
@@ -263,6 +275,9 @@ func (q *Queries) ListConnectionsByIDs(ctx context.Context, arg ListConnectionsB
 			&i.CreatedAt,
 			&i.CredentialsState,
 			&i.CredentialsVersion,
+			&i.WebhookState,
+			&i.WebhookStateCode,
+			&i.WebhookStateAt,
 		); err != nil {
 			return nil, err
 		}
@@ -309,7 +324,8 @@ UPDATE channel_connections
 SET status = 'active', config = $1::jsonb, credentials_enc = $2,
     webhook_token_enc = $3, webhook_token_hash = $4,
     key_id = $5, connected_at = $6::timestamptz, disconnected_at = NULL, updated_at = $6::timestamptz,
-    credentials_state = 'ok', credentials_state_at = $6::timestamptz, credentials_version = credentials_version + 1
+    credentials_state = 'ok', credentials_state_at = $6::timestamptz, credentials_version = credentials_version + 1,
+    webhook_state = NULL, webhook_state_code = NULL, webhook_state_at = NULL
 WHERE tenant_id = $7 AND id = $8 AND status = 'disconnected'
 `
 
@@ -347,7 +363,8 @@ const replaceCredentials = `-- name: ReplaceCredentials :execrows
 UPDATE channel_connections
 SET config = $1::jsonb, credentials_enc = $2, key_id = $3,
     credentials_state = 'ok', credentials_state_at = $4::timestamptz,
-    credentials_version = credentials_version + 1, updated_at = $4::timestamptz
+    credentials_version = credentials_version + 1, updated_at = $4::timestamptz,
+    webhook_state = NULL, webhook_state_code = NULL, webhook_state_at = NULL
 WHERE tenant_id = $5 AND id = $6 AND status = 'active' AND external_id = $7
 `
 
@@ -373,6 +390,40 @@ func (q *Queries) ReplaceCredentials(ctx context.Context, arg ReplaceCredentials
 		arg.TenantID,
 		arg.ID,
 		arg.ExternalID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setWebhookState = `-- name: SetWebhookState :execrows
+UPDATE channel_connections
+SET webhook_state = $1, webhook_state_code = $2,
+    webhook_state_at = $3::timestamptz, updated_at = $3::timestamptz
+WHERE tenant_id = $4 AND id = $5 AND status = 'active' AND credentials_version = $6
+`
+
+type SetWebhookStateParams struct {
+	WebhookState     *string
+	WebhookStateCode *string
+	Now              time.Time
+	TenantID         uuid.UUID
+	ID               uuid.UUID
+	Version          int32
+}
+
+// Spec 0021 §6: the result of registering the webhook at the provider with the credentials
+// of version @version. 0 rows: the credentials changed since they were read (the result is
+// about stale ones) or the connection is no longer active.
+func (q *Queries) SetWebhookState(ctx context.Context, arg SetWebhookStateParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setWebhookState,
+		arg.WebhookState,
+		arg.WebhookStateCode,
+		arg.Now,
+		arg.TenantID,
+		arg.ID,
+		arg.Version,
 	)
 	if err != nil {
 		return 0, err

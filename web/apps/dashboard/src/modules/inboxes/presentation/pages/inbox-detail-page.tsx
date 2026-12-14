@@ -20,7 +20,14 @@ import { InboxTabs, type TabId } from '../components/inbox-tabs';
 import { MembersPanel } from '../components/members-panel';
 import { StatusBadge } from '../components/status-badge';
 import { WebhooksPanel } from '../components/webhooks-panel';
-import { useAddMembers, useArchive, useDisconnect, useRemoveMember, useUpdateInbox } from '../hooks/mutations';
+import {
+  useAddMembers,
+  useArchive,
+  useDisconnect,
+  useRegisterWebhook,
+  useRemoveMember,
+  useUpdateInbox,
+} from '../hooks/mutations';
 import { usePrivateAction } from '../hooks/private-action';
 import { INBOXES_KEY, useInbox, useInboxMembers, useProviders } from '../hooks/queries';
 import { useReplayReceipt, useWebhookDiagnostics } from '../hooks/webhooks';
@@ -171,6 +178,7 @@ function ConnectionTab({ id }: { id: string }) {
   const isAdmin = inbox?.myAccess === 'admin';
   const providers = useProviders(isAdmin);
   const disconnect = useDisconnect(id);
+  const register = useRegisterWebhook(id);
   const [reconnected, setReconnected] = useState(false);
   // Credentials: no mutation cache, nothing kept after the call.
   const reconnect = usePrivateAction((config: Record<string, string>, credentials: Record<string, string>) =>
@@ -188,7 +196,7 @@ function ConnectionTab({ id }: { id: string }) {
       canManage={isAdmin ?? false}
       provider={provider}
       timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'}
-      busy={disconnect.isPending}
+      busy={disconnect.isPending || register.isPending}
       error={disconnect.error ? errorMessage(disconnect.error) : undefined}
       reconnecting={reconnect.pending}
       reconnectError={reconnect.error ? errorMessage(reconnect.error) : undefined}
@@ -197,8 +205,12 @@ function ConnectionTab({ id }: { id: string }) {
       onDisconnect={() => {
         setReconnected(false);
         setReplaced(false);
+        register.reset();
         disconnect.mutate();
       }}
+      registering={register.isPending}
+      registerError={register.error ? errorMessage(register.error) : undefined}
+      onRegisterWebhook={() => register.mutate()}
       replacing={replace.pending}
       replaceError={replace.error ? errorMessage(replace.error) : undefined}
       replaceFieldErrors={fieldErrors(replace.error)}

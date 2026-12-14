@@ -46,6 +46,10 @@ export const conversations = {
     failed: 'No se pudo entregar',
     unknown: 'Entrega incierta',
   },
+  failure: {
+    blocked: 'el cliente bloqueó el bot o borró su cuenta de Telegram',
+    chat_not_found: 'Telegram no encuentra este chat',
+  },
   actions: {
     claim: 'Tomar y responder',
     assignTo: 'Asignar',

@@ -2896,7 +2896,7 @@ export const getReplaceInboxCredentialsUrl = (id: string,) => {
 }
 
 /**
- * New credentials for the same account of an active inbox, checked with the provider first. The webhook URL does not change and the credentials become valid again. Permission inboxes.manage. Requires X-CSRF-Token.
+ * New credentials for the same account of an active inbox, checked with the provider first. The webhook URL does not change and the credentials become valid again; channels with webhook_registration register it again. Permission inboxes.manage. Requires X-CSRF-Token.
  * @summary Replace the credentials of an inbox
  */
 export const replaceInboxCredentials = async (id: string,
@@ -2908,6 +2908,75 @@ export const replaceInboxCredentials = async (id: string,
     method: 'PUT',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(replaceCredentialsRequest)
+  }
+);}
+
+
+
+export type registerInboxWebhookResponse200 = {
+  data: Inbox
+  status: 200
+}
+
+export type registerInboxWebhookResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type registerInboxWebhookResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type registerInboxWebhookResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type registerInboxWebhookResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type registerInboxWebhookResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type registerInboxWebhookResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type registerInboxWebhookResponseSuccess = (registerInboxWebhookResponse200) & {
+  headers: Headers;
+};
+export type registerInboxWebhookResponseError = (registerInboxWebhookResponse401 | registerInboxWebhookResponse403 | registerInboxWebhookResponse404 | registerInboxWebhookResponse409 | registerInboxWebhookResponse429 | registerInboxWebhookResponse503) & {
+  headers: Headers;
+};
+
+export type registerInboxWebhookResponse = (registerInboxWebhookResponseSuccess | registerInboxWebhookResponseError)
+
+export const getRegisterInboxWebhookUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/inboxes/${id}/webhook-registration`
+}
+
+/**
+ * Asks the provider to send updates to the inbox's webhook URL, for channels with the webhook_registration capability (Telegram, spec 0021). omni already does it when the inbox is created, reconnected or its credentials change; this retries after a failure or after the public URL changed. A refusal by the provider is not an error: the response says it in connection.webhook_registration. Permission inboxes.manage. Requires X-CSRF-Token.
+ * @summary Register the inbox's webhook with the provider again
+ */
+export const registerInboxWebhook = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<registerInboxWebhookResponse> => {
+
+  return customFetch<registerInboxWebhookResponse>(getRegisterInboxWebhookUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
   }
 );}
 

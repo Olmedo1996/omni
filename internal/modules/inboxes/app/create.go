@@ -100,6 +100,7 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (InboxView, error)
 		return InboxView{}, s.fail(ctx, in.Provider, "created", err)
 	}
 	s.event(ctx, "inbox.created", "ok", a, out.ID, out.ConnectionID, in.Provider)
+	s.afterConnect(ctx, a, in.Provider, &out)
 	return out, nil
 }
 

@@ -117,6 +117,36 @@ func TestConnections_StateCheck(t *testing.T) {
 		VALUES ($1, $2, 'Bad Provider', 'x', 'disconnected', now())`, id.New(), tenant)
 }
 
+// Spec 0021 §6: the webhook registration is all NULL (pending), registered with a time, or
+// failed with a code and a time; nothing in between.
+func TestConnections_WebhookStateShape(t *testing.T) {
+	e := newEnv(t)
+	tenant, _ := e.company(t)
+	conn := id.New()
+	e.in(t, tenant, func(exec func(string, ...any) (int64, error)) {
+		_, err := exec(insertActive, conn, tenant, "telegram", "42", hash())
+		require.NoError(t, err)
+		n, err := exec(`UPDATE channel_connections SET webhook_state = 'registered', webhook_state_at = now() WHERE id = $1`, conn)
+		require.NoError(t, err)
+		require.EqualValues(t, 1, n)
+		n, err = exec(`UPDATE channel_connections SET webhook_state = 'failed', webhook_state_code = 'url_rejected', webhook_state_at = now() WHERE id = $1`, conn)
+		require.NoError(t, err)
+		require.EqualValues(t, 1, n)
+	})
+	for _, set := range []string{
+		`webhook_state = 'failed', webhook_state_code = NULL`,
+		`webhook_state = 'registered', webhook_state_code = 'url_rejected'`,
+		`webhook_state = NULL, webhook_state_code = NULL`,
+		`webhook_state = 'registered', webhook_state_code = NULL, webhook_state_at = NULL`,
+		`webhook_state = 'unknown'`,
+		`webhook_state_code = 'Bad Code'`,
+	} {
+		t.Run(set, func(t *testing.T) {
+			e.failsWith(t, tenant, "23514", `UPDATE channel_connections SET `+set+` WHERE id = $1`, conn)
+		})
+	}
+}
+
 func TestConnections_AnAccountIsActiveOnceInThePlatform(t *testing.T) {
 	e := newEnv(t)
 	a, _ := e.company(t)

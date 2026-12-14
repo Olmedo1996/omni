@@ -33,6 +33,36 @@ type Connection struct {
 	CredentialsState CredentialsState
 	// CredentialsVersion grows with every change of the credentials.
 	CredentialsVersion int32
+	// Webhook is the last registration of the webhook at the provider, for providers that
+	// register it themselves (spec 0021). Pending for the rest.
+	Webhook WebhookRegistration
+}
+
+// WebhookState is whether omni registered the webhook at the provider (spec 0021).
+type WebhookState string
+
+// The states of the webhook registration.
+const (
+	// WebhookPending: not tried yet with the current credentials and token.
+	WebhookPending    WebhookState = "pending"
+	WebhookRegistered WebhookState = "registered"
+	WebhookFailed     WebhookState = "failed"
+)
+
+// Codes of a failed registration. They are fixed words, never the provider's text.
+const (
+	WebhookURLRejected         = "url_rejected"
+	WebhookCredentialsRejected = "credentials_rejected"
+	WebhookUnavailable         = "unavailable"
+)
+
+// WebhookRegistration is the result of the last attempt to register the webhook.
+type WebhookRegistration struct {
+	State WebhookState
+	// Code says why it failed (Failed only).
+	Code string
+	// At is when it was tried (nil while pending).
+	At *time.Time
 }
 
 // CredentialsState is whether the provider accepted the credentials when last used.

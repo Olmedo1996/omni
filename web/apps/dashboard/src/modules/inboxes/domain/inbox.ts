@@ -19,6 +19,21 @@ export interface Connection {
   verifyToken: string | null;
   /** `invalid` once the provider rejected the credentials while sending; a new token fixes it. */
   credentialsState: 'ok' | 'invalid';
+  /**
+   * Whether omni could register its webhook URL at the provider (spec 0021). Only for people who
+   * manage inboxes and channels whose webhook omni registers itself; null otherwise.
+   */
+  webhookRegistration: WebhookRegistration | null;
+}
+
+export type WebhookRegistrationCode = 'url_rejected' | 'credentials_rejected' | 'unavailable';
+
+export interface WebhookRegistration {
+  state: 'pending' | 'registered' | 'failed';
+  /** Why it failed; null unless failed. */
+  code: WebhookRegistrationCode | null;
+  /** When the last attempt ended; null while pending. */
+  at: Date | null;
 }
 
 export interface Inbox {
@@ -54,6 +69,8 @@ export interface ProviderCapabilities {
   webhookVerification: boolean;
   /** 0 = only the general limit. */
   maxTextLength: number;
+  /** omni registers its webhook URL at the provider itself (spec 0021): nothing to paste. */
+  webhookRegistration: boolean;
 }
 
 export interface Provider {

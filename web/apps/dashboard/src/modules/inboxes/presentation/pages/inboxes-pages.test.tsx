@@ -383,4 +383,71 @@ describe('/settings/inboxes/$inboxId', () => {
       'https://app.example.com/webhooks/whatsapp/TOKEN-WA',
     );
   });
+
+  it('shows the Telegram bot, why its webhook registration failed and registers it again', async () => {
+    let registered = false;
+    let attempts = 0;
+    const tg = () =>
+      inbox({
+        connection: {
+          provider: 'telegram',
+          status: 'active',
+          external_id: '7000000001',
+          config: { bot_username: 'acme_ventas_bot', bot_name: 'Acme Ventas' },
+          credentials_set: true,
+          connected_at: '2026-12-01T10:00:00Z',
+          disconnected_at: null,
+          webhook_url: 'https://app.example.com/webhooks/telegram/TOKEN-TG',
+          credentials_state: 'ok',
+          webhook_registration: registered
+            ? { state: 'registered', at: '2026-12-01T11:00:00Z' }
+            : { state: 'failed', code: 'url_rejected', at: '2026-12-01T10:00:00Z' },
+        },
+      });
+    server.use(
+      ...as('admin'),
+      http.get('*/api/v1/teams', () => HttpResponse.json({ items: [] })),
+      http.get('*/api/v1/providers', () =>
+        HttpResponse.json({
+          items: [
+            {
+              key: 'telegram',
+              fields: [{ key: 'bot_token', kind: 'secret', required: true }],
+              capabilities: {
+                reply_window_hours: 0,
+                templates: false,
+                webhook_verification: false,
+                webhook_registration: true,
+                max_text_length: 4096,
+              },
+            },
+          ],
+        }),
+      ),
+      http.get('*/api/v1/inboxes/i1', () => HttpResponse.json(tg())),
+      http.get('*/api/v1/inboxes', () => HttpResponse.json({ items: [tg()] })),
+      http.post('*/api/v1/inboxes/i1/webhook-registration', () => {
+        attempts++;
+        if (attempts === 1) return problem(503, 'provider_unavailable');
+        registered = true;
+        return HttpResponse.json(tg());
+      }),
+    );
+    renderApp('/settings/inboxes/i1');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('tab', { name: 'Conexión' }));
+    const bot = await screen.findByRole('link', { name: 'Abrir en Telegram: @acme_ventas_bot' });
+    expect(bot).toHaveAttribute('href', 'https://t.me/acme_ventas_bot');
+    expect(screen.getByText('Acme Ventas')).toBeInTheDocument();
+    expect(screen.getByText(/no hace falta pegarla/)).toBeInTheDocument();
+    expect(screen.getByText(/no acepta la URL pública de Omni/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Registrar de nuevo' }));
+    expect(await screen.findByText(/No se pudo contactar con el canal/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Registrar de nuevo' }));
+    expect(await screen.findByText(/Los mensajes llegan solos/)).toBeInTheDocument();
+    expect(screen.queryByText(/no acepta la URL pública/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Registrar de nuevo' })).not.toBeInTheDocument();
+    expect(attempts).toBe(2);
+  });
 });

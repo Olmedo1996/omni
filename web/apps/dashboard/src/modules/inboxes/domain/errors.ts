@@ -115,6 +115,12 @@ export class NotConnectedError extends InboxesError {
     super('NotConnectedError', 'not connected');
   }
 }
+/** The channel does not do this, such as registering its webhook (spec 0021). */
+export class CapabilityUnsupportedError extends InboxesError {
+  constructor() {
+    super('CapabilityUnsupportedError', 'capability unsupported');
+  }
+}
 export class RateLimitedError extends InboxesError {
   readonly retryAfterSeconds: number;
 

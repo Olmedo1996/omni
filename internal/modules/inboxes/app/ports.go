@@ -73,6 +73,11 @@ type Connections interface {
 	PrepareReplacement(ctx context.Context, id uuid.UUID, credentials map[string]string) (integrations.Prepared, error)
 	ReplaceCredentialsTx(ctx context.Context, id uuid.UUID, p integrations.Prepared) (integrations.Connection, error)
 	Templates(ctx context.Context, id uuid.UUID, cursor string) (integrations.TemplatePage, error)
+	// Capabilities of a registered provider (the zero value if unknown).
+	Capabilities(provider string) integrations.Capabilities
+	// RegisterWebhook registers the connection's webhook URL with the provider (spec
+	// 0021 §5.1). It uses the network: call it with no transaction open.
+	RegisterWebhook(ctx context.Context, id uuid.UUID) (integrations.WebhookRegistration, error)
 }
 
 // NewInbox is an inbox to insert.

@@ -401,6 +401,8 @@ export interface ProviderCapabilities {
   templates: boolean;
   /** The provider checks the webhook URL with the verify token (Connection.verify_token). */
   webhook_verification: boolean;
+  /** omni registers the webhook URL with the provider itself (spec 0021), so nothing has to be pasted in the provider's settings; Connection.webhook_registration says how it went. */
+  webhook_registration: boolean;
   /**
      * Most characters of a text message; 0 means only the general limit.
      * @minimum 0
@@ -442,6 +444,41 @@ export const ConnectionCredentialsState = {
   invalid: 'invalid',
 } as const;
 
+export type WebhookRegistrationState = typeof WebhookRegistrationState[keyof typeof WebhookRegistrationState];
+
+
+export const WebhookRegistrationState = {
+  pending: 'pending',
+  registered: 'registered',
+  failed: 'failed',
+} as const;
+
+/**
+ * Why it failed: url_rejected (the provider does not accept the public URL: it must be https and reachable from the internet), credentials_rejected (the token was revoked), unavailable (the provider did not answer).
+ */
+export type WebhookRegistrationCode = typeof WebhookRegistrationCode[keyof typeof WebhookRegistrationCode];
+
+
+export const WebhookRegistrationCode = {
+  url_rejected: 'url_rejected',
+  credentials_rejected: 'credentials_rejected',
+  unavailable: 'unavailable',
+} as const;
+
+/**
+ * Whether the provider accepted the webhook URL omni registered (spec 0021 §5.1). Only for providers with the webhook_registration capability, only for people with inboxes.manage. pending means it was never tried with the current credentials; POST /inboxes/{id}/webhook-registration tries again.
+ */
+export interface WebhookRegistration {
+  state: WebhookRegistrationState;
+  /** Why it failed: url_rejected (the provider does not accept the public URL: it must be https and reachable from the internet), credentials_rejected (the token was revoked), unavailable (the provider did not answer). */
+  code?: WebhookRegistrationCode;
+  /**
+     * When the last attempt ended.
+     * @nullable
+     */
+  at?: string | null;
+}
+
 /**
  * The account an inbox listens on. Everybody who sees the inbox gets provider and status.
  * Only people with inboxes.manage also get the other fields. webhook_url is only in
@@ -468,6 +505,7 @@ export interface Connection {
   verify_token?: string | null;
   /** invalid when the provider rejected the credentials while sending; PUT /inboxes/{id}/credentials makes them ok again. */
   credentials_state?: ConnectionCredentialsState;
+  webhook_registration?: WebhookRegistration;
 }
 
 export type InboxMyAccess = typeof InboxMyAccess[keyof typeof InboxMyAccess];

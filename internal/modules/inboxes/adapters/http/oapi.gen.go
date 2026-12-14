@@ -145,6 +145,48 @@ func (e SenderNameStyle) Valid() bool {
 	}
 }
 
+// Defines values for WebhookRegistrationCode.
+const (
+	CredentialsRejected WebhookRegistrationCode = "credentials_rejected"
+	Unavailable         WebhookRegistrationCode = "unavailable"
+	UrlRejected         WebhookRegistrationCode = "url_rejected"
+)
+
+// Valid indicates whether the value is a known member of the WebhookRegistrationCode enum.
+func (e WebhookRegistrationCode) Valid() bool {
+	switch e {
+	case CredentialsRejected:
+		return true
+	case Unavailable:
+		return true
+	case UrlRejected:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WebhookRegistrationState.
+const (
+	Failed     WebhookRegistrationState = "failed"
+	Pending    WebhookRegistrationState = "pending"
+	Registered WebhookRegistrationState = "registered"
+)
+
+// Valid indicates whether the value is a known member of the WebhookRegistrationState enum.
+func (e WebhookRegistrationState) Valid() bool {
+	switch e {
+	case Failed:
+		return true
+	case Pending:
+		return true
+	case Registered:
+		return true
+	default:
+		return false
+	}
+}
+
 // AddInboxMembersRequest defines model for AddInboxMembersRequest.
 type AddInboxMembersRequest struct {
 	UserIds []openapi_types.UUID `json:"user_ids"`
@@ -169,7 +211,10 @@ type Connection struct {
 
 	// VerifyToken The token to type in the provider's webhook settings (Meta's "Verify token"). It is the token of webhook_url, present with it for providers with webhook_verification. Not a provider secret.
 	VerifyToken *string `json:"verify_token,omitempty"`
-	WebhookUrl  *string `json:"webhook_url,omitempty"`
+
+	// WebhookRegistration Whether the provider accepted the webhook URL omni registered (spec 0021 §5.1). Only for providers with the webhook_registration capability, only for people with inboxes.manage. pending means it was never tried with the current credentials; POST /inboxes/{id}/webhook-registration tries again.
+	WebhookRegistration *WebhookRegistration `json:"webhook_registration,omitempty"`
+	WebhookUrl          *string              `json:"webhook_url,omitempty"`
 }
 
 // ConnectionCredentialsState invalid when the provider rejected the credentials while sending; PUT /inboxes/{id}/credentials makes them ok again.
@@ -352,6 +397,9 @@ type ProviderCapabilities struct {
 	// Templates The channel sends approved templates (GET /inboxes/{id}/templates).
 	Templates bool `json:"templates"`
 
+	// WebhookRegistration omni registers the webhook URL with the provider itself (spec 0021), so nothing has to be pasted in the provider's settings; Connection.webhook_registration says how it went.
+	WebhookRegistration bool `json:"webhook_registration"`
+
 	// WebhookVerification The provider checks the webhook URL with the verify token (Connection.verify_token).
 	WebhookVerification bool `json:"webhook_verification"`
 }
@@ -407,6 +455,22 @@ type UpdateInboxRequest struct {
 	SenderNameStyle *SenderNameStyle `json:"sender_name_style,omitempty"`
 	Version         int              `json:"version"`
 }
+
+// WebhookRegistration Whether the provider accepted the webhook URL omni registered (spec 0021 §5.1). Only for providers with the webhook_registration capability, only for people with inboxes.manage. pending means it was never tried with the current credentials; POST /inboxes/{id}/webhook-registration tries again.
+type WebhookRegistration struct {
+	// At When the last attempt ended.
+	At *time.Time `json:"at,omitempty"`
+
+	// Code Why it failed: url_rejected (the provider does not accept the public URL: it must be https and reachable from the internet), credentials_rejected (the token was revoked), unavailable (the provider did not answer).
+	Code  *WebhookRegistrationCode `json:"code,omitempty"`
+	State WebhookRegistrationState `json:"state"`
+}
+
+// WebhookRegistrationCode Why it failed: url_rejected (the provider does not accept the public URL: it must be https and reachable from the internet), credentials_rejected (the token was revoked), unavailable (the provider did not answer).
+type WebhookRegistrationCode string
+
+// WebhookRegistrationState defines model for WebhookRegistration.State.
+type WebhookRegistrationState string
 
 // ActiveTenantChanged RFC 9457 problem details. Every API error uses it. Clients translate by `code`, never
 // by `title` or `detail`. Generic codes: bad_request (400), validation_failed (422),
@@ -527,6 +591,9 @@ type ServerInterface interface {
 	// ListInboxTemplates Approved templates of the inbox
 	// (GET /api/v1/inboxes/{id}/templates)
 	ListInboxTemplates(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ListInboxTemplatesParams)
+	// RegisterInboxWebhook Register the inbox's webhook with the provider again
+	// (POST /api/v1/inboxes/{id}/webhook-registration)
+	RegisterInboxWebhook(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// ListProviders Connectable channels
 	// (GET /api/v1/providers)
 	ListProviders(w http.ResponseWriter, r *http.Request)
@@ -604,6 +671,12 @@ func (_ Unimplemented) ReconnectInbox(w http.ResponseWriter, r *http.Request, id
 // ListInboxTemplates Approved templates of the inbox
 // (GET /api/v1/inboxes/{id}/templates)
 func (_ Unimplemented) ListInboxTemplates(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ListInboxTemplatesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RegisterInboxWebhook Register the inbox's webhook with the provider again
+// (POST /api/v1/inboxes/{id}/webhook-registration)
+func (_ Unimplemented) RegisterInboxWebhook(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -954,6 +1027,32 @@ func (siw *ServerInterfaceWrapper) ListInboxTemplates(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// RegisterInboxWebhook operation middleware
+func (siw *ServerInterfaceWrapper) RegisterInboxWebhook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RegisterInboxWebhook(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListProviders operation middleware
 func (siw *ServerInterfaceWrapper) ListProviders(w http.ResponseWriter, r *http.Request) {
 
@@ -1114,6 +1213,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/v1/inboxes/{id}/credentials", wrapper.ReplaceInboxCredentials)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/inboxes/{id}/webhook-registration", wrapper.RegisterInboxWebhook)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/inboxes/{id}/templates", wrapper.ListInboxTemplates)
@@ -2692,6 +2794,129 @@ func (response ListInboxTemplates503ApplicationProblemPlusJSONResponse) VisitLis
 	return err
 }
 
+type RegisterInboxWebhookRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type RegisterInboxWebhookResponseObject interface {
+	VisitRegisterInboxWebhookResponse(w http.ResponseWriter) error
+}
+
+type RegisterInboxWebhook200JSONResponse Inbox
+
+func (response RegisterInboxWebhook200JSONResponse) VisitRegisterInboxWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterInboxWebhook401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RegisterInboxWebhook401ApplicationProblemPlusJSONResponse) VisitRegisterInboxWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterInboxWebhook403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RegisterInboxWebhook403ApplicationProblemPlusJSONResponse) VisitRegisterInboxWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterInboxWebhook404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RegisterInboxWebhook404ApplicationProblemPlusJSONResponse) VisitRegisterInboxWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterInboxWebhook409ApplicationProblemPlusJSONResponse Problem
+
+func (response RegisterInboxWebhook409ApplicationProblemPlusJSONResponse) VisitRegisterInboxWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterInboxWebhook429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RegisterInboxWebhook429ApplicationProblemPlusJSONResponse) VisitRegisterInboxWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RegisterInboxWebhook503ApplicationProblemPlusJSONResponse Problem
+
+func (response RegisterInboxWebhook503ApplicationProblemPlusJSONResponse) VisitRegisterInboxWebhookResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListProvidersRequestObject struct {
 }
 
@@ -2840,6 +3065,9 @@ type StrictServerInterface interface {
 	// ListInboxTemplates Approved templates of the inbox
 	// (GET /api/v1/inboxes/{id}/templates)
 	ListInboxTemplates(ctx context.Context, request ListInboxTemplatesRequestObject) (ListInboxTemplatesResponseObject, error)
+	// RegisterInboxWebhook Register the inbox's webhook with the provider again
+	// (POST /api/v1/inboxes/{id}/webhook-registration)
+	RegisterInboxWebhook(ctx context.Context, request RegisterInboxWebhookRequestObject) (RegisterInboxWebhookResponseObject, error)
 	// ListProviders Connectable channels
 	// (GET /api/v1/providers)
 	ListProviders(ctx context.Context, request ListProvidersRequestObject) (ListProvidersResponseObject, error)
@@ -3227,6 +3455,32 @@ func (sh *strictHandler) ListInboxTemplates(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListInboxTemplatesResponseObject); ok {
 		if err := validResponse.VisitListInboxTemplatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RegisterInboxWebhook operation middleware
+func (sh *strictHandler) RegisterInboxWebhook(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request RegisterInboxWebhookRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RegisterInboxWebhook(ctx, request.(RegisterInboxWebhookRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RegisterInboxWebhook")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RegisterInboxWebhookResponseObject); ok {
+		if err := validResponse.VisitRegisterInboxWebhookResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

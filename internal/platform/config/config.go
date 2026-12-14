@@ -77,6 +77,12 @@ type Config struct {
 	SimulatorEnabled bool
 	// WhatsApp configures the WhatsApp Cloud API channel (spec 0020).
 	WhatsApp WhatsApp
+	// Telegram configures the Telegram Bot API channel (spec 0021).
+	Telegram Telegram
+	// PublicBaseURL is the public base of the webhook URLs (PUBLIC_BASE_URL, spec 0021): a
+	// tunnel to the local backend in development, the public domain in production. Nil
+	// means the webhooks hang from APP_PUBLIC_URL. See WebhookBaseURL.
+	PublicBaseURL *url.URL
 	// DatabaseURL connects as the application user (api, worker, all): a member of
 	// omni_app without owner rights, so row level security applies.
 	DatabaseURL string
@@ -175,7 +181,74 @@ func LoadFrom(role Role, getenv func(string) string) (Config, error) {
 	if err := loadWhatsApp(&cfg, getenv); err != nil {
 		return Config{}, err
 	}
+	if err := loadTelegram(&cfg, getenv); err != nil {
+		return Config{}, err
+	}
+	if err := loadPublicBaseURL(&cfg, getenv); err != nil {
+		return Config{}, err
+	}
 	return cfg, nil
+}
+
+// WebhookBaseURL is the base of the webhook URLs, without trailing slash: PUBLIC_BASE_URL
+// when set, APP_PUBLIC_URL otherwise (spec 0021 §5.1).
+func (c Config) WebhookBaseURL() string {
+	if c.PublicBaseURL != nil {
+		return c.PublicBaseURL.String()
+	}
+	if c.Auth.PublicURL != nil {
+		return strings.TrimRight(c.Auth.PublicURL.String(), "/")
+	}
+	return ""
+}
+
+func loadPublicBaseURL(cfg *Config, getenv func(string) string) error {
+	raw := strings.TrimSpace(getenv("PUBLIC_BASE_URL"))
+	if raw == "" {
+		return nil
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil ||
+		(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" {
+		return fmt.Errorf("config: PUBLIC_BASE_URL %q must be an absolute http(s) URL without path", raw)
+	}
+	if cfg.Env == Production && u.Scheme != "https" {
+		return fmt.Errorf("config: PUBLIC_BASE_URL %q must use https with APP_ENV=production", raw)
+	}
+	u.Path = ""
+	cfg.PublicBaseURL = u
+	return nil
+}
+
+// Telegram configures the Telegram Bot API channel (spec 0021). The token of each bot is
+// per connection and typed in the inbox form, never here.
+type Telegram struct {
+	// Enabled registers the provider (TELEGRAM_ENABLED, default false).
+	Enabled bool
+	// APIBaseURL replaces https://api.telegram.org (TELEGRAM_API_BASE_URL): only for a fake
+	// Telegram in tests and local runs, never accepted in production.
+	APIBaseURL string
+}
+
+func loadTelegram(cfg *Config, getenv func(string) string) error {
+	if v := getenv("TELEGRAM_ENABLED"); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return fmt.Errorf("config: TELEGRAM_ENABLED %q is not true or false", v)
+		}
+		cfg.Telegram.Enabled = b
+	}
+	if v := strings.TrimSpace(getenv("TELEGRAM_API_BASE_URL")); v != "" {
+		if cfg.Env == Production {
+			return errors.New("config: TELEGRAM_API_BASE_URL is for tests and cannot be set with APP_ENV=production")
+		}
+		u, err := url.Parse(v)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
+			return fmt.Errorf("config: TELEGRAM_API_BASE_URL %q is not an http(s) URL", v)
+		}
+		cfg.Telegram.APIBaseURL = strings.TrimRight(v, "/")
+	}
+	return nil
 }
 
 // WhatsApp configures the WhatsApp Cloud API channel (spec 0020). The account data of each

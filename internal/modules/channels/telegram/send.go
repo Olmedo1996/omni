@@ -1,0 +1,69 @@
+package telegram
+
+import (
+	"context"
+	"errors"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+	"unicode/utf16"
+	"unicode/utf8"
+)
+
+// Errors of a send that never reached Telegram.
+var (
+	ErrBadRecipient = errors.New("telegram: invalid recipient")
+	ErrBadText      = errors.New("telegram: text must have 1 to 4096 characters")
+)
+
+var chatID = regexp.MustCompile(`^-?[0-9]{1,20}$`)
+
+// Sender sends from one connected bot.
+type Sender struct {
+	API   *Client
+	Token string
+}
+
+type sentMessage struct {
+	MessageID int64 `json:"message_id"`
+	Chat      Chat  `json:"chat"`
+}
+
+// SendText sends plain text (no parse_mode, so nothing the agent types is read as markup,
+// and no link preview) to the private chat of the contact. It returns the provider id of
+// the message, in the same form as inbound ones (MessageRef). Errors are *Error (see
+// Class) or one of the errors above.
+func (s Sender) SendText(ctx context.Context, contactRef, text string) (_ string, err error) {
+	contactRef = strings.TrimSpace(contactRef)
+	if !chatID.MatchString(contactRef) {
+		return "", ErrBadRecipient
+	}
+	id, perr := strconv.ParseInt(contactRef, 10, 64)
+	if perr != nil {
+		return "", ErrBadRecipient
+	}
+	// Telegram counts UTF-16 code units; an emoji is two.
+	if strings.TrimSpace(text) == "" || !utf8.ValidString(text) || len(utf16.Encode([]rune(text))) > MaxTextLen {
+		return "", ErrBadText
+	}
+	defer func(start time.Time) { observeSend(ctx, start, err) }(time.Now())
+	body := map[string]any{
+		"chat_id":              id,
+		"text":                 text,
+		"link_preview_options": map[string]any{"is_disabled": true},
+	}
+	var out sentMessage
+	if err := s.API.call(ctx, s.Token, "sendMessage", body, &out, true); err != nil {
+		return "", err
+	}
+	if out.MessageID <= 0 {
+		// 2xx without an id: Telegram may have sent it.
+		return "", &Error{Class: ClassUnknown, Status: 200}
+	}
+	chat := out.Chat.ID
+	if chat == 0 {
+		chat = id
+	}
+	return MessageRef(chat, out.MessageID), nil
+}

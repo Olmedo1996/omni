@@ -102,7 +102,7 @@ describe('/ (inbox)', () => {
     );
     const user = userEvent.setup();
     renderApp('/');
-    const row = await screen.findByRole('link', { name: 'Conversación n.º 7' });
+    const row = await screen.findByRole('link', { name: /^Conversación n\.º 7\b/ });
     await waitFor(() => expect(row).toHaveTextContent('Beto Ruiz'));
     expect(screen.getByRole('img', { name: 'Sin leer' })).toBeInTheDocument();
     expect(urls[0]?.searchParams.get('status')).toBe('open');
@@ -217,7 +217,7 @@ describe('/ (inbox)', () => {
     );
     const user = userEvent.setup();
     const { router } = renderApp('/c/k1');
-    await screen.findByRole('link', { name: 'Conversación n.º 8' });
+    await screen.findByRole('link', { name: /^Conversación n\.º 8\b/ });
 
     await user.keyboard('j');
     await waitFor(() => expect(router.state.location.pathname).toBe('/c/k2'));
@@ -256,7 +256,7 @@ describe('/ (inbox)', () => {
       http.get('*/api/v1/conversations', () => HttpResponse.json({ items: many })),
     );
     renderApp('/');
-    await screen.findByRole('link', { name: 'Conversación n.º 1' });
+    await screen.findByRole('link', { name: /^Conversación n\.º 1\b/ });
     const rows = screen.getAllByRole('link', { name: /^Conversación n\.º/ });
     expect(rows.length).toBeGreaterThan(5);
     expect(rows.length).toBeLessThan(80);
@@ -285,12 +285,12 @@ describe('/ (inbox)', () => {
       ),
     );
     renderApp('/');
-    const row = await screen.findByRole('link', { name: 'Conversación n.º 7' });
+    const row = await screen.findByRole('link', { name: /^Conversación n\.º 7\b/ });
     expect(row).toHaveTextContent('Hola, necesito ayuda');
     expect(within(row).getByRole('img', { name: 'Prioridad Alta' })).toBeInTheDocument();
     expect(row).toHaveTextContent('vip');
     expect(row).toHaveTextContent('+1');
-    const answered = screen.getByRole('link', { name: 'Conversación n.º 8' });
+    const answered = screen.getByRole('link', { name: /^Conversación n\.º 8\b/ });
     expect(within(answered).getByLabelText('Respondiste tú o tu equipo')).toBeInTheDocument();
     expect(within(answered).queryByRole('img', { name: /Prioridad/ })).not.toBeInTheDocument();
   });

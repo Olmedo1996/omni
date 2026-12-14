@@ -83,6 +83,7 @@ export const inboxes = {
     credentialsSet: 'Guardadas. No se pueden volver a ver.',
     webhook: 'URL del webhook',
     webhookHelp: 'Pégala en el panel del canal. Trátala como un secreto.',
+    webhookRegisteredHelp: 'Omni la registra en el canal por ti: no hace falta pegarla. Trátala como un secreto.',
     webhookNone: 'No se puede mostrar. Reconecta la bandeja para obtener una nueva.',
     copy: 'Copiar',
     copied: 'Copiada',
@@ -109,6 +110,20 @@ export const inboxes = {
     replace: 'Guardar credenciales',
     replacing: 'Comprobando…',
     credentialsReplaced: 'Credenciales actualizadas. Los mensajes vuelven a salir.',
+    registration: {
+      label: 'Registro en el canal',
+      pending: 'Todavía no se registró en el canal: no llegan mensajes. Regístrala de nuevo.',
+      registered: 'Registrada el {{date}}. Los mensajes llegan solos.',
+      failed: {
+        url_rejected:
+          'El canal no acepta la URL pública de Omni: tiene que ser https y accesible desde internet. No llegan mensajes.',
+        credentials_rejected: 'El canal rechazó el token. Actualízalo abajo: al guardarlo se registra de nuevo.',
+        unavailable: 'No se pudo contactar con el canal. No llegan mensajes hasta que la registres de nuevo.',
+      },
+      retry: 'Registrar de nuevo',
+      retrying: 'Registrando…',
+    },
+    openBot: 'Abrir en Telegram',
   },
   wizard: {
     title: 'Nueva bandeja',
@@ -154,6 +169,15 @@ export const inboxes = {
         verified_name: 'Nombre verificado',
       },
     },
+    telegram: {
+      name: 'Telegram',
+      fields: {
+        bot_token: 'Token del bot',
+        bot_username: 'Usuario del bot',
+        bot_name: 'Nombre del bot',
+      },
+      hints: { bot_token: 'Te lo da @BotFather al crear el bot con /newbot.' },
+    },
   },
   errors: {
     forbidden: 'Tu rol no permite hacer esto.',
@@ -177,6 +201,7 @@ export const inboxes = {
     missingPermission:
       'El token no tiene los permisos necesarios. Genéralo con whatsapp_business_messaging y whatsapp_business_management.',
     notConnected: 'La bandeja está desconectada. Reconéctala en lugar de cambiar el token.',
+    capabilityUnsupported: 'Este canal no lo permite.',
   },
   webhooks: {
     title: 'Diagnóstico de webhooks',

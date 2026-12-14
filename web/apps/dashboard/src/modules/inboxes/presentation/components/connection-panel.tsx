@@ -36,6 +36,10 @@ export interface ConnectionPanelProps {
   replaced: boolean;
   /** New secrets for the same account (spec 0020). Resolves true when it worked. */
   onReplaceCredentials: (credentials: Record<string, string>) => Promise<boolean>;
+  registering: boolean;
+  registerError?: Message;
+  /** Registers the webhook URL at the provider again (spec 0021). */
+  onRegisterWebhook: () => void;
 }
 
 /** The account the inbox listens on, its webhook URL, and disconnect / reconnect. */
@@ -51,6 +55,7 @@ export function ConnectionPanel(props: ConnectionPanelProps) {
   const typed = new Set(provider?.fields.map((f) => f.key));
   const reported = provider ? Object.entries(c.config ?? {}).filter(([k, v]) => !typed.has(k) && v !== '') : [];
   const secrets = provider?.fields.filter((f) => f.kind === 'secret') ?? [];
+  const registers = provider?.capabilities.webhookRegistration === true;
   return (
     <div className="flex flex-col gap-4">
       <SectionCard title={t('inboxes.connection.title')}>
@@ -71,7 +76,9 @@ export function ConnectionPanel(props: ConnectionPanelProps) {
             ? reported.map(([k, v]) => (
                 <div key={k} className="contents">
                   <dt className="text-muted-foreground">{text.field(c.provider, k)}</dt>
-                  <dd className="break-all">{v}</dd>
+                  <dd className="break-all">
+                    <ReportedValue field={k} value={v} />
+                  </dd>
                 </div>
               ))
             : null}
@@ -106,7 +113,8 @@ export function ConnectionPanel(props: ConnectionPanelProps) {
 
       {canManage && live && c.status === 'active' ? (
         <SectionCard title={t('inboxes.connection.webhook')}>
-          <WebhookUrl url={c.webhookUrl} />
+          <WebhookUrl url={c.webhookUrl} registered={registers} />
+          {registers ? <Registration {...props} /> : null}
           {c.verifyToken ? (
             <CopyField
               value={c.verifyToken}
@@ -145,11 +153,64 @@ export function ConnectionPanel(props: ConnectionPanelProps) {
   );
 }
 
-/** The URL to paste in the channel's panel, read-only, with a button to copy it. */
-function WebhookUrl({ url }: { url: string | null }) {
+/** A value the channel reported; a Telegram bot's username links to its chat. */
+function ReportedValue({ field, value }: { field: string; value: string }) {
+  const { t } = useTranslation();
+  if (field !== 'bot_username' || !/^[A-Za-z0-9_]{5,32}$/.test(value)) return value;
+  return (
+    <a
+      href={`https://t.me/${value}`}
+      target="_blank"
+      rel="noreferrer noopener"
+      className="underline underline-offset-4"
+      aria-label={`${t('inboxes.connection.openBot')}: @${value}`}
+    >
+      @{value}
+    </a>
+  );
+}
+
+/**
+ * The URL of the webhook, read-only, with a button to copy it. For a channel where omni registers
+ * it (spec 0021) there is nothing to paste, so the help says so.
+ */
+function WebhookUrl({ url, registered }: { url: string | null; registered: boolean }) {
   const { t } = useTranslation();
   if (!url) return <p className="text-muted-foreground">{t('inboxes.connection.webhookNone')}</p>;
-  return <CopyField value={url} label={t('inboxes.connection.webhook')} help={t('inboxes.connection.webhookHelp')} />;
+  const help = registered ? t('inboxes.connection.webhookRegisteredHelp') : t('inboxes.connection.webhookHelp');
+  return <CopyField value={url} label={t('inboxes.connection.webhook')} help={help} />;
+}
+
+/** Whether the channel accepted the webhook omni registered, and a button to register it again. */
+function Registration({ inbox, timeZone, registering, registerError, onRegisterWebhook }: ConnectionPanelProps) {
+  const { t, i18n } = useTranslation();
+  const translate = useTranslateMessage();
+  const reg = inbox.connection.webhookRegistration;
+  const state = reg?.state ?? 'pending';
+  let line: string;
+  if (state === 'registered' && reg?.at) {
+    line = t('inboxes.connection.registration.registered', {
+      date: formatDateTime(reg.at, i18n.language, timeZone),
+    });
+  } else if (state === 'failed') {
+    line = t(`inboxes.connection.registration.failed.${reg?.code ?? 'unavailable'}`);
+  } else {
+    line = t('inboxes.connection.registration.pending');
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <p className="font-medium text-sm">{t('inboxes.connection.registration.label')}</p>
+      {state === 'registered' ? <p className="text-muted-foreground text-sm">{line}</p> : <FormError message={line} />}
+      <FormError message={translate(registerError)} />
+      {state !== 'registered' || registerError ? (
+        <div>
+          <Button type="button" variant="outline" disabled={registering} onClick={onRegisterWebhook}>
+            {registering ? t('inboxes.connection.registration.retrying') : t('inboxes.connection.registration.retry')}
+          </Button>
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 /** A read-only value to paste somewhere else, with a button to copy it. */

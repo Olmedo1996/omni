@@ -31,6 +31,7 @@ type UseCases interface {
 	Reconnect(ctx context.Context, id uuid.UUID, in app.ReconnectInput) (app.InboxView, error)
 	Archive(ctx context.Context, id uuid.UUID) error
 	ReplaceCredentials(ctx context.Context, id uuid.UUID, credentials map[string]string) (app.InboxView, error)
+	RegisterWebhook(ctx context.Context, id uuid.UUID) (app.InboxView, error)
 	Templates(ctx context.Context, id uuid.UUID, cursor string) (app.TemplatePage, error)
 }
 
@@ -122,6 +123,17 @@ func toConnection(c app.ConnectionView) Connection {
 		out.ExternalId, out.Config, out.CredentialsSet = &a.ExternalID, &cfg, &a.CredentialsSet
 		out.ConnectedAt, out.DisconnectedAt, out.WebhookUrl = a.ConnectedAt, a.DisconnectedAt, a.WebhookURL
 		out.VerifyToken = a.VerifyToken
+		if w := a.Webhook; w != nil {
+			reg := WebhookRegistration{State: Pending, At: w.At}
+			if w.State != "" {
+				reg.State = WebhookRegistrationState(w.State)
+			}
+			if w.Code != "" {
+				code := WebhookRegistrationCode(w.Code)
+				reg.Code = &code
+			}
+			out.WebhookRegistration = &reg
+		}
 	}
 	return out
 }
@@ -183,7 +195,7 @@ func (s *Server) ListProviders(ctx context.Context, _ ListProvidersRequestObject
 		c := p.Capabilities
 		out.Items[i] = Provider{Key: p.Key, Fields: fs, Capabilities: ProviderCapabilities{
 			ReplyWindowHours: int(c.ReplyWindow.Hours()), Templates: c.Templates,
-			WebhookVerification: c.WebhookVerification, MaxTextLength: c.MaxTextLength,
+			WebhookVerification: c.WebhookVerification, WebhookRegistration: c.WebhookRegistration, MaxTextLength: c.MaxTextLength,
 		}}
 	}
 	return out, nil
@@ -319,6 +331,15 @@ func (s *Server) ReplaceInboxCredentials(ctx context.Context, req ReplaceInboxCr
 		return nil, ToHTTP(err)
 	}
 	return ReplaceInboxCredentials200JSONResponse(toInbox(v)), nil
+}
+
+// RegisterInboxWebhook implements POST /api/v1/inboxes/{id}/webhook-registration (spec 0021).
+func (s *Server) RegisterInboxWebhook(ctx context.Context, req RegisterInboxWebhookRequestObject) (RegisterInboxWebhookResponseObject, error) {
+	v, err := s.uc.RegisterWebhook(ctx, req.Id)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return RegisterInboxWebhook200JSONResponse(toInbox(v)), nil
 }
 
 // ListInboxTemplates implements GET /api/v1/inboxes/{id}/templates (spec 0020).

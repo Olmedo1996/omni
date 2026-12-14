@@ -1335,7 +1335,7 @@ paths:
     put:
       operationId: replaceInboxCredentials
       summary: Replace the credentials of an inbox
-      description: New credentials for the same account of an active inbox, checked with the provider first. The webhook URL does not change and the credentials become valid again. Permission inboxes.manage. Requires X-CSRF-Token.
+      description: New credentials for the same account of an active inbox, checked with the provider first. The webhook URL does not change and the credentials become valid again; channels with webhook_registration register it again. Permission inboxes.manage. Requires X-CSRF-Token.
       tags:
         - inboxes
       parameters:
@@ -1380,6 +1380,47 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           description: The provider could not be reached (code provider_unavailable) or a dependency is down (code service_unavailable).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/inboxes/{id}/webhook-registration:
+    post:
+      operationId: registerInboxWebhook
+      summary: Register the inbox's webhook with the provider again
+      description: 'Asks the provider to send updates to the inbox''s webhook URL, for channels with the webhook_registration capability (Telegram, spec 0021). omni already does it when the inbox is created, reconnected or its credentials change; this retries after a failure or after the public URL changed. A refusal by the provider is not an error: the response says it in connection.webhook_registration. Permission inboxes.manage. Requires X-CSRF-Token.'
+      tags:
+        - inboxes
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The inbox, with the result of the registration.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Inbox'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: inbox_archived, not_connected (reconnect it first), capability_unsupported (the channel''s webhook is set in the provider''s settings). Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          description: A dependency is down (code service_unavailable).
           content:
             application/problem+json:
               schema:
@@ -3814,6 +3855,8 @@ components:
             - invalid
           x-omitempty: true
           description: invalid when the provider rejected the credentials while sending; PUT /inboxes/{id}/credentials makes them ok again.
+        webhook_registration:
+          $ref: '#/components/schemas/WebhookRegistration'
     Inbox:
       type: object
       required:
@@ -4838,6 +4881,7 @@ components:
         - reply_window_hours
         - templates
         - webhook_verification
+        - webhook_registration
         - max_text_length
       properties:
         reply_window_hours:
@@ -4850,10 +4894,39 @@ components:
         webhook_verification:
           type: boolean
           description: The provider checks the webhook URL with the verify token (Connection.verify_token).
+        webhook_registration:
+          type: boolean
+          description: omni registers the webhook URL with the provider itself (spec 0021), so nothing has to be pasted in the provider's settings; Connection.webhook_registration says how it went.
         max_text_length:
           type: integer
           minimum: 0
           description: Most characters of a text message; 0 means only the general limit.
+    WebhookRegistration:
+      type: object
+      description: Whether the provider accepted the webhook URL omni registered (spec 0021 §5.1). Only for providers with the webhook_registration capability, only for people with inboxes.manage. pending means it was never tried with the current credentials; POST /inboxes/{id}/webhook-registration tries again.
+      required:
+        - state
+      properties:
+        state:
+          type: string
+          enum:
+            - pending
+            - registered
+            - failed
+        code:
+          type: string
+          enum:
+            - url_rejected
+            - credentials_rejected
+            - unavailable
+          x-omitempty: true
+          description: 'Why it failed: url_rejected (the provider does not accept the public URL: it must be https and reachable from the internet), credentials_rejected (the token was revoked), unavailable (the provider did not answer).'
+        at:
+          type: string
+          format: date-time
+          nullable: true
+          x-omitempty: true
+          description: When the last attempt ended.
     ReplaceCredentialsRequest:
       type: object
       description: New credentials for the same account of an active connection. The webhook URL does not change.
