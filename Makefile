@@ -103,8 +103,8 @@ test-int: ## Tests de integración (Testcontainers, requiere Docker)
 test-load: ## Línea base de carga corta (spec 0016; perfil nocturno: LOAD_RATE=200 LOAD_SECONDS=600)
 	@$(if $(HAS_GO),go test -tags='integration load' -run TestLoad_IngestionBaseline -timeout 10m -v ./internal/bootstrap,echo "sin código Go todavía")
 
-e2e: ## Tests E2E con Playwright
-	@$(if $(HAS_WEB),pnpm -C web e2e,echo "sin frontend todavía")
+e2e: ## E2E completo: infra, backend con proveedores falsos y Playwright (lo mismo que el CI). ARGS="e2e/x.spec.ts" para uno
+	@$(if $(HAS_WEB),bash scripts/e2e.sh $(ARGS),echo "sin frontend todavía")
 
 .PHONY: app-up app-down
 app-up: ## Backend en Docker (perfil app): omni-migrate, usuario de BD de la app, omni en 127.0.0.1:8080 y omni-worker

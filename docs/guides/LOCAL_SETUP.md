@@ -156,7 +156,7 @@ comillas porque lleva `<` y `>` (los scripts de `scripts/db/` leen `.env` con ba
 | `go run ./cmd/omni worker` | Solo los jobs en segundo plano (River), sin HTTP. `omni all` hace API + jobs en un proceso |
 | `make app-up` · `make app-down` | Backend en Docker (`omni-migrate`, `make db-app-user` y después `omni` y `omni-worker`, perfil `app`), publicado solo en `127.0.0.1:8080` |
 | `curl localhost:8080/healthz` · `curl localhost:8080/readyz` | Vivo · listo (BD disponible) |
-| `make e2e` | Playwright contra `make dev` en marcha (`pnpm -C web/apps/dashboard exec playwright install chromium` la primera vez). Necesita Mailpit y `SIGNUP_ENABLED=true`: se registra y lee los enlaces de los correos |
+| `make e2e` | E2E completo, igual que el CI: levanta la infra, compila y arranca el backend con los proveedores falsos (Meta y, si existe, Telegram), corre Playwright y lo apaga todo. Para `make dev` antes, porque usa el puerto 8080. La primera vez: `pnpm -C web/apps/dashboard exec playwright install chromium`. Un solo spec: `make e2e ARGS="e2e/whatsapp.spec.ts"` |
 
 ## 6. Referencia de Chatwoot (opcional, recomendado)
 
