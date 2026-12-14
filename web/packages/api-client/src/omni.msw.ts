@@ -19,28 +19,37 @@ import type {
 
 import {
   getAcceptInvitationResponseMock,
+  getAddAuthDomainResponseMock,
   getAddInboxMembersResponseMock,
   getAddTeamMembersResponseMock,
   getAssignConversationResponseMock,
   getBlockContactResponseMock,
+  getCheckAuthProviderResponseMock,
   getClaimConversationResponseMock,
   getCountConversationsResponseMock,
+  getCreateAuthProviderResponseMock,
   getCreateContactNoteResponseMock,
   getCreateContactResponseMock,
   getCreateInboxResponseMock,
   getCreateInvitationResponseMock,
   getCreateTeamResponseMock,
   getCreateTenantResponseMock,
+  getDiscoverSSOResponseMock,
   getForgotPasswordResponseMock,
+  getGetAuthProviderResponseMock,
+  getGetAuthSettingsResponseMock,
   getGetContactResponseMock,
   getGetConversationResponseMock,
   getGetHealthzResponseMock,
   getGetInboxResponseMock,
   getGetMeResponseMock,
   getGetReadyzResponseMock,
+  getGetSSOTenantLoginResponseMock,
   getGetSetupStatusResponseMock,
   getGetTeamResponseMock,
   getGetTenantResponseMock,
+  getListAuthDomainsResponseMock,
+  getListAuthProvidersResponseMock,
   getListContactHistoryResponseMock,
   getListContactNotesResponseMock,
   getListContactsResponseMock,
@@ -53,6 +62,7 @@ import {
   getListInboxesResponseMock,
   getListInvitationsResponseMock,
   getListMembersResponseMock,
+  getListMySSOLinksResponseMock,
   getListMyTenantsResponseMock,
   getListProvidersResponseMock,
   getListSessionsResponseMock,
@@ -74,24 +84,37 @@ import {
   getSetConversationTagsResponseMock,
   getSetConversationTeamResponseMock,
   getSignupResponseMock,
+  getStartAuthProviderTestResponseMock,
   getStartConversationResponseMock,
+  getStartSSOLinkResponseMock,
   getUnblockContactResponseMock,
+  getUpdateAuthProviderResponseMock,
+  getUpdateAuthSettingsResponseMock,
   getUpdateContactNoteResponseMock,
   getUpdateContactResponseMock,
   getUpdateInboxResponseMock,
   getUpdateMeResponseMock,
   getUpdateMemberResponseMock,
   getUpdateTeamResponseMock,
-  getUpdateTenantResponseMock
+  getUpdateTenantResponseMock,
+  getVerifyAuthDomainResponseMock
 } from './omni.faker';
 
 import type {
   AcceptNewRequest,
   Accepted,
   ActiveTenant,
+  AddAuthDomainRequest,
   AddInboxMembersRequest,
   AddTeamMembersRequest,
   AssignConversationRequest,
+  AuthDomain,
+  AuthDomainList,
+  AuthProvider,
+  AuthProviderCheck,
+  AuthProviderList,
+  AuthSettings,
+  AuthSettingsInput,
   BlockContactRequest,
   ChangePasswordRequest,
   Contact,
@@ -103,6 +126,7 @@ import type {
   ConversationCounts,
   ConversationEventList,
   ConversationList,
+  CreateAuthProviderRequest,
   CreateContactRequest,
   CreateInboxRequest,
   CreateInvitationRequest,
@@ -126,11 +150,15 @@ import type {
   Message,
   MessageList,
   MessageTemplatePage,
+  MySSOLinkList,
   NoteRequest,
   ProviderList,
   ReconnectInboxRequest,
   ReplaceCredentialsRequest,
   ResetPasswordRequest,
+  SSODiscoverRequest,
+  SSORedirect,
+  SSOTenantLogin,
   SendMessageRequest,
   SessionList,
   SetActiveTenantRequest,
@@ -148,6 +176,7 @@ import type {
   Tenant,
   TenantMembershipList,
   TokenRequest,
+  UpdateAuthProviderRequest,
   UpdateContactRequest,
   UpdateInboxRequest,
   UpdateMeRequest,
@@ -157,7 +186,7 @@ import type {
   WebhookDiagnostics
 } from './omni.schemas';
 
-export { getGetHealthzResponseMock, getGetReadyzResponseMock, getGetMeResponseMock, getUpdateMeResponseMock, getListSessionsResponseMock, getSignupResponseMock, getResendVerificationResponseMock, getLoginResponseMock, getForgotPasswordResponseMock, getCreateTenantResponseMock, getListMyTenantsResponseMock, getSetActiveTenantResponseMock, getGetTenantResponseMock, getUpdateTenantResponseMock, getListMembersResponseMock, getUpdateMemberResponseMock, getListInvitationsResponseMock, getCreateInvitationResponseMock, getPreviewInvitationResponseMock, getAcceptInvitationResponseMock, getGetSetupStatusResponseMock, getListProvidersResponseMock, getListInboxesResponseMock, getCreateInboxResponseMock, getGetInboxResponseMock, getUpdateInboxResponseMock, getListInboxMembersResponseMock, getAddInboxMembersResponseMock, getReconnectInboxResponseMock, getReplaceInboxCredentialsResponseMock, getRegisterInboxWebhookResponseMock, getListInboxTemplatesResponseMock, getListWebhookReceiptsResponseMock, getListContactsResponseMock, getCreateContactResponseMock, getGetContactResponseMock, getUpdateContactResponseMock, getBlockContactResponseMock, getUnblockContactResponseMock, getRestoreContactResponseMock, getListContactNotesResponseMock, getCreateContactNoteResponseMock, getUpdateContactNoteResponseMock, getListContactHistoryResponseMock, getListConversationsResponseMock, getStartConversationResponseMock, getCountConversationsResponseMock, getGetConversationResponseMock, getResolveConversationResponseMock, getReopenConversationResponseMock, getListConversationTagsResponseMock, getSetConversationPriorityResponseMock, getSetConversationTagsResponseMock, getClaimConversationResponseMock, getAssignConversationResponseMock, getSetConversationTeamResponseMock, getListTeamsResponseMock, getCreateTeamResponseMock, getGetTeamResponseMock, getUpdateTeamResponseMock, getListTeamMembersResponseMock, getAddTeamMembersResponseMock, getListConversationEventsResponseMock, getListConversationMessagesResponseMock, getSendConversationMessageResponseMock } from './omni.faker';
+export { getGetHealthzResponseMock, getGetReadyzResponseMock, getGetMeResponseMock, getUpdateMeResponseMock, getListSessionsResponseMock, getSignupResponseMock, getResendVerificationResponseMock, getLoginResponseMock, getForgotPasswordResponseMock, getCreateTenantResponseMock, getListMyTenantsResponseMock, getSetActiveTenantResponseMock, getGetTenantResponseMock, getUpdateTenantResponseMock, getListMembersResponseMock, getUpdateMemberResponseMock, getListInvitationsResponseMock, getCreateInvitationResponseMock, getPreviewInvitationResponseMock, getAcceptInvitationResponseMock, getGetSetupStatusResponseMock, getListProvidersResponseMock, getListInboxesResponseMock, getCreateInboxResponseMock, getGetInboxResponseMock, getUpdateInboxResponseMock, getListInboxMembersResponseMock, getAddInboxMembersResponseMock, getReconnectInboxResponseMock, getReplaceInboxCredentialsResponseMock, getRegisterInboxWebhookResponseMock, getListInboxTemplatesResponseMock, getListWebhookReceiptsResponseMock, getListContactsResponseMock, getCreateContactResponseMock, getGetContactResponseMock, getUpdateContactResponseMock, getBlockContactResponseMock, getUnblockContactResponseMock, getRestoreContactResponseMock, getListContactNotesResponseMock, getCreateContactNoteResponseMock, getUpdateContactNoteResponseMock, getListContactHistoryResponseMock, getListConversationsResponseMock, getStartConversationResponseMock, getCountConversationsResponseMock, getGetConversationResponseMock, getResolveConversationResponseMock, getReopenConversationResponseMock, getListConversationTagsResponseMock, getSetConversationPriorityResponseMock, getSetConversationTagsResponseMock, getClaimConversationResponseMock, getAssignConversationResponseMock, getSetConversationTeamResponseMock, getListTeamsResponseMock, getCreateTeamResponseMock, getGetTeamResponseMock, getUpdateTeamResponseMock, getListTeamMembersResponseMock, getAddTeamMembersResponseMock, getListConversationEventsResponseMock, getListConversationMessagesResponseMock, getSendConversationMessageResponseMock, getDiscoverSSOResponseMock, getGetSSOTenantLoginResponseMock, getGetAuthSettingsResponseMock, getUpdateAuthSettingsResponseMock, getListAuthProvidersResponseMock, getCreateAuthProviderResponseMock, getGetAuthProviderResponseMock, getUpdateAuthProviderResponseMock, getCheckAuthProviderResponseMock, getStartAuthProviderTestResponseMock, getListAuthDomainsResponseMock, getAddAuthDomainResponseMock, getVerifyAuthDomainResponseMock, getListMySSOLinksResponseMock, getStartSSOLinkResponseMock } from './omni.faker';
 
 
 export const getGetHealthzMockHandler = (overrideResponse?: Health | ((info: Parameters<HttpResponseResolver>[0]) => Promise<Health> | Health), options?: RequestHandlerOptions) => {
@@ -1159,6 +1188,226 @@ export const getSendConversationMessageMockHandler = (overrideResponse?: Message
       })
   }, options)
 }
+
+export const getDiscoverSSOMockHandler = (overrideResponse?: SSOTenantLogin | ((info: Parameters<HttpResponseResolver<PathParams, SSODiscoverRequest>>[0]) => Promise<SSOTenantLogin> | SSOTenantLogin), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, SSODiscoverRequest>('*/api/v1/auth/sso/discover', async (info: Parameters<HttpResponseResolver<PathParams, SSODiscoverRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getDiscoverSSOResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetSSOTenantLoginMockHandler = (overrideResponse?: SSOTenantLogin | ((info: Parameters<HttpResponseResolver<{ tenantId: string }>>[0]) => Promise<SSOTenantLogin> | SSOTenantLogin), options?: RequestHandlerOptions) => {
+  return http.get<{ tenantId: string }>('*/api/v1/auth/sso/tenants/:tenantId', async (info: Parameters<HttpResponseResolver<{ tenantId: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetSSOTenantLoginResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getStartSSOLoginMockHandler = (overrideResponse?: unknown | ((info: Parameters<HttpResponseResolver>[0]) => Promise<unknown> | unknown), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/auth/sso/start', async (info: Parameters<HttpResponseResolver>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 200
+      })
+  }, options)
+}
+
+export const getSsoCallbackMockHandler = (overrideResponse?: unknown | ((info: Parameters<HttpResponseResolver>[0]) => Promise<unknown> | unknown), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/auth/sso/callback', async (info: Parameters<HttpResponseResolver>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetAuthSettingsMockHandler = (overrideResponse?: AuthSettings | ((info: Parameters<HttpResponseResolver>[0]) => Promise<AuthSettings> | AuthSettings), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/tenant/auth-settings', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetAuthSettingsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUpdateAuthSettingsMockHandler = (overrideResponse?: AuthSettings | ((info: Parameters<HttpResponseResolver<PathParams, AuthSettingsInput>>[0]) => Promise<AuthSettings> | AuthSettings), options?: RequestHandlerOptions) => {
+  return http.put<PathParams, AuthSettingsInput>('*/api/v1/tenant/auth-settings', async (info: Parameters<HttpResponseResolver<PathParams, AuthSettingsInput>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUpdateAuthSettingsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getListAuthProvidersMockHandler = (overrideResponse?: AuthProviderList | ((info: Parameters<HttpResponseResolver>[0]) => Promise<AuthProviderList> | AuthProviderList), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/tenant/auth-providers', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListAuthProvidersResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getCreateAuthProviderMockHandler = (overrideResponse?: AuthProvider | ((info: Parameters<HttpResponseResolver<PathParams, CreateAuthProviderRequest>>[0]) => Promise<AuthProvider> | AuthProvider), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, CreateAuthProviderRequest>('*/api/v1/tenant/auth-providers', async (info: Parameters<HttpResponseResolver<PathParams, CreateAuthProviderRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCreateAuthProviderResponseMock(),
+      { status: 201
+      })
+  }, options)
+}
+
+export const getGetAuthProviderMockHandler = (overrideResponse?: AuthProvider | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<AuthProvider> | AuthProvider), options?: RequestHandlerOptions) => {
+  return http.get<{ id: string }>('*/api/v1/tenant/auth-providers/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetAuthProviderResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getUpdateAuthProviderMockHandler = (overrideResponse?: AuthProvider | ((info: Parameters<HttpResponseResolver<{ id: string }, UpdateAuthProviderRequest>>[0]) => Promise<AuthProvider> | AuthProvider), options?: RequestHandlerOptions) => {
+  return http.patch<{ id: string }, UpdateAuthProviderRequest>('*/api/v1/tenant/auth-providers/:id', async (info: Parameters<HttpResponseResolver<{ id: string }, UpdateAuthProviderRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getUpdateAuthProviderResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getDeleteAuthProviderMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.delete<{ id: string }>('*/api/v1/tenant/auth-providers/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getCheckAuthProviderMockHandler = (overrideResponse?: AuthProviderCheck | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<AuthProviderCheck> | AuthProviderCheck), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }>('*/api/v1/tenant/auth-providers/:id/check', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getCheckAuthProviderResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getStartAuthProviderTestMockHandler = (overrideResponse?: SSORedirect | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<SSORedirect> | SSORedirect), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }>('*/api/v1/tenant/auth-providers/:id/test-login', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getStartAuthProviderTestResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getListAuthDomainsMockHandler = (overrideResponse?: AuthDomainList | ((info: Parameters<HttpResponseResolver>[0]) => Promise<AuthDomainList> | AuthDomainList), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/tenant/auth-domains', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListAuthDomainsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getAddAuthDomainMockHandler = (overrideResponse?: AuthDomain | ((info: Parameters<HttpResponseResolver<PathParams, AddAuthDomainRequest>>[0]) => Promise<AuthDomain> | AuthDomain), options?: RequestHandlerOptions) => {
+  return http.post<PathParams, AddAuthDomainRequest>('*/api/v1/tenant/auth-domains', async (info: Parameters<HttpResponseResolver<PathParams, AddAuthDomainRequest>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getAddAuthDomainResponseMock(),
+      { status: 201
+      })
+  }, options)
+}
+
+export const getDeleteAuthDomainMockHandler = (overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<void> | void), options?: RequestHandlerOptions) => {
+  return http.delete<{ id: string }>('*/api/v1/tenant/auth-domains/:id', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+  if (typeof overrideResponse === 'function') {await overrideResponse(info); }
+
+    return new HttpResponse(null,
+      { status: 204
+      })
+  }, options)
+}
+
+export const getVerifyAuthDomainMockHandler = (overrideResponse?: AuthDomain | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<AuthDomain> | AuthDomain), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }>('*/api/v1/tenant/auth-domains/:id/verify', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getVerifyAuthDomainResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getListMySSOLinksMockHandler = (overrideResponse?: MySSOLinkList | ((info: Parameters<HttpResponseResolver>[0]) => Promise<MySSOLinkList> | MySSOLinkList), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/me/sso-links', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getListMySSOLinksResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getStartSSOLinkMockHandler = (overrideResponse?: SSORedirect | ((info: Parameters<HttpResponseResolver<{ providerId: string }>>[0]) => Promise<SSORedirect> | SSORedirect), options?: RequestHandlerOptions) => {
+  return http.post<{ providerId: string }>('*/api/v1/me/sso-links/:providerId', async (info: Parameters<HttpResponseResolver<{ providerId: string }>>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getStartSSOLinkResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
 export const getOmniAPIMock = () => [
   getGetHealthzMockHandler(),
   getGetReadyzMockHandler(),
@@ -1246,4 +1495,23 @@ export const getOmniAPIMock = () => [
   getRemoveTeamMemberMockHandler(),
   getListConversationEventsMockHandler(),
   getListConversationMessagesMockHandler(),
-  getSendConversationMessageMockHandler()]
+  getSendConversationMessageMockHandler(),
+  getDiscoverSSOMockHandler(),
+  getGetSSOTenantLoginMockHandler(),
+  getStartSSOLoginMockHandler(),
+  getSsoCallbackMockHandler(),
+  getGetAuthSettingsMockHandler(),
+  getUpdateAuthSettingsMockHandler(),
+  getListAuthProvidersMockHandler(),
+  getCreateAuthProviderMockHandler(),
+  getGetAuthProviderMockHandler(),
+  getUpdateAuthProviderMockHandler(),
+  getDeleteAuthProviderMockHandler(),
+  getCheckAuthProviderMockHandler(),
+  getStartAuthProviderTestMockHandler(),
+  getListAuthDomainsMockHandler(),
+  getAddAuthDomainMockHandler(),
+  getDeleteAuthDomainMockHandler(),
+  getVerifyAuthDomainMockHandler(),
+  getListMySSOLinksMockHandler(),
+  getStartSSOLinkMockHandler()]

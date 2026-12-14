@@ -10,6 +10,7 @@ import {
   InvalidTokenError,
   RateLimitedError,
   SignupDisabledError,
+  SsoRequiredError,
   UnauthenticatedError,
   ValidationError,
 } from '../../domain/errors';
@@ -18,6 +19,21 @@ import {
 export const isOffline = (err: unknown) => err instanceof TypeError;
 
 export { fieldErrorMessage, rateLimitedMessage };
+
+/** Codes the company sign-in sends back to /login?error= (spec 0022 §6). */
+const SSO_LOGIN_ERRORS: Record<string, PlainMessageKey> = {
+  sso_failed: msg('identity.login.ssoErrors.failed'),
+  not_provisioned: msg('identity.login.ssoErrors.notProvisioned'),
+  provider_unavailable: msg('identity.login.ssoErrors.providerUnavailable'),
+  account_link_required: msg('identity.login.ssoErrors.linkRequired'),
+  link_taken: msg('identity.login.ssoErrors.linkTaken'),
+};
+
+/** Message for ?error= on /login after a company sign-in; an unknown code says it failed. */
+export function ssoLoginErrorMessage(code: string | undefined): Message | undefined {
+  if (!code) return undefined;
+  return { key: SSO_LOGIN_ERRORS[code] ?? msg('identity.login.ssoErrors.failed') };
+}
 
 /** Message for an error the form cannot attach to one field. */
 export function formErrorMessage(err: unknown): Message {
@@ -30,6 +46,7 @@ function formErrorKey(err: unknown): PlainMessageKey {
   if (err instanceof EmailNotVerifiedError) return msg('identity.errors.emailNotVerified');
   if (err instanceof InvalidTokenError) return msg('identity.errors.invalidToken');
   if (err instanceof SignupDisabledError) return msg('identity.errors.signupDisabled');
+  if (err instanceof SsoRequiredError) return msg('identity.errors.ssoRequired');
   if (err instanceof UnauthenticatedError) return msg('common.errors.sessionEnded');
   if (err instanceof ValidationError) return msg('common.errors.checkFields');
   if (isOffline(err)) return msg('common.errors.offline');

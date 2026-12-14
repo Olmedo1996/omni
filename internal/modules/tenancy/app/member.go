@@ -33,6 +33,16 @@ func MemberFrom(ctx context.Context) (Member, bool) {
 	return m, ok
 }
 
+type deniedKey struct{}
+
+// WithAccessDenied returns ctx in which every action on the active company fails with
+// err: the sso module uses it when the company signs its people in only through its
+// own provider and this session was not (spec 0022). Requests that do not act on the
+// company (who am I, my companies, switch, log out) still work.
+func WithAccessDenied(ctx context.Context, err error) context.Context {
+	return context.WithValue(ctx, deniedKey{}, err)
+}
+
 type expectedKey struct{}
 
 // WithExpectedTenant returns ctx with the company the client believes is active (the
@@ -69,6 +79,9 @@ func ActiveMember(ctx context.Context) (Member, error) {
 	}
 	if want, set := ctx.Value(expectedKey{}).(uuid.UUID); set && want != m.TenantID {
 		return Member{}, domain.ErrActiveTenantChanged
+	}
+	if denied, _ := ctx.Value(deniedKey{}).(error); denied != nil {
+		return Member{}, denied
 	}
 	return m, nil
 }

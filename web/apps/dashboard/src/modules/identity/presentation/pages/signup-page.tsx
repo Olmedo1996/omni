@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
-import { ValidationError } from '../../domain/errors';
+import { SsoRequiredError, ValidationError } from '../../domain/errors';
 import { SignupForm, type SignupValues } from '../components/signup-form';
 import { useSignupForm } from '../hooks/forms/use-account-forms';
 import { useSignup } from '../hooks/mutations/use-account-mutations';
@@ -51,12 +51,21 @@ export function SignupPage() {
       error={error}
       sentTo={sentTo}
       links={
-        <p className="mt-6">
-          {t('identity.signup.haveAccount')}{' '}
-          <Link to="/login" className={TEXT_LINK}>
-            {t('identity.signup.login')}
-          </Link>
-        </p>
+        <>
+          {err instanceof SsoRequiredError ? (
+            <p className="mt-4">
+              <Link to="/login/sso" search={{ email: form.getValues('email').trim() }} className={TEXT_LINK}>
+                {t('identity.login.sso')}
+              </Link>
+            </p>
+          ) : null}
+          <p className="mt-6">
+            {t('identity.signup.haveAccount')}{' '}
+            <Link to="/login" className={TEXT_LINK}>
+              {t('identity.signup.login')}
+            </Link>
+          </p>
+        </>
       }
     />
   );

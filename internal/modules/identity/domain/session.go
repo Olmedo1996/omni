@@ -57,3 +57,9 @@ func StripControl(s string) string {
 		return r
 	}, s)
 }
+
+// How a session was authenticated (sessions.auth_method, spec 0022).
+const (
+	AuthLocal = "local"
+	AuthOIDC  = "oidc"
+)

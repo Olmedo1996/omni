@@ -21,6 +21,7 @@ type AuthIdentity struct {
 	PasswordChangedAt *time.Time
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
+	SsoProviderID     *uuid.UUID
 }
 
 type AuthToken struct {
@@ -246,6 +247,28 @@ type Session struct {
 	LastSeenAt     time.Time
 	RevokedAt      *time.Time
 	ActiveTenantID *uuid.UUID
+	AuthTenantID   *uuid.UUID
+	AuthProviderID *uuid.UUID
+}
+
+type SsoDomainRoute struct {
+	Domain        string
+	RouteTenantID uuid.UUID
+	DomainID      uuid.UUID
+}
+
+type SsoLoginAttempt struct {
+	StateHash       []byte
+	TenantID        uuid.UUID
+	ProviderID      uuid.UUID
+	NonceHash       []byte
+	PkceVerifierEnc []byte
+	PkceKeyID       int16
+	Purpose         string
+	UserID          *uuid.UUID
+	NextPath        string
+	ExpiresAt       time.Time
+	CreatedAt       time.Time
 }
 
 type Team struct {
@@ -273,6 +296,50 @@ type Tenant struct {
 	CreatedBy     *uuid.UUID
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
+}
+
+type TenantAuthDomain struct {
+	ID                uuid.UUID
+	TenantID          uuid.UUID
+	Domain            string
+	VerificationToken string
+	VerifiedAt        *time.Time
+	CreatedAt         time.Time
+}
+
+type TenantAuthProvider struct {
+	ID                uuid.UUID
+	TenantID          uuid.UUID
+	Kind              string
+	DisplayName       string
+	Issuer            string
+	ClientID          string
+	ClientSecretEnc   []byte
+	ClientSecretKeyID int16
+	SecretUpdatedAt   time.Time
+	Scopes            []string
+	GroupsClaim       string
+	HostedDomain      string
+	Status            string
+	TestedAt          *time.Time
+	Version           int32
+	CreatedBy         *uuid.UUID
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+type TenantAuthSetting struct {
+	TenantID             uuid.UUID
+	PasswordLoginEnabled bool
+	SsoOnly              bool
+	SsoAppliesToAdmins   bool
+	SsoSessionMaxHours   int16
+	AutoProvision        bool
+	DefaultRole          string
+	RoleMapping          []byte
+	RequireGroup         bool
+	Version              int32
+	UpdatedAt            time.Time
 }
 
 type User struct {

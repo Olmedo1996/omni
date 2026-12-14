@@ -34,7 +34,11 @@ func TestLogin(t *testing.T) {
 	got, ok, err := e.svc.Authenticate(ctx, res.Token)
 	require.NoError(t, err)
 	require.True(t, ok)
-	require.Equal(t, app.Authenticated{UserID: ana.ID, SessionID: res.SessionID}, got)
+	require.Equal(t, ana.ID, got.UserID)
+	require.Equal(t, res.SessionID, got.SessionID)
+	require.Equal(t, "local", got.AuthMethod, "a password login is a local session (spec 0022)")
+	require.True(t, got.AuthTenantID == [16]byte{}, "no company signed this session in")
+	require.False(t, got.AuthenticatedAt.IsZero())
 	require.Zero(t, e.count(`SELECT count(*) FROM sessions WHERE token_hash = $1`, []byte(res.Token)))
 
 	// A new login is a new session, never a reused one.

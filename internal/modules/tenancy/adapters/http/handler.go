@@ -86,7 +86,11 @@ func actor(ctx context.Context) (app.Actor, error) {
 func ToHTTP(err error) error {
 	var ve *domain.ValidationError
 	var rl *domain.RateLimitedError
+	var he *httpx.Error
 	switch {
+	case errors.As(err, &he):
+		// Already an answer (spec 0022: sso_required from WithAccessDenied).
+		return he
 	case errors.As(err, &ve):
 		fields := make([]httpx.FieldError, len(ve.Fields))
 		for i, f := range ve.Fields {

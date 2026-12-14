@@ -44,6 +44,14 @@ export class SignupDisabledError extends Error {
   }
 }
 
+/** The email belongs to a company that signs its people in with its own provider (spec 0022). */
+export class SsoRequiredError extends Error {
+  constructor() {
+    super('sso required');
+    this.name = 'SsoRequiredError';
+  }
+}
+
 /** The session ended (expired, revoked or logged out elsewhere) in the middle of use. */
 export { UnauthenticatedError } from '@/shared/http/api-error';
 

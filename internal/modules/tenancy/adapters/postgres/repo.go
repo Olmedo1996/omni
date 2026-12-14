@@ -295,6 +295,14 @@ func (Invitations) SetAcceptedBy(ctx context.Context, tenantID, id, userID uuid.
 	})
 }
 
+// ConsumeByEmail accepts the open invitation of email.
+func (Invitations) ConsumeByEmail(ctx context.Context, tenantID uuid.UUID, email string, acceptedBy uuid.UUID, now time.Time) (app.Invitation, error) {
+	return run(ctx, "consume invitation by email", domain.ErrNotFound, func(ctx context.Context, q *sqlcgen.Queries) (app.Invitation, error) {
+		r, err := q.ConsumeInvitationByEmail(ctx, sqlcgen.ConsumeInvitationByEmailParams{TenantID: tenantID, Email: email, AcceptedBy: optional(acceptedBy), Now: now})
+		return app.Invitation{ID: r.ID, TenantID: tenantID, Email: email, Role: domain.Role(r.Role)}, err
+	})
+}
+
 // ---- installation ----
 
 // Installation is the first-admin setup row.

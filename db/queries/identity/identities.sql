@@ -37,3 +37,42 @@ WHERE user_id = @user_id AND provider = 'local' AND password_hash = @old_hash;
 UPDATE auth_identities
 SET password_hash = @password_hash, updated_at = @now::timestamptz
 WHERE user_id = @user_id AND provider = 'local' AND password_hash = @old_hash;
+
+-- name: GetOIDCIdentityUser :one
+-- Spec 0022: the user a provider's subject belongs to.
+SELECT user_id
+FROM auth_identities
+WHERE provider = 'oidc' AND sso_provider_id = @provider_id AND subject = @subject;
+
+-- name: InsertOIDCIdentity :execrows
+-- Concurrent first logins of one person: the unique indexes keep one row and the loser
+-- inserts nothing (0 rows), then reads the winner's.
+INSERT INTO auth_identities (id, user_id, provider, subject, sso_provider_id, created_at, updated_at)
+VALUES (@id, @user_id, 'oidc', @subject, @provider_id, @now::timestamptz, @now::timestamptz)
+ON CONFLICT DO NOTHING;
+
+-- name: GetUserOIDCSubject :one
+-- The subject of a user's identity at one provider, if linked.
+SELECT subject
+FROM auth_identities
+WHERE provider = 'oidc' AND user_id = @user_id AND sso_provider_id = @provider_id;
+
+-- name: CountOIDCIdentitiesByProvider :one
+SELECT count(*)
+FROM auth_identities
+WHERE provider = 'oidc' AND sso_provider_id = @provider_id;
+
+-- name: ListUserOIDCProviders :many
+-- The providers a user is linked to (their profile shows them).
+SELECT sso_provider_id::uuid AS provider_id, created_at
+FROM auth_identities
+WHERE provider = 'oidc' AND user_id = @user_id
+ORDER BY created_at;
+
+-- name: HasLocalIdentity :one
+SELECT EXISTS (SELECT 1 FROM auth_identities WHERE provider = 'local' AND user_id = @user_id);
+
+-- name: DeleteLocalIdentity :exec
+-- SSO claim of an unconfirmed account (spec 0022 §5.3): whoever registered it first
+-- loses the password they chose.
+DELETE FROM auth_identities WHERE user_id = $1 AND provider = 'local';

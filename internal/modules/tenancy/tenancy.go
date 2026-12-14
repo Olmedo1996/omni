@@ -84,6 +84,52 @@ const (
 	PermContactsErase  = domain.PermContactsErase
 )
 
+// PermAuthSettingsManage lets a role manage how people sign in to the company (spec 0022).
+const PermAuthSettingsManage = domain.PermAuthSettingsManage
+
+// ParseRole validates a role name.
+func ParseRole(s string) (Role, error) { return domain.ParseRole(s) }
+
+// WithAccessDenied makes every action on the active company of ctx answer err (spec
+// 0022: a company that requires its own provider). Requests that do not act on the
+// company still work.
+func WithAccessDenied(ctx context.Context, err *httpx.Error) context.Context {
+	return app.WithAccessDenied(ctx, err)
+}
+
+// SSOProvisionInput is what a login through the company's provider asks for (spec 0022).
+type SSOProvisionInput = app.SSOProvisionInput
+
+// SSOMembership is the membership that such a login ends with.
+type SSOMembership = app.SSOMembership
+
+// SSOProvisioning says how that membership came about.
+type SSOProvisioning = app.SSOProvisioning
+
+// Provisioning results of a login through the company's provider.
+const (
+	SSOMember          = app.SSOMember
+	SSOInvited         = app.SSOInvited
+	SSOAutoProvisioned = app.SSOAutoProvisioned
+	SSONotProvisioned  = app.SSONotProvisioned
+)
+
+// ProvisionSSOMemberTx makes sure the person is a member: membership, invitation or
+// automatic, then the mapped role. Runs in the company's transaction of ctx.
+func (m *Module) ProvisionSSOMemberTx(ctx context.Context, in SSOProvisionInput) (SSOMembership, error) {
+	return m.svc.ProvisionSSOMemberTx(ctx, in)
+}
+
+// MemberRoleTx returns the role of userID in tenantID; ok=false if not a member.
+func (m *Module) MemberRoleTx(ctx context.Context, tenantID, userID uuid.UUID) (Role, bool, error) {
+	return m.svc.MemberRoleTx(ctx, tenantID, userID)
+}
+
+// TenantNameTx returns the name of the company.
+func (m *Module) TenantNameTx(ctx context.Context, tenantID uuid.UUID) (string, error) {
+	return m.svc.TenantNameTx(ctx, tenantID)
+}
+
 // Member is the validated membership of a request: active company, user and role.
 type Member = app.Member
 
@@ -93,6 +139,17 @@ type Member = app.Member
 // permission. Handlers of every module return it as is.
 func Authorize(ctx context.Context, p Permission) (Member, error) {
 	m, err := app.Authorize(ctx, p)
+	if err != nil {
+		return Member{}, tenancyhttp.ToHTTP(err)
+	}
+	return m, nil
+}
+
+// ActiveMember returns the membership of the request for what every role may do on the
+// active company, or the *httpx.Error of Authorize (unauthorized, no_active_tenant,
+// active_tenant_changed, or the access-denied hook's error).
+func ActiveMember(ctx context.Context) (Member, error) {
+	m, err := app.ActiveMember(ctx)
 	if err != nil {
 		return Member{}, tenancyhttp.ToHTTP(err)
 	}

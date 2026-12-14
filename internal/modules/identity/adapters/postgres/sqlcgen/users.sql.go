@@ -117,6 +117,54 @@ func (q *Queries) InsertUserIfAbsent(ctx context.Context, arg InsertUserIfAbsent
 	return i, err
 }
 
+const insertVerifiedUserIfAbsent = `-- name: InsertVerifiedUserIfAbsent :one
+INSERT INTO users (id, email, display_name, locale, time_zone, email_verified_at, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6::timestamptz, $6::timestamptz, $6::timestamptz)
+ON CONFLICT (email) DO NOTHING
+RETURNING id, email, display_name, email_verified_at, locale, time_zone
+`
+
+type InsertVerifiedUserIfAbsentParams struct {
+	ID          uuid.UUID
+	Email       string
+	DisplayName string
+	Locale      string
+	TimeZone    string
+	Now         time.Time
+}
+
+type InsertVerifiedUserIfAbsentRow struct {
+	ID              uuid.UUID
+	Email           string
+	DisplayName     string
+	EmailVerifiedAt *time.Time
+	Locale          string
+	TimeZone        string
+}
+
+// Spec 0022: a person created by their company's provider, with the email the company
+// owns (verified domain), so confirmed from the start. No row if the email exists.
+func (q *Queries) InsertVerifiedUserIfAbsent(ctx context.Context, arg InsertVerifiedUserIfAbsentParams) (InsertVerifiedUserIfAbsentRow, error) {
+	row := q.db.QueryRow(ctx, insertVerifiedUserIfAbsent,
+		arg.ID,
+		arg.Email,
+		arg.DisplayName,
+		arg.Locale,
+		arg.TimeZone,
+		arg.Now,
+	)
+	var i InsertVerifiedUserIfAbsentRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.DisplayName,
+		&i.EmailVerifiedAt,
+		&i.Locale,
+		&i.TimeZone,
+	)
+	return i, err
+}
+
 const listUsersByIDs = `-- name: ListUsersByIDs :many
 SELECT id, email, display_name, email_verified_at, locale, time_zone
 FROM users

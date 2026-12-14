@@ -5,6 +5,7 @@ import { createContactsRoutes } from '@/modules/contacts';
 import { createConversationsRoutes } from '@/modules/conversations';
 import { createIdentityRoutes } from '@/modules/identity';
 import { createInboxesRoutes } from '@/modules/inboxes';
+import { createSsoRoutes } from '@/modules/sso';
 import { createTeamsRoutes } from '@/modules/teams';
 import { createTenancyRoutes } from '@/modules/tenancy';
 
@@ -30,9 +31,10 @@ const shell = createRoute({
   component: lazyRouteComponent(() => import('../layout/app-shell'), 'AppShell'),
 });
 const tenancy = createTenancyRoutes({ publicLayout, centred, shell });
+const sso = createSsoRoutes({ publicLayout });
 
 export const routeTree = rootRoute.addChildren([
-  publicLayout.addChildren([...identity.public, ...tenancy.public]),
+  publicLayout.addChildren([...identity.public, ...tenancy.public, ...sso.public]),
   identity.authenticated.addChildren([
     centred.addChildren([...tenancy.centred]),
     shell.addChildren([
@@ -42,6 +44,7 @@ export const routeTree = rootRoute.addChildren([
         ...tenancy.tenantChildren,
         ...createInboxesRoutes(tenancy.tenantLayout),
         ...createTeamsRoutes(tenancy.tenantLayout),
+        ...sso.settings(tenancy.tenantLayout),
         ...createContactsRoutes(tenancy.tenantLayout),
       ]),
     ]),

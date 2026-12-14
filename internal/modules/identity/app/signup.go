@@ -22,7 +22,7 @@ type SignupInput struct {
 // same whether the email is new or not: a new user gets the confirmation email, an
 // unverified one gets it again, a verified one gets "you already have an account".
 //
-// Errors: domain.ErrSignupDisabled (403), *domain.RateLimitedError (429),
+// Errors: domain.ErrSignupDisabled (403), domain.ErrSSORequired (409), *domain.RateLimitedError (429),
 // *domain.ValidationError (422), domain.ErrBusy (503).
 func (s *Service) Signup(ctx context.Context, in SignupInput, c Client) error {
 	result, err := s.signup(ctx, in, c)
@@ -33,6 +33,8 @@ func (s *Service) Signup(ctx context.Context, in SignupInput, c Client) error {
 		switch {
 		case errors.Is(err, domain.ErrSignupDisabled):
 			result = "disabled"
+		case errors.Is(err, domain.ErrSSORequired):
+			result = "sso_required"
 		case errors.As(err, &ve):
 			result = "invalid"
 		case errors.As(err, &rl):
@@ -55,6 +57,15 @@ func (s *Service) signup(ctx context.Context, in SignupInput, c Client) (string,
 	name, nameErr := domain.NormalizeDisplayName(in.DisplayName)
 	if err := domain.Collect(emailErr, nameErr, domain.ValidatePassword("password", in.Password, email)); err != nil {
 		return "", err
+	}
+	if s.d.SignupGuard != nil {
+		sso, err := s.d.SignupGuard(ctx, email)
+		if err != nil {
+			return "", err
+		}
+		if sso {
+			return "", domain.ErrSSORequired
+		}
 	}
 	locale := in.Locale
 	if domain.ValidateLocale(locale) != nil {

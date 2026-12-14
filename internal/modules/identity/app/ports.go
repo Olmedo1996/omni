@@ -28,6 +28,8 @@ type Users interface {
 	UpsertDevUser(ctx context.Context, u domain.User, now time.Time) (domain.User, error)
 	// ListByIDs returns the users of ids that exist, in no particular order.
 	ListByIDs(ctx context.Context, ids []uuid.UUID) ([]domain.User, error)
+	// InsertVerifiedIfAbsent is InsertIfAbsent with the email confirmed (spec 0022).
+	InsertVerifiedIfAbsent(ctx context.Context, u domain.User, now time.Time) (user domain.User, created bool, err error)
 }
 
 // LocalIdentity is the email + password login method of a user.
@@ -52,6 +54,19 @@ type Identities interface {
 	ChangePassword(ctx context.Context, userID uuid.UUID, oldHash, newHash string, now time.Time) (bool, error)
 	// SetPassword sets newHash whatever the current hash (password reset).
 	SetPassword(ctx context.Context, userID uuid.UUID, newHash string, now time.Time) error
+
+	// Spec 0022: identities of a company's OIDC provider.
+
+	// GetOIDCUser returns domain.ErrUserNotFound when the subject is not linked.
+	GetOIDCUser(ctx context.Context, providerID uuid.UUID, subject string) (uuid.UUID, error)
+	// InsertOIDC links subject to userID; false if the subject or the pair was taken.
+	InsertOIDC(ctx context.Context, id, userID, providerID uuid.UUID, subject string, now time.Time) (bool, error)
+	OIDCSubject(ctx context.Context, userID, providerID uuid.UUID) (string, bool, error)
+	CountOIDC(ctx context.Context, providerID uuid.UUID) (int64, error)
+	ListOIDCProviders(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
+	HasLocal(ctx context.Context, userID uuid.UUID) (bool, error)
+	// DeleteLocal removes the password of userID (SSO claim of an unconfirmed account).
+	DeleteLocal(ctx context.Context, userID uuid.UUID) error
 }
 
 // NewSession is a session to store.
@@ -70,11 +85,18 @@ type ActiveSession struct {
 	LastSeenAt time.Time
 	// ActiveTenantID is the active company of the session (spec 0004), uuid.Nil if none.
 	ActiveTenantID uuid.UUID
+	// AuthMethod is domain.AuthLocal or domain.AuthOIDC; AuthTenantID the company whose
+	// provider opened an OIDC session; CreatedAt when it was authenticated (spec 0022).
+	AuthMethod   string
+	AuthTenantID uuid.UUID
+	CreatedAt    time.Time
 }
 
 // Sessions is the sessions repository. Every method runs in the transaction of ctx.
 type Sessions interface {
 	Insert(ctx context.Context, s NewSession, now time.Time) error
+	// InsertSSO stores a session opened by a company's provider, that company active.
+	InsertSSO(ctx context.Context, s NewSession, tenantID, providerID uuid.UUID, now time.Time) error
 	// GetActiveByTokenHash returns domain.ErrSessionNotFound for a missing, revoked or
 	// expired session.
 	GetActiveByTokenHash(ctx context.Context, hash []byte, now time.Time) (ActiveSession, error)

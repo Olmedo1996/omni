@@ -62,11 +62,15 @@ type Company struct {
 	ConversationID, ResolvedConversationID uuid.UUID
 	// TeamID is a team with AgentID as its member (spec 0019).
 	TeamID uuid.UUID
+	// SSOProviderID is an active, tested sign-in provider and SSODraftProviderID a draft
+	// one; SSODomainID a verified email domain and SSOPendingDomainID one not yet verified
+	// (spec 0022).
+	SSOProviderID, SSODraftProviderID, SSODomainID, SSOPendingDomainID uuid.UUID
 }
 
 // IDs are the ids that belong to the company only.
 func (c Company) IDs() []uuid.UUID {
-	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID, c.OffConnectionID, c.OffInboxID, c.ContactID, c.NoteID, c.BlockedContactID, c.DeletedContactID, c.ReceiptID, c.FailedReceiptID, c.MessageID, c.ConversationID, c.ResolvedConversationID, c.TeamID}
+	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID, c.OffConnectionID, c.OffInboxID, c.ContactID, c.NoteID, c.BlockedContactID, c.DeletedContactID, c.ReceiptID, c.FailedReceiptID, c.MessageID, c.ConversationID, c.ResolvedConversationID, c.TeamID, c.SSOProviderID, c.SSODraftProviderID, c.SSODomainID, c.SSOPendingDomainID}
 }
 
 // World is the environment of the attacks: A attacks, B is attacked. B is seeded once and

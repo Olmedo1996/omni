@@ -12,9 +12,17 @@ import type {
   Accepted,
   ActiveTenant,
   ActiveTenantChangedResponse,
+  AddAuthDomainRequest,
   AddInboxMembersRequest,
   AddTeamMembersRequest,
   AssignConversationRequest,
+  AuthDomain,
+  AuthDomainList,
+  AuthProvider,
+  AuthProviderCheck,
+  AuthProviderList,
+  AuthSettings,
+  AuthSettingsInput,
   BlockContactRequest,
   ChangePasswordRequest,
   Contact,
@@ -26,6 +34,7 @@ import type {
   ConversationCounts,
   ConversationEventList,
   ConversationList,
+  CreateAuthProviderRequest,
   CreateContactRequest,
   CreateInboxRequest,
   CreateInvitationRequest,
@@ -59,6 +68,7 @@ import type {
   Message,
   MessageList,
   MessageTemplatePage,
+  MySSOLinkList,
   NotFoundResponse,
   NoteRequest,
   PreconditionRequiredResponse,
@@ -67,6 +77,9 @@ import type {
   ReconnectInboxRequest,
   ReplaceCredentialsRequest,
   ResetPasswordRequest,
+  SSODiscoverRequest,
+  SSORedirect,
+  SSOTenantLogin,
   SendMessageRequest,
   ServiceUnavailableResponse,
   SessionList,
@@ -77,7 +90,9 @@ import type {
   SetupRequest,
   SetupStatus,
   SignupRequest,
+  SsoCallbackParams,
   StartConversationRequest,
+  StartSSOLoginParams,
   TagList,
   Team,
   TeamList,
@@ -88,6 +103,7 @@ import type {
   TokenRequest,
   TooManyRequestsResponse,
   UnauthorizedResponse,
+  UpdateAuthProviderRequest,
   UpdateContactRequest,
   UpdateInboxRequest,
   UpdateMeRequest,
@@ -570,6 +586,11 @@ export type signupResponse403 = {
   status: 403
 }
 
+export type signupResponse409 = {
+  data: Problem
+  status: 409
+}
+
 export type signupResponse422 = {
   data: ValidationFailedResponse
   status: 422
@@ -588,7 +609,7 @@ export type signupResponse503 = {
 export type signupResponseSuccess = (signupResponse202) & {
   headers: Headers;
 };
-export type signupResponseError = (signupResponse403 | signupResponse422 | signupResponse429 | signupResponse503) & {
+export type signupResponseError = (signupResponse403 | signupResponse409 | signupResponse422 | signupResponse429 | signupResponse503) & {
   headers: Headers;
 };
 
@@ -6070,6 +6091,1293 @@ export const sendConversationMessage = async (id: string,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(sendMessageRequest)
+  }
+);}
+
+
+
+export type discoverSSOResponse200 = {
+  data: SSOTenantLogin
+  status: 200
+}
+
+export type discoverSSOResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type discoverSSOResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type discoverSSOResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type discoverSSOResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type discoverSSOResponseSuccess = (discoverSSOResponse200) & {
+  headers: Headers;
+};
+export type discoverSSOResponseError = (discoverSSOResponse404 | discoverSSOResponse422 | discoverSSOResponse429 | discoverSSOResponse503) & {
+  headers: Headers;
+};
+
+export type discoverSSOResponse = (discoverSSOResponseSuccess | discoverSSOResponseError)
+
+export const getDiscoverSSOUrl = () => {
+
+
+
+
+  return `/api/v1/auth/sso/discover`
+}
+
+/**
+ * No session. Returns the active providers of the company that verified the email's domain. A domain without single sign-on and an unknown domain get the same answer, so it reveals nothing about accounts. Limited per IP.
+ * @summary Find the single sign-on of a work email
+ */
+export const discoverSSO = async (sSODiscoverRequest: SSODiscoverRequest, options?: Parameters<typeof customFetch>[1]): Promise<discoverSSOResponse> => {
+
+  return customFetch<discoverSSOResponse>(getDiscoverSSOUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(sSODiscoverRequest)
+  }
+);}
+
+
+
+export type getSSOTenantLoginResponse200 = {
+  data: SSOTenantLogin
+  status: 200
+}
+
+export type getSSOTenantLoginResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type getSSOTenantLoginResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getSSOTenantLoginResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getSSOTenantLoginResponseSuccess = (getSSOTenantLoginResponse200) & {
+  headers: Headers;
+};
+export type getSSOTenantLoginResponseError = (getSSOTenantLoginResponse404 | getSSOTenantLoginResponse429 | getSSOTenantLoginResponse503) & {
+  headers: Headers;
+};
+
+export type getSSOTenantLoginResponse = (getSSOTenantLoginResponseSuccess | getSSOTenantLoginResponseError)
+
+export const getGetSSOTenantLoginUrl = (tenantId: string,) => {
+
+
+
+
+  return `/api/v1/auth/sso/tenants/${tenantId}`
+}
+
+/**
+ * No session. The company's direct sign-in link (/login/sso/{tenant_id}). An unknown company, or one without active providers, gets no providers.
+ * @summary Sign-in options of a company
+ */
+export const getSSOTenantLogin = async (tenantId: string, options?: Parameters<typeof customFetch>[1]): Promise<getSSOTenantLoginResponse> => {
+
+  return customFetch<getSSOTenantLoginResponse>(getGetSSOTenantLoginUrl(tenantId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type startSSOLoginResponse302 = {
+  data: void
+  status: 302
+}
+
+;
+export type startSSOLoginResponseError = (startSSOLoginResponse302) & {
+  headers: Headers;
+};
+
+export type startSSOLoginResponse = (startSSOLoginResponseError)
+
+export const getStartSSOLoginUrl = (params: StartSSOLoginParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/auth/sso/start?${stringifiedParams}` : `/api/v1/auth/sso/start`
+}
+
+/**
+ * No session. Stores a one-use login attempt (10 minutes) and sends the browser to the provider with state, nonce and a PKCE S256 challenge. next must be a path inside the app. On error the browser goes to /login?error=<code> (sso_failed, provider_unavailable, rate_limited).
+ * @summary Start signing in with a provider
+ */
+export const startSSOLogin = async (params: StartSSOLoginParams, options?: Parameters<typeof customFetch>[1]): Promise<startSSOLoginResponse> => {
+
+  return customFetch<startSSOLoginResponse>(getStartSSOLoginUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type ssoCallbackResponse302 = {
+  data: void
+  status: 302
+}
+
+;
+export type ssoCallbackResponseError = (ssoCallbackResponse302) & {
+  headers: Headers;
+};
+
+export type ssoCallbackResponse = (ssoCallbackResponseError)
+
+export const getSsoCallbackUrl = (params?: SsoCallbackParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/auth/sso/callback?${stringifiedParams}` : `/api/v1/auth/sso/callback`
+}
+
+/**
+ * No session. The provider sends the browser here. omni consumes the attempt, trades the code, validates the ID token and opens a session of the company (it sets the session cookies). Then the browser goes to the attempt's next path, or to /login?error=<code> with sso_failed, account_link_required, not_provisioned, provider_unavailable or link_taken. No error says whether an email exists.
+ * @summary Finish signing in with a provider
+ */
+export const ssoCallback = async (params?: SsoCallbackParams, options?: Parameters<typeof customFetch>[1]): Promise<ssoCallbackResponse> => {
+
+  return customFetch<ssoCallbackResponse>(getSsoCallbackUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getAuthSettingsResponse200 = {
+  data: AuthSettings
+  status: 200
+}
+
+export type getAuthSettingsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getAuthSettingsResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type getAuthSettingsResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type getAuthSettingsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getAuthSettingsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getAuthSettingsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getAuthSettingsResponseSuccess = (getAuthSettingsResponse200) & {
+  headers: Headers;
+};
+export type getAuthSettingsResponseError = (getAuthSettingsResponse401 | getAuthSettingsResponse403 | getAuthSettingsResponse404 | getAuthSettingsResponse409 | getAuthSettingsResponse429 | getAuthSettingsResponse503) & {
+  headers: Headers;
+};
+
+export type getAuthSettingsResponse = (getAuthSettingsResponseSuccess | getAuthSettingsResponseError)
+
+export const getGetAuthSettingsUrl = () => {
+
+
+
+
+  return `/api/v1/tenant/auth-settings`
+}
+
+/**
+ * Permission auth_settings.manage.
+ * @summary Sign-in settings of the company
+ */
+export const getAuthSettings = async ( options?: Parameters<typeof customFetch>[1]): Promise<getAuthSettingsResponse> => {
+
+  return customFetch<getAuthSettingsResponse>(getGetAuthSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type updateAuthSettingsResponse200 = {
+  data: AuthSettings
+  status: 200
+}
+
+export type updateAuthSettingsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateAuthSettingsResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type updateAuthSettingsResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type updateAuthSettingsResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type updateAuthSettingsResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type updateAuthSettingsResponse428 = {
+  data: PreconditionRequiredResponse
+  status: 428
+}
+
+export type updateAuthSettingsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type updateAuthSettingsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type updateAuthSettingsResponseSuccess = (updateAuthSettingsResponse200) & {
+  headers: Headers;
+};
+export type updateAuthSettingsResponseError = (updateAuthSettingsResponse401 | updateAuthSettingsResponse403 | updateAuthSettingsResponse404 | updateAuthSettingsResponse409 | updateAuthSettingsResponse422 | updateAuthSettingsResponse428 | updateAuthSettingsResponse429 | updateAuthSettingsResponse503) & {
+  headers: Headers;
+};
+
+export type updateAuthSettingsResponse = (updateAuthSettingsResponseSuccess | updateAuthSettingsResponseError)
+
+export const getUpdateAuthSettingsUrl = () => {
+
+
+
+
+  return `/api/v1/tenant/auth-settings`
+}
+
+/**
+ * Permission auth_settings.manage. Requires X-CSRF-Token and If-Match. Restricting the company ("SSO only", or passwords off) needs an active tested provider, a verified domain and a session opened by this company's provider.
+ * @summary Change the sign-in settings
+ */
+export const updateAuthSettings = async (authSettingsInput: AuthSettingsInput, options?: Parameters<typeof customFetch>[1]): Promise<updateAuthSettingsResponse> => {
+
+  return customFetch<updateAuthSettingsResponse>(getUpdateAuthSettingsUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(authSettingsInput)
+  }
+);}
+
+
+
+export type listAuthProvidersResponse200 = {
+  data: AuthProviderList
+  status: 200
+}
+
+export type listAuthProvidersResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listAuthProvidersResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type listAuthProvidersResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type listAuthProvidersResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listAuthProvidersResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listAuthProvidersResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listAuthProvidersResponseSuccess = (listAuthProvidersResponse200) & {
+  headers: Headers;
+};
+export type listAuthProvidersResponseError = (listAuthProvidersResponse401 | listAuthProvidersResponse403 | listAuthProvidersResponse404 | listAuthProvidersResponse409 | listAuthProvidersResponse429 | listAuthProvidersResponse503) & {
+  headers: Headers;
+};
+
+export type listAuthProvidersResponse = (listAuthProvidersResponseSuccess | listAuthProvidersResponseError)
+
+export const getListAuthProvidersUrl = () => {
+
+
+
+
+  return `/api/v1/tenant/auth-providers`
+}
+
+/**
+ * Permission auth_settings.manage. Never returns client secrets.
+ * @summary Sign-in providers of the company
+ */
+export const listAuthProviders = async ( options?: Parameters<typeof customFetch>[1]): Promise<listAuthProvidersResponse> => {
+
+  return customFetch<listAuthProvidersResponse>(getListAuthProvidersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createAuthProviderResponse201 = {
+  data: AuthProvider
+  status: 201
+}
+
+export type createAuthProviderResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type createAuthProviderResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type createAuthProviderResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type createAuthProviderResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type createAuthProviderResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type createAuthProviderResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type createAuthProviderResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type createAuthProviderResponseSuccess = (createAuthProviderResponse201) & {
+  headers: Headers;
+};
+export type createAuthProviderResponseError = (createAuthProviderResponse401 | createAuthProviderResponse403 | createAuthProviderResponse404 | createAuthProviderResponse409 | createAuthProviderResponse422 | createAuthProviderResponse429 | createAuthProviderResponse503) & {
+  headers: Headers;
+};
+
+export type createAuthProviderResponse = (createAuthProviderResponseSuccess | createAuthProviderResponseError)
+
+export const getCreateAuthProviderUrl = () => {
+
+
+
+
+  return `/api/v1/tenant/auth-providers`
+}
+
+/**
+ * Permission auth_settings.manage. Requires X-CSRF-Token. The provider starts as draft. At most 5 per company. The client secret is stored encrypted.
+ * @summary Add a sign-in provider
+ */
+export const createAuthProvider = async (createAuthProviderRequest: CreateAuthProviderRequest, options?: Parameters<typeof customFetch>[1]): Promise<createAuthProviderResponse> => {
+
+  return customFetch<createAuthProviderResponse>(getCreateAuthProviderUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createAuthProviderRequest)
+  }
+);}
+
+
+
+export type getAuthProviderResponse200 = {
+  data: AuthProvider
+  status: 200
+}
+
+export type getAuthProviderResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getAuthProviderResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type getAuthProviderResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type getAuthProviderResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getAuthProviderResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getAuthProviderResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getAuthProviderResponseSuccess = (getAuthProviderResponse200) & {
+  headers: Headers;
+};
+export type getAuthProviderResponseError = (getAuthProviderResponse401 | getAuthProviderResponse403 | getAuthProviderResponse404 | getAuthProviderResponse409 | getAuthProviderResponse429 | getAuthProviderResponse503) & {
+  headers: Headers;
+};
+
+export type getAuthProviderResponse = (getAuthProviderResponseSuccess | getAuthProviderResponseError)
+
+export const getGetAuthProviderUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/tenant/auth-providers/${id}`
+}
+
+/**
+ * Permission auth_settings.manage.
+ * @summary Sign-in provider
+ */
+export const getAuthProvider = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<getAuthProviderResponse> => {
+
+  return customFetch<getAuthProviderResponse>(getGetAuthProviderUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type updateAuthProviderResponse200 = {
+  data: AuthProvider
+  status: 200
+}
+
+export type updateAuthProviderResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateAuthProviderResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type updateAuthProviderResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type updateAuthProviderResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type updateAuthProviderResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type updateAuthProviderResponse428 = {
+  data: PreconditionRequiredResponse
+  status: 428
+}
+
+export type updateAuthProviderResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type updateAuthProviderResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type updateAuthProviderResponseSuccess = (updateAuthProviderResponse200) & {
+  headers: Headers;
+};
+export type updateAuthProviderResponseError = (updateAuthProviderResponse401 | updateAuthProviderResponse403 | updateAuthProviderResponse404 | updateAuthProviderResponse409 | updateAuthProviderResponse422 | updateAuthProviderResponse428 | updateAuthProviderResponse429 | updateAuthProviderResponse503) & {
+  headers: Headers;
+};
+
+export type updateAuthProviderResponse = (updateAuthProviderResponseSuccess | updateAuthProviderResponseError)
+
+export const getUpdateAuthProviderUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/tenant/auth-providers/${id}`
+}
+
+/**
+ * Permission auth_settings.manage. Requires X-CSRF-Token and If-Match. Changing the issuer, client ID or secret makes it untested again; status active needs a successful test login.
+ * @summary Change a sign-in provider
+ */
+export const updateAuthProvider = async (id: string,
+    updateAuthProviderRequest: UpdateAuthProviderRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateAuthProviderResponse> => {
+
+  return customFetch<updateAuthProviderResponse>(getUpdateAuthProviderUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateAuthProviderRequest)
+  }
+);}
+
+
+
+export type deleteAuthProviderResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteAuthProviderResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type deleteAuthProviderResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type deleteAuthProviderResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type deleteAuthProviderResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type deleteAuthProviderResponse428 = {
+  data: PreconditionRequiredResponse
+  status: 428
+}
+
+export type deleteAuthProviderResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type deleteAuthProviderResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type deleteAuthProviderResponseSuccess = (deleteAuthProviderResponse204) & {
+  headers: Headers;
+};
+export type deleteAuthProviderResponseError = (deleteAuthProviderResponse401 | deleteAuthProviderResponse403 | deleteAuthProviderResponse404 | deleteAuthProviderResponse409 | deleteAuthProviderResponse428 | deleteAuthProviderResponse429 | deleteAuthProviderResponse503) & {
+  headers: Headers;
+};
+
+export type deleteAuthProviderResponse = (deleteAuthProviderResponseSuccess | deleteAuthProviderResponseError)
+
+export const getDeleteAuthProviderUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/tenant/auth-providers/${id}`
+}
+
+/**
+ * Permission auth_settings.manage. Requires X-CSRF-Token and If-Match. A provider people are linked to cannot be deleted: disable it.
+ * @summary Delete a sign-in provider
+ */
+export const deleteAuthProvider = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<deleteAuthProviderResponse> => {
+
+  return customFetch<deleteAuthProviderResponse>(getDeleteAuthProviderUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type checkAuthProviderResponse200 = {
+  data: AuthProviderCheck
+  status: 200
+}
+
+export type checkAuthProviderResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type checkAuthProviderResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type checkAuthProviderResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type checkAuthProviderResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type checkAuthProviderResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type checkAuthProviderResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type checkAuthProviderResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type checkAuthProviderResponseSuccess = (checkAuthProviderResponse200) & {
+  headers: Headers;
+};
+export type checkAuthProviderResponseError = (checkAuthProviderResponse401 | checkAuthProviderResponse403 | checkAuthProviderResponse404 | checkAuthProviderResponse409 | checkAuthProviderResponse422 | checkAuthProviderResponse429 | checkAuthProviderResponse503) & {
+  headers: Headers;
+};
+
+export type checkAuthProviderResponse = (checkAuthProviderResponseSuccess | checkAuthProviderResponseError)
+
+export const getCheckAuthProviderUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/tenant/auth-providers/${id}/check`
+}
+
+/**
+ * Permission auth_settings.manage. Requires X-CSRF-Token. Reads the discovery document and the keys.
+ * @summary Check the connection with a provider
+ */
+export const checkAuthProvider = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<checkAuthProviderResponse> => {
+
+  return customFetch<checkAuthProviderResponse>(getCheckAuthProviderUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type startAuthProviderTestResponse200 = {
+  data: SSORedirect
+  status: 200
+}
+
+export type startAuthProviderTestResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type startAuthProviderTestResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type startAuthProviderTestResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type startAuthProviderTestResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type startAuthProviderTestResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type startAuthProviderTestResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type startAuthProviderTestResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type startAuthProviderTestResponseSuccess = (startAuthProviderTestResponse200) & {
+  headers: Headers;
+};
+export type startAuthProviderTestResponseError = (startAuthProviderTestResponse401 | startAuthProviderTestResponse403 | startAuthProviderTestResponse404 | startAuthProviderTestResponse409 | startAuthProviderTestResponse422 | startAuthProviderTestResponse429 | startAuthProviderTestResponse503) & {
+  headers: Headers;
+};
+
+export type startAuthProviderTestResponse = (startAuthProviderTestResponseSuccess | startAuthProviderTestResponseError)
+
+export const getStartAuthProviderTestUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/tenant/auth-providers/${id}/test-login`
+}
+
+/**
+ * Permission auth_settings.manage. Requires X-CSRF-Token. Draft providers too. The browser opens redirect_url; a successful login marks the provider tested and links it to you when the email matches.
+ * @summary Start a test login with a provider
+ */
+export const startAuthProviderTest = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<startAuthProviderTestResponse> => {
+
+  return customFetch<startAuthProviderTestResponse>(getStartAuthProviderTestUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type listAuthDomainsResponse200 = {
+  data: AuthDomainList
+  status: 200
+}
+
+export type listAuthDomainsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listAuthDomainsResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type listAuthDomainsResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type listAuthDomainsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listAuthDomainsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listAuthDomainsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listAuthDomainsResponseSuccess = (listAuthDomainsResponse200) & {
+  headers: Headers;
+};
+export type listAuthDomainsResponseError = (listAuthDomainsResponse401 | listAuthDomainsResponse403 | listAuthDomainsResponse404 | listAuthDomainsResponse409 | listAuthDomainsResponse429 | listAuthDomainsResponse503) & {
+  headers: Headers;
+};
+
+export type listAuthDomainsResponse = (listAuthDomainsResponseSuccess | listAuthDomainsResponseError)
+
+export const getListAuthDomainsUrl = () => {
+
+
+
+
+  return `/api/v1/tenant/auth-domains`
+}
+
+/**
+ * Permission auth_settings.manage.
+ * @summary Email domains of the company
+ */
+export const listAuthDomains = async ( options?: Parameters<typeof customFetch>[1]): Promise<listAuthDomainsResponse> => {
+
+  return customFetch<listAuthDomainsResponse>(getListAuthDomainsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type addAuthDomainResponse201 = {
+  data: AuthDomain
+  status: 201
+}
+
+export type addAuthDomainResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type addAuthDomainResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type addAuthDomainResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type addAuthDomainResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type addAuthDomainResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type addAuthDomainResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type addAuthDomainResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type addAuthDomainResponseSuccess = (addAuthDomainResponse201) & {
+  headers: Headers;
+};
+export type addAuthDomainResponseError = (addAuthDomainResponse401 | addAuthDomainResponse403 | addAuthDomainResponse404 | addAuthDomainResponse409 | addAuthDomainResponse422 | addAuthDomainResponse429 | addAuthDomainResponse503) & {
+  headers: Headers;
+};
+
+export type addAuthDomainResponse = (addAuthDomainResponseSuccess | addAuthDomainResponseError)
+
+export const getAddAuthDomainUrl = () => {
+
+
+
+
+  return `/api/v1/tenant/auth-domains`
+}
+
+/**
+ * Permission auth_settings.manage. Requires X-CSRF-Token. Returns the TXT record to publish.
+ * @summary Add an email domain
+ */
+export const addAuthDomain = async (addAuthDomainRequest: AddAuthDomainRequest, options?: Parameters<typeof customFetch>[1]): Promise<addAuthDomainResponse> => {
+
+  return customFetch<addAuthDomainResponse>(getAddAuthDomainUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(addAuthDomainRequest)
+  }
+);}
+
+
+
+export type deleteAuthDomainResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteAuthDomainResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type deleteAuthDomainResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type deleteAuthDomainResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type deleteAuthDomainResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type deleteAuthDomainResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type deleteAuthDomainResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type deleteAuthDomainResponseSuccess = (deleteAuthDomainResponse204) & {
+  headers: Headers;
+};
+export type deleteAuthDomainResponseError = (deleteAuthDomainResponse401 | deleteAuthDomainResponse403 | deleteAuthDomainResponse404 | deleteAuthDomainResponse409 | deleteAuthDomainResponse429 | deleteAuthDomainResponse503) & {
+  headers: Headers;
+};
+
+export type deleteAuthDomainResponse = (deleteAuthDomainResponseSuccess | deleteAuthDomainResponseError)
+
+export const getDeleteAuthDomainUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/tenant/auth-domains/${id}`
+}
+
+/**
+ * Permission auth_settings.manage. Requires X-CSRF-Token.
+ * @summary Remove an email domain
+ */
+export const deleteAuthDomain = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<deleteAuthDomainResponse> => {
+
+  return customFetch<deleteAuthDomainResponse>(getDeleteAuthDomainUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type verifyAuthDomainResponse200 = {
+  data: AuthDomain
+  status: 200
+}
+
+export type verifyAuthDomainResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type verifyAuthDomainResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type verifyAuthDomainResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type verifyAuthDomainResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type verifyAuthDomainResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type verifyAuthDomainResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type verifyAuthDomainResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type verifyAuthDomainResponseSuccess = (verifyAuthDomainResponse200) & {
+  headers: Headers;
+};
+export type verifyAuthDomainResponseError = (verifyAuthDomainResponse401 | verifyAuthDomainResponse403 | verifyAuthDomainResponse404 | verifyAuthDomainResponse409 | verifyAuthDomainResponse422 | verifyAuthDomainResponse429 | verifyAuthDomainResponse503) & {
+  headers: Headers;
+};
+
+export type verifyAuthDomainResponse = (verifyAuthDomainResponseSuccess | verifyAuthDomainResponseError)
+
+export const getVerifyAuthDomainUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/tenant/auth-domains/${id}/verify`
+}
+
+/**
+ * Permission auth_settings.manage. Requires X-CSRF-Token. Looks up the TXT record. A domain stays verified once it is.
+ * @summary Verify an email domain
+ */
+export const verifyAuthDomain = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<verifyAuthDomainResponse> => {
+
+  return customFetch<verifyAuthDomainResponse>(getVerifyAuthDomainUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type listMySSOLinksResponse200 = {
+  data: MySSOLinkList
+  status: 200
+}
+
+export type listMySSOLinksResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listMySSOLinksResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listMySSOLinksResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listMySSOLinksResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listMySSOLinksResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listMySSOLinksResponseSuccess = (listMySSOLinksResponse200) & {
+  headers: Headers;
+};
+export type listMySSOLinksResponseError = (listMySSOLinksResponse401 | listMySSOLinksResponse403 | listMySSOLinksResponse409 | listMySSOLinksResponse429 | listMySSOLinksResponse503) & {
+  headers: Headers;
+};
+
+export type listMySSOLinksResponse = (listMySSOLinksResponseSuccess | listMySSOLinksResponseError)
+
+export const getListMySSOLinksUrl = () => {
+
+
+
+
+  return `/api/v1/me/sso-links`
+}
+
+/**
+ * Session and active company needed. The active providers of the active company and whether you are linked to each.
+ * @summary My single sign-on links
+ */
+export const listMySSOLinks = async ( options?: Parameters<typeof customFetch>[1]): Promise<listMySSOLinksResponse> => {
+
+  return customFetch<listMySSOLinksResponse>(getListMySSOLinksUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type startSSOLinkResponse200 = {
+  data: SSORedirect
+  status: 200
+}
+
+export type startSSOLinkResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type startSSOLinkResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type startSSOLinkResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type startSSOLinkResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type startSSOLinkResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type startSSOLinkResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type startSSOLinkResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type startSSOLinkResponseSuccess = (startSSOLinkResponse200) & {
+  headers: Headers;
+};
+export type startSSOLinkResponseError = (startSSOLinkResponse401 | startSSOLinkResponse403 | startSSOLinkResponse404 | startSSOLinkResponse409 | startSSOLinkResponse422 | startSSOLinkResponse429 | startSSOLinkResponse503) & {
+  headers: Headers;
+};
+
+export type startSSOLinkResponse = (startSSOLinkResponseSuccess | startSSOLinkResponseError)
+
+export const getStartSSOLinkUrl = (providerId: string,) => {
+
+
+
+
+  return `/api/v1/me/sso-links/${providerId}`
+}
+
+/**
+ * Session needed. Requires X-CSRF-Token. The browser opens redirect_url; signing in there links the provider to your account, even if its domain is not verified, because you proved both.
+ * @summary Link my account to a provider
+ */
+export const startSSOLink = async (providerId: string, options?: Parameters<typeof customFetch>[1]): Promise<startSSOLinkResponse> => {
+
+  return customFetch<startSSOLinkResponse>(getStartSSOLinkUrl(providerId),
+  {
+    ...options,
+    method: 'POST'
+
+
   }
 );}
 

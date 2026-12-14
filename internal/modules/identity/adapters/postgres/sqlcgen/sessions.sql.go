@@ -51,7 +51,7 @@ func (q *Queries) DeleteExpiredSessions(ctx context.Context, arg DeleteExpiredSe
 }
 
 const getActiveSessionByTokenHash = `-- name: GetActiveSessionByTokenHash :one
-SELECT s.id, s.user_id, s.last_seen_at, s.active_tenant_id
+SELECT s.id, s.user_id, s.last_seen_at, s.active_tenant_id, s.auth_method, s.auth_tenant_id, s.created_at
 FROM sessions s
 WHERE s.token_hash = $1
   AND s.revoked_at IS NULL
@@ -70,6 +70,9 @@ type GetActiveSessionByTokenHashRow struct {
 	UserID         uuid.UUID
 	LastSeenAt     time.Time
 	ActiveTenantID *uuid.UUID
+	AuthMethod     string
+	AuthTenantID   *uuid.UUID
+	CreatedAt      time.Time
 }
 
 // A session is active if not revoked, used in the last idle_ttl and younger than max_ttl.
@@ -81,8 +84,44 @@ func (q *Queries) GetActiveSessionByTokenHash(ctx context.Context, arg GetActive
 		&i.UserID,
 		&i.LastSeenAt,
 		&i.ActiveTenantID,
+		&i.AuthMethod,
+		&i.AuthTenantID,
+		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const insertSSOSession = `-- name: InsertSSOSession :exec
+INSERT INTO sessions (id, token_hash, user_id, auth_method, auth_tenant_id, auth_provider_id, active_tenant_id,
+                      user_agent, ip, created_at, last_seen_at)
+VALUES ($1, $2, $3, 'oidc', $4, $5, $4,
+        $6, $7, $8::timestamptz, $8::timestamptz)
+`
+
+type InsertSSOSessionParams struct {
+	ID         uuid.UUID
+	TokenHash  []byte
+	UserID     uuid.UUID
+	TenantID   *uuid.UUID
+	ProviderID *uuid.UUID
+	UserAgent  *string
+	Ip         *netip.Addr
+	Now        time.Time
+}
+
+// Spec 0022: a session opened by a company's OIDC provider starts in that company.
+func (q *Queries) InsertSSOSession(ctx context.Context, arg InsertSSOSessionParams) error {
+	_, err := q.db.Exec(ctx, insertSSOSession,
+		arg.ID,
+		arg.TokenHash,
+		arg.UserID,
+		arg.TenantID,
+		arg.ProviderID,
+		arg.UserAgent,
+		arg.Ip,
+		arg.Now,
+	)
+	return err
 }
 
 const insertSession = `-- name: InsertSession :exec

@@ -9,7 +9,7 @@ import { LoginForm } from '../components/login-form';
 import { useLoginForm } from '../hooks/forms/use-login-form';
 import { useResendVerification } from '../hooks/mutations/use-account-mutations';
 import { useLogin } from '../hooks/mutations/use-login';
-import { formErrorMessage } from '../view-models/auth-error';
+import { formErrorMessage, ssoLoginErrorMessage } from '../view-models/auth-error';
 import { safeRedirect } from '../view-models/redirect';
 
 const route = getRouteApi('/public/login');
@@ -49,7 +49,7 @@ export function LoginPage() {
       form={form}
       pending={login.isPending}
       expired={search.expired === 1 && !login.error}
-      error={login.error ? formErrorMessage(login.error) : undefined}
+      error={login.error ? formErrorMessage(login.error) : ssoLoginErrorMessage(search.error)}
       errorAction={resendAction}
       onSubmit={(values) => {
         resend.reset();
@@ -59,14 +59,21 @@ export function LoginPage() {
         });
       }}
       links={
-        <p className="mt-6 flex flex-wrap justify-between gap-2">
-          <Link to="/signup" className={TEXT_LINK}>
-            {t('identity.login.createAccount')}
-          </Link>
-          <Link to="/forgot-password" className={TEXT_LINK}>
-            {t('identity.login.forgot')}
-          </Link>
-        </p>
+        <>
+          <Button asChild variant="outline" className="mt-4 w-full">
+            <Link to="/login/sso" search={{ email: search.email }}>
+              {t('identity.login.sso')}
+            </Link>
+          </Button>
+          <p className="mt-6 flex flex-wrap justify-between gap-2">
+            <Link to="/signup" className={TEXT_LINK}>
+              {t('identity.login.createAccount')}
+            </Link>
+            <Link to="/forgot-password" className={TEXT_LINK}>
+              {t('identity.login.forgot')}
+            </Link>
+          </p>
+        </>
       }
     />
   );

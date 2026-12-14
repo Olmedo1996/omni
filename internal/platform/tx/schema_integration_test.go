@@ -175,6 +175,7 @@ var globalTables = map[string]string{
 	"auth_tokens":        "one-use tokens of a person (verification, password reset)",
 	"tenants":            "the companies themselves: the id of the row is the tenant",
 	"installation":       "single row about the whole installation (first-admin setup)",
+	"sso_domain_routes":  "verified email domain to its company, read at sign-in before any company is known (spec 0022)",
 	"goose_db_version":   "applied migrations",
 	"river_job":          "job queue of the installation; the company travels in metadata and args",
 	"river_leader":       "River internals: leader election",

@@ -17,6 +17,8 @@ const loginSearch = z.object({
   expired: z.literal(1).optional().catch(undefined),
   /** Prefills the email, e.g. after creating the account from an invitation. */
   email: z.string().max(254).optional().catch(undefined),
+  /** Why a company sign-in came back without a session (spec 0022 §6). */
+  error: z.string().max(40).optional().catch(undefined),
 });
 
 const tokenSearch = z.object({ token: z.string().optional().catch(undefined) });

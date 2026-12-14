@@ -98,6 +98,8 @@ func toHTTP(err error) error {
 		return httpx.NewError(http.StatusBadRequest, "invalid_token", "The link is invalid, used or expired.")
 	case errors.Is(err, domain.ErrSignupDisabled):
 		return httpx.NewError(http.StatusForbidden, "signup_disabled", "Sign-up is disabled.")
+	case errors.Is(err, domain.ErrSSORequired):
+		return httpx.NewError(http.StatusConflict, "sso_required", "Your company signs you in with its own provider: use Sign in with SSO.")
 	case errors.Is(err, domain.ErrSessionNotFound):
 		return httpx.NotFound()
 	case errors.Is(err, domain.ErrUserNotFound):

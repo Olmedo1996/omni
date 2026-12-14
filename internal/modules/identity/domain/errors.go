@@ -17,6 +17,12 @@ var (
 	// ErrAccountExists means an account with that email exists and cannot be created or
 	// claimed (spec 0004: /setup and accepting an invitation as a new account).
 	ErrAccountExists = errors.New("identity: account exists")
+	// ErrSSORequired: the email's domain belongs to a company that signs its people in
+	// with its own provider (spec 0022): sign-up is refused, they use "Sign in with SSO".
+	ErrSSORequired = errors.New("identity: company sign-in required")
+	// ErrIdentityTaken: the provider's account is linked to another user, or this user
+	// is already linked to that provider (spec 0022).
+	ErrIdentityTaken = errors.New("identity: provider account already linked")
 	// ErrBusy means too many password hashes are being computed: answer 503.
 	ErrBusy = errors.New("identity: too many password hashes in progress")
 )

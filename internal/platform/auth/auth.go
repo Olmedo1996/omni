@@ -7,6 +7,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -21,6 +22,13 @@ type Principal struct {
 	// when there is none. Not validated: the tenancy middleware checks the membership
 	// before putting the tenant in the context.
 	ActiveTenantID uuid.UUID
+	// AuthMethod is how the session was opened: "local" (password) or "oidc" (a
+	// company's provider, spec 0022). AuthTenantID is that company for "oidc", and
+	// AuthenticatedAt when the session was opened: the sso module checks them against
+	// the company's "SSO only" policy and maximum session age.
+	AuthMethod      string
+	AuthTenantID    uuid.UUID
+	AuthenticatedAt time.Time
 }
 
 // Authenticator finds the principal of a request. ok=false means "not authenticated";

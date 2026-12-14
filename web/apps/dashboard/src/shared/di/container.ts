@@ -91,6 +91,9 @@ import {
 } from '@/modules/inboxes/application/use-cases/inboxes';
 import type { InboxesApiPort } from '@/modules/inboxes/ports/inboxes-api-port';
 import type { WebhooksApiPort } from '@/modules/inboxes/ports/webhooks-api-port';
+import { HttpSsoApiAdapter } from '@/modules/sso/adapters/http-sso-api-adapter';
+import { installSsoRequiredRedirect } from '@/modules/sso/adapters/sso-required';
+import type { SsoApiPort } from '@/modules/sso/ports/sso-api-port';
 import { HttpTeamsApiAdapter } from '@/modules/teams/adapters/http-teams-api-adapter';
 import {
   type AddTeamMembers,
@@ -200,6 +203,7 @@ export interface Container {
     registerWebhook: RegisterInboxWebhook;
     archive: ArchiveInbox;
   };
+  sso: SsoApiPort;
   teams: {
     listTeams: ListTeams;
     getTeam: GetTeam;
@@ -259,6 +263,7 @@ export interface ContainerPorts {
   conversationsApi: ConversationsApiPort;
   webhooksApi: WebhooksApiPort;
   teamsApi: TeamsApiPort;
+  ssoApi: SsoApiPort;
   invitationTokens: InvitationTokenStore;
 }
 
@@ -271,8 +276,11 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
     conversationsApi: overrides.conversationsApi ?? new HttpConversationsApiAdapter(),
     webhooksApi: overrides.webhooksApi ?? new HttpWebhooksApiAdapter(),
     teamsApi: overrides.teamsApi ?? new HttpTeamsApiAdapter(),
+    ssoApi: overrides.ssoApi ?? new HttpSsoApiAdapter(),
     invitationTokens: overrides.invitationTokens ?? new SessionStorageTokenStore(),
   };
+  // With the real HTTP adapters, a 403 sso_required sends the browser to the company's sign-in.
+  if (!overrides.ssoApi) installSsoRequiredRedirect();
   // tenancy reaches the session through this port, built from identity's use cases, so neither
   // module imports the other (spec 0004 plan §7).
   const getCurrentUser = createGetCurrentUser(ports.identityApi);
@@ -289,6 +297,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
   return {
     conversations: ports.conversationsApi,
     webhooks: ports.webhooksApi,
+    sso: ports.ssoApi,
     contacts: {
       list: createListContacts(contacts),
       get: createGetContact(contacts),

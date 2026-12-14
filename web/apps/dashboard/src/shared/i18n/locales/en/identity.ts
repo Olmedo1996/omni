@@ -34,6 +34,7 @@ export const identity = {
     emailNotVerified: 'Confirm your email before logging in.',
     invalidToken: 'The link is not valid, was already used or expired.',
     signupDisabled: 'Sign-up is turned off. Ask for an invitation.',
+    ssoRequired: 'Your company signs you in with its own provider: use “Sign in with SSO”.',
   },
   validation: {
     emailRequired: 'Enter your email.',
@@ -58,6 +59,15 @@ export const identity = {
     forgot: 'I forgot my password',
     resend: 'Send the confirmation email again',
     resent: 'If the account needs confirming, a new email is on its way.',
+    sso: 'Sign in with SSO',
+    ssoErrors: {
+      failed: "We couldn't sign you in with your company's provider. Try again.",
+      notProvisioned: 'Your company has no Omni account for you. Ask an admin to invite you.',
+      providerUnavailable: "Your company's provider is not responding. Try again in a few minutes.",
+      linkRequired:
+        'You already have an account with that email. Sign in with your password and link the provider from your profile.',
+      linkTaken: 'That provider account is already linked to someone else.',
+    },
   },
   signup: {
     title: 'Create an account',

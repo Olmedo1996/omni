@@ -2,9 +2,16 @@
 INSERT INTO sessions (id, token_hash, user_id, auth_method, user_agent, ip, created_at, last_seen_at)
 VALUES (@id, @token_hash, @user_id, 'local', @user_agent, @ip, @now::timestamptz, @now::timestamptz);
 
+-- name: InsertSSOSession :exec
+-- Spec 0022: a session opened by a company's OIDC provider starts in that company.
+INSERT INTO sessions (id, token_hash, user_id, auth_method, auth_tenant_id, auth_provider_id, active_tenant_id,
+                      user_agent, ip, created_at, last_seen_at)
+VALUES (@id, @token_hash, @user_id, 'oidc', @tenant_id, @provider_id, @tenant_id,
+        @user_agent, @ip, @now::timestamptz, @now::timestamptz);
+
 -- name: GetActiveSessionByTokenHash :one
 -- A session is active if not revoked, used in the last idle_ttl and younger than max_ttl.
-SELECT s.id, s.user_id, s.last_seen_at, s.active_tenant_id
+SELECT s.id, s.user_id, s.last_seen_at, s.active_tenant_id, s.auth_method, s.auth_tenant_id, s.created_at
 FROM sessions s
 WHERE s.token_hash = @token_hash
   AND s.revoked_at IS NULL

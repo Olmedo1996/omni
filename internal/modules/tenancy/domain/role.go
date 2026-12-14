@@ -62,6 +62,10 @@ const (
 	PermTeamsManage Permission = "teams.manage"
 )
 
+// PermAuthSettingsManage is the permission of spec 0022: how people sign in to the company (providers, domains, SSO
+// only). Admins only.
+const PermAuthSettingsManage Permission = "auth_settings.manage"
+
 var permissions = map[Role]map[Permission]bool{
 	RoleAdmin: {
 		PermTenantRead: true, PermMembersRead: true, PermTenantUpdate: true,
@@ -71,6 +75,7 @@ var permissions = map[Role]map[Permission]bool{
 		PermContactsDelete: true, PermContactsErase: true,
 		PermConversationsRead: true, PermConversationsWrite: true,
 		PermTeamsRead: true, PermTeamsManage: true,
+		PermAuthSettingsManage: true,
 	},
 	RoleSupervisor: {
 		PermTenantRead: true, PermMembersRead: true, PermInboxesRead: true,

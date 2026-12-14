@@ -158,7 +158,7 @@ func is2xx(status int) bool { return status >= 200 && status < 300 }
 // newWorld is a world over a new database.
 func newWorld(t *testing.T) *isolation.World {
 	t.Helper()
-	return isolation.NewWorld(testkit.New(t))
+	return isolation.NewWorld(testkit.New(t, isolation.Configure))
 }
 
 // The leak detector must fire on a legitimate response of B: otherwise "no leak" would
@@ -279,7 +279,7 @@ func attackTenantOperation(t *testing.T, w *isolation.World, outsider *testkit.C
 		// An empty list would hide that B was used and filtered by the database.
 		require.JSONEq(t, plain.Body.String(), smuggled.Body.String(), "smuggled tenant_id changes what A reads")
 	}
-	if is2xx(smuggled.Code) && co.Method != http.MethodGet {
+	if is2xx(smuggled.Code) && co.Method != http.MethodGet && op.ReadOnly == "" {
 		require.NotEqual(t, aBefore, w.Snapshot(a), "the change happens in A")
 	}
 

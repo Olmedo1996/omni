@@ -14,6 +14,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/identity/domain"
 	"github.com/Olmedo1996/omni/internal/platform/auth"
 	"github.com/Olmedo1996/omni/internal/platform/db"
+	"github.com/Olmedo1996/omni/internal/platform/httpx"
 	"github.com/Olmedo1996/omni/internal/platform/ratelimit"
 )
 
@@ -55,7 +56,10 @@ func (a SessionAuthenticator) Authenticate(r *http.Request) (auth.Principal, boo
 	if err != nil || !ok {
 		return auth.Principal{}, false, err
 	}
-	return auth.Principal{UserID: got.UserID, SessionID: got.SessionID, ActiveTenantID: got.ActiveTenantID}, true, nil
+	return auth.Principal{
+		UserID: got.UserID, SessionID: got.SessionID, ActiveTenantID: got.ActiveTenantID,
+		AuthMethod: got.AuthMethod, AuthTenantID: got.AuthTenantID, AuthenticatedAt: got.AuthenticatedAt,
+	}, true, nil
 }
 
 // ---- API for the tenancy module (spec 0004) ----
@@ -72,6 +76,14 @@ var (
 	ErrBusy = domain.ErrBusy
 	// ErrSessionNotFound: the session is no longer active.
 	ErrSessionNotFound = domain.ErrSessionNotFound
+	// ErrIdentityTaken: the provider account is linked to someone else (spec 0022).
+	ErrIdentityTaken = domain.ErrIdentityTaken
+)
+
+// Ways a session is authenticated (auth.Principal.AuthMethod).
+const (
+	AuthLocal = domain.AuthLocal
+	AuthOIDC  = domain.AuthOIDC
 )
 
 // ValidationError lists invalid fields.
@@ -155,4 +167,78 @@ func (m *Module) SetActiveTenantTx(ctx context.Context, sessionID, userID, tenan
 // ClearActiveTenantTx removes tenantID from every session of userID.
 func (m *Module) ClearActiveTenantTx(ctx context.Context, userID, tenantID uuid.UUID) error {
 	return m.svc.ClearActiveTenantTx(ctx, userID, tenantID)
+}
+
+// ---- API for the sso module (spec 0022) ----
+
+// SSOUser is a person a company's provider vouches for.
+type SSOUser = app.SSOUser
+
+// Client is where a request comes from (user agent and IP for the session list).
+type Client = app.Client
+
+// SSOSession is a session opened by a company's provider.
+type SSOSession = app.SSOSession
+
+// SignupGuard reports whether an email must sign in through its company's provider.
+type SignupGuard = app.SignupGuard
+
+// SetSignupGuard makes sign-up answer 409 sso_required for the emails g reports. Call it
+// at boot.
+func (m *Module) SetSignupGuard(g SignupGuard) { m.svc.SetSignupGuard(g) }
+
+// ClientOf returns the user agent and the client IP of r, behind the trusted proxies.
+func (m *Module) ClientOf(r *http.Request) Client {
+	return Client{UserAgent: r.UserAgent(), IP: httpx.ClientIP(r, m.deps.TrustedProxies)}
+}
+
+// SetSessionCookie gives the browser the session token and its CSRF cookie.
+func (m *Module) SetSessionCookie(w http.ResponseWriter, s SSOSession) {
+	m.cookies.SetSession(w, s.Token, s.SessionID)
+}
+
+// OIDCUserTx returns the user linked to subject at providerID.
+func (m *Module) OIDCUserTx(ctx context.Context, providerID uuid.UUID, subject string) (uuid.UUID, bool, error) {
+	return m.svc.OIDCUserTx(ctx, providerID, subject)
+}
+
+// UserByEmailTx returns the user with email, if any.
+func (m *Module) UserByEmailTx(ctx context.Context, email string) (UserSummary, bool, error) {
+	u, ok, err := m.svc.UserByEmailTx(ctx, email)
+	if err != nil || !ok {
+		return UserSummary{}, ok, err
+	}
+	return UserSummary{ID: u.ID, Email: u.Email, DisplayName: u.DisplayName, Locale: u.Locale, TimeZone: u.TimeZone, EmailVerified: u.EmailVerified}, true, nil
+}
+
+// CreateSSOUserTx creates a confirmed user without password; ErrAccountExists if the
+// email was taken meanwhile.
+func (m *Module) CreateSSOUserTx(ctx context.Context, u SSOUser) (uuid.UUID, error) {
+	return m.svc.CreateSSOUserTx(ctx, u)
+}
+
+// ClaimUnconfirmedForSSOTx confirms an unconfirmed account and removes the password,
+// sessions and reset links whoever registered it had.
+func (m *Module) ClaimUnconfirmedForSSOTx(ctx context.Context, userID uuid.UUID) error {
+	return m.svc.ClaimUnconfirmedForSSOTx(ctx, userID)
+}
+
+// LinkOIDCTx links subject at providerID to userID; ErrIdentityTaken if it cannot.
+func (m *Module) LinkOIDCTx(ctx context.Context, userID, providerID uuid.UUID, subject string) error {
+	return m.svc.LinkOIDCTx(ctx, userID, providerID, subject)
+}
+
+// OpenSSOSessionTx opens a session with tenantID active, authenticated by providerID.
+func (m *Module) OpenSSOSessionTx(ctx context.Context, userID, tenantID, providerID uuid.UUID, c Client) (SSOSession, error) {
+	return m.svc.OpenSSOSessionTx(ctx, userID, tenantID, providerID, c)
+}
+
+// OIDCLinksTx returns the providers a user is linked to and whether it has a password.
+func (m *Module) OIDCLinksTx(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, bool, error) {
+	return m.svc.OIDCLinksTx(ctx, userID)
+}
+
+// CountOIDCTx counts the people linked to providerID.
+func (m *Module) CountOIDCTx(ctx context.Context, providerID uuid.UUID) (int64, error) {
+	return m.svc.CountOIDCTx(ctx, providerID)
 }

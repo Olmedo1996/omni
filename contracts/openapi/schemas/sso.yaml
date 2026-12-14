@@ -1,0 +1,326 @@
+SSOProviderKind:
+  type: string
+  description: Template of the provider. Each one builds the issuer from a few fields.
+  enum: [google_workspace, entra_id, keycloak, okta, oidc]
+SSOProviderStatus:
+  type: string
+  description: Only active providers show on the login page. Activating needs a successful test login.
+  enum: [draft, active, disabled]
+SSORole:
+  type: string
+  enum: [admin, supervisor, agent]
+SSODiscoverRequest:
+  type: object
+  required: [email]
+  properties:
+    email:
+      type: string
+      maxLength: 254
+      description: The work email the person typed.
+SSOLoginOption:
+  type: object
+  required: [provider_id, display_name, kind, start_url]
+  properties:
+    provider_id:
+      type: string
+      format: uuid
+    display_name:
+      type: string
+    kind:
+      $ref: "#/SSOProviderKind"
+    start_url:
+      type: string
+      description: Relative URL the browser opens to sign in with this provider.
+SSOTenantLogin:
+  type: object
+  description: |
+    The sign-in options of a company. A domain without single sign-on, an unknown domain
+    and an unknown company get the same answer: no providers and password allowed.
+  required: [providers, password_allowed]
+  properties:
+    tenant_id:
+      type: string
+      format: uuid
+      description: Present only when the company has active providers.
+    tenant_name:
+      type: string
+      description: Present only when the company has active providers.
+    providers:
+      type: array
+      items:
+        $ref: "#/SSOLoginOption"
+    password_allowed:
+      type: boolean
+      description: False when the company signs people in only through its provider.
+SSORedirect:
+  type: object
+  required: [redirect_url]
+  properties:
+    redirect_url:
+      type: string
+      description: The provider's authorization URL. The browser opens it.
+SSOIssuerInput:
+  type: object
+  description: |
+    What the template needs. google_workspace needs nothing (issuer https://accounts.google.com);
+    entra_id needs directory_id (not common, organizations or consumers); keycloak needs
+    base_url and realm; okta needs base_url (the Okta domain or authorization server);
+    oidc needs issuer.
+  properties:
+    issuer:
+      type: string
+      maxLength: 500
+    directory_id:
+      type: string
+      maxLength: 100
+    base_url:
+      type: string
+      maxLength: 500
+    realm:
+      type: string
+      maxLength: 100
+AuthProvider:
+  type: object
+  description: A sign-in provider of the company. The client secret is never returned.
+  required: [id, kind, display_name, issuer, client_id, secret_set, secret_updated_at, scopes, groups_claim, hosted_domain, status, linked_count, version, created_at, updated_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    kind:
+      $ref: "#/SSOProviderKind"
+    display_name:
+      type: string
+    issuer:
+      type: string
+    client_id:
+      type: string
+    secret_set:
+      type: boolean
+    secret_updated_at:
+      type: string
+      format: date-time
+    scopes:
+      type: array
+      items:
+        type: string
+    groups_claim:
+      type: string
+    hosted_domain:
+      type: string
+      description: The Google Workspace domain (hd claim) of a google_workspace provider.
+    status:
+      $ref: "#/SSOProviderStatus"
+    tested_at:
+      type: string
+      format: date-time
+    linked_count:
+      type: integer
+      minimum: 0
+      description: People linked to this provider. While above 0 the issuer cannot change and the provider cannot be deleted.
+    version:
+      type: integer
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+AuthProviderList:
+  type: object
+  required: [items, redirect_url]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/AuthProvider"
+    redirect_url:
+      type: string
+      description: The URL to register in the provider ({APP_PUBLIC_URL}/api/v1/auth/sso/callback).
+CreateAuthProviderRequest:
+  type: object
+  required: [kind, display_name, issuer, client_id, client_secret]
+  properties:
+    kind:
+      $ref: "#/SSOProviderKind"
+    display_name:
+      type: string
+      maxLength: 60
+    issuer:
+      $ref: "#/SSOIssuerInput"
+    client_id:
+      type: string
+      maxLength: 255
+    client_secret:
+      type: string
+      maxLength: 2048
+      writeOnly: true
+    scopes:
+      type: array
+      maxItems: 20
+      items:
+        type: string
+        maxLength: 100
+    groups_claim:
+      type: string
+      maxLength: 100
+    hosted_domain:
+      type: string
+      maxLength: 253
+UpdateAuthProviderRequest:
+  type: object
+  description: Fields left out stay as they are. An empty or missing client_secret keeps the secret.
+  properties:
+    display_name:
+      type: string
+      maxLength: 60
+    issuer:
+      $ref: "#/SSOIssuerInput"
+    client_id:
+      type: string
+      maxLength: 255
+    client_secret:
+      type: string
+      maxLength: 2048
+      writeOnly: true
+    scopes:
+      type: array
+      maxItems: 20
+      items:
+        type: string
+        maxLength: 100
+    groups_claim:
+      type: string
+      maxLength: 100
+    hosted_domain:
+      type: string
+      maxLength: 253
+    status:
+      $ref: "#/SSOProviderStatus"
+AuthProviderCheck:
+  type: object
+  description: What "Check connection" found in the provider's discovery document and keys.
+  required: [issuer, authorization_endpoint, token_endpoint, key_count, supports_pkce]
+  properties:
+    issuer:
+      type: string
+    authorization_endpoint:
+      type: string
+    token_endpoint:
+      type: string
+    key_count:
+      type: integer
+    supports_pkce:
+      type: boolean
+AuthDomain:
+  type: object
+  required: [id, domain, txt_name, txt_value, verified, created_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    domain:
+      type: string
+    txt_name:
+      type: string
+      description: Where to publish the TXT record (the domain itself).
+    txt_value:
+      type: string
+      description: The TXT record to publish, omni-verification=<token>.
+    verified:
+      type: boolean
+    verified_at:
+      type: string
+      format: date-time
+    created_at:
+      type: string
+      format: date-time
+AuthDomainList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/AuthDomain"
+AddAuthDomainRequest:
+  type: object
+  required: [domain]
+  properties:
+    domain:
+      type: string
+      maxLength: 253
+SSORoleMappingRule:
+  type: object
+  required: [group, role]
+  properties:
+    group:
+      type: string
+      maxLength: 255
+    role:
+      $ref: "#/SSORole"
+AuthSettingsInput:
+  type: object
+  required: [password_login_enabled, sso_only, sso_applies_to_admins, session_max_hours, auto_provision, default_role, role_mapping, require_group]
+  properties:
+    password_login_enabled:
+      type: boolean
+    sso_only:
+      type: boolean
+    sso_applies_to_admins:
+      type: boolean
+      description: Off by default, so admins keep their password as a way back in.
+    session_max_hours:
+      type: integer
+      minimum: 1
+      maximum: 72
+    auto_provision:
+      type: boolean
+    default_role:
+      $ref: "#/SSORole"
+    role_mapping:
+      type: array
+      maxItems: 50
+      items:
+        $ref: "#/SSORoleMappingRule"
+    require_group:
+      type: boolean
+AuthSettings:
+  allOf:
+  - $ref: "#/AuthSettingsInput"
+  - type: object
+    required: [version, active_providers, verified_domains, session_is_sso, redirect_url]
+    properties:
+      version:
+        type: integer
+      active_providers:
+        type: integer
+        description: Active, tested providers.
+      verified_domains:
+        type: integer
+      session_is_sso:
+        type: boolean
+        description: Whether this admin's session was opened by a provider of this company. Turning on "SSO only" needs it.
+      redirect_url:
+        type: string
+MySSOLink:
+  type: object
+  required: [provider_id, display_name, kind, linked]
+  properties:
+    provider_id:
+      type: string
+      format: uuid
+    display_name:
+      type: string
+    kind:
+      $ref: "#/SSOProviderKind"
+    linked:
+      type: boolean
+MySSOLinkList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/MySSOLink"
