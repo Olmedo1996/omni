@@ -87,14 +87,18 @@ const MaxIDLen = 255
 // delivery (webhook_receipts, spec 0010); MessageID identifies the message at the provider
 // (messages unique key). Both are chosen by the provider and are untrusted text.
 type InboundEvent struct {
-	EventID     string    `json:"event_id"`
-	Kind        Kind      `json:"kind"`
-	ContactRef  string    `json:"contact_ref"` // stable id of the contact at the provider (identity)
-	ContactName string    `json:"contact_name,omitempty"`
-	MessageID   string    `json:"message_id,omitempty"`
-	Text        string    `json:"text,omitempty"`
-	Status      string    `json:"status,omitempty"` // KindStatus only
-	OccurredAt  time.Time `json:"occurred_at"`
+	EventID     string `json:"event_id"`
+	Kind        Kind   `json:"kind"`
+	ContactRef  string `json:"contact_ref"` // stable id of the contact at the provider (identity)
+	ContactName string `json:"contact_name,omitempty"`
+	// ContactPhone is the contact's phone when the provider gives it (E.164, "+" first). It
+	// is a hint to find a contact created by hand and the phone of a new one, never the
+	// identity: ContactRef is.
+	ContactPhone string    `json:"contact_phone,omitempty"`
+	MessageID    string    `json:"message_id,omitempty"`
+	Text         string    `json:"text,omitempty"`
+	Status       string    `json:"status,omitempty"` // KindStatus only
+	OccurredAt   time.Time `json:"occurred_at"`
 	// AccountRef is the provider account the event was addressed to (a WhatsApp
 	// phone_number_id). When set and different from the connection's external id, the
 	// receiver drops the event: the tenant comes from the URL token, never from the body.
@@ -148,7 +152,7 @@ func (e InboundEvent) Validate() error {
 		return bad("occurred_at")
 	case len(e.MessageID) > MaxIDLen:
 		return bad("message_id")
-	case len(e.AccountRef) > MaxIDLen:
+	case len(e.AccountRef) > MaxIDLen || len(e.ContactPhone) > 32:
 		return bad("account_ref")
 	case !ValidContentType(e.ContentType):
 		return bad("content_type")

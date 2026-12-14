@@ -31,6 +31,9 @@ type Sealed struct {
 	CredentialsEnc  []byte
 	WebhookTokenEnc []byte
 	KeyID           int16
+	// State and Version of the credentials (spec 0020).
+	State   domain.CredentialsState
+	Version int32
 }
 
 // Repository is the persistence of connections. Every method runs in the transaction of
@@ -62,6 +65,23 @@ type Repository interface {
 	// another active connection took the account meanwhile. In that case the
 	// transaction is still usable.
 	Reactivate(ctx context.Context, r Reactivation) (bool, error)
+	// MarkCredentialsInvalid marks the credentials of version invalid. It returns false
+	// when they were already invalid or have been replaced since (spec 0020 §6).
+	MarkCredentialsInvalid(ctx context.Context, tenant, id uuid.UUID, version int32, now time.Time) (bool, error)
+	// ReplaceCredentials stores new credentials of the same account for an active
+	// connection and makes them valid. It returns false when the connection is not active
+	// or is another account.
+	ReplaceCredentials(ctx context.Context, r Replacement) (bool, error)
+}
+
+// Replacement is new credentials of an active connection. The blob is already encrypted.
+type Replacement struct {
+	ID, TenantID   uuid.UUID
+	ExternalID     string
+	Config         map[string]string
+	CredentialsEnc []byte
+	KeyID          int16
+	Now            time.Time
 }
 
 // Reactivation is the data of a reconnection. The blobs are already encrypted.

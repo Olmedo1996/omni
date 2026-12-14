@@ -72,6 +72,7 @@ func toDomain(r sqlcgen.GetConnectionRow) (domain.Connection, error) {
 		ID: r.ID, TenantID: r.TenantID, Provider: r.Provider, ExternalID: r.ExternalID,
 		Status: domain.Status(r.Status), Config: cfg, CredentialsSet: r.CredentialsSet,
 		ConnectedAt: r.ConnectedAt, DisconnectedAt: r.DisconnectedAt, CreatedAt: r.CreatedAt,
+		CredentialsState: domain.CredentialsState(r.CredentialsState), CredentialsVersion: r.CredentialsVersion,
 	}, nil
 }
 
@@ -94,7 +95,10 @@ func (Repo) Sealed(ctx context.Context, tenant, id uuid.UUID) (app.Sealed, error
 	if err != nil {
 		return app.Sealed{}, err
 	}
-	return app.Sealed{CredentialsEnc: r.CredentialsEnc, WebhookTokenEnc: r.WebhookTokenEnc, KeyID: r.KeyID.Int16}, nil
+	return app.Sealed{
+		CredentialsEnc: r.CredentialsEnc, WebhookTokenEnc: r.WebhookTokenEnc, KeyID: r.KeyID.Int16,
+		State: domain.CredentialsState(r.CredentialsState), Version: r.CredentialsVersion,
+	}, nil
 }
 
 // ActiveByAccount implements app.Repository.
@@ -182,4 +186,27 @@ func (Repo) ListByIDs(ctx context.Context, tenant uuid.UUID, ids []uuid.UUID) ([
 		out = append(out, c)
 	}
 	return out, nil
+}
+
+// MarkCredentialsInvalid implements app.Repository.
+func (Repo) MarkCredentialsInvalid(ctx context.Context, tenant, id uuid.UUID, version int32, now time.Time) (bool, error) {
+	n, err := run(ctx, "mark credentials invalid", func(ctx context.Context, q *sqlcgen.Queries) (int64, error) {
+		return q.MarkCredentialsInvalid(ctx, sqlcgen.MarkCredentialsInvalidParams{TenantID: tenant, ID: id, Version: version, Now: now})
+	})
+	return n == 1, err
+}
+
+// ReplaceCredentials implements app.Repository.
+func (Repo) ReplaceCredentials(ctx context.Context, r app.Replacement) (bool, error) {
+	cfg, err := json.Marshal(r.Config)
+	if err != nil {
+		return false, errors.New("integrations: cannot encode config")
+	}
+	n, err := run(ctx, "replace credentials", func(ctx context.Context, q *sqlcgen.Queries) (int64, error) {
+		return q.ReplaceCredentials(ctx, sqlcgen.ReplaceCredentialsParams{
+			TenantID: r.TenantID, ID: r.ID, ExternalID: r.ExternalID, Config: cfg, CredentialsEnc: r.CredentialsEnc,
+			KeyID: pgtype.Int2{Int16: r.KeyID, Valid: true}, Now: r.Now,
+		})
+	})
+	return n == 1, err
 }

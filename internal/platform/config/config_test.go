@@ -146,3 +146,41 @@ func TestLoad_SimulatorEnabled(t *testing.T) {
 	}))
 	require.Error(t, err)
 }
+
+// Spec 0020: WhatsApp is off unless asked for; the version and the fake Meta URL are checked.
+func TestLoad_WhatsApp(t *testing.T) {
+	base := map[string]string{"APP_ENV": "development", "DATABASE_URL": "postgres://x"}
+	with := func(kv ...string) map[string]string {
+		m := map[string]string{}
+		for k, v := range base {
+			m[k] = v
+		}
+		for i := 0; i < len(kv); i += 2 {
+			m[kv[i]] = kv[i+1]
+		}
+		return m
+	}
+	cfg, err := config.LoadFrom(config.RoleAPI, env(base))
+	require.NoError(t, err)
+	require.False(t, cfg.WhatsApp.Enabled)
+
+	cfg, err = config.LoadFrom(config.RoleAPI, env(with("WHATSAPP_ENABLED", "true", "WHATSAPP_GRAPH_API_VERSION", "v24.0",
+		"WHATSAPP_GRAPH_BASE_URL", "http://127.0.0.1:9999/")))
+	require.NoError(t, err)
+	require.Equal(t, config.WhatsApp{Enabled: true, GraphAPIVersion: "v24.0", GraphBaseURL: "http://127.0.0.1:9999"}, cfg.WhatsApp)
+
+	for _, kv := range [][]string{
+		{"WHATSAPP_ENABLED", "maybe"},
+		{"WHATSAPP_GRAPH_API_VERSION", "24"},
+		{"WHATSAPP_GRAPH_API_VERSION", "v24.0/../x"},
+		{"WHATSAPP_GRAPH_BASE_URL", "file:///etc/passwd"},
+		{"WHATSAPP_GRAPH_BASE_URL", "http://user:pass@meta.test"},
+	} {
+		_, err := config.LoadFrom(config.RoleAPI, env(with(kv...)))
+		require.Error(t, err, kv)
+	}
+	_, err = config.LoadFrom(config.RoleAPI, env(map[string]string{
+		"APP_ENV": "production", "DATABASE_URL": "postgres://x", "WHATSAPP_GRAPH_BASE_URL": "https://meta.test",
+	}))
+	require.ErrorContains(t, err, "WHATSAPP_GRAPH_BASE_URL")
+}

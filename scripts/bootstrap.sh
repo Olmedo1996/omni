@@ -40,7 +40,6 @@ fill_secret() { # fill_secret <VAR>
   fi
 }
 fill_secret TELEGRAM_WEBHOOK_SECRET
-fill_secret WHATSAPP_WEBHOOK_VERIFY_TOKEN
 
 say "Notas personales para Claude (CLAUDE.local.md, ignorado por git)"
 if [ ! -f CLAUDE.local.md ]; then

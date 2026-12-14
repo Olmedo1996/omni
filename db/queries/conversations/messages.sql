@@ -13,9 +13,11 @@ RETURNING last_seq;
 
 -- name: InsertMessage :one
 INSERT INTO messages (id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id,
-                      client_message_id, connection_id, provider_message_id, delivery_status, created_at, updated_at)
+                      client_message_id, connection_id, provider_message_id, delivery_status,
+                      content_type, template_name, template_language, template_variables, created_at, updated_at)
 VALUES (@id, @tenant_id, @conversation_id, @seq, @direction, @kind, @body, @sender_type, @sender_id,
-        @client_message_id, @connection_id, @provider_message_id, @delivery_status, @now, @now)
+        @client_message_id, @connection_id, @provider_message_id, @delivery_status,
+        @content_type, @template_name, @template_language, @template_variables, @now, @now)
 RETURNING *;
 
 -- name: MessageByClientID :one
@@ -52,14 +54,36 @@ UPDATE messages SET delivery_status = 'failed', failure_code = @failure_code, up
 WHERE tenant_id = @tenant_id AND id = @id AND delivery_status IN ('pending', 'unknown');
 
 -- name: AdvanceDelivery :one
--- Delivery states only move forward: sent < delivered < read. failed applies only before
--- the provider confirmed anything. A late or repeated state changes nothing (no row).
+-- Delivery states only move forward: sent < delivered < read. failed applies before the
+-- provider confirmed delivery: from pending, unknown and also sent, since a provider may
+-- report the failure after accepting the message (spec 0020 §5.4). A late or repeated
+-- state changes nothing (no row).
 UPDATE messages
 SET delivery_status = @status, failure_code = CASE WHEN @status::text = 'failed' THEN @failure_code ELSE failure_code END,
     updated_at = @now
 WHERE tenant_id = @tenant_id AND connection_id = @connection_id AND provider_message_id = @provider_message_id
   AND direction = 'outgoing' AND kind = 'message'
-  AND (CASE delivery_status WHEN 'pending' THEN 0 WHEN 'unknown' THEN 0 WHEN 'sent' THEN 1 WHEN 'delivered' THEN 2 WHEN 'read' THEN 3 ELSE 9 END)
-    < (CASE @status::text WHEN 'sent' THEN 1 WHEN 'delivered' THEN 2 WHEN 'read' THEN 3 WHEN 'failed' THEN 1 ELSE 9 END)
-  AND (@status::text <> 'failed' OR delivery_status IN ('pending', 'unknown'))
+  AND CASE WHEN @status::text = 'failed' THEN delivery_status IN ('pending', 'unknown', 'sent')
+      ELSE (CASE delivery_status WHEN 'pending' THEN 0 WHEN 'unknown' THEN 0 WHEN 'sent' THEN 1 WHEN 'delivered' THEN 2 WHEN 'read' THEN 3 ELSE 9 END)
+         < (CASE @status::text WHEN 'sent' THEN 1 WHEN 'delivered' THEN 2 WHEN 'read' THEN 3 ELSE 9 END)
+  END
+RETURNING *;
+
+-- name: SetMessagePricing :execrows
+-- What the provider says a sent message costs. The last report wins (spec 0020 §5.4).
+UPDATE messages SET pricing_category = @pricing_category, billable = @billable, updated_at = @now
+WHERE tenant_id = @tenant_id AND connection_id = @connection_id AND provider_message_id = @provider_message_id
+  AND direction = 'outgoing' AND kind = 'message';
+
+-- name: MarkUnknown :exec
+-- The provider may have taken the message but never said so (timeout after sending): it
+-- is not retried on its own, because a retry could send it twice.
+UPDATE messages SET delivery_status = 'unknown', updated_at = @now
+WHERE tenant_id = @tenant_id AND id = @id AND delivery_status = 'pending';
+
+-- name: ReplaceUnsupported :one
+-- A provider resends, with the same id, a message it first delivered as unsupported (spec
+-- 0020 §5.3). Only an unsupported message is ever replaced.
+UPDATE messages SET body = @body, content_type = @content_type, updated_at = @now
+WHERE tenant_id = @tenant_id AND id = @id AND content_type = 'unsupported'
 RETURNING *;

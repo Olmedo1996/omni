@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -27,6 +28,13 @@ type MessageRepository interface {
 	MarkFailed(ctx context.Context, id uuid.UUID, code string, now time.Time) error
 	// Advance moves a delivery state forward; false means it was late, repeated or unknown.
 	Advance(ctx context.Context, connection uuid.UUID, providerID string, to domain.Delivery, code string, now time.Time) (bool, error)
+	// SetPricing stores what the provider says a sent message costs (last report wins).
+	SetPricing(ctx context.Context, connection uuid.UUID, providerID, category string, billable *bool, now time.Time) error
+	// MarkUnknown moves a pending message to unknown (the provider may have taken it).
+	MarkUnknown(ctx context.Context, id uuid.UUID, now time.Time) error
+	// ReplaceUnsupported replaces the content of a message stored as unsupported; false
+	// when the message is not unsupported.
+	ReplaceUnsupported(ctx context.Context, id uuid.UUID, body, contentType string, now time.Time) (domain.Message, bool, error)
 }
 
 // Enqueuer queues the delivery of a message in the transaction of ctx.
@@ -39,10 +47,22 @@ type DeliveryRequest struct {
 	ConnectionID, ContactID, MessageID uuid.UUID
 	Provider                           string
 	Body                               string
+	// ContactRef is the contact's id at the provider (the identity it wrote from last).
+	ContactRef string
+	// Template is set when the message is a provider template (spec 0020).
+	Template *TemplateRef
+}
+
+// TemplateRef is a provider template with the values of its body variables.
+type TemplateRef struct {
+	Name, Language string
+	Variables      map[string]string
 }
 
 // Deliverer sends a message to the provider (a network call, never inside a transaction).
-// A failure that retrying cannot fix wraps domain.ErrPermanentDelivery.
+// A failure that retrying cannot fix wraps domain.ErrPermanentDelivery (a
+// *domain.PermanentError carries the provider's code); domain.ErrDeliveryUnknown says the
+// provider may have taken it. Anything else is retried.
 type Deliverer interface {
 	Deliver(ctx context.Context, r DeliveryRequest) (providerMessageID string, err error)
 }
@@ -167,9 +187,12 @@ func (s *Service) Messages(ctx context.Context, conversation uuid.UUID, before i
 }
 
 // IncomingMessage is a message the contact wrote, already accepted by ingestion.
+// ContentType is "" or domain.ContentText for text; for other content Body is the caption
+// or description and may be empty (the content type stands in for it).
 type IncomingMessage struct {
 	Inbox, Contact, Connection uuid.UUID
 	ProviderMessageID, Body    string
+	ContentType                string
 }
 
 // RecordIncoming stores a message of the contact in its conversation (found, reopened or
@@ -177,11 +200,30 @@ type IncomingMessage struct {
 // id: a replay changes nothing, not even reopening a conversation. No permission check:
 // the webhook was authenticated by its token and signature.
 func (s *Service) RecordIncoming(ctx context.Context, in IncomingMessage) (domain.Message, bool, error) {
+	if !domain.ValidIncomingContent(in.ContentType) {
+		return domain.Message{}, false, domain.ErrInvalidMessage
+	}
+	if in.ContentType == "" {
+		in.ContentType = domain.ContentText
+	}
+	if in.ContentType != domain.ContentText && strings.TrimSpace(in.Body) == "" {
+		// Media without a caption: the type stands in for the text (the interface
+		// translates it) until the attachments spec stores the file.
+		in.Body = in.ContentType
+	}
 	if domain.ValidateBody(in.Body) != nil || in.ProviderMessageID == "" {
 		return domain.Message{}, false, domain.ErrInvalidMessage
 	}
 	if prev, err := s.d.Messages.ByProviderID(ctx, in.Connection, in.ProviderMessageID); err == nil {
-		return prev, false, nil
+		if prev.ContentType != domain.ContentUnsupported || in.ContentType == domain.ContentUnsupported {
+			return prev, false, nil
+		}
+		// The provider resent as real content a message it first gave as unsupported.
+		m, ok, err := s.d.Messages.ReplaceUnsupported(ctx, prev.ID, in.Body, in.ContentType, s.d.Clock.Now())
+		if err != nil || !ok {
+			return prev, false, err
+		}
+		return m, false, s.announceMessage(ctx, NoticeMessageUpdated, m)
 	} else if !errors.Is(err, domain.ErrNotFound) {
 		return domain.Message{}, false, err
 	}
@@ -199,7 +241,8 @@ func (s *Service) RecordIncoming(ctx context.Context, in IncomingMessage) (domai
 	m, err := s.d.Messages.Insert(ctx, domain.Message{
 		ID: s.d.IDs.New(), ConversationID: o.Conversation.ID, Seq: seq, Direction: domain.DirectionIncoming,
 		Kind: domain.KindMessage, Body: in.Body, SenderType: domain.ActorContact, SenderID: &cid,
-		ConnectionID: &conn, ProviderMessageID: &pid, Delivery: domain.DeliveryNone, CreatedAt: now, UpdatedAt: now,
+		ConnectionID: &conn, ProviderMessageID: &pid, Delivery: domain.DeliveryNone, ContentType: in.ContentType,
+		CreatedAt: now, UpdatedAt: now,
 	})
 	if err != nil {
 		return domain.Message{}, false, err
@@ -210,21 +253,50 @@ func (s *Service) RecordIncoming(ctx context.Context, in IncomingMessage) (domai
 	return m, true, s.announce(ctx, NoticeMessageCreated, o.Conversation, &m)
 }
 
+// DeliveryReport is a delivery state a provider reported for a message omni sent.
+type DeliveryReport struct {
+	State domain.Delivery
+	// Code is the provider's failure code (failed only).
+	Code string
+	// PricingCategory and Billable are what the provider says the message costs, if it said.
+	PricingCategory string
+	Billable        *bool
+}
+
 // ApplyDelivery records a delivery state the provider reported for a message omni sent.
-// States only move forward; a late, repeated or unknown one is ignored (false).
-func (s *Service) ApplyDelivery(ctx context.Context, connection uuid.UUID, providerMessageID string, to domain.Delivery, code string) (bool, error) {
-	switch to {
+// States only move forward; a late or repeated one is ignored (false). A message omni has
+// no record of sending is domain.ErrUnknownProviderMessage: its send may not have stored
+// the provider id yet, so the caller may try again later.
+func (s *Service) ApplyDelivery(ctx context.Context, connection uuid.UUID, providerMessageID string, r DeliveryReport) (bool, error) {
+	switch r.State {
 	case domain.DeliverySent, domain.DeliveryDelivered, domain.DeliveryRead, domain.DeliveryFailed:
 	default:
 		return false, nil
 	}
-	ok, err := s.d.Messages.Advance(ctx, connection, providerMessageID, to, code, s.d.Clock.Now())
-	if err != nil || !ok {
+	if len(r.Code) > domain.MaxFailureCodeLen {
+		r.Code = ""
+	}
+	now := s.d.Clock.Now()
+	ok, err := s.d.Messages.Advance(ctx, connection, providerMessageID, r.State, r.Code, now)
+	if err != nil {
 		return false, err
 	}
 	m, err := s.d.Messages.ByProviderID(ctx, connection, providerMessageID)
-	if err != nil {
-		return true, err
+	switch {
+	case errors.Is(err, domain.ErrNotFound):
+		return false, domain.ErrUnknownProviderMessage
+	case err != nil:
+		return ok, err
+	case m.Direction != domain.DirectionOutgoing:
+		return false, nil
+	}
+	if r.PricingCategory != "" || r.Billable != nil {
+		if err := s.d.Messages.SetPricing(ctx, connection, providerMessageID, r.PricingCategory, r.Billable, now); err != nil {
+			return ok, err
+		}
+	}
+	if !ok {
+		return false, nil
 	}
 	return true, s.announceMessage(ctx, NoticeMessageUpdated, m)
 }
@@ -237,7 +309,7 @@ func (s *Service) Deliver(ctx context.Context, tenantID, messageID uuid.UUID) er
 		return domain.ErrJobTenantMismatch
 	}
 	var req DeliveryRequest
-	skip := false
+	skip, noTarget := false, false
 	err := s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
 		m, err := s.d.Messages.Get(ctx, messageID)
 		if errors.Is(err, domain.ErrNotFound) || (err == nil && m.Delivery != domain.DeliveryPending) {
@@ -255,10 +327,31 @@ func (s *Service) Deliver(ctx context.Context, tenantID, messageID uuid.UUID) er
 			return err
 		}
 		req = DeliveryRequest{ConnectionID: conn, Provider: provider, ContactID: c.ContactID, MessageID: m.ID, Body: m.Body}
+		ref, _, err := s.d.Contacts.ReplyTarget(ctx, c.ContactID, conn)
+		switch {
+		case errors.Is(err, domain.ErrNotFound):
+			noTarget = true
+		case err != nil:
+			return err
+		}
+		req.ContactRef = ref
+		if m.ContentType == domain.ContentTemplate && m.TemplateName != nil && m.TemplateLanguage != nil {
+			req.Template = &TemplateRef{Name: *m.TemplateName, Language: *m.TemplateLanguage, Variables: m.TemplateVariables}
+		}
 		return nil
 	})
 	if err != nil || skip {
 		return err
+	}
+	if noTarget {
+		// The contact has no identity on the inbox's connection (a contact created by hand
+		// in another inbox): nothing to send to, ever.
+		return s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+			if err := s.d.Messages.MarkFailed(ctx, messageID, "no_recipient", s.d.Clock.Now()); err != nil {
+				return err
+			}
+			return s.announceStored(ctx, messageID)
+		})
 	}
 	providerID, derr := s.d.Deliverer.Deliver(ctx, req) // network: no transaction open
 	return s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
@@ -269,8 +362,18 @@ func (s *Service) Deliver(ctx context.Context, tenantID, messageID uuid.UUID) er
 				return err
 			}
 			return s.announceStored(ctx, messageID)
+		case errors.Is(derr, domain.ErrDeliveryUnknown):
+			if err := s.d.Messages.MarkUnknown(ctx, messageID, now); err != nil {
+				return err
+			}
+			return s.announceStored(ctx, messageID)
 		case errors.Is(derr, domain.ErrPermanentDelivery):
-			if err := s.d.Messages.MarkFailed(ctx, messageID, "rejected", now); err != nil {
+			code := "rejected"
+			var pe *domain.PermanentError
+			if errors.As(derr, &pe) && pe.Code != "" && len(pe.Code) <= domain.MaxFailureCodeLen {
+				code = pe.Code
+			}
+			if err := s.d.Messages.MarkFailed(ctx, messageID, code, now); err != nil {
 				return err
 			}
 			return s.announceStored(ctx, messageID)

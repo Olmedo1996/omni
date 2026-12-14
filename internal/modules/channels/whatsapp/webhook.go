@@ -37,7 +37,10 @@ func count(kind string) {
 // body into provider-neutral events. It is pure: no network, no database, no logs.
 type Adapter struct{}
 
-var _ channels.Adapter = Adapter{}
+var (
+	_ channels.Adapter    = Adapter{}
+	_ channels.Handshaker = Adapter{}
+)
 
 // Key implements channels.Adapter.
 func (Adapter) Key() string { return Key }
@@ -75,6 +78,11 @@ func Sign(secret, body []byte) string {
 	h := hmac.New(sha256.New, secret)
 	h.Write(body)
 	return "sha256=" + hex.EncodeToString(h.Sum(nil))
+}
+
+// Handshake implements channels.Handshaker.
+func (Adapter) Handshake(urlToken string, q map[string][]string) (string, bool) {
+	return Handshake(urlToken, q)
 }
 
 // Handshake answers Meta's subscription check (GET with hub.mode, hub.verify_token and
@@ -273,6 +281,9 @@ func messageEvent(m message, account string, names, bsuids map[string]string) (c
 		MessageID:  m.ID,
 		OccurredAt: at,
 		AccountRef: account,
+	}
+	if IsPhoneID(m.From) {
+		ev.ContactPhone = "+" + m.From
 	}
 	if n := names[ref]; n != "" {
 		ev.ContactName = clip(n, 200)

@@ -211,6 +211,7 @@ func TestParse_WholeBatch(t *testing.T) {
 	require.Equal(t, "Ana", text.ContactName)
 	require.Equal(t, "hola", text.Text)
 	require.Equal(t, time.Unix(1765700000, 0).UTC(), text.OccurredAt, "Meta's time, not the arrival")
+	require.Equal(t, "+5491100000001", text.ContactPhone, "the wa_id as the contact's phone, as received")
 
 	img := byID["wamid.I1"]
 	require.Equal(t, "5491100000002", img.ContactRef, "no BSUID: the wa_id exactly as received")

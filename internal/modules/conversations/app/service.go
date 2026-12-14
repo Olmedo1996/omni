@@ -62,6 +62,10 @@ type Contacts interface {
 	// is not blocked, deleted or erased. A contact that does not exist (or is another
 	// company's) is domain.ErrNotFound.
 	Writable(ctx context.Context, contact uuid.UUID) (bool, error)
+	// ReplyTarget is how to address the contact on a connection (its id at the provider)
+	// and when it last wrote there (nil: never). domain.ErrNotFound when it has no
+	// identity on the connection.
+	ReplyTarget(ctx context.Context, contact, connection uuid.UUID) (ref string, lastInbound *time.Time, err error)
 }
 
 // ListFilter selects conversations. Zero values mean "any".

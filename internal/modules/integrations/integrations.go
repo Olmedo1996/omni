@@ -52,6 +52,10 @@ type (
 	ProviderInfo = app.Info
 	// Prepared is an account whose fields were validated; Verify and ConnectTx take it.
 	Prepared = app.Prepared
+	// Sending is an active connection with its decrypted credentials (spec 0020).
+	Sending = app.Sending
+	// CredentialsState is whether the provider accepted the credentials when last used.
+	CredentialsState = domain.CredentialsState
 )
 
 // Constants and errors, re-exported.
@@ -60,6 +64,8 @@ const (
 	KindSecret         = domain.KindSecret
 	StatusActive       = domain.StatusActive
 	StatusDisconnected = domain.StatusDisconnected
+	CredentialsOK      = domain.CredentialsOK
+	CredentialsInvalid = domain.CredentialsInvalid
 )
 
 // Errors of the provider contract and the registry, re-exported.
@@ -73,6 +79,7 @@ var (
 	ErrUnknownProvider    = domain.ErrUnknownProvider
 	ErrExternalIDMismatch = domain.ErrExternalIDMismatch
 	ErrNotDisconnected    = domain.ErrNotDisconnected
+	ErrNotActive          = domain.ErrNotActive
 )
 
 // Deps are what the module needs. A zero Deps is enough to register providers (tests).
@@ -181,4 +188,29 @@ func (m *Module) ResolveWebhookSecrets(ctx context.Context, token string) (Conne
 // decides who may see the configuration.
 func (m *Module) List(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Connection, error) {
 	return m.svc.List(ctx, ids)
+}
+
+// SendingCredentials returns an active connection with its decrypted credentials, for an
+// outbound adapter. It opens its own transaction; ctx must have none. The caller must not
+// log or store the credentials.
+func (m *Module) SendingCredentials(ctx context.Context, id uuid.UUID) (Sending, error) {
+	return m.svc.SendingCredentials(ctx, id)
+}
+
+// MarkCredentialsInvalid records that the provider rejected the credentials of version.
+// It reports whether this call changed the state. ctx must have no transaction.
+func (m *Module) MarkCredentialsInvalid(ctx context.Context, id uuid.UUID, version int32) (bool, error) {
+	return m.svc.MarkCredentialsInvalid(ctx, id, version)
+}
+
+// ReplaceCredentialsTx stores new verified credentials of the same account for an active
+// connection, in the transaction of ctx. The webhook token does not change.
+func (m *Module) ReplaceCredentialsTx(ctx context.Context, id uuid.UUID, p Prepared) (Connection, error) {
+	return m.svc.ReplaceCredentialsTx(ctx, id, p)
+}
+
+// PrepareReplacement validates new credentials for an active connection against the
+// account it already has, with no network. Verify it, then call ReplaceCredentialsTx.
+func (m *Module) PrepareReplacement(ctx context.Context, id uuid.UUID, credentials map[string]string) (Prepared, error) {
+	return m.svc.PrepareReplacement(ctx, id, credentials)
 }

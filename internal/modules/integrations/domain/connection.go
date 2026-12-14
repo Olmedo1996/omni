@@ -29,7 +29,20 @@ type Connection struct {
 	ConnectedAt    *time.Time
 	DisconnectedAt *time.Time
 	CreatedAt      time.Time
+	// CredentialsState says whether the provider still accepts the credentials (spec 0020).
+	CredentialsState CredentialsState
+	// CredentialsVersion grows with every change of the credentials.
+	CredentialsVersion int32
 }
+
+// CredentialsState is whether the provider accepted the credentials when last used.
+type CredentialsState string
+
+// The states of the credentials of a connection.
+const (
+	CredentialsOK      CredentialsState = "ok"
+	CredentialsInvalid CredentialsState = "invalid"
+)
 
 // Active reports whether the connection is receiving and sending messages.
 func (c Connection) Active() bool { return c.Status == StatusActive }
@@ -56,6 +69,8 @@ var (
 	ErrExternalIDMismatch = errors.New("integrations: the account is not the one of the connection")
 	// ErrNotDisconnected means a reconnection was asked for a connection that is active.
 	ErrNotDisconnected = errors.New("integrations: the connection is not disconnected")
+	// ErrNotActive means a change that needs an active connection found it disconnected.
+	ErrNotActive = errors.New("integrations: the connection is not active")
 )
 
 // Details is a connection with what only an administrator sees: the configuration

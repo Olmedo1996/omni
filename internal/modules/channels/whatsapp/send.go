@@ -9,6 +9,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -57,10 +58,11 @@ func (s Sender) base(ref string) (map[string]any, error) {
 	return m, nil
 }
 
-func (s Sender) post(ctx context.Context, msg map[string]any) (string, error) {
+func (s Sender) post(ctx context.Context, msg map[string]any) (_ string, err error) {
 	if !numericID.MatchString(s.PhoneNumberID) {
 		return "", ErrBadRecipient
 	}
+	defer func(start time.Time) { observeSend(ctx, start, err) }(time.Now())
 	var out sendResponse
 	if err := s.Graph.call(ctx, http.MethodPost, s.PhoneNumberID+"/messages", s.AccessToken, nil, msg, &out); err != nil {
 		return "", err

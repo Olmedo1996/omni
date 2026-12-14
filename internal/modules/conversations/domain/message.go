@@ -50,7 +50,7 @@ const (
 )
 
 // Rank orders the confirmed states; a state only moves to a higher rank (monotonic).
-// Failed shares the rank of sent: it is only valid before the provider confirmed anything.
+// Failed shares the rank of sent; CanAdvance says when it applies.
 func (d Delivery) Rank() int {
 	switch d {
 	case DeliverySent, DeliveryFailed:
@@ -66,7 +66,9 @@ func (d Delivery) Rank() int {
 // CanAdvance reports whether a message in state d may be moved to next by a provider report.
 func (d Delivery) CanAdvance(next Delivery) bool {
 	if next == DeliveryFailed {
-		return d == DeliveryPending || d == DeliveryUnknown
+		// A provider may report a failure after accepting the message (spec 0020 §5.4),
+		// never after it was delivered or read.
+		return d == DeliveryPending || d == DeliveryUnknown || d == DeliverySent
 	}
 	return d.Rank() < next.Rank()
 }
@@ -85,9 +87,56 @@ type Message struct {
 	ProviderMessageID  *string
 	Delivery           Delivery
 	FailureCode        *string
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
+	// ContentType is what the message holds (ContentText unless a provider says otherwise).
+	ContentType string
+	// Template* are set on a message sent with a provider template; Body is the text
+	// already filled in, TemplateVariables the values the provider needs to send it.
+	TemplateName      *string
+	TemplateLanguage  *string
+	TemplateVariables map[string]string
+	// What the provider says an outgoing message costs (last report wins).
+	PricingCategory *string
+	Billable        *bool
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
 }
+
+// Content types of a message (spec 0020). Only text is fully supported; the rest are shown
+// as a card with the caption until the attachments spec.
+const (
+	ContentText        = "text"
+	ContentImage       = "image"
+	ContentAudio       = "audio"
+	ContentVideo       = "video"
+	ContentDocument    = "document"
+	ContentSticker     = "sticker"
+	ContentLocation    = "location"
+	ContentContacts    = "contacts"
+	ContentUnsupported = "unsupported"
+	ContentTemplate    = "template"
+)
+
+// ValidIncomingContent reports whether t is a content type a contact can send ("" is text).
+func ValidIncomingContent(t string) bool {
+	switch t {
+	case "", ContentText, ContentImage, ContentAudio, ContentVideo, ContentDocument, ContentSticker,
+		ContentLocation, ContentContacts, ContentUnsupported:
+		return true
+	}
+	return false
+}
+
+// MaxFailureCodeLen bounds a provider failure code.
+const MaxFailureCodeLen = 64
+
+// PermanentError is a permanent delivery failure with the provider's code (such as Meta's
+// 131047). It is ErrPermanentDelivery for errors.Is.
+type PermanentError struct{ Code string }
+
+func (e *PermanentError) Error() string { return ErrPermanentDelivery.Error() + " (" + e.Code + ")" }
+
+// Is makes a PermanentError match ErrPermanentDelivery.
+func (e *PermanentError) Is(target error) bool { return target == ErrPermanentDelivery }
 
 // Errors of messaging.
 var (
@@ -97,6 +146,12 @@ var (
 	ErrConversationResolved = errors.New("conversations: the conversation is resolved")
 	// ErrPermanentDelivery: the provider will never accept this message; do not retry.
 	ErrPermanentDelivery = errors.New("conversations: permanent delivery failure")
+	// ErrDeliveryUnknown: the provider may have taken the message but did not say so (a
+	// timeout after sending). The message becomes unknown and is not retried on its own.
+	ErrDeliveryUnknown = errors.New("conversations: delivery outcome unknown")
+	// ErrUnknownProviderMessage: a provider reported the state of a message omni has not
+	// stored as sent (yet).
+	ErrUnknownProviderMessage = errors.New("conversations: no message with that provider id")
 )
 
 // ValidateBody checks the text of a message or note.

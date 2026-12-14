@@ -7,7 +7,8 @@
 --
 -- messages: what kind of content a message is (a WhatsApp image arrives as a placeholder card
 -- until the attachments spec), the template it was sent with, and what the provider says it
--- costs (pricing category and whether it is billable; the last report wins).
+-- costs (pricing category and whether it is billable; the last report wins). A template
+-- message keeps the values of its variables so the delivery job can send it.
 --
 -- channel_connections: whether the provider accepts the stored credentials. A send that the
 -- provider refuses for an expired or revoked token marks them invalid once; replacing the
@@ -23,6 +24,11 @@ ALTER TABLE messages
                                 'location', 'contacts', 'unsupported', 'template')),
     ADD COLUMN template_name     text    NULL CHECK (char_length(template_name) BETWEEN 1 AND 512),
     ADD COLUMN template_language text    NULL CHECK (char_length(template_language) BETWEEN 1 AND 16),
+    -- The values of the body variables, kept so the delivery job can send them (an object
+    -- of short strings; the rendered text is in body).
+    ADD COLUMN template_variables jsonb  NULL
+        CHECK (template_variables IS NULL OR (jsonb_typeof(template_variables) = 'object'
+                                              AND octet_length(template_variables::text) <= 32768)),
     ADD COLUMN pricing_category  text    NULL CHECK (char_length(pricing_category) BETWEEN 1 AND 64),
     ADD COLUMN billable          boolean NULL;
 ALTER TABLE messages ADD CONSTRAINT messages_template_named
@@ -43,6 +49,7 @@ ALTER TABLE messages DROP CONSTRAINT messages_template_named;
 ALTER TABLE messages
     DROP COLUMN billable,
     DROP COLUMN pricing_category,
+    DROP COLUMN template_variables,
     DROP COLUMN template_language,
     DROP COLUMN template_name,
     DROP COLUMN content_type;

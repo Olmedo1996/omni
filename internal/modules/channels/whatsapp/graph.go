@@ -167,7 +167,9 @@ func (c *Client) call(ctx context.Context, method, path, token string, query url
 	if resp.StatusCode >= 300 {
 		var ge graphError
 		_ = json.Unmarshal(raw, &ge)
-		return &Error{Class: classify(resp.StatusCode, ge.Error.Code), Status: resp.StatusCode, Code: ge.Error.Code, Subcode: ge.Error.Subcode}
+		e := &Error{Class: classify(resp.StatusCode, ge.Error.Code), Status: resp.StatusCode, Code: ge.Error.Code, Subcode: ge.Error.Subcode}
+		observeAPIError(ctx, e)
+		return e
 	}
 	if out != nil {
 		if err := json.Unmarshal(raw, out); err != nil {

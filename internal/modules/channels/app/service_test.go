@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -28,6 +29,7 @@ var (
 type fakeResolver struct {
 	err  error
 	prov string
+	ext  string
 }
 
 func (f fakeResolver) ResolveWebhookSecrets(_ context.Context, token string) (app.Connection, map[string]string, error) {
@@ -37,7 +39,7 @@ func (f fakeResolver) ResolveWebhookSecrets(_ context.Context, token string) (ap
 	if token != "good" {
 		return app.Connection{}, nil, domain.ErrUnknownWebhook
 	}
-	return app.Connection{ID: connID, TenantID: tenant, Provider: f.prov}, map[string]string{"signing_secret": "s"}, nil
+	return app.Connection{ID: connID, TenantID: tenant, Provider: f.prov, ExternalID: f.ext}, map[string]string{"signing_secret": "s"}, nil
 }
 
 type fakeAdapter struct {
@@ -130,10 +132,12 @@ type fakeContacts struct {
 	blocked bool
 	err     error
 	calls   int
+	inputs  []app.ResolveInput
 }
 
-func (c *fakeContacts) ResolveByIdentity(context.Context, app.ResolveInput) (app.Resolved, error) {
+func (c *fakeContacts) ResolveByIdentity(_ context.Context, in app.ResolveInput) (app.Resolved, error) {
 	c.calls++
+	c.inputs = append(c.inputs, in)
 	return app.Resolved{ContactID: uuid.New(), Blocked: c.blocked}, c.err
 }
 
@@ -370,4 +374,67 @@ func TestPurgeReceipts_VisitsEveryCompanyInBatches(t *testing.T) {
 		require.Equal(t, t0.Add(-app.ReceiptRetention), cut)
 	}
 	require.Equal(t, 30*24*time.Hour, app.ReceiptRetention)
+}
+
+func TestReceive_DropsEventsOfAnotherAccount(t *testing.T) {
+	mine, foreign, unnamed := msg("e1"), msg("e2"), msg("e3")
+	mine.AccountRef, foreign.AccountRef = "acct-1", "acct-2"
+	e := newEnv(t, mine, foreign, unnamed)
+	e.svc = app.NewService(app.Deps{
+		Resolver: fakeResolver{prov: "fake", ext: "acct-1"}, Tx: e.tx, Repo: e.repo, Enqueuer: e.enq, Contacts: e.contacts,
+		Sink: e.sink, Clock: fixedClock{}, IDs: seqIDs{}, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+	})
+	require.NoError(t, e.svc.RegisterAdapter(e.adapter))
+	got, err := e.receive()
+	require.NoError(t, err)
+	require.Equal(t, 2, got.Events, "the event for acct-2 never gets a receipt")
+	require.False(t, e.repo.seen["e2"])
+	require.True(t, e.repo.seen["e1"] && e.repo.seen["e3"])
+}
+
+func processOne(t *testing.T, e *env) (uuid.UUID, error) {
+	t.Helper()
+	_, err := e.receive()
+	require.NoError(t, err)
+	require.Len(t, e.enq.ids, 1)
+	id := e.enq.ids[0]
+	return id, e.svc.Process(ptenancy.WithTenantID(context.Background(), tenant), tenant, id)
+}
+
+func TestProcess_StatusOfAnUnknownMessageIsSnoozedThenDiscarded(t *testing.T) {
+	st := domain.InboundEvent{EventID: "w1:read", Kind: domain.KindStatus, ContactRef: "c1", MessageID: "w1", Status: domain.StatusRead,
+		OccurredAt: t0.Add(-time.Minute)}
+	e := newEnv(t, st)
+	e.sink.err = fmt.Errorf("wrapped: %w", domain.ErrNotYet)
+	id, err := processOne(t, e)
+	var snooze *domain.SnoozeError
+	require.ErrorAs(t, err, &snooze)
+	require.Equal(t, domain.NotYetRetry, snooze.After)
+	require.Equal(t, domain.ReceiptPending, e.repo.rows[id].Status, "kept for the next try")
+
+	old := st
+	old.EventID, old.OccurredAt = "w2:read", t0.Add(-domain.NotYetWindow-time.Second)
+	e = newEnv(t, old)
+	e.sink.err = domain.ErrNotYet
+	id, err = processOne(t, e)
+	require.NoError(t, err)
+	require.Equal(t, [2]string{domain.ReceiptDiscarded, domain.OutcomeUnknownMessage}, e.repo.finished[id])
+}
+
+func TestProcess_MessageCarriesWhenTheContactWrote(t *testing.T) {
+	m := msg("e1")
+	m.OccurredAt = t0.Add(-time.Hour)
+	st := domain.InboundEvent{EventID: "w1:read", Kind: domain.KindStatus, ContactRef: "c1", MessageID: "w1", Status: domain.StatusRead, OccurredAt: t0}
+	e := newEnv(t, m, st)
+	_, err := e.receive()
+	require.NoError(t, err)
+	for _, id := range e.enq.ids {
+		require.NoError(t, e.svc.Process(ptenancy.WithTenantID(context.Background(), tenant), tenant, id))
+	}
+	require.Len(t, e.contacts.inputs, 2)
+	var times []time.Time
+	for _, in := range e.contacts.inputs {
+		times = append(times, in.InboundAt)
+	}
+	require.ElementsMatch(t, []time.Time{t0.Add(-time.Hour), {}}, times, "only a message opens the window")
 }

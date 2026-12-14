@@ -32,6 +32,13 @@ func (s *Service) Process(ctx context.Context, tenantID, receiptID uuid.UUID) er
 			return nil
 		}
 		status, outcome, err := s.decide(ctx, r)
+		if errors.Is(err, domain.ErrNotYet) {
+			if s.d.Clock.Now().Sub(r.Event.OccurredAt) < domain.NotYetWindow {
+				// Rolls the transaction back: the receipt stays pending for the next try.
+				return &domain.SnoozeError{After: domain.NotYetRetry}
+			}
+			status, outcome, err = domain.ReceiptDiscarded, domain.OutcomeUnknownMessage, nil
+		}
 		if err != nil {
 			return err
 		}
@@ -54,9 +61,12 @@ func (s *Service) decide(ctx context.Context, r Receipt) (status, outcome string
 	default:
 		return domain.ReceiptDiscarded, domain.OutcomeUnsupported, nil
 	}
-	res, err := s.d.Contacts.ResolveByIdentity(ctx, ResolveInput{
-		ConnectionID: r.ConnectionID, ExternalID: r.Event.ContactRef, ProfileName: r.Event.ContactName,
-	})
+	in := ResolveInput{ConnectionID: r.ConnectionID, ExternalID: r.Event.ContactRef, ProfileName: r.Event.ContactName,
+		MatchPhone: r.Event.ContactPhone}
+	if r.Kind == domain.KindMessage {
+		in.InboundAt = r.Event.OccurredAt
+	}
+	res, err := s.d.Contacts.ResolveByIdentity(ctx, in)
 	if err != nil {
 		return "", "", fmt.Errorf("channels: resolve contact: %w", err)
 	}
@@ -65,6 +75,9 @@ func (s *Service) decide(ctx context.Context, r Receipt) (status, outcome string
 	}
 	if s.d.Sink != nil {
 		if err := s.d.Sink.Accept(ctx, Accepted{ReceiptID: r.ID, ConnectionID: r.ConnectionID, ContactID: res.ContactID, Event: r.Event}); err != nil {
+			if errors.Is(err, domain.ErrNotYet) {
+				return "", "", domain.ErrNotYet
+			}
 			return "", "", fmt.Errorf("channels: accept event: %w", err)
 		}
 	}

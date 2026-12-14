@@ -29,6 +29,9 @@ type Adapter interface {
 type Connection struct {
 	ID, TenantID uuid.UUID
 	Provider     string
+	// ExternalID is the account id at the provider. An event addressed to another account
+	// (InboundEvent.AccountRef) is dropped: the company comes from the token only.
+	ExternalID string
 }
 
 // Resolver finds the active connection of a webhook token and its decrypted credentials
@@ -88,6 +91,10 @@ type (
 		ConnectionID uuid.UUID
 		ExternalID   string
 		ProfileName  string
+		MatchPhone   string
+		// InboundAt is when the contact wrote (zero for delivery states). The contact
+		// module keeps the latest one per identity: it opens the reply window (spec 0020).
+		InboundAt time.Time
 	}
 	// Resolved is the contact of a sender; Blocked means the message is discarded.
 	Resolved struct {

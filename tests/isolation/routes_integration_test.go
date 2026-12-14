@@ -29,7 +29,8 @@ func TestServedRoutesAreTheContract(t *testing.T) {
 	// signature authenticate it (spec 0010) and its attacks are in internal/bootstrap.
 	// The realtime WebSocket (spec 0013) is the other one: a socket has no JSON contract; it
 	// uses the session and the conversations.read permission, and is tested in internal/bootstrap.
-	contract := []string{"POST /webhooks/{provider}/{token}", "GET /api/v1/realtime"}
+	// The GET of the webhook is the provider's URL check (spec 0020, Meta's hub.challenge).
+	contract := []string{"POST /webhooks/{provider}/{token}", "GET /webhooks/{provider}/{token}", "GET /api/v1/realtime"}
 	for _, op := range realContract(t) {
 		contract = append(contract, op.Method+" "+op.Path)
 	}

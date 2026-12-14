@@ -14,6 +14,7 @@ import (
 
 	"github.com/Olmedo1996/omni/internal/modules/channels"
 	"github.com/Olmedo1996/omni/internal/modules/channels/simulator"
+	"github.com/Olmedo1996/omni/internal/modules/channels/whatsapp"
 	"github.com/Olmedo1996/omni/internal/modules/contacts"
 	"github.com/Olmedo1996/omni/internal/modules/conversations"
 	"github.com/Olmedo1996/omni/internal/modules/identity"
@@ -96,7 +97,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	tms := teams.New(teams.Deps{Pool: pool, Logger: logger, Tenancy: ten, Identity: ident})
 	conv := conversations.New(conversations.Deps{
 		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb, integrations: integ}, Contacts: conversationContacts{contacts: con},
-		Teams: tms, Jobs: conversationJobs(infra.Jobs), Deliverer: simulatorDeliverer{}, Publisher: conversationPublisher{},
+		Teams: tms, Jobs: conversationJobs(infra.Jobs), Deliverer: deliverers(cfg, integ), Publisher: conversationPublisher{},
 	})
 	rt := realtime.New(realtime.Deps{
 		Pool: pool, Logger: logger, Access: realtimeAccess{tenancy: ten, inboxes: inb}, PublicOrigin: cfg.Auth.PublicOrigin(),
@@ -109,6 +110,11 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	})
 	if cfg.SimulatorEnabled {
 		if err := chn.RegisterAdapter(simulator.New()); err != nil {
+			return nil, fmt.Errorf("bootstrap: %w", err)
+		}
+	}
+	if cfg.WhatsApp.Enabled {
+		if err := chn.RegisterAdapter(whatsapp.Adapter{}); err != nil {
 			return nil, fmt.Errorf("bootstrap: %w", err)
 		}
 	}
@@ -155,6 +161,11 @@ func buildIntegrations(cfg config.Config, pool *pgxpool.Pool, infra Infra, logge
 			return nil, fmt.Errorf("bootstrap: %w", err)
 		}
 	}
+	if cfg.WhatsApp.Enabled {
+		if err := m.Register(whatsapp.Provider{Graph: graphClient(cfg)}); err != nil {
+			return nil, fmt.Errorf("bootstrap: %w", err)
+		}
+	}
 	for _, p := range infra.Providers {
 		if err := m.Register(p); err != nil {
 			return nil, fmt.Errorf("bootstrap: %w", err)
@@ -162,6 +173,23 @@ func buildIntegrations(cfg config.Config, pool *pgxpool.Pool, infra Infra, logge
 	}
 	m.Freeze()
 	return m, nil
+}
+
+// graphClient is the Cloud API client of the installation (one Graph API version).
+func graphClient(cfg config.Config) *whatsapp.Client {
+	return whatsapp.NewClient(cfg.WhatsApp.GraphBaseURL, cfg.WhatsApp.GraphAPIVersion)
+}
+
+// deliverers are the outbound adapters of the enabled providers, by provider key.
+func deliverers(cfg config.Config, integ *integrations.Module) providerDeliverer {
+	d := providerDeliverer{}
+	if cfg.SimulatorEnabled {
+		d[simulator.Key] = simulatorDeliverer{}
+	}
+	if cfg.WhatsApp.Enabled {
+		d[whatsapp.Key] = whatsappDeliverer{integrations: integ, graph: graphClient(cfg)}
+	}
+	return d
 }
 
 // rateLimits are the policies of every module, for one keyed limiter.
@@ -222,7 +250,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	})
 	conv := conversations.New(conversations.Deps{
 		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb, integrations: integ}, Contacts: conversationContacts{contacts: con},
-		Teams: teams.New(teams.Deps{Pool: pool, Logger: logger, Tenancy: ten, Identity: ident}), Deliverer: simulatorDeliverer{}, Publisher: conversationPublisher{},
+		Teams: teams.New(teams.Deps{Pool: pool, Logger: logger, Tenancy: ten, Identity: ident}), Deliverer: deliverers(cfg, integ), Publisher: conversationPublisher{},
 	})
 	conv.AddWorkers(ws)
 	channels.New(channels.Deps{

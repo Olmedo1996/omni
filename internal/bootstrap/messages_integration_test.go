@@ -97,8 +97,12 @@ func TestMessaging_EndToEnd(t *testing.T) {
 	deliver(simulator.Status("st-1", "ana", providerID, "read", now))
 	require.Equal(t, "read", state())
 	deliver(simulator.Status("st-2", "ana", providerID, "delivered", now), simulator.Status("st-3", "ana", providerID, "failed", now),
-		simulator.Status("st-4", "ana", "pm-unknown", "delivered", now))
+		simulator.Status("st-4", "ana", "pm-unknown", "delivered", now.Add(-11*time.Minute)))
 	require.Equal(t, "read", state(), "a late delivered or failed never moves a read message back")
+	// Spec 0020 §4: a state of a message never stored as sent is retried for 10 minutes
+	// after it happened, then discarded (an old one at once).
+	require.Equal(t, 1, e.Count(`SELECT count(*) FROM webhook_receipts WHERE tenant_id = $1 AND provider_event_id = 'st-4'
+		AND status = 'discarded' AND outcome = 'unknown_message'`, tenant))
 
 	// A note is stored, never delivered, and works on a resolved conversation; a message does not.
 	note := testkit.Decode[msgBody](t, admin.Do(http.MethodPost, url+"/messages",

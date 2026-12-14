@@ -7,6 +7,9 @@ import (
 	"log/slog"
 	"net/http"
 
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
+
 	"github.com/Olmedo1996/omni/internal/modules/channels/domain"
 	ptenancy "github.com/Olmedo1996/omni/internal/platform/tenancy"
 )
@@ -58,6 +61,7 @@ func (s *Service) Receive(ctx context.Context, provider, token string, header ht
 		return Received{}, domain.ErrMalformed
 	}
 
+	events = dropForeign(ctx, conn, events)
 	var out Received
 	out.Events = len(events)
 	err = s.d.Tx.WithTenant(ptenancy.WithTenantID(ctx, conn.TenantID), func(ctx context.Context) error {
@@ -87,6 +91,61 @@ func (s *Service) Receive(ctx context.Context, provider, token string, header ht
 	if err != nil {
 		s.d.Logger.LogAttrs(ctx, slog.LevelError, "channels: cannot store webhook", slog.String("connection_id", conn.ID.String()))
 		return Received{}, domain.ErrUnavailable
+	}
+	return out, nil
+}
+
+// dropForeign removes the events addressed to another account of the provider than the
+// connection's. The connection was found by the URL token, so such an event is either a
+// misconfigured app at the provider or someone replaying a body elsewhere: it is counted
+// and never looked up under another connection.
+func dropForeign(ctx context.Context, conn Connection, events []domain.InboundEvent) []domain.InboundEvent {
+	if conn.ExternalID == "" {
+		return events
+	}
+	kept := events[:0]
+	for _, e := range events {
+		if e.AccountRef != "" && e.AccountRef != conn.ExternalID {
+			foreignEvents.Add(ctx, 1, metric.WithAttributes(attribute.String("provider", conn.Provider)))
+			continue
+		}
+		kept = append(kept, e)
+	}
+	return kept
+}
+
+// Handshaker is implemented by an adapter whose provider checks the webhook URL with a GET
+// before sending events (Meta's hub.challenge). urlToken is the token of the URL, already
+// matched to an active connection; it returns the body to answer with.
+type Handshaker interface {
+	Handshake(urlToken string, query map[string][]string) (string, bool)
+}
+
+// Handshake answers a provider's subscription check of a webhook URL. It is rate limited
+// like the webhooks themselves. An unknown token, provider or one without a handshake is
+// ErrUnknownWebhook; a check that does not match is ErrHandshakeRefused.
+func (s *Service) Handshake(ctx context.Context, provider, token string, query map[string][]string) (string, error) {
+	conn, _, err := s.d.Resolver.ResolveWebhookSecrets(ctx, token)
+	switch {
+	case errors.Is(err, domain.ErrUnknownWebhook):
+		return "", domain.ErrUnknownWebhook
+	case err != nil:
+		return "", domain.ErrUnavailable
+	}
+	h, ok := s.adapters[conn.Provider].(Handshaker)
+	if conn.Provider != provider || !ok {
+		return "", domain.ErrUnknownWebhook
+	}
+	if s.d.Limiter != nil {
+		if allowed, retry := s.d.Limiter.Allow(ctx, PolicyWebhook, conn.ID.String()); !allowed {
+			return "", &domain.RateLimitedError{RetryAfter: retry}
+		}
+	}
+	out, ok := h.Handshake(token, query)
+	if !ok {
+		s.d.Logger.LogAttrs(ctx, slog.LevelWarn, "channels: webhook handshake refused",
+			slog.String("connection_id", conn.ID.String()), slog.String("provider", provider))
+		return "", domain.ErrHandshakeRefused
 	}
 	return out, nil
 }

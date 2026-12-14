@@ -42,6 +42,12 @@ type (
 	Deliverer = app.Deliverer
 	// DeliveryRequest is what a provider needs to send one message.
 	DeliveryRequest = app.DeliveryRequest
+	// TemplateRef is a provider template to send with its variables.
+	TemplateRef = app.TemplateRef
+	// DeliveryReport is a delivery state a provider reported.
+	DeliveryReport = app.DeliveryReport
+	// PermanentError is a permanent delivery failure with the provider's code.
+	PermanentError = domain.PermanentError
 	// Message is an entry of a conversation.
 	Message = domain.Message
 	// IncomingMessage is a message of a contact accepted by ingestion.
@@ -64,8 +70,22 @@ const (
 	DeliveryFailed    = domain.DeliveryFailed
 )
 
-// ErrPermanentDelivery wraps the failures a retry cannot fix (the message is marked failed).
-var ErrPermanentDelivery = domain.ErrPermanentDelivery
+// Errors of delivery.
+var (
+	// ErrPermanentDelivery wraps the failures a retry cannot fix (the message is marked failed).
+	ErrPermanentDelivery = domain.ErrPermanentDelivery
+	// ErrDeliveryUnknown: the provider may have taken the message (it becomes unknown).
+	ErrDeliveryUnknown = domain.ErrDeliveryUnknown
+	// ErrUnknownProviderMessage: a state for a message not stored as sent (yet).
+	ErrUnknownProviderMessage = domain.ErrUnknownProviderMessage
+)
+
+// Content types of a message.
+const (
+	ContentText        = domain.ContentText
+	ContentUnsupported = domain.ContentUnsupported
+	ContentTemplate    = domain.ContentTemplate
+)
 
 // Statuses.
 const (
@@ -130,8 +150,8 @@ func (m *Module) RecordIncoming(ctx context.Context, in IncomingMessage) (Messag
 
 // ApplyDelivery records a delivery state the provider reported for an outgoing message;
 // states only move forward. False means it was late, repeated or for an unknown message.
-func (m *Module) ApplyDelivery(ctx context.Context, connection uuid.UUID, providerMessageID string, to Delivery, code string) (bool, error) {
-	return m.svc.ApplyDelivery(ctx, connection, providerMessageID, to, code)
+func (m *Module) ApplyDelivery(ctx context.Context, connection uuid.UUID, providerMessageID string, r DeliveryReport) (bool, error) {
+	return m.svc.ApplyDelivery(ctx, connection, providerMessageID, r)
 }
 
 // AddWorkers registers the worker that delivers outgoing messages.

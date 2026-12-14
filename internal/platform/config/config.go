@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"log/slog"
 	"net/netip"
+	"net/url"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -73,6 +75,8 @@ type Config struct {
 	// SimulatorEnabled registers the simulator channel (spec 0009, SIMULATOR_ENABLED).
 	// Default: on in development and test, off in production.
 	SimulatorEnabled bool
+	// WhatsApp configures the WhatsApp Cloud API channel (spec 0020).
+	WhatsApp WhatsApp
 	// DatabaseURL connects as the application user (api, worker, all): a member of
 	// omni_app without owner rights, so row level security applies.
 	DatabaseURL string
@@ -168,7 +172,52 @@ func LoadFrom(role Role, getenv func(string) string) (Config, error) {
 	if err := loadEncryption(&cfg, role, getenv); err != nil {
 		return Config{}, err
 	}
+	if err := loadWhatsApp(&cfg, getenv); err != nil {
+		return Config{}, err
+	}
 	return cfg, nil
+}
+
+// WhatsApp configures the WhatsApp Cloud API channel (spec 0020). The account data of each
+// number (ids, token, App Secret) is per connection and typed in the inbox form, never here.
+type WhatsApp struct {
+	// Enabled registers the provider (WHATSAPP_ENABLED, default false).
+	Enabled bool
+	// GraphAPIVersion is the Graph API version of the whole installation
+	// (WHATSAPP_GRAPH_API_VERSION, such as v24.0). Empty uses the version the adapter pins.
+	GraphAPIVersion string
+	// GraphBaseURL replaces https://graph.facebook.com (WHATSAPP_GRAPH_BASE_URL): only for
+	// a fake Meta in tests and local runs, never accepted in production.
+	GraphBaseURL string
+}
+
+var graphVersion = regexp.MustCompile(`^v[0-9]{1,3}\.[0-9]{1,2}$`)
+
+func loadWhatsApp(cfg *Config, getenv func(string) string) error {
+	if v := getenv("WHATSAPP_ENABLED"); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return fmt.Errorf("config: WHATSAPP_ENABLED %q is not true or false", v)
+		}
+		cfg.WhatsApp.Enabled = b
+	}
+	if v := strings.TrimSpace(getenv("WHATSAPP_GRAPH_API_VERSION")); v != "" {
+		if !graphVersion.MatchString(v) {
+			return fmt.Errorf("config: WHATSAPP_GRAPH_API_VERSION %q is not like v24.0", v)
+		}
+		cfg.WhatsApp.GraphAPIVersion = v
+	}
+	if v := strings.TrimSpace(getenv("WHATSAPP_GRAPH_BASE_URL")); v != "" {
+		if cfg.Env == Production {
+			return errors.New("config: WHATSAPP_GRAPH_BASE_URL is for tests and cannot be set with APP_ENV=production")
+		}
+		u, err := url.Parse(v)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
+			return fmt.Errorf("config: WHATSAPP_GRAPH_BASE_URL %q is not an http(s) URL", v)
+		}
+		cfg.WhatsApp.GraphBaseURL = strings.TrimRight(v, "/")
+	}
+	return nil
 }
 
 func loadRateLimit(cfg *Config, role Role, getenv func(string) string) error {

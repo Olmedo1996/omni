@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -20,6 +21,9 @@ type ResolveInput struct {
 	MatchPhone, MatchEmail string
 	// ProfileName is the name the provider shows; it fills the name only if there is none.
 	ProfileName string
+	// InboundAt is when the contact wrote, as the provider says (zero: not a message). It
+	// moves the identity's last_inbound_at forward, which opens the reply window.
+	InboundAt time.Time
 }
 
 // ResolveResult is the contact of a sender. Blocked means the message must be discarded:
@@ -56,6 +60,9 @@ func (s *Service) ResolveByIdentity(ctx context.Context, in ResolveInput) (Resol
 	// lock (its identity is gone by then) or a concurrent insert could not be read yet.
 	for range 2 {
 		res, retry, err := s.resolveOnce(ctx, in, h)
+		if err == nil && !retry && !in.InboundAt.IsZero() {
+			err = s.d.Repo.TouchInbound(ctx, in.ConnectionID, in.ExternalID, in.InboundAt)
+		}
 		if err != nil || !retry {
 			return res, err
 		}
@@ -262,4 +269,11 @@ func (s *Service) IsBlocked(ctx context.Context, id uuid.UUID) (bool, error) {
 // transaction of ctx and checks no permission: it is for other modules.
 func (s *Service) GetContact(ctx context.Context, id uuid.UUID) (domain.Contact, error) {
 	return s.d.Repo.GetContact(ctx, id, LockNone)
+}
+
+// ReplyIdentity returns the identity to answer the contact on a connection: the one it
+// wrote from last. It runs in the transaction of ctx; no permission check (callers are
+// other modules that already checked theirs).
+func (s *Service) ReplyIdentity(ctx context.Context, contactID, connectionID uuid.UUID) (domain.Identity, error) {
+	return s.d.Repo.ReplyIdentity(ctx, contactID, connectionID)
 }
