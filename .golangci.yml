@@ -207,6 +207,23 @@ linters:
           deny:
             - pkg: github.com/Olmedo1996/omni/internal/modules/teams/adapters
               desc: los casos de uso dependen de puertos (app/ports.go), no de adaptadores
+        # ---- módulo sso ----
+        sso-internals:
+          list-mode: lax
+          files: ["**/internal/modules/**", "!**/internal/modules/sso/**"]
+          deny:
+            - pkg: github.com/Olmedo1996/omni/internal/modules/sso/domain
+              desc: importa solo el paquete raíz del módulo (sso)
+            - pkg: github.com/Olmedo1996/omni/internal/modules/sso/app
+              desc: importa solo el paquete raíz del módulo (sso)
+            - pkg: github.com/Olmedo1996/omni/internal/modules/sso/adapters
+              desc: importa solo el paquete raíz del módulo (sso)
+        sso-app-no-adapters:
+          list-mode: lax
+          files: ["**/internal/modules/sso/app/**"]
+          deny:
+            - pkg: github.com/Olmedo1996/omni/internal/modules/sso/adapters
+              desc: los casos de uso dependen de puertos (app/ports.go), no de adaptadores
   exclusions:
     generated: strict
     paths:

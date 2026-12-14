@@ -64,6 +64,15 @@ if [ -d cmd/faketelegram ]; then
   PIDS+=("$!")
 fi
 
+# Proveedor OIDC falso (spec 0022), cuando el inicio de sesión por empresa está en el árbol.
+if [ -d cmd/fakeoidc ]; then
+  export SSO_ENABLED=true
+  export OIDC_ALLOW_PRIVATE_NETWORK=true
+  go build -o "$WORK/fakeoidc" ./cmd/fakeoidc
+  "$WORK/fakeoidc" >"$WORK/fakeoidc.log" 2>&1 &
+  PIDS+=("$!")
+fi
+
 "$WORK/omni" migrate up
 bash scripts/db/create-app-user.sh
 "$WORK/omni" all >"$WORK/omni.log" 2>&1 &
