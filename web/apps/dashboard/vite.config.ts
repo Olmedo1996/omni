@@ -4,6 +4,8 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
+import { devProxy } from './dev-proxy.ts';
+
 // Routes are code-based, declared by each module (ADR-0036): no router plugin or generated tree.
 export default defineConfig({
   plugins: [react(), tailwindcss()],
@@ -13,8 +15,6 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
-    // In development the API runs on :8080; the dashboard calls relative /api/... URLs.
-    // /webhooks too: the webhook URL of an inbox is built on APP_PUBLIC_URL (this server in development).
-    proxy: { '/api': 'http://127.0.0.1:8080', '/webhooks': 'http://127.0.0.1:8080' },
+    proxy: devProxy,
   },
 });
