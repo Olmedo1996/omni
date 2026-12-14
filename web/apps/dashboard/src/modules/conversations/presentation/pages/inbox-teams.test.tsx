@@ -123,7 +123,7 @@ describe('inbox teams (spec 0019)', () => {
     );
     const user = userEvent.setup();
     renderApp('/');
-    const row = await screen.findByRole('link', { name: 'Conversación n.º 7' });
+    const row = await screen.findByRole('link', { name: /^Conversación n\.º 7\b/ });
     expect(await within(row).findByText('Facturación')).toBeInTheDocument();
 
     const nav = screen.getByRole('navigation', { name: 'Principal' });

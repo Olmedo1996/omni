@@ -96,9 +96,10 @@ function Row({ c, active, team }: { c: Conversation; active: boolean; team: stri
       params={{ conversationId: c.id }}
       search={{ team }}
       aria-current={active ? 'true' : undefined}
-      aria-label={t('conversations.row.number', { number: c.number })}
       className={cn('flex gap-3 border-b px-3 py-3 text-sm hover:bg-muted/60', active && 'bg-muted')}
     >
+      {/* The row is named by what it shows, after its number: an aria-label would hide the contact and the message. */}
+      <span className="sr-only">{t('conversations.row.number', { number: c.number })}, </span>
       <Avatar size="lg" aria-hidden="true">
         <AvatarFallback>{initials(name)}</AvatarFallback>
       </Avatar>
