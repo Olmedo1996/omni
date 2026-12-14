@@ -28,7 +28,8 @@ test('an admin creates a team and adds an agent, who sees it in the menu', async
   await page.getByRole('combobox', { name: 'Añadir a una persona' }).click();
   await page.getByRole('option', { name: agent.name }).click();
   await page.getByRole('button', { name: 'Añadir' }).click();
-  await expect(page.getByRole('cell', { name: new RegExp(agent.name) })).toBeVisible();
+  // The row's remove button carries the full name, so it identifies the new member's row alone.
+  await expect(page.getByRole('button', { name: `Quitar a ${agent.name}`, exact: true })).toBeVisible();
 
   // The agent finds the team under Teams and opens its view of the inbox.
   await agent.page.reload();
