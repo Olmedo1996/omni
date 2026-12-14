@@ -40,3 +40,11 @@ WHERE id = @id AND email_verified_at IS NULL;
 SELECT id, email, display_name, email_verified_at, locale, time_zone
 FROM users
 WHERE id = ANY(@ids::uuid[]);
+
+-- name: InsertVerifiedUserIfAbsent :one
+-- Spec 0022: a person created by their company's provider, with the email the company
+-- owns (verified domain), so confirmed from the start. No row if the email exists.
+INSERT INTO users (id, email, display_name, locale, time_zone, email_verified_at, created_at, updated_at)
+VALUES (@id, @email, @display_name, @locale, @time_zone, @now::timestamptz, @now::timestamptz, @now::timestamptz)
+ON CONFLICT (email) DO NOTHING
+RETURNING id, email, display_name, email_verified_at, locale, time_zone;

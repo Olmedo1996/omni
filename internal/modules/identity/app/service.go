@@ -51,7 +51,16 @@ type Deps struct {
 	DevUserPassword string
 	// LogKey is the HMAC key of client IPs in security logs.
 	LogKey []byte
+	// SignupGuard, when set, refuses sign-up for emails whose company requires its own
+	// provider (spec 0022). Set once at boot with SetSignupGuard.
+	SignupGuard SignupGuard
 }
+
+// SignupGuard reports whether email must sign in through its company's provider.
+type SignupGuard func(ctx context.Context, email string) (bool, error)
+
+// SetSignupGuard installs g. Call it at boot, before serving requests.
+func (s *Service) SetSignupGuard(g SignupGuard) { s.d.SignupGuard = g }
 
 // Service holds the identity use cases, one file each.
 type Service struct {

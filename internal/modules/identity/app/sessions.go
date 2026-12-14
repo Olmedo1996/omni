@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -16,6 +17,11 @@ type Authenticated struct {
 	// ActiveTenantID is the active company stored in the session (spec 0004), uuid.Nil
 	// if none. The tenancy module checks the membership.
 	ActiveTenantID uuid.UUID
+	// AuthMethod, AuthTenantID and AuthenticatedAt say how and when the session was
+	// opened: the sso module decides with them whether it may use an "SSO only" company.
+	AuthMethod      string
+	AuthTenantID    uuid.UUID
+	AuthenticatedAt time.Time
 }
 
 // Authenticate resolves a session token (spec 0003 §4 "Petición autenticada"): one
@@ -32,7 +38,10 @@ func (s *Service) Authenticate(ctx context.Context, token string) (Authenticated
 		if err != nil {
 			return err
 		}
-		a = Authenticated{UserID: sess.UserID, SessionID: sess.ID, ActiveTenantID: sess.ActiveTenantID}
+		a = Authenticated{
+			UserID: sess.UserID, SessionID: sess.ID, ActiveTenantID: sess.ActiveTenantID,
+			AuthMethod: sess.AuthMethod, AuthTenantID: sess.AuthTenantID, AuthenticatedAt: sess.CreatedAt,
+		}
 		if now.Sub(sess.LastSeenAt) >= domain.SessionTouchEvery {
 			return s.d.Sessions.Touch(ctx, sess.ID, now)
 		}

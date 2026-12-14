@@ -39,6 +39,30 @@ func (q *Queries) ChangePasswordHash(ctx context.Context, arg ChangePasswordHash
 	return result.RowsAffected(), nil
 }
 
+const countOIDCIdentitiesByProvider = `-- name: CountOIDCIdentitiesByProvider :one
+SELECT count(*)
+FROM auth_identities
+WHERE provider = 'oidc' AND sso_provider_id = $1
+`
+
+func (q *Queries) CountOIDCIdentitiesByProvider(ctx context.Context, providerID *uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countOIDCIdentitiesByProvider, providerID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const deleteLocalIdentity = `-- name: DeleteLocalIdentity :exec
+DELETE FROM auth_identities WHERE user_id = $1 AND provider = 'local'
+`
+
+// SSO claim of an unconfirmed account (spec 0022 §5.3): whoever registered it first
+// loses the password they chose.
+func (q *Queries) DeleteLocalIdentity(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteLocalIdentity, userID)
+	return err
+}
+
 const getLocalIdentityByUserID = `-- name: GetLocalIdentityByUserID :one
 SELECT user_id, password_hash, password_changed_at
 FROM auth_identities
@@ -56,6 +80,55 @@ func (q *Queries) GetLocalIdentityByUserID(ctx context.Context, userID uuid.UUID
 	var i GetLocalIdentityByUserIDRow
 	err := row.Scan(&i.UserID, &i.PasswordHash, &i.PasswordChangedAt)
 	return i, err
+}
+
+const getOIDCIdentityUser = `-- name: GetOIDCIdentityUser :one
+SELECT user_id
+FROM auth_identities
+WHERE provider = 'oidc' AND sso_provider_id = $1 AND subject = $2
+`
+
+type GetOIDCIdentityUserParams struct {
+	ProviderID *uuid.UUID
+	Subject    string
+}
+
+// Spec 0022: the user a provider's subject belongs to.
+func (q *Queries) GetOIDCIdentityUser(ctx context.Context, arg GetOIDCIdentityUserParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, getOIDCIdentityUser, arg.ProviderID, arg.Subject)
+	var user_id uuid.UUID
+	err := row.Scan(&user_id)
+	return user_id, err
+}
+
+const getUserOIDCSubject = `-- name: GetUserOIDCSubject :one
+SELECT subject
+FROM auth_identities
+WHERE provider = 'oidc' AND user_id = $1 AND sso_provider_id = $2
+`
+
+type GetUserOIDCSubjectParams struct {
+	UserID     uuid.UUID
+	ProviderID *uuid.UUID
+}
+
+// The subject of a user's identity at one provider, if linked.
+func (q *Queries) GetUserOIDCSubject(ctx context.Context, arg GetUserOIDCSubjectParams) (string, error) {
+	row := q.db.QueryRow(ctx, getUserOIDCSubject, arg.UserID, arg.ProviderID)
+	var subject string
+	err := row.Scan(&subject)
+	return subject, err
+}
+
+const hasLocalIdentity = `-- name: HasLocalIdentity :one
+SELECT EXISTS (SELECT 1 FROM auth_identities WHERE provider = 'local' AND user_id = $1)
+`
+
+func (q *Queries) HasLocalIdentity(ctx context.Context, userID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, hasLocalIdentity, userID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const insertLocalIdentity = `-- name: InsertLocalIdentity :exec
@@ -83,6 +156,69 @@ func (q *Queries) InsertLocalIdentity(ctx context.Context, arg InsertLocalIdenti
 		arg.Now,
 	)
 	return err
+}
+
+const insertOIDCIdentity = `-- name: InsertOIDCIdentity :execrows
+INSERT INTO auth_identities (id, user_id, provider, subject, sso_provider_id, created_at, updated_at)
+VALUES ($1, $2, 'oidc', $3, $4, $5::timestamptz, $5::timestamptz)
+ON CONFLICT DO NOTHING
+`
+
+type InsertOIDCIdentityParams struct {
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	Subject    string
+	ProviderID *uuid.UUID
+	Now        time.Time
+}
+
+// Concurrent first logins of one person: the unique indexes keep one row and the loser
+// inserts nothing (0 rows), then reads the winner's.
+func (q *Queries) InsertOIDCIdentity(ctx context.Context, arg InsertOIDCIdentityParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertOIDCIdentity,
+		arg.ID,
+		arg.UserID,
+		arg.Subject,
+		arg.ProviderID,
+		arg.Now,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const listUserOIDCProviders = `-- name: ListUserOIDCProviders :many
+SELECT sso_provider_id::uuid AS provider_id, created_at
+FROM auth_identities
+WHERE provider = 'oidc' AND user_id = $1
+ORDER BY created_at
+`
+
+type ListUserOIDCProvidersRow struct {
+	ProviderID uuid.UUID
+	CreatedAt  time.Time
+}
+
+// The providers a user is linked to (their profile shows them).
+func (q *Queries) ListUserOIDCProviders(ctx context.Context, userID uuid.UUID) ([]ListUserOIDCProvidersRow, error) {
+	rows, err := q.db.Query(ctx, listUserOIDCProviders, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListUserOIDCProvidersRow
+	for rows.Next() {
+		var i ListUserOIDCProvidersRow
+		if err := rows.Scan(&i.ProviderID, &i.CreatedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const lockLocalIdentity = `-- name: LockLocalIdentity :one

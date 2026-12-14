@@ -59,6 +59,11 @@ func (c Cookies) set(w http.ResponseWriter, token string, sessionID uuid.UUID) {
 	http.SetCookie(w, c.cookie(c.CSRFName(), csrf.Token(c.Secret, sessionID), false, int(cookieMaxAge.Seconds())))
 }
 
+// SetSession is set for other modules: the sso module opens sessions too (spec 0022).
+func (c Cookies) SetSession(w http.ResponseWriter, token string, sessionID uuid.UUID) {
+	c.set(w, token, sessionID)
+}
+
 // Clear adds cookies that delete both.
 func (c Cookies) Clear(w http.ResponseWriter) {
 	http.SetCookie(w, c.cookie(c.SessionName(), "", true, -1))
