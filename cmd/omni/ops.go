@@ -206,4 +206,3 @@ func healthcheck(ctx context.Context, args []string, getenv func(string) string,
 	}
 	return nil
 }
-

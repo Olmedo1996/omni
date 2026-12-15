@@ -40,7 +40,8 @@ func prodEnv(over map[string]string) func(string) string {
 
 func requireNoSecrets(t *testing.T, out string) {
 	t.Helper()
-	for _, s := range []string{"secret-value", "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY"} {
+	key := base64.StdEncoding.EncodeToString([]byte("0123456789abcdef0123456789abcdef"))
+	for _, s := range []string{"secret-value", strings.TrimRight(key, "=")} {
 		require.NotContains(t, out, s)
 	}
 }
