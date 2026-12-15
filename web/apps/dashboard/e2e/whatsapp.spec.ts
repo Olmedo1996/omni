@@ -144,6 +144,15 @@ test('an admin writes a shared reply and a macro, inserts the reply with / and a
   const shortcut = `envio${String(stamp).slice(-6)}`;
   const macro = `Cerrar envío ${stamp}`;
   const tag = `e2e-${String(stamp).slice(-6)}`;
+  // The macro resolves the conversation. Stay on it to check what the macro did, instead of
+  // opening the next one (spec 0026, on by default and stored in the browser).
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem('omni.nextOnResolve', 'off');
+    } catch {
+      // about:blank has no storage; the app's own pages do.
+    }
+  });
 
   await login(page);
   await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
@@ -326,7 +335,9 @@ test('an agent resolves one conversation and the next opens, then resolves two m
   const heading = page.locator('header').getByRole('heading');
   await expect(heading).toHaveText(ana.name);
   await page.locator('header').getByRole('button', { name: 'Resolver' }).click();
-  await expect(heading).toHaveText(new RegExp(`${bruno.name}|${carla.name}`));
+  // The company is shared with the other journeys, so the next one may be any of the list.
+  await expect(heading).not.toHaveText(ana.name);
+  await expect(heading).toBeVisible();
   await expect(row(ana)).toHaveCount(0);
 
   // The other two at once, from the bar.
