@@ -5,6 +5,8 @@
 //	omni migrate up|status   apply or list the database migrations (goose, then River)
 //	omni all                 migrate up, then serve the API and work jobs (development and small installs)
 //	omni tenant create …     create a company whose admin is an existing user (spec 0004)
+//	omni config check|secrets  validate the configuration, or print new secrets (spec 0025)
+//	omni healthcheck         exit 0 when the API is ready (container healthcheck, spec 0025)
 package main
 
 import (
@@ -27,6 +29,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/bootstrap"
 	"github.com/Olmedo1996/omni/internal/platform/config"
 	"github.com/Olmedo1996/omni/internal/platform/db"
+	"github.com/Olmedo1996/omni/internal/platform/dbuser"
 	"github.com/Olmedo1996/omni/internal/platform/httpx"
 	"github.com/Olmedo1996/omni/internal/platform/jobs"
 	"github.com/Olmedo1996/omni/internal/platform/logging"
@@ -47,6 +50,9 @@ commands:
   migrate status   list migrations and their state
   all              migrate up, then serve the API and work jobs
   tenant create    create a company whose admin is an existing user (--help)
+  config check     validate the configuration of api, worker and migrate (--connect to test connections)
+  config secrets   print new random secrets for a production .env
+  healthcheck      exit 0 when the API answers on /readyz (container healthcheck)
 `
 
 var errUsage = errors.New("usage")
@@ -57,7 +63,7 @@ func main() {
 	stop()
 	if err != nil {
 		if errors.Is(err, errUsage) {
-			if len(os.Args) < 2 || os.Args[1] != "tenant" { // tenant prints its own usage
+			if len(os.Args) < 2 || (os.Args[1] != "tenant" && os.Args[1] != "config" && os.Args[1] != "healthcheck") { // these print their own usage
 				_, _ = fmt.Fprint(os.Stderr, usage)
 			}
 			os.Exit(2)
@@ -70,8 +76,13 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if len(args) == 0 {
 		return errUsage
 	}
-	if args[0] == "tenant" {
+	switch args[0] {
+	case "tenant":
 		return tenantCreate(ctx, args[1:], stdout, stderr)
+	case "config":
+		return configCmd(ctx, args[1:], os.Getenv, stdout, stderr)
+	case "healthcheck":
+		return healthcheck(ctx, args[1:], os.Getenv, stderr)
 	}
 	switch {
 	case (args[0] == "api" || args[0] == "worker" || args[0] == "all") && len(args) == 1:
@@ -244,6 +255,14 @@ func runMigrations(ctx context.Context, cfg config.Config, status bool, stdout i
 	if err := jobs.Migrate(ctx, owner, logger); err != nil {
 		logger.ErrorContext(ctx, "river migrate failed", "err", err)
 		return err
+	}
+	// After the migrations, which create omni_app (spec 0025: no psql needed in production).
+	if cfg.AppDBPassword != "" {
+		if err := dbuser.Ensure(ctx, owner, cfg.AppDBUser, cfg.AppDBPassword); err != nil {
+			logger.ErrorContext(ctx, "application database user failed", "err", err)
+			return err
+		}
+		logger.InfoContext(ctx, "application database user ready", "user", cfg.AppDBUser)
 	}
 	return nil
 }

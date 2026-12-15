@@ -246,3 +246,40 @@ func TestLoad_PublicBaseURL(t *testing.T) {
 		require.Error(t, err, v)
 	}
 }
+
+func TestLoad_AppDBUser(t *testing.T) {
+	migrate := map[string]string{"MIGRATION_DATABASE_URL": "postgres://owner@db/omni"}
+	with := func(extra map[string]string) map[string]string {
+		m := map[string]string{}
+		for k, v := range migrate {
+			m[k] = v
+		}
+		for k, v := range extra {
+			m[k] = v
+		}
+		return m
+	}
+
+	cfg, err := config.LoadFrom(config.RoleMigrate, env(migrate))
+	require.NoError(t, err)
+	require.Empty(t, cfg.AppDBPassword, "no password: migrate does not touch the user")
+
+	cfg, err = config.LoadFrom(config.RoleMigrate, env(with(map[string]string{"APP_DB_PASSWORD": "a-long-production-password"})))
+	require.NoError(t, err)
+	require.Equal(t, "omni_api", cfg.AppDBUser)
+
+	_, err = config.LoadFrom(config.RoleMigrate, env(with(map[string]string{"APP_DB_PASSWORD": "short"})))
+	require.ErrorContains(t, err, "APP_DB_PASSWORD must have at least 16")
+	require.NotContains(t, err.Error(), "short\"")
+
+	cfg, err = config.LoadFrom(config.RoleMigrate, env(with(map[string]string{"APP_ENV": "development", "APP_DB_PASSWORD": "omni_api"})))
+	require.NoError(t, err, "development keeps its short example password")
+	require.Equal(t, "omni_api", cfg.AppDBPassword)
+
+	_, err = config.LoadFrom(config.RoleMigrate, env(with(map[string]string{"APP_DB_PASSWORD": "a-long-production-password", "APP_DB_USER": "Bad-Name"})))
+	require.ErrorContains(t, err, "APP_DB_USER")
+
+	cfg, err = config.LoadFrom(config.RoleAPI, env(map[string]string{"DATABASE_URL": "postgres://app@db/omni", "APP_DB_PASSWORD": "short"}))
+	require.NoError(t, err, "only the migrate role reads it")
+	require.Empty(t, cfg.AppDBPassword)
+}
