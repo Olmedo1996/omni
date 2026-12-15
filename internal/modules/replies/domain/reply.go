@@ -91,12 +91,12 @@ func NewReplyFields(shortcut, title, body string) (ReplyFields, error) {
 	return f, nil
 }
 
-// checkLine validates a one line text: required, at most max runes, no control characters.
-func checkLine(s string, max int) string {
+// checkLine validates a one line text: required, at most limit runes, no control characters.
+func checkLine(s string, limit int) string {
 	switch {
 	case s == "":
 		return "required"
-	case utf8.RuneCountInString(s) > max:
+	case utf8.RuneCountInString(s) > limit:
 		return "too_long"
 	case strings.IndexFunc(s, unicode.IsControl) >= 0:
 		return "invalid"

@@ -56,7 +56,7 @@ func (s *Service) CreateMacro(ctx context.Context, scope domain.Scope, name stri
 	if err != nil {
 		return domain.Macro{}, err
 	}
-	owner, max, err := ownerFor(a, scope, domain.MaxPersonalMacros, domain.MaxSharedMacros)
+	owner, limit, err := ownerFor(a, scope, domain.MaxPersonalMacros, domain.MaxSharedMacros)
 	if err != nil {
 		return domain.Macro{}, err
 	}
@@ -78,7 +78,7 @@ func (s *Service) CreateMacro(ctx context.Context, scope domain.Scope, name stri
 		if err != nil {
 			return err
 		}
-		if n >= max {
+		if n >= limit {
 			return domain.ErrLimitReached
 		}
 		out, err = s.d.Repo.InsertMacro(ctx, a.TenantID, id, owner, a.UserID, name, actions, s.now())

@@ -46,7 +46,7 @@ func (s *Service) CreateReply(ctx context.Context, scope domain.Scope, shortcut,
 	if err != nil {
 		return domain.Reply{}, err
 	}
-	owner, max, err := ownerFor(a, scope, domain.MaxPersonalReplies, domain.MaxSharedReplies)
+	owner, limit, err := ownerFor(a, scope, domain.MaxPersonalReplies, domain.MaxSharedReplies)
 	if err != nil {
 		return domain.Reply{}, err
 	}
@@ -64,7 +64,7 @@ func (s *Service) CreateReply(ctx context.Context, scope domain.Scope, shortcut,
 		if err != nil {
 			return err
 		}
-		if n >= max {
+		if n >= limit {
 			return domain.ErrLimitReached
 		}
 		out, err = s.d.Repo.InsertReply(ctx, a.TenantID, id, owner, a.UserID, f, s.now())
