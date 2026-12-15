@@ -1,6 +1,6 @@
 # 0025 · Instalación self-hosted de producción: Docker Compose, `omni config check`, copias y actualización
 
-**Estado:** Draft · **Módulo dueño:** platform · **Depende de:** 0002 (y todo lo fusionado hasta 0023) · **Backlog:** 0034 `self-hosted-production` de la [spec 0000](../0000-mvp-scope/spec.md) · **Fecha:** 2026-12-15
+**Estado:** Approved (Diego aprobó las 8 recomendaciones, 2026-12-15) · **Módulo dueño:** platform · **Depende de:** 0002 (y todo lo fusionado hasta 0023) · **Backlog:** 0034 `self-hosted-production` de la [spec 0000](../0000-mvp-scope/spec.md) · **Fecha:** 2026-12-15
 
 ## 1. Problema
 Omni ya tiene WhatsApp, Telegram, SSO y salud de conexiones (H3 en código), pero **no se puede instalar en un servidor**. El único `docker-compose.yml` es de desarrollo: credenciales de ejemplo, Mailpit, puertos abiertos, el usuario de aplicación de la BD se crea con un script que necesita `psql` o el compose de desarrollo, y el frontend solo lo sirve Vite. La [ADR-0026](../../docs/adr/0026-deployment-saas-and-self-hosted.md) pide un Docker Compose de producción documentado, `omni config check` y un CI que lo levante desde cero; el criterio de aceptación del MVP dice «una instalación nueva con el compose de producción y la guía queda operativa sin pasos no documentados».
@@ -123,7 +123,7 @@ Chatwoot resuelve la instalación con un compose de cuatro servicios, pero deja 
 - **Por qué ahora** (Diego, 2026-12-15): elegido antes de 0024 (respuestas predefinidas y macros) para que la beta pueda instalarse cuando haga falta.
 
 ## 15. Preguntas abiertas
-Cada una con mi recomendación.
+Resueltas: Diego aprobó las 8 recomendaciones (2026-12-15). Se dejan con su recomendación como registro.
 
 1. **Proxy y HTTPS.** ¿Incluimos el proxy con HTTPS automático en el compose, o lo dejamos al operador como Chatwoot (nginx + certbot en el host)?
    **Recomiendo** incluir **Caddy** (Apache-2.0): pide y renueva el certificado solo, sirve el frontend y pasa el WebSocket sin configuración extra. Con un perfil se puede quitar para quien ya tenga su proxy, y la guía trae el bloque equivalente para nginx.
@@ -141,3 +141,11 @@ Cada una con mi recomendación.
    **Recomiendo** en los PR que tocan `deploy/`, los `Dockerfile`, `migrations/` o `cmd/`, y una vez por semana. Tarda unos minutos y con el repo público no cuesta.
 8. **Primera versión.** Para publicar imágenes hace falta una etiqueta. ¿Cuál y cuándo?
    **Recomiendo** `v0.1.0-beta.1` cuando se fusione la implementación de esta spec. Crear la etiqueta publica las imágenes, así que la creo solo con tu sí.
+
+## 16. Notas de implementación
+- **Quitar Caddy (pregunta 1):** en vez de un perfil, `docker-compose.own-proxy.yml` deja a Caddy sin HTTPS en `127.0.0.1:8081` detrás del proxy del operador. Así se conservan el ruteo, las cabeceras y la caché de los archivos, y el proxy propio solo pasa todo el tráfico (la guía trae el bloque de nginx).
+- **Primera empresa por terminal (pregunta 6):** `omni tenant create` necesita un usuario que ya exista, así que en una instalación vacía el camino es `/setup`. La guía documenta la terminal para empresas adicionales.
+- **Imágenes:** la compilación corre en la plataforma de la máquina y compila para la de destino, así que la imagen arm64 no necesita emulación. El dashboard se sirve desde `omni-web` (Caddy con los archivos en `/srv`); el Caddyfile no va en la imagen, se monta desde `deploy/compose/`.
+- **Archivos del dashboard:** `/assets/*` que no existe da 404 (nunca `index.html`), y solo los que existen se guardan un año.
+- **Prueba de humo:** `scripts/prod-local.sh smoke`, la misma en local y en `.github/workflows/prod-compose.yml`: HTTPS, `/setup` con el código del log, login, empresa activa, WebSocket por Caddy (y 403 desde otro origen), email en Mailpit, copia, restauración en una instalación vacía (`down -v`) y login otra vez.
+- **Valores de `.env`:** los scripts no cargan `.env` con `source` (un remitente como `Omni <a@b.c>` rompería el shell); lo leen con `awk` y escriben entre comillas simples los valores con espacios o símbolos, que Docker Compose lee sin sustituir `$`.
