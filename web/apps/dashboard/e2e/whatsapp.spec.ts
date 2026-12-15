@@ -128,3 +128,133 @@ test('an admin connects WhatsApp, answers a contact, sends a template and replac
   await page.getByRole('button', { name: 'Sí, archivar' }).click();
   await expect(page.getByRole('heading', { name: 'Bandejas' })).toBeVisible();
 });
+
+// Spec 0024 runs here, after the journey above and in the same worker, because it needs a
+// conversation and the fake Meta has one number: two files using it at once would take it from
+// each other.
+test('an admin writes a shared reply and a macro, inserts the reply with / and applies the macro', async ({ page }) => {
+  const up = await page.request.get(`${META}/_fake/sent`).catch(() => null);
+  test.skip(!up?.ok(), 'the fake Meta is not running (make whatsapp-fake)');
+  await page.request.post(`${META}/_fake/token`, { data: { token: TOKEN, ok: true } });
+
+  const stamp = Date.now();
+  const name = `WhatsApp replies ${stamp}`;
+  const contact = `Carla Paz ${stamp}`;
+  const from = `549116${String(stamp).slice(-7)}`;
+  const shortcut = `envio${String(stamp).slice(-6)}`;
+  const macro = `Cerrar envío ${stamp}`;
+  const tag = `e2e-${String(stamp).slice(-6)}`;
+
+  await login(page);
+  await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
+  await useDemoCompany(page);
+
+  // A shared reply with a variable, from Settings → Replies.
+  await page.goto('/settings/replies');
+  await page.getByRole('button', { name: 'Nueva respuesta' }).click();
+  const replyForm = page.getByRole('dialog');
+  await replyForm.getByLabel('Atajo').fill(shortcut);
+  await replyForm.getByLabel('Título').fill('Envío en camino');
+  await replyForm.getByLabel('Texto', { exact: true }).fill('Hola {{contact.first_name}}, tu pedido ya salió.');
+  await replyForm.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.getByText('Respuesta creada.')).toBeVisible();
+  // exact: the actions cell is named after the shortcut too («Editar /atajo»).
+  await expect(page.getByRole('cell', { name: `/${shortcut}`, exact: true })).toBeVisible();
+
+  // A macro: a message, a tag and resolve, from Settings → Macros.
+  await page.goto('/settings/macros');
+  await page.getByRole('button', { name: 'Nueva macro' }).click();
+  const macroForm = page.getByRole('dialog');
+  await macroForm.getByLabel('Nombre', { exact: true }).fill(macro);
+  await macroForm.getByLabel('Texto', { exact: true }).fill('Te dejo el seguimiento, {{contact.first_name}}.');
+  await macroForm.getByRole('button', { name: 'Añadir acción' }).click();
+  await macroForm.getByLabel('Añadir etiquetas').fill(tag);
+  await macroForm.getByRole('button', { name: 'Añadir acción' }).click();
+  await macroForm.getByRole('combobox', { name: '3. Acción' }).click();
+  await page.getByRole('option', { name: 'Resolver' }).click();
+  await macroForm.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.getByText('Macro creada.')).toBeVisible();
+  await expect(page.getByRole('table').getByText(macro, { exact: true })).toBeVisible();
+
+  // A WhatsApp conversation to use them on.
+  const create = async () => {
+    await page.goto('/settings/inboxes/new');
+    await page.getByRole('radio', { name: 'WhatsApp' }).check();
+    await page.getByRole('button', { name: 'Siguiente' }).click();
+    await page.getByLabel('Identificador del número de teléfono').fill('100000000000001');
+    await page.getByLabel('Identificador de la cuenta de WhatsApp Business').fill('200000000000001');
+    await page.getByLabel('Token de acceso').fill(TOKEN);
+    await page.getByLabel('Clave secreta de la app').fill(APP_SECRET);
+    await page.getByRole('button', { name: 'Siguiente' }).click();
+    await page.getByLabel('Nombre', { exact: true }).fill(name);
+    await page.getByRole('button', { name: 'Siguiente' }).click();
+    await page.getByRole('checkbox', { name: /dev@omni\.local/ }).check();
+    await page.getByRole('button', { name: 'Crear bandeja' }).click();
+  };
+  await create();
+  const taken = page.getByRole('link', { name: 'Ver la bandeja que la tiene' });
+  await expect(page.getByRole('heading', { name }).or(taken)).toBeVisible();
+  if (await taken.isVisible()) {
+    await taken.click();
+    await page.getByRole('button', { name: 'Archivar bandeja' }).click();
+    await page.getByRole('button', { name: 'Sí, archivar' }).click();
+    await expect(page.getByRole('heading', { name: 'Bandejas' })).toBeVisible();
+    await create();
+    await expect(page.getByRole('heading', { name })).toBeVisible();
+  }
+  await page.getByRole('tab', { name: 'Conexión' }).click();
+  const webhook = await page.getByRole('textbox', { name: 'URL del webhook' }).inputValue();
+  expect((await page.request.post(`${META}/_fake/webhook`, { data: { url: webhook } })).ok()).toBe(true);
+  const inbound = await page.request.post(`${META}/_fake/inbound`, {
+    data: { from, name: contact, text: '¿Cuándo llega mi pedido?' },
+  });
+  expect(((await inbound.json()) as { omni_status: number }).omni_status).toBe(200);
+  const sentText = async (text: string) => {
+    const sent = (await (await page.request.get(`${META}/_fake/sent`)).json()) as { Text: string }[];
+    return sent.some((s) => s.Text === text);
+  };
+
+  await page.goto('/');
+  await page.getByRole('link').filter({ hasText: contact }).first().click();
+  const thread = page.getByRole('log');
+  await expect(thread.getByText('¿Cuándo llega mi pedido?')).toBeVisible();
+  await page.getByRole('button', { name: 'Tomar y responder' }).click();
+
+  // `/` and the shortcut: the reply goes in with the contact's first name.
+  const box = page.getByRole('textbox', { name: 'Escribe tu respuesta' });
+  await box.pressSequentially(`/${shortcut}`);
+  await expect(page.getByRole('listbox', { name: 'Respuestas predefinidas' })).toBeVisible();
+  await box.press('Enter');
+  await expect(box).toHaveValue('Hola Carla, tu pedido ya salió.');
+  await page.getByRole('button', { name: 'Enviar', exact: true }).click();
+  await expect(thread.getByText('Hola Carla, tu pedido ya salió.')).toBeVisible();
+  await expect.poll(() => sentText('Hola Carla, tu pedido ya salió.')).toBe(true);
+
+  // The macro from the panel: preview with the real values, then everything at once.
+  const panel = page.getByRole('region', { name: 'Macros' });
+  await panel.getByRole('button', { name: new RegExp(macro) }).click();
+  const dialog = page.getByRole('dialog', { name: `Aplicar «${macro}»` });
+  await expect(dialog.getByText('Enviar: Te dejo el seguimiento, Carla.')).toBeVisible();
+  await expect(dialog.getByText(`Etiquetas: ${tag}`)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Aplicar' }).click();
+  await expect(panel.getByText('Macro aplicada: 3 acciones.')).toBeVisible();
+  await expect(thread.getByText('Te dejo el seguimiento, Carla.')).toBeVisible();
+  await expect.poll(() => sentText('Te dejo el seguimiento, Carla.')).toBe(true);
+  await expect(page.getByRole('button', { name: 'Reabrir' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Etiquetas de la conversación' }).getByText(tag)).toBeVisible();
+
+  // Clean up: the reply, the macro and the fake number, for the next run.
+  await page.goto('/settings/replies');
+  await page.getByRole('button', { name: `Borrar /${shortcut}` }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Borrar' }).click();
+  await expect(page.getByText('Respuesta borrada.')).toBeVisible();
+  await page.goto('/settings/macros');
+  await page.getByRole('button', { name: `Borrar ${macro}` }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Borrar' }).click();
+  await expect(page.getByText('Macro borrada.')).toBeVisible();
+  await page.goto('/settings/inboxes');
+  await page.getByRole('link', { name: `Abrir ${name}` }).click();
+  await page.getByRole('button', { name: 'Archivar bandeja' }).click();
+  await page.getByRole('button', { name: 'Sí, archivar' }).click();
+  await expect(page.getByRole('heading', { name: 'Bandejas' })).toBeVisible();
+});

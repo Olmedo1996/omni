@@ -47,7 +47,7 @@ Problem:
         type: string
     errors:
       type: array
-      description: Only for validation_failed. One entry per invalid field.
+      description: For validation_failed, one entry per invalid field. For macro_not_applicable, one entry per action that cannot be applied, with field actions.<index> and the reason as code.
       items:
         $ref: "#/FieldError"
 FieldError:

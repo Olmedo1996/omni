@@ -35,6 +35,11 @@ tags:
     description: |
       Teams of a company and their members (spec 0019). A team organises the work inside the
       inboxes a person already sees; it grants no access.
+  - name: replies
+    description: |
+      Canned replies and macros (spec 0024): texts an agent inserts with "/" in the composer,
+      shared by the company or personal, and named lists of actions applied to a conversation
+      all or nothing.
   - name: conversations
     description: |
       Conversations between contacts and the company through an inbox: one active per contact
@@ -178,6 +183,18 @@ paths:
     $ref: "./paths/conversations.yaml#/assignConversation"
   /api/v1/conversations/{id}/team:
     $ref: "./paths/conversations.yaml#/conversationTeam"
+  /api/v1/replies:
+    $ref: "./paths/replies.yaml#/replies"
+  /api/v1/replies/{id}:
+    $ref: "./paths/replies.yaml#/reply"
+  /api/v1/macros:
+    $ref: "./paths/replies.yaml#/macros"
+  /api/v1/macros/{id}:
+    $ref: "./paths/replies.yaml#/macro"
+  /api/v1/conversations/{id}/macros/{macro_id}/preview:
+    $ref: "./paths/replies.yaml#/macroPreview"
+  /api/v1/conversations/{id}/macros/{macro_id}/apply:
+    $ref: "./paths/replies.yaml#/macroApply"
   /api/v1/teams:
     $ref: "./paths/teams.yaml#/teams"
   /api/v1/teams/{id}:
@@ -430,6 +447,40 @@ components:
       $ref: "./schemas/conversations.yaml#/AssignConversationRequest"
     SetTeamRequest:
       $ref: "./schemas/conversations.yaml#/SetTeamRequest"
+    ReplyScope:
+      $ref: "./schemas/replies.yaml#/Scope"
+    CannedReply:
+      $ref: "./schemas/replies.yaml#/CannedReply"
+    CannedReplyList:
+      $ref: "./schemas/replies.yaml#/CannedReplyList"
+    CreateReplyRequest:
+      $ref: "./schemas/replies.yaml#/CreateReplyRequest"
+    UpdateReplyRequest:
+      $ref: "./schemas/replies.yaml#/UpdateReplyRequest"
+    MacroActionType:
+      $ref: "./schemas/replies.yaml#/MacroActionType"
+    MacroAction:
+      $ref: "./schemas/replies.yaml#/MacroAction"
+    Macro:
+      $ref: "./schemas/replies.yaml#/Macro"
+    MacroList:
+      $ref: "./schemas/replies.yaml#/MacroList"
+    CreateMacroRequest:
+      $ref: "./schemas/replies.yaml#/CreateMacroRequest"
+    UpdateMacroRequest:
+      $ref: "./schemas/replies.yaml#/UpdateMacroRequest"
+    MacroProblemReason:
+      $ref: "./schemas/replies.yaml#/MacroProblemReason"
+    MacroPreviewAction:
+      $ref: "./schemas/replies.yaml#/MacroPreviewAction"
+    MacroPreview:
+      $ref: "./schemas/replies.yaml#/MacroPreview"
+    ApplyMacroRequest:
+      $ref: "./schemas/replies.yaml#/ApplyMacroRequest"
+    MacroActionResult:
+      $ref: "./schemas/replies.yaml#/MacroActionResult"
+    MacroApplication:
+      $ref: "./schemas/replies.yaml#/MacroApplication"
     Team:
       $ref: "./schemas/teams.yaml#/Team"
     TeamList:

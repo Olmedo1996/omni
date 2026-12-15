@@ -24,6 +24,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/integrations"
 	"github.com/Olmedo1996/omni/internal/modules/integrations/devprovider"
 	"github.com/Olmedo1996/omni/internal/modules/realtime"
+	"github.com/Olmedo1996/omni/internal/modules/replies"
 	"github.com/Olmedo1996/omni/internal/modules/sso"
 	"github.com/Olmedo1996/omni/internal/modules/teams"
 	"github.com/Olmedo1996/omni/internal/modules/tenancy"
@@ -105,6 +106,9 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		Teams: tms, Jobs: conversationJobs(infra.Jobs), Deliverer: deliverers(cfg, integ), Publisher: conversationPublisher{},
 		Channels: conversationChannels{integrations: integ},
 	})
+	rep := replies.New(replies.Deps{
+		Pool: pool, Logger: logger, Tenancy: ten, Identity: ident, Teams: tms, Contacts: con, Inboxes: inb, Conversations: conv,
+	})
 	rt := realtime.New(realtime.Deps{
 		Pool: pool, Logger: logger, Access: realtimeAccess{tenancy: ten, inboxes: inb}, PublicOrigin: cfg.Auth.PublicOrigin(),
 	})
@@ -152,7 +156,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		// simulator sends many from one address); the token, the signature, the limit per
 		// connection and a generous limit per IP (it caps token probing) protect them.
 		Public: []func(chi.Router){webhooks},
-	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, sign.Mount, rt.Mount), nil
+	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, sign.Mount, rt.Mount), nil
 }
 
 // newSSO builds the company sign-in module (spec 0022). A nil keyring or limiter stays a
@@ -298,6 +302,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	})
 	conv.AddWorkers(ws)
 	newSSO(cfg, pool, logger, ident, ten, nil).AddWorkers(ws)
+	replies.New(replies.Deps{Pool: pool, Logger: logger}).AddWorkers(ws) // the purge needs only the database
 	chn := channels.New(channels.Deps{
 		Pool: pool, Logger: logger, Contacts: channelContacts{contacts: con},
 		Sink: conversationSink{conversations: conv, inboxes: inb},
@@ -305,7 +310,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	chn.AddWorkers(ws)
 	integ.UseHealth(healthSignals{inboxes: inb, channels: chn}, healthAlerts{tenancy: ten})
 	integ.AddWorkers(ws)
-	periodic := slices.Concat(identity.PeriodicJobs(), channels.PeriodicJobs(), sso.PeriodicJobs())
+	periodic := slices.Concat(identity.PeriodicJobs(), channels.PeriodicJobs(), sso.PeriodicJobs(), replies.PeriodicJobs())
 	if cfg.HealthChecksEnabled {
 		periodic = slices.Concat(periodic, integrations.PeriodicJobs())
 	}

@@ -18,6 +18,8 @@ export const common = {
     members: 'Members',
     inboxes: 'Inboxes',
     teams: 'Teams',
+    replies: 'Replies',
+    macros: 'Macros',
     signIn: 'Sign-in',
     contacts: 'Contacts',
     profile: 'Profile',

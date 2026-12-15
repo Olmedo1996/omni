@@ -6,6 +6,7 @@ import { MailIcon, PhoneIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { contactDisplayName, useContact } from '@/modules/contacts';
+import { ConversationMacros } from '@/modules/replies';
 
 import { type Conversation, PRIORITIES, type Priority } from '../../domain/conversation';
 import { TagsEditor } from '../components/tags-editor';
@@ -24,6 +25,7 @@ export function ContactPanel({ conversation }: { conversation: Conversation }) {
     <div className="flex flex-col divide-y">
       <ContactSection contactId={conversation.contactId} />
       <ActionsSection c={conversation} />
+      <ConversationMacros key={conversation.id} conversationId={conversation.id} />
       <InformationSection c={conversation} />
     </div>
   );

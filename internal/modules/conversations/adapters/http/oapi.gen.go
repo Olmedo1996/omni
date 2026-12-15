@@ -81,14 +81,15 @@ func (e ConversationEventActorType) Valid() bool {
 
 // Defines values for ConversationEventKind.
 const (
-	ConversationEventKindAssigned    ConversationEventKind = "assigned"
-	ConversationEventKindClaimed     ConversationEventKind = "claimed"
-	ConversationEventKindCreated     ConversationEventKind = "created"
-	ConversationEventKindReopened    ConversationEventKind = "reopened"
-	ConversationEventKindResolved    ConversationEventKind = "resolved"
-	ConversationEventKindTeamChanged ConversationEventKind = "team_changed"
-	ConversationEventKindTransferred ConversationEventKind = "transferred"
-	ConversationEventKindUnassigned  ConversationEventKind = "unassigned"
+	ConversationEventKindAssigned     ConversationEventKind = "assigned"
+	ConversationEventKindClaimed      ConversationEventKind = "claimed"
+	ConversationEventKindCreated      ConversationEventKind = "created"
+	ConversationEventKindMacroApplied ConversationEventKind = "macro_applied"
+	ConversationEventKindReopened     ConversationEventKind = "reopened"
+	ConversationEventKindResolved     ConversationEventKind = "resolved"
+	ConversationEventKindTeamChanged  ConversationEventKind = "team_changed"
+	ConversationEventKindTransferred  ConversationEventKind = "transferred"
+	ConversationEventKindUnassigned   ConversationEventKind = "unassigned"
 )
 
 // Valid indicates whether the value is a known member of the ConversationEventKind enum.
@@ -99,6 +100,8 @@ func (e ConversationEventKind) Valid() bool {
 	case ConversationEventKindClaimed:
 		return true
 	case ConversationEventKindCreated:
+		return true
+	case ConversationEventKindMacroApplied:
 		return true
 	case ConversationEventKindReopened:
 		return true
@@ -459,7 +462,7 @@ type ConversationEvent struct {
 	Id        openapi_types.UUID         `json:"id"`
 	Kind      ConversationEventKind      `json:"kind"`
 
-	// TargetId Who it was assigned or transferred to; for team_changed, the new team (null = taken out of its team).
+	// TargetId Who it was assigned or transferred to; for team_changed, the new team (null = taken out of its team); for macro_applied, the macro.
 	TargetId *openapi_types.UUID `json:"target_id"`
 }
 
@@ -563,7 +566,7 @@ type Problem struct {
 	// Detail Explanation for people, in English. Never present on 5xx.
 	Detail *string `json:"detail,omitempty"`
 
-	// Errors Only for validation_failed. One entry per invalid field.
+	// Errors For validation_failed, one entry per invalid field. For macro_not_applicable, one entry per action that cannot be applied, with field actions.<index> and the reason as code.
 	Errors *[]FieldError `json:"errors,omitempty"`
 
 	// Instance Request path without query string.

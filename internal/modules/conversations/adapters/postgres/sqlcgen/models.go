@@ -34,6 +34,20 @@ type AuthToken struct {
 	CreatedAt time.Time
 }
 
+type CannedReply struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	OwnerUserID *uuid.UUID
+	Shortcut    string
+	Title       string
+	Body        string
+	Version     int32
+	CreatedBy   *uuid.UUID
+	UpdatedBy   *uuid.UUID
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
 type ChannelConnection struct {
 	ID                    uuid.UUID
 	TenantID              uuid.UUID
@@ -221,6 +235,30 @@ type Invitation struct {
 	AcceptedBy *uuid.UUID
 	RevokedAt  *time.Time
 	CreatedAt  time.Time
+}
+
+type Macro struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	OwnerUserID *uuid.UUID
+	Name        string
+	Actions     []byte
+	Version     int32
+	CreatedBy   *uuid.UUID
+	UpdatedBy   *uuid.UUID
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
+type MacroApplication struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	IdempotencyKey string
+	MacroID        uuid.UUID
+	ConversationID uuid.UUID
+	ActorUserID    uuid.UUID
+	Result         []byte
+	CreatedAt      time.Time
 }
 
 type Membership struct {

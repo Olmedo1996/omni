@@ -24,10 +24,12 @@ import {
   InboxIcon,
   KeyRoundIcon,
   type LucideIcon,
+  MessageSquareTextIcon,
   PlugIcon,
   UserIcon,
   UsersIcon,
   UsersRoundIcon,
+  WandSparklesIcon,
 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -46,6 +48,8 @@ interface Entry {
     | '/settings/members'
     | '/settings/inboxes'
     | '/settings/teams'
+    | '/settings/replies'
+    | '/settings/macros'
     | '/settings/security/sign-in'
     | '/settings/profile';
   label: string;
@@ -85,6 +89,9 @@ function AppSidebar() {
         { to: '/settings/general', label: t('common.shell.company'), icon: Building2Icon },
         { to: '/settings/members', label: t('common.shell.members'), icon: UsersIcon },
         { to: '/settings/inboxes', label: t('common.shell.inboxes'), icon: PlugIcon },
+        // Everyone has replies and macros: the shared ones, and their own (spec 0024 §3).
+        { to: '/settings/replies', label: t('common.shell.replies'), icon: MessageSquareTextIcon },
+        { to: '/settings/macros', label: t('common.shell.macros'), icon: WandSparklesIcon },
         // Only admins manage teams (spec 0019 §8); the others meet them in the inbox.
         ...(company?.role === 'admin'
           ? [

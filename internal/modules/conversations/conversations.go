@@ -66,6 +66,26 @@ type (
 	Notice = app.Notice
 	// JobInserter enqueues jobs in the transaction of the context.
 	JobInserter = cvjobs.Inserter
+	// MacroStep is one action of a macro, already rendered (spec 0024).
+	MacroStep = app.Step
+	// MacroStepResult is what one step did, or why it cannot be applied.
+	MacroStepResult = app.StepResult
+	// MacroTarget is what the variables of a macro need from a conversation.
+	MacroTarget = app.MacroTarget
+)
+
+// Step kinds of a macro (spec 0024 §5.4).
+const (
+	StepSendMessage  = app.StepSendMessage
+	StepAddNote      = app.StepAddNote
+	StepAddTags      = app.StepAddTags
+	StepRemoveTags   = app.StepRemoveTags
+	StepSetPriority  = app.StepSetPriority
+	StepSetTeam      = app.StepSetTeam
+	StepAssignMe     = app.StepAssignMe
+	StepAssignUser   = app.StepAssignUser
+	StepAssignNobody = app.StepAssignNobody
+	StepResolve      = app.StepResolve
 )
 
 // Delivery states a provider reports.
@@ -147,6 +167,20 @@ func New(d Deps) *Module {
 		Enqueuer: cvjobs.Enqueuer{Jobs: d.Jobs}, Deliverer: d.Deliverer, Publisher: d.Publisher, Inboxes: d.Inboxes,
 		Contacts: d.Contacts, Teams: d.Teams, Channels: d.Channels, Clock: d.Clock, IDs: id.Random{}, Logger: d.Logger,
 	})}
+}
+
+// LockForMacro takes the row lock of a conversation the person of ctx may see and write,
+// in the transaction of ctx (tx.WithTenant), and returns what the variables of a macro need.
+// It returns ErrNotFound for a conversation the person cannot see.
+func (m *Module) LockForMacro(ctx context.Context, id uuid.UUID) (MacroTarget, error) {
+	return m.svc.LockForMacro(ctx, id)
+}
+
+// ApplyMacroSteps runs the steps of a macro on a conversation in the transaction of ctx,
+// with the rules of each operation for the person of ctx (spec 0024 §4). When any result
+// has a Problem nothing should be kept: the caller rolls the transaction back.
+func (m *Module) ApplyMacroSteps(ctx context.Context, id, macro uuid.UUID, steps []MacroStep) ([]MacroStepResult, error) {
+	return m.svc.ApplySteps(ctx, id, macro, steps)
 }
 
 // FindOrCreateForIncoming returns the conversation a message of a contact in an inbox

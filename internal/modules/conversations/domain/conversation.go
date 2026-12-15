@@ -136,6 +136,8 @@ const (
 	EventUnassigned  = "unassigned"
 	// Spec 0019: handed to a team (TargetID) or taken out of one (TargetID nil).
 	EventTeamChanged = "team_changed"
+	// Spec 0024: a macro was applied (TargetID is the macro).
+	EventMacroApplied = "macro_applied"
 )
 
 // Event is one fact of the timeline of a conversation.
@@ -144,7 +146,7 @@ type Event struct {
 	Kind               string
 	ActorType          string
 	ActorID            *uuid.UUID
-	TargetID           *uuid.UUID // who it was assigned or transferred to; the team of team_changed
+	TargetID           *uuid.UUID // who it was assigned or transferred to; the team of team_changed; the macro of macro_applied
 	CreatedAt          time.Time
 }
 

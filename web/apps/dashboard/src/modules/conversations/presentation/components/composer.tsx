@@ -1,7 +1,7 @@
 import { Button } from '@omni/ui/components/button';
 import { FormError } from '@omni/ui/components/form-alert';
 import { Textarea } from '@omni/ui/components/textarea';
-import { ClockIcon, FileTextIcon } from 'lucide-react';
+import { ClockIcon, FileTextIcon, MessageSquareTextIcon } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -73,12 +73,40 @@ export interface TemplatePickerSlot {
   send: (t: TemplateToSend) => Promise<unknown>;
 }
 
+/** A key the composer offers the open replies menu; true when the menu used it. */
+export type MenuKeyHandler = (key: string) => boolean;
+
+/** What the composer passes to the canned replies menu it opens with `/` (spec 0024 §4). */
+export interface ReplyMenuSlot {
+  /** What was typed after `/`, in lowercase. */
+  query: string;
+  /** Puts the text in place of `/query`; `missing` names the variables left without a value. */
+  onInsert: (text: string, missing: string[]) => void;
+  onClose: () => void;
+  bindKeys: (handler: MenuKeyHandler | null) => void;
+}
+
+/** What `/` opens: the start of the `/` and what follows it up to the caret. */
+interface Slash {
+  start: number;
+  query: string;
+}
+
+function slashAt(text: string, caret: number): Slash | null {
+  const start = text.lastIndexOf('\n', caret - 1) + 1;
+  const m = /^\/([a-z0-9_-]*)$/i.exec(text.slice(start, caret));
+  return m ? { start, query: (m[1] ?? '').toLowerCase() } : null;
+}
+
 export function Composer({
   lastSeenSeq,
   disabledHint,
   window,
   channel,
   templatePicker,
+  replyMenu,
+  unresolved,
+  openReplies,
   send,
 }: {
   lastSeenSeq: number;
@@ -87,6 +115,12 @@ export function Composer({
   channel?: ChannelFeatures;
   /** Draws the template dialog; the page owns its data (components are props-only). */
   templatePicker?: (p: TemplatePickerSlot) => ReactNode;
+  /** Draws the canned replies menu (spec 0024); without it, `/` is plain text. */
+  replyMenu?: (p: ReplyMenuSlot) => ReactNode;
+  /** The variables still written in a text, as people read them; sending such a text asks first. */
+  unresolved?: (text: string) => string[];
+  /** Changes when the palette asks to insert a reply: opens the menu. */
+  openReplies?: number;
   send: (m: OutgoingMessage) => Promise<unknown>;
 }) {
   const { t } = useTranslation();
@@ -98,6 +132,19 @@ export function Composer({
   const draftId = useRef(crypto.randomUUID());
   const templateDraftId = useRef(crypto.randomUUID());
   const state = useWindowState(window);
+  const area = useRef<HTMLTextAreaElement>(null);
+  const menuKeys = useRef<MenuKeyHandler | null>(null);
+  const [slash, setSlash] = useState<Slash | null>(null);
+  const [inserted, setInserted] = useState<string[]>([]);
+  const [confirming, setConfirming] = useState<string[]>([]);
+
+  // The palette's "Insert reply…": a `/` on a new line and the menu open.
+  const asked = useRef(openReplies);
+  useEffect(() => {
+    if (openReplies === asked.current) return;
+    asked.current = openReplies;
+    if (!disabledHint) startReply();
+  });
 
   if (disabledHint) {
     return <p className="border-t p-4 text-sm text-muted-foreground">{disabledHint}</p>;
@@ -107,14 +154,51 @@ export function Composer({
   const closed = kind === 'message' && state === 'closed';
   const maxLength = kind === 'message' && channel?.maxTextLength ? channel.maxTextLength : MAX_BODY;
 
-  const submit = async () => {
+  const menuOpen = replyMenu !== undefined && slash !== null && !closed;
+
+  const track = (text: string, caret: number) => setSlash(replyMenu ? slashAt(text, caret) : null);
+
+  /** Opens the menu with a `/` at the start of a line, at the end of the text. */
+  function startReply() {
+    if (!replyMenu || closed) return;
+    const next = body === '' || body.endsWith('\n') ? `${body}/` : `${body}\n/`;
+    setBody(next);
+    setSlash({ start: next.length - 1, query: '' });
+    requestAnimationFrame(() => {
+      area.current?.focus();
+      area.current?.setSelectionRange(next.length, next.length);
+    });
+  }
+
+  const insert = (text: string, missing: string[]) => {
+    if (!slash) return;
+    const caret = area.current?.selectionStart ?? body.length;
+    const next = body.slice(0, slash.start) + text + body.slice(Math.max(caret, slash.start));
+    const at = slash.start + text.length;
+    setBody(next.slice(0, maxLength));
+    setSlash(null);
+    setInserted(missing);
+    requestAnimationFrame(() => {
+      area.current?.focus();
+      area.current?.setSelectionRange(at, at);
+    });
+  };
+
+  const submit = async (anyway = false) => {
     const text = body.trim();
     if (!text || busy || closed) return;
+    const left = unresolved?.(text) ?? [];
+    if (left.length > 0 && !anyway) {
+      setConfirming(left);
+      return;
+    }
+    setConfirming([]);
     setBusy(true);
     setError(null);
     try {
       await send({ kind, body: text, clientMessageId: draftId.current, lastSeenSeq });
       setBody('');
+      setInserted([]);
       draftId.current = crypto.randomUUID();
     } catch (e) {
       setError(e);
@@ -174,26 +258,79 @@ export function Composer({
             ) : null}
           </div>
         ) : (
-          <Textarea
-            aria-label={t('conversations.composer.label')}
-            value={body}
-            maxLength={maxLength}
-            rows={3}
-            placeholder={
-              kind === 'note' ? t('conversations.composer.notePlaceholder') : t('conversations.composer.placeholder')
-            }
-            onChange={(e) => setBody(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-                e.preventDefault();
-                void submit();
+          <div className="relative">
+            {menuOpen
+              ? replyMenu({
+                  query: slash.query,
+                  onInsert: insert,
+                  onClose: () => setSlash(null),
+                  bindKeys: (h) => {
+                    menuKeys.current = h;
+                  },
+                })
+              : null}
+            <Textarea
+              ref={area}
+              aria-label={t('conversations.composer.label')}
+              aria-autocomplete={replyMenu ? 'list' : undefined}
+              aria-expanded={replyMenu ? menuOpen : undefined}
+              value={body}
+              maxLength={maxLength}
+              rows={3}
+              placeholder={
+                kind === 'note' ? t('conversations.composer.notePlaceholder') : t('conversations.composer.placeholder')
               }
-            }}
-          />
+              onChange={(e) => {
+                setBody(e.target.value);
+                setConfirming([]);
+                track(e.target.value, e.target.selectionStart);
+              }}
+              onSelect={(e) => track(e.currentTarget.value, e.currentTarget.selectionStart)}
+              onBlur={() => setSlash(null)}
+              onKeyDown={(e) => {
+                const modified = e.ctrlKey || e.metaKey || e.altKey || e.shiftKey;
+                if (menuOpen && !modified && menuKeys.current?.(e.key)) {
+                  e.preventDefault();
+                  return;
+                }
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                  e.preventDefault();
+                  void submit();
+                }
+              }}
+            />
+          </div>
         )}
+        {inserted.length > 0 && confirming.length === 0 ? (
+          <p role="status" className="text-xs text-amber-700 dark:text-amber-300">
+            {t('replies.missing.inserted', { names: inserted.join(', ') })}
+          </p>
+        ) : null}
+        {confirming.length > 0 ? (
+          <div
+            role="alert"
+            className="flex flex-col gap-2 rounded-md border border-amber-300 p-3 text-sm dark:border-amber-800"
+          >
+            <p>{t('replies.missing.confirm', { names: confirming.join(', ') })}</p>
+            <div className="flex gap-2">
+              <Button type="button" size="sm" onClick={() => void submit(true)}>
+                {t('replies.missing.sendAnyway')}
+              </Button>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setConfirming([])}>
+                {t('replies.missing.keepEditing')}
+              </Button>
+            </div>
+          </div>
+        ) : null}
         {error ? <FormError message={errorMessage(t, error)} /> : null}
         {closed ? null : (
           <div className="flex items-center justify-end gap-2">
+            {replyMenu ? (
+              <Button type="button" variant="ghost" onClick={startReply}>
+                <MessageSquareTextIcon aria-hidden="true" />
+                {t('replies.menu.open')}
+              </Button>
+            ) : null}
             {templates && kind === 'message' ? (
               <Button type="button" variant="ghost" onClick={() => setPicker(true)}>
                 <FileTextIcon aria-hidden="true" />

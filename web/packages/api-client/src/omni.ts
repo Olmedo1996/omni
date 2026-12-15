@@ -15,6 +15,7 @@ import type {
   AddAuthDomainRequest,
   AddInboxMembersRequest,
   AddTeamMembersRequest,
+  ApplyMacroRequest,
   AssignConversationRequest,
   AuthDomain,
   AuthDomainList,
@@ -24,6 +25,8 @@ import type {
   AuthSettings,
   AuthSettingsInput,
   BlockContactRequest,
+  CannedReply,
+  CannedReplyList,
   ChangePasswordRequest,
   Contact,
   ContactEventList,
@@ -38,6 +41,8 @@ import type {
   CreateContactRequest,
   CreateInboxRequest,
   CreateInvitationRequest,
+  CreateMacroRequest,
+  CreateReplyRequest,
   CreateTeamRequest,
   CreateTenantRequest,
   EmailRequest,
@@ -60,8 +65,13 @@ import type {
   ListConversationsParams,
   ListInboxTemplatesParams,
   ListInboxesParams,
+  ListRepliesParams,
   ListWebhookReceiptsParams,
   LoginRequest,
+  Macro,
+  MacroApplication,
+  MacroList,
+  MacroPreview,
   MarkReadRequest,
   Me,
   Member,
@@ -107,8 +117,10 @@ import type {
   UpdateAuthProviderRequest,
   UpdateContactRequest,
   UpdateInboxRequest,
+  UpdateMacroRequest,
   UpdateMeRequest,
   UpdateMemberRequest,
+  UpdateReplyRequest,
   UpdateTeamRequest,
   UpdateTenantRequest,
   ValidationFailedResponse,
@@ -5512,6 +5524,784 @@ export const setConversationTeam = async (id: string,
     method: 'PUT',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(setTeamRequest)
+  }
+);}
+
+
+
+export type listRepliesResponse200 = {
+  data: CannedReplyList
+  status: 200
+}
+
+export type listRepliesResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listRepliesResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listRepliesResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listRepliesResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listRepliesResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listRepliesResponseSuccess = (listRepliesResponse200) & {
+  headers: Headers;
+};
+export type listRepliesResponseError = (listRepliesResponse401 | listRepliesResponse403 | listRepliesResponse409 | listRepliesResponse429 | listRepliesResponse503) & {
+  headers: Headers;
+};
+
+export type listRepliesResponse = (listRepliesResponseSuccess | listRepliesResponseError)
+
+export const getListRepliesUrl = (params?: ListRepliesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/replies?${stringifiedParams}` : `/api/v1/replies`
+}
+
+/**
+ * The shared replies of the company and the personal ones of the person, up to 1000. With q: a shortcut that starts with it first, then one that contains it, then a match in the title or the body; a personal one before a shared one with the same shortcut. Permission replies.read.
+ * @summary Canned replies
+ */
+export const listReplies = async (params?: ListRepliesParams, options?: Parameters<typeof customFetch>[1]): Promise<listRepliesResponse> => {
+
+  return customFetch<listRepliesResponse>(getListRepliesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createReplyResponse201 = {
+  data: CannedReply
+  status: 201
+}
+
+export type createReplyResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type createReplyResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type createReplyResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type createReplyResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type createReplyResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type createReplyResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type createReplyResponseSuccess = (createReplyResponse201) & {
+  headers: Headers;
+};
+export type createReplyResponseError = (createReplyResponse401 | createReplyResponse403 | createReplyResponse409 | createReplyResponse422 | createReplyResponse429 | createReplyResponse503) & {
+  headers: Headers;
+};
+
+export type createReplyResponse = (createReplyResponseSuccess | createReplyResponseError)
+
+export const getCreateReplyUrl = () => {
+
+
+
+
+  return `/api/v1/replies`
+}
+
+/**
+ * A personal one needs replies.write_own; a shared one replies.manage (admins and supervisors). Requires X-CSRF-Token. At most 1000 shared per company and 200 personal per person.
+ * @summary Create a canned reply
+ */
+export const createReply = async (createReplyRequest: CreateReplyRequest, options?: Parameters<typeof customFetch>[1]): Promise<createReplyResponse> => {
+
+  return customFetch<createReplyResponse>(getCreateReplyUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createReplyRequest)
+  }
+);}
+
+
+
+export type updateReplyResponse200 = {
+  data: CannedReply
+  status: 200
+}
+
+export type updateReplyResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateReplyResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type updateReplyResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type updateReplyResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type updateReplyResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type updateReplyResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type updateReplyResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type updateReplyResponseSuccess = (updateReplyResponse200) & {
+  headers: Headers;
+};
+export type updateReplyResponseError = (updateReplyResponse401 | updateReplyResponse403 | updateReplyResponse404 | updateReplyResponse409 | updateReplyResponse422 | updateReplyResponse429 | updateReplyResponse503) & {
+  headers: Headers;
+};
+
+export type updateReplyResponse = (updateReplyResponseSuccess | updateReplyResponseError)
+
+export const getUpdateReplyUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/replies/${id}`
+}
+
+/**
+ * At the version the person read. A shared one needs replies.manage. Requires X-CSRF-Token.
+ * @summary Change a canned reply
+ */
+export const updateReply = async (id: string,
+    updateReplyRequest: UpdateReplyRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateReplyResponse> => {
+
+  return customFetch<updateReplyResponse>(getUpdateReplyUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateReplyRequest)
+  }
+);}
+
+
+
+export type deleteReplyResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteReplyResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type deleteReplyResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type deleteReplyResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type deleteReplyResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type deleteReplyResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type deleteReplyResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type deleteReplyResponseSuccess = (deleteReplyResponse204) & {
+  headers: Headers;
+};
+export type deleteReplyResponseError = (deleteReplyResponse401 | deleteReplyResponse403 | deleteReplyResponse404 | deleteReplyResponse409 | deleteReplyResponse429 | deleteReplyResponse503) & {
+  headers: Headers;
+};
+
+export type deleteReplyResponse = (deleteReplyResponseSuccess | deleteReplyResponseError)
+
+export const getDeleteReplyUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/replies/${id}`
+}
+
+/**
+ * A shared one needs replies.manage. Requires X-CSRF-Token.
+ * @summary Delete a canned reply
+ */
+export const deleteReply = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<deleteReplyResponse> => {
+
+  return customFetch<deleteReplyResponse>(getDeleteReplyUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type listMacrosResponse200 = {
+  data: MacroList
+  status: 200
+}
+
+export type listMacrosResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listMacrosResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listMacrosResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listMacrosResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listMacrosResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listMacrosResponseSuccess = (listMacrosResponse200) & {
+  headers: Headers;
+};
+export type listMacrosResponseError = (listMacrosResponse401 | listMacrosResponse403 | listMacrosResponse409 | listMacrosResponse429 | listMacrosResponse503) & {
+  headers: Headers;
+};
+
+export type listMacrosResponse = (listMacrosResponseSuccess | listMacrosResponseError)
+
+export const getListMacrosUrl = () => {
+
+
+
+
+  return `/api/v1/macros`
+}
+
+/**
+ * The personal macros of the person, then the shared ones, by name. Permission replies.read.
+ * @summary Macros
+ */
+export const listMacros = async ( options?: Parameters<typeof customFetch>[1]): Promise<listMacrosResponse> => {
+
+  return customFetch<listMacrosResponse>(getListMacrosUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createMacroResponse201 = {
+  data: Macro
+  status: 201
+}
+
+export type createMacroResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type createMacroResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type createMacroResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type createMacroResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type createMacroResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type createMacroResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type createMacroResponseSuccess = (createMacroResponse201) & {
+  headers: Headers;
+};
+export type createMacroResponseError = (createMacroResponse401 | createMacroResponse403 | createMacroResponse409 | createMacroResponse422 | createMacroResponse429 | createMacroResponse503) & {
+  headers: Headers;
+};
+
+export type createMacroResponse = (createMacroResponseSuccess | createMacroResponseError)
+
+export const getCreateMacroUrl = () => {
+
+
+
+
+  return `/api/v1/macros`
+}
+
+/**
+ * A personal one needs replies.write_own; a shared one replies.manage. Teams and people it names must exist in the company. Requires X-CSRF-Token. At most 200 shared per company and 50 personal per person.
+ * @summary Create a macro
+ */
+export const createMacro = async (createMacroRequest: CreateMacroRequest, options?: Parameters<typeof customFetch>[1]): Promise<createMacroResponse> => {
+
+  return customFetch<createMacroResponse>(getCreateMacroUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createMacroRequest)
+  }
+);}
+
+
+
+export type getMacroResponse200 = {
+  data: Macro
+  status: 200
+}
+
+export type getMacroResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getMacroResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getMacroResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getMacroResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getMacroResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getMacroResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getMacroResponseSuccess = (getMacroResponse200) & {
+  headers: Headers;
+};
+export type getMacroResponseError = (getMacroResponse401 | getMacroResponse403 | getMacroResponse404 | getMacroResponse409 | getMacroResponse429 | getMacroResponse503) & {
+  headers: Headers;
+};
+
+export type getMacroResponse = (getMacroResponseSuccess | getMacroResponseError)
+
+export const getGetMacroUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/macros/${id}`
+}
+
+/**
+ * Permission replies.read.
+ * @summary Macro
+ */
+export const getMacro = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<getMacroResponse> => {
+
+  return customFetch<getMacroResponse>(getGetMacroUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type updateMacroResponse200 = {
+  data: Macro
+  status: 200
+}
+
+export type updateMacroResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateMacroResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type updateMacroResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type updateMacroResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type updateMacroResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type updateMacroResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type updateMacroResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type updateMacroResponseSuccess = (updateMacroResponse200) & {
+  headers: Headers;
+};
+export type updateMacroResponseError = (updateMacroResponse401 | updateMacroResponse403 | updateMacroResponse404 | updateMacroResponse409 | updateMacroResponse422 | updateMacroResponse429 | updateMacroResponse503) & {
+  headers: Headers;
+};
+
+export type updateMacroResponse = (updateMacroResponseSuccess | updateMacroResponseError)
+
+export const getUpdateMacroUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/macros/${id}`
+}
+
+/**
+ * At the version the person read. A shared one needs replies.manage. Requires X-CSRF-Token.
+ * @summary Change a macro
+ */
+export const updateMacro = async (id: string,
+    updateMacroRequest: UpdateMacroRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateMacroResponse> => {
+
+  return customFetch<updateMacroResponse>(getUpdateMacroUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateMacroRequest)
+  }
+);}
+
+
+
+export type deleteMacroResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteMacroResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type deleteMacroResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type deleteMacroResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type deleteMacroResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type deleteMacroResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type deleteMacroResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type deleteMacroResponseSuccess = (deleteMacroResponse204) & {
+  headers: Headers;
+};
+export type deleteMacroResponseError = (deleteMacroResponse401 | deleteMacroResponse403 | deleteMacroResponse404 | deleteMacroResponse409 | deleteMacroResponse429 | deleteMacroResponse503) & {
+  headers: Headers;
+};
+
+export type deleteMacroResponse = (deleteMacroResponseSuccess | deleteMacroResponseError)
+
+export const getDeleteMacroUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/macros/${id}`
+}
+
+/**
+ * A shared one needs replies.manage. Requires X-CSRF-Token.
+ * @summary Delete a macro
+ */
+export const deleteMacro = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<deleteMacroResponse> => {
+
+  return customFetch<deleteMacroResponse>(getDeleteMacroUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type previewMacroResponse200 = {
+  data: MacroPreview
+  status: 200
+}
+
+export type previewMacroResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type previewMacroResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type previewMacroResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type previewMacroResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type previewMacroResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type previewMacroResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type previewMacroResponseSuccess = (previewMacroResponse200) & {
+  headers: Headers;
+};
+export type previewMacroResponseError = (previewMacroResponse401 | previewMacroResponse403 | previewMacroResponse404 | previewMacroResponse409 | previewMacroResponse429 | previewMacroResponse503) & {
+  headers: Headers;
+};
+
+export type previewMacroResponse = (previewMacroResponseSuccess | previewMacroResponseError)
+
+export const getPreviewMacroUrl = (id: string,
+    macroId: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/macros/${macroId}/preview`
+}
+
+/**
+ * Runs the macro on the conversation and undoes it: the actions with the variables of that conversation and the reason each one could not be applied. Changes nothing. Needs to be able to write the conversation. Requires X-CSRF-Token.
+ * @summary Preview a macro on a conversation
+ */
+export const previewMacro = async (id: string,
+    macroId: string, options?: Parameters<typeof customFetch>[1]): Promise<previewMacroResponse> => {
+
+  return customFetch<previewMacroResponse>(getPreviewMacroUrl(id,macroId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type applyMacroResponse200 = {
+  data: MacroApplication
+  status: 200
+}
+
+export type applyMacroResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type applyMacroResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type applyMacroResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type applyMacroResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type applyMacroResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type applyMacroResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type applyMacroResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type applyMacroResponseSuccess = (applyMacroResponse200) & {
+  headers: Headers;
+};
+export type applyMacroResponseError = (applyMacroResponse401 | applyMacroResponse403 | applyMacroResponse404 | applyMacroResponse409 | applyMacroResponse422 | applyMacroResponse429 | applyMacroResponse503) & {
+  headers: Headers;
+};
+
+export type applyMacroResponse = (applyMacroResponseSuccess | applyMacroResponseError)
+
+export const getApplyMacroUrl = (id: string,
+    macroId: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/macros/${macroId}/apply`
+}
+
+/**
+ * All or nothing, in one transaction, in order (spec 0024 §4). The same idempotency_key returns the first result (duplicate true) and applies nothing again. Needs to be able to write the conversation. Requires X-CSRF-Token.
+ * @summary Apply a macro to a conversation
+ */
+export const applyMacro = async (id: string,
+    macroId: string,
+    applyMacroRequest: ApplyMacroRequest, options?: Parameters<typeof customFetch>[1]): Promise<applyMacroResponse> => {
+
+  return customFetch<applyMacroResponse>(getApplyMacroUrl(id,macroId),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(applyMacroRequest)
   }
 );}
 

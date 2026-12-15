@@ -1,0 +1,423 @@
+replies:
+  get:
+    operationId: listReplies
+    summary: Canned replies
+    description: 'The shared replies of the company and the personal ones of the person, up to 1000. With q: a shortcut that starts with it first, then one that contains it, then a match in the title or the body; a personal one before a shared one with the same shortcut. Permission replies.read.'
+    tags:
+    - replies
+    parameters:
+    - name: q
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 100
+    - name: scope
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+        - all
+        - shared
+        - mine
+        default: all
+    responses:
+      '200':
+        description: The replies.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/replies.yaml#/CannedReplyList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  post:
+    operationId: createReply
+    summary: Create a canned reply
+    description: A personal one needs replies.write_own; a shared one replies.manage (admins and supervisors). Requires X-CSRF-Token. At most 1000 shared per company and 200 personal per person.
+    tags:
+    - replies
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/replies.yaml#/CreateReplyRequest
+    responses:
+      '201':
+        description: The reply.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/replies.yaml#/CannedReply
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        description: 'Codes: reply_shortcut_taken (the scope already has that shortcut). Also active_tenant_changed.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        description: Invalid fields (validation_failed), unknown_variable or reply_limit_reached.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+reply:
+  patch:
+    operationId: updateReply
+    summary: Change a canned reply
+    description: At the version the person read. A shared one needs replies.manage. Requires X-CSRF-Token.
+    tags:
+    - replies
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/replies.yaml#/UpdateReplyRequest
+    responses:
+      '200':
+        description: The reply.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/replies.yaml#/CannedReply
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: 'Codes: reply_shortcut_taken, version_conflict (reload it). Also active_tenant_changed.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        description: Invalid fields (validation_failed) or unknown_variable.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  delete:
+    operationId: deleteReply
+    summary: Delete a canned reply
+    description: A shared one needs replies.manage. Requires X-CSRF-Token.
+    tags:
+    - replies
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204':
+        description: Deleted.
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+macros:
+  get:
+    operationId: listMacros
+    summary: Macros
+    description: The personal macros of the person, then the shared ones, by name. Permission replies.read.
+    tags:
+    - replies
+    responses:
+      '200':
+        description: The macros.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/replies.yaml#/MacroList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  post:
+    operationId: createMacro
+    summary: Create a macro
+    description: A personal one needs replies.write_own; a shared one replies.manage. Teams and people it names must exist in the company. Requires X-CSRF-Token. At most 200 shared per company and 50 personal per person.
+    tags:
+    - replies
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/replies.yaml#/CreateMacroRequest
+    responses:
+      '201':
+        description: The macro.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/replies.yaml#/Macro
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        description: 'Codes: macro_name_taken. Also active_tenant_changed.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        description: Invalid fields (validation_failed), invalid_action, unknown_variable or macro_limit_reached.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+macro:
+  get:
+    operationId: getMacro
+    summary: Macro
+    description: Permission replies.read.
+    tags:
+    - replies
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The macro.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/replies.yaml#/Macro
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  patch:
+    operationId: updateMacro
+    summary: Change a macro
+    description: At the version the person read. A shared one needs replies.manage. Requires X-CSRF-Token.
+    tags:
+    - replies
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/replies.yaml#/UpdateMacroRequest
+    responses:
+      '200':
+        description: The macro.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/replies.yaml#/Macro
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: 'Codes: macro_name_taken, version_conflict (reload it). Also active_tenant_changed.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        description: Invalid fields (validation_failed), invalid_action or unknown_variable.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  delete:
+    operationId: deleteMacro
+    summary: Delete a macro
+    description: A shared one needs replies.manage. Requires X-CSRF-Token.
+    tags:
+    - replies
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204':
+        description: Deleted.
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+macroPreview:
+  post:
+    operationId: previewMacro
+    summary: Preview a macro on a conversation
+    description: 'Runs the macro on the conversation and undoes it: the actions with the variables of that conversation and the reason each one could not be applied. Changes nothing. Needs to be able to write the conversation. Requires X-CSRF-Token.'
+    tags:
+    - replies
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: macro_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The preview.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/replies.yaml#/MacroPreview
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+macroApply:
+  post:
+    operationId: applyMacro
+    summary: Apply a macro to a conversation
+    description: All or nothing, in one transaction, in order (spec 0024 §4). The same idempotency_key returns the first result (duplicate true) and applies nothing again. Needs to be able to write the conversation. Requires X-CSRF-Token.
+    tags:
+    - replies
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: macro_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/replies.yaml#/ApplyMacroRequest
+    responses:
+      '200':
+        description: What each action did.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/replies.yaml#/MacroApplication
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: 'Codes: macro_changed (the macro has another version than the preview: reload the preview), idempotency_key_reused (the key was used for another macro, conversation or person). Also active_tenant_changed.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        description: 'Code macro_not_applicable: nothing was applied; errors lists each action as actions.<index> with its reason as code. Or validation_failed.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable

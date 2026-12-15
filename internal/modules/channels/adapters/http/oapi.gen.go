@@ -119,7 +119,7 @@ type Problem struct {
 	// Detail Explanation for people, in English. Never present on 5xx.
 	Detail *string `json:"detail,omitempty"`
 
-	// Errors Only for validation_failed. One entry per invalid field.
+	// Errors For validation_failed, one entry per invalid field. For macro_not_applicable, one entry per action that cannot be applied, with field actions.<index> and the reason as code.
 	Errors *[]FieldError `json:"errors,omitempty"`
 
 	// Instance Request path without query string.

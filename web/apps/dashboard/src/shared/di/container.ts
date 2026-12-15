@@ -34,7 +34,6 @@ import {
   type UpdateContact,
 } from '@/modules/contacts/application/use-cases/contacts';
 import type { ContactsApiPort } from '@/modules/contacts/ports/contacts-api-port';
-import { HttpConversationsApiAdapter } from '@/modules/conversations/adapters/http-conversations-api-adapter';
 import type { ConversationsApiPort } from '@/modules/conversations/ports/conversations-api-port';
 import { HttpIdentityApiAdapter } from '@/modules/identity/adapters/http-identity-api-adapter';
 import { type ChangePassword, createChangePassword } from '@/modules/identity/application/use-cases/change-password';
@@ -91,6 +90,7 @@ import {
 } from '@/modules/inboxes/application/use-cases/inboxes';
 import type { InboxesApiPort } from '@/modules/inboxes/ports/inboxes-api-port';
 import type { WebhooksApiPort } from '@/modules/inboxes/ports/webhooks-api-port';
+import type { RepliesApiPort } from '@/modules/replies/ports/replies-api-port';
 import { HttpSsoApiAdapter } from '@/modules/sso/adapters/http-sso-api-adapter';
 import { installSsoRequiredRedirect } from '@/modules/sso/adapters/sso-required';
 import type { SsoApiPort } from '@/modules/sso/ports/sso-api-port';
@@ -166,10 +166,13 @@ import {
 } from '@/modules/tenancy/application/use-cases/my-tenants';
 import type { InvitationTokenStore, SessionPort } from '@/modules/tenancy/ports/session-port';
 import type { TenancyApiPort } from '@/modules/tenancy/ports/tenancy-api-port';
+import { lazyPort } from './lazy-port';
 
 export interface Container {
   /** The inbox calls the port directly: each one is a single request with no rule of its own. */
   conversations: ConversationsApiPort;
+  /** Canned replies and macros (spec 0024): plain calls, no use cases of their own. */
+  replies: RepliesApiPort;
   /** Webhook diagnostics of an inbox (spec 0017); used directly, no use-case wrappers. */
   webhooks: WebhooksApiPort;
   contacts: {
@@ -261,6 +264,7 @@ export interface ContainerPorts {
   inboxesApi: InboxesApiPort;
   contactsApi: ContactsApiPort;
   conversationsApi: ConversationsApiPort;
+  repliesApi: RepliesApiPort;
   webhooksApi: WebhooksApiPort;
   teamsApi: TeamsApiPort;
   ssoApi: SsoApiPort;
@@ -273,7 +277,18 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
     tenancyApi: overrides.tenancyApi ?? new HttpTenancyApiAdapter(),
     inboxesApi: overrides.inboxesApi ?? new HttpInboxesApiAdapter(),
     contactsApi: overrides.contactsApi ?? new HttpContactsApiAdapter(),
-    conversationsApi: overrides.conversationsApi ?? new HttpConversationsApiAdapter(),
+    conversationsApi:
+      overrides.conversationsApi ??
+      lazyPort(() =>
+        import('@/modules/conversations/adapters/http-conversations-api-adapter').then(
+          (m) => new m.HttpConversationsApiAdapter(),
+        ),
+      ),
+    repliesApi:
+      overrides.repliesApi ??
+      lazyPort(() =>
+        import('@/modules/replies/adapters/http-replies-api-adapter').then((m) => new m.HttpRepliesApiAdapter()),
+      ),
     webhooksApi: overrides.webhooksApi ?? new HttpWebhooksApiAdapter(),
     teamsApi: overrides.teamsApi ?? new HttpTeamsApiAdapter(),
     ssoApi: overrides.ssoApi ?? new HttpSsoApiAdapter(),
@@ -296,6 +311,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
   const tokens = ports.invitationTokens;
   return {
     conversations: ports.conversationsApi,
+    replies: ports.repliesApi,
     webhooks: ports.webhooksApi,
     sso: ports.ssoApi,
     contacts: {
