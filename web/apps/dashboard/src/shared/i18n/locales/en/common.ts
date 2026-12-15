@@ -29,6 +29,7 @@ export const common = {
   languageNotSaved: 'The language could not be saved. Try again.',
   theme: 'Theme',
   themes: { light: 'Light', dark: 'Dark', system: 'System' },
+  afterResolve: { label: 'After resolving', next: 'Open the next one', stay: 'Stay on the conversation' },
   logout: 'Log out',
   loading: 'Loading…',
   retry: 'Try again',

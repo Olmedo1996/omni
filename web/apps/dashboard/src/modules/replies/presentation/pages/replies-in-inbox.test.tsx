@@ -162,6 +162,8 @@ describe('canned replies in the composer (spec 0024)', () => {
 
 describe('macros in the panel (spec 0024)', () => {
   it('previews with the real values and applies once with one key', async () => {
+    // The macro resolves: with the default, the inbox would open the next one (spec 0026 §4).
+    localStorage.setItem('omni.nextOnResolve', 'off');
     const applied: Record<string, unknown>[] = [];
     server.use(
       ...base(),
@@ -210,6 +212,7 @@ describe('macros in the panel (spec 0024)', () => {
     expect(typeof applied[0]?.idempotency_key).toBe('string');
     expect(within(panel).getByText('Macro aplicada: 3 acciones.')).toBeInTheDocument();
     expect(within(panel).getByText('Etiquetas: envío (ya estaba así)')).toBeInTheDocument();
+    localStorage.removeItem('omni.nextOnResolve');
   });
 
   it('explains why a macro cannot be applied and keeps Apply off', async () => {

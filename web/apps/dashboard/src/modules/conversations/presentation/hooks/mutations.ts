@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { useContainer } from '@/shared/di/container-context';
 
+import type { BulkRequest } from '../../domain/bulk';
 import type { Conversation, OutgoingMessage, Priority } from '../../domain/conversation';
 import { CONVERSATIONS_KEY } from './queries';
 
@@ -108,5 +109,15 @@ export function useSetTags(id: string) {
       void qc.invalidateQueries({ queryKey: [...CONVERSATIONS_KEY, 'tags'] });
     },
     onError: () => refresh(undefined, id),
+  });
+}
+
+/** One action on the selected conversations (spec 0026). Everything they show refetches after. */
+export function useBulk() {
+  const c = useContainer();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (r: BulkRequest) => c.conversations.bulk(r),
+    onSettled: () => void qc.invalidateQueries({ queryKey: CONVERSATIONS_KEY }),
   });
 }

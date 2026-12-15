@@ -1,6 +1,7 @@
-// Preferences of this device (spec 0006 §5): language, theme and collapsed menu, nothing else.
+// Preferences of this device (spec 0006 §5): language, theme and collapsed menu, plus whether the
+// inbox opens the next conversation after resolving one (spec 0026 §4); nothing else.
 // localStorage may be blocked or full: the value then lives in memory while the tab does.
-export type PreferenceKey = 'omni.locale' | 'omni.theme' | 'omni.sidebar';
+export type PreferenceKey = 'omni.locale' | 'omni.theme' | 'omni.sidebar' | 'omni.nextOnResolve';
 
 const memory = new Map<PreferenceKey, string>();
 

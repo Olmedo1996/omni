@@ -45,7 +45,14 @@ function AppliedNote({ macro, result }: { macro: Macro; result: MacroApplication
 }
 
 /** Right panel → Macros: the person's macros, personal first; one opens its preview. */
-export function ConversationMacros({ conversationId }: { conversationId: string }) {
+export function ConversationMacros({
+  conversationId,
+  onResolved,
+}: {
+  conversationId: string;
+  /** The macro resolved the conversation: the inbox may open the next one (spec 0026 §4). */
+  onResolved?: () => void;
+}) {
   const { t } = useTranslation();
   const macros = useMacros();
   const [query, setQuery] = useState('');
@@ -110,6 +117,7 @@ export function ConversationMacros({ conversationId }: { conversationId: string 
         open={open}
         onOpenChange={setOpen}
         onApplied={(macro, result) => setApplied({ macro, result })}
+        onResolved={onResolved}
       />
     </section>
   );

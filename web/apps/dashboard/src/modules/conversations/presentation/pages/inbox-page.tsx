@@ -2,7 +2,7 @@ import { AppColumns } from '@omni/ui/components/app-columns';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@omni/ui/components/empty';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { MessageSquareIcon } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useContact } from '@/modules/contacts';
@@ -12,7 +12,19 @@ import { buildReplyValues, ComposerReplyMenu, useUnresolvedLabels } from '@/modu
 import { useTeams } from '@/modules/teams';
 import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
+import { isNextOnResolve } from '@/shared/preferences/next-on-resolve';
 
+import {
+  type BulkAction,
+  type BulkActionType,
+  EMPTY_SELECTION,
+  keepVisible,
+  leavesList,
+  nextOpen,
+  type Selection,
+  selectRange,
+  toggle,
+} from '../../domain/bulk';
 import {
   type Conversation,
   type ConversationFilter,
@@ -30,6 +42,7 @@ import { Thread } from '../components/thread';
 import { useMarkRead, useSendMessage } from '../hooks/mutations';
 import { useConversation, useConversationList, useThread } from '../hooks/queries';
 import { useRealtime } from '../hooks/realtime';
+import { BulkBar, type BulkCommand } from './bulk-bar';
 import { ContactPanel } from './contact-panel';
 import { ConversationHeader } from './conversation-header';
 import { ConversationList, FilterBar } from './conversation-list';
@@ -83,7 +96,17 @@ function ReplyingComposer({
   );
 }
 
-function OpenConversation({ id, team, openReplies }: { id: string; team: string | undefined; openReplies: number }) {
+function OpenConversation({
+  id,
+  team,
+  openReplies,
+  onResolved,
+}: {
+  id: string;
+  team: string | undefined;
+  openReplies: number;
+  onResolved: () => void;
+}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const conv = useConversation(id);
@@ -116,7 +139,7 @@ function OpenConversation({ id, team, openReplies }: { id: string; team: string 
         : null;
   return (
     <>
-      <ConversationHeader c={c} onBack={() => void navigate({ to: '/', search: { team } })} />
+      <ConversationHeader c={c} onBack={() => void navigate({ to: '/', search: { team } })} onResolved={onResolved} />
       <Thread
         messages={thread.messages}
         loading={thread.isPending}
@@ -135,9 +158,9 @@ function OpenConversation({ id, team, openReplies }: { id: string; team: string 
   );
 }
 
-function ConversationContact({ id }: { id: string }) {
+function ConversationContact({ id, onResolved }: { id: string; onResolved: () => void }) {
   const conv = useConversation(id).data;
-  return conv ? <ContactPanel conversation={conv} /> : null;
+  return conv ? <ContactPanel conversation={conv} onResolved={onResolved} /> : null;
 }
 
 /** The heading of the list: the inbox, or the team view the address asks for (spec 0019). */
@@ -168,7 +191,41 @@ export function InboxPage() {
   // The palette's "Insert reply…" bumps this; the composer opens its `/` menu.
   const [openReplies, setOpenReplies] = useState(0);
   // Same query as the list, so it costs nothing: j/k move through what the list shows.
-  const ids = useConversationList(filter, scope).data?.pages.flatMap((p) => p.items.map((c) => c.id)) ?? [];
+  const loaded = useConversationList(filter, scope).data?.pages.flatMap((p) => p.items);
+  const conversations = useMemo(() => loaded ?? [], [loaded]);
+  const ids = useMemo(() => conversations.map((c) => c.id), [conversations]);
+  // The ids as they were before an action refetched the list: the next one is found among them.
+  const idsRef = useRef(ids);
+  idsRef.current = ids;
+  const [selection, setSelection] = useState<Selection>(EMPTY_SELECTION);
+  const [command, setCommand] = useState<BulkCommand | null>(null);
+  // A filter or a refetch that hides rows takes them out of the selection (spec 0026 §9).
+  useEffect(() => setSelection((s) => keepVisible(s, ids)), [ids]);
+  const onToggle = useCallback(
+    (cid: string, range: boolean) =>
+      setSelection((s) => (range ? selectRange(s, idsRef.current, cid) : toggle(s, cid))),
+    [],
+  );
+  const bulk = useCallback((action: BulkAction) => setCommand((c) => ({ action, seq: (c?.seq ?? 0) + 1 })), []);
+  /** The open conversation left the list: open the next one, if this device wants it (spec 0026 §4). */
+  const openNext = useCallback(
+    (current: string, gone: ReadonlySet<string> = new Set()) => {
+      if (!isNextOnResolve()) return;
+      const next = nextOpen(idsRef.current, current, gone);
+      if (next) void navigate({ to: '/c/$conversationId', params: { conversationId: next }, search: { team } });
+      else void navigate({ to: '/', search: { team } });
+    },
+    [navigate, team],
+  );
+  const resolvedOpen = useCallback(() => {
+    if (id) openNext(id);
+  }, [id, openNext]);
+  const bulkChanged = useCallback(
+    (type: BulkActionType, changed: string[]) => {
+      if (id && changed.includes(id) && leavesList(type, filter)) openNext(id, new Set(changed));
+    },
+    [id, filter, openNext],
+  );
   const move = useCallback(
     (direction: 1 | -1) => {
       const next = neighbor(ids, id, direction);
@@ -184,19 +241,29 @@ export function InboxPage() {
       const typing = !!el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName));
       const action = shortcutFor({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, typing });
       if (!action) return;
+      if (action === 'clear') {
+        // Esc belongs to an open dialog or menu first; with nothing marked it does nothing here.
+        if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) return;
+        setSelection((s) => (s.ids.length === 0 ? s : EMPTY_SELECTION));
+        return;
+      }
       e.preventDefault();
-      if (action === 'palette') setPalette(true);
+      if (action === 'select') {
+        // The row with the keyboard focus, else the open conversation.
+        const row = el?.closest<HTMLElement>('[data-conversation-id]')?.dataset.conversationId ?? id;
+        if (row) onToggle(row, false);
+      } else if (action === 'palette') setPalette(true);
       else if (action === 'help') setHelp(true);
       else move(action === 'next' ? 1 : -1);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [move]);
+  }, [move, id, onToggle]);
   return (
     <>
       <AppColumns
         open={id !== null}
-        panel={id ? <ConversationContact id={id} /> : undefined}
+        panel={id ? <ConversationContact id={id} onResolved={resolvedOpen} /> : undefined}
         list={
           <>
             <h1 className="border-b p-4 text-base font-semibold">{title}</h1>
@@ -206,12 +273,20 @@ export function InboxPage() {
                 {t('conversations.inbox.reconnecting')}
               </p>
             ) : null}
-            <ConversationList filter={filter} team={scope} activeId={id} />
+            <BulkBar
+              selection={selection}
+              onSelection={setSelection}
+              conversations={conversations}
+              filter={filter}
+              command={command}
+              onChanged={bulkChanged}
+            />
+            <ConversationList filter={filter} team={scope} activeId={id} selected={selection.ids} onToggle={onToggle} />
           </>
         }
       >
         {id ? (
-          <OpenConversation key={id} id={id} team={team} openReplies={openReplies} />
+          <OpenConversation key={id} id={id} team={team} openReplies={openReplies} onResolved={resolvedOpen} />
         ) : (
           <Empty>
             <EmptyHeader>
@@ -233,6 +308,10 @@ export function InboxPage() {
         onMove={move}
         onHelp={() => setHelp(true)}
         onInsertReply={() => setOpenReplies((n) => n + 1)}
+        selected={selection.ids.length}
+        onBulk={bulk}
+        onClearSelection={() => setSelection(EMPTY_SELECTION)}
+        onResolved={resolvedOpen}
       />
       <ShortcutsHelp open={help} onOpenChange={setHelp} />
     </>

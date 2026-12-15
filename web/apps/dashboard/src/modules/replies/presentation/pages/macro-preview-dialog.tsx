@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { useTranslateMessage } from '@/shared/i18n/message';
 
 import { MacroChangedError } from '../../domain/errors';
-import type { Macro, MacroApplication } from '../../domain/reply';
+import { type Macro, type MacroApplication, resolvedBy } from '../../domain/reply';
 import { useApplyMacro } from '../hooks/mutations';
 import { MACROS_KEY, useMacroPreview } from '../hooks/queries';
 import { useActionText } from '../view-models/actions';
@@ -26,12 +26,15 @@ export function MacroPreviewDialog({
   open,
   onOpenChange,
   onApplied,
+  onResolved,
 }: {
   conversationId: string;
   macro: Macro | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onApplied: (macro: Macro, result: MacroApplication) => void;
+  onApplied?: (macro: Macro, result: MacroApplication) => void;
+  /** Applying it resolved the conversation (spec 0026 §4: the inbox opens the next). */
+  onResolved?: () => void;
 }) {
   const { t } = useTranslation();
   const translate = useTranslateMessage();
@@ -59,7 +62,8 @@ export function MacroPreviewDialog({
       {
         onSuccess: (result) => {
           onOpenChange(false);
-          onApplied(macro, result);
+          onApplied?.(macro, result);
+          if (resolvedBy(result)) onResolved?.();
         },
         onError: (err) => {
           if (err instanceof MacroChangedError) {

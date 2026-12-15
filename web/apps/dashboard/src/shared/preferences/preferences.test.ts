@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { rememberLocale, resolveLocale, storedLocale } from './locale';
+import { isNextOnResolve } from './next-on-resolve';
 import { onPreferenceChange, readPreference, writePreference } from './storage';
 
 // Spec 0006 §4 and §5: device preference, then the browser, then Spanish.
@@ -30,6 +31,15 @@ describe('device preferences', () => {
     rememberLocale('en');
     expect(storedLocale()).toBe('en');
     expect(localStorage.getItem('omni.locale')).toBe('en');
+  });
+
+  it('opens the next conversation after resolving unless the device turned it off (spec 0026)', () => {
+    localStorage.removeItem('omni.nextOnResolve');
+    expect(isNextOnResolve()).toBe(true);
+    writePreference('omni.nextOnResolve', 'off');
+    expect(isNextOnResolve()).toBe(false);
+    writePreference('omni.nextOnResolve', 'on');
+    expect(isNextOnResolve()).toBe(true);
   });
 
   it('ignores a stored value it does not know', () => {

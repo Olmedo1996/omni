@@ -26,6 +26,7 @@ export const common = {
   languageNotSaved: 'No se pudo guardar el idioma. Inténtalo de nuevo.',
   theme: 'Tema',
   themes: { light: 'Claro', dark: 'Oscuro', system: 'Sistema' },
+  afterResolve: { label: 'Al resolver', next: 'Abrir la siguiente', stay: 'Quedarme en la conversación' },
   logout: 'Cerrar sesión',
   loading: 'Cargando…',
   retry: 'Reintentar',

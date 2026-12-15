@@ -162,3 +162,8 @@ export function slashQuery(text: string, caret: number): { start: number; query:
 export function byScopeThen<T extends { scope: Scope }>(key: (v: T) => string) {
   return (a: T, b: T) => (a.scope === b.scope ? 0 : a.scope === 'personal' ? -1 : 1) || key(a).localeCompare(key(b));
 }
+
+/** Whether applying the macro resolved the conversation (spec 0026 §4: the inbox opens the next). */
+export function resolvedBy(application: MacroApplication): boolean {
+  return application.results.some((r) => r.action === 'resolve' && r.outcome === 'applied');
+}

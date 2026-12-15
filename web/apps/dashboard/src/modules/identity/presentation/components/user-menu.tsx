@@ -26,6 +26,8 @@ export interface UserMenuProps<L extends string, T extends string> {
   email: string;
   language: Choice<L>;
   theme: Choice<T>;
+  /** More preferences of this device, like what to open after resolving a conversation. */
+  more?: Choice<string>[];
   profileLabel: string;
   logoutLabel: string;
   logoutPending: boolean;
@@ -72,6 +74,9 @@ export function UserMenu<L extends string, T extends string>(props: UserMenuProp
             </DropdownMenuLabel>
             <Choices {...props.language} />
             <Choices {...props.theme} />
+            {props.more?.map((choice) => (
+              <Choices key={choice.label} {...choice} />
+            ))}
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
               <Link to="/settings/profile">

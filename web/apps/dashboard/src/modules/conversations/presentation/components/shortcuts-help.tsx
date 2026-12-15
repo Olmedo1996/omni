@@ -2,11 +2,13 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@omni/ui/
 import { useTranslation } from 'react-i18next';
 
 const KEYS = [
-  ['j', 'next'],
-  ['k', 'previous'],
-  ['Ctrl/⌘ + K', 'palette'],
-  ['Ctrl/⌘ + Enter', 'send'],
-  ['?', 'help'],
+  ['j', 'conversations.shortcuts.next'],
+  ['k', 'conversations.shortcuts.previous'],
+  ['Ctrl/⌘ + K', 'conversations.shortcuts.palette'],
+  ['Ctrl/⌘ + Enter', 'conversations.shortcuts.send'],
+  ['x', 'bulk.shortcuts.select'],
+  ['Esc', 'bulk.shortcuts.clear'],
+  ['?', 'conversations.shortcuts.help'],
 ] as const;
 
 /** `?`: the shortcuts of the inbox, so nobody has to guess them. */
@@ -23,7 +25,7 @@ export function ShortcutsHelp({ open, onOpenChange }: { open: boolean; onOpenCha
               <dt>
                 <kbd className="rounded border bg-muted px-1.5 py-0.5 text-xs">{keys}</kbd>
               </dt>
-              <dd>{t(`conversations.shortcuts.${what}`)}</dd>
+              <dd>{t(what)}</dd>
             </div>
           ))}
         </dl>
