@@ -20,10 +20,12 @@ import (
 )
 
 // Marks written in every text of a company, to recognise its data in a response. They
-// cannot appear by chance in an id.
+// cannot appear by chance in an id (hex) and are long enough not to appear by chance in a
+// random token either: an SSO redirect carries base64url values, where three letters like
+// "zzb" can show up by chance.
 const (
-	markA = "zza"
-	markB = "zzb"
+	markA = "zzamark"
+	markB = "zzbmark"
 )
 
 // Company is one company of the test world, with the objects the attacks point to.
