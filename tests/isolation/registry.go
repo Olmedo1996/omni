@@ -118,5 +118,5 @@ type Module struct {
 
 // Modules are the registries of every module. A new module adds its file here.
 func Modules() []Module {
-	return []Module{platformModule(), identityModule(), tenancyModule(), inboxesModule(), teamsModule(), contactsModule(), channelsModule(), conversationsModule(), ssoModule()}
+	return []Module{platformModule(), identityModule(), tenancyModule(), inboxesModule(), teamsModule(), contactsModule(), channelsModule(), conversationsModule(), repliesModule(), ssoModule()}
 }

@@ -60,6 +60,7 @@ func (s *Service) CreateMacro(ctx context.Context, scope domain.Scope, name stri
 	if err != nil {
 		return domain.Macro{}, err
 	}
+	raw := actions
 	name, actions, err = newMacro(name, actions)
 	if err != nil {
 		return domain.Macro{}, err
@@ -67,7 +68,7 @@ func (s *Service) CreateMacro(ctx context.Context, scope domain.Scope, name stri
 	id := s.d.IDs.New()
 	var out domain.Macro
 	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
-		if err := s.checkReferences(ctx, actions); err != nil {
+		if err := s.checkReferences(ctx, raw); err != nil {
 			return err
 		}
 		if err := s.d.Tenants.LockTenantTx(ctx); err != nil {
@@ -95,6 +96,7 @@ func (s *Service) UpdateMacro(ctx context.Context, id uuid.UUID, version int32, 
 	if err != nil {
 		return domain.Macro{}, err
 	}
+	raw := actions
 	name, actions, err = newMacro(name, actions)
 	if err != nil {
 		return domain.Macro{}, err
@@ -111,7 +113,7 @@ func (s *Service) UpdateMacro(ctx context.Context, id uuid.UUID, version int32, 
 		if m.Version != version {
 			return domain.ErrVersionConflict
 		}
-		if err := s.checkReferences(ctx, actions); err != nil {
+		if err := s.checkReferences(ctx, raw); err != nil {
 			return err
 		}
 		out, err = s.d.Repo.UpdateMacro(ctx, a.TenantID, id, a.UserID, version, name, actions, s.now())
@@ -159,8 +161,8 @@ func newMacro(name string, actions []domain.Action) (string, []domain.Action, er
 	return n, acts, nil
 }
 
-// checkReferences checks, when a macro is saved, that its teams and people exist in the
-// company. A broken one is an invalid action.
+// checkReferences checks, when a macro is saved, that every team and person its actions
+// name exists in the company. A broken one is an invalid action.
 func (s *Service) checkReferences(ctx context.Context, actions []domain.Action) error {
 	teams, users := domain.References(actions)
 	for _, t := range teams {

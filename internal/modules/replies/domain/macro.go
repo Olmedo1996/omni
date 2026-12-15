@@ -75,13 +75,15 @@ func (m Macro) Scope() Scope {
 	return ScopePersonal
 }
 
-// References returns the teams and the people the actions name, to check that they exist.
+// References returns every team and person the actions name, whatever their type, to check
+// that they exist in the company before the actions are normalised: an id of another
+// company is an invalid action even where the type ignores it.
 func References(actions []Action) (teams, users []uuid.UUID) {
 	for _, a := range actions {
-		if a.Type == ActionSetTeam && a.TeamID != nil {
+		if a.TeamID != nil {
 			teams = append(teams, *a.TeamID)
 		}
-		if a.Type == ActionAssign && a.To == AssignUser && a.UserID != nil {
+		if a.UserID != nil {
 			users = append(users, *a.UserID)
 		}
 	}
