@@ -117,6 +117,12 @@ app-up: ## Backend en Docker (perfil app): omni-migrate, usuario de BD de la app
 app-down: ## Para el backend en Docker (conserva los datos)
 	$(COMPOSE) --profile app stop omni omni-worker
 
+.PHONY: prod-local-up prod-local-down
+prod-local-up: ## Prueba la instalación de producción (deploy/compose) con imágenes locales en https://localhost:8443
+	@bash scripts/prod-local.sh up
+prod-local-down: ## Para la prueba de producción local (conserva los datos; `bash scripts/prod-local.sh reset` los borra)
+	@bash scripts/prod-local.sh down
+
 migrate: ## Aplica migraciones (con MIGRATION_DATABASE_URL, el usuario dueño)
 	@$(if $(HAS_GO),go run ./cmd/omni migrate up,echo "sin código Go todavía")
 
