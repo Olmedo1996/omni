@@ -84,6 +84,13 @@ const (
 	PermContactsErase  = domain.PermContactsErase
 )
 
+// Permissions of spec 0024 §3 (canned replies and macros).
+const (
+	PermRepliesRead     = domain.PermRepliesRead
+	PermRepliesWriteOwn = domain.PermRepliesWriteOwn
+	PermRepliesManage   = domain.PermRepliesManage
+)
+
 // PermAuthSettingsManage lets a role manage how people sign in to the company (spec 0022).
 const PermAuthSettingsManage = domain.PermAuthSettingsManage
 

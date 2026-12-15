@@ -62,6 +62,14 @@ const (
 	PermTeamsManage Permission = "teams.manage"
 )
 
+// Permissions of spec 0024 §3 (canned replies and macros). Everybody uses the shared ones
+// and keeps their own; admins and supervisors manage the shared ones.
+const (
+	PermRepliesRead     Permission = "replies.read"
+	PermRepliesWriteOwn Permission = "replies.write_own"
+	PermRepliesManage   Permission = "replies.manage"
+)
+
 // PermAuthSettingsManage is the permission of spec 0022: how people sign in to the company (providers, domains, SSO
 // only). Admins only.
 const PermAuthSettingsManage Permission = "auth_settings.manage"
@@ -76,18 +84,21 @@ var permissions = map[Role]map[Permission]bool{
 		PermConversationsRead: true, PermConversationsWrite: true,
 		PermTeamsRead: true, PermTeamsManage: true,
 		PermAuthSettingsManage: true,
+		PermRepliesRead: true, PermRepliesWriteOwn: true, PermRepliesManage: true,
 	},
 	RoleSupervisor: {
 		PermTenantRead: true, PermMembersRead: true, PermInboxesRead: true,
 		PermContactsRead: true, PermContactsWrite: true, PermContactsBlock: true,
 		PermConversationsRead: true, PermConversationsWrite: true,
 		PermTeamsRead: true,
+		PermRepliesRead: true, PermRepliesWriteOwn: true, PermRepliesManage: true,
 	},
 	RoleAgent: {
 		PermTenantRead: true, PermMembersRead: true, PermInboxesRead: true,
 		PermContactsRead: true, PermContactsWrite: true,
 		PermConversationsRead: true, PermConversationsWrite: true,
 		PermTeamsRead: true,
+		PermRepliesRead: true, PermRepliesWriteOwn: true,
 	},
 }
 
