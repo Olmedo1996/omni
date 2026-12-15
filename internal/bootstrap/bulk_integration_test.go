@@ -31,9 +31,9 @@ type bulkResult struct {
 		NotProcessed int `json:"not_processed"`
 	} `json:"summary"`
 	Items []struct {
-		Outcome        string  `json:"outcome"`
-		Reason         *string `json:"reason"`
-		Detail         *string `json:"detail"`
+		Outcome string  `json:"outcome"`
+		Reason  *string `json:"reason"`
+		Detail  *string `json:"detail"`
 	} `json:"items"`
 }
 

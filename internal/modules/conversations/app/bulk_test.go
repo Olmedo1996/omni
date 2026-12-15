@@ -13,7 +13,9 @@ import (
 
 func TestNormalizeBulk(t *testing.T) {
 	ids := []uuid.UUID{uuid.New(), uuid.New()}
-	ok := func(a BulkAction) BulkRequest { return BulkRequest{IdempotencyKey: " k ", Conversations: ids, Action: a} }
+	ok := func(a BulkAction) BulkRequest {
+		return BulkRequest{IdempotencyKey: " k ", Conversations: ids, Action: a}
+	}
 
 	r, err := normalizeBulk(ok(BulkAction{Type: domain.BulkAddTags, Tags: []string{" Envío ", "envío", "VIP"}}))
 	require.NoError(t, err)

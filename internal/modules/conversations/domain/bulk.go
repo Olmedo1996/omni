@@ -47,13 +47,13 @@ const (
 )
 
 var (
-	// ErrBulkKeyReused: the idempotency key was used for another request or by another person.
+	// ErrBulkKeyReused means the idempotency key was used for another request or by another person.
 	ErrBulkKeyReused = errors.New("conversations: bulk idempotency key used for something else")
-	// ErrTooManyConversations: more than MaxBulkConversations in one operation.
+	// ErrTooManyConversations means more than MaxBulkConversations in one operation.
 	ErrTooManyConversations = errors.New("conversations: too many conversations in one operation")
-	// ErrMacroNotFound: the macro of a bulk operation does not exist or the person may not see it.
+	// ErrMacroNotFound means the macro of a bulk operation does not exist or the person may not see it.
 	ErrMacroNotFound = errors.New("conversations: macro not found")
-	// ErrMacroChanged: the macro changed since the person chose it.
+	// ErrMacroChanged means the macro changed since the person chose it.
 	ErrMacroChanged = errors.New("conversations: the macro changed")
 )
 
