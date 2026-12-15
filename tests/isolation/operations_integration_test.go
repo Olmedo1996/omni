@@ -80,6 +80,9 @@ func withID(op isolation.Operation, name string, inBody bool, v uuid.UUID) isola
 		refs = op.BodyIDs
 	}
 	refs[name] = func(isolation.Company) uuid.UUID { return v }
+	if body, ok := op.BodyFor[name]; ok && inBody {
+		op.Body = body
+	}
 	return op
 }
 
@@ -230,7 +233,7 @@ func attackTenantOperation(t *testing.T, w *isolation.World, outsider *testkit.C
 			// An idempotent no-op: identical for B's id and a missing one, saying nothing.
 			require.Equal(t, want.Status, foreign.Code, "%s of B", name)
 			require.Equal(t, want.Status, missing.Code, "%s that does not exist", name)
-			require.Equal(t, missing.Body.String(), foreign.Body.String(), "%s", name)
+			require.Equal(t, withoutFields(t, missing, want.Volatile), withoutFields(t, foreign, want.Volatile), "%s", name)
 		default:
 			if !declared {
 				want = isolation.Rejection{Status: http.StatusNotFound, Code: "not_found"}
@@ -332,4 +335,21 @@ func TestUserAndPublicOperationsNeedNoCompany(t *testing.T) {
 		require.NotEqual(t, "no_active_tenant", problem.Code, "%s asks for a company: declare it Tenant", co.ID)
 		require.NotEqual(t, "unauthorized", problem.Code, "%s: declared %d but asks for a session", co.ID, op.Class)
 	}
+}
+
+// withoutFields is the body of an answer without the top level fields that differ on every
+// request.
+func withoutFields(t *testing.T, rec *httptest.ResponseRecorder, fields []string) string {
+	t.Helper()
+	if len(fields) == 0 {
+		return rec.Body.String()
+	}
+	var obj map[string]any
+	require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &obj))
+	for _, f := range fields {
+		delete(obj, f)
+	}
+	out, err := json.Marshal(obj)
+	require.NoError(t, err)
+	return string(out)
 }

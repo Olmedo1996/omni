@@ -503,10 +503,8 @@ type BulkActionType string
 // BulkFailureReason defines model for BulkFailureReason.
 type BulkFailureReason string
 
-// BulkItem defines model for BulkItem.
+// BulkItem The outcome of the conversation at the same position of conversation_ids. The ids are not repeated, so an answer never echoes an id.
 type BulkItem struct {
-	ConversationId openapi_types.UUID `json:"conversation_id"`
-
 	// Detail For macro_not_applicable, the first reason of the macro (spec 0024), like variable_missing or reply_window_closed.
 	Detail  *string            `json:"detail,omitempty"`
 	Outcome BulkOutcome        `json:"outcome"`
@@ -533,8 +531,10 @@ type BulkResult struct {
 	// Duplicate The key had been used with this body; stored outcomes were returned and only conversations without one were processed.
 	Duplicate bool `json:"duplicate"`
 
-	// Items One per conversation, in the order of the request.
-	Items       []BulkItem         `json:"items"`
+	// Items One per conversation, at the same position as in conversation_ids.
+	Items []BulkItem `json:"items"`
+
+	// OperationId The operation; a request where every conversation failed stores nothing, and its id is then of no further use.
 	OperationId openapi_types.UUID `json:"operation_id"`
 	Summary     BulkSummary        `json:"summary"`
 }

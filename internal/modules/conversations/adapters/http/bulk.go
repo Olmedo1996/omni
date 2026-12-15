@@ -41,7 +41,7 @@ func (s *Server) BulkConversations(ctx context.Context, req BulkConversationsReq
 		},
 	}
 	for i, it := range res.Items {
-		item := BulkItem{ConversationId: it.ConversationID, Outcome: BulkOutcome(it.Outcome)}
+		item := BulkItem{Outcome: BulkOutcome(it.Outcome)}
 		if it.Reason != "" {
 			r := BulkFailureReason(it.Reason)
 			item.Reason = &r

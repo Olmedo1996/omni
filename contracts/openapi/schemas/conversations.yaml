@@ -390,11 +390,9 @@ BulkFailureReason:
   enum: [not_found, forbidden, not_owner, invalid_transition, active_conversation_exists, not_inbox_member, team_not_found, tags_limit, macro_not_applicable, conversation_changed]
 BulkItem:
   type: object
-  required: [conversation_id, outcome]
+  required: [outcome]
+  description: The outcome of the conversation at the same position of conversation_ids. The ids are not repeated, so an answer never echoes an id.
   properties:
-    conversation_id:
-      type: string
-      format: uuid
     outcome:
       $ref: '#/BulkOutcome'
     reason:
@@ -421,6 +419,7 @@ BulkResult:
     operation_id:
       type: string
       format: uuid
+      description: The operation; a request where every conversation failed stores nothing, and its id is then of no further use.
     duplicate:
       type: boolean
       description: The key had been used with this body; stored outcomes were returned and only conversations without one were processed.
@@ -428,6 +427,6 @@ BulkResult:
       $ref: '#/BulkSummary'
     items:
       type: array
-      description: One per conversation, in the order of the request.
+      description: One per conversation, at the same position as in conversation_ids.
       items:
         $ref: '#/BulkItem'

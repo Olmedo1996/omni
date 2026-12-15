@@ -140,43 +140,40 @@ func (s *Service) Bulk(ctx context.Context, r BulkRequest) (BulkResult, error) {
 	}
 	hash := bulkHash(r)
 	start := s.d.Clock.Now()
-	op := BulkOperation{
+	// The operation is stored in the transaction of the first conversation that changes, so
+	// a request where every conversation fails leaves no trace. Until then its id is this one.
+	op := &bulkOp{BulkOperation: BulkOperation{
 		ID: s.d.IDs.New(), Actor: a.UserID, Key: r.IdempotencyKey, Action: r.Action.Type,
 		RequestHash: hash, Total: len(r.Conversations), CreatedAt: start,
-	}
-	duplicate := false
+	}}
 	err = s.d.Tx.WithTenant(ctxTenant(ctx, a), func(ctx context.Context) error {
-		stored, err := s.d.Bulk.InsertOperation(ctx, op)
-		if err != nil || stored {
-			return err
-		}
 		prev, err := s.d.Bulk.OperationByKey(ctx, r.IdempotencyKey)
-		if err != nil {
+		switch {
+		case errors.Is(err, domain.ErrNotFound):
+			return nil
+		case err != nil:
 			return err
 		}
-		if prev.Actor != a.UserID || prev.RequestHash != hash {
-			return domain.ErrBulkKeyReused
-		}
-		op, duplicate = prev, true
-		return nil
+		return op.adopt(prev)
 	})
 	if err != nil {
 		return BulkResult{}, err
 	}
 
-	out := BulkResult{OperationID: op.ID, Duplicate: duplicate, Items: make([]BulkItem, len(r.Conversations))}
+	out := BulkResult{Items: make([]BulkItem, len(r.Conversations))}
 	deadline := start.Add(BulkDeadline)
 	for i, id := range r.Conversations {
 		if ctx.Err() != nil || !s.d.Clock.Now().Before(deadline) {
 			out.Items[i] = BulkItem{ConversationID: id, Outcome: domain.BulkNotProcessed}
 			continue
 		}
-		item, err := s.bulkOne(ctx, a, op.ID, id, r.Action)
+		item, err := s.bulkOne(ctx, a, op, id, r.Action)
 		if err != nil {
 			return BulkResult{}, err
 		}
 		out.Items[i] = item
 	}
+	out.OperationID, out.Duplicate = op.ID, op.duplicate
 	for _, it := range out.Items {
 		switch it.Outcome {
 		case domain.BulkChanged:
@@ -193,7 +190,7 @@ func (s *Service) Bulk(ctx context.Context, r BulkRequest) (BulkResult, error) {
 		slog.String("event", "bulk.applied"), slog.String("tenant_id", a.TenantID.String()),
 		slog.String("actor_user_id", a.UserID.String()), slog.String("operation_id", op.ID.String()),
 		slog.String("action", r.Action.Type), slog.Int("total", len(r.Conversations)),
-		slog.Bool("duplicate", duplicate), slog.Int("changed", out.Summary.Changed),
+		slog.Bool("duplicate", op.duplicate), slog.Int("changed", out.Summary.Changed),
 		slog.Int("unchanged", out.Summary.Unchanged), slog.Int("failed", out.Summary.Failed),
 		slog.Int("not_processed", out.Summary.NotProcessed),
 		slog.Duration("duration", s.d.Clock.Now().Sub(start)))
@@ -203,8 +200,9 @@ func (s *Service) Bulk(ctx context.Context, r BulkRequest) (BulkResult, error) {
 
 // bulkOne runs the action on one conversation in its own transaction. A failure the person
 // can understand is an item with its reason; any other error stops the operation.
-func (s *Service) bulkOne(ctx context.Context, a Actor, op, id uuid.UUID, act BulkAction) (BulkItem, error) {
+func (s *Service) bulkOne(ctx context.Context, a Actor, op *bulkOp, id uuid.UUID, act BulkAction) (BulkItem, error) {
 	item := BulkItem{ConversationID: id}
+	opID := op.ID
 	err := s.d.Tx.WithTenant(ctxTenant(ctx, a), func(ctx context.Context) error {
 		// The row lock first: a retry of the same operation queues here and then sees the
 		// outcome the first one stored.
@@ -215,7 +213,26 @@ func (s *Service) bulkOne(ctx context.Context, a Actor, op, id uuid.UUID, act Bu
 		if err := s.visible(ctx, a, c); err != nil {
 			return err
 		}
-		prev, err := s.d.Bulk.Item(ctx, op, id)
+		// The operation row, in this transaction: it stays only if this conversation's
+		// outcome does. A request with the same key that stored it first wins, and this one
+		// goes on as its retry.
+		cand := op.BulkOperation
+		cand.ID = opID
+		stored, err := s.d.Bulk.InsertOperation(ctx, cand)
+		if err != nil {
+			return err
+		}
+		if !stored {
+			prev, err := s.d.Bulk.OperationByKey(ctx, cand.Key)
+			if err != nil {
+				return err
+			}
+			if prev.Actor != cand.Actor || prev.RequestHash != cand.RequestHash {
+				return domain.ErrBulkKeyReused
+			}
+			opID = prev.ID
+		}
+		prev, err := s.d.Bulk.Item(ctx, opID, id)
 		switch {
 		case err == nil:
 			item.Outcome = prev
@@ -223,7 +240,7 @@ func (s *Service) bulkOne(ctx context.Context, a Actor, op, id uuid.UUID, act Bu
 		case !errors.Is(err, domain.ErrNotFound):
 			return err
 		}
-		changed, err := s.bulkAction(ctx, a, op, c, act)
+		changed, err := s.bulkAction(ctx, a, opID, c, act)
 		if err != nil {
 			return err
 		}
@@ -231,10 +248,16 @@ func (s *Service) bulkOne(ctx context.Context, a Actor, op, id uuid.UUID, act Bu
 		if changed {
 			item.Outcome = domain.BulkChanged
 		}
-		return s.d.Bulk.InsertItem(ctx, op, id, item.Outcome, s.d.Clock.Now())
+		return s.d.Bulk.InsertItem(ctx, opID, id, item.Outcome, s.d.Clock.Now())
 	})
 	if err == nil {
+		if opID != op.ID {
+			op.ID, op.duplicate = opID, true
+		}
 		return item, nil
+	}
+	if errors.Is(err, domain.ErrBulkKeyReused) {
+		return BulkItem{}, err
 	}
 	var f *errItemFailed
 	if errors.As(err, &f) {
@@ -244,6 +267,21 @@ func (s *Service) bulkOne(ctx context.Context, a Actor, op, id uuid.UUID, act Bu
 		return BulkItem{ConversationID: id, Outcome: domain.BulkFailed, Reason: reason}, nil
 	}
 	return BulkItem{}, err
+}
+
+// bulkOp is the operation of a request: the stored one, or the one it will store.
+type bulkOp struct {
+	BulkOperation
+	duplicate bool // the key had been used with this body
+}
+
+// adopt takes the stored operation of the key, if it was this person's with this body.
+func (o *bulkOp) adopt(prev BulkOperation) error {
+	if prev.Actor != o.Actor || prev.RequestHash != o.RequestHash {
+		return domain.ErrBulkKeyReused
+	}
+	o.ID, o.duplicate = prev.ID, true
+	return nil
 }
 
 // bulkAction runs the action through the use cases of one conversation (the macro steps of
