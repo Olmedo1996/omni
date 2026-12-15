@@ -1,6 +1,7 @@
 // Keyboard shortcuts of the inbox (spec 0015 §9). Pure: the page reads the event and acts.
 
-export type Shortcut = 'next' | 'previous' | 'help' | 'palette';
+// `x` marks the focused conversation and Esc clears the marks (spec 0026 §9).
+export type Shortcut = 'next' | 'previous' | 'help' | 'palette' | 'select' | 'clear';
 
 export interface KeyInput {
   key: string;
@@ -23,6 +24,10 @@ export function shortcutFor(e: KeyInput): Shortcut | null {
       return 'previous';
     case '?':
       return 'help';
+    case 'x':
+      return 'select';
+    case 'Escape':
+      return 'clear';
     default:
       return null;
   }

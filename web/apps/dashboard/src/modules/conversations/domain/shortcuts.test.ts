@@ -19,6 +19,13 @@ describe('shortcutFor', () => {
     expect(shortcutFor(key('j', { typing: true }))).toBeNull();
   });
 
+  it('marks with x and clears with Esc, never while typing', () => {
+    expect(shortcutFor(key('x'))).toBe('select');
+    expect(shortcutFor(key('Escape'))).toBe('clear');
+    expect(shortcutFor(key('x', { typing: true }))).toBeNull();
+    expect(shortcutFor(key('Escape', { typing: true }))).toBeNull();
+  });
+
   it('opens the palette with Ctrl/Cmd+K, even while typing', () => {
     expect(shortcutFor(key('k', { ctrlKey: true, typing: true }))).toBe('palette');
     expect(shortcutFor(key('K', { metaKey: true }))).toBe('palette');

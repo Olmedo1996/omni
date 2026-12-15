@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useTranslateMessage } from '@/shared/i18n/message';
 import { isLocale, LOCALES } from '@/shared/preferences/locale';
+import { useNextOnResolve } from '@/shared/preferences/next-on-resolve';
 import { THEMES, useTheme } from '@/shared/preferences/theme';
 
 import { UserMenu } from '../components/user-menu';
@@ -18,6 +19,7 @@ export function UserMenuSlot() {
   const user = useCurrentUser();
   const locale = useChangeLocale();
   const [theme, setTheme] = useTheme();
+  const [nextOnResolve, setNextOnResolve] = useNextOnResolve();
   const logout = useLogout();
   const navigate = useNavigate();
   if (!user.data) return null;
@@ -38,6 +40,17 @@ export function UserMenuSlot() {
         options: THEMES.map((value) => ({ value, label: t(`common.themes.${value}`) })),
         onChange: setTheme,
       }}
+      more={[
+        {
+          label: t('common.afterResolve.label'),
+          value: nextOnResolve ? 'next' : 'stay',
+          options: [
+            { value: 'next', label: t('common.afterResolve.next') },
+            { value: 'stay', label: t('common.afterResolve.stay') },
+          ],
+          onChange: (value) => setNextOnResolve(value === 'next'),
+        },
+      ]}
       profileLabel={t('common.shell.profile')}
       logoutLabel={t('common.logout')}
       logoutPending={logout.isPending}

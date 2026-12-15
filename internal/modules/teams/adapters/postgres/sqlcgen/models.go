@@ -34,6 +34,25 @@ type AuthToken struct {
 	CreatedAt time.Time
 }
 
+type BulkOperation struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	IdempotencyKey string
+	ActorUserID    uuid.UUID
+	Action         string
+	RequestHash    string
+	Total          int32
+	CreatedAt      time.Time
+}
+
+type BulkOperationItem struct {
+	TenantID       uuid.UUID
+	OperationID    uuid.UUID
+	ConversationID uuid.UUID
+	Outcome        string
+	CreatedAt      time.Time
+}
+
 type CannedReply struct {
 	ID          uuid.UUID
 	TenantID    uuid.UUID

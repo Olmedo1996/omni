@@ -47,6 +47,10 @@ const (
 type Rejection struct {
 	Status int
 	Code   string
+	// Volatile are top level fields of a 2xx answer that differ on every request (the id of
+	// an operation that was not stored): they are left out when the answers for B's id and
+	// for a missing one are compared.
+	Volatile []string
 }
 
 // Ref picks one object of a company, to send its id in a request.
@@ -58,6 +62,9 @@ type Operation struct {
 	Class Class
 	// Body is an example request body. Required when the contract has a request body.
 	Body func(Company) map[string]any
+	// BodyFor replaces Body when one body property is attacked, for a body whose ids are
+	// read only with some values of another property (the id of an action of one type).
+	BodyFor map[string]func(Company) map[string]any
 
 	// Headers are extra request headers of the example request (for example If-Match).
 	Headers func(Company) map[string]string

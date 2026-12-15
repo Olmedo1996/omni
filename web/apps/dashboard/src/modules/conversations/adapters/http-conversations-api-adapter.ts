@@ -1,5 +1,6 @@
 import {
   assignConversation,
+  bulkConversations,
   claimConversation,
   countConversations,
   getConversation,
@@ -15,9 +16,11 @@ import {
   setConversationTags,
   setConversationTeam,
 } from '@omni/api-client';
+import type { BulkAction as ApiBulkAction } from '@omni/api-client/schemas';
 
 import { ApiError, UnauthenticatedError } from '@/shared/http/api-error';
 
+import { BULK_REASONS, type BulkAction, type BulkItem, type BulkRequest, type BulkResult } from '../domain/bulk';
 import {
   CONTENT_TYPES,
   type Conversation,
@@ -40,10 +43,12 @@ import {
 } from '../domain/conversation';
 import {
   AlreadyClaimedError,
+  BulkKeyReusedError,
   ChannelError,
   ForbiddenError,
   InvalidMessageError,
   InvalidTagsError,
+  MacroChangedError,
   NewMessagesError,
   NotAssignableError,
   NotAssigneeError,
@@ -52,6 +57,7 @@ import {
   ReplyWindowClosedError,
   TemplateNotFoundError,
   TemplateVariablesError,
+  TooManyConversationsError,
   UnknownTeamError,
   VersionConflictError,
 } from '../domain/errors';
@@ -89,6 +95,9 @@ const CODES: Record<string, () => Error> = {
   not_connected: () => new ChannelError('not_connected'),
   provider_unavailable: () => new ChannelError('provider_unavailable'),
   capability_unsupported: () => new ChannelError('capability_unsupported'),
+  too_many_conversations: () => new TooManyConversationsError(),
+  idempotency_key_reused: () => new BulkKeyReusedError(),
+  macro_changed: () => new MacroChangedError(),
 };
 
 /** Translates a failed response (problem+json) into a domain error. */
@@ -215,6 +224,55 @@ function toMessage(res: Res, m: unknown): Message {
   };
 }
 
+const OUTCOMES = ['changed', 'unchanged', 'failed', 'not_processed'] as const;
+
+/** The action as the API takes it: one flat object, only the fields of its type. */
+function toApiAction(a: BulkAction): ApiBulkAction {
+  switch (a.type) {
+    case 'assign':
+      return { type: a.type, user_id: a.userId };
+    case 'set_team':
+      return { type: a.type, team_id: a.teamId };
+    case 'add_tags':
+    case 'remove_tags':
+      return { type: a.type, tags: a.tags };
+    case 'set_priority':
+      return { type: a.type, priority: a.priority };
+    case 'apply_macro':
+      return { type: a.type, macro_id: a.macroId, macro_version: a.macroVersion };
+    default:
+      return { type: a.type };
+  }
+}
+
+/** One item per conversation, in the order of the request: the id comes from the request. */
+function toBulkResult(res: Res, ids: readonly string[]): BulkResult {
+  const d = res.data as unknown;
+  if (!isRec(d) || !Array.isArray(d.items) || d.items.length !== ids.length) throw bad(res);
+  const items = d.items.map((i, n): BulkItem => {
+    const outcome = isRec(i) ? OUTCOMES.find((o) => o === i.outcome) : undefined;
+    if (!isRec(i) || !outcome) throw bad(res);
+    return {
+      conversationId: ids[n] ?? '',
+      outcome,
+      reason: BULK_REASONS.find((r) => r === i.reason) ?? (outcome === 'failed' ? 'forbidden' : null),
+      detail: nullableStr(i.detail),
+    };
+  });
+  const s = isRec(d.summary) ? d.summary : {};
+  const n = (v: unknown) => (num(v) ? v : 0);
+  return {
+    duplicate: d.duplicate === true,
+    summary: {
+      changed: n(s.changed),
+      unchanged: n(s.unchanged),
+      failed: n(s.failed),
+      notProcessed: n(s.not_processed),
+    },
+    items,
+  };
+}
+
 const etag = (version: number) => ({ headers: { 'If-Match': `"${version}"` } });
 const PAGE = 30;
 
@@ -335,6 +393,16 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
     const res = await setConversationTeam(id, { team_id: teamId }, etag(version));
     ensure(res, 200);
     return toConversation(res, res.data);
+  }
+
+  async bulk(request: BulkRequest): Promise<BulkResult> {
+    const res = await bulkConversations({
+      idempotency_key: request.key,
+      conversation_ids: request.conversationIds,
+      action: toApiAction(request.action),
+    });
+    ensure(res, 200);
+    return toBulkResult(res, request.conversationIds);
   }
 
   async markRead(id: string, seq: number): Promise<void> {

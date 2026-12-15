@@ -1,3 +1,4 @@
+import type { BulkRequest, BulkResult } from '../domain/bulk';
 import type {
   Conversation,
   ConversationCounts,
@@ -38,4 +39,6 @@ export interface ConversationsApiPort {
   setTeam(id: string, teamId: string | null, version: number): Promise<Conversation>;
   /** The approved templates of the inbox's channel (spec 0020), one page at a time. */
   templates(inboxId: string, cursor: string | null): Promise<TemplatePage>;
+  /** One action on up to 100 conversations, each with its own outcome (spec 0026). */
+  bulk(request: BulkRequest): Promise<BulkResult>;
 }

@@ -23,7 +23,16 @@ import { errorMessage } from '../view-models/messages';
 import { ContactName } from './conversation-list';
 
 /** Who owns it and what the agent can do with it; every failure shows its message right here. */
-export function ConversationHeader({ c, onBack }: { c: Conversation; onBack: () => void }) {
+export function ConversationHeader({
+  c,
+  onBack,
+  onResolved,
+}: {
+  c: Conversation;
+  onBack: () => void;
+  /** Resolved from here: the inbox may open the next conversation (spec 0026 §4). */
+  onResolved?: () => void;
+}) {
   const { t } = useTranslation();
   const me = useCurrentUser().data?.id ?? null;
   const members = useCompanyMembers().data ?? [];
@@ -119,7 +128,12 @@ export function ConversationHeader({ c, onBack }: { c: Conversation; onBack: () 
           size="sm"
           variant="outline"
           disabled={busy}
-          onClick={() => resolve.mutate({ resolved: !resolved, version: c.version })}
+          onClick={() =>
+            resolve.mutate(
+              { resolved: !resolved, version: c.version },
+              { onSuccess: (conv) => (conv.status === 'resolved' ? onResolved?.() : undefined) },
+            )
+          }
         >
           {resolved ? <RotateCcwIcon aria-hidden="true" /> : <CheckIcon aria-hidden="true" />}
           {resolved ? t('conversations.actions.reopen') : t('conversations.actions.resolve')}

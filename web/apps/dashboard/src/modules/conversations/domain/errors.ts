@@ -122,3 +122,27 @@ export class InvalidMessageError extends Error {
     this.name = 'InvalidMessageError';
   }
 }
+
+/** More conversations than one bulk operation takes (422 too_many_conversations, spec 0026). */
+export class TooManyConversationsError extends Error {
+  constructor() {
+    super('too many conversations');
+    this.name = 'TooManyConversationsError';
+  }
+}
+
+/** The bulk key was used with another request (409 idempotency_key_reused). */
+export class BulkKeyReusedError extends Error {
+  constructor() {
+    super('idempotency key reused');
+    this.name = 'BulkKeyReusedError';
+  }
+}
+
+/** The macro changed since it was shown (409 macro_changed): show it again before applying. */
+export class MacroChangedError extends Error {
+  constructor() {
+    super('macro changed');
+    this.name = 'MacroChangedError';
+  }
+}

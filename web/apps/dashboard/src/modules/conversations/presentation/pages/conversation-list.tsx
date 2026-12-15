@@ -1,6 +1,7 @@
 import { Avatar, AvatarFallback } from '@omni/ui/components/avatar';
 import { Badge } from '@omni/ui/components/badge';
 import { Button } from '@omni/ui/components/button';
+import { Checkbox } from '@omni/ui/components/checkbox';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@omni/ui/components/empty';
 import { Skeleton } from '@omni/ui/components/skeleton';
 import { Link } from '@tanstack/react-router';
@@ -85,60 +86,97 @@ function initials(name: string): string {
  * One conversation of the list: who, how long ago, the start of the last message (with an arrow
  * when we wrote it), the priority and the tags. Everything comes with the list: no request per row.
  */
-function Row({ c, active, team }: { c: Conversation; active: boolean; team: string | undefined }) {
+function Row({
+  c,
+  active,
+  team,
+  selected,
+  selecting,
+  onToggle,
+}: {
+  c: Conversation;
+  active: boolean;
+  team: string | undefined;
+  selected: boolean;
+  /** Something is selected: every box shows, not only on hover (spec 0026 §9). */
+  selecting: boolean;
+  onToggle: (id: string, range: boolean) => void;
+}) {
   const { t, i18n } = useTranslation();
   const contact = useContact(c.contactId).data;
   const name = contact ? contactDisplayName(contact) : '';
   const answered = c.lastMessageDirection === 'outgoing';
   return (
-    <Link
-      to="/c/$conversationId"
-      params={{ conversationId: c.id }}
-      search={{ team }}
-      aria-current={active ? 'true' : undefined}
-      className={cn('flex gap-3 border-b px-3 py-3 text-sm hover:bg-muted/60', active && 'bg-muted')}
+    <div
+      data-conversation-id={c.id}
+      className={cn('group flex border-b hover:bg-muted/60', (active || selected) && 'bg-muted')}
     >
-      {/* The row is named by what it shows, after its number: an aria-label would hide the contact and the message. */}
-      <span className="sr-only">{t('conversations.row.number', { number: c.number })}, </span>
-      <Avatar size="lg" aria-hidden="true">
-        <AvatarFallback>{initials(name)}</AvatarFallback>
-      </Avatar>
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="flex items-center gap-2">
-          <span className={cn('min-w-0 flex-1 truncate', c.unread ? 'font-semibold' : 'font-medium')}>
-            <ContactName id={c.contactId} />
-          </span>
-          <PriorityMark priority={c.priority} />
-          <time dateTime={c.lastActivityAt.toISOString()} className="shrink-0 text-xs text-muted-foreground">
-            {ageText(c.lastActivityAt, new Date(), i18n.language)}
-          </time>
-        </span>
-        <span className={cn('flex items-center gap-1 text-xs', c.unread ? 'text-foreground' : 'text-muted-foreground')}>
-          {answered ? (
-            <CornerUpLeftIcon className="size-3 shrink-0" aria-label={t('conversations.row.answered')} />
-          ) : null}
-          <span className="truncate">{c.lastMessagePreview || t('conversations.row.noMessages')}</span>
-          {c.unread ? (
-            <span
-              role="img"
-              aria-label={t('conversations.row.unread')}
-              className="ml-auto size-2 shrink-0 rounded-full bg-primary"
-            />
-          ) : null}
-        </span>
-        <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-          <span>#{c.number}</span>
-          {c.teamId ? <TeamLabel id={c.teamId} /> : null}
-          {c.status === 'resolved' ? <Badge variant="outline">{t(`conversations.status.${c.status}`)}</Badge> : null}
-          {c.tags.slice(0, 3).map((tag) => (
-            <Badge key={tag} variant="secondary">
-              {tag}
-            </Badge>
-          ))}
-          {c.tags.length > 3 ? <span>+{c.tags.length - 3}</span> : null}
-        </span>
+      <span className="flex items-start pt-4 pl-3">
+        <Checkbox
+          checked={selected}
+          aria-label={t('bulk.select', { number: c.number })}
+          className={cn(
+            'transition-opacity focus-visible:opacity-100 group-hover:opacity-100',
+            selecting || selected ? 'opacity-100' : 'opacity-0',
+          )}
+          onClick={(e) => {
+            // Controlled: the list decides, and Shift marks the range from the last one clicked.
+            e.preventDefault();
+            onToggle(c.id, e.shiftKey);
+          }}
+        />
       </span>
-    </Link>
+      <Link
+        to="/c/$conversationId"
+        params={{ conversationId: c.id }}
+        search={{ team }}
+        aria-current={active ? 'true' : undefined}
+        className="flex min-w-0 flex-1 gap-3 px-3 py-3 text-sm"
+      >
+        {/* The row is named by what it shows, after its number: an aria-label would hide the contact and the message. */}
+        <span className="sr-only">{t('conversations.row.number', { number: c.number })}, </span>
+        <Avatar size="lg" aria-hidden="true">
+          <AvatarFallback>{initials(name)}</AvatarFallback>
+        </Avatar>
+        <span className="flex min-w-0 flex-1 flex-col gap-1">
+          <span className="flex items-center gap-2">
+            <span className={cn('min-w-0 flex-1 truncate', c.unread ? 'font-semibold' : 'font-medium')}>
+              <ContactName id={c.contactId} />
+            </span>
+            <PriorityMark priority={c.priority} />
+            <time dateTime={c.lastActivityAt.toISOString()} className="shrink-0 text-xs text-muted-foreground">
+              {ageText(c.lastActivityAt, new Date(), i18n.language)}
+            </time>
+          </span>
+          <span
+            className={cn('flex items-center gap-1 text-xs', c.unread ? 'text-foreground' : 'text-muted-foreground')}
+          >
+            {answered ? (
+              <CornerUpLeftIcon className="size-3 shrink-0" aria-label={t('conversations.row.answered')} />
+            ) : null}
+            <span className="truncate">{c.lastMessagePreview || t('conversations.row.noMessages')}</span>
+            {c.unread ? (
+              <span
+                role="img"
+                aria-label={t('conversations.row.unread')}
+                className="ml-auto size-2 shrink-0 rounded-full bg-primary"
+              />
+            ) : null}
+          </span>
+          <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+            <span>#{c.number}</span>
+            {c.teamId ? <TeamLabel id={c.teamId} /> : null}
+            {c.status === 'resolved' ? <Badge variant="outline">{t(`conversations.status.${c.status}`)}</Badge> : null}
+            {c.tags.slice(0, 3).map((tag) => (
+              <Badge key={tag} variant="secondary">
+                {tag}
+              </Badge>
+            ))}
+            {c.tags.length > 3 ? <span>+{c.tags.length - 3}</span> : null}
+          </span>
+        </span>
+      </Link>
+    </div>
   );
 }
 
@@ -146,10 +184,16 @@ export function ConversationList({
   filter,
   team,
   activeId,
+  selected = [],
+  onToggle = () => undefined,
 }: {
   filter: ConversationFilter;
   team: TeamScope | null;
   activeId: string | null;
+  /** The marked conversations (spec 0026). */
+  selected?: readonly string[];
+  /** A box was clicked; `range` when Shift was held. */
+  onToggle?: (id: string, range: boolean) => void;
 }) {
   const { t } = useTranslation();
   const q = useConversationList(filter, team);
@@ -173,6 +217,7 @@ export function ConversationList({
     );
   }
   const items = q.data.pages.flatMap((p) => p.items);
+  const marked = new Set(selected);
   if (items.length === 0) {
     return (
       <Empty>
@@ -194,7 +239,16 @@ export function ConversationList({
       itemKey={(c) => c.id}
       estimate={92}
       label={t('conversations.inbox.title')}
-      render={(c) => <Row c={c} active={c.id === activeId} team={teamScopeParam(team)} />}
+      render={(c) => (
+        <Row
+          c={c}
+          active={c.id === activeId}
+          team={teamScopeParam(team)}
+          selected={marked.has(c.id)}
+          selecting={marked.size > 0}
+          onToggle={onToggle}
+        />
+      )}
       footer={
         q.hasNextPage ? (
           <div className="p-3">

@@ -25,6 +25,8 @@ import type {
   AuthSettings,
   AuthSettingsInput,
   BlockContactRequest,
+  BulkRequest,
+  BulkResult,
   CannedReply,
   CannedReplyList,
   ChangePasswordRequest,
@@ -4720,6 +4722,80 @@ export const startConversation = async (startConversationRequest: StartConversat
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(startConversationRequest)
+  }
+);}
+
+
+
+export type bulkConversationsResponse200 = {
+  data: BulkResult
+  status: 200
+}
+
+export type bulkConversationsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type bulkConversationsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type bulkConversationsResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type bulkConversationsResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type bulkConversationsResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type bulkConversationsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type bulkConversationsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type bulkConversationsResponseSuccess = (bulkConversationsResponse200) & {
+  headers: Headers;
+};
+export type bulkConversationsResponseError = (bulkConversationsResponse401 | bulkConversationsResponse403 | bulkConversationsResponse404 | bulkConversationsResponse409 | bulkConversationsResponse422 | bulkConversationsResponse429 | bulkConversationsResponse503) & {
+  headers: Headers;
+};
+
+export type bulkConversationsResponse = (bulkConversationsResponseSuccess | bulkConversationsResponseError)
+
+export const getBulkConversationsUrl = () => {
+
+
+
+
+  return `/api/v1/conversations/bulk`
+}
+
+/**
+ * Permission conversations.write. Requires X-CSRF-Token. Each conversation is processed in its own transaction, in the order sent, with the same rules as the action on one conversation, and gets its own outcome (spec 0026). There is no If-Match: the action works on the current state. After 15 seconds the conversations not reached are not_processed; a retry with the same key goes on with them.
+ * @summary Apply one action to several conversations
+ */
+export const bulkConversations = async (bulkRequest: BulkRequest, options?: Parameters<typeof customFetch>[1]): Promise<bulkConversationsResponse> => {
+
+  return customFetch<bulkConversationsResponse>(getBulkConversationsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(bulkRequest)
   }
 );}
 

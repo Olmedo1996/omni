@@ -6,6 +6,7 @@ import { useCurrentUser } from '@/modules/identity';
 import { type Macro, MacroPreviewDialog, useMacros } from '@/modules/replies';
 import { ownTeams, useTeams } from '@/modules/teams';
 
+import type { BulkAction } from '../../domain/bulk';
 import type { ConversationFilter } from '../../domain/conversation';
 import { type Command, CommandPalette } from '../components/command-palette';
 import { useAssign, useClaim, useSetResolved } from '../hooks/mutations';
@@ -22,6 +23,10 @@ export function InboxCommands({
   onMove,
   onHelp,
   onInsertReply,
+  selected = 0,
+  onBulk = () => undefined,
+  onClearSelection = () => undefined,
+  onResolved = () => undefined,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -33,6 +38,13 @@ export function InboxCommands({
   onHelp: () => void;
   /** Opens the `/` menu of canned replies in the composer (spec 0024 §9). */
   onInsertReply: () => void;
+  /** How many conversations are marked: they get their own section first (spec 0026 §9). */
+  selected?: number;
+  /** Runs an action on the marked conversations, through the bar and its confirmation. */
+  onBulk?: (action: BulkAction) => void;
+  onClearSelection?: () => void;
+  /** The open conversation was resolved from here: the inbox may open the next one. */
+  onResolved?: () => void;
 }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -97,8 +109,41 @@ export function InboxCommands({
     commands.unshift({
       id: 'resolve',
       label: resolved ? t('conversations.actions.reopen') : t('conversations.actions.resolve'),
-      run: () => resolve.mutate({ resolved: !resolved, version: conv.version }),
+      run: () =>
+        resolve.mutate(
+          { resolved: !resolved, version: conv.version },
+          { onSuccess: (c) => (c.status === 'resolved' ? onResolved() : undefined) },
+        ),
     });
+  }
+  if (selected > 0) {
+    // «Seleccionadas (N)»: the same actions as the bar, before everything else.
+    const item = (action: string) => t('bulk.palette.item', { count: selected, action });
+    const bulkCommands: Command[] = [
+      { id: 'bulk-resolve', label: item(t('bulk.resolve')), run: () => onBulk({ type: 'resolve' }) },
+      { id: 'bulk-reopen', label: item(t('bulk.reopen')), run: () => onBulk({ type: 'reopen' }) },
+      ...(me
+        ? [
+            {
+              id: 'bulk-assign-me',
+              label: item(t('bulk.palette.assignMe')),
+              run: () => onBulk({ type: 'assign', userId: me }),
+            },
+          ]
+        : []),
+      {
+        id: 'bulk-unassign',
+        label: item(t('bulk.palette.unassign')),
+        run: () => onBulk({ type: 'assign', userId: null }),
+      },
+      ...macros.map((m) => ({
+        id: `bulk-macro-${m.id}`,
+        label: item(t('bulk.palette.macro', { name: m.name })),
+        run: () => onBulk({ type: 'apply_macro', macroId: m.id, macroVersion: m.version }),
+      })),
+      { id: 'bulk-clear', label: item(t('bulk.palette.clear')), hint: 'Esc', run: onClearSelection },
+    ];
+    commands.unshift(...bulkCommands);
   }
   return (
     <>
@@ -109,7 +154,7 @@ export function InboxCommands({
           macro={macro}
           open={previewing}
           onOpenChange={setPreviewing}
-          onApplied={() => undefined}
+          onResolved={onResolved}
         />
       ) : null}
     </>

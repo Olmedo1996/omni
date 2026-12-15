@@ -20,12 +20,12 @@ import { TeamSelect } from './team-select';
  * The right column of the open conversation (spec 0015 §9, specs 0018 and 0019): the contact, the
  * actions on the conversation (team, priority, tags) and its information (number, start, first reply).
  */
-export function ContactPanel({ conversation }: { conversation: Conversation }) {
+export function ContactPanel({ conversation, onResolved }: { conversation: Conversation; onResolved?: () => void }) {
   return (
     <div className="flex flex-col divide-y">
       <ContactSection contactId={conversation.contactId} />
       <ActionsSection c={conversation} />
-      <ConversationMacros key={conversation.id} conversationId={conversation.id} />
+      <ConversationMacros key={conversation.id} conversationId={conversation.id} onResolved={onResolved} />
       <InformationSection c={conversation} />
     </div>
   );

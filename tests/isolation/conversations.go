@@ -60,6 +60,7 @@ func conversationsModule() Module {
 				Rejections: map[string]Rejection{"team_id": {Status: http.StatusUnprocessableEntity, Code: "unknown_team"}}},
 			{ID: "listConversationMessages", Class: Tenant, PathIDs: map[string]Ref{"id": conv},
 				Plain: map[string]string{"before_seq": "10", "limit": "10"}},
+			bulkOperation(conv, team),
 			{ID: "sendConversationMessage", Class: Tenant, PathIDs: map[string]Ref{"id": conv},
 				Body: func(Company) map[string]any {
 					return map[string]any{"kind": "note", "body": "internal", "client_message_id": "iso-note"}
@@ -70,6 +71,7 @@ func conversationsModule() Module {
 				Args: func(argsTenant uuid.UUID, object Company) river.JobArgs {
 					return cvjobs.DeliverArgs{Tenant: argsTenant, Message: object.MessageID}
 				}},
+			{Kind: "conversations.purge_bulk_operations", Class: SystemJob},
 		},
 	}
 }
@@ -95,4 +97,41 @@ func seedConversations(e *testkit.Env, c *Company) {
 	e.Exec(`INSERT INTO conversation_tags (tenant_id, conversation_id, tag) VALUES ($1, $2, 'seed')`, c.ID, c.ConversationID)
 	e.Exec(`INSERT INTO conversation_reads (tenant_id, conversation_id, user_id, last_seen_seq) VALUES ($1, $2, $3, 0)`,
 		c.ID, c.ConversationID, c.AdminID)
+	op := id.New()
+	e.Exec(`INSERT INTO bulk_operations (id, tenant_id, idempotency_key, actor_user_id, action, request_hash, total)
+		VALUES ($1, $2, $3, $4, 'resolve', 'seed', 1)`, op, c.ID, "seed-"+c.Mark, c.AdminID)
+	e.Exec(`INSERT INTO bulk_operation_items (tenant_id, operation_id, conversation_id, outcome) VALUES ($1, $2, $3, 'changed')`,
+		c.ID, op, c.ResolvedConversationID)
+}
+
+// bulkOperation declares POST /conversations/bulk (spec 0026). A conversation of another
+// company fails as not_found, the same as one that does not exist, inside a 200 that
+// stores nothing (no conversation changed) and never repeats the ids it was sent.
+func bulkOperation(conv, team Ref) Operation {
+	body := func(action map[string]any) func(Company) map[string]any {
+		return func(c Company) map[string]any {
+			return map[string]any{"idempotency_key": id.New().String(), "conversation_ids": []any{c.ConversationID.String()}, "action": action}
+		}
+	}
+	notFoundItem := Rejection{Status: http.StatusOK, Volatile: []string{"operation_id"}}
+	return Operation{ID: "bulkConversations", Class: Tenant,
+		Body: body(map[string]any{"type": "set_priority", "priority": "high"}),
+		BodyFor: map[string]func(Company) map[string]any{
+			"action.user_id":  body(map[string]any{"type": "assign"}),
+			"action.team_id":  body(map[string]any{"type": "set_team"}),
+			"action.macro_id": body(map[string]any{"type": "apply_macro", "macro_version": 1}),
+		},
+		BodyIDs: map[string]Ref{
+			"conversation_ids[]": conv,
+			"action.user_id":     Ref(func(c Company) uuid.UUID { return c.AgentID }),
+			"action.team_id":     team,
+			"action.macro_id":    Ref(func(c Company) uuid.UUID { return c.MacroID }),
+		},
+		Rejections: map[string]Rejection{
+			"conversation_ids[]": notFoundItem,
+			// A person of another company is, for this inbox, just not a member.
+			"action.user_id": notFoundItem,
+			"action.team_id": {Status: http.StatusUnprocessableEntity, Code: "unknown_team"},
+		},
+	}
 }
