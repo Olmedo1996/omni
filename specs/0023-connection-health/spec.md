@@ -158,6 +158,13 @@ Migración nueva:
 ## 14. Clarificaciones
 - P: ¿La pantalla de diagnóstico de webhooks falta? → R: No, existe desde la 0017 (parte 1). Esta spec es la parte 2 (2026-12-14).
 - P: ¿Qué se decide en §15? → R: Diego aprobó las 6 recomendaciones (2026-12-14): comprobar cada 6 h más «Comprobar ahora»; silencio apagado por defecto con umbral por bandeja; aviso siempre en la app y email solo al pasar a `problem` y al recuperarse; gracia de 24 h al rotar; re-cifrado incluido; calidad amarilla o roja como `warning`, número bloqueado, restringido o desconectado como `problem`.
+- Implementación (2026-12-15): además de los cuatro estados de §5.1 hay `unknown` para una bandeja que todavía no se comprobó; pasar de `unknown` a `ok` no avisa.
+- Implementación (2026-12-15): `HEALTH_CHECKS_ENABLED` solo apaga los trabajos periódicos (comprobación cada 6 h, silencio, recibos). «Comprobar ahora», la rotación y el re-cifrado funcionan igual. El re-cifrado de credenciales y de secretos OIDC corre al arrancar y cada 24 h.
+- Implementación (2026-12-15): el silencio con 0 horas queda apagado, igual que vacío. Los estados `FLAGGED` y `RATE_LIMITED` de Meta cuentan como `quality_low`.
+- Implementación (2026-12-15): en lugar de un bloque de webhooks, la salud resume los recibos (fallidos en 24 h, pendientes de más de 15 min, último recibido), que ya tenía la 0017.
+- Implementación (2026-12-15): al rotar, Telegram conserva su `secret_token` y solo cambia la URL; en WhatsApp también cambia el token de verificación, que hay que pegar en Meta. Rotar sube `credentials_version`, así que otra rotación a la vez responde `stale_connection`.
+- Implementación (2026-12-15): el evento en tiempo real `inbox.health_changed` lleva solo `inbox_id`. Los ajustes no escuchan el tiempo real (solo la página de conversaciones lo abre), así que la pestaña Salud consulta cada 30 s, y cada 3 s mientras comprueba. «Comprobar ahora» se registra como evento de auditoría y el trabajo es único también mientras corre.
+- Implementación (2026-12-15): «Cambiar URL» está en la pestaña Conexión, junto a la URL que cambia; la pestaña Salud muestra el estado, los motivos, los recibos y el aviso de silencio.
 
 ## 15. Preguntas abiertas (decididas el 2026-12-14 con la recomendación)
 1. **Frecuencia de la comprobación.** Opciones: cada hora, cada 6 h, cada 24 h. **Recomiendo cada 6 h por conexión** más «Comprobar ahora»: es lo que hace Chatwoot, y Meta limita las llamadas.

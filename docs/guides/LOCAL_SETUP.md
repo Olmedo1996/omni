@@ -188,6 +188,7 @@ Ningún canal real está activo por defecto. En desarrollo se usa el **simulador
 
 - Telegram (gratis, 10 minutos): [channels/TELEGRAM.md](channels/TELEGRAM.md)
 - WhatsApp Cloud API de Meta: [channels/WHATSAPP_CLOUD_API.md](channels/WHATSAPP_CLOUD_API.md)
+- Salud de las conexiones (comprobaciones, avisos, cambiar la URL del webhook): [channels/HEALTH.md](channels/HEALTH.md)
 - Webhooks hacia tu máquina: `make tunnel` (URL pública temporal con Cloudflare Tunnel) → copiar a `PUBLIC_BASE_URL` en `.env`.
 
 ### Inicio de sesión por empresa (SSO)
