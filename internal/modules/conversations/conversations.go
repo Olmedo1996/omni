@@ -10,6 +10,7 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
 
 	convhttp "github.com/Olmedo1996/omni/internal/modules/conversations/adapters/http"
 	cvjobs "github.com/Olmedo1996/omni/internal/modules/conversations/adapters/jobs"
@@ -72,6 +73,18 @@ type (
 	MacroStepResult = app.StepResult
 	// MacroTarget is what the variables of a macro need from a conversation.
 	MacroTarget = app.MacroTarget
+	// MacroApplier applies a macro to one conversation for a bulk operation (spec 0026;
+	// bootstrap implements it with the replies module).
+	MacroApplier = app.MacroApplier
+	// MacroOutcome is what applying a macro to one conversation did.
+	MacroOutcome = app.MacroOutcome
+)
+
+// Errors a MacroApplier returns (spec 0026).
+var (
+	ErrMacroNotFound      = domain.ErrMacroNotFound
+	ErrMacroChanged       = domain.ErrMacroChanged
+	ErrMacroNotApplicable = app.ErrMacroNotApplicable
 )
 
 // Step kinds of a macro (spec 0024 §5.4).
@@ -163,7 +176,7 @@ func New(d Deps) *Module {
 		d.Logger = slog.Default()
 	}
 	return &Module{logger: d.Logger, svc: app.NewService(app.Deps{
-		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Messages: postgres.Messages{},
+		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Messages: postgres.Messages{}, Bulk: postgres.Bulk{},
 		Enqueuer: cvjobs.Enqueuer{Jobs: d.Jobs}, Deliverer: d.Deliverer, Publisher: d.Publisher, Inboxes: d.Inboxes,
 		Contacts: d.Contacts, Teams: d.Teams, Channels: d.Channels, Clock: d.Clock, IDs: id.Random{}, Logger: d.Logger,
 	})}
@@ -204,8 +217,23 @@ func (m *Module) ApplyDelivery(ctx context.Context, connection uuid.UUID, provid
 	return m.svc.ApplyDelivery(ctx, connection, providerMessageID, r)
 }
 
-// AddWorkers registers the worker that delivers outgoing messages.
-func (m *Module) AddWorkers(ws *jobs.Workers) { cvjobs.AddWorker(ws, m.svc) }
+// AddWorkers registers the worker that delivers outgoing messages and the daily purge of
+// bulk operations.
+func (m *Module) AddWorkers(ws *jobs.Workers) {
+	cvjobs.AddWorker(ws, m.svc)
+	cvjobs.AddPurgeBulkWorker(ws, m.svc, m.logger)
+}
+
+// PeriodicJobs are the module's scheduled jobs: the daily purge of bulk operations.
+func PeriodicJobs() []*river.PeriodicJob { return []*river.PeriodicJob{cvjobs.PurgeBulkPeriodicJob()} }
+
+// UseMacros lets bulk operations apply macros (spec 0026). Bootstrap calls it once the
+// replies module, which imports this one, exists.
+func (m *Module) UseMacros(a MacroApplier) { m.svc.UseMacros(a) }
+
+// PurgeBulk deletes the bulk operations older than 30 days of every company and returns
+// how many (the daily job calls it).
+func (m *Module) PurgeBulk(ctx context.Context) (int64, error) { return m.svc.PurgeBulk(ctx) }
 
 // Mount registers the HTTP routes on r, behind the API middlewares.
 func (m *Module) Mount(r chi.Router) {

@@ -737,3 +737,55 @@ conversationTeam:
         $ref: ../responses/errors.yaml#/TooManyRequests
       '503':
         $ref: ../responses/errors.yaml#/ServiceUnavailable
+
+bulkConversations:
+  post:
+    operationId: bulkConversations
+    summary: Apply one action to several conversations
+    description: >-
+      Permission conversations.write. Requires X-CSRF-Token. Each conversation is processed in its own transaction, in the order sent, with the same rules
+      as the action on one conversation, and gets its own outcome (spec 0026). There is no If-Match: the action works on the current state.
+      After 15 seconds the conversations not reached are not_processed; a retry with the same key goes on with them.
+    tags:
+    - conversations
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/conversations.yaml#/BulkRequest
+    responses:
+      '200':
+        description: The outcome of every conversation.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/conversations.yaml#/BulkResult
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        description: The macro does not exist or the person may not see it.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '409':
+        description: >-
+          Codes: idempotency_key_reused (the key was used with another body or by another person), macro_changed (the macro has another version: reload it).
+          Also active_tenant_changed.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        description: 'Codes: too_many_conversations (more than 100), validation_failed, unknown_team.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable

@@ -109,6 +109,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	rep := replies.New(replies.Deps{
 		Pool: pool, Logger: logger, Tenancy: ten, Identity: ident, Teams: tms, Contacts: con, Inboxes: inb, Conversations: conv,
 	})
+	conv.UseMacros(rep.BulkMacros())
 	rt := realtime.New(realtime.Deps{
 		Pool: pool, Logger: logger, Access: realtimeAccess{tenancy: ten, inboxes: inb}, PublicOrigin: cfg.Auth.PublicOrigin(),
 	})
@@ -310,7 +311,8 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	chn.AddWorkers(ws)
 	integ.UseHealth(healthSignals{inboxes: inb, channels: chn}, healthAlerts{tenancy: ten})
 	integ.AddWorkers(ws)
-	periodic := slices.Concat(identity.PeriodicJobs(), channels.PeriodicJobs(), sso.PeriodicJobs(), replies.PeriodicJobs())
+	periodic := slices.Concat(identity.PeriodicJobs(), channels.PeriodicJobs(), sso.PeriodicJobs(), replies.PeriodicJobs(),
+		conversations.PeriodicJobs())
 	if cfg.HealthChecksEnabled {
 		periodic = slices.Concat(periodic, integrations.PeriodicJobs())
 	}

@@ -187,6 +187,8 @@ type Deps struct {
 	Tx        TxRunner
 	Repo      Repository
 	Messages  MessageRepository
+	Bulk      BulkRepository // spec 0026
+	Macros    MacroApplier   // spec 0026; set late with UseMacros, nil until then
 	Enqueuer  Enqueuer
 	Deliverer Deliverer
 	Publisher Publisher

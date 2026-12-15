@@ -1,6 +1,6 @@
 # 0026 · Acciones masivas y siguiente conversación
 
-**Estado:** Draft · **Módulo dueño:** conversations (usa replies por su paquete raíz para las macros) · **Depende de:** 0011, 0014, 0015, 0018, 0019, 0024 · **Fecha:** 2026-12-15
+**Estado:** Approved · **Módulo dueño:** conversations (las macros llegan por un puerto que bootstrap conecta con replies) · **Depende de:** 0011, 0014, 0015, 0018, 0019, 0024 · **Fecha:** 2026-12-15
 
 > Backlog: parte de la línea 0027 `macros-and-canned` de la [0000](../0000-mvp-scope/spec.md#16-backlog-ordenado-de-specs) que la [0024](../0024-canned-responses-and-macros/spec.md) dejó para una spec propia (Cv16 y «siguiente conversación automática»).
 > Referencias: [chatwoot-bulk-actions](../../docs/research/chatwoot-bulk-actions.md) (análisis de comportamiento de Chatwoot v4.20.3), [chatwoot-features](../../docs/research/chatwoot-features.md) Cv16, [UX_PRINCIPLES](../../docs/design/UX_PRINCIPLES.md) §1. Solo comportamiento; no se copia código.
@@ -184,8 +184,9 @@ Además, al resolver una conversación el agente vuelve a la lista y elige la si
 ## 14. Clarificaciones
 - P: ¿Spec propia o dentro de la 0024? → R: Propia, justo después (Diego, 2026-12-15, pregunta 6 de la 0024).
 - P: ¿Se mezcla con posponer? → R: No; posponer no tiene API todavía.
+- **2026-12-15 (Diego):** aprobó las 6 recomendaciones de §15 («Aprobar las 6»): en la petición con un máximo de 100; solo lo cargado en la lista; resolver, reabrir, asignar, equipo, etiquetas, prioridad y macro; macros que envían, con confirmación aparte; siguiente conversación activada por defecto y guardada en el navegador; quedan seleccionadas las que fallaron.
 
-## 15. Preguntas abiertas
+## 15. Preguntas abiertas (decididas el 2026-12-15, ver §14)
 1. **¿En la petición o en segundo plano?** Opciones: (a) el servidor procesa el lote en la petición, hasta 100 y con un plazo de 15 s, y responde con el resultado; (b) lo encola y el navegador consulta el progreso. **Recomiendo (a)**: con 100 como máximo y transacciones cortas cabe de sobra, el resultado llega al instante y no hace falta pantalla de progreso. Si el plazo no alcanza, lo que falte sale como «sin procesar» y se reintenta con la misma clave.
 2. **¿Qué se puede seleccionar?** Opciones: (a) solo lo cargado en la lista, hasta 100, como Chatwoot; (b) además «todas las que cumplen el filtro», aunque sean miles. **Recomiendo (a)**: (b) necesita el modo en segundo plano, un límite mucho más alto y una confirmación más fuerte, y hoy no hay volumen que lo pida. Queda anotado para cuando haya usuarios reales.
 3. **¿Qué acciones entran?** Propuesta: resolver, reabrir, asignar (a mí, a una persona, a nadie), equipo, añadir y quitar etiquetas, prioridad y macro. **Recomiendo todas**: reutilizan operaciones que ya existen y cubren lo que hace Chatwoot salvo posponer.

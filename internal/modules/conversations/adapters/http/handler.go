@@ -36,6 +36,7 @@ type UseCases interface {
 	SetTags(ctx context.Context, id uuid.UUID, tags []string) (app.View, error)
 	SetTeam(ctx context.Context, id, team uuid.UUID, version int32) (app.View, error)
 	TagSuggestions(ctx context.Context) ([]app.TagUse, error)
+	Bulk(ctx context.Context, r app.BulkRequest) (app.BulkResult, error)
 }
 
 // Server implements the generated StrictServerInterface for the conversations tag.

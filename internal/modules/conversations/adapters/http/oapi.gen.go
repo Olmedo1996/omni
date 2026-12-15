@@ -16,6 +16,108 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for BulkActionType.
+const (
+	AddTags     BulkActionType = "add_tags"
+	ApplyMacro  BulkActionType = "apply_macro"
+	Assign      BulkActionType = "assign"
+	RemoveTags  BulkActionType = "remove_tags"
+	Reopen      BulkActionType = "reopen"
+	Resolve     BulkActionType = "resolve"
+	SetPriority BulkActionType = "set_priority"
+	SetTeam     BulkActionType = "set_team"
+)
+
+// Valid indicates whether the value is a known member of the BulkActionType enum.
+func (e BulkActionType) Valid() bool {
+	switch e {
+	case AddTags:
+		return true
+	case ApplyMacro:
+		return true
+	case Assign:
+		return true
+	case RemoveTags:
+		return true
+	case Reopen:
+		return true
+	case Resolve:
+		return true
+	case SetPriority:
+		return true
+	case SetTeam:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BulkFailureReason.
+const (
+	BulkFailureReasonActiveConversationExists BulkFailureReason = "active_conversation_exists"
+	BulkFailureReasonConversationChanged      BulkFailureReason = "conversation_changed"
+	BulkFailureReasonForbidden                BulkFailureReason = "forbidden"
+	BulkFailureReasonInvalidTransition        BulkFailureReason = "invalid_transition"
+	BulkFailureReasonMacroNotApplicable       BulkFailureReason = "macro_not_applicable"
+	BulkFailureReasonNotFound                 BulkFailureReason = "not_found"
+	BulkFailureReasonNotInboxMember           BulkFailureReason = "not_inbox_member"
+	BulkFailureReasonNotOwner                 BulkFailureReason = "not_owner"
+	BulkFailureReasonTagsLimit                BulkFailureReason = "tags_limit"
+	BulkFailureReasonTeamNotFound             BulkFailureReason = "team_not_found"
+)
+
+// Valid indicates whether the value is a known member of the BulkFailureReason enum.
+func (e BulkFailureReason) Valid() bool {
+	switch e {
+	case BulkFailureReasonActiveConversationExists:
+		return true
+	case BulkFailureReasonConversationChanged:
+		return true
+	case BulkFailureReasonForbidden:
+		return true
+	case BulkFailureReasonInvalidTransition:
+		return true
+	case BulkFailureReasonMacroNotApplicable:
+		return true
+	case BulkFailureReasonNotFound:
+		return true
+	case BulkFailureReasonNotInboxMember:
+		return true
+	case BulkFailureReasonNotOwner:
+		return true
+	case BulkFailureReasonTagsLimit:
+		return true
+	case BulkFailureReasonTeamNotFound:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BulkOutcome.
+const (
+	BulkOutcomeChanged      BulkOutcome = "changed"
+	BulkOutcomeFailed       BulkOutcome = "failed"
+	BulkOutcomeNotProcessed BulkOutcome = "not_processed"
+	BulkOutcomeUnchanged    BulkOutcome = "unchanged"
+)
+
+// Valid indicates whether the value is a known member of the BulkOutcome enum.
+func (e BulkOutcome) Valid() bool {
+	switch e {
+	case BulkOutcomeChanged:
+		return true
+	case BulkOutcomeFailed:
+		return true
+	case BulkOutcomeNotProcessed:
+		return true
+	case BulkOutcomeUnchanged:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ConversationLastMessageDirection.
 const (
 	ConversationLastMessageDirectionIncoming ConversationLastMessageDirection = "incoming"
@@ -382,6 +484,67 @@ func (e ListConversationsParamsTeam) Valid() bool {
 // AssignConversationRequest defines model for AssignConversationRequest.
 type AssignConversationRequest struct {
 	UserId *openapi_types.UUID `json:"user_id"`
+}
+
+// BulkAction One action for every conversation. Only the fields of its type are read: assign takes user_id (null or absent = nobody; it may be the person who asks), set_team takes team_id (null or absent = no team), add_tags and remove_tags take tags, set_priority takes priority, apply_macro takes macro_id and macro_version.
+type BulkAction struct {
+	MacroId      *openapi_types.UUID   `json:"macro_id,omitempty"`
+	MacroVersion *int32                `json:"macro_version,omitempty"`
+	Priority     *ConversationPriority `json:"priority,omitempty"`
+	Tags         *[]string             `json:"tags,omitempty"`
+	TeamId       *openapi_types.UUID   `json:"team_id"`
+	Type         BulkActionType        `json:"type"`
+	UserId       *openapi_types.UUID   `json:"user_id"`
+}
+
+// BulkActionType defines model for BulkActionType.
+type BulkActionType string
+
+// BulkFailureReason defines model for BulkFailureReason.
+type BulkFailureReason string
+
+// BulkItem defines model for BulkItem.
+type BulkItem struct {
+	ConversationId openapi_types.UUID `json:"conversation_id"`
+
+	// Detail For macro_not_applicable, the first reason of the macro (spec 0024), like variable_missing or reply_window_closed.
+	Detail  *string            `json:"detail,omitempty"`
+	Outcome BulkOutcome        `json:"outcome"`
+	Reason  *BulkFailureReason `json:"reason,omitempty"`
+}
+
+// BulkOutcome defines model for BulkOutcome.
+type BulkOutcome string
+
+// BulkRequest defines model for BulkRequest.
+type BulkRequest struct {
+	// Action One action for every conversation. Only the fields of its type are read: assign takes user_id (null or absent = nobody; it may be the person who asks), set_team takes team_id (null or absent = no team), add_tags and remove_tags take tags, set_priority takes priority, apply_macro takes macro_id and macro_version.
+	Action BulkAction `json:"action"`
+
+	// ConversationIds 1 to 100 conversations, without repeats, processed in this order.
+	ConversationIds []openapi_types.UUID `json:"conversation_ids"`
+
+	// IdempotencyKey Generated by the client once per confirmation. The same key and body return the stored outcomes and go on with the conversations that have none.
+	IdempotencyKey string `json:"idempotency_key"`
+}
+
+// BulkResult defines model for BulkResult.
+type BulkResult struct {
+	// Duplicate The key had been used with this body; stored outcomes were returned and only conversations without one were processed.
+	Duplicate bool `json:"duplicate"`
+
+	// Items One per conversation, in the order of the request.
+	Items       []BulkItem         `json:"items"`
+	OperationId openapi_types.UUID `json:"operation_id"`
+	Summary     BulkSummary        `json:"summary"`
+}
+
+// BulkSummary defines model for BulkSummary.
+type BulkSummary struct {
+	Changed      int `json:"changed"`
+	Failed       int `json:"failed"`
+	NotProcessed int `json:"not_processed"`
+	Unchanged    int `json:"unchanged"`
 }
 
 // ChannelFeatures What the channel of the conversation can send (spec 0020), so the composer offers only that. Only in GET /conversations/{id}.
@@ -820,6 +983,9 @@ type SetConversationTeamParams struct {
 // StartConversationJSONRequestBody defines body for StartConversation for application/json ContentType.
 type StartConversationJSONRequestBody = StartConversationRequest
 
+// BulkConversationsJSONRequestBody defines body for BulkConversations for application/json ContentType.
+type BulkConversationsJSONRequestBody = BulkRequest
+
 // AssignConversationJSONRequestBody defines body for AssignConversation for application/json ContentType.
 type AssignConversationJSONRequestBody = AssignConversationRequest
 
@@ -846,6 +1012,9 @@ type ServerInterface interface {
 	// StartConversation Start a conversation with a contact
 	// (POST /api/v1/conversations)
 	StartConversation(w http.ResponseWriter, r *http.Request)
+	// BulkConversations Apply one action to several conversations
+	// (POST /api/v1/conversations/bulk)
+	BulkConversations(w http.ResponseWriter, r *http.Request)
 	// CountConversations Counts for the inbox tabs
 	// (GET /api/v1/conversations/counts)
 	CountConversations(w http.ResponseWriter, r *http.Request)
@@ -902,6 +1071,12 @@ func (_ Unimplemented) ListConversations(w http.ResponseWriter, r *http.Request,
 // StartConversation Start a conversation with a contact
 // (POST /api/v1/conversations)
 func (_ Unimplemented) StartConversation(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// BulkConversations Apply one action to several conversations
+// (POST /api/v1/conversations/bulk)
+func (_ Unimplemented) BulkConversations(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1127,6 +1302,20 @@ func (siw *ServerInterfaceWrapper) StartConversation(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.StartConversation(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BulkConversations operation middleware
+func (siw *ServerInterfaceWrapper) BulkConversations(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BulkConversations(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1746,6 +1935,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/conversations", wrapper.StartConversation)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/conversations/bulk", wrapper.BulkConversations)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/conversations/counts", wrapper.CountConversations)
 	})
 	r.Group(func(r chi.Router) {
@@ -2117,6 +2309,143 @@ type StartConversation503ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response StartConversation503ApplicationProblemPlusJSONResponse) VisitStartConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkConversationsRequestObject struct {
+	Body *BulkConversationsJSONRequestBody
+}
+
+type BulkConversationsResponseObject interface {
+	VisitBulkConversationsResponse(w http.ResponseWriter) error
+}
+
+type BulkConversations200JSONResponse BulkResult
+
+func (response BulkConversations200JSONResponse) VisitBulkConversationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkConversations401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response BulkConversations401ApplicationProblemPlusJSONResponse) VisitBulkConversationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkConversations403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response BulkConversations403ApplicationProblemPlusJSONResponse) VisitBulkConversationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkConversations404ApplicationProblemPlusJSONResponse Problem
+
+func (response BulkConversations404ApplicationProblemPlusJSONResponse) VisitBulkConversationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkConversations409ApplicationProblemPlusJSONResponse Problem
+
+func (response BulkConversations409ApplicationProblemPlusJSONResponse) VisitBulkConversationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkConversations422ApplicationProblemPlusJSONResponse Problem
+
+func (response BulkConversations422ApplicationProblemPlusJSONResponse) VisitBulkConversationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkConversations429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response BulkConversations429ApplicationProblemPlusJSONResponse) VisitBulkConversationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BulkConversations503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response BulkConversations503ApplicationProblemPlusJSONResponse) VisitBulkConversationsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
@@ -4178,6 +4507,9 @@ type StrictServerInterface interface {
 	// StartConversation Start a conversation with a contact
 	// (POST /api/v1/conversations)
 	StartConversation(ctx context.Context, request StartConversationRequestObject) (StartConversationResponseObject, error)
+	// BulkConversations Apply one action to several conversations
+	// (POST /api/v1/conversations/bulk)
+	BulkConversations(ctx context.Context, request BulkConversationsRequestObject) (BulkConversationsResponseObject, error)
 	// CountConversations Counts for the inbox tabs
 	// (GET /api/v1/conversations/counts)
 	CountConversations(ctx context.Context, request CountConversationsRequestObject) (CountConversationsResponseObject, error)
@@ -4314,6 +4646,37 @@ func (sh *strictHandler) StartConversation(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(StartConversationResponseObject); ok {
 		if err := validResponse.VisitStartConversationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// BulkConversations operation middleware
+func (sh *strictHandler) BulkConversations(w http.ResponseWriter, r *http.Request) {
+	var request BulkConversationsRequestObject
+
+	var body BulkConversationsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.BulkConversations(ctx, request.(BulkConversationsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "BulkConversations")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(BulkConversationsResponseObject); ok {
+		if err := validResponse.VisitBulkConversationsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
