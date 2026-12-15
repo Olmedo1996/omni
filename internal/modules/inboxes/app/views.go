@@ -48,6 +48,8 @@ type InboxView struct {
 	domain.Inbox
 	MyAccess   string
 	Connection ConnectionView
+	// HealthState is the health of an active connection (spec 0023), "" when it has none.
+	HealthState string
 }
 
 // MemberView is an inbox member with their name, email and company role.

@@ -39,20 +39,21 @@ func (q *Queries) FinishReceipt(ctx context.Context, arg FinishReceiptParams) er
 
 const insertReceipt = `-- name: InsertReceipt :one
 
-INSERT INTO webhook_receipts (id, tenant_id, connection_id, provider_event_id, kind, event, received_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO webhook_receipts (id, tenant_id, connection_id, provider_event_id, kind, event, received_at, via_previous_token)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
 ON CONFLICT (tenant_id, connection_id, provider_event_id) DO NOTHING
 RETURNING id
 `
 
 type InsertReceiptParams struct {
-	ID              uuid.UUID
-	TenantID        uuid.UUID
-	ConnectionID    uuid.UUID
-	ProviderEventID string
-	Kind            string
-	Event           []byte
-	Now             time.Time
+	ID               uuid.UUID
+	TenantID         uuid.UUID
+	ConnectionID     uuid.UUID
+	ProviderEventID  string
+	Kind             string
+	Event            []byte
+	Now              time.Time
+	ViaPreviousToken bool
 }
 
 // Every query filters by tenant_id even though RLS filters too.
@@ -66,6 +67,7 @@ func (q *Queries) InsertReceipt(ctx context.Context, arg InsertReceiptParams) (u
 		arg.Kind,
 		arg.Event,
 		arg.Now,
+		arg.ViaPreviousToken,
 	)
 	var id uuid.UUID
 	err := row.Scan(&id)

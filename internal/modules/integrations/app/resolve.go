@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/google/uuid"
+
 	"github.com/Olmedo1996/omni/internal/modules/integrations/domain"
 	"github.com/Olmedo1996/omni/internal/platform/credcrypt"
 	ptenancy "github.com/Olmedo1996/omni/internal/platform/tenancy"
@@ -24,7 +26,7 @@ func (s *Service) ResolveWebhook(ctx context.Context, token string) (domain.Conn
 	var out domain.Connection
 	err = s.d.Tx.WithTenant(ptenancy.WithTenantID(ctx, tenant), func(ctx context.Context) error {
 		var err error
-		out, err = s.d.Repo.ActiveByWebhookHash(ctx, tenant, hash)
+		out, err = s.lookupWebhook(ctx, tenant, hash)
 		return err
 	})
 	if err != nil {
@@ -49,7 +51,7 @@ func (s *Service) ResolveWebhookSecrets(ctx context.Context, token string) (doma
 		creds map[string]string
 	)
 	err = s.d.Tx.WithTenant(ptenancy.WithTenantID(ctx, tenant), func(ctx context.Context) error {
-		c, err := s.d.Repo.ActiveByWebhookHash(ctx, tenant, hash)
+		c, err := s.lookupWebhook(ctx, tenant, hash)
 		if err != nil {
 			return err
 		}
@@ -72,4 +74,23 @@ func (s *Service) ResolveWebhookSecrets(ctx context.Context, token string) (doma
 	}
 	out.Config = nil
 	return out, creds, nil
+}
+
+// lookupWebhook finds the connection of a token hash in the transaction of ctx. The first
+// webhook that uses the new token after a rotation ends the previous one (spec 0023 §4):
+// the provider already sends to the new URL.
+func (s *Service) lookupWebhook(ctx context.Context, tenant uuid.UUID, hash []byte) (domain.Connection, error) {
+	now := s.now()
+	c, err := s.d.Repo.ActiveByWebhookHash(ctx, tenant, hash, now)
+	if err != nil {
+		return domain.Connection{}, err
+	}
+	if c.HasPreviousToken && !c.ViaPreviousToken && s.d.Health != nil {
+		if _, err := s.d.Health.ClearPreviousToken(ctx, tenant, c.ID, now, true); err != nil {
+			return domain.Connection{}, err
+		}
+		s.event(ctx, "connection.previous_token_ended", "ok", tenant, c.ID, c.Provider)
+	}
+	c.HasPreviousToken = false
+	return c, nil
 }

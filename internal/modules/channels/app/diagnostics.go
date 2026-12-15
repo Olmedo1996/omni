@@ -200,3 +200,11 @@ func decodeCursor(s string) (*Cursor, error) {
 	}
 	return &Cursor{ReceivedAt: v.T, ID: v.I}, nil
 }
+
+// ReceiptSummaryTx returns the receipt counters of a connection of the company, in the
+// transaction of ctx, for the health of connections (spec 0023). No permission check: the
+// caller is a job or a module that already checked.
+func (s *Service) ReceiptSummaryTx(ctx context.Context, connection uuid.UUID) (Summary, error) {
+	now := s.d.Clock.Now()
+	return s.d.Diag.Summary(ctx, connection, now.Add(-SummaryWindow), now.Add(-StaleAfter))
+}

@@ -167,9 +167,11 @@ func (m *Module) Mount(r chi.Router) {
 // AddWorkers registers the module's job workers.
 func (m *Module) AddWorkers(ws *jobs.Workers) {
 	ssojobs.AddCleanupWorker(ws, m.svc, m.deps.Logger)
+	ssojobs.AddReencryptWorker(ws, m.svc, m.deps.Logger)
 }
 
-// PeriodicJobs are the module's scheduled jobs: the hourly cleanup of login attempts.
+// PeriodicJobs are the module's scheduled jobs: the hourly cleanup of login attempts and
+// the daily re-encryption of client secrets sealed with an old key (spec 0023 §4).
 func PeriodicJobs() []*river.PeriodicJob {
-	return []*river.PeriodicJob{ssojobs.CleanupPeriodicJob()}
+	return []*river.PeriodicJob{ssojobs.CleanupPeriodicJob(), ssojobs.ReencryptPeriodicJob()}
 }

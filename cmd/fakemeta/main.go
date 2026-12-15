@@ -7,6 +7,9 @@
 //	curl -X POST localhost:9099/_fake/inbound -d '{"from":"5491155550000","name":"Beto","text":"Hola"}'
 //	curl localhost:9099/_fake/sent
 //	curl -X POST localhost:9099/_fake/token -d '{"ok":false}'   # the token "expires"
+//	curl -X POST localhost:9099/_fake/health -d '{"quality":"RED"}'          # quality drops
+//	curl -X POST localhost:9099/_fake/health -d '{"status":"RESTRICTED"}'    # number restricted
+//	curl -X POST localhost:9099/_fake/health -d '{"token_expires_in_hours":48}' # token expiring
 //
 // Every message omni sends is answered with delivered and then read webhooks. Never point a
 // production omni at it: the config refuses a non-https Graph URL in production.
@@ -67,6 +70,7 @@ func main() {
 	mux.HandleFunc("POST /_fake/inbound", f.inbound)
 	mux.HandleFunc("POST /_fake/token", f.setToken)
 	mux.HandleFunc("GET /_fake/sent", f.sent)
+	mux.HandleFunc("POST /_fake/health", f.setHealth)
 	mux.Handle("/", f.meta)
 
 	srv := &http.Server{Addr: *addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
@@ -134,6 +138,28 @@ func (f *fake) setToken(w http.ResponseWriter, r *http.Request) {
 		b.Token = f.token
 	}
 	f.meta.AcceptToken(b.Token, b.OK)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// setHealth changes what Meta reports of the number and the token, to try the connection
+// health (spec 0023). {} puts everything back (CONNECTED, GREEN, a token that never expires).
+func (f *fake) setHealth(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		Status       string `json:"status"`
+		Quality      string `json:"quality"`
+		ExpiresHours int    `json:"token_expires_in_hours"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&b); err != nil || b.ExpiresHours < 0 {
+		http.Error(w, `send {"quality": "RED"}, {"status": "RESTRICTED"}, {"token_expires_in_hours": 48} or {}`,
+			http.StatusBadRequest)
+		return
+	}
+	f.meta.SetHealth(f.number.PhoneNumberID, whatsapptest.NumberHealth{Status: b.Status, Quality: b.Quality})
+	var exp time.Time
+	if b.ExpiresHours > 0 {
+		exp = time.Now().Add(time.Duration(b.ExpiresHours) * time.Hour)
+	}
+	f.meta.SetTokenExpiry(f.token, exp)
 	w.WriteHeader(http.StatusNoContent)
 }
 

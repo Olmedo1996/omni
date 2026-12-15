@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 
@@ -91,6 +92,15 @@ func New(d Deps) *Module {
 		Clock: d.Clock, IDs: id.Random{}, Logger: d.Logger,
 		Auth: manageAuth{}, Inboxes: d.Inboxes, Diag: postgres.Diagnostics{}, Replays: chjobs.Enqueuer{Jobs: d.Jobs},
 	})}
+}
+
+// ReceiptSummary are the receipt counters of a connection (spec 0017 and 0023).
+type ReceiptSummary = app.Summary
+
+// ReceiptSummaryTx returns the receipt counters of a connection of the company, in the
+// transaction of ctx (spec 0023). The caller checks who may see them.
+func (m *Module) ReceiptSummaryTx(ctx context.Context, connection uuid.UUID) (ReceiptSummary, error) {
+	return m.svc.ReceiptSummaryTx(ctx, connection)
 }
 
 // RegisterAdapter adds a provider adapter. Call it while the application starts.

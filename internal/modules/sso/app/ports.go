@@ -126,6 +126,20 @@ type Repo interface {
 	DeleteExpiredAttempts(ctx context.Context, tenantID uuid.UUID, before time.Time) (int64, error)
 	// TenantIDs lists every company (WithoutTenant).
 	TenantIDs(ctx context.Context) ([]uuid.UUID, error)
+
+	// StaleSecrets locks up to lim providers whose client secret is sealed with another key
+	// than current, skipping rows another transaction holds (spec 0023 §4).
+	StaleSecrets(ctx context.Context, tenantID uuid.UUID, current int16, lim int32) ([]StaleSecret, error)
+	// ResealSecret writes the secret sealed with keyID; false when the row changed meanwhile.
+	ResealSecret(ctx context.Context, tenantID uuid.UUID, r StaleSecret, enc []byte, keyID int16) (bool, error)
+}
+
+// StaleSecret is a client secret sealed with an old key.
+type StaleSecret struct {
+	ID        uuid.UUID
+	SecretEnc []byte
+	KeyID     int16
+	Version   int32
 }
 
 // ProviderConfig is what the protocol needs to talk to a provider.
@@ -197,6 +211,8 @@ type DNS interface {
 type Keyring interface {
 	Seal(plaintext, aad []byte) (blob []byte, keyID int16, err error)
 	Open(blob, aad []byte, keyID int16) ([]byte, error)
+	// CurrentID is the id of the key that seals.
+	CurrentID() int16
 }
 
 // User is what the module knows of a person.

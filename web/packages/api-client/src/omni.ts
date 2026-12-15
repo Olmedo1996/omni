@@ -45,6 +45,7 @@ import type {
   ForbiddenResponse,
   Health,
   Inbox,
+  InboxHealth,
   InboxList,
   InboxMemberList,
   InvalidInvitationTokenResponse,
@@ -111,7 +112,8 @@ import type {
   UpdateTeamRequest,
   UpdateTenantRequest,
   ValidationFailedResponse,
-  WebhookDiagnostics
+  WebhookDiagnostics,
+  WebhookTokenRotation
 } from './omni.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -2993,6 +2995,213 @@ export const getRegisterInboxWebhookUrl = (id: string,) => {
 export const registerInboxWebhook = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<registerInboxWebhookResponse> => {
 
   return customFetch<registerInboxWebhookResponse>(getRegisterInboxWebhookUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type getInboxHealthResponse200 = {
+  data: InboxHealth
+  status: 200
+}
+
+export type getInboxHealthResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getInboxHealthResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getInboxHealthResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getInboxHealthResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getInboxHealthResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getInboxHealthResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getInboxHealthResponseSuccess = (getInboxHealthResponse200) & {
+  headers: Headers;
+};
+export type getInboxHealthResponseError = (getInboxHealthResponse401 | getInboxHealthResponse403 | getInboxHealthResponse404 | getInboxHealthResponse409 | getInboxHealthResponse429 | getInboxHealthResponse503) & {
+  headers: Headers;
+};
+
+export type getInboxHealthResponse = (getInboxHealthResponseSuccess | getInboxHealthResponseError)
+
+export const getGetInboxHealthUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/inboxes/${id}/health`
+}
+
+/**
+ * Spec 0023: the state, its reasons, the last and next check, what the provider said of the account and the receipts the evaluation looked at. Permission inboxes.manage (others see only Inbox.health_state).
+ * @summary Health of the inbox's connection
+ */
+export const getInboxHealth = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<getInboxHealthResponse> => {
+
+  return customFetch<getInboxHealthResponse>(getGetInboxHealthUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type checkInboxHealthResponse202 = {
+  data: void
+  status: 202
+}
+
+export type checkInboxHealthResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type checkInboxHealthResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type checkInboxHealthResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type checkInboxHealthResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type checkInboxHealthResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type checkInboxHealthResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type checkInboxHealthResponseSuccess = (checkInboxHealthResponse202) & {
+  headers: Headers;
+};
+export type checkInboxHealthResponseError = (checkInboxHealthResponse401 | checkInboxHealthResponse403 | checkInboxHealthResponse404 | checkInboxHealthResponse409 | checkInboxHealthResponse429 | checkInboxHealthResponse503) & {
+  headers: Headers;
+};
+
+export type checkInboxHealthResponse = (checkInboxHealthResponseSuccess | checkInboxHealthResponseError)
+
+export const getCheckInboxHealthUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/inboxes/${id}/health/check`
+}
+
+/**
+ * Spec 0023: queues a check with the provider. The result arrives as the realtime event inbox.health_changed when the state changes, and in GET /inboxes/{id}/health. At most once a minute per inbox. Permission inboxes.manage. Requires X-CSRF-Token.
+ * @summary Check the inbox's connection now
+ */
+export const checkInboxHealth = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<checkInboxHealthResponse> => {
+
+  return customFetch<checkInboxHealthResponse>(getCheckInboxHealthUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type rotateInboxWebhookTokenResponse200 = {
+  data: WebhookTokenRotation
+  status: 200
+}
+
+export type rotateInboxWebhookTokenResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type rotateInboxWebhookTokenResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type rotateInboxWebhookTokenResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type rotateInboxWebhookTokenResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type rotateInboxWebhookTokenResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type rotateInboxWebhookTokenResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type rotateInboxWebhookTokenResponseSuccess = (rotateInboxWebhookTokenResponse200) & {
+  headers: Headers;
+};
+export type rotateInboxWebhookTokenResponseError = (rotateInboxWebhookTokenResponse401 | rotateInboxWebhookTokenResponse403 | rotateInboxWebhookTokenResponse404 | rotateInboxWebhookTokenResponse409 | rotateInboxWebhookTokenResponse429 | rotateInboxWebhookTokenResponse503) & {
+  headers: Headers;
+};
+
+export type rotateInboxWebhookTokenResponse = (rotateInboxWebhookTokenResponseSuccess | rotateInboxWebhookTokenResponseError)
+
+export const getRotateInboxWebhookTokenUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/inboxes/${id}/connection/webhook-token/rotate`
+}
+
+/**
+ * Spec 0023: gives the connection a new webhook URL. The previous one keeps working for 24 hours, or until the first webhook on the new one, so nothing in flight is lost. Channels with webhook_registration (Telegram) are registered again right away; for the rest (WhatsApp) the new URL and verify token must be pasted in the provider's settings. Permission inboxes.manage. Requires X-CSRF-Token.
+ * @summary Change the inbox's webhook URL
+ */
+export const rotateInboxWebhookToken = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<rotateInboxWebhookTokenResponse> => {
+
+  return customFetch<rotateInboxWebhookTokenResponse>(getRotateInboxWebhookTokenUrl(id),
   {
     ...options,
     method: 'POST'

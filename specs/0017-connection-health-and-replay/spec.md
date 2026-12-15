@@ -35,7 +35,7 @@ Migración nueva: `webhook_receipts.replay_count int NOT NULL DEFAULT 0` e índi
 En el detalle de la bandeja, sección "Diagnóstico de webhooks": insignia de salud, contadores, tabla filtrable por estado con paginación "Cargar más" y botón "Reintentar" en recibos fallidos (con confirmación). Textos es/en.
 
 ## 9. Pendiente (parte 2, con 0018+)
-Caducidad de tokens de proveedor y su aviso, rotación del token de webhook, re-cifrado de credenciales con `key_id` antiguo (job), `Verify` periódico. Requieren proveedores reales que expongan expiración.
+Caducidad de tokens de proveedor y su aviso, rotación del token de webhook, re-cifrado de credenciales con `key_id` antiguo (job), `Verify` periódico. Requieren proveedores reales que expongan expiración. Se definen en la [spec 0023](../0023-connection-health/spec.md).
 
 ## 10. Cómo probarlo en local
 Requisitos: Docker, Go, pnpm (ver `docs/guides/LOCAL_SETUP.md`).

@@ -1,3 +1,5 @@
+import type { HealthState } from './health';
+
 export type ReplyPolicy = 'open' | 'assignee_only';
 export type SenderNameStyle = 'friendly' | 'professional';
 export type ConnectionStatus = 'active' | 'disconnected';
@@ -51,6 +53,10 @@ export interface Inbox {
   myAccess: 'admin' | 'member';
   connection: Connection;
   createdAt: Date;
+  /** Health of the connection (spec 0023); everyone who sees the inbox sees it. */
+  healthState: HealthState;
+  /** Hours without messages after which the inbox counts as silent; null when off. */
+  silenceAlertHours: number | null;
 }
 
 /** One field a channel asks for, from GET /providers. */
@@ -106,6 +112,8 @@ export interface InboxChanges {
   senderNameStyle?: SenderNameStyle;
   /** null or empty clears it. */
   businessName?: string | null;
+  /** 1 to 168 turns the silence alert on; 0 turns it off. */
+  silenceAlertHours?: number;
 }
 
 export interface Reconnection {

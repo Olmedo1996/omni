@@ -1,0 +1,12 @@
+Hola:
+
+{{if eq .Kind "problem"}}La conexión de la bandeja {{.InboxName}} de {{.TenantName}} tiene un problema y puede que no estén llegando o saliendo mensajes.
+{{range .Reasons}}
+- {{.}}{{end}}
+
+Revisa la salud de la conexión: {{.Link}}
+{{else}}La conexión de la bandeja {{.InboxName}} de {{.TenantName}} volvió a funcionar. No hace falta que hagas nada.
+
+Ver la salud de la conexión: {{.Link}}
+{{end}}
+Recibes este correo porque eres administrador/a de {{.TenantName}} en omni.

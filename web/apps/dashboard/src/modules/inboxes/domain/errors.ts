@@ -130,6 +130,22 @@ export class RateLimitedError extends InboxesError {
   }
 }
 
+/** "Check now" was asked less than a minute ago (spec 0023). */
+export class CheckTooSoonError extends InboxesError {
+  readonly retryAfterSeconds: number;
+
+  constructor(retryAfterSeconds: number) {
+    super('CheckTooSoonError', `check too soon, retry in ${retryAfterSeconds}s`);
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+/** Someone changed the connection at the same time (two URL changes): reload and try again. */
+export class StaleConnectionError extends InboxesError {
+  constructor() {
+    super('StaleConnectionError', 'stale connection');
+  }
+}
+
 export interface FieldError {
   field: string;
   code: string;

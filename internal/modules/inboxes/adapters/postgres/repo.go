@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/Olmedo1996/omni/internal/modules/inboxes/adapters/postgres/sqlcgen"
 	"github.com/Olmedo1996/omni/internal/modules/inboxes/app"
@@ -76,7 +77,9 @@ type inboxRow struct {
 	CreatedBy        *uuid.UUID
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
-	MemberCount      int64
+	// SilenceAlertHours is spec 0023.
+	SilenceAlertHours pgtype.Int2
+	MemberCount       int64
 }
 
 func (r inboxRow) inbox() domain.Inbox {
@@ -85,6 +88,7 @@ func (r inboxRow) inbox() domain.Inbox {
 		Settings: domain.Settings{
 			Name: r.Name, ReplyPolicy: domain.ReplyPolicy(r.ReplyPolicy), ReopenWindowDays: int(r.ReopenWindowDays),
 			SenderNameStyle: domain.SenderNameStyle(r.SenderNameStyle), BusinessName: r.BusinessName,
+			SilenceAlertHours: silenceHours(r.SilenceAlertHours),
 		},
 		Version: r.Version, ArchivedAt: r.ArchivedAt, MemberCount: int(r.MemberCount), CreatedAt: r.CreatedAt,
 	}
@@ -115,8 +119,23 @@ func fromInbox(i sqlcgen.Inbox) domain.Inbox {
 	return inboxRow{
 		ID: i.ID, TenantID: i.TenantID, ConnectionID: i.ConnectionID, Name: i.Name, ReplyPolicy: i.ReplyPolicy,
 		ReopenWindowDays: i.ReopenWindowDays, SenderNameStyle: i.SenderNameStyle, BusinessName: i.BusinessName,
-		Version: i.Version, ArchivedAt: i.ArchivedAt, CreatedAt: i.CreatedAt,
+		Version: i.Version, ArchivedAt: i.ArchivedAt, CreatedAt: i.CreatedAt, SilenceAlertHours: i.SilenceAlertHours,
 	}.inbox()
+}
+
+func silenceHours(v pgtype.Int2) *int {
+	if !v.Valid {
+		return nil
+	}
+	h := int(v.Int16)
+	return &h
+}
+
+func silenceParam(h *int) pgtype.Int2 {
+	if h == nil {
+		return pgtype.Int2{}
+	}
+	return pgtype.Int2{Int16: int16(*h), Valid: true} //nolint:gosec // validated 1-168
 }
 
 // GetForUpdate implements app.Repository.
@@ -173,7 +192,8 @@ func (Repo) Update(ctx context.Context, tenant, id uuid.UUID, version int32, s d
 		return q.UpdateInbox(ctx, sqlcgen.UpdateInboxParams{
 			TenantID: tenant, ID: id, Version: version, Name: s.Name, ReplyPolicy: string(s.ReplyPolicy),
 			ReopenWindowDays: int16(s.ReopenWindowDays), //nolint:gosec // validated 0-365
-			SenderNameStyle:  string(s.SenderNameStyle), BusinessName: s.BusinessName, Now: now,
+			SenderNameStyle:  string(s.SenderNameStyle), BusinessName: s.BusinessName,
+			SilenceAlertHours: silenceParam(s.SilenceAlertHours), Now: now,
 		})
 	})
 	switch {

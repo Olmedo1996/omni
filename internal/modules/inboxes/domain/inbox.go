@@ -47,7 +47,13 @@ type Settings struct {
 	ReopenWindowDays int // 0 = a message after resolving always opens a new conversation (ADR-0029)
 	SenderNameStyle  SenderNameStyle
 	BusinessName     *string
+	// SilenceAlertHours: warn when no message arrives for this many hours (spec 0023);
+	// nil means no silence alert.
+	SilenceAlertHours *int
 }
+
+// MaxSilenceAlertHours is the longest silence an inbox can be told to watch (7 days).
+const MaxSilenceAlertHours = 168
 
 // Inbox is an inbox of a company. The connection it listens on is in integrations.
 type Inbox struct {
@@ -98,6 +104,8 @@ type Patch struct {
 	ReopenWindowDays *int
 	SenderNameStyle  *SenderNameStyle
 	BusinessName     *string
+	// SilenceAlertHours: 0 turns the silence alert off, 1-168 sets it.
+	SilenceAlertHours *int
 }
 
 // Apply returns s with p applied and the names of the fields that actually changed (for
@@ -106,6 +114,17 @@ func (s Settings) Apply(p Patch) (Settings, []string, error) {
 	out, err := s.withValues(p.Name, p.ReplyPolicy, p.ReopenWindowDays, p.SenderNameStyle, p.BusinessName)
 	if err != nil {
 		return Settings{}, nil, err
+	}
+	if h := p.SilenceAlertHours; h != nil {
+		switch {
+		case *h == 0:
+			out.SilenceAlertHours = nil
+		case *h < 0 || *h > MaxSilenceAlertHours:
+			return Settings{}, nil, &ValidationError{Fields: []FieldError{{"silence_alert_hours", "out_of_range"}}}
+		default:
+			v := *h
+			out.SilenceAlertHours = &v
+		}
 	}
 	var changed []string
 	if out.Name != s.Name {
@@ -122,6 +141,9 @@ func (s Settings) Apply(p Patch) (Settings, []string, error) {
 	}
 	if (out.BusinessName == nil) != (s.BusinessName == nil) || (out.BusinessName != nil && *out.BusinessName != *s.BusinessName) {
 		changed = append(changed, "business_name")
+	}
+	if (out.SilenceAlertHours == nil) != (s.SilenceAlertHours == nil) || (out.SilenceAlertHours != nil && *out.SilenceAlertHours != *s.SilenceAlertHours) {
+		changed = append(changed, "silence_alert_hours")
 	}
 	return out, changed, nil
 }
@@ -209,7 +231,14 @@ var (
 	ErrNotConnected          = errors.New("inboxes: the inbox is not connected")
 	ErrCapabilityUnsupported = errors.New("inboxes: the channel does not support this")
 	ErrCredentialsInvalid    = errors.New("inboxes: the provider rejected the credentials while sending")
+	// Spec 0023.
+	ErrStaleConnection = errors.New("inboxes: the connection changed meanwhile")
 )
+
+// CheckTooSoonError is a health check asked less than a minute after the previous one.
+type CheckTooSoonError struct{ RetryAfter time.Duration }
+
+func (e *CheckTooSoonError) Error() string { return "inboxes: health check asked too soon" }
 
 // AlreadyConnectedError says the company already has the account in another inbox.
 type AlreadyConnectedError struct{ InboxID uuid.UUID }

@@ -25,9 +25,14 @@ FROM channel_connections
 WHERE tenant_id = @tenant_id AND id = @id AND status = 'active';
 
 -- name: GetActiveByWebhookHash :one
-SELECT id, tenant_id, provider, external_id, status
+-- The current token, or the previous one until its grace period ends (spec 0023 §4).
+SELECT id, tenant_id, provider, external_id, status,
+       (webhook_token_hash IS DISTINCT FROM @hash::bytea)::boolean AS via_previous,
+       (webhook_token_prev_hash IS NOT NULL)::boolean AS has_previous
 FROM channel_connections
-WHERE tenant_id = @tenant_id AND webhook_token_hash = @hash AND status = 'active';
+WHERE tenant_id = @tenant_id AND status = 'active'
+  AND (webhook_token_hash = @hash::bytea
+       OR (webhook_token_prev_hash = @hash::bytea AND webhook_token_prev_until > @now::timestamptz));
 
 -- name: GetActiveByAccount :one
 -- Only the company's own connection: bound to RLS and to the explicit filter.
@@ -46,7 +51,8 @@ WHERE tenant_id = @tenant_id AND id = ANY(@ids::uuid[]);
 UPDATE channel_connections
 SET status = 'disconnected', credentials_enc = NULL, webhook_token_enc = NULL,
     webhook_token_hash = NULL, key_id = NULL, disconnected_at = @now::timestamptz, updated_at = @now::timestamptz,
-    webhook_state = NULL, webhook_state_code = NULL, webhook_state_at = NULL
+    webhook_state = NULL, webhook_state_code = NULL, webhook_state_at = NULL,
+    webhook_token_prev_hash = NULL, webhook_token_prev_until = NULL
 WHERE tenant_id = @tenant_id AND id = @id AND status = 'active';
 
 -- name: ReactivateConnection :execrows

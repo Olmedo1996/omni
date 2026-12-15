@@ -84,6 +84,9 @@ func Config() config.Config {
 		"APP_ENV": "test", "DATABASE_URL": "postgres://unused", "APP_PUBLIC_URL": Origin,
 		"RATE_LIMIT_KEY": key, "AUTH_SECRET": key,
 		"SIGNUP_ENABLED": "true", "MIGRATION_DATABASE_URL": "postgres://unused",
+		// The periodic health checks (spec 0023) would change every company's data while
+		// a test runs; the tests of the checks run them on purpose.
+		"HEALTH_CHECKS_ENABLED": "false",
 	}
 	cfg, err := config.LoadFrom(config.RoleAll, func(k string) string { return vars[k] })
 	if err != nil {

@@ -32,6 +32,9 @@ type Connection struct {
 	// ExternalID is the account id at the provider. An event addressed to another account
 	// (InboundEvent.AccountRef) is dropped: the company comes from the token only.
 	ExternalID string
+	// ViaPreviousToken: the webhook used the previous token, still valid after a rotation
+	// (spec 0023). Its receipts are marked so the diagnostics show it.
+	ViaPreviousToken bool
 }
 
 // Resolver finds the active connection of a webhook token and its decrypted credentials
@@ -54,6 +57,8 @@ type NewReceipt struct {
 	Kind             domain.Kind
 	Event            []byte
 	Now              time.Time
+	// ViaPreviousToken: received with the previous webhook token (spec 0023).
+	ViaPreviousToken bool
 }
 
 // Receipt is a stored receipt.

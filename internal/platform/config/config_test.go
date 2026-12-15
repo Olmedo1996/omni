@@ -147,6 +147,21 @@ func TestLoad_SimulatorEnabled(t *testing.T) {
 	require.Error(t, err)
 }
 
+// Spec 0023: the health checks run unless turned off.
+func TestLoad_HealthChecksEnabled(t *testing.T) {
+	for value, want := range map[string]bool{"": true, "true": true, "false": false} {
+		cfg, err := config.LoadFrom(config.RoleAPI, env(map[string]string{
+			"APP_ENV": "development", "DATABASE_URL": "postgres://x", "HEALTH_CHECKS_ENABLED": value,
+		}))
+		require.NoError(t, err, value)
+		require.Equal(t, want, cfg.HealthChecksEnabled, value)
+	}
+	_, err := config.LoadFrom(config.RoleAPI, env(map[string]string{
+		"APP_ENV": "development", "DATABASE_URL": "postgres://x", "HEALTH_CHECKS_ENABLED": "maybe",
+	}))
+	require.Error(t, err)
+}
+
 // Spec 0020: WhatsApp is off unless asked for; the version and the fake Meta URL are checked.
 func TestLoad_WhatsApp(t *testing.T) {
 	base := map[string]string{"APP_ENV": "development", "DATABASE_URL": "postgres://x"}

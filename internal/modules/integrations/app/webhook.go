@@ -108,8 +108,15 @@ func (s *Service) RegisterWebhook(ctx context.Context, id uuid.UUID) (domain.Web
 
 	var invalidated bool
 	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
-		if _, err := s.d.Repo.SetWebhookState(ctx, tenant, id, version, reg, now); err != nil {
+		saved, err := s.d.Repo.SetWebhookState(ctx, tenant, id, version, reg, now)
+		if err != nil {
 			return err
+		}
+		// Spec 0023: a new registration gets the health checked now (webhook_moved clears).
+		if saved {
+			if err := s.queueCheckTx(ctx, tenant, id); err != nil {
+				return err
+			}
 		}
 		if reg.Code == domain.WebhookCredentialsRejected {
 			var err error

@@ -1438,6 +1438,117 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /api/v1/inboxes/{id}/health:
+    get:
+      operationId: getInboxHealth
+      summary: Health of the inbox's connection
+      description: 'Spec 0023: the state, its reasons, the last and next check, what the provider said of the account and the receipts the evaluation looked at. Permission inboxes.manage (others see only Inbox.health_state).'
+      tags:
+        - inboxes
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The health.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InboxHealth'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/inboxes/{id}/health/check:
+    post:
+      operationId: checkInboxHealth
+      summary: Check the inbox's connection now
+      description: 'Spec 0023: queues a check with the provider. The result arrives as the realtime event inbox.health_changed when the state changes, and in GET /inboxes/{id}/health. At most once a minute per inbox. Permission inboxes.manage. Requires X-CSRF-Token.'
+      tags:
+        - inboxes
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '202':
+          description: Queued.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: inbox_archived, not_connected. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          description: Code check_too_soon (checked less than a minute ago), with Retry-After.
+          headers:
+            Retry-After:
+              schema:
+                type: integer
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/inboxes/{id}/connection/webhook-token/rotate:
+    post:
+      operationId: rotateInboxWebhookToken
+      summary: Change the inbox's webhook URL
+      description: 'Spec 0023: gives the connection a new webhook URL. The previous one keeps working for 24 hours, or until the first webhook on the new one, so nothing in flight is lost. Channels with webhook_registration (Telegram) are registered again right away; for the rest (WhatsApp) the new URL and verify token must be pasted in the provider''s settings. Permission inboxes.manage. Requires X-CSRF-Token.'
+      tags:
+        - inboxes
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The new URL.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookTokenRotation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: inbox_archived, not_connected, stale_connection (changed at the same time; reload). Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/inboxes/{id}/templates:
     get:
       operationId: listInboxTemplates
@@ -5136,6 +5247,14 @@ components:
         created_at:
           type: string
           format: date-time
+        health_state:
+          $ref: '#/components/schemas/HealthState'
+        silence_alert_hours:
+          type: integer
+          minimum: 1
+          maximum: 168
+          x-omitempty: true
+          description: 'Spec 0023: hours without any message after which the inbox is marked as silent. Absent when the alert is off.'
     InboxList:
       type: object
       required:
@@ -5203,6 +5322,11 @@ components:
         business_name:
           type: string
           nullable: true
+        silence_alert_hours:
+          type: integer
+          minimum: 0
+          maximum: 168
+          description: Spec 0023. 1 to 168 hours turns the silence alert on; 0 turns it off.
     ReconnectInboxRequest:
       type: object
       description: New credentials for the same account.
@@ -6155,6 +6279,15 @@ components:
           nullable: true
           x-omitempty: true
           description: When the last attempt ended.
+    HealthState:
+      type: string
+      description: 'Health of the inbox''s active connection (spec 0023): unknown (not checked yet), ok, warning (worth a look), problem (messages are probably not arriving or not being sent). Absent for a disconnected inbox. Everybody who sees the inbox sees it; the details are in GET /inboxes/{id}/health.'
+      enum:
+        - unknown
+        - ok
+        - warning
+        - problem
+      x-omitempty: true
     ReplaceCredentialsRequest:
       type: object
       description: New credentials for the same account of an active connection. The webhook URL does not change.
@@ -6163,6 +6296,121 @@ components:
       properties:
         credentials:
           $ref: '#/components/schemas/StringMap'
+    HealthReasonCode:
+      type: string
+      enum:
+        - credentials_invalid
+        - webhook_moved
+        - phone_restricted
+        - receipts_failing
+        - token_expiring
+        - delivery_errors
+        - quality_low
+        - silent
+        - receipts_backlog
+        - check_failing
+    HealthReason:
+      type: object
+      required:
+        - code
+        - since
+      properties:
+        code:
+          $ref: '#/components/schemas/HealthReasonCode'
+        since:
+          type: string
+          format: date-time
+          description: Since when the reason holds.
+    HealthReceipts:
+      type: object
+      description: The webhook receipts the evaluation looked at (spec 0017).
+      required:
+        - failed
+        - stale_pending
+      properties:
+        failed:
+          type: integer
+          format: int64
+          description: Failed receipts in the last 24 hours.
+        stale_pending:
+          type: integer
+          format: int64
+          description: Receipts pending for more than 15 minutes.
+        last_received_at:
+          type: string
+          format: date-time
+          x-omitempty: true
+          description: The newest receipt ever; absent when none.
+    InboxHealth:
+      type: object
+      required:
+        - state
+        - active
+        - checking
+        - reasons
+        - provider
+        - receipts
+      properties:
+        state:
+          type: string
+          enum:
+            - unknown
+            - ok
+            - warning
+            - problem
+        active:
+          type: boolean
+          description: false for a disconnected inbox, which is not checked.
+        checking:
+          type: boolean
+          description: A check is running now.
+        reasons:
+          type: array
+          items:
+            $ref: '#/components/schemas/HealthReason'
+        checked_at:
+          type: string
+          format: date-time
+          x-omitempty: true
+          description: When the provider last answered a check.
+        next_check_at:
+          type: string
+          format: date-time
+          x-omitempty: true
+        provider:
+          type: object
+          description: What the provider said of the account, from a fixed list of keys (a WhatsApp number's status, quality_rating, name_status, messaging_limit_tier; a Telegram bot's webhook, pending_updates, bot_username). Never a token or a raw error.
+          additionalProperties:
+            type: string
+        receipts:
+          $ref: '#/components/schemas/HealthReceipts'
+        silence_alert_hours:
+          type: integer
+          x-omitempty: true
+        previous_token_valid_until:
+          type: string
+          format: date-time
+          x-omitempty: true
+          description: Until when the previous webhook URL keeps working after a change.
+    WebhookTokenRotation:
+      type: object
+      required:
+        - webhook_url
+        - previous_valid_until
+      properties:
+        webhook_url:
+          type: string
+          description: The new webhook URL.
+        verify_token:
+          type: string
+          x-omitempty: true
+          description: For channels with webhook_verification, the verify token to paste with the URL.
+        previous_valid_until:
+          type: string
+          format: date-time
+          description: The previous URL keeps working until then, or until the first webhook on the new one.
+        webhook_registration:
+          $ref: '#/components/schemas/WebhookRegistration'
     MessageTemplate:
       type: object
       description: An approved template of the provider account (spec 0020).

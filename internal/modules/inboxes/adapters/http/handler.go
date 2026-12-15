@@ -33,6 +33,9 @@ type UseCases interface {
 	ReplaceCredentials(ctx context.Context, id uuid.UUID, credentials map[string]string) (app.InboxView, error)
 	RegisterWebhook(ctx context.Context, id uuid.UUID) (app.InboxView, error)
 	Templates(ctx context.Context, id uuid.UUID, cursor string) (app.TemplatePage, error)
+	Health(ctx context.Context, id uuid.UUID) (app.HealthView, error)
+	CheckHealth(ctx context.Context, id uuid.UUID) error
+	RotateWebhookToken(ctx context.Context, id uuid.UUID) (app.Rotation, error)
 }
 
 // Server implements the generated StrictServerInterface for the inboxes tag.
@@ -57,7 +60,12 @@ func ToHTTP(err error) error {
 	var ve *domain.ValidationError
 	var rl *domain.RateLimitedError
 	var already *domain.AlreadyConnectedError
+	var soon *domain.CheckTooSoonError
 	switch {
+	case errors.As(err, &soon):
+		e := httpx.NewError(http.StatusTooManyRequests, "check_too_soon", "The connection was checked less than a minute ago.")
+		e.RetryAfter = soon.RetryAfter
+		return e
 	case errors.As(err, &he):
 		return he
 	case errors.As(err, &ve):
@@ -97,6 +105,7 @@ func ToHTTP(err error) error {
 		{domain.ErrNotConnected, http.StatusConflict, "not_connected", "The inbox is disconnected. Reconnect it first."},
 		{domain.ErrCapabilityUnsupported, http.StatusConflict, "capability_unsupported", "This channel does not support it."},
 		{domain.ErrCredentialsInvalid, http.StatusConflict, "credentials_invalid", "The channel rejected the credentials. Update them in the inbox settings."},
+		{domain.ErrStaleConnection, http.StatusConflict, "stale_connection", "The connection changed meanwhile. Reload."},
 	} {
 		if errors.Is(err, m.err) {
 			return httpx.NewError(m.status, m.code, m.detail)
@@ -124,22 +133,32 @@ func toConnection(c app.ConnectionView) Connection {
 		out.ConnectedAt, out.DisconnectedAt, out.WebhookUrl = a.ConnectedAt, a.DisconnectedAt, a.WebhookURL
 		out.VerifyToken = a.VerifyToken
 		if w := a.Webhook; w != nil {
-			reg := WebhookRegistration{State: Pending, At: w.At}
-			if w.State != "" {
-				reg.State = WebhookRegistrationState(w.State)
-			}
-			if w.Code != "" {
-				code := WebhookRegistrationCode(w.Code)
-				reg.Code = &code
-			}
-			out.WebhookRegistration = &reg
+			out.WebhookRegistration = toRegistration(*w)
 		}
 	}
 	return out
 }
 
+func toRegistration(w integrations.WebhookRegistration) *WebhookRegistration {
+	reg := WebhookRegistration{State: Pending, At: w.At}
+	if w.State != "" {
+		reg.State = WebhookRegistrationState(w.State)
+	}
+	if w.Code != "" {
+		code := WebhookRegistrationCode(w.Code)
+		reg.Code = &code
+	}
+	return &reg
+}
+
 func toInbox(v app.InboxView) Inbox {
+	var hs *HealthState
+	if v.HealthState != "" {
+		st := HealthState(v.HealthState)
+		hs = &st
+	}
 	return Inbox{
+		HealthState: hs, SilenceAlertHours: v.SilenceAlertHours,
 		Id: v.ID, Name: v.Name, ReplyPolicy: ReplyPolicy(v.ReplyPolicy), ReopenWindowDays: v.ReopenWindowDays,
 		SenderNameStyle: SenderNameStyle(v.SenderNameStyle), BusinessName: v.BusinessName, Version: int(v.Version),
 		Archived: v.Archived(), MemberCount: v.MemberCount, MyAccess: InboxMyAccess(v.MyAccess),
@@ -257,6 +276,7 @@ func (s *Server) UpdateInbox(ctx context.Context, req UpdateInboxRequestObject) 
 	v, err := s.uc.Update(ctx, req.Id, int32(b.Version), domain.Patch{ //nolint:gosec // range checked above
 		Name: b.Name, ReplyPolicy: policyPtr(b.ReplyPolicy), ReopenWindowDays: b.ReopenWindowDays,
 		SenderNameStyle: stylePtr(b.SenderNameStyle), BusinessName: b.BusinessName,
+		SilenceAlertHours: b.SilenceAlertHours,
 	})
 	if err != nil {
 		return nil, ToHTTP(err)
@@ -362,6 +382,56 @@ func (s *Server) ListInboxTemplates(ctx context.Context, req ListInboxTemplatesR
 	}
 	if p.Next != "" {
 		out.NextCursor = &p.Next
+	}
+	return out, nil
+}
+
+// GetInboxHealth implements GET /api/v1/inboxes/{id}/health (spec 0023).
+func (s *Server) GetInboxHealth(ctx context.Context, req GetInboxHealthRequestObject) (GetInboxHealthResponseObject, error) {
+	h, err := s.uc.Health(ctx, req.Id)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := InboxHealth{
+		State: InboxHealthState(h.State), Active: h.Active, Checking: h.Checking,
+		CheckedAt: h.CheckedAt, NextCheckAt: h.NextCheckAt, SilenceAlertHours: h.SilenceAlertHours,
+		PreviousTokenValidUntil: h.PreviousTokenUntil,
+		Reasons:                 make([]HealthReason, len(h.Reasons)),
+		Provider:                map[string]string{},
+		Receipts: HealthReceipts{Failed: h.Receipts.Failed, StalePending: h.Receipts.StalePending,
+			LastReceivedAt: h.Receipts.LastReceivedAt},
+	}
+	if out.State == "" {
+		out.State = InboxHealthState(integrations.HealthUnknown)
+	}
+	for i, r := range h.Reasons {
+		out.Reasons[i] = HealthReason{Code: HealthReasonCode(r.Code), Since: r.Since}
+	}
+	for k, v := range h.Details {
+		out.Provider[k] = v
+	}
+	return GetInboxHealth200JSONResponse(out), nil
+}
+
+// CheckInboxHealth implements POST /api/v1/inboxes/{id}/health/check (spec 0023).
+func (s *Server) CheckInboxHealth(ctx context.Context, req CheckInboxHealthRequestObject) (CheckInboxHealthResponseObject, error) {
+	if err := s.uc.CheckHealth(ctx, req.Id); err != nil {
+		return nil, ToHTTP(err)
+	}
+	return CheckInboxHealth202Response{}, nil
+}
+
+// RotateInboxWebhookToken implements POST /api/v1/inboxes/{id}/connection/webhook-token/rotate
+// (spec 0023).
+func (s *Server) RotateInboxWebhookToken(ctx context.Context, req RotateInboxWebhookTokenRequestObject) (RotateInboxWebhookTokenResponseObject, error) {
+	r, err := s.uc.RotateWebhookToken(ctx, req.Id)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := RotateInboxWebhookToken200JSONResponse{WebhookUrl: r.WebhookURL, VerifyToken: r.VerifyToken,
+		PreviousValidUntil: r.PreviousValidUntil}
+	if r.Webhook != nil {
+		out.WebhookRegistration = toRegistration(*r.Webhook)
 	}
 	return out, nil
 }

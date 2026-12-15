@@ -2,6 +2,7 @@ package app_test
 
 import (
 	"context"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -26,6 +27,15 @@ type fakeConns struct {
 	registration integrations.WebhookRegistration
 	registerErr  error
 	registerInTx bool
+
+	// Spec 0023.
+	states     map[uuid.UUID]integrations.HealthState
+	health     integrations.HealthView
+	checkErr   error
+	rotateErr  error
+	rotated    integrations.Rotated
+	rotateInTx bool
+	prevUntil  *time.Time
 }
 
 func newFakeConns(log *[]string) *fakeConns {
@@ -181,4 +191,59 @@ func (f *fakeConns) RegisterWebhook(ctx context.Context, cid uuid.UUID) (integra
 		c.CredentialsState = integrations.CredentialsInvalid
 	}
 	return f.registration, nil
+}
+
+func (f *fakeConns) Health(_ context.Context, cid uuid.UUID) (integrations.HealthView, error) {
+	f.rec("health")
+	if _, ok := f.conns[cid]; !ok {
+		return integrations.HealthView{}, integrations.ErrNotFound
+	}
+	return f.health, nil
+}
+
+func (f *fakeConns) HealthStates(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]integrations.HealthState, error) {
+	out := map[uuid.UUID]integrations.HealthState{}
+	for _, id := range ids {
+		if st, ok := f.states[id]; ok {
+			out[id] = st
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeConns) RequestCheckTx(_ context.Context, cid uuid.UUID) error {
+	f.rec("request_check")
+	if f.checkErr != nil {
+		return f.checkErr
+	}
+	c, ok := f.conns[cid]
+	if !ok {
+		return integrations.ErrNotFound
+	}
+	if c.Status != integrations.StatusActive {
+		return integrations.ErrNotActive
+	}
+	return nil
+}
+
+func (f *fakeConns) RotateWebhookTokenTx(ctx context.Context, cid uuid.UUID) (integrations.Rotated, error) {
+	f.rec("rotate")
+	f.rotateInTx = inTx(ctx)
+	if f.rotateErr != nil {
+		return integrations.Rotated{}, f.rotateErr
+	}
+	c, ok := f.conns[cid]
+	if !ok {
+		return integrations.Rotated{}, integrations.ErrNotFound
+	}
+	if c.Status != integrations.StatusActive {
+		return integrations.Rotated{}, integrations.ErrNotActive
+	}
+	r := f.rotated
+	r.Connection = *c
+	return r, nil
+}
+
+func (f *fakeConns) PreviousTokenUntil(context.Context, uuid.UUID) (*time.Time, error) {
+	return f.prevUntil, nil
 }

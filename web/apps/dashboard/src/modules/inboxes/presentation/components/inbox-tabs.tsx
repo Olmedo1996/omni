@@ -1,7 +1,7 @@
 import { type KeyboardEvent, type ReactNode, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
-export type TabId = 'general' | 'members' | 'connection' | 'webhooks';
+export type TabId = 'general' | 'members' | 'connection' | 'health' | 'webhooks';
 
 /**
  * Tabs with the keyboard pattern of WAI-ARIA: arrows, Home and End move between them, and only

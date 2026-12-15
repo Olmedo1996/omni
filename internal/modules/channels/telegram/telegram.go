@@ -7,10 +7,13 @@ package telegram
 import (
 	"context"
 	"crypto/rand"
+	"crypto/subtle"
 	"encoding/base64"
 	"io"
 	"regexp"
+	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/Olmedo1996/omni/internal/modules/integrations"
@@ -51,6 +54,7 @@ var (
 	_ integrations.Describer        = Provider{}
 	_ integrations.Capable          = Provider{}
 	_ integrations.WebhookRegistrar = Provider{}
+	_ integrations.HealthChecker    = Provider{}
 )
 
 // Key implements integrations.Provider.
@@ -138,6 +142,66 @@ func (p Provider) RegisterWebhook(ctx context.Context, a integrations.Account, u
 	}
 	if e, ok := AsError(err); ok && e.Class == ClassPermanent && e.Status == 400 {
 		return &integrations.RejectedError{Code: integrations.WebhookURLRejected}
+	}
+	return accountError(err)
+}
+
+// Detail keys of a health report (spec 0023 §5.2).
+const (
+	DetailPendingUpdates = "pending_updates"
+	DetailWebhook        = "webhook"
+)
+
+// Values of DetailWebhook.
+const (
+	WebhookMatches = "omni"
+	WebhookOther   = "other"
+	WebhookNone    = "none"
+)
+
+// CheckHealth implements integrations.HealthChecker (spec 0023 §5.2): getMe must still
+// answer with the account's bot, and getWebhookInfo says whether the webhook is still
+// omni's and when Telegram last failed to deliver to it. The URL Telegram has is compared,
+// never returned: it holds the webhook token.
+func (p Provider) CheckHealth(ctx context.Context, a integrations.Account, webhookURL string) (integrations.HealthReport, error) {
+	token := a.Credentials[FieldBotToken]
+	me, err := p.API.GetMe(ctx, token)
+	if err != nil {
+		return integrations.HealthReport{}, healthError(err)
+	}
+	if !me.IsBot || itoa(me.ID) != a.ExternalID {
+		return integrations.HealthReport{}, integrations.ErrRejected
+	}
+	info, err := p.API.GetWebhookInfo(ctx, token)
+	if err != nil {
+		return integrations.HealthReport{}, healthError(err)
+	}
+	r := integrations.HealthReport{Details: map[string]string{
+		DetailPendingUpdates: strconv.FormatInt(max(info.PendingUpdateCount, 0), 10),
+	}}
+	switch {
+	case info.URL == "":
+		r.Details[DetailWebhook] = WebhookNone
+	case webhookURL != "" && subtle.ConstantTimeCompare([]byte(info.URL), []byte(webhookURL)) != 1:
+		r.Details[DetailWebhook] = WebhookOther
+	default:
+		r.Details[DetailWebhook] = WebhookMatches
+	}
+	r.WebhookMoved = webhookURL != "" && r.Details[DetailWebhook] != WebhookMatches
+	if info.LastErrorDate > 0 {
+		at := time.Unix(info.LastErrorDate, 0).UTC()
+		r.DeliveryErrorAt = &at
+	}
+	if v := clip(me.Username, 64); v != "" {
+		r.Details[ConfigBotUsername] = v
+	}
+	return r, nil
+}
+
+// healthError is accountError, keeping how long Telegram asked to wait.
+func healthError(err error) error {
+	if e, ok := AsError(err); ok && e.Class == ClassRetry && e.RetryAfter > 0 {
+		return &integrations.RetryAfterError{After: e.RetryAfter}
 	}
 	return accountError(err)
 }

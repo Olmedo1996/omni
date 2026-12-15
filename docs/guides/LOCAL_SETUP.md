@@ -142,6 +142,7 @@ Alternativa por línea de comandos, para un usuario que ya existe (solo necesita
 |---|---|---|
 | `TENANT_CREATION_ENABLED` | Quien tiene sesión puede crear empresas (`POST /api/v1/tenants`) | Igual que `SIGNUP_ENABLED` si no se define |
 | `SIMULATOR_ENABLED` | Registra el canal `simulator` (spec 0009) | `true` salvo con `APP_ENV=production` |
+| `HEALTH_CHECKS_ENABLED` | Comprobación periódica de la salud de las conexiones y sus avisos (spec 0023) | `true` |
 
 Si tu `.env` es anterior a la spec 0003, copia esas líneas desde `.env.example`. `SMTP_FROM` va entre
 comillas porque lleva `<` y `>` (los scripts de `scripts/db/` leen `.env` con bash).
@@ -187,6 +188,7 @@ Ningún canal real está activo por defecto. En desarrollo se usa el **simulador
 
 - Telegram (gratis, 10 minutos): [channels/TELEGRAM.md](channels/TELEGRAM.md)
 - WhatsApp Cloud API de Meta: [channels/WHATSAPP_CLOUD_API.md](channels/WHATSAPP_CLOUD_API.md)
+- Salud de las conexiones (comprobaciones, avisos, cambiar la URL del webhook): [channels/HEALTH.md](channels/HEALTH.md)
 - Webhooks hacia tu máquina: `make tunnel` (URL pública temporal con Cloudflare Tunnel) → copiar a `PUBLIC_BASE_URL` en `.env`.
 
 ### Inicio de sesión por empresa (SSO)

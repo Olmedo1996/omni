@@ -174,6 +174,10 @@ func (m *Module) RolesByUsersTx(ctx context.Context, ids []uuid.UUID) (map[uuid.
 // isolation suite can enqueue it with a mismatched company (spec 0005).
 type SendInvitationArgs = tenancyjobs.SendInvitationArgs
 
+// SendHealthAlertArgs are the args of the email about an inbox's health (spec 0023),
+// exported for the isolation suite.
+type SendHealthAlertArgs = tenancyjobs.SendHealthAlertArgs
+
 // RateLimits are the rate limit policies of the module (spec 0004 §4 and §7).
 func RateLimits() map[string]ratelimit.Limit {
 	return map[string]ratelimit.Limit{
@@ -232,6 +236,8 @@ func New(d Deps) *Module {
 		Limiter:               d.Limiter,
 		Enqueuer:              tenancyjobs.Enqueuer{Jobs: d.Jobs},
 		Mailer:                tenancymail.Mailer{Sender: d.Mail},
+		HealthEnqueuer:        tenancyjobs.Enqueuer{Jobs: d.Jobs},
+		HealthMailer:          tenancymail.Mailer{Sender: d.Mail},
 		Secrets:               randomSecrets{},
 		Clock:                 d.Clock,
 		IDs:                   id.Random{},
@@ -280,6 +286,21 @@ func (randomSecrets) New() ([]byte, error) {
 		return nil, err
 	}
 	return b, nil
+}
+
+// HealthAlert is a change of a connection's health the administrators hear about by email.
+type HealthAlert = app.HealthAlert
+
+// Kinds of health alert emails.
+const (
+	HealthAlertProblem   = app.HealthAlertProblem
+	HealthAlertRecovered = app.HealthAlertRecovered
+)
+
+// EnqueueHealthAlertsTx enqueues one health alert email per administrator of the company,
+// in the transaction of ctx (spec 0023).
+func (m *Module) EnqueueHealthAlertsTx(ctx context.Context, a HealthAlert) error {
+	return m.svc.EnqueueHealthAlertsTx(ctx, a)
 }
 
 // AddWorkers registers the invitation email worker (worker and all roles).

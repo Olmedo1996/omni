@@ -114,6 +114,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		Contacts: channelContacts{contacts: con}, Sink: conversationSink{conversations: conv, inboxes: inb}, Limiter: limiter,
 		Inboxes: channelInboxes{inboxes: inb},
 	})
+	integ.UseHealth(healthSignals{inboxes: inb, channels: chn}, healthAlerts{tenancy: ten})
 	if cfg.SimulatorEnabled {
 		if err := chn.RegisterAdapter(simulator.New()); err != nil {
 			return nil, fmt.Errorf("bootstrap: %w", err)
@@ -177,7 +178,7 @@ func newSSO(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger, ident *i
 func buildIntegrations(cfg config.Config, pool *pgxpool.Pool, infra Infra, logger *slog.Logger) (*integrations.Module, error) {
 	m := integrations.New(integrations.Deps{
 		Pool: pool, Logger: logger, Keyring: cfg.Keyring, PublicURL: cfg.WebhookBaseURL(),
-		Cache: providerCache(infra.Valkey),
+		Cache: providerCache(infra.Valkey), Jobs: integrationJobs(infra.Jobs),
 	})
 	if cfg.Env != config.Production {
 		if err := devprovider.Register(m); err != nil {
@@ -272,12 +273,17 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	if err != nil {
 		return jobs.Config{}, fmt.Errorf("bootstrap: %w", err)
 	}
+	// The health checks (spec 0023) enqueue jobs from inside jobs: an insert-only client.
+	inserter, err := jobs.New(pool, jobs.Config{Logger: logger})
+	if err != nil {
+		return jobs.Config{}, fmt.Errorf("bootstrap: %w", err)
+	}
 	ws := jobs.NewWorkers()
 	ident := identity.New(identity.Deps{Pool: pool, Logger: logger, Auth: cfg.Auth, LogKey: cfg.RateLimitKey, Mail: sender})
 	ident.AddWorkers(ws)
-	ten := tenancy.New(tenancy.Deps{Pool: pool, Logger: logger, Auth: cfg.Auth, Identity: ident, LogKey: cfg.RateLimitKey, Mail: sender})
+	ten := tenancy.New(tenancy.Deps{Pool: pool, Logger: logger, Auth: cfg.Auth, Identity: ident, LogKey: cfg.RateLimitKey, Mail: sender, Jobs: inserter})
 	ten.AddWorkers(ws)
-	integ, err := buildIntegrations(cfg, pool, Infra{}, logger)
+	integ, err := buildIntegrations(cfg, pool, Infra{Jobs: inserter}, logger)
 	if err != nil {
 		return jobs.Config{}, err
 	}
@@ -292,11 +298,18 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	})
 	conv.AddWorkers(ws)
 	newSSO(cfg, pool, logger, ident, ten, nil).AddWorkers(ws)
-	channels.New(channels.Deps{
+	chn := channels.New(channels.Deps{
 		Pool: pool, Logger: logger, Contacts: channelContacts{contacts: con},
 		Sink: conversationSink{conversations: conv, inboxes: inb},
-	}).AddWorkers(ws)
-	return jobs.Config{Logger: logger, Workers: ws, Queues: jobs.DefaultQueues(), PeriodicJobs: slices.Concat(identity.PeriodicJobs(), channels.PeriodicJobs(), sso.PeriodicJobs())}, nil
+	})
+	chn.AddWorkers(ws)
+	integ.UseHealth(healthSignals{inboxes: inb, channels: chn}, healthAlerts{tenancy: ten})
+	integ.AddWorkers(ws)
+	periodic := slices.Concat(identity.PeriodicJobs(), channels.PeriodicJobs(), sso.PeriodicJobs())
+	if cfg.HealthChecksEnabled {
+		periodic = slices.Concat(periodic, integrations.PeriodicJobs())
+	}
+	return jobs.Config{Logger: logger, Workers: ws, Queues: jobs.DefaultQueues(), PeriodicJobs: periodic}, nil
 }
 
 // API configures the middlewares of the API group, in the order they run:
@@ -361,6 +374,14 @@ func jobsInserter(c *jobs.Client) channels.JobInserter {
 
 // conversationJobs is jobsInserter for the conversations module.
 func conversationJobs(c *jobs.Client) conversations.JobInserter {
+	if c == nil {
+		return nil
+	}
+	return c
+}
+
+// integrationJobs is jobsInserter for the integrations module (spec 0023).
+func integrationJobs(c *jobs.Client) integrations.JobInserter {
 	if c == nil {
 		return nil
 	}

@@ -74,6 +74,7 @@ func (s *Service) Receive(ctx context.Context, provider, token string, header ht
 			receiptID := s.d.IDs.New()
 			fresh, err := s.d.Repo.InsertReceipt(ctx, NewReceipt{
 				ID: receiptID, ConnectionID: conn.ID, EventID: e.EventID, Kind: e.Kind, Event: raw, Now: now,
+				ViaPreviousToken: conn.ViaPreviousToken,
 			})
 			if err != nil {
 				return err

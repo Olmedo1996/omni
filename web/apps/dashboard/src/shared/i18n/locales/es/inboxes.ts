@@ -11,6 +11,7 @@ export const inboxes = {
     name: 'Nombre',
     channel: 'Canal',
     status: 'Estado',
+    health: 'Salud',
     members: 'Miembros',
     open: 'Abrir {{name}}',
     memberCount: '{{count}}',
@@ -27,6 +28,7 @@ export const inboxes = {
     general: 'General',
     members: 'Miembros',
     connection: 'Conexión',
+    health: 'Salud',
     webhooks: 'Webhooks',
     archivedNotice: 'Esta bandeja está archivada: se conservan sus datos y no admite cambios.',
   },
@@ -202,6 +204,7 @@ export const inboxes = {
       'El token no tiene los permisos necesarios. Genéralo con whatsapp_business_messaging y whatsapp_business_management.',
     notConnected: 'La bandeja está desconectada. Reconéctala en lugar de cambiar el token.',
     capabilityUnsupported: 'Este canal no lo permite.',
+    staleConnection: 'Alguien cambió la conexión a la vez. Recarga e inténtalo de nuevo.',
   },
   webhooks: {
     title: 'Diagnóstico de webhooks',

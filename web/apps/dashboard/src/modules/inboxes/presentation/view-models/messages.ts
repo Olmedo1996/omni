@@ -10,6 +10,7 @@ import {
   AlreadyActiveError,
   AlreadyConnectedError,
   CapabilityUnsupportedError,
+  CheckTooSoonError,
   CredentialsMissingPermissionError,
   CredentialsRejectedError,
   ExternalIdInUseError,
@@ -27,6 +28,7 @@ import {
   ProviderUnavailableError,
   RateLimitedError,
   ReceiptNotReplayableError,
+  StaleConnectionError,
   UnknownProviderError,
   ValidationError,
   VersionConflictError,
@@ -54,6 +56,7 @@ const MESSAGES: [new (...args: never[]) => Error, PlainMessageKey][] = [
   [CredentialsMissingPermissionError, msg('inboxes.errors.missingPermission')],
   [NotConnectedError, msg('inboxes.errors.notConnected')],
   [CapabilityUnsupportedError, msg('inboxes.errors.capabilityUnsupported')],
+  [StaleConnectionError, msg('inboxes.errors.staleConnection')],
   [UnauthenticatedError, msg('common.errors.sessionEnded')],
   [ValidationError, msg('common.errors.checkFields')],
   [ApiError, msg('common.errors.generic')],
@@ -62,6 +65,9 @@ const MESSAGES: [new (...args: never[]) => Error, PlainMessageKey][] = [
 /** Message for an error not tied to a field. */
 export function errorMessage(err: unknown): Message {
   if (err instanceof RateLimitedError) return rateLimitedMessage(err.retryAfterSeconds);
+  if (err instanceof CheckTooSoonError) {
+    return { key: 'inboxHealth.checkTooSoon', values: { count: err.retryAfterSeconds } };
+  }
   // Anything else never reached the server.
   return { key: MESSAGES.find(([type]) => err instanceof type)?.[1] ?? msg('common.errors.offline') };
 }

@@ -17,7 +17,8 @@ const disconnectConnection = `-- name: DisconnectConnection :execrows
 UPDATE channel_connections
 SET status = 'disconnected', credentials_enc = NULL, webhook_token_enc = NULL,
     webhook_token_hash = NULL, key_id = NULL, disconnected_at = $1::timestamptz, updated_at = $1::timestamptz,
-    webhook_state = NULL, webhook_state_code = NULL, webhook_state_at = NULL
+    webhook_state = NULL, webhook_state_code = NULL, webhook_state_at = NULL,
+    webhook_token_prev_hash = NULL, webhook_token_prev_until = NULL
 WHERE tenant_id = $2 AND id = $3 AND status = 'active'
 `
 
@@ -56,26 +57,34 @@ func (q *Queries) GetActiveByAccount(ctx context.Context, arg GetActiveByAccount
 }
 
 const getActiveByWebhookHash = `-- name: GetActiveByWebhookHash :one
-SELECT id, tenant_id, provider, external_id, status
+SELECT id, tenant_id, provider, external_id, status,
+       (webhook_token_hash IS DISTINCT FROM $1::bytea)::boolean AS via_previous,
+       (webhook_token_prev_hash IS NOT NULL)::boolean AS has_previous
 FROM channel_connections
-WHERE tenant_id = $1 AND webhook_token_hash = $2 AND status = 'active'
+WHERE tenant_id = $2 AND status = 'active'
+  AND (webhook_token_hash = $1::bytea
+       OR (webhook_token_prev_hash = $1::bytea AND webhook_token_prev_until > $3::timestamptz))
 `
 
 type GetActiveByWebhookHashParams struct {
-	TenantID uuid.UUID
 	Hash     []byte
+	TenantID uuid.UUID
+	Now      time.Time
 }
 
 type GetActiveByWebhookHashRow struct {
-	ID         uuid.UUID
-	TenantID   uuid.UUID
-	Provider   string
-	ExternalID string
-	Status     string
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	Provider    string
+	ExternalID  string
+	Status      string
+	ViaPrevious bool
+	HasPrevious bool
 }
 
+// The current token, or the previous one until its grace period ends (spec 0023 §4).
 func (q *Queries) GetActiveByWebhookHash(ctx context.Context, arg GetActiveByWebhookHashParams) (GetActiveByWebhookHashRow, error) {
-	row := q.db.QueryRow(ctx, getActiveByWebhookHash, arg.TenantID, arg.Hash)
+	row := q.db.QueryRow(ctx, getActiveByWebhookHash, arg.Hash, arg.TenantID, arg.Now)
 	var i GetActiveByWebhookHashRow
 	err := row.Scan(
 		&i.ID,
@@ -83,6 +92,8 @@ func (q *Queries) GetActiveByWebhookHash(ctx context.Context, arg GetActiveByWeb
 		&i.Provider,
 		&i.ExternalID,
 		&i.Status,
+		&i.ViaPrevious,
+		&i.HasPrevious,
 	)
 	return i, err
 }

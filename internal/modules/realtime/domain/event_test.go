@@ -34,3 +34,24 @@ func TestClientJSONOmitsTenant(t *testing.T) {
 	require.EqualValues(t, 7, m["seq"])
 	require.NotContains(t, string(domain.Event{Type: domain.Resync}.ClientJSON()), "conversation_id")
 }
+
+// Spec 0023: the health event names an inbox and no conversation.
+func TestInboxHealthChanged(t *testing.T) {
+	tenant, inbox := uuid.New(), uuid.New()
+	e := domain.Event{Type: domain.InboxHealthChanged, TenantID: tenant, InboxID: inbox, At: time.Unix(1, 0).UTC()}
+	require.NoError(t, e.Validate())
+	var m map[string]any
+	require.NoError(t, json.Unmarshal(e.ClientJSON(), &m))
+	require.Equal(t, inbox.String(), m["inbox_id"])
+	require.NotContains(t, m, "conversation_id")
+	require.NotContains(t, m, "tenant_id")
+
+	withConv := e
+	withConv.ConversationID = uuid.New()
+	require.ErrorIs(t, withConv.Validate(), domain.ErrInvalid)
+	noInbox := e
+	noInbox.InboxID = uuid.Nil
+	require.ErrorIs(t, noInbox.Validate(), domain.ErrInvalid)
+	noConv := domain.Event{Type: domain.MessageCreated, TenantID: tenant, InboxID: inbox}
+	require.ErrorIs(t, noConv.Validate(), domain.ErrInvalid)
+}

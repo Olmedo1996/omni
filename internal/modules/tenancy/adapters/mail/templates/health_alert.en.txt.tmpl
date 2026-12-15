@@ -1,0 +1,12 @@
+Hello,
+
+{{if eq .Kind "problem"}}The connection of the inbox {{.InboxName}} of {{.TenantName}} has a problem, and messages may not be arriving or leaving.
+{{range .Reasons}}
+- {{.}}{{end}}
+
+Check the health of the connection: {{.Link}}
+{{else}}The connection of the inbox {{.InboxName}} of {{.TenantName}} is working again. There is nothing to do.
+
+See the health of the connection: {{.Link}}
+{{end}}
+You get this email because you are an admin of {{.TenantName}} in omni.

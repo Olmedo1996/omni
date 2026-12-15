@@ -51,7 +51,7 @@ func (Repo) InsertReceipt(ctx context.Context, r app.NewReceipt) (bool, error) {
 	defer cancel()
 	_, err = q.InsertReceipt(ctx, sqlcgen.InsertReceiptParams{
 		ID: r.ID, TenantID: tenant, ConnectionID: r.ConnectionID, ProviderEventID: r.EventID,
-		Kind: string(r.Kind), Event: r.Event, Now: r.Now,
+		Kind: string(r.Kind), Event: r.Event, Now: r.Now, ViaPreviousToken: r.ViaPreviousToken,
 	})
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):

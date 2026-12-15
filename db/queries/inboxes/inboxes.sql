@@ -40,6 +40,7 @@ ORDER BY lower(i.name), i.id;
 UPDATE inboxes
 SET name = @name, reply_policy = @reply_policy, reopen_window_days = @reopen_window_days,
     sender_name_style = @sender_name_style, business_name = @business_name,
+    silence_alert_hours = sqlc.narg(silence_alert_hours)::smallint,
     version = version + 1, updated_at = @now::timestamptz
 WHERE tenant_id = @tenant_id AND id = @id AND version = @version AND archived_at IS NULL
 RETURNING *;

@@ -61,11 +61,22 @@ type Meta struct {
 	sent      []Sent
 	next      int
 	hook      func(token, wamid string)
+	health    map[string]NumberHealth // by phone number id
+	expiry    map[string]time.Time    // access token expiry, by token (absent: never)
+}
+
+// NumberHealth is what the fake says of a number's state and quality (spec 0023).
+type NumberHealth struct {
+	// Status is Meta's status of the number (CONNECTED when empty).
+	Status string
+	// Quality is Meta's quality rating (GREEN when empty).
+	Quality string
 }
 
 // New returns a fake that accepts the given tokens for the given numbers.
 func New(tokens []string, numbers ...Number) *Meta {
-	m := &Meta{numbers: map[string]Number{}, tokens: map[string]bool{}}
+	m := &Meta{numbers: map[string]Number{}, tokens: map[string]bool{}, health: map[string]NumberHealth{},
+		expiry: map[string]time.Time{}}
 	for _, t := range tokens {
 		m.tokens[t] = true
 	}
@@ -80,6 +91,24 @@ func (m *Meta) AcceptToken(token string, ok bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.tokens[token] = ok
+}
+
+// SetHealth sets what the fake reports of a number's status and quality.
+func (m *Meta) SetHealth(phone string, h NumberHealth) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.health[phone] = h
+}
+
+// SetTokenExpiry makes debug_token report that a token expires at t (zero: never).
+func (m *Meta) SetTokenExpiry(token string, t time.Time) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if t.IsZero() {
+		delete(m.expiry, token)
+		return
+	}
+	m.expiry[token] = t
 }
 
 // SetTemplates replaces the approved templates.
@@ -127,6 +156,8 @@ func (m *Meta) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case r.Method == http.MethodPost && edge == "messages":
 		m.send(w, r, object, token)
+	case r.Method == http.MethodGet && object == "debug_token" && edge == "":
+		m.debugToken(w, r, token)
 	case r.Method == http.MethodGet && edge == "":
 		m.number(w, object, token)
 	case r.Method == http.MethodGet && edge == "phone_numbers":
@@ -156,8 +187,35 @@ func (m *Meta) number(w http.ResponseWriter, phone, token string) {
 		writeError(w, http.StatusBadRequest, 100)
 		return
 	}
+	m.mu.Lock()
+	h := m.health[phone]
+	m.mu.Unlock()
+	if h.Status == "" {
+		h.Status = "CONNECTED"
+	}
+	if h.Quality == "" {
+		h.Quality = "GREEN"
+	}
 	writeJSON(w, map[string]any{"id": n.PhoneNumberID, "display_phone_number": n.DisplayPhoneNumber,
-		"verified_name": n.VerifiedName, "quality_rating": "GREEN"})
+		"verified_name": n.VerifiedName, "quality_rating": h.Quality, "status": h.Status,
+		"name_status": "APPROVED", "messaging_limit_tier": "TIER_1K"})
+}
+
+// debugToken answers GET /debug_token?input_token=... for the token itself.
+func (m *Meta) debugToken(w http.ResponseWriter, r *http.Request, token string) {
+	input := r.URL.Query().Get("input_token")
+	if !m.tokenOK(token) || input != token {
+		writeError(w, http.StatusBadRequest, 190)
+		return
+	}
+	m.mu.Lock()
+	exp, ok := m.expiry[token]
+	m.mu.Unlock()
+	var at int64
+	if ok {
+		at = exp.Unix()
+	}
+	writeJSON(w, map[string]any{"data": map[string]any{"is_valid": true, "expires_at": at}})
 }
 
 func (m *Meta) phoneNumbers(w http.ResponseWriter, waba, token string) {

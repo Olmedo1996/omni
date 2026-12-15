@@ -370,6 +370,32 @@ func (Repo) DeleteExpiredAttempts(ctx context.Context, tenantID uuid.UUID, befor
 	})
 }
 
+// StaleSecrets locks, skipping rows another transaction holds, up to lim providers of the
+// company whose client secret is sealed with another key than current.
+func (Repo) StaleSecrets(ctx context.Context, tenantID uuid.UUID, current int16, lim int32) ([]app.StaleSecret, error) {
+	return run(ctx, "list stale secrets", nil, func(ctx context.Context, q *sqlcgen.Queries) ([]app.StaleSecret, error) {
+		rows, err := q.ListStaleSecretProviders(ctx, sqlcgen.ListStaleSecretProvidersParams{
+			TenantID: tenantID, CurrentKeyID: current, Lim: lim,
+		})
+		out := make([]app.StaleSecret, 0, len(rows))
+		for _, r := range rows {
+			out = append(out, app.StaleSecret{ID: r.ID, SecretEnc: r.ClientSecretEnc, KeyID: r.ClientSecretKeyID, Version: r.Version})
+		}
+		return out, err
+	})
+}
+
+// ResealSecret writes the secret sealed again; false when the row changed since it was read.
+func (Repo) ResealSecret(ctx context.Context, tenantID uuid.UUID, r app.StaleSecret, enc []byte, keyID int16) (bool, error) {
+	return run(ctx, "reseal secret", nil, func(ctx context.Context, q *sqlcgen.Queries) (bool, error) {
+		n, err := q.ResealProviderSecret(ctx, sqlcgen.ResealProviderSecretParams{
+			ClientSecretEnc: enc, ClientSecretKeyID: keyID, TenantID: tenantID, ID: r.ID,
+			OldKeyID: r.KeyID, Version: r.Version,
+		})
+		return n == 1, err
+	})
+}
+
 // TenantIDs lists every company.
 func (Repo) TenantIDs(ctx context.Context) ([]uuid.UUID, error) {
 	return run(ctx, "list tenants", nil, func(ctx context.Context, q *sqlcgen.Queries) ([]uuid.UUID, error) {

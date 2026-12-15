@@ -32,6 +32,8 @@ const inbox = (name: string, archived = false): Inbox => ({
     webhookRegistration: null,
   },
   createdAt: new Date(0),
+  healthState: 'ok',
+  silenceAlertHours: null,
 });
 
 describe('inboxes use cases', () => {

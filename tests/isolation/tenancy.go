@@ -64,6 +64,12 @@ func tenancyModule() Module {
 				Args: func(argsTenant uuid.UUID, object Company) river.JobArgs {
 					return tenancy.SendInvitationArgs{Tenant: argsTenant, InvitationID: object.InvitationID}
 				}},
+			// Spec 0023: the email to an administrator about an inbox's health.
+			{Kind: "tenancy.send_health_alert", Class: TenantJob,
+				Args: func(argsTenant uuid.UUID, object Company) river.JobArgs {
+					return tenancy.SendHealthAlertArgs{Tenant: argsTenant, UserID: object.AdminID, InboxID: object.InboxID,
+						InboxName: "Ventas", Alert: "problem", Reasons: []string{"credentials_invalid"}}
+				}},
 		},
 	}
 }

@@ -14,6 +14,7 @@ export const inboxes = {
     name: 'Name',
     channel: 'Channel',
     status: 'Status',
+    health: 'Health',
     members: 'Members',
     open: 'Open {{name}}',
     memberCount: '{{count}}',
@@ -30,6 +31,7 @@ export const inboxes = {
     general: 'General',
     members: 'Members',
     connection: 'Connection',
+    health: 'Health',
     webhooks: 'Webhooks',
     archivedNotice: 'This inbox is archived: its data is kept and it cannot be changed.',
   },
@@ -205,6 +207,7 @@ export const inboxes = {
       'The token lacks the permissions needed. Generate it with whatsapp_business_messaging and whatsapp_business_management.',
     notConnected: 'The inbox is disconnected. Reconnect it instead of changing the token.',
     capabilityUnsupported: 'This channel does not allow it.',
+    staleConnection: 'Someone changed the connection at the same time. Reload and try again.',
   },
   webhooks: {
     title: 'Webhook diagnostics',

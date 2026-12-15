@@ -89,7 +89,72 @@ func (w *invitationWorker) Work(ctx context.Context, job *river.Job[SendInvitati
 	return err
 }
 
-// AddWorkers registers the invitation worker.
-func AddWorkers(ws *jobs.Workers, s Sender) {
+// AddWorkers registers the invitation and health alert email workers.
+func AddWorkers(ws *jobs.Workers, s interface {
+	Sender
+	HealthSender
+}) {
 	jobs.AddWorker(ws, &invitationWorker{s: s})
+	jobs.AddWorker(ws, &healthAlertWorker{s: s})
+}
+
+// SendHealthAlertArgs enqueue one health alert email for one administrator (spec 0023): ids,
+// the inbox name and fixed reason codes, never an address or provider text.
+type SendHealthAlertArgs struct {
+	Tenant    uuid.UUID `json:"tenant_id"`
+	UserID    uuid.UUID `json:"user_id"`
+	InboxID   uuid.UUID `json:"inbox_id"`
+	InboxName string    `json:"inbox_name"`
+	Alert     string    `json:"alert"`
+	Reasons   []string  `json:"reasons,omitempty"`
+}
+
+var _ jobs.TenantArgs = SendHealthAlertArgs{}
+
+// Kind is the job kind.
+func (SendHealthAlertArgs) Kind() string { return "tenancy.send_health_alert" }
+
+// TenantID is the company of the alert.
+func (a SendHealthAlertArgs) TenantID() uuid.UUID { return a.Tenant }
+
+// InsertOpts puts the job in the email queue.
+func (SendHealthAlertArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: jobs.QueueEmail, MaxAttempts: MaxAttempts}
+}
+
+// EnqueueHealthAlert inserts the health alert email of one administrator in the
+// transaction of ctx.
+func (e Enqueuer) EnqueueHealthAlert(ctx context.Context, tenantID, userID uuid.UUID, a app.HealthAlert) error {
+	if e.Jobs == nil {
+		return errors.New("tenancy: no jobs client to enqueue the health alert")
+	}
+	_, err := e.Jobs.InsertTx(ctx, SendHealthAlertArgs{
+		Tenant: tenantID, UserID: userID, InboxID: a.InboxID, InboxName: a.InboxName, Alert: a.Kind, Reasons: a.Reasons,
+	}, nil)
+	return err
+}
+
+// HealthSender is the health alert email use case (*app.Service).
+type HealthSender interface {
+	SendHealthAlert(ctx context.Context, tenantID, userID uuid.UUID, a app.HealthAlert) error
+}
+
+type healthAlertWorker struct {
+	river.WorkerDefaults[SendHealthAlertArgs]
+	s HealthSender
+}
+
+// Work sends the email; a job whose company does not match its args is cancelled.
+func (w *healthAlertWorker) Work(ctx context.Context, job *river.Job[SendHealthAlertArgs]) error {
+	a := job.Args
+	err := w.s.SendHealthAlert(ctx, a.Tenant, a.UserID, app.HealthAlert{
+		InboxID: a.InboxID, InboxName: a.InboxName, Kind: a.Alert, Reasons: a.Reasons,
+	})
+	switch {
+	case errors.Is(err, app.ErrNothingToSend):
+		return nil
+	case errors.Is(err, app.ErrJobTenantMismatch):
+		return river.JobCancel(err)
+	}
+	return err
 }

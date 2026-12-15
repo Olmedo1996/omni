@@ -1,3 +1,4 @@
+import { Alert, AlertDescription } from '@omni/ui/components/alert';
 import { Button } from '@omni/ui/components/button';
 import { ConfirmDialog } from '@omni/ui/components/confirm-dialog';
 import { FormError } from '@omni/ui/components/form-alert';
@@ -9,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useCompanyMembers } from '@/modules/tenancy';
 import { useContainer } from '@/shared/di/container-context';
+import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
 import { useTranslateMessage } from '@/shared/i18n/message';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
 
@@ -16,10 +18,13 @@ import { VersionConflictError } from '../../domain/errors';
 import type { ReceiptStatus } from '../../domain/webhooks';
 import { ConnectionPanel } from '../components/connection-panel';
 import { GeneralForm } from '../components/general-form';
+import { HealthPanel } from '../components/health-panel';
 import { InboxTabs, type TabId } from '../components/inbox-tabs';
 import { MembersPanel } from '../components/members-panel';
+import { RotateWebhookSection } from '../components/rotate-webhook-section';
 import { StatusBadge } from '../components/status-badge';
 import { WebhooksPanel } from '../components/webhooks-panel';
+import { useCheckNow, useInboxHealth, useRotateWebhookToken } from '../hooks/health';
 import {
   useAddMembers,
   useArchive,
@@ -33,8 +38,11 @@ import { INBOXES_KEY, useInbox, useInboxMembers, useProviders } from '../hooks/q
 import { useReplayReceipt, useWebhookDiagnostics } from '../hooks/webhooks';
 import { errorMessage, fieldErrors } from '../view-models/messages';
 
+loadLazyTexts();
+
 const MEMBER_TABS: readonly TabId[] = ['general', 'members', 'connection'];
-const ADMIN_TABS: readonly TabId[] = [...MEMBER_TABS, 'webhooks'];
+const ADMIN_TABS: readonly TabId[] = [...MEMBER_TABS, 'health', 'webhooks'];
+const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
 /** /settings/inboxes/$inboxId (spec 0008 §9): General, Members and Connection tabs. */
 export function InboxDetailPage() {
@@ -73,10 +81,18 @@ export function InboxDetailPage() {
         </Link>
       </div>
       {data.archived ? <p className="text-muted-foreground">{t('inboxes.detail.archivedNotice')}</p> : null}
+      {!data.archived && data.connection.status === 'active' && data.healthState === 'problem' ? (
+        <Alert variant="destructive">
+          <AlertDescription>
+            {data.myAccess === 'admin' ? t('inboxHealth.banner') : t('inboxHealth.bannerAgent')}
+          </AlertDescription>
+        </Alert>
+      ) : null}
       <InboxTabs tabs={data.myAccess === 'admin' ? ADMIN_TABS : MEMBER_TABS} selected={tab} onSelect={setTab}>
         {tab === 'general' ? <GeneralTab id={inboxId} /> : null}
         {tab === 'members' ? <MembersTab id={inboxId} /> : null}
         {tab === 'connection' ? <ConnectionTab id={inboxId} /> : null}
+        {tab === 'health' && data.myAccess === 'admin' ? <HealthTab id={inboxId} /> : null}
         {tab === 'webhooks' && data.myAccess === 'admin' ? <WebhooksTab id={inboxId} /> : null}
       </InboxTabs>
     </PageContainer>
@@ -173,6 +189,7 @@ function MembersTab({ id }: { id: string }) {
 
 function ConnectionTab({ id }: { id: string }) {
   const c = useContainer();
+  const translate = useTranslateMessage();
   const queryClient = useQueryClient();
   const inbox = useInbox(id).data;
   const isAdmin = inbox?.myAccess === 'admin';
@@ -188,51 +205,98 @@ function ConnectionTab({ id }: { id: string }) {
   const replace = usePrivateAction((credentials: Record<string, string>) =>
     c.inboxes.replaceCredentials(id, credentials),
   );
+  const rotate = useRotateWebhookToken(id);
+  const canRotate = (isAdmin ?? false) && inbox?.connection.status === 'active' && !inbox.archived;
+  const health = useInboxHealth(id, canRotate);
   if (!inbox) return null;
   const provider = providers.data?.find((p) => p.key === inbox.connection.provider);
   return (
-    <ConnectionPanel
-      inbox={inbox}
-      canManage={isAdmin ?? false}
-      provider={provider}
-      timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'}
-      busy={disconnect.isPending || register.isPending}
-      error={disconnect.error ? errorMessage(disconnect.error) : undefined}
-      reconnecting={reconnect.pending}
-      reconnectError={reconnect.error ? errorMessage(reconnect.error) : undefined}
-      reconnectFieldErrors={fieldErrors(reconnect.error)}
-      reconnected={reconnected}
-      onDisconnect={() => {
-        setReconnected(false);
-        setReplaced(false);
-        register.reset();
-        disconnect.mutate();
-      }}
-      registering={register.isPending}
-      registerError={register.error ? errorMessage(register.error) : undefined}
-      onRegisterWebhook={() => register.mutate()}
-      replacing={replace.pending}
-      replaceError={replace.error ? errorMessage(replace.error) : undefined}
-      replaceFieldErrors={fieldErrors(replace.error)}
-      replaced={replaced}
-      onReplaceCredentials={async (credentials) => {
-        setReplaced(false);
-        const { value: saved } = await replace.run(credentials);
-        if (!saved) return false;
-        queryClient.setQueryData([...INBOXES_KEY, 'detail', id], saved);
-        void queryClient.invalidateQueries({ queryKey: [...INBOXES_KEY, 'list'] });
-        setReplaced(true);
-        return true;
-      }}
-      onReconnect={async (config, credentials) => {
-        setReconnected(false);
-        const { value: saved } = await reconnect.run(config, credentials);
-        if (!saved) return false;
-        queryClient.setQueryData([...INBOXES_KEY, 'detail', id], saved);
-        void queryClient.invalidateQueries({ queryKey: [...INBOXES_KEY, 'list'] });
-        setReconnected(true);
-        return true;
-      }}
+    <div className="flex flex-col gap-6">
+      <ConnectionPanel
+        inbox={inbox}
+        canManage={isAdmin ?? false}
+        provider={provider}
+        timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'}
+        busy={disconnect.isPending || register.isPending}
+        error={disconnect.error ? errorMessage(disconnect.error) : undefined}
+        reconnecting={reconnect.pending}
+        reconnectError={reconnect.error ? errorMessage(reconnect.error) : undefined}
+        reconnectFieldErrors={fieldErrors(reconnect.error)}
+        reconnected={reconnected}
+        onDisconnect={() => {
+          setReconnected(false);
+          setReplaced(false);
+          register.reset();
+          disconnect.mutate();
+        }}
+        registering={register.isPending}
+        registerError={register.error ? errorMessage(register.error) : undefined}
+        onRegisterWebhook={() => register.mutate()}
+        replacing={replace.pending}
+        replaceError={replace.error ? errorMessage(replace.error) : undefined}
+        replaceFieldErrors={fieldErrors(replace.error)}
+        replaced={replaced}
+        onReplaceCredentials={async (credentials) => {
+          setReplaced(false);
+          const { value: saved } = await replace.run(credentials);
+          if (!saved) return false;
+          queryClient.setQueryData([...INBOXES_KEY, 'detail', id], saved);
+          void queryClient.invalidateQueries({ queryKey: [...INBOXES_KEY, 'list'] });
+          setReplaced(true);
+          return true;
+        }}
+        onReconnect={async (config, credentials) => {
+          setReconnected(false);
+          const { value: saved } = await reconnect.run(config, credentials);
+          if (!saved) return false;
+          queryClient.setQueryData([...INBOXES_KEY, 'detail', id], saved);
+          void queryClient.invalidateQueries({ queryKey: [...INBOXES_KEY, 'list'] });
+          setReconnected(true);
+          return true;
+        }}
+      />
+      {canRotate ? (
+        <RotateWebhookSection
+          registers={provider?.capabilities.webhookRegistration ?? false}
+          previousValidUntil={health.data?.previousTokenValidUntil ?? null}
+          timeZone={timeZone()}
+          rotating={rotate.isPending}
+          result={rotate.data ?? null}
+          error={rotate.error ? translate(errorMessage(rotate.error)) : undefined}
+          onRotate={() => rotate.mutate()}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function HealthTab({ id }: { id: string }) {
+  const translate = useTranslateMessage();
+  const { t } = useTranslation();
+  const inbox = useInbox(id).data;
+  const health = useInboxHealth(id);
+  const check = useCheckNow(id);
+  const update = useUpdateInbox(id);
+  if (health.isError) return <FormError message={translate(errorMessage(health.error))} />;
+  if (!inbox || !health.data) return <p role="status">{t('common.loading')}</p>;
+  return (
+    <HealthPanel
+      health={health.data}
+      timeZone={timeZone()}
+      canManage={!inbox.archived}
+      requesting={check.isPending}
+      queued={check.isSuccess}
+      checkError={check.error ? translate(errorMessage(check.error)) : undefined}
+      onCheck={() => check.mutate()}
+      savingSilence={update.isPending}
+      silenceSaved={update.isSuccess}
+      silenceError={update.error ? translate(errorMessage(update.error)) : undefined}
+      onSaveSilence={(hours) =>
+        update.mutate(
+          { changes: { silenceAlertHours: hours }, version: inbox.version },
+          { onSuccess: () => void health.refetch() },
+        )
+      }
     />
   );
 }

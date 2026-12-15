@@ -75,6 +75,9 @@ type Config struct {
 	// SimulatorEnabled registers the simulator channel (spec 0009, SIMULATOR_ENABLED).
 	// Default: on in development and test, off in production.
 	SimulatorEnabled bool
+	// HealthChecksEnabled runs the periodic health checks of connections (spec 0023,
+	// HEALTH_CHECKS_ENABLED). Default: on.
+	HealthChecksEnabled bool
 	// WhatsApp configures the WhatsApp Cloud API channel (spec 0020).
 	WhatsApp WhatsApp
 	// Telegram configures the Telegram Bot API channel (spec 0021).
@@ -141,6 +144,15 @@ func LoadFrom(role Role, getenv func(string) string) (Config, error) {
 			return Config{}, fmt.Errorf("config: SIMULATOR_ENABLED %q is not true or false", v)
 		}
 		cfg.SimulatorEnabled = b
+	}
+
+	cfg.HealthChecksEnabled = true
+	if v := getenv("HEALTH_CHECKS_ENABLED"); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return Config{}, fmt.Errorf("config: HEALTH_CHECKS_ENABLED %q is not true or false", v)
+		}
+		cfg.HealthChecksEnabled = b
 	}
 
 	cfg.DatabaseURL = getenv("DATABASE_URL")

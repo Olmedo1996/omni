@@ -755,6 +755,19 @@ export const InboxMyAccess = {
   member: 'member',
 } as const;
 
+/**
+ * Health of the inbox's active connection (spec 0023): unknown (not checked yet), ok, warning (worth a look), problem (messages are probably not arriving or not being sent). Absent for a disconnected inbox. Everybody who sees the inbox sees it; the details are in GET /inboxes/{id}/health.
+ */
+export type HealthState = typeof HealthState[keyof typeof HealthState];
+
+
+export const HealthState = {
+  unknown: 'unknown',
+  ok: 'ok',
+  warning: 'warning',
+  problem: 'problem',
+} as const;
+
 export interface Inbox {
   id: string;
   /** @maxLength 100 */
@@ -779,6 +792,13 @@ export interface Inbox {
   my_access: InboxMyAccess;
   connection: Connection;
   created_at: string;
+  health_state?: HealthState;
+  /**
+     * Spec 0023: hours without any message after which the inbox is marked as silent. Absent when the alert is off.
+     * @minimum 1
+     * @maximum 168
+     */
+  silence_alert_hours?: number;
 }
 
 export interface InboxList {
@@ -817,6 +837,12 @@ export interface UpdateInboxRequest {
   sender_name_style?: SenderNameStyle;
   /** @nullable */
   business_name?: string | null;
+  /**
+     * Spec 0023. 1 to 168 hours turns the silence alert on; 0 turns it off.
+     * @minimum 0
+     * @maximum 168
+     */
+  silence_alert_hours?: number;
 }
 
 /**
@@ -1468,6 +1494,83 @@ export interface MessageList {
  */
 export interface ReplaceCredentialsRequest {
   credentials: StringMap;
+}
+
+export type HealthReasonCode = typeof HealthReasonCode[keyof typeof HealthReasonCode];
+
+
+export const HealthReasonCode = {
+  credentials_invalid: 'credentials_invalid',
+  webhook_moved: 'webhook_moved',
+  phone_restricted: 'phone_restricted',
+  receipts_failing: 'receipts_failing',
+  token_expiring: 'token_expiring',
+  delivery_errors: 'delivery_errors',
+  quality_low: 'quality_low',
+  silent: 'silent',
+  receipts_backlog: 'receipts_backlog',
+  check_failing: 'check_failing',
+} as const;
+
+export interface HealthReason {
+  code: HealthReasonCode;
+  /** Since when the reason holds. */
+  since: string;
+}
+
+/**
+ * The webhook receipts the evaluation looked at (spec 0017).
+ */
+export interface HealthReceipts {
+  /** Failed receipts in the last 24 hours. */
+  failed: number;
+  /** Receipts pending for more than 15 minutes. */
+  stale_pending: number;
+  /** The newest receipt ever; absent when none. */
+  last_received_at?: string;
+}
+
+export type InboxHealthState = typeof InboxHealthState[keyof typeof InboxHealthState];
+
+
+export const InboxHealthState = {
+  unknown: 'unknown',
+  ok: 'ok',
+  warning: 'warning',
+  problem: 'problem',
+} as const;
+
+/**
+ * What the provider said of the account, from a fixed list of keys (a WhatsApp number's status, quality_rating, name_status, messaging_limit_tier; a Telegram bot's webhook, pending_updates, bot_username). Never a token or a raw error.
+ */
+export type InboxHealthProvider = {[key: string]: string};
+
+export interface InboxHealth {
+  state: InboxHealthState;
+  /** false for a disconnected inbox, which is not checked. */
+  active: boolean;
+  /** A check is running now. */
+  checking: boolean;
+  reasons: HealthReason[];
+  /** When the provider last answered a check. */
+  checked_at?: string;
+  next_check_at?: string;
+  /** What the provider said of the account, from a fixed list of keys (a WhatsApp number's status, quality_rating, name_status, messaging_limit_tier; a Telegram bot's webhook, pending_updates, bot_username). Never a token or a raw error. */
+  provider: InboxHealthProvider;
+  receipts: HealthReceipts;
+  silence_alert_hours?: number;
+  /** Until when the previous webhook URL keeps working after a change. */
+  previous_token_valid_until?: string;
+}
+
+export interface WebhookTokenRotation {
+  /** The new webhook URL. */
+  webhook_url: string;
+  /** For channels with webhook_verification, the verify token to paste with the URL. */
+  verify_token?: string;
+  /** The previous URL keeps working until then, or until the first webhook on the new one. */
+  previous_valid_until: string;
+  webhook_registration?: WebhookRegistration;
 }
 
 /**
