@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/Olmedo1996/omni/internal/platform/credcrypt"
+	"github.com/Olmedo1996/omni/internal/platform/dbuser"
 )
 
 // Env is the deployment environment. Only Development enables developer conveniences
@@ -94,6 +95,11 @@ type Config struct {
 	// MigrationDatabaseURL connects as the owner of the tables (migrate, and the
 	// migration step of all).
 	MigrationDatabaseURL string
+	// AppDBUser and AppDBPassword (APP_DB_USER, APP_DB_PASSWORD; migrate role only): when the
+	// password is set, `omni migrate up` creates or updates the application database user
+	// after migrating (spec 0025). Empty password: nothing is done.
+	AppDBUser     string
+	AppDBPassword string
 	// APIHost is the listen address. Development defaults to 127.0.0.1 so the development
 	// authenticator is never reachable from the network; other environments listen on all
 	// interfaces. Containers set API_HOST=0.0.0.0 (compose publishes only on 127.0.0.1).
@@ -162,6 +168,12 @@ func LoadFrom(role Role, getenv func(string) string) (Config, error) {
 	}
 	if (role == RoleMigrate || role == RoleAll) && cfg.MigrationDatabaseURL == "" {
 		return Config{}, fmt.Errorf("config: MIGRATION_DATABASE_URL is required for %q (owner of the tables)", role)
+	}
+
+	if role == RoleMigrate {
+		if err := loadAppDBUser(&cfg, getenv); err != nil {
+			return Config{}, err
+		}
 	}
 
 	cfg.APIHost = getenv("API_HOST")
@@ -404,6 +416,25 @@ func loadSSO(cfg *Config, getenv func(string) string) error {
 			return fmt.Errorf("config: %s %q is not true or false", f.name, v)
 		}
 		*f.dst = b
+	}
+	return nil
+}
+
+// loadAppDBUser reads the application database user that `omni migrate up` ensures.
+func loadAppDBUser(cfg *Config, getenv func(string) string) error {
+	cfg.AppDBPassword = getenv("APP_DB_PASSWORD")
+	if cfg.AppDBPassword == "" {
+		return nil
+	}
+	cfg.AppDBUser = getenv("APP_DB_USER")
+	if cfg.AppDBUser == "" {
+		cfg.AppDBUser = dbuser.DefaultName
+	}
+	if err := dbuser.ValidateName(cfg.AppDBUser); err != nil {
+		return fmt.Errorf("config: %w", err)
+	}
+	if cfg.Env == Production && len(cfg.AppDBPassword) < dbuser.MinPasswordLen {
+		return fmt.Errorf("config: APP_DB_PASSWORD must have at least %d characters with APP_ENV=production", dbuser.MinPasswordLen)
 	}
 	return nil
 }

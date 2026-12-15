@@ -1,0 +1,103 @@
+#!/usr/bin/env bash
+# Prueba en tu máquina la instalación de producción (deploy/compose, spec 0025) con imágenes
+# construidas desde este clon, sin publicar nada:
+#   bash scripts/prod-local.sh up     # https://localhost:8443 (certificado local de Caddy)
+#   bash scripts/prod-local.sh down   # para todo (conserva los datos)
+#   bash scripts/prod-local.sh smoke  # comprueba la instalación levantada (lo que hace el CI)
+#   bash scripts/prod-local.sh reset  # para todo y borra datos, imágenes locales y .env.local
+# Usa deploy/compose/.env.local y el proyecto omni-prod-local, así no toca tu entorno de
+# desarrollo (puertos 8880, 8443 y 8026 para Mailpit).
+set -euo pipefail
+cd "$(dirname "$0")/../deploy/compose"
+export OMNI_ENV_FILE=.env.local COMPOSE_PROJECT_NAME=omni-prod-local
+export COMPOSE_EXTRA="-f docker-compose.yml -f docker-compose.build.yml --profile mail-test"
+VERSION=local
+# shellcheck disable=SC2086 # COMPOSE_EXTRA son varias opciones a propósito
+compose() { docker compose --env-file .env.local $COMPOSE_EXTRA "$@"; }
+
+build() {
+  local ca=()
+  # Detrás de un proxy que intercepta TLS: SSL_CERT_FILE con su CA para npm y Go.
+  [[ -n "${SSL_CERT_FILE:-}" && -f "${SSL_CERT_FILE}" ]] && ca=(--secret "id=ca,src=$SSL_CERT_FILE")
+  docker build "${ca[@]}" --build-arg VERSION=$VERSION -t omni:$VERSION ../..
+  docker build "${ca[@]}" --build-arg VERSION=$VERSION -t omni-web:$VERSION ../../web
+}
+
+
+# smoke: lo que una persona haría la primera vez, contra la instalación levantada con `up`:
+# HTTPS, primera empresa con el código del log, login, tiempo real por Caddy, un email,
+# copia, restauración en una instalación vacía y login de nuevo.
+smoke() {
+  local base=https://localhost:8443 jar code tenant csrf status
+  jar="$(mktemp)"
+  trap 'rm -f "$jar"' RETURN
+  req() { curl -sk --noproxy localhost -b "$jar" -c "$jar" -H "Origin: $base" -H 'Content-Type: application/json' "$@"; }
+  check() { [[ "$2" == "$3" ]] || { echo "FALLO $1: esperaba $3, llegó $2" >&2; exit 1; }; echo "ok    $1"; }
+
+  check "healthz" "$(req -o /dev/null -w '%{http_code}' $base/healthz)" 200
+  check "dashboard" "$(req -o /dev/null -w '%{http_code}' $base/inbox)" 200
+  check "asset que no existe" "$(req -o /dev/null -w '%{http_code}' $base/assets/no-existe.js)" 404
+  code="$(compose logs api | grep -o '"setup_code":"[^"]*"' | tail -1 | cut -d'"' -f4)"
+  [[ -n "$code" ]] || { echo "FALLO no encuentro setup_code en el log de api (¿ya estaba configurada?)" >&2; exit 1; }
+  check "primera empresa (/setup)" "$(req -o /dev/null -w '%{http_code}' -X POST $base/api/v1/setup \
+    -d "{\"code\":\"$code\",\"email\":\"admin@example.com\",\"display_name\":\"Admin\",\"password\":\"Prueba-local-12345\",\"tenant_name\":\"Empresa de prueba\"}")" 201
+  login() { req -o /dev/null -w '%{http_code}' -X POST $base/api/v1/auth/login -d '{"email":"admin@example.com","password":"Prueba-local-12345"}'; }
+  check "login" "$(login)" 200
+  tenant="$(req $base/api/v1/me/tenants | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)"
+  csrf="$(awk '$6 == "__Host-omni_csrf" {print $7}' "$jar")"
+  check "empresa activa" "$(req -o /dev/null -w '%{http_code}' -H "X-CSRF-Token: $csrf" -X POST $base/api/v1/me/active-tenant -d "{\"tenant_id\":\"$tenant\"}")" 200
+  ws() { curl -sk --noproxy localhost -b "$jar" --http1.1 --max-time 3 -o /dev/null -w '%{http_code}' -H "Origin: $1" \
+    -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
+    -H "Sec-WebSocket-Key: $(head -c 16 /dev/urandom | base64)" $base/api/v1/realtime || true; }
+  check "tiempo real por Caddy" "$(ws $base)" 101
+  check "tiempo real desde otro origen" "$(ws https://otro.example)" 403
+  req -o /dev/null -X POST $base/api/v1/auth/password/forgot -d '{"email":"admin@example.com"}'
+  for _ in $(seq 20); do
+    status="$(curl -s --noproxy 127.0.0.1 http://127.0.0.1:8026/api/v1/messages | grep -o '"total":[0-9]*' | cut -d: -f2)"
+    [[ "${status:-0}" -gt 0 ]] && break; sleep 1
+  done
+  check "email en Mailpit" "$([[ "${status:-0}" -gt 0 ]] && echo si)" si
+
+  scripts/backup.sh
+  local dump; dump="$(printf '%s\n' backups/omni-*.dump | sort -r | head -1)"
+  echo "...   instalación vacía (down -v) y restauración de $dump"
+  compose down -v >/dev/null 2>&1
+  compose up -d --wait >/dev/null 2>&1
+  OMNI_RESTORE_CONFIRM=restaurar scripts/restore.sh "$dump" >/dev/null 2>&1
+  : > "$jar"
+  check "login tras restaurar" "$(login)" 200
+  check "instalación ya configurada" "$(req $base/api/v1/setup)" '{"available":false}'
+  compose run --rm cli config check --connect >/dev/null
+  echo "smoke: ok"
+}
+
+case "${1:-}" in
+  up)
+    build
+    if [[ ! -f .env.local ]]; then
+      NONINTERACTIVE=1 ALLOW_ANY_VERSION=1 OMNI_VERSION=$VERSION OMNI_IMAGE=omni OMNI_WEB_IMAGE=omni-web \
+        DOMAIN=localhost ACME_EMAIL=local@example.com \
+        SMTP_HOST=mailpit SMTP_PORT=1025 SMTP_TLS=none SMTP_FROM="Omni <no-reply@localhost>" \
+        bash scripts/init-env.sh >/dev/null
+      # shellcheck source=deploy/compose/scripts/lib.sh
+      ( source scripts/lib.sh
+        env_set HTTP_PORT 8880; env_set HTTPS_PORT 8443; env_set MAILPIT_UI_PORT 8026
+        env_set APP_PUBLIC_URL https://localhost:8443 )
+    fi
+    compose up -d --wait
+    compose run --rm cli config check --connect
+    cat <<MSG
+
+Listo: https://localhost:8443 (el navegador avisará del certificado local: acéptalo).
+  Primera empresa: abre https://localhost:8443/setup con el código de
+    docker compose -p omni-prod-local logs api | grep setup_code
+  Emails enviados: http://127.0.0.1:8026
+  Copia y restauración: OMNI_ENV_FILE=.env.local COMPOSE_PROJECT_NAME=omni-prod-local \\
+    COMPOSE_EXTRA="$COMPOSE_EXTRA" deploy/compose/scripts/backup.sh
+MSG
+    ;;
+  smoke) smoke ;;
+  down)  compose down ;;
+  reset) compose down -v; rm -f .env.local; docker image rm -f omni:$VERSION omni-web:$VERSION ;;
+  *) echo "uso: bash scripts/prod-local.sh up|smoke|down|reset" >&2; exit 2 ;;
+esac

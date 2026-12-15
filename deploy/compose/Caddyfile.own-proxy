@@ -1,0 +1,50 @@
+# Omni · Caddyfile para quien ya tiene su propio proxy con HTTPS (nginx, Traefik, un balanceador).
+# Lo usa docker-compose.own-proxy.yml: Caddy escucha HTTP en 127.0.0.1 y tu proxy le pasa todo.
+# Tu proxy termina TLS; Caddy confía en su X-Forwarded-For solo si llega desde una red privada.
+{
+	admin off
+	auto_https off
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+:80 {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Content-Security-Policy "frame-ancestors 'none'"
+		-Server
+	}
+
+	# API (con el WebSocket de realtime), webhooks de los canales y sondas de salud.
+	@backend path /api/* /webhooks/* /healthz /readyz
+	handle @backend {
+		reverse_proxy api:8080
+	}
+
+	# Archivos del dashboard con hash en el nombre: se guardan un año. Uno que no existe da
+	# 404 (nunca index.html, que el navegador guardaría un año como si fuera JavaScript).
+	handle /assets/* {
+		root * /srv
+		@exists file
+		header @exists Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# El resto es la aplicación de una sola página: sin caché, para ver cada versión nueva.
+	handle {
+		root * /srv
+		header Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+# Solo dentro del contenedor (sin puerto publicado): healthcheck de Docker.
+:9180 {
+	respond /health "ok" 200
+}

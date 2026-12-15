@@ -120,7 +120,13 @@ func (w *tgEnv) deliverTo(webhookURL string, update []byte) int {
 // whose reason never shows the other URL; registering again brings it back to ok.
 func TestHealth_TelegramCheckNowAndMovedWebhook(t *testing.T) {
 	w := newTelegram(t)
-	require.Equal(t, "unknown", w.health().State)
+	// Registering the webhook on creation queues a check (spec 0023 §4), and the worker may
+	// finish it before this read: the state is still unknown, or already ok.
+	require.Contains(t, []string{"unknown", "ok"}, w.health().State)
+	waitFor(t, "the check queued by the registration", func() bool {
+		return w.e.Count(`SELECT count(*) FROM river_job WHERE kind = 'integrations.check_connection' AND state = 'completed'`) > 0
+	})
+	require.Equal(t, "ok", w.health().State)
 
 	h := w.checkNow()
 	require.Equal(t, "ok", h.State, h.codes())

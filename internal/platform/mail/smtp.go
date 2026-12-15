@@ -97,3 +97,22 @@ func sendError(err error) error {
 	// Dial, TLS and timeout errors name the server, never the recipient.
 	return fmt.Errorf("mail: send: %w", err)
 }
+
+// Check connects to the server, negotiates TLS and authenticates, and quits without
+// sending anything (omni config check --connect, spec 0025).
+func (s *SMTPSender) Check(ctx context.Context) error {
+	opts, err := clientOptions(s.cfg)
+	if err != nil {
+		return err
+	}
+	c, err := gomail.NewClient(s.cfg.Host, opts...)
+	if err != nil {
+		return fmt.Errorf("mail: client: %w", err)
+	}
+	ctx, cancel := context.WithTimeout(ctx, s.cfg.Timeout)
+	defer cancel()
+	if err := c.DialWithContext(ctx); err != nil {
+		return sendError(err)
+	}
+	return c.Close()
+}

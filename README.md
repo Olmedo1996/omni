@@ -57,6 +57,7 @@ claude
 |---|---|
 | [docs/plan/00_LEEME_PRIMERO.md](docs/plan/00_LEEME_PRIMERO.md) | Plan de desarrollo, primeros pasos |
 | [docs/guides/LOCAL_SETUP.md](docs/guides/LOCAL_SETUP.md) | Instalación local paso a paso |
+| [docs/guides/self-hosting/](docs/guides/self-hosting/README.md) | Instalar Omni en tu servidor con Docker Compose y HTTPS |
 | [docs/guides/NEXT_STEPS.md](docs/guides/NEXT_STEPS.md) | Qué hacer a continuación, sesión a sesión |
 | [docs/plan/05_GUIA_CLAUDE_CODE.md](docs/plan/05_GUIA_CLAUDE_CODE.md) | Cómo trabajar con Claude Code en este repo |
 | [docs/guides/channels/](docs/guides/channels/) | Configurar Telegram y WhatsApp Cloud API (desactivados por defecto) |

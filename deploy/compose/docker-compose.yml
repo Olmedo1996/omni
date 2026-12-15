@@ -1,0 +1,176 @@
+# Omni · instalación de producción (spec 0025). Guía: docs/guides/self-hosting/README.md
+#
+# Todo se configura en .env (créalo con ./scripts/init-env.sh). Ningún secreto tiene valor
+# por defecto: si falta uno, `docker compose` no arranca y dice cuál.
+# Orden de arranque: postgres y valkey sanos → migrate termina bien → api y worker → web.
+name: omni
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
+
+# Variables comunes de api, worker y cli (el usuario de aplicación: la RLS se le aplica).
+x-omni-env: &omni-env
+  APP_ENV: production
+  OMNI_VERSION: ${OMNI_VERSION:?Falta OMNI_VERSION en .env (por ejemplo v0.1.0-beta.1)}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  DATABASE_URL: postgres://${APP_DB_USER:-omni_api}:${APP_DB_PASSWORD:?Falta APP_DB_PASSWORD en .env}@postgres:5432/${POSTGRES_DB:-omni}?sslmode=disable
+  APP_PUBLIC_URL: ${APP_PUBLIC_URL:-https://${DOMAIN:?Falta DOMAIN en .env}}   # solo se cambia para probar con otro puerto
+  AUTH_SECRET: ${AUTH_SECRET:?Falta AUTH_SECRET en .env}
+  SECRETS_ENCRYPTION_KEYS: ${SECRETS_ENCRYPTION_KEYS:?Falta SECRETS_ENCRYPTION_KEYS en .env}
+  VALKEY_URL: redis://:${VALKEY_PASSWORD:?Falta VALKEY_PASSWORD en .env}@valkey:6379/0
+  RATE_LIMIT_KEY: ${RATE_LIMIT_KEY:?Falta RATE_LIMIT_KEY en .env}
+  TRUSTED_PROXIES: ${EDGE_SUBNET:-172.31.250.0/24}   # el proxy (web) vive en esta red
+  SMTP_HOST: ${SMTP_HOST:?Falta SMTP_HOST en .env}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_TLS: ${SMTP_TLS:-starttls}
+  SMTP_USERNAME: ${SMTP_USERNAME:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_FROM: ${SMTP_FROM:?Falta SMTP_FROM en .env}
+  SIGNUP_ENABLED: ${SIGNUP_ENABLED:-false}
+  TENANT_CREATION_ENABLED: ${TENANT_CREATION_ENABLED:-false}
+  SIMULATOR_ENABLED: ${SIMULATOR_ENABLED:-false}
+  TELEGRAM_ENABLED: ${TELEGRAM_ENABLED:-false}
+  WHATSAPP_ENABLED: ${WHATSAPP_ENABLED:-false}
+  SSO_ENABLED: ${SSO_ENABLED:-false}
+  AUTH_HASH_CONCURRENCY: ${AUTH_HASH_CONCURRENCY:-4}
+  OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg18-trixie
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-omni}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env}
+      POSTGRES_DB: ${POSTGRES_DB:-omni}
+    volumes:
+      - pgdata:/var/lib/postgresql          # PG18: el directorio padre
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    logging: *logging
+
+  valkey:
+    image: valkey/valkey:9-alpine
+    restart: unless-stopped
+    command: ["valkey-server", "--appendonly", "yes", "--requirepass", "${VALKEY_PASSWORD:?Falta VALKEY_PASSWORD en .env}"]
+    environment:
+      REDISCLI_AUTH: ${VALKEY_PASSWORD}     # para el healthcheck, sin la clave en los argumentos
+    volumes: [valkeydata:/data]
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+    logging: *logging
+
+  # Aplica las migraciones y asegura el usuario de aplicación de la BD; luego termina.
+  migrate:
+    image: ${OMNI_IMAGE:-ghcr.io/olmedo1996/omni}:${OMNI_VERSION:?Falta OMNI_VERSION en .env}
+    command: ["migrate", "up"]
+    restart: "no"
+    environment:
+      APP_ENV: production
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      MIGRATION_DATABASE_URL: postgres://${POSTGRES_USER:-omni}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-omni}?sslmode=disable
+      APP_DB_USER: ${APP_DB_USER:-omni_api}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Falta APP_DB_PASSWORD en .env}
+    depends_on:
+      postgres: { condition: service_healthy }
+    networks: [data]
+    logging: *logging
+
+  api:
+    image: ${OMNI_IMAGE:-ghcr.io/olmedo1996/omni}:${OMNI_VERSION}
+    command: ["api"]
+    restart: unless-stopped
+    environment:
+      <<: *omni-env
+      API_HOST: 0.0.0.0
+      API_PORT: "8080"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      valkey: { condition: service_healthy }
+    networks: [data, edge]
+    healthcheck:
+      test: ["CMD", "/omni", "healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    logging: *logging
+
+  worker:
+    image: ${OMNI_IMAGE:-ghcr.io/olmedo1996/omni}:${OMNI_VERSION}
+    command: ["worker"]
+    restart: unless-stopped
+    environment: *omni-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    networks: [data, edge]                  # edge: salida a WhatsApp, Telegram, SMTP y OIDC
+    logging: *logging
+
+  # Proxy con HTTPS automático (Caddy) y el dashboard compilado. Único servicio con puertos.
+  web:
+    image: ${OMNI_WEB_IMAGE:-ghcr.io/olmedo1996/omni-web}:${OMNI_VERSION}
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL:?Falta ACME_EMAIL en .env}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"         # HTTP/3
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data                    # certificados: no lo borres (Let's Encrypt limita las emisiones)
+      - caddy_config:/config
+    depends_on:
+      api: { condition: service_healthy }
+    networks: [edge]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9180/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+    logging: *logging
+
+  # Comandos sueltos: docker compose run --rm cli config check --connect
+  #                   docker compose run --rm cli tenant create --name ... --admin-email ...
+  cli:
+    image: ${OMNI_IMAGE:-ghcr.io/olmedo1996/omni}:${OMNI_VERSION}
+    profiles: ["tools"]
+    environment:
+      <<: *omni-env
+      MIGRATION_DATABASE_URL: postgres://${POSTGRES_USER:-omni}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-omni}?sslmode=disable
+      APP_DB_USER: ${APP_DB_USER:-omni_api}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+    networks: [data, edge]
+    logging: *logging
+
+  # Solo para probar en local: un SMTP falso con interfaz en http://127.0.0.1:8025 (o MAILPIT_UI_PORT)
+  mailpit:
+    image: axllent/mailpit:v1.34
+    profiles: ["mail-test"]
+    ports: ["127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"]
+    networks: [edge]
+    logging: *logging
+
+networks:
+  data:
+    internal: true                          # PostgreSQL y Valkey: sin salida ni puertos
+  edge:
+    ipam:
+      config:
+        - subnet: ${EDGE_SUBNET:-172.31.250.0/24}
+
+volumes:
+  pgdata:
+  valkeydata:
+  caddy_data:
+  caddy_config:

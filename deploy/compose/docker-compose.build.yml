@@ -1,0 +1,23 @@
+# Construir las imágenes en el servidor en vez de descargarlas de GHCR (más lento, necesita
+# unos 4 GB de memoria). Desde un clon del repo:
+#   docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+services:
+  migrate:
+    image: omni:${OMNI_VERSION}
+    build:
+      context: ../..
+      args: { VERSION: "${OMNI_VERSION}" }
+  api:
+    image: omni:${OMNI_VERSION}
+    pull_policy: never
+  worker:
+    image: omni:${OMNI_VERSION}
+    pull_policy: never
+  cli:
+    image: omni:${OMNI_VERSION}
+    pull_policy: never
+  web:
+    image: omni-web:${OMNI_VERSION}
+    build:
+      context: ../../web
+      args: { VERSION: "${OMNI_VERSION}" }

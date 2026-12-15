@@ -195,6 +195,10 @@ Ningún canal real está activo por defecto. En desarrollo se usa el **simulador
 
 Para probarlo sin cuentas: `make sso-fake` y `OIDC_ALLOW_PRIVATE_NETWORK=true` en `.env`. Pasos y guías por proveedor (Google Workspace, Microsoft Entra ID, Keycloak, Okta, Active Directory): [sso/README.md](sso/README.md).
 
+### Probar la instalación de producción
+
+`make prod-local-up` levanta el Docker Compose de producción (Caddy con HTTPS, imágenes construidas desde tu clon) en `https://localhost:8443`, sin tocar tu entorno de desarrollo. Para instalarlo en un servidor: [self-hosting/README.md](self-hosting/README.md).
+
 ## 9. Flujo diario
 
 ```bash

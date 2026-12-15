@@ -1,0 +1,41 @@
+name: prod-compose
+
+# Prueba de humo de la instalación de producción (spec 0025): construye las dos imágenes,
+# levanta deploy/compose con DOMAIN=localhost y hace lo que haría una persona la primera vez
+# (scripts/prod-local.sh smoke). Solo cuando cambia algo que la afecta, y una vez por semana
+# para detectar imágenes base que dejaron de funcionar.
+on:
+  pull_request:
+    paths:
+      - deploy/**
+      - Dockerfile
+      - web/Dockerfile
+      - migrations/**
+      - cmd/**
+      - scripts/prod-local.sh
+      - .github/workflows/prod-compose.yml
+  schedule:
+    - cron: "17 6 * * 1"   # lunes 03:17 en Argentina
+  workflow_dispatch:
+
+concurrency:
+  group: prod-compose-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Levantar la instalación (imágenes construidas aquí, sin publicar)
+        run: bash scripts/prod-local.sh up
+      - name: Prueba de humo
+        run: bash scripts/prod-local.sh smoke
+      - name: Logs si algo falló
+        if: failure()
+        working-directory: deploy/compose
+        run: docker compose -p omni-prod-local --env-file .env.local logs --no-color --tail=200
