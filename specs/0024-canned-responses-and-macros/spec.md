@@ -1,6 +1,6 @@
 # 0024 · Respuestas predefinidas y macros
 
-**Estado:** Draft · **Módulo dueño:** replies (nuevo; usa conversations por su paquete raíz) · **Depende de:** 0011, 0012, 0014, 0015, 0018, 0019 · **Fecha:** 2026-12-15
+**Estado:** Approved · **Módulo dueño:** replies (nuevo; usa conversations por su paquete raíz) · **Depende de:** 0011, 0012, 0014, 0015, 0018, 0019 · **Fecha:** 2026-12-15
 
 > Backlog: línea 0027 `macros-and-canned` de la [0000](../0000-mvp-scope/spec.md#16-backlog-ordenado-de-specs) (M9, M10, Au5). Las acciones masivas (Cv16) y la «siguiente conversación automática» quedan para una spec propia (ver §15, pregunta 6).
 > Referencias: [chatwoot-canned-macros](../../docs/research/chatwoot-canned-macros.md) (análisis de comportamiento de Chatwoot v4.20.3), [chatwoot-issues](../../docs/research/chatwoot-issues.md) #15919, #15250, #13144, [libredesk-gap-analysis](../../docs/research/libredesk-gap-analysis.md) («macros aplicables con un clic»). Solo comportamiento y diseño; no se copia código.
@@ -163,11 +163,22 @@ Sin flag: no cambia nada hasta que alguien crea una respuesta o una macro. Migra
 
 ## 14. Clarificaciones
 - **2026-12-14 (Diego):** antes de cada spec se analiza cómo lo hace Chatwoot. Análisis en [chatwoot-canned-macros](../../docs/research/chatwoot-canned-macros.md).
+- **2026-12-15 (Diego):** aprobó las 6 recomendaciones de §15 («Para las dos»): compartidas gestionadas por administración y supervisión; respuestas personales y compartidas; una variable sin valor no deja aplicar la macro; todo o nada con el motivo; las acciones de la lista; acciones masivas en una spec propia.
 
-## 15. Preguntas abiertas
+## 15. Preguntas abiertas (decididas el 2026-12-15 con la recomendación)
 1. **Quién gestiona las respuestas compartidas.** Opciones: cualquiera (como Chatwoot); administración y supervisión; solo administración. **Recomiendo administración y supervisión**, y que cada agente tenga sus personales: así nadie reescribe lo que envía el equipo y el supervisor, que es quien conoce las respuestas, no depende del administrador.
 2. **Respuestas personales.** Opciones: solo compartidas; compartidas y personales. **Recomiendo las dos**: cada agente tiene sus frases y no deberían llenar la lista de todos.
 3. **Variable sin valor en una macro.** Opciones: enviar con el hueco vacío; no aplicar la macro en esa conversación. **Recomiendo no aplicarla y decir qué falta**: el agente no ve el texto antes de que salga, así que no debe salir un «Hola ,» sin que nadie lo revise. En el composer sí se puede enviar tras confirmar, porque el agente lo ve.
 4. **Macros: todo o nada, o lo que se pueda.** Opciones: aplicar las acciones posibles y saltar el resto (Chatwoot); todo o nada. **Recomiendo todo o nada con el motivo exacto**: una macro a medias (resuelta pero sin la respuesta, por ejemplo) es peor que ninguna.
 5. **Acciones de la primera versión.** **Recomiendo** enviar mensaje, nota, añadir y quitar etiquetas, prioridad, equipo, asignar (a mí, a alguien o a nadie) y resolver. Adjuntos, posponer y webhooks quedan fuera hasta tener sus piezas.
 6. **Acciones masivas** (resolver, asignar, etiquetar o aplicar una macro a varias conversaciones desde la lista). Opciones: incluirlas aquí; spec propia justo después. **Recomiendo spec propia justo después**: necesitan selección múltiple en la lista y resultado parcial por conversación, y así este PR queda revisable.
+
+## 16. Notas de implementación (2026-12-15)
+- **Errores de aplicar.** Lo que impide aplicar la macro en esa conversación (conversación resuelta, ventana de 24 h cerrada, persona que no es miembro, equipo borrado, variable sin valor, sin permiso…) responde `422 macro_not_applicable` con un error por acción (`actions.<i>` y su motivo), también `conversation_resolved`. No hay `409 conversation_changed`: la conversación se bloquea con `FOR UPDATE` durante toda la aplicación, así que no puede cambiar a mitad. `409 macro_changed` sigue igual.
+- **Mensajes de una macro.** El `client_message_id` sale de un hash de la clave de idempotencia y el índice de la acción, así un reintento no duplica el envío. El origen queda en el evento `macro_applied` de los eventos de la conversación (API); la pantalla todavía no muestra esos eventos, y los mensajes no llevan un campo de origen ni `causation_id`.
+- **Composer.** El menú `/` lee la lista de respuestas una vez y la guarda un minuto; se refresca al crear, editar o borrar desde la misma pestaña. Los eventos `replies.changed` y `macros.changed` en tiempo real quedan para después.
+- **Ajustes.** La tabla de respuestas muestra atajo, título, alcance y fecha del último cambio, pero no quién lo hizo. La marca «Acción rota» del editor de macros queda para después: hoy la vista previa dice qué acción falla y por qué antes de aplicar.
+- **Métricas.** `omni_macro_applications_total` y `omni_replies_inserted_total` quedan para cuando exista la telemetría de uso del composer. Los cambios de compartidas se registran en el log de auditoría sin el texto.
+- **Peso de la primera carga.** Las piezas que la bandeja usa (menú `/`, panel de macros, vista previa) y el adaptador HTTP de respuestas se cargan bajo demanda, y el adaptador de conversaciones también. La carga inicial queda en 248.5 KB gzip, por debajo de main.
+- **E2E.** El recorrido está en `e2e/whatsapp.spec.ts`, después del de WhatsApp, porque necesita una conversación y el Meta falso tiene un solo número.
+- **Guía de prueba local:** [docs/guides/replies/README.md](../../docs/guides/replies/README.md).
