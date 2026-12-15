@@ -258,3 +258,95 @@ test('an admin writes a shared reply and a macro, inserts the reply with / and a
   await page.getByRole('button', { name: 'Sí, archivar' }).click();
   await expect(page.getByRole('heading', { name: 'Bandejas' })).toBeVisible();
 });
+
+// Spec 0026 runs here too, for the same reason: it needs conversations on the fake number.
+test('an agent resolves one conversation and the next opens, then resolves two more at once', async ({ page }) => {
+  const up = await page.request.get(`${META}/_fake/sent`).catch(() => null);
+  test.skip(!up?.ok(), 'the fake Meta is not running (make whatsapp-fake)');
+  await page.request.post(`${META}/_fake/token`, { data: { token: TOKEN, ok: true } });
+
+  const stamp = Date.now();
+  const name = `WhatsApp bulk ${stamp}`;
+  const contacts = ['Ana', 'Bruno', 'Carla'].map((first, i) => ({
+    name: `${first} Masiva ${stamp}`,
+    from: `549117${String(stamp + i).slice(-7)}`,
+  }));
+
+  await login(page);
+  await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
+  await useDemoCompany(page);
+
+  const create = async () => {
+    await page.goto('/settings/inboxes/new');
+    await page.getByRole('radio', { name: 'WhatsApp' }).check();
+    await page.getByRole('button', { name: 'Siguiente' }).click();
+    await page.getByLabel('Identificador del número de teléfono').fill('100000000000001');
+    await page.getByLabel('Identificador de la cuenta de WhatsApp Business').fill('200000000000001');
+    await page.getByLabel('Token de acceso').fill(TOKEN);
+    await page.getByLabel('Clave secreta de la app').fill(APP_SECRET);
+    await page.getByRole('button', { name: 'Siguiente' }).click();
+    await page.getByLabel('Nombre', { exact: true }).fill(name);
+    await page.getByRole('button', { name: 'Siguiente' }).click();
+    await page.getByRole('checkbox', { name: /dev@omni\.local/ }).check();
+    await page.getByRole('button', { name: 'Crear bandeja' }).click();
+  };
+  await create();
+  const taken = page.getByRole('link', { name: 'Ver la bandeja que la tiene' });
+  await expect(page.getByRole('heading', { name }).or(taken)).toBeVisible();
+  if (await taken.isVisible()) {
+    await taken.click();
+    await page.getByRole('button', { name: 'Archivar bandeja' }).click();
+    await page.getByRole('button', { name: 'Sí, archivar' }).click();
+    await expect(page.getByRole('heading', { name: 'Bandejas' })).toBeVisible();
+    await create();
+    await expect(page.getByRole('heading', { name })).toBeVisible();
+  }
+  await page.getByRole('tab', { name: 'Conexión' }).click();
+  const webhook = await page.getByRole('textbox', { name: 'URL del webhook' }).inputValue();
+  expect((await page.request.post(`${META}/_fake/webhook`, { data: { url: webhook } })).ok()).toBe(true);
+  // Three contacts write, one after the other: three conversations.
+  for (const contact of contacts) {
+    const inbound = await page.request.post(`${META}/_fake/inbound`, {
+      data: { from: contact.from, name: contact.name, text: 'Hola, ¿siguen abiertos?' },
+    });
+    expect(((await inbound.json()) as { omni_status: number }).omni_status).toBe(200);
+  }
+
+  await page.goto('/');
+  const row = (contact: { name: string }) => page.locator('[data-conversation-id]').filter({ hasText: contact.name });
+  for (const contact of contacts) await expect(row(contact)).toBeVisible();
+
+  // Resolving the open one opens another of the list (on by default).
+  const [ana, bruno, carla] = contacts as [
+    (typeof contacts)[number],
+    (typeof contacts)[number],
+    (typeof contacts)[number],
+  ];
+  await row(ana).getByRole('link').click();
+  const heading = page.locator('header').getByRole('heading');
+  await expect(heading).toHaveText(ana.name);
+  await page.locator('header').getByRole('button', { name: 'Resolver' }).click();
+  await expect(heading).toHaveText(new RegExp(`${bruno.name}|${carla.name}`));
+  await expect(row(ana)).toHaveCount(0);
+
+  // The other two at once, from the bar.
+  await row(bruno).getByRole('checkbox').check();
+  await row(carla).getByRole('checkbox').check();
+  const bar = page.getByRole('region', { name: 'Conversaciones seleccionadas' });
+  await expect(bar.getByText('2 seleccionadas')).toBeVisible();
+  await bar.getByRole('button', { name: 'Resolver' }).click();
+  await page
+    .getByRole('alertdialog', { name: '¿Resolver 2 conversaciones?' })
+    .getByRole('button', { name: 'Aplicar' })
+    .click();
+  await expect(bar.getByText('2 cambiadas')).toBeVisible();
+  await expect(row(bruno)).toHaveCount(0);
+  await expect(row(carla)).toHaveCount(0);
+
+  // Leave the fake number free for the next run.
+  await page.goto('/settings/inboxes');
+  await page.getByRole('link', { name: `Abrir ${name}` }).click();
+  await page.getByRole('button', { name: 'Archivar bandeja' }).click();
+  await page.getByRole('button', { name: 'Sí, archivar' }).click();
+  await expect(page.getByRole('heading', { name: 'Bandejas' })).toBeVisible();
+});

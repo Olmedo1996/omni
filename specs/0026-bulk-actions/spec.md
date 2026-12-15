@@ -1,6 +1,6 @@
 # 0026 · Acciones masivas y siguiente conversación
 
-**Estado:** Approved · **Módulo dueño:** conversations (las macros llegan por un puerto que bootstrap conecta con replies) · **Depende de:** 0011, 0014, 0015, 0018, 0019, 0024 · **Fecha:** 2026-12-15
+**Estado:** Implemented (2026-12-15; aprobada por Diego el 2026-12-15) · **Módulo dueño:** conversations (las macros llegan por un puerto que bootstrap conecta con replies) · **Depende de:** 0011, 0014, 0015, 0018, 0019, 0024 · **Fecha:** 2026-12-15
 
 > Backlog: parte de la línea 0027 `macros-and-canned` de la [0000](../0000-mvp-scope/spec.md#16-backlog-ordenado-de-specs) que la [0024](../0024-canned-responses-and-macros/spec.md) dejó para una spec propia (Cv16 y «siguiente conversación automática»).
 > Referencias: [chatwoot-bulk-actions](../../docs/research/chatwoot-bulk-actions.md) (análisis de comportamiento de Chatwoot v4.20.3), [chatwoot-features](../../docs/research/chatwoot-features.md) Cv16, [UX_PRINCIPLES](../../docs/design/UX_PRINCIPLES.md) §1. Solo comportamiento; no se copia código.
@@ -193,3 +193,17 @@ Además, al resolver una conversación el agente vuelve a la lista y elige la si
 4. **¿Macros que envían mensajes, en lote?** Opciones: (a) permitirlas, con una confirmación aparte que dice a cuántos clientes se escribe; (b) no permitir en lote macros que envían o anotan. **Recomiendo (a)**: es el caso más útil («responder y cerrar» tras una incidencia), cada mensaje va a su propia conversación con su ventana de canal, y el máximo de 100 evita que sea una campaña.
 5. **Siguiente conversación al resolver.** Opciones: (a) activada por defecto, con opción para apagarla guardada en el navegador; (b) desactivada por defecto; (c) guardada en el servidor por persona. **Recomiendo (a)**: es lo que piden nuestros principios de UX y guardarla en el navegador no necesita tabla ni API. Si más adelante hay preferencias de persona en el servidor (notificaciones, spec 0030), se mueve allí.
 6. **¿Qué pasa con la selección tras el resultado?** Opciones: (a) se quitan las que salieron bien y quedan marcadas las que fallaron; (b) se limpia toda. **Recomiendo (a)**: deja listo el reintento o la corrección sin volver a buscarlas.
+
+## 16. Notas de implementación (2026-12-15)
+- **Operación guardada.** `bulk_operations` guarda la acción como texto (no `jsonb`) y la fila se crea solo cuando la primera conversación cambia o ya estaba así; una petición que no toca nada no deja rastro. Los ítems guardan solo `changed` y `unchanged`, sin motivo: las que fallaron se vuelven a intentar si se repite la petición con la misma clave, que es lo que pide «reintentar». La limpieza borra las operaciones de más de 30 días.
+- **Respuesta.** Los `items` no llevan `conversation_id`: van en el mismo orden que `conversation_ids` de la petición. Así una respuesta no confirma que existe una conversación de otra empresa (suite de aislamiento).
+- **Motivos.** Asignar a alguien que no existe sale como `not_inbox_member` en ese ítem. Un equipo que no existe en la empresa responde `422 unknown_team` para toda la petición, porque es un error del pedido y no de una conversación. Si la macro cambia de versión a mitad de la operación, las que faltan salen `macro_not_applicable` con detalle `macro_changed`; si ya había cambiado antes de empezar, `409 macro_changed`. Sin permiso sobre la conversación sale `not_owner` (asignada a otra persona) o `forbidden` (no la puede tocar).
+- **Barra.** La columna de la lista es estrecha en cualquier pantalla, así que la barra siempre muestra un botón principal (**Resolver**, o **Reabrir** en el filtro Resueltas) y el menú **Acciones** con el resto. Asignar, Equipo, Prioridad y Macro muestran su lista dentro del mismo menú, con **Volver**, en lugar de submenús: así la primera carga no trae los submenús de Radix (queda en 249.1 KB gzip, límite 250 KB de la ADR-0023).
+- **Asignar.** La lista de personas es la intersección de los miembros de las bandejas de lo seleccionado; mientras carga, lo dice.
+- **Confirmaciones.** Con más de una conversación siempre se confirma; con una sola, solo si es una macro que envía mensajes. Una macro que envía pide su propia confirmación con el número de clientes, aunque sea una.
+- **Seleccionar las cargadas** aparece en la barra, así que se ve cuando ya hay al menos una seleccionada (o con `x`).
+- **Paleta.** `CommandPalette` no tiene secciones; las acciones de la selección van primero con el prefijo «Seleccionadas (N): …».
+- **Siguiente conversación.** La opción está en el menú de la cuenta como «Al resolver: abrir la siguiente / quedarme en la conversación», guardada en el navegador (`omni.nextOnResolve`). Se abre la siguiente que sigue en la lista; si no hay, la anterior; si no queda ninguna, la bandeja. Funciona al resolver desde la cabecera, la paleta, el panel de macros y en lote cuando la abierta sale de la lista.
+- **E2E.** El recorrido está en `e2e/whatsapp.spec.ts`, después del de macros, porque necesita conversaciones y el Meta falso tiene un solo número.
+- **Guía de prueba local:** [docs/guides/bulk/README.md](../../docs/guides/bulk/README.md).
+

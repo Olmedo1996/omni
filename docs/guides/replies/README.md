@@ -55,5 +55,5 @@ Probar lo que la protege:
 ## Lo que todavía no hace
 
 - Las listas no se actualizan en vivo en otras pestañas: se refrescan en un minuto o al recargar.
-- No hay acciones masivas sobre varias conversaciones (spec propia, la siguiente).
+- Las acciones masivas sobre varias conversaciones están en su propia guía: [../bulk/README.md](../bulk/README.md).
 - La tabla no dice quién cambió cada respuesta por última vez.
