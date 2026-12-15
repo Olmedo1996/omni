@@ -175,7 +175,7 @@ ConversationEvent:
       format: uuid
     kind:
       type: string
-      enum: [created, reopened, resolved, claimed, assigned, transferred, unassigned, team_changed]
+      enum: [created, reopened, resolved, claimed, assigned, transferred, unassigned, team_changed, macro_applied]
     actor_type:
       type: string
       enum: [contact, user, system]
@@ -187,7 +187,7 @@ ConversationEvent:
       type: string
       format: uuid
       nullable: true
-      description: Who it was assigned or transferred to; for team_changed, the new team (null = taken out of its team).
+      description: Who it was assigned or transferred to; for team_changed, the new team (null = taken out of its team); for macro_applied, the macro.
     created_at:
       type: string
       format: date-time

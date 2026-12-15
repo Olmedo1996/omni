@@ -287,7 +287,7 @@ export interface Problem {
   trace_id?: string;
   /** Ids a client needs to act on the error, for example inbox_id in already_connected. Only on 4xx. */
   meta?: ProblemMeta;
-  /** Only for validation_failed. One entry per invalid field. */
+  /** For validation_failed, one entry per invalid field. For macro_not_applicable, one entry per action that cannot be applied, with field actions.<index> and the reason as code. */
   errors?: FieldError[];
 }
 
@@ -1255,6 +1255,7 @@ export const ConversationEventKind = {
   transferred: 'transferred',
   unassigned: 'unassigned',
   team_changed: 'team_changed',
+  macro_applied: 'macro_applied',
 } as const;
 
 export type ConversationEventActorType = typeof ConversationEventActorType[keyof typeof ConversationEventActorType];
@@ -1273,7 +1274,7 @@ export interface ConversationEvent {
   /** @nullable */
   actor_id?: string | null;
   /**
-     * Who it was assigned or transferred to; for team_changed, the new team (null = taken out of its team).
+     * Who it was assigned or transferred to; for team_changed, the new team (null = taken out of its team); for macro_applied, the macro.
      * @nullable
      */
   target_id?: string | null;
@@ -1295,6 +1296,258 @@ export interface SetTeamRequest {
      * @nullable
      */
   team_id: string | null;
+}
+
+/**
+ * shared is seen by the whole company; personal only by its owner, nobody else (spec 0024 §3).
+ */
+export type Scope = typeof Scope[keyof typeof Scope];
+
+
+export const Scope = {
+  shared: 'shared',
+  personal: 'personal',
+} as const;
+
+export type ReplyScope = Scope;
+
+/**
+ * A canned reply (spec 0024 §5.1). The body may use the variables of §5.3, which the client renders.
+ */
+export interface CannedReply {
+  id: string;
+  scope: Scope;
+  /** @pattern ^[a-z0-9_-]{1,32}$ */
+  shortcut: string;
+  /** @maxLength 80 */
+  title: string;
+  /** @maxLength 4096 */
+  body: string;
+  version: number;
+  updated_at: string;
+}
+
+export interface CannedReplyList {
+  items: CannedReply[];
+}
+
+export interface CreateReplyRequest {
+  scope: Scope;
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  shortcut: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  title: string;
+  /**
+     * @minLength 1
+     * @maxLength 4096
+     */
+  body: string;
+}
+
+/**
+ * Replaces the shortcut, the title and the body at the version the person read.
+ */
+export interface UpdateReplyRequest {
+  version: number;
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  shortcut: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  title: string;
+  /**
+     * @minLength 1
+     * @maxLength 4096
+     */
+  body: string;
+}
+
+export type MacroActionType = typeof MacroActionType[keyof typeof MacroActionType];
+
+
+export const MacroActionType = {
+  send_message: 'send_message',
+  add_note: 'add_note',
+  add_tags: 'add_tags',
+  remove_tags: 'remove_tags',
+  set_priority: 'set_priority',
+  set_team: 'set_team',
+  assign: 'assign',
+  resolve: 'resolve',
+} as const;
+
+export type MacroActionPriority = typeof MacroActionPriority[keyof typeof MacroActionPriority];
+
+
+export const MacroActionPriority = {
+  none: 'none',
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+  urgent: 'urgent',
+} as const;
+
+export type MacroActionTo = typeof MacroActionTo[keyof typeof MacroActionTo];
+
+
+export const MacroActionTo = {
+  me: 'me',
+  user: 'user',
+  nobody: 'nobody',
+} as const;
+
+/**
+ * One step of a macro (spec 0024 §5.4). Only the fields of its type count: body for send_message and add_note; tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (absent or null = out of its team); to, and user_id when to is user, for assign.
+ */
+export interface MacroAction {
+  type: MacroActionType;
+  /** @maxLength 4096 */
+  body?: string;
+  /**
+     * @maxItems 10
+     * @items.maxLength 32
+     */
+  tags?: string[];
+  priority?: MacroActionPriority;
+  /** @nullable */
+  team_id?: string | null;
+  to?: MacroActionTo;
+  /** @nullable */
+  user_id?: string | null;
+}
+
+export interface Macro {
+  id: string;
+  scope: Scope;
+  /** @maxLength 80 */
+  name: string;
+  /**
+     * @minItems 1
+     * @maxItems 10
+     */
+  actions: MacroAction[];
+  version: number;
+  updated_at: string;
+}
+
+export interface MacroList {
+  items: Macro[];
+}
+
+export interface CreateMacroRequest {
+  scope: Scope;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  name: string;
+  /**
+     * @minItems 1
+     * @maxItems 10
+     */
+  actions: MacroAction[];
+}
+
+/**
+ * Replaces the name and the actions at the version the person read.
+ */
+export interface UpdateMacroRequest {
+  version: number;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  name: string;
+  /**
+     * @minItems 1
+     * @maxItems 10
+     */
+  actions: MacroAction[];
+}
+
+/**
+ * Why an action cannot be applied to this conversation (spec 0024 §4).
+ */
+export type MacroProblemReason = typeof MacroProblemReason[keyof typeof MacroProblemReason];
+
+
+export const MacroProblemReason = {
+  variable_missing: 'variable_missing',
+  forbidden: 'forbidden',
+  not_assignable: 'not_assignable',
+  unknown_team: 'unknown_team',
+  conversation_resolved: 'conversation_resolved',
+  reply_window_closed: 'reply_window_closed',
+  contact_blocked: 'contact_blocked',
+  not_assignee: 'not_assignee',
+  too_many_tags: 'too_many_tags',
+  invalid: 'invalid',
+} as const;
+
+export interface MacroPreviewAction {
+  /** @minimum 0 */
+  index: number;
+  action: MacroAction;
+  /** Variables of the text without a value for this conversation. */
+  missing_variables: string[];
+  problem?: MacroProblemReason;
+}
+
+/**
+ * What applying the macro would do now; nothing was changed. The texts have the variables of the conversation.
+ */
+export interface MacroPreview {
+  macro_id: string;
+  macro_version: number;
+  applicable: boolean;
+  actions: MacroPreviewAction[];
+}
+
+export interface ApplyMacroRequest {
+  /**
+     * Generated by the client when the preview opens. The same key returns the first result and applies nothing again.
+     * @minLength 1
+     * @maxLength 100
+     */
+  idempotency_key: string;
+  macro_version: number;
+}
+
+/**
+ * applied changed something; unchanged means it was already so.
+ */
+export type MacroActionResultOutcome = typeof MacroActionResultOutcome[keyof typeof MacroActionResultOutcome];
+
+
+export const MacroActionResultOutcome = {
+  applied: 'applied',
+  unchanged: 'unchanged',
+} as const;
+
+export interface MacroActionResult {
+  /** @minimum 0 */
+  index: number;
+  action: MacroActionType;
+  /** applied changed something; unchanged means it was already so. */
+  outcome: MacroActionResultOutcome;
+}
+
+export interface MacroApplication {
+  macro_id: string;
+  conversation_id: string;
+  /** The key had already been used; this is the first result and nothing was applied again. */
+  duplicate: boolean;
+  results: MacroActionResult[];
 }
 
 /**
@@ -1777,6 +2030,21 @@ export type ListConversationsTeam = typeof ListConversationsTeam[keyof typeof Li
 export const ListConversationsTeam = {
   mine: 'mine',
   none: 'none',
+} as const;
+
+export type ListRepliesParams = {
+  /** @maxLength 100 */
+  q?: string;
+  scope?: ListRepliesScope;
+};
+
+export type ListRepliesScope = typeof ListRepliesScope[keyof typeof ListRepliesScope];
+
+
+export const ListRepliesScope = {
+  all: 'all',
+  shared: 'shared',
+  mine: 'mine',
 } as const;
 
 export type ListConversationMessagesParams = {

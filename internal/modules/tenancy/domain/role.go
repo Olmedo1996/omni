@@ -84,20 +84,20 @@ var permissions = map[Role]map[Permission]bool{
 		PermConversationsRead: true, PermConversationsWrite: true,
 		PermTeamsRead: true, PermTeamsManage: true,
 		PermAuthSettingsManage: true,
-		PermRepliesRead: true, PermRepliesWriteOwn: true, PermRepliesManage: true,
+		PermRepliesRead:        true, PermRepliesWriteOwn: true, PermRepliesManage: true,
 	},
 	RoleSupervisor: {
 		PermTenantRead: true, PermMembersRead: true, PermInboxesRead: true,
 		PermContactsRead: true, PermContactsWrite: true, PermContactsBlock: true,
 		PermConversationsRead: true, PermConversationsWrite: true,
-		PermTeamsRead: true,
+		PermTeamsRead:   true,
 		PermRepliesRead: true, PermRepliesWriteOwn: true, PermRepliesManage: true,
 	},
 	RoleAgent: {
 		PermTenantRead: true, PermMembersRead: true, PermInboxesRead: true,
 		PermContactsRead: true, PermContactsWrite: true,
 		PermConversationsRead: true, PermConversationsWrite: true,
-		PermTeamsRead: true,
+		PermTeamsRead:   true,
 		PermRepliesRead: true, PermRepliesWriteOwn: true,
 	},
 }

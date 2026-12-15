@@ -7,6 +7,7 @@ import (
 	"context"
 	"log/slog"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 
@@ -14,12 +15,14 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/conversations"
 	"github.com/Olmedo1996/omni/internal/modules/identity"
 	"github.com/Olmedo1996/omni/internal/modules/inboxes"
+	replieshttp "github.com/Olmedo1996/omni/internal/modules/replies/adapters/http"
 	rjobs "github.com/Olmedo1996/omni/internal/modules/replies/adapters/jobs"
 	"github.com/Olmedo1996/omni/internal/modules/replies/adapters/postgres"
 	"github.com/Olmedo1996/omni/internal/modules/replies/app"
 	"github.com/Olmedo1996/omni/internal/modules/teams"
 	"github.com/Olmedo1996/omni/internal/modules/tenancy"
 	"github.com/Olmedo1996/omni/internal/platform/clock"
+	"github.com/Olmedo1996/omni/internal/platform/httpx"
 	"github.com/Olmedo1996/omni/internal/platform/id"
 	"github.com/Olmedo1996/omni/internal/platform/jobs"
 	"github.com/Olmedo1996/omni/internal/platform/tx"
@@ -60,6 +63,18 @@ func New(d Deps) *Module {
 		Conversations: conversationsAdapter{d.Conversations},
 		Clock:         d.Clock, IDs: id.Random{}, Logger: d.Logger,
 	})}
+}
+
+// Mount registers the replies and macros HTTP routes on r, behind the API middlewares.
+func (m *Module) Mount(r chi.Router) {
+	r.Group(func(r chi.Router) {
+		r.Use(replieshttp.BodyLimit)
+		replieshttp.HandlerWithOptions(replieshttp.NewStrictHandlerWithOptions(
+			replieshttp.NewServer(m.svc), nil, replieshttp.StrictHTTPServerOptions{
+				RequestErrorHandlerFunc:  httpx.RequestErrorHandler,
+				ResponseErrorHandlerFunc: httpx.ResponseErrorHandler(m.logger),
+			}), replieshttp.ChiServerOptions{BaseRouter: r, ErrorHandlerFunc: httpx.RequestErrorHandler})
+	})
 }
 
 // AddWorkers registers the daily purge of macro applications.
