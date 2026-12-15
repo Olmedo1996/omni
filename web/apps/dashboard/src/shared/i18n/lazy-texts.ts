@@ -4,12 +4,14 @@
 // the texts are there before its first render, in both languages.
 import i18n from './index';
 
+import { inboxHealth as enInboxHealth } from './locales/en/inbox-health';
 import { ssoSettings as enSsoSettings } from './locales/en/sso-settings';
+import { inboxHealth as esInboxHealth } from './locales/es/inbox-health';
 import { ssoSettings as esSsoSettings } from './locales/es/sso-settings';
 
 export const lazyTexts = {
-  es: { ssoSettings: esSsoSettings },
-  en: { ssoSettings: enSsoSettings },
+  es: { ssoSettings: esSsoSettings, inboxHealth: esInboxHealth },
+  en: { ssoSettings: enSsoSettings, inboxHealth: enInboxHealth },
 };
 
 /** Adds the lazy texts to i18next. Safe to call more than once. */

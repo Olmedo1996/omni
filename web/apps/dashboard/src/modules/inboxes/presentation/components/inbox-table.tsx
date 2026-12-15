@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { Inbox } from '../../domain/inbox';
 import { useProviderText } from '../view-models/provider-text';
+import { HealthDot } from './health-dot';
 import { StatusBadge } from './status-badge';
 
 /** The inboxes of the company; each name opens its detail. */
@@ -18,6 +19,7 @@ export function InboxTable({ inboxes }: { inboxes: Inbox[] }) {
           <TableHead scope="col">{t('inboxes.list.name')}</TableHead>
           <TableHead scope="col">{t('inboxes.list.channel')}</TableHead>
           <TableHead scope="col">{t('inboxes.list.status')}</TableHead>
+          <TableHead scope="col">{t('inboxes.list.health')}</TableHead>
           <TableHead scope="col">{t('inboxes.list.members')}</TableHead>
         </TableRow>
       </TableHeader>
@@ -37,6 +39,9 @@ export function InboxTable({ inboxes }: { inboxes: Inbox[] }) {
             <TableCell>{provider.name(inbox.connection.provider)}</TableCell>
             <TableCell>
               <StatusBadge inbox={inbox} />
+            </TableCell>
+            <TableCell>
+              {inbox.archived || inbox.connection.status !== 'active' ? null : <HealthDot state={inbox.healthState} />}
             </TableCell>
             <TableCell>{t('inboxes.list.memberCount', { count: inbox.memberCount })}</TableCell>
           </TableRow>

@@ -21,6 +21,7 @@ import {
   AlreadyActiveError,
   AlreadyConnectedError,
   CapabilityUnsupportedError,
+  CheckTooSoonError,
   CredentialsMissingPermissionError,
   CredentialsRejectedError,
   ExternalIdInUseError,
@@ -38,10 +39,12 @@ import {
   ProviderUnavailableError,
   RateLimitedError,
   ReceiptNotReplayableError,
+  StaleConnectionError,
   UnknownProviderError,
   ValidationError,
   VersionConflictError,
 } from '../domain/errors';
+import { HEALTH_STATES } from '../domain/health';
 import type {
   Connection,
   Inbox,
@@ -92,6 +95,7 @@ const CODES: Record<string, () => Error> = {
   credentials_missing_permission: () => new CredentialsMissingPermissionError(),
   not_connected: () => new NotConnectedError(),
   capability_unsupported: () => new CapabilityUnsupportedError(),
+  stale_connection: () => new StaleConnectionError(),
 };
 
 /** Translates a failed response (problem+json) into a domain error. */
@@ -107,6 +111,10 @@ export function toError(res: Res): Error {
   if (code === 'rate_limited') {
     const secs = Number.parseInt(res.headers.get('Retry-After') ?? '', 10);
     return new RateLimitedError(Number.isFinite(secs) && secs > 0 ? secs : 60);
+  }
+  if (code === 'check_too_soon') {
+    const secs = Number.parseInt(res.headers.get('Retry-After') ?? '', 10);
+    return new CheckTooSoonError(Number.isFinite(secs) && secs > 0 ? secs : 60);
   }
   if (code === 'already_connected') {
     const meta = isRec(res.data) && isRec(res.data.meta) ? res.data.meta : {};
@@ -134,7 +142,7 @@ function strings(v: unknown): Record<string, string> | undefined {
 
 const REGISTRATION_CODES: readonly WebhookRegistrationCode[] = ['url_rejected', 'credentials_rejected', 'unavailable'];
 
-function toRegistration(r: unknown): WebhookRegistration | null {
+export function toRegistration(r: unknown): WebhookRegistration | null {
   if (!isRec(r) || (r.state !== 'pending' && r.state !== 'registered' && r.state !== 'failed')) return null;
   const code = REGISTRATION_CODES.find((c) => c === r.code) ?? null;
   // A failure always has a reason; one the screen does not know reads as "unavailable".
@@ -183,6 +191,8 @@ function toInbox(res: Res, i: unknown = res.data): Inbox {
     myAccess: i.my_access === 'admin' ? 'admin' : 'member',
     connection: toConnection(res, i.connection),
     createdAt: new Date(i.created_at),
+    healthState: HEALTH_STATES.find((h) => h === i.health_state) ?? 'unknown',
+    silenceAlertHours: typeof i.silence_alert_hours === 'number' ? i.silence_alert_hours : null,
   };
 }
 
@@ -263,6 +273,7 @@ export class HttpInboxesApiAdapter implements InboxesApiPort {
       reopen_window_days: changes.reopenWindowDays,
       sender_name_style: changes.senderNameStyle,
       business_name: changes.businessName,
+      silence_alert_hours: changes.silenceAlertHours,
     });
     ensureStatus(res, 200);
     return toInbox(res);

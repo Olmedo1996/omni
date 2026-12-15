@@ -8,12 +8,15 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useActiveTenant } from '@/modules/tenancy';
+import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
 import { useTranslateMessage } from '@/shared/i18n/message';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
 
 import { InboxTable } from '../components/inbox-table';
 import { useInboxes, useProviders } from '../hooks/queries';
 import { errorMessage } from '../view-models/messages';
+
+loadLazyTexts();
 
 /** /settings/inboxes (spec 0008 §9): the inboxes the person can see; admins also create. */
 export function InboxesPage() {
