@@ -26,3 +26,9 @@ bin/
 # Playwright
 playwright-report/
 test-results/
+
+# Binaries that `go build ./cmd/...` leaves in the repo root
+/omni
+/fakeoidc
+/fakemeta
+/faketelegram
