@@ -3,7 +3,8 @@
 # configuration is not baked in: deploy/compose/Caddyfile is mounted at /etc/caddy/Caddyfile.
 # Build: docker build -t omni-web web/
 
-FROM node:26-bookworm-slim AS build
+# Static files: built once on the machine's own platform for every target platform.
+FROM --platform=$BUILDPLATFORM node:26-bookworm-slim AS build
 WORKDIR /web
 ENV CI=true
 # Behind a proxy that inspects TLS, pass its CA: docker build --secret id=ca,src=ca.crt
