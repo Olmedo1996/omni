@@ -158,7 +158,8 @@ test('an admin writes a shared reply and a macro, inserts the reply with / and a
   await replyForm.getByLabel('Texto', { exact: true }).fill('Hola {{contact.first_name}}, tu pedido ya salió.');
   await replyForm.getByRole('button', { name: 'Guardar' }).click();
   await expect(page.getByText('Respuesta creada.')).toBeVisible();
-  await expect(page.getByRole('cell', { name: `/${shortcut}` })).toBeVisible();
+  // exact: the actions cell is named after the shortcut too («Editar /atajo»).
+  await expect(page.getByRole('cell', { name: `/${shortcut}`, exact: true })).toBeVisible();
 
   // A macro: a message, a tag and resolve, from Settings → Macros.
   await page.goto('/settings/macros');
@@ -173,7 +174,7 @@ test('an admin writes a shared reply and a macro, inserts the reply with / and a
   await page.getByRole('option', { name: 'Resolver' }).click();
   await macroForm.getByRole('button', { name: 'Guardar' }).click();
   await expect(page.getByText('Macro creada.')).toBeVisible();
-  await expect(page.getByRole('cell', { name: macro })).toBeVisible();
+  await expect(page.getByRole('table').getByText(macro, { exact: true })).toBeVisible();
 
   // A WhatsApp conversation to use them on.
   const create = async () => {
