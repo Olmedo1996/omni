@@ -1,0 +1,134 @@
+import { Button } from '@omni/ui/components/button';
+import { Field, FieldDescription, FieldError, FieldLabel } from '@omni/ui/components/field';
+import { FormError } from '@omni/ui/components/form-alert';
+import { SelectField } from '@omni/ui/components/select-field';
+import { TextField } from '@omni/ui/components/text-field';
+import { Textarea } from '@omni/ui/components/textarea';
+import { type FormEvent, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import {
+  MAX_BODY,
+  MAX_SHORTCUT,
+  MAX_TITLE,
+  type ReplyFields,
+  render,
+  type Scope,
+  type Values,
+} from '../../domain/reply';
+import { insertAtCaret, VariablePicker } from './variable-picker';
+
+/** Sample data for the preview of a text in settings. */
+export const SAMPLE_VALUES: Values = {
+  'contact.name': 'Ana María López',
+  'contact.first_name': 'Ana',
+  'contact.last_name': 'María López',
+  'contact.email': 'ana@example.com',
+  'contact.phone': '+54 11 5555-0000',
+  'agent.name': 'Diego Pérez',
+  'agent.first_name': 'Diego',
+  'inbox.name': 'Soporte',
+  'conversation.number': '42',
+};
+
+/** Shortcut, title, text and, for who manages shared ones, the scope (spec 0024 §9). */
+export function ReplyForm({
+  initial,
+  scopes,
+  busy,
+  error,
+  fieldErrors,
+  onSubmit,
+  onCancel,
+}: {
+  initial?: ReplyFields;
+  /** The scopes the person may choose; with one, there is nothing to choose. */
+  scopes: readonly Scope[];
+  busy: boolean;
+  error?: string;
+  fieldErrors: Record<string, string | undefined>;
+  onSubmit: (fields: ReplyFields) => void;
+  onCancel: () => void;
+}) {
+  const { t } = useTranslation();
+  const [scope, setScope] = useState<Scope>(initial?.scope ?? scopes[0] ?? 'personal');
+  const [body, setBody] = useState(initial?.body ?? '');
+  const area = useRef<HTMLTextAreaElement>(null);
+  const submit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    onSubmit({
+      scope,
+      shortcut: String(data.get('shortcut') ?? '')
+        .trim()
+        .toLowerCase(),
+      title: String(data.get('title') ?? '').trim(),
+      body: body.trim(),
+    });
+  };
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+      {scopes.length > 1 && !initial ? (
+        <SelectField
+          id="reply-scope"
+          label={t('replies.settings.scope')}
+          value={scope}
+          onValueChange={(v) => setScope(v as Scope)}
+          options={scopes.map((s) => ({ value: s, label: t(`replies.scopes.${s}`) }))}
+        />
+      ) : null}
+      <TextField
+        id="reply-shortcut"
+        name="shortcut"
+        label={t('replies.settings.shortcut')}
+        hint={t('replies.settings.shortcutHint')}
+        defaultValue={initial?.shortcut ?? ''}
+        maxLength={MAX_SHORTCUT}
+        autoComplete="off"
+        required
+        error={fieldErrors.shortcut}
+      />
+      <TextField
+        id="reply-title"
+        name="title"
+        label={t('replies.settings.titleField')}
+        defaultValue={initial?.title ?? ''}
+        maxLength={MAX_TITLE}
+        required
+        error={fieldErrors.title}
+      />
+      <Field data-invalid={fieldErrors.body ? true : undefined}>
+        <FieldLabel htmlFor="reply-body">{t('replies.settings.body')}</FieldLabel>
+        <Textarea
+          ref={area}
+          id="reply-body"
+          rows={5}
+          value={body}
+          maxLength={MAX_BODY}
+          required
+          aria-invalid={fieldErrors.body ? true : undefined}
+          onChange={(e) => setBody(e.target.value)}
+        />
+        {fieldErrors.body ? <FieldError>{fieldErrors.body}</FieldError> : null}
+        <VariablePicker onPick={(token) => setBody(insertAtCaret(area.current, body, token))} />
+      </Field>
+      {body.trim() !== '' ? (
+        <Field>
+          <FieldLabel>{t('replies.settings.previewTitle')}</FieldLabel>
+          <FieldDescription className="whitespace-pre-wrap rounded-md border bg-muted/40 p-3 text-foreground">
+            {render(body, SAMPLE_VALUES).text}
+          </FieldDescription>
+        </Field>
+      ) : null}
+      {error ? <FormError message={error} /> : null}
+      <div className="flex justify-end gap-2">
+        <Button type="button" variant="ghost" onClick={onCancel}>
+          {t('replies.settings.cancel')}
+        </Button>
+        <Button type="submit" disabled={busy}>
+          {busy ? t('replies.settings.saving') : t('replies.settings.save')}
+        </Button>
+      </div>
+    </form>
+  );
+}

@@ -5,12 +5,19 @@ import { MessageSquareIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useContact } from '@/modules/contacts';
+import { useCurrentUser } from '@/modules/identity';
+import { useInbox } from '@/modules/inboxes';
+import { buildReplyValues, ComposerReplyMenu, useUnresolvedLabels } from '@/modules/replies';
 import { useTeams } from '@/modules/teams';
+import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
 
 import {
+  type Conversation,
   type ConversationFilter,
   lastContactSeq,
+  type OutgoingMessage,
   parseTeamScope,
   type TeamScope,
   teamScopeParam,
@@ -29,7 +36,54 @@ import { ConversationList, FilterBar } from './conversation-list';
 import { InboxCommands } from './inbox-commands';
 import { TemplatePicker } from './template-picker';
 
-function OpenConversation({ id, team }: { id: string; team: string | undefined }) {
+// The canned replies and macros texts (spec 0024) load with the inbox, not with the app.
+loadLazyTexts();
+
+/**
+ * The composer of the open conversation, with the `/` menu of canned replies: the variables are
+ * filled with what the app already knows of the contact, the inbox and who writes (spec 0024 §4).
+ */
+function ReplyingComposer({
+  c,
+  lastSeenSeq,
+  hint,
+  openReplies,
+  send,
+}: {
+  c: Conversation;
+  lastSeenSeq: number;
+  hint: string | null;
+  openReplies: number;
+  send: (m: OutgoingMessage) => Promise<unknown>;
+}) {
+  const contact = useContact(c.contactId).data;
+  const inbox = useInbox(c.inboxId).data;
+  const me = useCurrentUser().data;
+  const unresolved = useUnresolvedLabels();
+  const values = buildReplyValues({
+    contactName: contact?.name,
+    contactEmail: contact?.email,
+    contactPhone: contact?.phone,
+    agentName: me?.displayName,
+    inboxName: inbox?.name,
+    number: c.number,
+  });
+  return (
+    <Composer
+      lastSeenSeq={lastSeenSeq}
+      disabledHint={hint}
+      window={c.replyWindow}
+      channel={c.channel}
+      templatePicker={(p) => <TemplatePicker inboxId={c.inboxId} {...p} />}
+      replyMenu={(p) => <ComposerReplyMenu values={values} {...p} />}
+      unresolved={unresolved}
+      openReplies={openReplies}
+      send={send}
+    />
+  );
+}
+
+function OpenConversation({ id, team, openReplies }: { id: string; team: string | undefined; openReplies: number }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const conv = useConversation(id);
@@ -70,12 +124,11 @@ function OpenConversation({ id, team }: { id: string; team: string | undefined }
         loadingOlder={thread.isFetchingNextPage}
         onOlder={() => void thread.fetchNextPage()}
       />
-      <Composer
+      <ReplyingComposer
+        c={c}
         lastSeenSeq={lastContactSeq(thread.messages)}
-        disabledHint={hint}
-        window={c.replyWindow}
-        channel={c.channel}
-        templatePicker={(p) => <TemplatePicker inboxId={c.inboxId} {...p} />}
+        hint={hint}
+        openReplies={openReplies}
         send={(m) => send.mutateAsync(m)}
       />
     </>
@@ -112,6 +165,8 @@ export function InboxPage() {
   const navigate = useNavigate();
   const [palette, setPalette] = useState(false);
   const [help, setHelp] = useState(false);
+  // The palette's "Insert reply…" bumps this; the composer opens its `/` menu.
+  const [openReplies, setOpenReplies] = useState(0);
   // Same query as the list, so it costs nothing: j/k move through what the list shows.
   const ids = useConversationList(filter, scope).data?.pages.flatMap((p) => p.items.map((c) => c.id)) ?? [];
   const move = useCallback(
@@ -156,7 +211,7 @@ export function InboxPage() {
         }
       >
         {id ? (
-          <OpenConversation key={id} id={id} team={team} />
+          <OpenConversation key={id} id={id} team={team} openReplies={openReplies} />
         ) : (
           <Empty>
             <EmptyHeader>
@@ -177,6 +232,7 @@ export function InboxPage() {
         onTeam={(value) => void navigate({ to: '/', search: { team: value } })}
         onMove={move}
         onHelp={() => setHelp(true)}
+        onInsertReply={() => setOpenReplies((n) => n + 1)}
       />
       <ShortcutsHelp open={help} onOpenChange={setHelp} />
     </>
