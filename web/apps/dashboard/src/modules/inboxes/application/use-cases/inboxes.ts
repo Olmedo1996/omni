@@ -9,6 +9,7 @@ export type UpdateInbox = (id: string, changes: InboxChanges, version: number) =
 export type ListInboxMembers = (id: string) => Promise<InboxMember[]>;
 export type AddInboxMembers = (id: string, userIds: string[]) => Promise<InboxMember[]>;
 export type RemoveInboxMember = (id: string, userId: string) => Promise<void>;
+export type UpdateInboxMember = (id: string, userId: string, autoAssign: boolean) => Promise<InboxMember[]>;
 export type DisconnectInbox = (id: string) => Promise<void>;
 export type ReconnectInbox = (id: string, input: Reconnection) => Promise<Inbox>;
 export type ReplaceInboxCredentials = (id: string, credentials: Record<string, string>) => Promise<Inbox>;
@@ -75,6 +76,11 @@ export function createAddInboxMembers(api: InboxesApiPort): AddInboxMembers {
 
 export function createRemoveInboxMember(api: InboxesApiPort): RemoveInboxMember {
   return (id, userId) => api.removeMember(id, userId);
+}
+
+export function createUpdateInboxMember(api: InboxesApiPort): UpdateInboxMember {
+  return async (id, userId, autoAssign) =>
+    (await api.updateMember(id, userId, autoAssign)).sort(byName((m) => m.displayName));
 }
 
 export function createDisconnectInbox(api: InboxesApiPort): DisconnectInbox {

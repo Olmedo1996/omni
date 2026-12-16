@@ -67,6 +67,9 @@ func TestRealtime_AuthorizedFanout(t *testing.T) {
 	agent.Activate(tenant)
 	outsider.Activate(other)
 	path := connectSimulator(t, admin, "sim-rt")
+	// Without automatic assignment (spec 0027): the agent who connects below would receive the
+	// conversation, and its conversation.updated would come before the events this test counts.
+	e.Exec(`UPDATE inboxes SET auto_assign = false WHERE tenant_id = $1`, tenant)
 	srv := httptest.NewServer(e.Handler)
 	defer srv.Close()
 	ctx := context.Background()

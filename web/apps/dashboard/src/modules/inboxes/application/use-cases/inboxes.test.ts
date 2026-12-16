@@ -34,6 +34,8 @@ const inbox = (name: string, archived = false): Inbox => ({
   createdAt: new Date(0),
   healthState: 'ok',
   silenceAlertHours: null,
+  autoAssign: false,
+  autoAssignMaxPerAgent: null,
 });
 
 describe('inboxes use cases', () => {

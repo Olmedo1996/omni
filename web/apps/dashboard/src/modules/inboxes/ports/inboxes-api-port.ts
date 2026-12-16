@@ -13,6 +13,8 @@ export interface InboxesApiPort {
   listMembers(id: string): Promise<InboxMember[]>;
   addMembers(id: string, userIds: string[]): Promise<InboxMember[]>;
   removeMember(id: string, userId: string): Promise<void>;
+  /** Whether the member receives conversations by themselves (spec 0027); returns every member. */
+  updateMember(id: string, userId: string, autoAssign: boolean): Promise<InboxMember[]>;
   disconnect(id: string): Promise<void>;
   reconnect(id: string, input: Reconnection): Promise<Inbox>;
   /** New secrets for the same account of an active inbox; the webhook URL stays (spec 0020). */

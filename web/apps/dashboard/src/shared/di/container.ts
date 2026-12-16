@@ -2,6 +2,7 @@
 // use cases. No DI library. Each module adds its factory when it needs one. This file is the
 // only place outside a module allowed to import the module's adapters and use cases.
 
+import type { AssignmentsApiPort } from '@/modules/assignments/ports/assignments-api-port';
 import { HttpContactsApiAdapter } from '@/modules/contacts/adapters/http-contacts-api-adapter';
 import {
   type AddNote,
@@ -59,7 +60,6 @@ import { createUpdateProfile, type UpdateProfile } from '@/modules/identity/appl
 import { createVerifyEmail, type VerifyEmail } from '@/modules/identity/application/use-cases/verify-email';
 import type { IdentityApiPort } from '@/modules/identity/ports/identity-api-port';
 import { HttpInboxesApiAdapter } from '@/modules/inboxes/adapters/http-inboxes-api-adapter';
-import { HttpWebhooksApiAdapter } from '@/modules/inboxes/adapters/http-webhooks-api-adapter';
 import {
   type AddInboxMembers,
   type ArchiveInbox,
@@ -77,6 +77,7 @@ import {
   createRemoveInboxMember,
   createReplaceInboxCredentials,
   createUpdateInbox,
+  createUpdateInboxMember,
   type DisconnectInbox,
   type GetInbox,
   type ListInboxes,
@@ -87,6 +88,7 @@ import {
   type RemoveInboxMember,
   type ReplaceInboxCredentials,
   type UpdateInbox,
+  type UpdateInboxMember,
 } from '@/modules/inboxes/application/use-cases/inboxes';
 import type { InboxesApiPort } from '@/modules/inboxes/ports/inboxes-api-port';
 import type { WebhooksApiPort } from '@/modules/inboxes/ports/webhooks-api-port';
@@ -94,7 +96,6 @@ import type { RepliesApiPort } from '@/modules/replies/ports/replies-api-port';
 import { HttpSsoApiAdapter } from '@/modules/sso/adapters/http-sso-api-adapter';
 import { installSsoRequiredRedirect } from '@/modules/sso/adapters/sso-required';
 import type { SsoApiPort } from '@/modules/sso/ports/sso-api-port';
-import { HttpTeamsApiAdapter } from '@/modules/teams/adapters/http-teams-api-adapter';
 import {
   type AddTeamMembers,
   type CreateTeam,
@@ -173,6 +174,8 @@ export interface Container {
   conversations: ConversationsApiPort;
   /** Canned replies and macros (spec 0024): plain calls, no use cases of their own. */
   replies: RepliesApiPort;
+  /** Availability and the queue of automatic assignment (spec 0027): plain calls. */
+  assignments: AssignmentsApiPort;
   /** Webhook diagnostics of an inbox (spec 0017); used directly, no use-case wrappers. */
   webhooks: WebhooksApiPort;
   contacts: {
@@ -200,6 +203,7 @@ export interface Container {
     listMembers: ListInboxMembers;
     addMembers: AddInboxMembers;
     removeMember: RemoveInboxMember;
+    updateMember: UpdateInboxMember;
     disconnect: DisconnectInbox;
     reconnect: ReconnectInbox;
     replaceCredentials: ReplaceInboxCredentials;
@@ -265,6 +269,7 @@ export interface ContainerPorts {
   contactsApi: ContactsApiPort;
   conversationsApi: ConversationsApiPort;
   repliesApi: RepliesApiPort;
+  assignmentsApi: AssignmentsApiPort;
   webhooksApi: WebhooksApiPort;
   teamsApi: TeamsApiPort;
   ssoApi: SsoApiPort;
@@ -289,8 +294,23 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
       lazyPort(() =>
         import('@/modules/replies/adapters/http-replies-api-adapter').then((m) => new m.HttpRepliesApiAdapter()),
       ),
-    webhooksApi: overrides.webhooksApi ?? new HttpWebhooksApiAdapter(),
-    teamsApi: overrides.teamsApi ?? new HttpTeamsApiAdapter(),
+    assignmentsApi:
+      overrides.assignmentsApi ??
+      lazyPort(() =>
+        import('@/modules/assignments/adapters/http-assignments-api-adapter').then(
+          (m) => new m.HttpAssignmentsApiAdapter(),
+        ),
+      ),
+    webhooksApi:
+      overrides.webhooksApi ??
+      lazyPort(() =>
+        import('@/modules/inboxes/adapters/http-webhooks-api-adapter').then((m) => new m.HttpWebhooksApiAdapter()),
+      ),
+    teamsApi:
+      overrides.teamsApi ??
+      lazyPort(() =>
+        import('@/modules/teams/adapters/http-teams-api-adapter').then((m) => new m.HttpTeamsApiAdapter()),
+      ),
     ssoApi: overrides.ssoApi ?? new HttpSsoApiAdapter(),
     invitationTokens: overrides.invitationTokens ?? new SessionStorageTokenStore(),
   };
@@ -312,6 +332,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
   return {
     conversations: ports.conversationsApi,
     replies: ports.repliesApi,
+    assignments: ports.assignmentsApi,
     webhooks: ports.webhooksApi,
     sso: ports.ssoApi,
     contacts: {
@@ -339,6 +360,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
       listMembers: createListInboxMembers(inboxes),
       addMembers: createAddInboxMembers(inboxes),
       removeMember: createRemoveInboxMember(inboxes),
+      updateMember: createUpdateInboxMember(inboxes),
       disconnect: createDisconnectInbox(inboxes),
       reconnect: createReconnectInbox(inboxes),
       replaceCredentials: createReplaceInboxCredentials(inboxes),

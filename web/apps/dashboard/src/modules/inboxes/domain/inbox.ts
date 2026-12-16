@@ -57,6 +57,10 @@ export interface Inbox {
   healthState: HealthState;
   /** Hours without messages after which the inbox counts as silent; null when off. */
   silenceAlertHours: number | null;
+  /** Whether new conversations are handed out by themselves to the connected members (spec 0027). */
+  autoAssign: boolean;
+  /** Most open or pending conversations of this inbox one person receives that way; null = no limit. */
+  autoAssignMaxPerAgent: number | null;
 }
 
 /** One field a channel asks for, from GET /providers. */
@@ -91,6 +95,8 @@ export interface InboxMember {
   email: string;
   role: MemberRole;
   joinedAt: Date;
+  /** Whether this person receives conversations of this inbox by themselves (spec 0027). */
+  autoAssign: boolean;
 }
 
 export interface NewInbox {
@@ -114,6 +120,10 @@ export interface InboxChanges {
   businessName?: string | null;
   /** 1 to 168 turns the silence alert on; 0 turns it off. */
   silenceAlertHours?: number;
+  /** Turns automatic assignment on or off; off keeps the current owners. */
+  autoAssign?: boolean;
+  /** 1 to 100 sets the limit per person; 0 removes it. */
+  autoAssignMaxPerAgent?: number;
 }
 
 export interface Reconnection {

@@ -12,6 +12,7 @@ import {
   removeInboxMember,
   replaceInboxCredentials,
   updateInbox,
+  updateInboxMember,
 } from '@omni/api-client';
 
 import { ApiError, UnauthenticatedError } from '@/shared/http/api-error';
@@ -193,6 +194,8 @@ function toInbox(res: Res, i: unknown = res.data): Inbox {
     createdAt: new Date(i.created_at),
     healthState: HEALTH_STATES.find((h) => h === i.health_state) ?? 'unknown',
     silenceAlertHours: typeof i.silence_alert_hours === 'number' ? i.silence_alert_hours : null,
+    autoAssign: i.auto_assign === true,
+    autoAssignMaxPerAgent: typeof i.auto_assign_max_per_agent === 'number' ? i.auto_assign_max_per_agent : null,
   };
 }
 
@@ -203,7 +206,14 @@ function toMembers(res: Res): InboxMember[] {
     if (!isRec(m) || !str(m.user_id) || !str(m.display_name) || !str(m.email) || !str(m.joined_at)) throw bad(res);
     const role = ROLES.find((r) => r === m.role);
     if (!role) throw bad(res);
-    return { userId: m.user_id, displayName: m.display_name, email: m.email, role, joinedAt: new Date(m.joined_at) };
+    return {
+      userId: m.user_id,
+      displayName: m.display_name,
+      email: m.email,
+      role,
+      joinedAt: new Date(m.joined_at),
+      autoAssign: m.auto_assign !== false,
+    };
   });
 }
 
@@ -274,6 +284,8 @@ export class HttpInboxesApiAdapter implements InboxesApiPort {
       sender_name_style: changes.senderNameStyle,
       business_name: changes.businessName,
       silence_alert_hours: changes.silenceAlertHours,
+      auto_assign: changes.autoAssign,
+      auto_assign_max_per_agent: changes.autoAssignMaxPerAgent,
     });
     ensureStatus(res, 200);
     return toInbox(res);
@@ -293,6 +305,12 @@ export class HttpInboxesApiAdapter implements InboxesApiPort {
 
   async removeMember(id: string, userId: string): Promise<void> {
     ensureStatus(await removeInboxMember(id, userId), 204);
+  }
+
+  async updateMember(id: string, userId: string, autoAssign: boolean): Promise<InboxMember[]> {
+    const res = await updateInboxMember(id, userId, { auto_assign: autoAssign });
+    ensureStatus(res, 200);
+    return toMembers(res);
   }
 
   async disconnect(id: string): Promise<void> {

@@ -22,6 +22,7 @@ export const teams = {
     name: 'Nombre',
     description: 'Descripción',
     descriptionHint: 'Opcional. Para qué conversaciones es este equipo.',
+    autoAssign: 'Repartir automáticamente entre los miembros',
   },
   detail: {
     back: 'Volver a los equipos',

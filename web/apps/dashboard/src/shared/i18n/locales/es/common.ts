@@ -27,6 +27,12 @@ export const common = {
   theme: 'Tema',
   themes: { light: 'Claro', dark: 'Oscuro', system: 'Sistema' },
   afterResolve: { label: 'Al resolver', next: 'Abrir la siguiente', stay: 'Quedarme en la conversación' },
+  availability: {
+    label: 'Disponibilidad',
+    statuses: { online: 'En línea', busy: 'Ocupado', offline: 'Desconectado' },
+    notSaved: 'No se pudo cambiar la disponibilidad. Inténtalo de nuevo.',
+    palette: 'Cambiar disponibilidad: {{status}}',
+  },
   logout: 'Cerrar sesión',
   loading: 'Cargando…',
   retry: 'Reintentar',

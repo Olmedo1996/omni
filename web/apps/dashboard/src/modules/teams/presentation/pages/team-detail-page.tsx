@@ -70,9 +70,9 @@ function GeneralSection({ team, canManage }: { team: Team; canManage: boolean })
     <div className="flex flex-col gap-2">
       <TeamForm
         // A new version of the team resets the fields to what was saved.
-        key={`${team.name}\u0000${team.description}`}
+        key={`${team.name}\u0000${team.description}\u0000${team.autoAssign}`}
         id="team-edit"
-        initial={{ name: team.name, description: team.description }}
+        initial={{ name: team.name, description: team.description, autoAssign: team.autoAssign }}
         busy={update.isPending}
         disabled={!canManage}
         error={update.error ? errorMessage(update.error) : undefined}
@@ -85,6 +85,9 @@ function GeneralSection({ team, canManage }: { team: Team; canManage: boolean })
             {
               ...(fields.name.trim() === team.name ? {} : { name: fields.name }),
               ...(fields.description.trim() === team.description ? {} : { description: fields.description }),
+              ...(fields.autoAssign === undefined || fields.autoAssign === team.autoAssign
+                ? {}
+                : { autoAssign: fields.autoAssign }),
             },
             { onSuccess: () => setSaved(true) },
           );

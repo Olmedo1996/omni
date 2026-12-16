@@ -13,12 +13,16 @@ export interface Team {
   memberCount: number;
   /** Whether the person who asks belongs to the team. */
   isMember: boolean;
+  /** Whether its conversations are handed out by themselves among its members (spec 0027). */
+  autoAssign: boolean;
   createdAt: Date;
 }
 
 export interface TeamFields {
   name: string;
   description: string;
+  /** Only when editing: new teams hand out automatically. */
+  autoAssign?: boolean;
 }
 
 /** A partial change: a field left out stays as it is. */

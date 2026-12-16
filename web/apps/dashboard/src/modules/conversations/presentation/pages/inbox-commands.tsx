@@ -2,6 +2,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useAvailabilityCommands } from '@/modules/assignments';
 import { useCurrentUser } from '@/modules/identity';
 import { type Macro, MacroPreviewDialog, useMacros } from '@/modules/replies';
 import { ownTeams, useTeams } from '@/modules/teams';
@@ -56,6 +57,7 @@ export function InboxCommands({
   const resolve = useSetResolved(id);
   const mine = ownTeams(useTeams().data ?? []);
   const macros = useMacros().data ?? [];
+  const availability = useAvailabilityCommands();
   const [macro, setMacro] = useState<Macro | null>(null);
   const [previewing, setPreviewing] = useState(false);
   // "Go to team…": the same views as the Teams section of the menu.
@@ -78,6 +80,7 @@ export function InboxCommands({
     { id: 'next', label: t('conversations.palette.next'), hint: 'j', run: () => onMove(1) },
     { id: 'previous', label: t('conversations.palette.previous'), hint: 'k', run: () => onMove(-1) },
     { id: 'contacts', label: t('conversations.palette.goContacts'), run: () => void navigate({ to: '/contacts' }) },
+    ...availability,
     { id: 'help', label: t('conversations.palette.help'), hint: '?', run: onHelp },
   ];
   if (conv) {

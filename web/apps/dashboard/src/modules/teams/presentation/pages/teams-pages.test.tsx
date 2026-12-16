@@ -119,6 +119,32 @@ describe('/settings/teams', () => {
 });
 
 describe('/settings/teams/$teamId', () => {
+  it('turns off handing out its conversations automatically (spec 0027)', async () => {
+    const bodies: unknown[] = [];
+    let current = team({ auto_assign: true });
+    server.use(
+      ...as('admin'),
+      http.get('*/api/v1/teams', () => HttpResponse.json({ items: [current] })),
+      http.get(`*/api/v1/teams/${T1}`, () => HttpResponse.json(current)),
+      http.patch(`*/api/v1/teams/${T1}`, async ({ request }) => {
+        bodies.push(await request.json());
+        current = team({ auto_assign: false });
+        return HttpResponse.json(current);
+      }),
+      http.get(`*/api/v1/teams/${T1}/members`, () => HttpResponse.json({ items: [ANA] })),
+    );
+    const user = userEvent.setup();
+    renderApp(`/settings/teams/${T1}`);
+    const box = await screen.findByRole('checkbox', { name: 'Repartir automáticamente entre los miembros' });
+    expect(box).toBeChecked();
+    await user.click(box);
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(bodies).toEqual([{ auto_assign: false }]));
+    await waitFor(() =>
+      expect(screen.getByRole('checkbox', { name: 'Repartir automáticamente entre los miembros' })).not.toBeChecked(),
+    );
+  });
+
   it('renames only what changed, adds and removes members and deletes the team', async () => {
     const calls: { method: string; url: string; body?: unknown }[] = [];
     let members: (typeof ANA | typeof EVA)[] = [ANA];

@@ -30,6 +30,12 @@ export const common = {
   theme: 'Theme',
   themes: { light: 'Light', dark: 'Dark', system: 'System' },
   afterResolve: { label: 'After resolving', next: 'Open the next one', stay: 'Stay on the conversation' },
+  availability: {
+    label: 'Availability',
+    statuses: { online: 'Online', busy: 'Busy', offline: 'Offline' },
+    notSaved: 'Your availability could not be changed. Try again.',
+    palette: 'Change availability: {{status}}',
+  },
   logout: 'Log out',
   loading: 'Loading…',
   retry: 'Try again',

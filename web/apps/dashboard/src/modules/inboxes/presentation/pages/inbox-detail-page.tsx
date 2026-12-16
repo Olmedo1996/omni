@@ -8,7 +8,8 @@ import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useCompanyMembers } from '@/modules/tenancy';
+import { AssignmentQueueSection } from '@/modules/assignments';
+import { useActiveTenant, useCompanyMembers } from '@/modules/tenancy';
 import { useContainer } from '@/shared/di/container-context';
 import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
 import { useTranslateMessage } from '@/shared/i18n/message';
@@ -16,6 +17,7 @@ import { useDocumentTitle } from '@/shared/i18n/use-document-title';
 
 import { VersionConflictError } from '../../domain/errors';
 import type { ReceiptStatus } from '../../domain/webhooks';
+import { AssignmentPanel } from '../components/assignment-panel';
 import { ConnectionPanel } from '../components/connection-panel';
 import { GeneralForm } from '../components/general-form';
 import { HealthPanel } from '../components/health-panel';
@@ -32,6 +34,7 @@ import {
   useRegisterWebhook,
   useRemoveMember,
   useUpdateInbox,
+  useUpdateMember,
 } from '../hooks/mutations';
 import { usePrivateAction } from '../hooks/private-action';
 import { INBOXES_KEY, useInbox, useInboxMembers, useProviders } from '../hooks/queries';
@@ -40,7 +43,7 @@ import { errorMessage, fieldErrors } from '../view-models/messages';
 
 loadLazyTexts();
 
-const MEMBER_TABS: readonly TabId[] = ['general', 'members', 'connection'];
+const MEMBER_TABS: readonly TabId[] = ['general', 'members', 'assignment', 'connection'];
 const ADMIN_TABS: readonly TabId[] = [...MEMBER_TABS, 'health', 'webhooks'];
 const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
@@ -91,6 +94,7 @@ export function InboxDetailPage() {
       <InboxTabs tabs={data.myAccess === 'admin' ? ADMIN_TABS : MEMBER_TABS} selected={tab} onSelect={setTab}>
         {tab === 'general' ? <GeneralTab id={inboxId} /> : null}
         {tab === 'members' ? <MembersTab id={inboxId} /> : null}
+        {tab === 'assignment' ? <AssignmentTab id={inboxId} /> : null}
         {tab === 'connection' ? <ConnectionTab id={inboxId} /> : null}
         {tab === 'health' && data.myAccess === 'admin' ? <HealthTab id={inboxId} /> : null}
         {tab === 'webhooks' && data.myAccess === 'admin' ? <WebhooksTab id={inboxId} /> : null}
@@ -184,6 +188,47 @@ function MembersTab({ id }: { id: string }) {
         remove.mutate(userId);
       }}
     />
+  );
+}
+
+function AssignmentTab({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const translate = useTranslateMessage();
+  const inbox = useInbox(id).data;
+  const members = useInboxMembers(id);
+  const role = useActiveTenant().data?.role;
+  const update = useUpdateInbox(id);
+  const member = useUpdateMember(id);
+  if (!inbox) return null;
+  if (members.isError) return <FormError message={translate(errorMessage(members.error))} />;
+  if (!members.data) return <p role="status">{t('common.loading')}</p>;
+  // The queue is for whoever manages the inbox and for its supervisors (spec 0027 §3).
+  const seesQueue = inbox.myAccess === 'admin' || role === 'supervisor';
+  return (
+    <div className="flex flex-col gap-8">
+      <AssignmentPanel
+        key={inbox.version}
+        inbox={inbox}
+        members={members.data}
+        canEdit={inbox.myAccess === 'admin' && !inbox.archived}
+        pending={update.isPending}
+        saved={update.isSuccess}
+        error={update.error ? errorMessage(update.error) : undefined}
+        fieldErrors={fieldErrors(update.error)}
+        onSubmit={(changes) => update.mutate({ changes, version: inbox.version })}
+        savingMember={member.isPending ? (member.variables?.userId ?? null) : null}
+        memberError={member.error ? errorMessage(member.error) : undefined}
+        onMemberChange={(userId, autoAssign) => member.mutate({ userId, autoAssign })}
+      />
+      {seesQueue && !inbox.archived ? (
+        <section aria-labelledby="inbox-assignment-queue" className="flex flex-col gap-3">
+          <h2 id="inbox-assignment-queue" className="font-medium">
+            {t('assignment.queue.title')}
+          </h2>
+          <AssignmentQueueSection inboxId={id} />
+        </section>
+      ) : null}
+    </div>
   );
 }
 
