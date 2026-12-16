@@ -35,7 +35,7 @@ func (AssignInboxArgs) Kind() string { return "assignments.assign_inbox" }
 // TenantID is the company of the inbox.
 func (a AssignInboxArgs) TenantID() uuid.UUID { return a.Tenant }
 
-// InsertOpts: one waiting run per inbox (and per follow-up second). See AssignInbox for
+// InsertOpts allows one waiting run per inbox (and per follow-up second). See AssignInbox for
 // why a duplicate also queues a follow-up.
 func (AssignInboxArgs) InsertOpts() river.InsertOpts {
 	return river.InsertOpts{
@@ -93,7 +93,7 @@ type SweepArgs struct{}
 // Kind is the job kind.
 func (SweepArgs) Kind() string { return "assignments.sweep" }
 
-// InsertOpts: a sweep that is still waiting is not repeated.
+// InsertOpts keeps a sweep that is still waiting from being repeated.
 func (SweepArgs) InsertOpts() river.InsertOpts {
 	return river.InsertOpts{MaxAttempts: 1}
 }

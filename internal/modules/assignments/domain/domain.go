@@ -51,7 +51,7 @@ const (
 	ReasonOnlyPreviousOwner = "only_previous_owner"
 )
 
-// ErrInvalidStatus: the availability is not online, busy or offline.
+// ErrInvalidStatus means the availability is not online, busy or offline.
 var ErrInvalidStatus = errors.New("assignments: invalid availability")
 
 // Availability is the row of a person in a company. The zero time values mean never.
@@ -98,13 +98,13 @@ type Conversation struct {
 }
 
 // UnderLimit reports whether a person with inInbox active conversations of the inbox may
-// receive one more; max nil is no limit.
-func UnderLimit(inInbox int, max *int) bool { return max == nil || inInbox < *max }
+// receive one more; limit nil is no limit.
+func UnderLimit(inInbox int, limit *int) bool { return limit == nil || inInbox < *limit }
 
 // Rank returns the people who may receive the conversation, best first (spec 0027 rule 4:
 // least load, then who received one automatically longest ago or never, then the lowest
-// id), or none and the reason. max is the limit per person of the inbox (nil: none).
-func Rank(cands []Candidate, c Conversation, max *int, now time.Time) ([]Candidate, string) {
+// id), or none and the reason. limit is the limit per person of the inbox (nil: none).
+func Rank(cands []Candidate, c Conversation, limit *int, now time.Time) ([]Candidate, string) {
 	if c.Team && !c.TeamAuto {
 		return nil, ReasonTeamDisabled
 	}
@@ -116,7 +116,7 @@ func Rank(cands []Candidate, c Conversation, max *int, now time.Time) ([]Candida
 	if len(pool) == 0 {
 		return nil, ReasonNobodyOnline
 	}
-	pool = slices.DeleteFunc(pool, func(x Candidate) bool { return !UnderLimit(x.InInbox, max) })
+	pool = slices.DeleteFunc(pool, func(x Candidate) bool { return !UnderLimit(x.InInbox, limit) })
 	if len(pool) == 0 {
 		return nil, ReasonAllAtLimit
 	}
