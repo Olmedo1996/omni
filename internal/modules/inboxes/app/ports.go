@@ -97,6 +97,8 @@ type NewInbox struct {
 type MemberRow struct {
 	UserID   uuid.UUID
 	JoinedAt time.Time
+	// AutoAssign: the person receives conversations automatically (spec 0027).
+	AutoAssign bool
 }
 
 // Repository is the persistence of inboxes and members. Every method runs in the
@@ -126,4 +128,22 @@ type Repository interface {
 	RemoveMember(ctx context.Context, tenant, inbox, user uuid.UUID) (bool, error)
 	ListMembers(ctx context.Context, tenant, inbox uuid.UUID) ([]MemberRow, error)
 	IsMember(ctx context.Context, tenant, inbox, user uuid.UUID) (bool, error)
+
+	// Spec 0027. SetMemberAutoAssign returns false when the person is not a member.
+	SetMemberAutoAssign(ctx context.Context, tenant, inbox, user uuid.UUID, on bool) (bool, error)
+	AutoAssignMemberIDs(ctx context.Context, tenant, inbox uuid.UUID) ([]uuid.UUID, error)
+	AutoAssignInboxesOf(ctx context.Context, tenant, user uuid.UUID) ([]uuid.UUID, error)
+	AutoAssignInboxIDs(ctx context.Context, tenant uuid.UUID) ([]uuid.UUID, error)
+}
+
+// Assignment is told about changes that matter to automatic assignment (spec 0027;
+// bootstrap implements it over assignments and conversations). Both run in the transaction
+// of ctx. Optional: nil means nobody listens.
+type Assignment interface {
+	// AutoAssignEnabled: the inbox assigns automatically and something that widens who can
+	// receive changed (switched on, a higher limit, a member included again).
+	AutoAssignEnabled(ctx context.Context, inbox uuid.UUID) error
+	// MemberRemoved: the person left the inbox; their active conversations there go back
+	// to the queue.
+	MemberRemoved(ctx context.Context, inbox, user uuid.UUID) error
 }

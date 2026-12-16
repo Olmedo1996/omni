@@ -1,7 +1,7 @@
 Team:
   type: object
   description: A group of people of the company that conversations are handed to (spec 0019). It grants no access to inboxes.
-  required: [id, name, description, member_count, is_member, created_at]
+  required: [id, name, description, member_count, is_member, created_at, auto_assign]
   properties:
     id:
       type: string
@@ -18,6 +18,9 @@ Team:
     is_member:
       type: boolean
       description: Whether the person who asks belongs to the team.
+    auto_assign:
+      type: boolean
+      description: Spec 0027. Whether conversations of this team are handed out automatically among its members.
     created_at:
       type: string
       format: date-time
@@ -50,6 +53,9 @@ UpdateTeamRequest:
     description:
       type: string
       maxLength: 200
+    auto_assign:
+      type: boolean
+      description: Spec 0027. Whether conversations of this team are handed out automatically among its members.
 TeamMember:
   type: object
   required: [user_id, display_name, email, role, joined_at]

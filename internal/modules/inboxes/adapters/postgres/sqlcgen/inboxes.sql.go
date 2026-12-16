@@ -34,6 +34,31 @@ func (q *Queries) ArchiveInbox(ctx context.Context, arg ArchiveInboxParams) (int
 	return result.RowsAffected(), nil
 }
 
+const autoAssignInboxIDs = `-- name: AutoAssignInboxIDs :many
+SELECT id FROM inboxes WHERE tenant_id = $1 AND auto_assign AND archived_at IS NULL ORDER BY id
+`
+
+// Spec 0027: the inboxes that assign automatically (the sweep).
+func (q *Queries) AutoAssignInboxIDs(ctx context.Context, tenantID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, autoAssignInboxIDs, tenantID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countActiveInboxes = `-- name: CountActiveInboxes :one
 SELECT count(*) FROM inboxes WHERE tenant_id = $1 AND archived_at IS NULL
 `
@@ -46,7 +71,7 @@ func (q *Queries) CountActiveInboxes(ctx context.Context, tenantID uuid.UUID) (i
 }
 
 const getInbox = `-- name: GetInbox :one
-SELECT i.id, i.tenant_id, i.connection_id, i.name, i.reply_policy, i.reopen_window_days, i.sender_name_style, i.business_name, i.version, i.archived_at, i.created_by, i.created_at, i.updated_at, i.silence_alert_hours, (SELECT count(*) FROM inbox_members m WHERE m.tenant_id = i.tenant_id AND m.inbox_id = i.id) AS member_count
+SELECT i.id, i.tenant_id, i.connection_id, i.name, i.reply_policy, i.reopen_window_days, i.sender_name_style, i.business_name, i.version, i.archived_at, i.created_by, i.created_at, i.updated_at, i.silence_alert_hours, i.auto_assign, i.auto_assign_max_per_agent, (SELECT count(*) FROM inbox_members m WHERE m.tenant_id = i.tenant_id AND m.inbox_id = i.id) AS member_count
 FROM inboxes i
 WHERE i.tenant_id = $1 AND i.id = $2
 `
@@ -57,21 +82,23 @@ type GetInboxParams struct {
 }
 
 type GetInboxRow struct {
-	ID                uuid.UUID
-	TenantID          uuid.UUID
-	ConnectionID      uuid.UUID
-	Name              string
-	ReplyPolicy       string
-	ReopenWindowDays  int16
-	SenderNameStyle   string
-	BusinessName      *string
-	Version           int32
-	ArchivedAt        *time.Time
-	CreatedBy         *uuid.UUID
-	CreatedAt         time.Time
-	UpdatedAt         time.Time
-	SilenceAlertHours pgtype.Int2
-	MemberCount       int64
+	ID                    uuid.UUID
+	TenantID              uuid.UUID
+	ConnectionID          uuid.UUID
+	Name                  string
+	ReplyPolicy           string
+	ReopenWindowDays      int16
+	SenderNameStyle       string
+	BusinessName          *string
+	Version               int32
+	ArchivedAt            *time.Time
+	CreatedBy             *uuid.UUID
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
+	SilenceAlertHours     pgtype.Int2
+	AutoAssign            bool
+	AutoAssignMaxPerAgent pgtype.Int2
+	MemberCount           int64
 }
 
 func (q *Queries) GetInbox(ctx context.Context, arg GetInboxParams) (GetInboxRow, error) {
@@ -92,13 +119,15 @@ func (q *Queries) GetInbox(ctx context.Context, arg GetInboxParams) (GetInboxRow
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.SilenceAlertHours,
+		&i.AutoAssign,
+		&i.AutoAssignMaxPerAgent,
 		&i.MemberCount,
 	)
 	return i, err
 }
 
 const getInboxByConnection = `-- name: GetInboxByConnection :one
-SELECT id, tenant_id, connection_id, name, reply_policy, reopen_window_days, sender_name_style, business_name, version, archived_at, created_by, created_at, updated_at, silence_alert_hours FROM inboxes WHERE tenant_id = $1 AND connection_id = $2
+SELECT id, tenant_id, connection_id, name, reply_policy, reopen_window_days, sender_name_style, business_name, version, archived_at, created_by, created_at, updated_at, silence_alert_hours, auto_assign, auto_assign_max_per_agent FROM inboxes WHERE tenant_id = $1 AND connection_id = $2
 `
 
 type GetInboxByConnectionParams struct {
@@ -124,12 +153,14 @@ func (q *Queries) GetInboxByConnection(ctx context.Context, arg GetInboxByConnec
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.SilenceAlertHours,
+		&i.AutoAssign,
+		&i.AutoAssignMaxPerAgent,
 	)
 	return i, err
 }
 
 const getInboxForShare = `-- name: GetInboxForShare :one
-SELECT id, tenant_id, connection_id, name, reply_policy, reopen_window_days, sender_name_style, business_name, version, archived_at, created_by, created_at, updated_at, silence_alert_hours FROM inboxes WHERE tenant_id = $1 AND id = $2 FOR SHARE
+SELECT id, tenant_id, connection_id, name, reply_policy, reopen_window_days, sender_name_style, business_name, version, archived_at, created_by, created_at, updated_at, silence_alert_hours, auto_assign, auto_assign_max_per_agent FROM inboxes WHERE tenant_id = $1 AND id = $2 FOR SHARE
 `
 
 type GetInboxForShareParams struct {
@@ -156,12 +187,14 @@ func (q *Queries) GetInboxForShare(ctx context.Context, arg GetInboxForSharePara
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.SilenceAlertHours,
+		&i.AutoAssign,
+		&i.AutoAssignMaxPerAgent,
 	)
 	return i, err
 }
 
 const getInboxForUpdate = `-- name: GetInboxForUpdate :one
-SELECT id, tenant_id, connection_id, name, reply_policy, reopen_window_days, sender_name_style, business_name, version, archived_at, created_by, created_at, updated_at, silence_alert_hours FROM inboxes WHERE tenant_id = $1 AND id = $2 FOR UPDATE
+SELECT id, tenant_id, connection_id, name, reply_policy, reopen_window_days, sender_name_style, business_name, version, archived_at, created_by, created_at, updated_at, silence_alert_hours, auto_assign, auto_assign_max_per_agent FROM inboxes WHERE tenant_id = $1 AND id = $2 FOR UPDATE
 `
 
 type GetInboxForUpdateParams struct {
@@ -188,6 +221,8 @@ func (q *Queries) GetInboxForUpdate(ctx context.Context, arg GetInboxForUpdatePa
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.SilenceAlertHours,
+		&i.AutoAssign,
+		&i.AutoAssignMaxPerAgent,
 	)
 	return i, err
 }
@@ -195,22 +230,26 @@ func (q *Queries) GetInboxForUpdate(ctx context.Context, arg GetInboxForUpdatePa
 const insertInbox = `-- name: InsertInbox :exec
 
 INSERT INTO inboxes (id, tenant_id, connection_id, name, reply_policy, reopen_window_days,
-                     sender_name_style, business_name, created_by, created_at, updated_at)
+                     sender_name_style, business_name, created_by, created_at, updated_at,
+                     auto_assign, auto_assign_max_per_agent)
 VALUES ($1, $2, $3, $4, $5, $6,
-        $7, $8, $9, $10::timestamptz, $10::timestamptz)
+        $7, $8, $9, $10::timestamptz, $10::timestamptz,
+        $11, $12::smallint)
 `
 
 type InsertInboxParams struct {
-	ID               uuid.UUID
-	TenantID         uuid.UUID
-	ConnectionID     uuid.UUID
-	Name             string
-	ReplyPolicy      string
-	ReopenWindowDays int16
-	SenderNameStyle  string
-	BusinessName     *string
-	CreatedBy        *uuid.UUID
-	Now              time.Time
+	ID                    uuid.UUID
+	TenantID              uuid.UUID
+	ConnectionID          uuid.UUID
+	Name                  string
+	ReplyPolicy           string
+	ReopenWindowDays      int16
+	SenderNameStyle       string
+	BusinessName          *string
+	CreatedBy             *uuid.UUID
+	Now                   time.Time
+	AutoAssign            bool
+	AutoAssignMaxPerAgent pgtype.Int2
 }
 
 // Every query filters by tenant_id even though RLS filters too.
@@ -226,12 +265,14 @@ func (q *Queries) InsertInbox(ctx context.Context, arg InsertInboxParams) error 
 		arg.BusinessName,
 		arg.CreatedBy,
 		arg.Now,
+		arg.AutoAssign,
+		arg.AutoAssignMaxPerAgent,
 	)
 	return err
 }
 
 const listInboxesAdmin = `-- name: ListInboxesAdmin :many
-SELECT i.id, i.tenant_id, i.connection_id, i.name, i.reply_policy, i.reopen_window_days, i.sender_name_style, i.business_name, i.version, i.archived_at, i.created_by, i.created_at, i.updated_at, i.silence_alert_hours, (SELECT count(*) FROM inbox_members m WHERE m.tenant_id = i.tenant_id AND m.inbox_id = i.id) AS member_count
+SELECT i.id, i.tenant_id, i.connection_id, i.name, i.reply_policy, i.reopen_window_days, i.sender_name_style, i.business_name, i.version, i.archived_at, i.created_by, i.created_at, i.updated_at, i.silence_alert_hours, i.auto_assign, i.auto_assign_max_per_agent, (SELECT count(*) FROM inbox_members m WHERE m.tenant_id = i.tenant_id AND m.inbox_id = i.id) AS member_count
 FROM inboxes i
 WHERE i.tenant_id = $1 AND ($2::boolean OR i.archived_at IS NULL)
 ORDER BY lower(i.name), i.id
@@ -243,21 +284,23 @@ type ListInboxesAdminParams struct {
 }
 
 type ListInboxesAdminRow struct {
-	ID                uuid.UUID
-	TenantID          uuid.UUID
-	ConnectionID      uuid.UUID
-	Name              string
-	ReplyPolicy       string
-	ReopenWindowDays  int16
-	SenderNameStyle   string
-	BusinessName      *string
-	Version           int32
-	ArchivedAt        *time.Time
-	CreatedBy         *uuid.UUID
-	CreatedAt         time.Time
-	UpdatedAt         time.Time
-	SilenceAlertHours pgtype.Int2
-	MemberCount       int64
+	ID                    uuid.UUID
+	TenantID              uuid.UUID
+	ConnectionID          uuid.UUID
+	Name                  string
+	ReplyPolicy           string
+	ReopenWindowDays      int16
+	SenderNameStyle       string
+	BusinessName          *string
+	Version               int32
+	ArchivedAt            *time.Time
+	CreatedBy             *uuid.UUID
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
+	SilenceAlertHours     pgtype.Int2
+	AutoAssign            bool
+	AutoAssignMaxPerAgent pgtype.Int2
+	MemberCount           int64
 }
 
 func (q *Queries) ListInboxesAdmin(ctx context.Context, arg ListInboxesAdminParams) ([]ListInboxesAdminRow, error) {
@@ -284,6 +327,8 @@ func (q *Queries) ListInboxesAdmin(ctx context.Context, arg ListInboxesAdminPara
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.SilenceAlertHours,
+			&i.AutoAssign,
+			&i.AutoAssignMaxPerAgent,
 			&i.MemberCount,
 		); err != nil {
 			return nil, err
@@ -297,7 +342,7 @@ func (q *Queries) ListInboxesAdmin(ctx context.Context, arg ListInboxesAdminPara
 }
 
 const listInboxesForUser = `-- name: ListInboxesForUser :many
-SELECT i.id, i.tenant_id, i.connection_id, i.name, i.reply_policy, i.reopen_window_days, i.sender_name_style, i.business_name, i.version, i.archived_at, i.created_by, i.created_at, i.updated_at, i.silence_alert_hours, (SELECT count(*) FROM inbox_members m WHERE m.tenant_id = i.tenant_id AND m.inbox_id = i.id) AS member_count
+SELECT i.id, i.tenant_id, i.connection_id, i.name, i.reply_policy, i.reopen_window_days, i.sender_name_style, i.business_name, i.version, i.archived_at, i.created_by, i.created_at, i.updated_at, i.silence_alert_hours, i.auto_assign, i.auto_assign_max_per_agent, (SELECT count(*) FROM inbox_members m WHERE m.tenant_id = i.tenant_id AND m.inbox_id = i.id) AS member_count
 FROM inboxes i
 JOIN inbox_members me ON me.tenant_id = i.tenant_id AND me.inbox_id = i.id AND me.user_id = $1
 WHERE i.tenant_id = $2 AND i.archived_at IS NULL
@@ -310,21 +355,23 @@ type ListInboxesForUserParams struct {
 }
 
 type ListInboxesForUserRow struct {
-	ID                uuid.UUID
-	TenantID          uuid.UUID
-	ConnectionID      uuid.UUID
-	Name              string
-	ReplyPolicy       string
-	ReopenWindowDays  int16
-	SenderNameStyle   string
-	BusinessName      *string
-	Version           int32
-	ArchivedAt        *time.Time
-	CreatedBy         *uuid.UUID
-	CreatedAt         time.Time
-	UpdatedAt         time.Time
-	SilenceAlertHours pgtype.Int2
-	MemberCount       int64
+	ID                    uuid.UUID
+	TenantID              uuid.UUID
+	ConnectionID          uuid.UUID
+	Name                  string
+	ReplyPolicy           string
+	ReopenWindowDays      int16
+	SenderNameStyle       string
+	BusinessName          *string
+	Version               int32
+	ArchivedAt            *time.Time
+	CreatedBy             *uuid.UUID
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
+	SilenceAlertHours     pgtype.Int2
+	AutoAssign            bool
+	AutoAssignMaxPerAgent pgtype.Int2
+	MemberCount           int64
 }
 
 func (q *Queries) ListInboxesForUser(ctx context.Context, arg ListInboxesForUserParams) ([]ListInboxesForUserRow, error) {
@@ -351,6 +398,8 @@ func (q *Queries) ListInboxesForUser(ctx context.Context, arg ListInboxesForUser
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.SilenceAlertHours,
+			&i.AutoAssign,
+			&i.AutoAssignMaxPerAgent,
 			&i.MemberCount,
 		); err != nil {
 			return nil, err
@@ -368,22 +417,25 @@ UPDATE inboxes
 SET name = $1, reply_policy = $2, reopen_window_days = $3,
     sender_name_style = $4, business_name = $5,
     silence_alert_hours = $6::smallint,
-    version = version + 1, updated_at = $7::timestamptz
-WHERE tenant_id = $8 AND id = $9 AND version = $10 AND archived_at IS NULL
-RETURNING id, tenant_id, connection_id, name, reply_policy, reopen_window_days, sender_name_style, business_name, version, archived_at, created_by, created_at, updated_at, silence_alert_hours
+    auto_assign = $7, auto_assign_max_per_agent = $8::smallint,
+    version = version + 1, updated_at = $9::timestamptz
+WHERE tenant_id = $10 AND id = $11 AND version = $12 AND archived_at IS NULL
+RETURNING id, tenant_id, connection_id, name, reply_policy, reopen_window_days, sender_name_style, business_name, version, archived_at, created_by, created_at, updated_at, silence_alert_hours, auto_assign, auto_assign_max_per_agent
 `
 
 type UpdateInboxParams struct {
-	Name              string
-	ReplyPolicy       string
-	ReopenWindowDays  int16
-	SenderNameStyle   string
-	BusinessName      *string
-	SilenceAlertHours pgtype.Int2
-	Now               time.Time
-	TenantID          uuid.UUID
-	ID                uuid.UUID
-	Version           int32
+	Name                  string
+	ReplyPolicy           string
+	ReopenWindowDays      int16
+	SenderNameStyle       string
+	BusinessName          *string
+	SilenceAlertHours     pgtype.Int2
+	AutoAssign            bool
+	AutoAssignMaxPerAgent pgtype.Int2
+	Now                   time.Time
+	TenantID              uuid.UUID
+	ID                    uuid.UUID
+	Version               int32
 }
 
 // No row: the version is stale or the inbox is archived or gone.
@@ -395,6 +447,8 @@ func (q *Queries) UpdateInbox(ctx context.Context, arg UpdateInboxParams) (Inbox
 		arg.SenderNameStyle,
 		arg.BusinessName,
 		arg.SilenceAlertHours,
+		arg.AutoAssign,
+		arg.AutoAssignMaxPerAgent,
 		arg.Now,
 		arg.TenantID,
 		arg.ID,
@@ -416,6 +470,8 @@ func (q *Queries) UpdateInbox(ctx context.Context, arg UpdateInboxParams) (Inbox
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.SilenceAlertHours,
+		&i.AutoAssign,
+		&i.AutoAssignMaxPerAgent,
 	)
 	return i, err
 }

@@ -18,9 +18,11 @@ type Deps struct {
 	Users       Users
 	Connections Connections
 	Limiter     RateLimiter
-	Clock       clock.Clock
-	IDs         id.Generator
-	Logger      *slog.Logger
+	// Assignment is set late with UseAssignment (spec 0027); nil until then.
+	Assignment Assignment
+	Clock      clock.Clock
+	IDs        id.Generator
+	Logger     *slog.Logger
 }
 
 // Service holds the inbox use cases, one file each.
@@ -30,6 +32,9 @@ type Service struct{ d Deps }
 func NewService(d Deps) *Service { return &Service{d: d} }
 
 func (s *Service) now() time.Time { return s.d.Clock.Now() }
+
+// UseAssignment sets who is told about changes that matter to automatic assignment.
+func (s *Service) UseAssignment(a Assignment) { s.d.Assignment = a }
 
 // RateLimiter spends one event of a policy for a value (the company).
 type RateLimiter interface {

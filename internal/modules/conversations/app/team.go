@@ -73,6 +73,7 @@ func (s *Service) SetTeam(ctx context.Context, id, team uuid.UUID, version int32
 		}); err != nil {
 			return err
 		}
+		prev := c.AssigneeID
 		if team != uuid.Nil && c.AssigneeID != nil {
 			member, err := s.d.Teams.IsMember(ctx, team, *c.AssigneeID)
 			if err != nil {
@@ -88,6 +89,13 @@ func (s *Service) SetTeam(ctx context.Context, id, team uuid.UUID, version int32
 				}); err != nil {
 					return err
 				}
+			}
+		}
+		// Spec 0027: an ownerless one may now go to other people; one that lost its owner
+		// frees room for them.
+		if c.AssigneeID == nil && c.Status == domain.StatusOpen {
+			if err := s.trigger(ctx, c.InboxID, prev); err != nil {
+				return err
 			}
 		}
 		if err := s.announce(ctx, NoticeConversationUpdated, c, nil); err != nil {

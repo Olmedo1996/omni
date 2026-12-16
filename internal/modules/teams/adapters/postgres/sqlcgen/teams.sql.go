@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const addTeamMembers = `-- name: AddTeamMembers :execrows
@@ -70,7 +71,7 @@ func (q *Queries) DeleteTeam(ctx context.Context, arg DeleteTeamParams) (int64, 
 }
 
 const getTeam = `-- name: GetTeam :one
-SELECT t.id, t.tenant_id, t.name, t.description, t.created_at, t.updated_at, (SELECT count(*) FROM team_members m WHERE m.tenant_id = t.tenant_id AND m.team_id = t.id)::bigint AS member_count
+SELECT t.id, t.tenant_id, t.name, t.description, t.created_at, t.updated_at, t.auto_assign, (SELECT count(*) FROM team_members m WHERE m.tenant_id = t.tenant_id AND m.team_id = t.id)::bigint AS member_count
 FROM teams t
 WHERE t.tenant_id = $1 AND t.id = $2
 `
@@ -87,6 +88,7 @@ type GetTeamRow struct {
 	Description string
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	AutoAssign  bool
 	MemberCount int64
 }
 
@@ -100,13 +102,14 @@ func (q *Queries) GetTeam(ctx context.Context, arg GetTeamParams) (GetTeamRow, e
 		&i.Description,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AutoAssign,
 		&i.MemberCount,
 	)
 	return i, err
 }
 
 const getTeamForShare = `-- name: GetTeamForShare :one
-SELECT id, tenant_id, name, description, created_at, updated_at FROM teams WHERE tenant_id = $1 AND id = $2 FOR SHARE
+SELECT id, tenant_id, name, description, created_at, updated_at, auto_assign FROM teams WHERE tenant_id = $1 AND id = $2 FOR SHARE
 `
 
 type GetTeamForShareParams struct {
@@ -126,6 +129,7 @@ func (q *Queries) GetTeamForShare(ctx context.Context, arg GetTeamForShareParams
 		&i.Description,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AutoAssign,
 	)
 	return i, err
 }
@@ -134,7 +138,7 @@ const insertTeam = `-- name: InsertTeam :one
 
 INSERT INTO teams (id, tenant_id, name, description, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $5)
-RETURNING id, tenant_id, name, description, created_at, updated_at
+RETURNING id, tenant_id, name, description, created_at, updated_at, auto_assign
 `
 
 type InsertTeamParams struct {
@@ -163,6 +167,7 @@ func (q *Queries) InsertTeam(ctx context.Context, arg InsertTeamParams) (Team, e
 		&i.Description,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AutoAssign,
 	)
 	return i, err
 }
@@ -225,7 +230,7 @@ func (q *Queries) ListTeamMembers(ctx context.Context, arg ListTeamMembersParams
 }
 
 const listTeams = `-- name: ListTeams :many
-SELECT t.id, t.tenant_id, t.name, t.description, t.created_at, t.updated_at,
+SELECT t.id, t.tenant_id, t.name, t.description, t.created_at, t.updated_at, t.auto_assign,
   (SELECT count(*) FROM team_members m WHERE m.tenant_id = t.tenant_id AND m.team_id = t.id)::bigint AS member_count,
   EXISTS (SELECT 1 FROM team_members m WHERE m.tenant_id = t.tenant_id AND m.team_id = t.id AND m.user_id = $1::uuid) AS is_member
 FROM teams t
@@ -245,6 +250,7 @@ type ListTeamsRow struct {
 	Description string
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	AutoAssign  bool
 	MemberCount int64
 	IsMember    bool
 }
@@ -267,6 +273,7 @@ func (q *Queries) ListTeams(ctx context.Context, arg ListTeamsParams) ([]ListTea
 			&i.Description,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.AutoAssign,
 			&i.MemberCount,
 			&i.IsMember,
 		); err != nil {
@@ -297,6 +304,32 @@ func (q *Queries) RemoveTeamMember(ctx context.Context, arg RemoveTeamMemberPara
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const teamAutoAssign = `-- name: TeamAutoAssign :one
+SELECT t.auto_assign,
+  coalesce((SELECT array_agg(m.user_id ORDER BY m.user_id) FROM team_members m
+            WHERE m.tenant_id = t.tenant_id AND m.team_id = t.id), '{}')::uuid[] AS member_ids
+FROM teams t
+WHERE t.tenant_id = $1 AND t.id = $2
+`
+
+type TeamAutoAssignParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+type TeamAutoAssignRow struct {
+	AutoAssign bool
+	MemberIds  []uuid.UUID
+}
+
+// Spec 0027: whether the team shares its conversations out automatically, and its members.
+func (q *Queries) TeamAutoAssign(ctx context.Context, arg TeamAutoAssignParams) (TeamAutoAssignRow, error) {
+	row := q.db.QueryRow(ctx, teamAutoAssign, arg.TenantID, arg.ID)
+	var i TeamAutoAssignRow
+	err := row.Scan(&i.AutoAssign, &i.MemberIds)
+	return i, err
 }
 
 const teamExists = `-- name: TeamExists :one
@@ -348,14 +381,16 @@ func (q *Queries) TeamIDsOfUser(ctx context.Context, arg TeamIDsOfUserParams) ([
 
 const updateTeam = `-- name: UpdateTeam :one
 UPDATE teams SET name = coalesce($1, name),
-  description = coalesce($2, description), updated_at = $3
-WHERE tenant_id = $4 AND id = $5
-RETURNING id, tenant_id, name, description, created_at, updated_at
+  description = coalesce($2, description),
+  auto_assign = coalesce($3, auto_assign), updated_at = $4
+WHERE tenant_id = $5 AND id = $6
+RETURNING id, tenant_id, name, description, created_at, updated_at, auto_assign
 `
 
 type UpdateTeamParams struct {
 	Name        *string
 	Description *string
+	AutoAssign  pgtype.Bool
 	Now         time.Time
 	TenantID    uuid.UUID
 	ID          uuid.UUID
@@ -367,6 +402,7 @@ func (q *Queries) UpdateTeam(ctx context.Context, arg UpdateTeamParams) (Team, e
 	row := q.db.QueryRow(ctx, updateTeam,
 		arg.Name,
 		arg.Description,
+		arg.AutoAssign,
 		arg.Now,
 		arg.TenantID,
 		arg.ID,
@@ -379,6 +415,7 @@ func (q *Queries) UpdateTeam(ctx context.Context, arg UpdateTeamParams) (Team, e
 		&i.Description,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AutoAssign,
 	)
 	return i, err
 }

@@ -34,6 +34,8 @@ type (
 	Policy = domain.Policy
 	// ReplyPolicy says who may answer a conversation.
 	ReplyPolicy = domain.ReplyPolicy
+	// Assignment is told about changes that matter to automatic assignment (spec 0027).
+	Assignment = app.Assignment
 )
 
 // The reply policies.
@@ -114,6 +116,25 @@ func (m *Module) VisibleIDs(ctx context.Context, user uuid.UUID, admin bool) ([]
 func (m *Module) Policy(ctx context.Context, inbox uuid.UUID) (Policy, error) {
 	return m.svc.Policy(ctx, inbox)
 }
+
+// AutoAssignMemberIDs returns the members who receive conversations automatically (spec 0027).
+func (m *Module) AutoAssignMemberIDs(ctx context.Context, inbox uuid.UUID) ([]uuid.UUID, error) {
+	return m.svc.AutoAssignMemberIDs(ctx, inbox)
+}
+
+// AutoAssignInboxesOf returns the inboxes that assign automatically to the person.
+func (m *Module) AutoAssignInboxesOf(ctx context.Context, user uuid.UUID) ([]uuid.UUID, error) {
+	return m.svc.AutoAssignInboxesOf(ctx, user)
+}
+
+// AutoAssignInboxIDs returns the inboxes of the company that assign automatically.
+func (m *Module) AutoAssignInboxIDs(ctx context.Context) ([]uuid.UUID, error) {
+	return m.svc.AutoAssignInboxIDs(ctx)
+}
+
+// UseAssignment sets who is told about changes that matter to automatic assignment.
+// Bootstrap calls it once the modules that react exist.
+func (m *Module) UseAssignment(a Assignment) { m.svc.UseAssignment(a) }
 
 // RateLimits are the rate limit policies of the module (spec 0008 decision 13): creating
 // and reconnecting call the provider, 10 per hour and company.

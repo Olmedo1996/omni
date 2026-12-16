@@ -59,6 +59,7 @@ type MemberView struct {
 	Email       string
 	Role        string
 	JoinedAt    time.Time
+	AutoAssign  bool
 }
 
 func connectionView(c integrations.Connection, admin bool, d integrations.Details, caps integrations.Capabilities) ConnectionView {

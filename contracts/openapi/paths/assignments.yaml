@@ -1,0 +1,89 @@
+myAvailability:
+  get:
+    operationId: getMyAvailability
+    summary: My availability in the active company
+    description: Spec 0027. Whether the person receives conversations automatically. Defaults to online.
+    tags:
+    - assignments
+    responses:
+      '200':
+        description: The availability.
+        content: &availability
+          application/json:
+            schema:
+              $ref: ../schemas/assignments.yaml#/Availability
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  put:
+    operationId: setMyAvailability
+    summary: Change my availability
+    description: >-
+      Spec 0027. Changing to online hands out the waiting conversations of the person's inboxes. Busy and offline keep
+      the conversations the person already owns. Requires X-CSRF-Token.
+    tags:
+    - assignments
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/assignments.yaml#/SetAvailabilityRequest
+    responses:
+      '200':
+        description: The availability.
+        content: *availability
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        description: Codes active_tenant_changed when X-Omni-Tenant names another company than the session's active one.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+assignmentQueue:
+  get:
+    operationId: getAssignmentQueue
+    summary: Waiting conversations of an inbox and who can receive them
+    description: >-
+      Spec 0027. Permission inboxes.manage, or a supervisor (manager) who is a member of the inbox. Names of the members
+      come from GET /inboxes/{id}/members.
+    tags:
+    - assignments
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The queue.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/assignments.yaml#/AssignmentQueue
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable

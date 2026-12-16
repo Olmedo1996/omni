@@ -16,6 +16,7 @@ type Outcome struct {
 	Conversation domain.Conversation
 	Created      bool // a new conversation (also a new number)
 	Reopened     bool // a resolved one came back, or a pending/snoozed one went back to open
+	fromResolved bool // Reopened from resolved, not from pending or snoozed
 }
 
 // FindOrCreate returns the conversation a contact's message of an inbox belongs to
@@ -27,6 +28,9 @@ type Outcome struct {
 func (s *Service) FindOrCreate(ctx context.Context, inbox, contact uuid.UUID, actorType string, actorID *uuid.UUID) (Outcome, error) {
 	o, err := s.findOrCreate(ctx, inbox, contact, actorType, actorID)
 	if err != nil {
+		return o, err
+	}
+	if err := s.afterArrival(ctx, &o, actorType); err != nil {
 		return o, err
 	}
 	switch {
@@ -80,7 +84,7 @@ func (s *Service) findOrCreate(ctx context.Context, inbox, contact uuid.UUID, ac
 			if err != nil {
 				return Outcome{}, err
 			}
-			return Outcome{Conversation: c, Reopened: true}, s.event(ctx, c.ID, domain.EventReopened, actorType, actorID, now)
+			return Outcome{Conversation: c, Reopened: true, fromResolved: true}, s.event(ctx, c.ID, domain.EventReopened, actorType, actorID, now)
 		case err != nil && !errors.Is(err, domain.ErrNotFound):
 			return Outcome{}, err
 		}

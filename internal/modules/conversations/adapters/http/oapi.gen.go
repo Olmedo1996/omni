@@ -183,21 +183,25 @@ func (e ConversationEventActorType) Valid() bool {
 
 // Defines values for ConversationEventKind.
 const (
-	ConversationEventKindAssigned     ConversationEventKind = "assigned"
-	ConversationEventKindClaimed      ConversationEventKind = "claimed"
-	ConversationEventKindCreated      ConversationEventKind = "created"
-	ConversationEventKindMacroApplied ConversationEventKind = "macro_applied"
-	ConversationEventKindReopened     ConversationEventKind = "reopened"
-	ConversationEventKindResolved     ConversationEventKind = "resolved"
-	ConversationEventKindTeamChanged  ConversationEventKind = "team_changed"
-	ConversationEventKindTransferred  ConversationEventKind = "transferred"
-	ConversationEventKindUnassigned   ConversationEventKind = "unassigned"
+	ConversationEventKindAssigned        ConversationEventKind = "assigned"
+	ConversationEventKindAutoAssigned    ConversationEventKind = "auto_assigned"
+	ConversationEventKindClaimed         ConversationEventKind = "claimed"
+	ConversationEventKindCreated         ConversationEventKind = "created"
+	ConversationEventKindMacroApplied    ConversationEventKind = "macro_applied"
+	ConversationEventKindReopened        ConversationEventKind = "reopened"
+	ConversationEventKindResolved        ConversationEventKind = "resolved"
+	ConversationEventKindReturnedToQueue ConversationEventKind = "returned_to_queue"
+	ConversationEventKindTeamChanged     ConversationEventKind = "team_changed"
+	ConversationEventKindTransferred     ConversationEventKind = "transferred"
+	ConversationEventKindUnassigned      ConversationEventKind = "unassigned"
 )
 
 // Valid indicates whether the value is a known member of the ConversationEventKind enum.
 func (e ConversationEventKind) Valid() bool {
 	switch e {
 	case ConversationEventKindAssigned:
+		return true
+	case ConversationEventKindAutoAssigned:
 		return true
 	case ConversationEventKindClaimed:
 		return true
@@ -209,11 +213,31 @@ func (e ConversationEventKind) Valid() bool {
 		return true
 	case ConversationEventKindResolved:
 		return true
+	case ConversationEventKindReturnedToQueue:
+		return true
 	case ConversationEventKindTeamChanged:
 		return true
 	case ConversationEventKindTransferred:
 		return true
 	case ConversationEventKindUnassigned:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConversationEventReason.
+const (
+	AccessLost       ConversationEventReason = "access_lost"
+	OwnerUnavailable ConversationEventReason = "owner_unavailable"
+)
+
+// Valid indicates whether the value is a known member of the ConversationEventReason enum.
+func (e ConversationEventReason) Valid() bool {
+	switch e {
+	case AccessLost:
+		return true
+	case OwnerUnavailable:
 		return true
 	default:
 		return false
@@ -421,6 +445,33 @@ func (e SendMessageRequestKind) Valid() bool {
 	}
 }
 
+// Defines values for WaitingReason.
+const (
+	AllAtLimit        WaitingReason = "all_at_limit"
+	NobodyOnline      WaitingReason = "nobody_online"
+	OnlyPreviousOwner WaitingReason = "only_previous_owner"
+	TeamDisabled      WaitingReason = "team_disabled"
+	TooOld            WaitingReason = "too_old"
+)
+
+// Valid indicates whether the value is a known member of the WaitingReason enum.
+func (e WaitingReason) Valid() bool {
+	switch e {
+	case AllAtLimit:
+		return true
+	case NobodyOnline:
+		return true
+	case OnlyPreviousOwner:
+		return true
+	case TeamDisabled:
+		return true
+	case TooOld:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListConversationsParamsStatus.
 const (
 	ListConversationsParamsStatusOpen     ListConversationsParamsStatus = "open"
@@ -601,6 +652,12 @@ type Conversation struct {
 
 	// Version Optimistic concurrency token; also the ETag.
 	Version int `json:"version"`
+
+	// WaitingReason Spec 0027. Why automatic assignment has not handed out a waiting conversation: nobody_online, all_at_limit, team_disabled, too_old (no activity in more than 7 days) or only_previous_owner. Absent when unknown.
+	WaitingReason *WaitingReason `json:"waiting_reason,omitempty"`
+
+	// WaitingSince Spec 0027. Since when an open conversation waits without an owner; absent otherwise.
+	WaitingSince *time.Time `json:"waiting_since,omitempty"`
 }
 
 // ConversationLastMessageDirection Who wrote the last message; absent when there is none.
@@ -619,13 +676,18 @@ type ConversationCounts struct {
 
 // ConversationEvent defines model for ConversationEvent.
 type ConversationEvent struct {
-	ActorId   *openapi_types.UUID        `json:"actor_id"`
-	ActorType ConversationEventActorType `json:"actor_type"`
-	CreatedAt time.Time                  `json:"created_at"`
-	Id        openapi_types.UUID         `json:"id"`
-	Kind      ConversationEventKind      `json:"kind"`
+	// ActiveCount Spec 0027. For auto_assigned, how many open or pending conversations the person had when receiving it.
+	ActiveCount *int                       `json:"active_count,omitempty"`
+	ActorId     *openapi_types.UUID        `json:"actor_id"`
+	ActorType   ConversationEventActorType `json:"actor_type"`
+	CreatedAt   time.Time                  `json:"created_at"`
+	Id          openapi_types.UUID         `json:"id"`
+	Kind        ConversationEventKind      `json:"kind"`
 
-	// TargetId Who it was assigned or transferred to; for team_changed, the new team (null = taken out of its team); for macro_applied, the macro.
+	// Reason Spec 0027. Why a returned_to_queue happened.
+	Reason *ConversationEventReason `json:"reason,omitempty"`
+
+	// TargetId Who it was assigned or transferred to; for team_changed, the new team (null = taken out of its team); for macro_applied, the macro; for auto_assigned, who received it; for returned_to_queue, the previous owner.
 	TargetId *openapi_types.UUID `json:"target_id"`
 }
 
@@ -634,6 +696,9 @@ type ConversationEventActorType string
 
 // ConversationEventKind defines model for ConversationEvent.Kind.
 type ConversationEventKind string
+
+// ConversationEventReason Spec 0027. Why a returned_to_queue happened.
+type ConversationEventReason string
 
 // ConversationEventList defines model for ConversationEventList.
 type ConversationEventList struct {
@@ -834,6 +899,9 @@ type TemplateToSend struct {
 	// Variables The value of each body variable, by position ("1") or by name.
 	Variables *map[string]string `json:"variables,omitempty"`
 }
+
+// WaitingReason Spec 0027. Why automatic assignment has not handed out a waiting conversation: nobody_online, all_at_limit, team_disabled, too_old (no activity in more than 7 days) or only_previous_owner. Absent when unknown.
+type WaitingReason string
 
 // IfMatchParameter defines model for IfMatchParameter.
 type IfMatchParameter = string

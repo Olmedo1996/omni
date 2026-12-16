@@ -799,6 +799,14 @@ export interface Inbox {
      * @maximum 168
      */
   silence_alert_hours?: number;
+  /** Spec 0027. Whether new conversations are handed out automatically to the connected members. */
+  auto_assign: boolean;
+  /**
+     * Spec 0027. Most open or pending conversations of this inbox one person receives automatically. Absent when there is no limit.
+     * @minimum 1
+     * @maximum 100
+     */
+  auto_assign_max_per_agent?: number;
 }
 
 export interface InboxList {
@@ -843,6 +851,14 @@ export interface UpdateInboxRequest {
      * @maximum 168
      */
   silence_alert_hours?: number;
+  /** Spec 0027. Turns automatic assignment on or off. Turning it off keeps the current owners. */
+  auto_assign?: boolean;
+  /**
+     * Spec 0027. 1 to 100 sets the limit per person; 0 removes it.
+     * @minimum 0
+     * @maximum 100
+     */
+  auto_assign_max_per_agent?: number;
 }
 
 /**
@@ -859,6 +875,8 @@ export interface InboxMember {
   email: string;
   role: Role;
   joined_at: string;
+  /** Spec 0027. Whether this person receives conversations of this inbox automatically. */
+  auto_assign: boolean;
 }
 
 export interface InboxMemberList {
@@ -871,6 +889,11 @@ export interface AddInboxMembersRequest {
      * @maxItems 100
      */
   user_ids: string[];
+}
+
+export interface UpdateInboxMemberRequest {
+  /** Spec 0027. Whether this person receives conversations of this inbox automatically. */
+  auto_assign: boolean;
 }
 
 export type ReceiptStatus = typeof ReceiptStatus[keyof typeof ReceiptStatus];
@@ -1164,6 +1187,20 @@ export interface ChannelFeatures {
 }
 
 /**
+ * Spec 0027. Why automatic assignment has not handed out a waiting conversation: nobody_online, all_at_limit, team_disabled, too_old (no activity in more than 7 days) or only_previous_owner. Absent when unknown.
+ */
+export type WaitingReason = typeof WaitingReason[keyof typeof WaitingReason];
+
+
+export const WaitingReason = {
+  nobody_online: 'nobody_online',
+  all_at_limit: 'all_at_limit',
+  team_disabled: 'team_disabled',
+  too_old: 'too_old',
+  only_previous_owner: 'only_previous_owner',
+} as const;
+
+/**
  * A conversation between a contact and a company through one inbox (spec 0011).
  */
 export interface Conversation {
@@ -1204,6 +1241,9 @@ export interface Conversation {
   first_reply_at?: string;
   reply_window?: ReplyWindow;
   channel?: ChannelFeatures;
+  /** Spec 0027. Since when an open conversation waits without an owner; absent otherwise. */
+  waiting_since?: string;
+  waiting_reason?: WaitingReason;
 }
 
 export interface ConversationList {
@@ -1243,6 +1283,74 @@ export interface MarkReadRequest {
   seq: number;
 }
 
+/**
+ * Spec 0027. online receives conversations automatically while connected; busy keeps its conversations and receives no new ones; offline receives none.
+ */
+export type AvailabilityStatus = typeof AvailabilityStatus[keyof typeof AvailabilityStatus];
+
+
+export const AvailabilityStatus = {
+  online: 'online',
+  busy: 'busy',
+  offline: 'offline',
+} as const;
+
+export interface Availability {
+  status: AvailabilityStatus;
+}
+
+export interface SetAvailabilityRequest {
+  status: AvailabilityStatus;
+}
+
+export interface QueueConversation {
+  id: string;
+  number: number;
+  contact_id: string;
+  /** @nullable */
+  team_id?: string | null;
+  priority: ConversationPriority;
+  waiting_since?: string;
+  waiting_reason?: WaitingReason;
+}
+
+export interface QueueMember {
+  user_id: string;
+  /** Whether the person receives conversations of this inbox automatically. */
+  auto_assign: boolean;
+  status: AvailabilityStatus;
+  /** Whether the person has the app open now (seen in the last 90 seconds). */
+  connected: boolean;
+  /**
+     * Open or pending conversations the person owns in the company.
+     * @minimum 0
+     */
+  active: number;
+  /**
+     * Open or pending conversations the person owns in this inbox.
+     * @minimum 0
+     */
+  active_in_inbox: number;
+}
+
+export interface AssignmentQueue {
+  auto_assign: boolean;
+  /**
+     * The limit per person in this inbox; absent when there is none.
+     * @minimum 1
+     * @maximum 100
+     */
+  max_per_agent?: number;
+  /**
+     * Open conversations of the inbox without an owner.
+     * @minimum 0
+     */
+  waiting: number;
+  /** The first 100 waiting conversations, in the order they are handed out. */
+  items: QueueConversation[];
+  members: QueueMember[];
+}
+
 export type ConversationEventKind = typeof ConversationEventKind[keyof typeof ConversationEventKind];
 
 
@@ -1256,6 +1364,8 @@ export const ConversationEventKind = {
   unassigned: 'unassigned',
   team_changed: 'team_changed',
   macro_applied: 'macro_applied',
+  auto_assigned: 'auto_assigned',
+  returned_to_queue: 'returned_to_queue',
 } as const;
 
 export type ConversationEventActorType = typeof ConversationEventActorType[keyof typeof ConversationEventActorType];
@@ -1267,6 +1377,17 @@ export const ConversationEventActorType = {
   system: 'system',
 } as const;
 
+/**
+ * Spec 0027. Why a returned_to_queue happened.
+ */
+export type ConversationEventReason = typeof ConversationEventReason[keyof typeof ConversationEventReason];
+
+
+export const ConversationEventReason = {
+  owner_unavailable: 'owner_unavailable',
+  access_lost: 'access_lost',
+} as const;
+
 export interface ConversationEvent {
   id: string;
   kind: ConversationEventKind;
@@ -1274,10 +1395,17 @@ export interface ConversationEvent {
   /** @nullable */
   actor_id?: string | null;
   /**
-     * Who it was assigned or transferred to; for team_changed, the new team (null = taken out of its team); for macro_applied, the macro.
+     * Who it was assigned or transferred to; for team_changed, the new team (null = taken out of its team); for macro_applied, the macro; for auto_assigned, who received it; for returned_to_queue, the previous owner.
      * @nullable
      */
   target_id?: string | null;
+  /** Spec 0027. Why a returned_to_queue happened. */
+  reason?: ConversationEventReason;
+  /**
+     * Spec 0027. For auto_assigned, how many open or pending conversations the person had when receiving it.
+     * @minimum 0
+     */
+  active_count?: number;
   created_at: string;
 }
 
@@ -1563,6 +1691,8 @@ export interface Team {
   member_count: number;
   /** Whether the person who asks belongs to the team. */
   is_member: boolean;
+  /** Spec 0027. Whether conversations of this team are handed out automatically among its members. */
+  auto_assign: boolean;
   created_at: string;
 }
 
@@ -1588,6 +1718,8 @@ export interface UpdateTeamRequest {
   name?: string;
   /** @maxLength 200 */
   description?: string;
+  /** Spec 0027. Whether conversations of this team are handed out automatically among its members. */
+  auto_assign?: boolean;
 }
 
 export interface TeamMember {

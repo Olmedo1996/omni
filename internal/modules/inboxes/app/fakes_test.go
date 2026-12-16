@@ -329,3 +329,45 @@ type toggleLimiter struct{ deny bool }
 func (l *toggleLimiter) Allow(context.Context, string, string) (bool, time.Duration) {
 	return !l.deny, time.Minute
 }
+
+// Spec 0027: the fake keeps no switch per member; every member receives automatically.
+func (r *fakeRepo) SetMemberAutoAssign(_ context.Context, _, inbox, user uuid.UUID, _ bool) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	_, ok := r.members[inbox][user]
+	return ok, nil
+}
+
+func (r *fakeRepo) AutoAssignMemberIDs(_ context.Context, _, inbox uuid.UUID) ([]uuid.UUID, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := make([]uuid.UUID, 0, len(r.members[inbox]))
+	for u := range r.members[inbox] {
+		out = append(out, u)
+	}
+	return out, nil
+}
+
+func (r *fakeRepo) AutoAssignInboxesOf(_ context.Context, _, user uuid.UUID) ([]uuid.UUID, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out []uuid.UUID
+	for id, ms := range r.members {
+		if _, ok := ms[user]; ok && r.inboxes[id] != nil && r.inboxes[id].AutoAssign {
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}
+
+func (r *fakeRepo) AutoAssignInboxIDs(_ context.Context, _ uuid.UUID) ([]uuid.UUID, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var out []uuid.UUID
+	for id, in := range r.inboxes {
+		if in.AutoAssign {
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}

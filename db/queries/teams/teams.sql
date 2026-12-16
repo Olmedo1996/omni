@@ -30,7 +30,8 @@ ORDER BY lower(t.name), t.id;
 -- A field left NULL keeps its value, so two people changing different fields at the same
 -- time lose nothing.
 UPDATE teams SET name = coalesce(sqlc.narg(name), name),
-  description = coalesce(sqlc.narg(description), description), updated_at = @now
+  description = coalesce(sqlc.narg(description), description),
+  auto_assign = coalesce(sqlc.narg(auto_assign), auto_assign), updated_at = @now
 WHERE tenant_id = @tenant_id AND id = @id
 RETURNING *;
 
@@ -71,3 +72,11 @@ ORDER BY team_id;
 
 -- name: TeamExists :one
 SELECT EXISTS (SELECT 1 FROM teams WHERE tenant_id = @tenant_id AND id = @id);
+
+-- name: TeamAutoAssign :one
+-- Spec 0027: whether the team shares its conversations out automatically, and its members.
+SELECT t.auto_assign,
+  coalesce((SELECT array_agg(m.user_id ORDER BY m.user_id) FROM team_members m
+            WHERE m.tenant_id = t.tenant_id AND m.team_id = t.id), '{}')::uuid[] AS member_ids
+FROM teams t
+WHERE t.tenant_id = @tenant_id AND t.id = @id;

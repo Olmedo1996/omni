@@ -2,9 +2,11 @@
 
 -- name: InsertInbox :exec
 INSERT INTO inboxes (id, tenant_id, connection_id, name, reply_policy, reopen_window_days,
-                     sender_name_style, business_name, created_by, created_at, updated_at)
+                     sender_name_style, business_name, created_by, created_at, updated_at,
+                     auto_assign, auto_assign_max_per_agent)
 VALUES (@id, @tenant_id, @connection_id, @name, @reply_policy, @reopen_window_days,
-        @sender_name_style, @business_name, @created_by, @now::timestamptz, @now::timestamptz);
+        @sender_name_style, @business_name, @created_by, @now::timestamptz, @now::timestamptz,
+        @auto_assign, sqlc.narg(auto_assign_max_per_agent)::smallint);
 
 -- name: GetInbox :one
 SELECT i.*, (SELECT count(*) FROM inbox_members m WHERE m.tenant_id = i.tenant_id AND m.inbox_id = i.id) AS member_count
@@ -41,6 +43,7 @@ UPDATE inboxes
 SET name = @name, reply_policy = @reply_policy, reopen_window_days = @reopen_window_days,
     sender_name_style = @sender_name_style, business_name = @business_name,
     silence_alert_hours = sqlc.narg(silence_alert_hours)::smallint,
+    auto_assign = @auto_assign, auto_assign_max_per_agent = sqlc.narg(auto_assign_max_per_agent)::smallint,
     version = version + 1, updated_at = @now::timestamptz
 WHERE tenant_id = @tenant_id AND id = @id AND version = @version AND archived_at IS NULL
 RETURNING *;
@@ -53,3 +56,7 @@ WHERE tenant_id = @tenant_id AND id = @id AND archived_at IS NULL;
 
 -- name: CountActiveInboxes :one
 SELECT count(*) FROM inboxes WHERE tenant_id = @tenant_id AND archived_at IS NULL;
+
+-- name: AutoAssignInboxIDs :many
+-- Spec 0027: the inboxes that assign automatically (the sweep).
+SELECT id FROM inboxes WHERE tenant_id = @tenant_id AND auto_assign AND archived_at IS NULL ORDER BY id;

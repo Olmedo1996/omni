@@ -49,11 +49,20 @@ type Access interface {
 	Resolve(ctx context.Context, user uuid.UUID) (Grant, error)
 }
 
+// Presence is told which people have the app open (spec 0027), inside a transaction of
+// their company. Bootstrap implements it with the assignments module.
+type Presence interface {
+	Seen(ctx context.Context, users []uuid.UUID) error
+}
+
 // Deps are what the module needs.
 type Deps struct {
 	Pool   *pgxpool.Pool
 	Logger *slog.Logger
 	Access Access
+	// Presence, when set, hears every PresenceEvery about the connected people and when a
+	// socket opens.
+	Presence Presence
 	// PublicOrigin is the scheme://host the browser app is served from; sockets from other
 	// origins are refused (cross-site WebSocket hijacking).
 	PublicOrigin string
@@ -61,6 +70,10 @@ type Deps struct {
 
 // RefreshEvery is how often the access of connected people is checked again.
 const RefreshEvery = time.Minute
+
+// PresenceEvery is how often the connected people are reported as present (spec 0027: an
+// agent counts as connected for 90 seconds after the last report).
+const PresenceEvery = 30 * time.Second
 
 // Module wires the hub, the bus and the socket.
 type Module struct {
@@ -89,6 +102,9 @@ func Publish(ctx context.Context, e Event) error {
 // ctx ends. Start it once per API process.
 func (m *Module) Run(ctx context.Context) {
 	go m.refreshLoop(ctx)
+	if m.d.Presence != nil {
+		go m.presenceLoop(ctx)
+	}
 	l := &postgres.Listener{Pool: m.d.Pool, Logger: m.d.Logger, OnEvent: m.hub.Dispatch, OnReconnect: m.hub.Resync}
 	_ = l.Run(ctx)
 }
@@ -113,6 +129,7 @@ func (c connector) Open(ctx context.Context, kick func(string)) (*app.Client, er
 	if err := c.m.hub.Register(cl); err != nil {
 		return nil, err
 	}
+	c.m.seen(ctx, member.TenantID, []uuid.UUID{member.UserID})
 	return cl, nil
 }
 
@@ -149,5 +166,47 @@ func (m *Module) refreshLoop(ctx context.Context) {
 				// Any other error keeps the previous access until the next round or MaxAge.
 			}
 		}
+	}
+}
+
+// presenceLoop reports the connected people of each company every PresenceEvery.
+func (m *Module) presenceLoop(ctx context.Context) {
+	t := time.NewTicker(PresenceEvery)
+	defer t.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+			byTenant := map[uuid.UUID][]uuid.UUID{}
+			seen := map[[2]uuid.UUID]bool{}
+			for _, c := range m.hub.Clients() {
+				k := [2]uuid.UUID{c.Tenant, c.User}
+				if !seen[k] {
+					seen[k] = true
+					byTenant[c.Tenant] = append(byTenant[c.Tenant], c.User)
+				}
+			}
+			for tenant, users := range byTenant {
+				m.seen(ctx, tenant, users)
+			}
+		}
+	}
+}
+
+// seen reports the people as present. A failure is logged and never closes a socket: the
+// next round reports them again.
+func (m *Module) seen(ctx context.Context, tenant uuid.UUID, users []uuid.UUID) {
+	if m.d.Presence == nil {
+		return
+	}
+	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	err := m.runr.WithTenant(tenantCtx(sctx, tenant), func(ctx context.Context) error {
+		return m.d.Presence.Seen(ctx, users)
+	})
+	if err != nil {
+		m.d.Logger.LogAttrs(ctx, slog.LevelWarn, "realtime presence failed",
+			slog.String("tenant_id", tenant.String()), slog.Int("users", len(users)), slog.String("error", err.Error()))
 	}
 }

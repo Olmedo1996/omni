@@ -49,6 +49,10 @@ type Conversation struct {
 	FirstReplyAt         *time.Time
 	// Spec 0019: the team the conversation was handed to; nil = none. It grants no access.
 	TeamID *uuid.UUID
+	// Spec 0027: since when an open conversation waits without an owner, and why automatic
+	// assignment has not handed it out ("" = unknown).
+	WaitingSince  *time.Time
+	WaitingReason string
 }
 
 // Priority of a conversation, set by agents. It does not change the order of the list.
@@ -138,6 +142,25 @@ const (
 	EventTeamChanged = "team_changed"
 	// Spec 0024: a macro was applied (TargetID is the macro).
 	EventMacroApplied = "macro_applied"
+	// Spec 0027: handed out by automatic assignment (TargetID is who received it), and put
+	// back in the queue by the system (TargetID is the previous owner).
+	EventAutoAssigned    = "auto_assigned"
+	EventReturnedToQueue = "returned_to_queue"
+)
+
+// Reasons of EventReturnedToQueue (spec 0027).
+const (
+	ReturnOwnerUnavailable = "owner_unavailable"
+	ReturnAccessLost       = "access_lost"
+)
+
+// Why automatic assignment has not handed out a waiting conversation (spec 0027).
+const (
+	WaitNobodyOnline      = "nobody_online"
+	WaitAllAtLimit        = "all_at_limit"
+	WaitTeamDisabled      = "team_disabled"
+	WaitTooOld            = "too_old"
+	WaitOnlyPreviousOwner = "only_previous_owner"
 )
 
 // Event is one fact of the timeline of a conversation.
@@ -148,6 +171,10 @@ type Event struct {
 	ActorID            *uuid.UUID
 	TargetID           *uuid.UUID // who it was assigned or transferred to; the team of team_changed; the macro of macro_applied
 	CreatedAt          time.Time
+	// Spec 0027: why it went back to the queue (returned_to_queue), and how many active
+	// conversations the person had when receiving it (auto_assigned).
+	Reason      string
+	ActiveCount *int
 }
 
 // Errors of the use cases.

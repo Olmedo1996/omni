@@ -17,6 +17,7 @@ import type {
   AddTeamMembersRequest,
   ApplyMacroRequest,
   AssignConversationRequest,
+  AssignmentQueue,
   AuthDomain,
   AuthDomainList,
   AuthProvider,
@@ -24,6 +25,7 @@ import type {
   AuthProviderList,
   AuthSettings,
   AuthSettingsInput,
+  Availability,
   BlockContactRequest,
   BulkRequest,
   BulkResult,
@@ -97,6 +99,7 @@ import type {
   ServiceUnavailableResponse,
   SessionList,
   SetActiveTenantRequest,
+  SetAvailabilityRequest,
   SetPriorityRequest,
   SetTagsRequest,
   SetTeamRequest,
@@ -118,6 +121,7 @@ import type {
   UnauthorizedResponse,
   UpdateAuthProviderRequest,
   UpdateContactRequest,
+  UpdateInboxMemberRequest,
   UpdateInboxRequest,
   UpdateMacroRequest,
   UpdateMeRequest,
@@ -2655,6 +2659,78 @@ export const addInboxMembers = async (id: string,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(addInboxMembersRequest)
+  }
+);}
+
+
+
+export type updateInboxMemberResponse200 = {
+  data: InboxMemberList
+  status: 200
+}
+
+export type updateInboxMemberResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateInboxMemberResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type updateInboxMemberResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type updateInboxMemberResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type updateInboxMemberResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type updateInboxMemberResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type updateInboxMemberResponseSuccess = (updateInboxMemberResponse200) & {
+  headers: Headers;
+};
+export type updateInboxMemberResponseError = (updateInboxMemberResponse401 | updateInboxMemberResponse403 | updateInboxMemberResponse404 | updateInboxMemberResponse409 | updateInboxMemberResponse429 | updateInboxMemberResponse503) & {
+  headers: Headers;
+};
+
+export type updateInboxMemberResponse = (updateInboxMemberResponseSuccess | updateInboxMemberResponseError)
+
+export const getUpdateInboxMemberUrl = (id: string,
+    userId: string,) => {
+
+
+
+
+  return `/api/v1/inboxes/${id}/members/${userId}`
+}
+
+/**
+ * Spec 0027. Permission inboxes.manage. Requires X-CSRF-Token. Returns the members of the inbox.
+ * @summary Change how a member receives conversations of an inbox
+ */
+export const updateInboxMember = async (id: string,
+    userId: string,
+    updateInboxMemberRequest: UpdateInboxMemberRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateInboxMemberResponse> => {
+
+  return customFetch<updateInboxMemberResponse>(getUpdateInboxMemberUrl(id,userId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateInboxMemberRequest)
   }
 );}
 
@@ -8313,6 +8389,198 @@ export const verifyAuthDomain = async (id: string, options?: Parameters<typeof c
   {
     ...options,
     method: 'POST'
+
+
+  }
+);}
+
+
+
+export type getMyAvailabilityResponse200 = {
+  data: Availability
+  status: 200
+}
+
+export type getMyAvailabilityResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getMyAvailabilityResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getMyAvailabilityResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getMyAvailabilityResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getMyAvailabilityResponseSuccess = (getMyAvailabilityResponse200) & {
+  headers: Headers;
+};
+export type getMyAvailabilityResponseError = (getMyAvailabilityResponse401 | getMyAvailabilityResponse403 | getMyAvailabilityResponse429 | getMyAvailabilityResponse503) & {
+  headers: Headers;
+};
+
+export type getMyAvailabilityResponse = (getMyAvailabilityResponseSuccess | getMyAvailabilityResponseError)
+
+export const getGetMyAvailabilityUrl = () => {
+
+
+
+
+  return `/api/v1/me/availability`
+}
+
+/**
+ * Spec 0027. Whether the person receives conversations automatically. Defaults to online.
+ * @summary My availability in the active company
+ */
+export const getMyAvailability = async ( options?: Parameters<typeof customFetch>[1]): Promise<getMyAvailabilityResponse> => {
+
+  return customFetch<getMyAvailabilityResponse>(getGetMyAvailabilityUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type setMyAvailabilityResponse200 = {
+  data: Availability
+  status: 200
+}
+
+export type setMyAvailabilityResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type setMyAvailabilityResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type setMyAvailabilityResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type setMyAvailabilityResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type setMyAvailabilityResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type setMyAvailabilityResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type setMyAvailabilityResponseSuccess = (setMyAvailabilityResponse200) & {
+  headers: Headers;
+};
+export type setMyAvailabilityResponseError = (setMyAvailabilityResponse401 | setMyAvailabilityResponse403 | setMyAvailabilityResponse409 | setMyAvailabilityResponse422 | setMyAvailabilityResponse429 | setMyAvailabilityResponse503) & {
+  headers: Headers;
+};
+
+export type setMyAvailabilityResponse = (setMyAvailabilityResponseSuccess | setMyAvailabilityResponseError)
+
+export const getSetMyAvailabilityUrl = () => {
+
+
+
+
+  return `/api/v1/me/availability`
+}
+
+/**
+ * Spec 0027. Changing to online hands out the waiting conversations of the person's inboxes. Busy and offline keep the conversations the person already owns. Requires X-CSRF-Token.
+ * @summary Change my availability
+ */
+export const setMyAvailability = async (setAvailabilityRequest: SetAvailabilityRequest, options?: Parameters<typeof customFetch>[1]): Promise<setMyAvailabilityResponse> => {
+
+  return customFetch<setMyAvailabilityResponse>(getSetMyAvailabilityUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(setAvailabilityRequest)
+  }
+);}
+
+
+
+export type getAssignmentQueueResponse200 = {
+  data: AssignmentQueue
+  status: 200
+}
+
+export type getAssignmentQueueResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getAssignmentQueueResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getAssignmentQueueResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getAssignmentQueueResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getAssignmentQueueResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getAssignmentQueueResponseSuccess = (getAssignmentQueueResponse200) & {
+  headers: Headers;
+};
+export type getAssignmentQueueResponseError = (getAssignmentQueueResponse401 | getAssignmentQueueResponse403 | getAssignmentQueueResponse404 | getAssignmentQueueResponse429 | getAssignmentQueueResponse503) & {
+  headers: Headers;
+};
+
+export type getAssignmentQueueResponse = (getAssignmentQueueResponseSuccess | getAssignmentQueueResponseError)
+
+export const getGetAssignmentQueueUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/inboxes/${id}/assignment-queue`
+}
+
+/**
+ * Spec 0027. Permission inboxes.manage, or a supervisor (manager) who is a member of the inbox. Names of the members come from GET /inboxes/{id}/members.
+ * @summary Waiting conversations of an inbox and who can receive them
+ */
+export const getAssignmentQueue = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<getAssignmentQueueResponse> => {
+
+  return customFetch<getAssignmentQueueResponse>(getGetAssignmentQueueUrl(id),
+  {
+    ...options,
+    method: 'GET'
 
 
   }

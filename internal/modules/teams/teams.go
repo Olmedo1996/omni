@@ -69,6 +69,12 @@ func (m *Module) IDsOf(ctx context.Context, user uuid.UUID) ([]uuid.UUID, error)
 	return m.svc.IDsOf(ctx, user)
 }
 
+// AutoAssign reports whether automatic assignment shares the conversations of the team
+// among its members, and who they are (spec 0027). It runs in the transaction of ctx.
+func (m *Module) AutoAssign(ctx context.Context, team uuid.UUID) (bool, []uuid.UUID, error) {
+	return m.svc.AutoAssign(ctx, team)
+}
+
 // Mount registers the teams HTTP routes on r, behind the API middlewares.
 func (m *Module) Mount(r chi.Router) {
 	r.Group(func(r chi.Router) {

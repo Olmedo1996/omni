@@ -140,7 +140,7 @@ WebhookRegistration:
       description: When the last attempt ended.
 Inbox:
   type: object
-  required: [id, name, reply_policy, reopen_window_days, sender_name_style, version, archived, member_count, my_access, connection, created_at]
+  required: [id, name, reply_policy, reopen_window_days, sender_name_style, version, archived, member_count, my_access, connection, created_at, auto_assign]
   properties:
     id:
       type: string
@@ -185,6 +185,15 @@ Inbox:
       x-omitempty: true
       description: >-
         Spec 0023: hours without any message after which the inbox is marked as silent. Absent when the alert is off.
+    auto_assign:
+      type: boolean
+      description: Spec 0027. Whether new conversations are handed out automatically to the connected members.
+    auto_assign_max_per_agent:
+      type: integer
+      minimum: 1
+      maximum: 100
+      x-omitempty: true
+      description: Spec 0027. Most open or pending conversations of this inbox one person receives automatically. Absent when there is no limit.
 InboxList:
   type: object
   required: [items]
@@ -252,6 +261,14 @@ UpdateInboxRequest:
       minimum: 0
       maximum: 168
       description: Spec 0023. 1 to 168 hours turns the silence alert on; 0 turns it off.
+    auto_assign:
+      type: boolean
+      description: Spec 0027. Turns automatic assignment on or off. Turning it off keeps the current owners.
+    auto_assign_max_per_agent:
+      type: integer
+      minimum: 0
+      maximum: 100
+      description: Spec 0027. 1 to 100 sets the limit per person; 0 removes it.
 ReconnectInboxRequest:
   type: object
   description: New credentials for the same account.
@@ -302,7 +319,7 @@ MessageTemplatePage:
       description: Pass it as cursor for the next page; absent on the last page.
 InboxMember:
   type: object
-  required: [user_id, display_name, email, role, joined_at]
+  required: [user_id, display_name, email, role, joined_at, auto_assign]
   properties:
     user_id:
       type: string
@@ -316,6 +333,9 @@ InboxMember:
     joined_at:
       type: string
       format: date-time
+    auto_assign:
+      type: boolean
+      description: Spec 0027. Whether this person receives conversations of this inbox automatically.
 InboxMemberList:
   type: object
   required: [items]
@@ -507,3 +527,10 @@ WebhookTokenRotation:
       description: The previous URL keeps working until then, or until the first webhook on the new one.
     webhook_registration:
       $ref: "#/WebhookRegistration"
+UpdateInboxMemberRequest:
+  type: object
+  required: [auto_assign]
+  properties:
+    auto_assign:
+      type: boolean
+      description: Spec 0027. Whether this person receives conversations of this inbox automatically.

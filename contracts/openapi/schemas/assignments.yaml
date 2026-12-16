@@ -1,0 +1,91 @@
+AvailabilityStatus:
+  type: string
+  description: >-
+    Spec 0027. online receives conversations automatically while connected; busy keeps its conversations and receives
+    no new ones; offline receives none.
+  enum: [online, busy, offline]
+Availability:
+  type: object
+  required: [status]
+  properties:
+    status:
+      $ref: "#/AvailabilityStatus"
+SetAvailabilityRequest:
+  type: object
+  required: [status]
+  properties:
+    status:
+      $ref: "#/AvailabilityStatus"
+QueueConversation:
+  type: object
+  required: [id, number, contact_id, priority]
+  properties:
+    id:
+      type: string
+      format: uuid
+    number:
+      type: integer
+      format: int64
+    contact_id:
+      type: string
+      format: uuid
+    team_id:
+      type: string
+      format: uuid
+      nullable: true
+    priority:
+      $ref: "./conversations.yaml#/ConversationPriority"
+    waiting_since:
+      type: string
+      format: date-time
+      x-omitempty: true
+    waiting_reason:
+      $ref: "./conversations.yaml#/WaitingReason"
+QueueMember:
+  type: object
+  required: [user_id, auto_assign, status, connected, active, active_in_inbox]
+  properties:
+    user_id:
+      type: string
+      format: uuid
+    auto_assign:
+      type: boolean
+      description: Whether the person receives conversations of this inbox automatically.
+    status:
+      $ref: "#/AvailabilityStatus"
+    connected:
+      type: boolean
+      description: Whether the person has the app open now (seen in the last 90 seconds).
+    active:
+      type: integer
+      minimum: 0
+      description: Open or pending conversations the person owns in the company.
+    active_in_inbox:
+      type: integer
+      minimum: 0
+      description: Open or pending conversations the person owns in this inbox.
+AssignmentQueue:
+  type: object
+  required: [auto_assign, waiting, items, members]
+  properties:
+    auto_assign:
+      type: boolean
+    max_per_agent:
+      type: integer
+      minimum: 1
+      maximum: 100
+      x-omitempty: true
+      description: The limit per person in this inbox; absent when there is none.
+    waiting:
+      type: integer
+      minimum: 0
+      description: Open conversations of the inbox without an owner.
+    items:
+      type: array
+      description: The first 100 waiting conversations, in the order they are handed out.
+      items:
+        $ref: "#/QueueConversation"
+    members:
+      type: array
+      items:
+        $ref: "#/QueueMember"

@@ -129,6 +129,13 @@ func toConversation(v app.View) Conversation {
 	if out.Tags == nil {
 		out.Tags = []string{}
 	}
+	if v.Status == domain.StatusOpen && v.AssigneeID == nil {
+		out.WaitingSince = v.WaitingSince
+		if v.WaitingReason != "" {
+			r := WaitingReason(v.WaitingReason)
+			out.WaitingReason = &r
+		}
+	}
 	if v.LastMessageDirection != "" {
 		d := ConversationLastMessageDirection(v.LastMessageDirection)
 		out.LastMessageDirection = &d
@@ -273,7 +280,11 @@ func (s *Server) ListConversationEvents(ctx context.Context, req ListConversatio
 	for i, e := range evs {
 		out.Items[i] = ConversationEvent{
 			Id: e.ID, Kind: ConversationEventKind(e.Kind), ActorType: ConversationEventActorType(e.ActorType),
-			ActorId: e.ActorID, TargetId: e.TargetID, CreatedAt: e.CreatedAt,
+			ActorId: e.ActorID, TargetId: e.TargetID, CreatedAt: e.CreatedAt, ActiveCount: e.ActiveCount,
+		}
+		if e.Reason != "" {
+			r := ConversationEventReason(e.Reason)
+			out.Items[i].Reason = &r
 		}
 	}
 	return out, nil

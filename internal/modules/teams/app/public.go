@@ -37,3 +37,13 @@ func (s *Service) IDsOf(ctx context.Context, user uuid.UUID) ([]uuid.UUID, error
 	}
 	return s.d.Repo.TeamIDsOf(ctx, t, user)
 }
+
+// AutoAssign reports whether automatic assignment shares the conversations of the team
+// among its members, and who they are (spec 0027).
+func (s *Service) AutoAssign(ctx context.Context, team uuid.UUID) (bool, []uuid.UUID, error) {
+	t, ok := ptenancy.TenantID(ctx)
+	if !ok {
+		return false, nil, ptenancy.ErrNoTenant
+	}
+	return s.d.Repo.AutoAssign(ctx, t, team)
+}

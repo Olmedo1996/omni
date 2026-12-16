@@ -45,6 +45,10 @@ tags:
       Conversations between contacts and the company through an inbox: one active per contact
       and inbox, states, reopening, read position and timeline (spec 0011). Changing the state
       uses If-Match and ETag.
+  - name: assignments
+    description: |
+      Automatic assignment (spec 0027): each person's availability and the queue of conversations
+      waiting for an owner in an inbox.
   - name: sso
     description: |
       Single sign-on per company with OpenID Connect (spec 0022): providers (Google
@@ -233,6 +237,10 @@ paths:
     $ref: "./paths/sso.yaml#/authDomain"
   /api/v1/tenant/auth-domains/{id}/verify:
     $ref: "./paths/sso.yaml#/verifyAuthDomain"
+  /api/v1/me/availability:
+    $ref: "./paths/assignments.yaml#/myAvailability"
+  /api/v1/inboxes/{id}/assignment-queue:
+    $ref: "./paths/assignments.yaml#/assignmentQueue"
   /api/v1/me/sso-links:
     $ref: "./paths/sso.yaml#/mySSOLinks"
   /api/v1/me/sso-links/{provider_id}:
@@ -385,6 +393,8 @@ components:
       $ref: "./schemas/inboxes.yaml#/InboxMemberList"
     AddInboxMembersRequest:
       $ref: "./schemas/inboxes.yaml#/AddInboxMembersRequest"
+    UpdateInboxMemberRequest:
+      $ref: "./schemas/inboxes.yaml#/UpdateInboxMemberRequest"
     ReceiptStatus:
       $ref: "./schemas/inboxes.yaml#/ReceiptStatus"
     WebhookHealth:
@@ -441,6 +451,20 @@ components:
       $ref: "./schemas/conversations.yaml#/TagList"
     MarkReadRequest:
       $ref: "./schemas/conversations.yaml#/MarkReadRequest"
+    WaitingReason:
+      $ref: "./schemas/conversations.yaml#/WaitingReason"
+    AvailabilityStatus:
+      $ref: "./schemas/assignments.yaml#/AvailabilityStatus"
+    Availability:
+      $ref: "./schemas/assignments.yaml#/Availability"
+    SetAvailabilityRequest:
+      $ref: "./schemas/assignments.yaml#/SetAvailabilityRequest"
+    QueueConversation:
+      $ref: "./schemas/assignments.yaml#/QueueConversation"
+    QueueMember:
+      $ref: "./schemas/assignments.yaml#/QueueMember"
+    AssignmentQueue:
+      $ref: "./schemas/assignments.yaml#/AssignmentQueue"
     ConversationEvent:
       $ref: "./schemas/conversations.yaml#/ConversationEvent"
     ConversationEventList:

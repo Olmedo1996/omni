@@ -266,6 +266,56 @@ inboxMembers:
       '503':
         $ref: ../responses/errors.yaml#/ServiceUnavailable
 inboxMember:
+  patch:
+    operationId: updateInboxMember
+    summary: Change how a member receives conversations of an inbox
+    description: >-
+      Spec 0027. Permission inboxes.manage. Requires X-CSRF-Token. Returns the members of the inbox.
+    tags:
+    - inboxes
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: user_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/inboxes.yaml#/UpdateInboxMemberRequest
+    responses:
+      '200':
+        description: The members.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/inboxes.yaml#/InboxMemberList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: >-
+          Codes: inbox_archived. Also active_tenant_changed when X-Omni-Tenant names another company than the session's active one.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
   delete:
     operationId: removeInboxMember
     summary: Remove a member from an inbox
