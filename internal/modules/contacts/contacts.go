@@ -59,6 +59,9 @@ var (
 	ErrConflictUnresolved = domain.ErrConflictUnresolved
 )
 
+// ValidationError lists the invalid fields of a request.
+type ValidationError = domain.ValidationError
+
 // Deps are what the module needs.
 type Deps struct {
 	Pool        *pgxpool.Pool
@@ -116,6 +119,20 @@ func (m *Module) IsBlocked(ctx context.Context, id uuid.UUID) (bool, error) {
 // Get returns a contact in any state (deleted and erased included).
 func (m *Module) Get(ctx context.Context, id uuid.UUID) (Contact, error) {
 	return m.svc.GetContact(ctx, id)
+}
+
+// SetChannelFields fills name, email and phone that a contact gave through a channel (the
+// web widget form). Empty values leave a field as it is; a value another contact holds is
+// skipped, never joined. A blocked, deleted or erased contact is returned untouched.
+// Invalid values are a *ValidationError.
+func (m *Module) SetChannelFields(ctx context.Context, id uuid.UUID, name, email, phone string) (Contact, error) {
+	return m.svc.SetChannelFields(ctx, id, name, email, phone)
+}
+
+// LinkIdentity gives the contact another identity on a connection. When the identity
+// already belongs to a contact, that contact is returned and nothing changes.
+func (m *Module) LinkIdentity(ctx context.Context, contactID, connectionID uuid.UUID, externalID string) (Contact, error) {
+	return m.svc.LinkIdentity(ctx, contactID, connectionID, externalID)
 }
 
 // RateLimits are the rate limit policies of the module (spec 0007 §7): creating contacts
