@@ -21,6 +21,33 @@ type AgentAvailability struct {
 	UpdatedAt          time.Time
 }
 
+type Attachment struct {
+	ID                uuid.UUID
+	TenantID          uuid.UUID
+	ConversationID    *uuid.UUID
+	VisitorID         *uuid.UUID
+	MessageID         *uuid.UUID
+	Position          pgtype.Int2
+	UploadedByType    string
+	UploadedByID      *uuid.UUID
+	Kind              string
+	Filename          string
+	ContentType       string
+	SizeBytes         int64
+	Sha256            []byte
+	Status            string
+	FailureReason     pgtype.Text
+	ProviderMediaRef  pgtype.Text
+	ProviderMessageID pgtype.Text
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+type AttachmentDeletion struct {
+	StorageKey string
+	CreatedAt  time.Time
+}
+
 type AuthIdentity struct {
 	ID                uuid.UUID
 	UserID            uuid.UUID
@@ -242,6 +269,7 @@ type Inbox struct {
 	SilenceAlertHours     pgtype.Int2
 	AutoAssign            bool
 	AutoAssignMaxPerAgent pgtype.Int2
+	IncomingFileKinds     []string
 }
 
 type InboxMember struct {
@@ -328,6 +356,10 @@ type Message struct {
 	TemplateVariables []byte
 	PricingCategory   pgtype.Text
 	Billable          pgtype.Bool
+	LocationLatitude  pgtype.Float8
+	LocationLongitude pgtype.Float8
+	LocationName      pgtype.Text
+	LocationAddress   pgtype.Text
 }
 
 type Session struct {
@@ -457,26 +489,27 @@ type WebchatConversation struct {
 }
 
 type WebchatWidget struct {
-	TenantID        uuid.UUID
-	ConnectionID    uuid.UUID
-	Color           string
-	WelcomeTitle    string
-	WelcomeTagline  string
-	ReplyTime       string
-	Position        string
-	Locale          string
-	PrechatEnabled  bool
-	PrechatMessage  string
-	PrechatName     string
-	PrechatEmail    string
-	PrechatPhone    string
-	EmailCollect    bool
-	EndConversation bool
-	AllowedDomains  []string
-	HmacRequired    bool
-	Version         int32
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
+	TenantID         uuid.UUID
+	ConnectionID     uuid.UUID
+	Color            string
+	WelcomeTitle     string
+	WelcomeTagline   string
+	ReplyTime        string
+	Position         string
+	Locale           string
+	PrechatEnabled   bool
+	PrechatMessage   string
+	PrechatName      string
+	PrechatEmail     string
+	PrechatPhone     string
+	EmailCollect     bool
+	EndConversation  bool
+	AllowedDomains   []string
+	HmacRequired     bool
+	Version          int32
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+	AllowAttachments bool
 }
 
 type WebhookReceipt struct {

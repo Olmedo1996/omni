@@ -82,7 +82,9 @@ type inboxRow struct {
 	// Spec 0027.
 	AutoAssign            bool
 	AutoAssignMaxPerAgent pgtype.Int2
-	MemberCount           int64
+	// Spec 0029.
+	IncomingFileKinds []string
+	MemberCount       int64
 }
 
 func (r inboxRow) inbox() domain.Inbox {
@@ -93,6 +95,7 @@ func (r inboxRow) inbox() domain.Inbox {
 			SenderNameStyle: domain.SenderNameStyle(r.SenderNameStyle), BusinessName: r.BusinessName,
 			SilenceAlertHours: silenceHours(r.SilenceAlertHours),
 			AutoAssign:        r.AutoAssign, AutoAssignMax: silenceHours(r.AutoAssignMaxPerAgent),
+			IncomingFileKinds: r.IncomingFileKinds,
 		},
 		Version: r.Version, ArchivedAt: r.ArchivedAt, MemberCount: int(r.MemberCount), CreatedAt: r.CreatedAt,
 	}
@@ -125,7 +128,7 @@ func fromInbox(i sqlcgen.Inbox) domain.Inbox {
 		ID: i.ID, TenantID: i.TenantID, ConnectionID: i.ConnectionID, Name: i.Name, ReplyPolicy: i.ReplyPolicy,
 		ReopenWindowDays: i.ReopenWindowDays, SenderNameStyle: i.SenderNameStyle, BusinessName: i.BusinessName,
 		Version: i.Version, ArchivedAt: i.ArchivedAt, CreatedAt: i.CreatedAt, SilenceAlertHours: i.SilenceAlertHours,
-		AutoAssign: i.AutoAssign, AutoAssignMaxPerAgent: i.AutoAssignMaxPerAgent,
+		AutoAssign: i.AutoAssign, AutoAssignMaxPerAgent: i.AutoAssignMaxPerAgent, IncomingFileKinds: i.IncomingFileKinds,
 	}.inbox()
 }
 
@@ -201,6 +204,7 @@ func (Repo) Update(ctx context.Context, tenant, id uuid.UUID, version int32, s d
 			SenderNameStyle:  string(s.SenderNameStyle), BusinessName: s.BusinessName,
 			SilenceAlertHours: silenceParam(s.SilenceAlertHours), Now: now,
 			AutoAssign: s.AutoAssign, AutoAssignMaxPerAgent: silenceParam(s.AutoAssignMax),
+			IncomingFileKinds: kindsParam(s.IncomingFileKinds),
 		})
 	})
 	switch {
@@ -291,4 +295,12 @@ func (Repo) AutoAssignInboxIDs(ctx context.Context, tenant uuid.UUID) ([]uuid.UU
 	return run(ctx, "auto assign inboxes", func(ctx context.Context, q *sqlcgen.Queries) ([]uuid.UUID, error) {
 		return q.AutoAssignInboxIDs(ctx, tenant)
 	})
+}
+
+// kindsParam never sends NULL for an empty list (the column is NOT NULL).
+func kindsParam(k []string) []string {
+	if k == nil {
+		return []string{}
+	}
+	return k
 }

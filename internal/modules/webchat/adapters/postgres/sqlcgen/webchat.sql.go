@@ -156,7 +156,7 @@ func (q *Queries) GetConversationState(ctx context.Context, arg GetConversationS
 
 const getWidget = `-- name: GetWidget :one
 
-SELECT tenant_id, connection_id, color, welcome_title, welcome_tagline, reply_time, position, locale, prechat_enabled, prechat_message, prechat_name, prechat_email, prechat_phone, email_collect, end_conversation, allowed_domains, hmac_required, version, created_at, updated_at FROM webchat_widgets WHERE tenant_id = $1 AND connection_id = $2
+SELECT tenant_id, connection_id, color, welcome_title, welcome_tagline, reply_time, position, locale, prechat_enabled, prechat_message, prechat_name, prechat_email, prechat_phone, email_collect, end_conversation, allowed_domains, hmac_required, version, created_at, updated_at, allow_attachments FROM webchat_widgets WHERE tenant_id = $1 AND connection_id = $2
 `
 
 type GetWidgetParams struct {
@@ -190,6 +190,7 @@ func (q *Queries) GetWidget(ctx context.Context, arg GetWidgetParams) (WebchatWi
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AllowAttachments,
 	)
 	return i, err
 }
@@ -351,7 +352,7 @@ ON CONFLICT (tenant_id, connection_id) DO UPDATE SET
     allowed_domains = EXCLUDED.allowed_domains, hmac_required = EXCLUDED.hmac_required,
     version = webchat_widgets.version + 1, updated_at = EXCLUDED.updated_at
 WHERE webchat_widgets.version = $19
-RETURNING tenant_id, connection_id, color, welcome_title, welcome_tagline, reply_time, position, locale, prechat_enabled, prechat_message, prechat_name, prechat_email, prechat_phone, email_collect, end_conversation, allowed_domains, hmac_required, version, created_at, updated_at
+RETURNING tenant_id, connection_id, color, welcome_title, welcome_tagline, reply_time, position, locale, prechat_enabled, prechat_message, prechat_name, prechat_email, prechat_phone, email_collect, end_conversation, allowed_domains, hmac_required, version, created_at, updated_at, allow_attachments
 `
 
 type SaveWidgetParams struct {
@@ -422,6 +423,7 @@ func (q *Queries) SaveWidget(ctx context.Context, arg SaveWidgetParams) (Webchat
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AllowAttachments,
 	)
 	return i, err
 }

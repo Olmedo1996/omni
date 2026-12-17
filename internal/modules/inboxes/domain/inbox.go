@@ -4,6 +4,7 @@ package domain
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
@@ -55,6 +56,34 @@ type Settings struct {
 	// way (nil = no limit).
 	AutoAssign    bool
 	AutoAssignMax *int
+	// IncomingFileKinds are the kinds of file the inbox takes from its customers (spec 0029
+	// P9), in FileKinds order. Others are not downloaded.
+	IncomingFileKinds []string
+}
+
+// FileKinds are the kinds of file an inbox can accept, in display order (spec 0029 §5.14).
+var FileKinds = []string{"image", "audio", "video", "document", "archive"}
+
+// DefaultIncomingFileKinds is what a new inbox accepts: all but archives.
+func DefaultIncomingFileKinds() []string { return []string{"image", "audio", "video", "document"} }
+
+// NormalizeFileKinds validates a list of kinds and returns it in FileKinds order without
+// repeats; false when a value is not a kind.
+func NormalizeFileKinds(in []string) ([]string, bool) {
+	seen := map[string]bool{}
+	for _, k := range in {
+		if !slices.Contains(FileKinds, k) {
+			return nil, false
+		}
+		seen[k] = true
+	}
+	out := make([]string, 0, len(seen))
+	for _, k := range FileKinds {
+		if seen[k] {
+			out = append(out, k)
+		}
+	}
+	return out, true
 }
 
 // MaxAutoAssignPerAgent is the highest limit per person of automatic assignment (spec 0027).
@@ -101,7 +130,8 @@ func (e *ValidationError) Error() string {
 // NewSettings validates the settings of a new inbox. nil means "the default".
 func NewSettings(name string, policy *ReplyPolicy, days *int, style *SenderNameStyle, business *string) (Settings, error) {
 	// New inboxes assign automatically (spec 0027 §13); existing ones were left off.
-	return Settings{ReplyPolicy: ReplyOpen, ReopenWindowDays: DefaultReopenDays, SenderNameStyle: StyleFriendly, AutoAssign: true}.
+	return Settings{ReplyPolicy: ReplyOpen, ReopenWindowDays: DefaultReopenDays, SenderNameStyle: StyleFriendly, AutoAssign: true,
+		IncomingFileKinds: DefaultIncomingFileKinds()}.
 		withValues(&name, policy, days, style, business)
 }
 
@@ -118,6 +148,8 @@ type Patch struct {
 	// Spec 0027. AutoAssignMax: 0 removes the limit, 1-100 sets it.
 	AutoAssign    *bool
 	AutoAssignMax *int
+	// Spec 0029: the full list of accepted kinds (it may be empty).
+	IncomingFileKinds *[]string
 }
 
 // Apply returns s with p applied and the names of the fields that actually changed (for
@@ -152,7 +184,17 @@ func (s Settings) Apply(p Patch) (Settings, []string, error) {
 			out.AutoAssignMax = &v
 		}
 	}
+	if p.IncomingFileKinds != nil {
+		kinds, ok := NormalizeFileKinds(*p.IncomingFileKinds)
+		if !ok {
+			return Settings{}, nil, &ValidationError{Fields: []FieldError{{"incoming_file_kinds", "invalid"}}}
+		}
+		out.IncomingFileKinds = kinds
+	}
 	var changed []string
+	if !slices.Equal(out.IncomingFileKinds, s.IncomingFileKinds) {
+		changed = append(changed, "incoming_file_kinds")
+	}
 	if out.AutoAssign != s.AutoAssign {
 		changed = append(changed, "auto_assign")
 	}

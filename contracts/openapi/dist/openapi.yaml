@@ -6008,6 +6008,7 @@ components:
         - connection
         - created_at
         - auto_assign
+        - incoming_file_kinds
       properties:
         id:
           type: string
@@ -6062,6 +6063,11 @@ components:
           maximum: 100
           x-omitempty: true
           description: Spec 0027. Most open or pending conversations of this inbox one person receives automatically. Absent when there is no limit.
+        incoming_file_kinds:
+          type: array
+          items:
+            $ref: '#/components/schemas/FileKind'
+          description: Spec 0029. The kinds of file the inbox accepts from its customers; others are not downloaded.
     InboxList:
       type: object
       required:
@@ -6142,6 +6148,12 @@ components:
           minimum: 0
           maximum: 100
           description: Spec 0027. 1 to 100 sets the limit per person; 0 removes it.
+        incoming_file_kinds:
+          type: array
+          maxItems: 5
+          items:
+            type: string
+          description: Spec 0029. The whole list of kinds of file the inbox accepts from its customers (image, audio, video, document, archive). Another value is refused with 422.
     ReconnectInboxRequest:
       type: object
       description: New credentials for the same account.
@@ -7707,6 +7719,14 @@ components:
         - warning
         - problem
       x-omitempty: true
+    FileKind:
+      type: string
+      enum:
+        - image
+        - audio
+        - video
+        - document
+        - archive
     ReplaceCredentialsRequest:
       type: object
       description: New credentials for the same account of an active connection. The webhook URL does not change.

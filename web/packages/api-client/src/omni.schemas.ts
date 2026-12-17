@@ -770,6 +770,17 @@ export const HealthState = {
   problem: 'problem',
 } as const;
 
+export type FileKind = typeof FileKind[keyof typeof FileKind];
+
+
+export const FileKind = {
+  image: 'image',
+  audio: 'audio',
+  video: 'video',
+  document: 'document',
+  archive: 'archive',
+} as const;
+
 export interface Inbox {
   id: string;
   /** @maxLength 100 */
@@ -809,6 +820,8 @@ export interface Inbox {
      * @maximum 100
      */
   auto_assign_max_per_agent?: number;
+  /** Spec 0029. The kinds of file the inbox accepts from its customers; others are not downloaded. */
+  incoming_file_kinds: FileKind[];
 }
 
 export interface InboxList {
@@ -861,6 +874,11 @@ export interface UpdateInboxRequest {
      * @maximum 100
      */
   auto_assign_max_per_agent?: number;
+  /**
+     * Spec 0029. The whole list of kinds of file the inbox accepts from its customers (image, audio, video, document, archive). Another value is refused with 422.
+     * @maxItems 5
+     */
+  incoming_file_kinds?: string[];
 }
 
 /**

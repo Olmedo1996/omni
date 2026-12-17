@@ -147,7 +147,7 @@ Migración nueva:
   - RLS por `tenant_id` como el resto.
 - `attachment_deletions`: `storage_key`, `tenant_id`, `created_at`. Un trigger `AFTER DELETE` en `attachments` inserta la clave, así el borrado en cascada no pierde archivos en S3 y la red queda fuera de la transacción.
 - `messages.body`: el `CHECK` pasa a `length(body) BETWEEN 0 AND 20000`; la regla «texto o archivos» vive en el servicio. Los mensajes con `content_type` de medio y `body = content_type` quedan con cuerpo vacío.
-- `webchat_settings.allow_attachments boolean NOT NULL DEFAULT true`.
+- `webchat_widgets.allow_attachments boolean NOT NULL DEFAULT true`.
 - `messages`: `location_latitude double precision`, `location_longitude double precision`, `location_name text`, `location_address text`, con `CHECK` de rango, de largo (255) y de «las dos coordenadas o ninguna». Los mensajes `location` anteriores se quedan sin coordenadas (solo texto), salvo los de WhatsApp cuyo cuerpo son coordenadas, que la migración no intenta interpretar.
 - `inboxes.incoming_file_kinds text[] NOT NULL DEFAULT '{image,audio,video,document}'` con `CHECK` de que cada valor esté en la lista (P9).
 - Retención: el archivo vive lo mismo que su mensaje. La política general de retención de mensajes sigue pendiente de su ADR.

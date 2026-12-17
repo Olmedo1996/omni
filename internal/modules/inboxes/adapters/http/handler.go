@@ -165,7 +165,16 @@ func toInbox(v app.InboxView) Inbox {
 		Archived: v.Archived(), MemberCount: v.MemberCount, MyAccess: InboxMyAccess(v.MyAccess),
 		Connection: toConnection(v.Connection), CreatedAt: v.CreatedAt,
 		AutoAssign: v.AutoAssign, AutoAssignMaxPerAgent: v.AutoAssignMax,
+		IncomingFileKinds: fileKinds(v.IncomingFileKinds),
 	}
+}
+
+func fileKinds(in []string) []FileKind {
+	out := make([]FileKind, len(in))
+	for i, k := range in {
+		out[i] = FileKind(k)
+	}
+	return out
 }
 
 func toMembers(ms []app.MemberView) InboxMemberList {
@@ -284,6 +293,7 @@ func (s *Server) UpdateInbox(ctx context.Context, req UpdateInboxRequestObject) 
 		SenderNameStyle: stylePtr(b.SenderNameStyle), BusinessName: b.BusinessName,
 		SilenceAlertHours: b.SilenceAlertHours,
 		AutoAssign:        b.AutoAssign, AutoAssignMax: b.AutoAssignMaxPerAgent,
+		IncomingFileKinds: b.IncomingFileKinds,
 	})
 	if err != nil {
 		return nil, ToHTTP(err)
