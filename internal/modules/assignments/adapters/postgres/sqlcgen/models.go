@@ -448,6 +448,37 @@ type User struct {
 	TimeZone        string
 }
 
+type WebchatConversation struct {
+	TenantID       uuid.UUID
+	ConversationID uuid.UUID
+	EmailAskedAt   *time.Time
+	NoticeSentAt   *time.Time
+	SeenSeq        int64
+}
+
+type WebchatWidget struct {
+	TenantID        uuid.UUID
+	ConnectionID    uuid.UUID
+	Color           string
+	WelcomeTitle    string
+	WelcomeTagline  string
+	ReplyTime       string
+	Position        string
+	Locale          string
+	PrechatEnabled  bool
+	PrechatMessage  string
+	PrechatName     string
+	PrechatEmail    string
+	PrechatPhone    string
+	EmailCollect    bool
+	EndConversation bool
+	AllowedDomains  []string
+	HmacRequired    bool
+	Version         int32
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+}
+
 type WebhookReceipt struct {
 	ID               uuid.UUID
 	TenantID         uuid.UUID
@@ -461,4 +492,22 @@ type WebhookReceipt struct {
 	ProcessedAt      *time.Time
 	ReplayCount      int32
 	ViaPreviousToken bool
+}
+
+type WidgetVisitor struct {
+	ID                 uuid.UUID
+	TenantID           uuid.UUID
+	ConnectionID       uuid.UUID
+	ContactID          *uuid.UUID
+	TokenHash          []byte
+	VerifiedIdentifier pgtype.Text
+	Origin             string
+	PageUrl            pgtype.Text
+	Locale             pgtype.Text
+	Browser            pgtype.Text
+	ExpiresAt          time.Time
+	RevokedAt          *time.Time
+	OnlineUntil        *time.Time
+	CreatedAt          time.Time
+	LastActiveAt       time.Time
 }
