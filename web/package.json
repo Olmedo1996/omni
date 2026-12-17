@@ -10,7 +10,7 @@
     "gen": "pnpm bundle:openapi && pnpm gen:client && pnpm -r --if-present gen",
     "bundle:openapi": "redocly bundle ../contracts/openapi/openapi.yaml --output ../contracts/openapi/dist/openapi.yaml",
     "gen:client": "orval --config orval.config.ts",
-    "dev": "pnpm --filter @omni/dashboard dev",
+    "dev": "pnpm --parallel --filter @omni/dashboard --filter @omni/widget dev",
     "lint": "biome check .",
     "typecheck": "pnpm -r --if-present typecheck",
     "test": "pnpm -r --if-present test",

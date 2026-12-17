@@ -212,3 +212,14 @@ Cada una con mi recomendación.
    *Recomiendo* ahora un aviso por email «Tienes una respuesta de X» con un enlace a la página donde escribió, una vez por conversación cada 30 min y solo si el visitante no tiene el widget abierto; contestar por email cuando exista el canal de email.
 8. **API del SDK**. ¿Copiamos los nombres de Chatwoot (`window.$chatwoot`, `setUser(identifier, user)`) para facilitar la migración, o una API propia?
    *Recomiendo* una API propia pequeña (`window.Omni`, §7) con versión, y en la guía una tabla de equivalencias con Chatwoot. Una capa de compatibilidad nos ataría a sus nombres y errores.
+
+## 16. Notas de implementación (2026-12-17)
+- **Origen propio en producción.** La imagen `omni` incluye el widget compilado en `/widget` (`WIDGET_ASSETS_DIR`). El compose fija `WIDGET_PUBLIC_URL=https://${WIDGET_DOMAIN}` (por defecto `widget.<DOMAIN>`) y Caddy sirve ese host aparte: solo `/widget/*` hacia la API, sin la cabecera `frame-ancestors 'none'` del dashboard (la API pone en `/widget/frame` la lista de cada widget) y `404` para todo lo demás. En local, `make dev` levanta el servidor de Vite del widget en `:5174`, con `/widget/v1` hacia la API.
+- **Sesión.** El token del visitante se guarda en el `localStorage` del sitio (lo maneja `sdk.js`), y `POST /session` es la única llamada entre orígenes; el resto lo hace el iframe desde el origen del widget.
+- **WebSocket.** Se abre cuando el visitante ya tiene contacto, es decir, después de su primer mensaje o del formulario previo; antes no hay conversación que escuchar.
+- **Crear el inbox.** El asistente solo pide la URL del sitio. La clave pública y el secreto HMAC son campos que genera el proveedor (`Field.Generated`, `ProviderField.generated` en OpenAPI) y no aparecen en el formulario.
+- **"Escribiendo" y conexión en la bandeja.** Una capacidad nueva del canal, `Capabilities.Typing` (`channel.features.typing` en la API), decide si el composer avisa de que el agente escribe; nunca las notas internas. El detalle de la conversación trae `visitor` (conectado, página y navegador) del último visitante del contacto, y se vuelve a pedir cada 60 s mientras exista.
+- **«Visto».** Es el estado de entrega «Leído» que ya tenían los mensajes; no hay marca nueva.
+- **Métricas.** `omni.widget.sessions`, `omni.widget.messages`, `omni.widget.rejected` y `omni.widget.ws.connections` (sockets de visitantes abiertos, sin etiquetas).
+- **E2E.** `e2e/webchat.spec.ts`: el admin crea el inbox, activa el formulario previo, copia el código, una página servida por el propio test en otro origen lo incrusta, el visitante escribe, el agente ve la página y "escribiendo" y responde, y el visitante lo ve. HMAC obligatorio, reset y finalizar están en los tests de integración (`internal/bootstrap/webchat_integration_test.go`), y el aislamiento en `tests/isolation`.
+- **Guía de prueba local:** [docs/guides/webchat/README.md](../../docs/guides/webchat/README.md).
