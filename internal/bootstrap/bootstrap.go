@@ -29,6 +29,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/sso"
 	"github.com/Olmedo1996/omni/internal/modules/teams"
 	"github.com/Olmedo1996/omni/internal/modules/tenancy"
+	"github.com/Olmedo1996/omni/internal/modules/webchat"
 	"github.com/Olmedo1996/omni/internal/platform/auth"
 	"github.com/Olmedo1996/omni/internal/platform/config"
 	"github.com/Olmedo1996/omni/internal/platform/csrf"
@@ -212,6 +213,10 @@ func buildIntegrations(cfg config.Config, pool *pgxpool.Pool, infra Infra, logge
 			return nil, fmt.Errorf("bootstrap: %w", err)
 		}
 	}
+	// The web widget calls no provider (spec 0028), so it is always on.
+	if err := m.Register(webchat.Provider{}); err != nil {
+		return nil, fmt.Errorf("bootstrap: %w", err)
+	}
 	for _, p := range infra.Providers {
 		if err := m.Register(p); err != nil {
 			return nil, fmt.Errorf("bootstrap: %w", err)
@@ -228,7 +233,7 @@ func graphClient(cfg config.Config) *whatsapp.Client {
 
 // deliverers are the outbound adapters of the enabled providers, by provider key.
 func deliverers(cfg config.Config, integ *integrations.Module) providerDeliverer {
-	d := providerDeliverer{}
+	d := providerDeliverer{webchat.Key: webchat.Deliverer{}}
 	if cfg.SimulatorEnabled {
 		d[simulator.Key] = simulatorDeliverer{}
 	}

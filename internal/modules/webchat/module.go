@@ -1,0 +1,317 @@
+package webchat
+
+import (
+	"context"
+	"errors"
+	"strings"
+
+	"github.com/google/uuid"
+
+	"github.com/Olmedo1996/omni/internal/modules/assignments"
+	"github.com/Olmedo1996/omni/internal/modules/contacts"
+	"github.com/Olmedo1996/omni/internal/modules/conversations"
+	"github.com/Olmedo1996/omni/internal/modules/identity"
+	"github.com/Olmedo1996/omni/internal/modules/inboxes"
+	"github.com/Olmedo1996/omni/internal/modules/integrations"
+	"github.com/Olmedo1996/omni/internal/modules/realtime"
+	"github.com/Olmedo1996/omni/internal/modules/tenancy"
+	"github.com/Olmedo1996/omni/internal/modules/webchat/app"
+	"github.com/Olmedo1996/omni/internal/modules/webchat/domain"
+	ptenancy "github.com/Olmedo1996/omni/internal/platform/tenancy"
+	"github.com/Olmedo1996/omni/internal/platform/tx"
+)
+
+// The adapters below are the ports of app over the other modules' public packages.
+
+type connectionsAdapter struct{ m *integrations.Module }
+
+var _ app.Connections = connectionsAdapter{}
+
+func (a connectionsAdapter) ByKey(ctx context.Context, key string) (app.Widget, error) {
+	c, err := a.m.ResolveWebhook(ctx, key)
+	if err != nil {
+		return app.Widget{}, keyError(err)
+	}
+	if c.Provider != Key {
+		return app.Widget{}, domain.ErrBadKey
+	}
+	return app.Widget{TenantID: c.TenantID, ConnectionID: c.ID}, nil
+}
+
+func (a connectionsAdapter) Secrets(ctx context.Context, key string) (domain.Secrets, error) {
+	c, creds, err := a.m.ResolveWebhookSecrets(ctx, key)
+	if err != nil {
+		return domain.Secrets{}, keyError(err)
+	}
+	if c.Provider != Key {
+		return domain.Secrets{}, domain.ErrBadKey
+	}
+	return domain.SecretsFrom(creds), nil
+}
+
+// keyError hides why a key is not accepted: malformed, unknown and disconnected look the same.
+func keyError(err error) error {
+	if errors.Is(err, integrations.ErrNotFound) {
+		return domain.ErrBadKey
+	}
+	return err
+}
+
+type inboxesAdapter struct{ m *inboxes.Module }
+
+var _ app.Inboxes = inboxesAdapter{}
+
+func (a inboxesAdapter) ByConnection(ctx context.Context, connection uuid.UUID) (app.Inbox, error) {
+	in, err := a.m.ByConnection(ctx, connection)
+	if errors.Is(err, inboxes.ErrNotFound) {
+		return app.Inbox{}, domain.ErrNotFound
+	}
+	if err != nil {
+		return app.Inbox{}, err
+	}
+	return app.Inbox{ID: in.ID, Name: in.Name, Archived: in.Archived()}, nil
+}
+
+func (a inboxesAdapter) Members(ctx context.Context, inbox uuid.UUID) ([]uuid.UUID, error) {
+	return a.m.MemberUserIDs(ctx, inbox)
+}
+
+type agentsAdapter struct {
+	assignments *assignments.Module
+	identity    *identity.Module
+}
+
+var _ app.Agents = agentsAdapter{}
+
+func (a agentsAdapter) Receiving(ctx context.Context, users []uuid.UUID) ([]uuid.UUID, error) {
+	if a.assignments == nil || len(users) == 0 {
+		return nil, nil
+	}
+	return a.assignments.Receiving(ctx, users)
+}
+
+// Names are display names only: a visitor never sees an agent's email.
+func (a agentsAdapter) Names(ctx context.Context, users []uuid.UUID) (map[uuid.UUID]string, error) {
+	got, err := a.identity.UsersByIDsTx(ctx, users)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]string, len(got))
+	for id, u := range got {
+		if u.DisplayName != "" {
+			out[id] = u.DisplayName
+		}
+	}
+	return out, nil
+}
+
+type contactsAdapter struct{ m *contacts.Module }
+
+var _ app.Contacts = contactsAdapter{}
+
+func toContact(c contacts.Contact) app.Contact {
+	return app.Contact{ID: c.ID, Name: c.Name, Email: c.Email, Phone: c.Phone, Blocked: c.IsBlocked()}
+}
+
+func (a contactsAdapter) Resolve(ctx context.Context, connection uuid.UUID, externalID string) (app.Contact, error) {
+	res, err := a.m.ResolveByIdentity(ctx, contacts.ResolveInput{ConnectionID: connection, ExternalID: externalID})
+	if err != nil {
+		return app.Contact{}, err
+	}
+	return toContact(res.Contact), nil
+}
+
+func (a contactsAdapter) SetFields(ctx context.Context, contact uuid.UUID, name, email, phone string) (app.Contact, error) {
+	c, err := a.m.SetChannelFields(ctx, contact, name, email, phone)
+	var ve *contacts.ValidationError
+	if errors.As(err, &ve) {
+		out := &domain.ValidationError{}
+		for _, f := range ve.Fields {
+			out.Fields = append(out.Fields, domain.FieldError{Field: f.Field, Code: f.Code})
+		}
+		return app.Contact{}, out
+	}
+	if err != nil {
+		return app.Contact{}, err
+	}
+	return toContact(c), nil
+}
+
+func (a contactsAdapter) Link(ctx context.Context, contact, connection uuid.UUID, externalID string) (app.Contact, error) {
+	c, err := a.m.LinkIdentity(ctx, contact, connection, externalID)
+	if err != nil {
+		return app.Contact{}, err
+	}
+	return toContact(c), nil
+}
+
+func (a contactsAdapter) Get(ctx context.Context, contact uuid.UUID) (app.Contact, error) {
+	c, err := a.m.Get(ctx, contact)
+	if err != nil {
+		return app.Contact{}, err
+	}
+	return toContact(c), nil
+}
+
+type conversationsAdapter struct{ m *conversations.Module }
+
+var _ app.Conversations = conversationsAdapter{}
+
+func toConversation(c conversations.Conversation) app.Conversation {
+	return app.Conversation{
+		ID: c.ID, Status: string(c.Status), Resolved: c.Status == conversations.StatusResolved,
+		LastSeq: c.LastSeq, Version: c.Version,
+	}
+}
+
+func toMessage(m conversations.Message) app.Message {
+	return app.Message{
+		ID: m.ID, Seq: m.Seq, Incoming: m.Direction == conversations.DirectionIncoming, Body: m.Body,
+		SenderID: m.SenderID, Delivery: string(m.Delivery), CreatedAt: m.CreatedAt,
+	}
+}
+
+func convError(err error) error {
+	if errors.Is(err, conversations.ErrNotFound) {
+		return domain.ErrNotFound
+	}
+	return err
+}
+
+func (a conversationsAdapter) Latest(ctx context.Context, inbox, contact uuid.UUID) (app.Conversation, error) {
+	c, err := a.m.LatestForContact(ctx, inbox, contact)
+	if err != nil {
+		return app.Conversation{}, convError(err)
+	}
+	return toConversation(c), nil
+}
+
+func (a conversationsAdapter) Record(ctx context.Context, inbox, contact, connection uuid.UUID, providerID, body string) (app.Message, uuid.UUID, bool, error) {
+	m, created, err := a.m.RecordIncoming(ctx, conversations.IncomingMessage{
+		Inbox: inbox, Contact: contact, Connection: connection, ProviderMessageID: providerID, Body: body,
+	})
+	if errors.Is(err, conversations.ErrInvalidMessage) {
+		return app.Message{}, uuid.Nil, false, &domain.ValidationError{Fields: []domain.FieldError{{Field: "body", Code: domain.CodeInvalid}}}
+	}
+	if err != nil {
+		return app.Message{}, uuid.Nil, false, err
+	}
+	return toMessage(m), m.ConversationID, created, nil
+}
+
+func (a conversationsAdapter) Messages(ctx context.Context, inbox, contact, conversation uuid.UUID, before, after int64, limit int) ([]app.Message, bool, error) {
+	ms, more, err := a.m.ContactMessages(ctx, inbox, contact, conversation, before, after, limit)
+	if err != nil {
+		return nil, false, convError(err)
+	}
+	out := make([]app.Message, 0, len(ms))
+	for _, m := range ms {
+		if m.Kind == conversations.KindMessage {
+			out = append(out, toMessage(m))
+		}
+	}
+	return out, more, nil
+}
+
+func (a conversationsAdapter) Read(ctx context.Context, inbox, contact, conversation uuid.UUID, seq int64) error {
+	_, err := a.m.ContactRead(ctx, inbox, contact, conversation, seq)
+	return convError(err)
+}
+
+func (a conversationsAdapter) Resolve(ctx context.Context, inbox, contact, conversation uuid.UUID, version int32) (app.Conversation, error) {
+	c, _, err := a.m.ContactResolve(ctx, inbox, contact, conversation, version)
+	if err != nil {
+		return app.Conversation{}, convError(err)
+	}
+	return toConversation(c), nil
+}
+
+type typingAdapter struct{}
+
+var _ app.Typing = typingAdapter{}
+
+// VisitorTyping publishes in the transaction of ctx: the agents see it when the call ends.
+func (typingAdapter) VisitorTyping(ctx context.Context, inbox, conversation, contact uuid.UUID, on bool) error {
+	tenant, ok := ptenancy.TenantID(ctx)
+	if !ok {
+		return ptenancy.ErrNoTenant
+	}
+	return realtime.Publish(ctx, realtime.Event{
+		Type: realtime.ConversationTyping, TenantID: tenant, InboxID: inbox, ConversationID: conversation,
+		ContactID: contact, Actor: realtime.ActorVisitor, Typing: on,
+	})
+}
+
+type adminAdapter struct{}
+
+var _ app.Admin = adminAdapter{}
+
+func (adminAdapter) Authorize(ctx context.Context) error {
+	_, err := tenancy.Authorize(ctx, tenancy.PermInboxesManage) // an *httpx.Error as is
+	return err
+}
+
+type panelAdapter struct {
+	inboxes      *inboxes.Module
+	integrations *integrations.Module
+	tx           *tx.Runner
+}
+
+var _ app.Panel = panelAdapter{}
+
+func (a panelAdapter) Connection(ctx context.Context, inbox uuid.UUID) (uuid.UUID, error) {
+	in, err := a.inboxes.Get(ctx, inbox)
+	if errors.Is(err, inboxes.ErrNotFound) {
+		return uuid.Nil, domain.ErrNotFound
+	}
+	if err != nil {
+		return uuid.Nil, err
+	}
+	c, err := a.integrations.Get(ctx, in.ConnectionID)
+	if errors.Is(err, integrations.ErrNotFound) {
+		return uuid.Nil, domain.ErrNotFound
+	}
+	if err != nil {
+		return uuid.Nil, err
+	}
+	if c.Provider != Key {
+		return uuid.Nil, domain.ErrNotFound
+	}
+	return c.ID, nil
+}
+
+func lastSegment(u string) string {
+	if i := strings.LastIndexByte(u, '/'); i >= 0 {
+		return u[i+1:]
+	}
+	return u
+}
+
+// Key is the last segment of the webhook URL: the public key is the connection's webhook
+// token (it carries the company and is stored hashed, with rotation and grace of 0023).
+func (a panelAdapter) Key(ctx context.Context, connection uuid.UUID) (string, error) {
+	d, err := a.integrations.Details(ctx, connection)
+	if err != nil {
+		return "", err
+	}
+	return lastSegment(d.WebhookURL), nil
+}
+
+func (a panelAdapter) Secrets(ctx context.Context, connection uuid.UUID) (domain.Secrets, error) {
+	s, err := a.integrations.SendingCredentials(ctx, connection)
+	if err != nil {
+		return domain.Secrets{}, err
+	}
+	return domain.SecretsFrom(s.Credentials), nil
+}
+
+func (a panelAdapter) ReplaceSecrets(ctx context.Context, connection uuid.UUID, creds map[string]string) error {
+	p, err := a.integrations.PrepareReplacement(ctx, connection, creds)
+	if err != nil {
+		return err
+	}
+	return a.tx.WithTenant(ctx, func(ctx context.Context) error {
+		_, err := a.integrations.ReplaceCredentialsTx(ctx, connection, p)
+		return err
+	})
+}

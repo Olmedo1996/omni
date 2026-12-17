@@ -1,0 +1,151 @@
+// Package app holds the use cases of the web widget (spec 0028): the public calls of the
+// widget, the settings an admin changes and the jobs.
+package app
+
+import (
+	"context"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/Olmedo1996/omni/internal/modules/webchat/domain"
+)
+
+// Repository is the persistence of the widget. Every method runs in the transaction of
+// ctx and its company.
+type Repository interface {
+	// Widget returns the settings of a widget; DefaultSettings (version 0) when nobody saved any.
+	Widget(ctx context.Context, connection uuid.UUID) (domain.Settings, error)
+	// SaveWidget stores the settings if s.Version is the stored one (0: never saved);
+	// otherwise domain.ErrVersionConflict.
+	SaveWidget(ctx context.Context, connection uuid.UUID, s domain.Settings, now time.Time) (domain.Settings, error)
+	InsertVisitor(ctx context.Context, v NewVisitor) (domain.Visitor, error)
+	// VisitorByToken returns the live visitor of a token hash, locked. domain.ErrNotFound when
+	// none, revoked or expired.
+	VisitorByToken(ctx context.Context, hash []byte, now time.Time) (domain.Visitor, error)
+	TouchVisitor(ctx context.Context, id uuid.UUID, m domain.Meta, expires, now time.Time) (domain.Visitor, error)
+	SetVisitorContact(ctx context.Context, id, contact uuid.UUID, verified *string) (domain.Visitor, error)
+	RevokeVisitor(ctx context.Context, id uuid.UUID, now time.Time) error
+	MarkOnline(ctx context.Context, ids []uuid.UUID, until time.Time) error
+	ContactOnline(ctx context.Context, connection, contact uuid.UUID, now time.Time) (bool, error)
+	LatestPage(ctx context.Context, connection, contact uuid.UUID) (string, error)
+	DeleteStale(ctx context.Context, before time.Time) (int64, error)
+	TenantIDs(ctx context.Context) ([]uuid.UUID, error)
+	SeenSeq(ctx context.Context, conversation uuid.UUID) (int64, error)
+	ClaimEmailAsk(ctx context.Context, conversation uuid.UUID, now time.Time) (bool, error)
+	ClaimNotice(ctx context.Context, conversation uuid.UUID, now, notAfter time.Time) (bool, error)
+	AdvanceSeen(ctx context.Context, conversation uuid.UUID, seq int64) (int64, error)
+}
+
+// NewVisitor is a visitor to insert.
+type NewVisitor struct {
+	ID, ConnectionID uuid.UUID
+	TokenHash        []byte
+	Origin           string
+	Meta             domain.Meta
+	ExpiresAt, Now   time.Time
+}
+
+// Tx runs functions in a transaction of the company of ctx, or of none for the companies
+// list of the cleanup.
+type Tx interface {
+	WithTenant(ctx context.Context, fn func(ctx context.Context) error) error
+	WithoutTenant(ctx context.Context, reason string, fn func(ctx context.Context) error) error
+}
+
+// Widget is the connection behind a public key, found before any transaction of the company.
+type Widget struct {
+	TenantID, ConnectionID uuid.UUID
+}
+
+// Connections finds widgets by their public key. Each call opens its own short transaction,
+// so ctx must have none.
+type Connections interface {
+	// ByKey returns the active widget connection of a public key: domain.ErrBadKey for a
+	// malformed, unknown or disconnected key, or a connection of another provider.
+	ByKey(ctx context.Context, key string) (Widget, error)
+	// Secrets returns the identity secrets of a widget key.
+	Secrets(ctx context.Context, key string) (domain.Secrets, error)
+}
+
+// Inbox is the inbox of a widget.
+type Inbox struct {
+	ID       uuid.UUID
+	Name     string
+	Archived bool
+}
+
+// Inboxes are what the widget needs of inboxes, in the transaction of ctx.
+type Inboxes interface {
+	ByConnection(ctx context.Context, connection uuid.UUID) (Inbox, error)
+	Members(ctx context.Context, inbox uuid.UUID) ([]uuid.UUID, error)
+}
+
+// Agent is what a visitor may see of a person who answers: a name, never a state.
+type Agent struct {
+	ID   uuid.UUID
+	Name string
+}
+
+// Agents tells who of the people can receive conversations now and their names.
+type Agents interface {
+	Receiving(ctx context.Context, users []uuid.UUID) ([]uuid.UUID, error)
+	Names(ctx context.Context, users []uuid.UUID) (map[uuid.UUID]string, error)
+}
+
+// Contact is what the widget knows of the contact of a visitor.
+type Contact struct {
+	ID                 uuid.UUID
+	Name, Email, Phone *string
+	Blocked            bool
+}
+
+// Contacts are what the widget needs of contacts, in the transaction of ctx.
+type Contacts interface {
+	// Resolve returns the contact of an identity on the connection, creating it when new.
+	Resolve(ctx context.Context, connection uuid.UUID, externalID string) (Contact, error)
+	// SetFields fills name, email and phone, skipping a value another contact holds. Invalid
+	// values are a *domain.ValidationError.
+	SetFields(ctx context.Context, contact uuid.UUID, name, email, phone string) (Contact, error)
+	// Link adds an identity to the contact, or returns the contact that already has it.
+	Link(ctx context.Context, contact, connection uuid.UUID, externalID string) (Contact, error)
+	Get(ctx context.Context, contact uuid.UUID) (Contact, error)
+}
+
+// Conversation is what a visitor sees of a conversation.
+type Conversation struct {
+	ID       uuid.UUID
+	Status   string
+	Resolved bool
+	LastSeq  int64
+	Version  int32
+}
+
+// Message is what a visitor sees of a message: no notes, no internal data.
+type Message struct {
+	ID        uuid.UUID
+	Seq       int64
+	Incoming  bool // written by the contact
+	Body      string
+	SenderID  *uuid.UUID
+	Delivery  string
+	CreatedAt time.Time
+}
+
+// Conversations are what the widget needs of conversations, in the transaction of ctx.
+// Every call checks that the conversation is of the inbox and the contact.
+type Conversations interface {
+	// Latest is the newest conversation of the contact in the inbox; domain.ErrNotFound when none.
+	Latest(ctx context.Context, inbox, contact uuid.UUID) (Conversation, error)
+	// Record stores a message of the contact (idempotent per provider id); created is false
+	// on a replay.
+	Record(ctx context.Context, inbox, contact, connection uuid.UUID, providerID, body string) (Message, uuid.UUID, bool, error)
+	Messages(ctx context.Context, inbox, contact, conversation uuid.UUID, before, after int64, limit int) ([]Message, bool, error)
+	Read(ctx context.Context, inbox, contact, conversation uuid.UUID, seq int64) error
+	Resolve(ctx context.Context, inbox, contact, conversation uuid.UUID, version int32) (Conversation, error)
+}
+
+// Typing tells the agents of an inbox that the visitor is writing or stopped.
+type Typing interface {
+	VisitorTyping(ctx context.Context, inbox, conversation, contact uuid.UUID, on bool) error
+}
