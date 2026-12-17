@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { login, useDemoCompany } from './helpers';
+import { login, newAgent, turnOffAutoAssign, useDemoCompany, userMenu } from './helpers';
 
 // Journey of spec 0020 against the real backend and the fake Meta of cmd/fakemeta
 // (make whatsapp-fake). The backend runs with WHATSAPP_ENABLED=true and
@@ -55,6 +55,8 @@ test('an admin connects WhatsApp, answers a contact, sends a template and replac
     await create();
     await expect(page.getByRole('heading', { name })).toBeVisible();
   }
+  // The conversation is taken by hand below, so nobody may receive it automatically first.
+  await turnOffAutoAssign(page);
 
   // Connection: the number Meta reported, the webhook URL and its verify token.
   await page.getByRole('tab', { name: 'Conexión' }).click();
@@ -211,6 +213,8 @@ test('an admin writes a shared reply and a macro, inserts the reply with / and a
     await create();
     await expect(page.getByRole('heading', { name })).toBeVisible();
   }
+  // The conversation is taken by hand below, so nobody may receive it automatically first.
+  await turnOffAutoAssign(page);
   await page.getByRole('tab', { name: 'Conexión' }).click();
   const webhook = await page.getByRole('textbox', { name: 'URL del webhook' }).inputValue();
   expect((await page.request.post(`${META}/_fake/webhook`, { data: { url: webhook } })).ok()).toBe(true);
@@ -360,4 +364,104 @@ test('an agent resolves one conversation and the next opens, then resolves two m
   await page.getByRole('button', { name: 'Archivar bandeja' }).click();
   await page.getByRole('button', { name: 'Sí, archivar' }).click();
   await expect(page.getByRole('heading', { name: 'Bandejas' })).toBeVisible();
+});
+
+// Spec 0027 runs here too, for the same reason: it needs conversations on the fake number.
+test('a connected agent receives a new conversation by themselves, and while Busy the next one waits', async ({
+  page,
+  browser,
+}) => {
+  const up = await page.request.get(`${META}/_fake/sent`).catch(() => null);
+  test.skip(!up?.ok(), 'the fake Meta is not running (make whatsapp-fake)');
+  await page.request.post(`${META}/_fake/token`, { data: { token: TOKEN, ok: true } });
+
+  const stamp = Date.now();
+  const name = `WhatsApp reparto ${stamp}`;
+  const first = { name: `Elena Reparto ${stamp}`, from: `549118${String(stamp).slice(-7)}` };
+  const second = { name: `Fede Reparto ${stamp}`, from: `549118${String(stamp + 1).slice(-7)}` };
+
+  await login(page);
+  await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
+  await useDemoCompany(page);
+  // The agent stays on the inbox screen, connected, for the whole journey.
+  const agent = await newAgent(page, browser);
+
+  // The agent is the only member: new inboxes hand out conversations from the start.
+  const create = async () => {
+    await page.goto('/settings/inboxes/new');
+    await page.getByRole('radio', { name: 'WhatsApp' }).check();
+    await page.getByRole('button', { name: 'Siguiente' }).click();
+    await page.getByLabel('Identificador del número de teléfono').fill('100000000000001');
+    await page.getByLabel('Identificador de la cuenta de WhatsApp Business').fill('200000000000001');
+    await page.getByLabel('Token de acceso').fill(TOKEN);
+    await page.getByLabel('Clave secreta de la app').fill(APP_SECRET);
+    await page.getByRole('button', { name: 'Siguiente' }).click();
+    await page.getByLabel('Nombre', { exact: true }).fill(name);
+    await page.getByRole('button', { name: 'Siguiente' }).click();
+    await page.getByRole('checkbox', { name: new RegExp(agent.name) }).check();
+    await page.getByRole('button', { name: 'Crear bandeja' }).click();
+  };
+  await create();
+  const taken = page.getByRole('link', { name: 'Ver la bandeja que la tiene' });
+  await expect(page.getByRole('heading', { name }).or(taken)).toBeVisible();
+  if (await taken.isVisible()) {
+    await taken.click();
+    await page.getByRole('button', { name: 'Archivar bandeja' }).click();
+    await page.getByRole('button', { name: 'Sí, archivar' }).click();
+    await expect(page.getByRole('heading', { name: 'Bandejas' })).toBeVisible();
+    await create();
+    await expect(page.getByRole('heading', { name })).toBeVisible();
+  }
+  await page.getByRole('tab', { name: 'Asignación' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Asignar conversaciones automáticamente' })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: `${agent.name} recibe automáticamente` })).toBeChecked();
+
+  await page.getByRole('tab', { name: 'Conexión' }).click();
+  const webhook = await page.getByRole('textbox', { name: 'URL del webhook' }).inputValue();
+  expect((await page.request.post(`${META}/_fake/webhook`, { data: { url: webhook } })).ok()).toBe(true);
+  const write = async (contact: { name: string; from: string }) => {
+    const inbound = await page.request.post(`${META}/_fake/inbound`, {
+      data: { from: contact.from, name: contact.name, text: 'Hola, ¿me ayudan?' },
+    });
+    expect(((await inbound.json()) as { omni_status: number }).omni_status).toBe(200);
+  };
+
+  // The first contact writes: the conversation is the agent's without anyone taking it.
+  await write(first);
+  const row = (contact: { name: string }) =>
+    agent.page.locator('[data-conversation-id]').filter({ hasText: contact.name });
+  // The list follows the change live; a reload covers a slow job without hiding a missing one.
+  await expect(async () => {
+    await agent.page.reload();
+    await agent.page.getByRole('button', { name: /^Mías/ }).click();
+    await expect(row(first)).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 30_000 });
+
+  // Busy: the agent keeps that conversation, and the next one waits with its reason.
+  await userMenu(agent.page).click();
+  await agent.page.getByRole('menuitemradio', { name: 'Ocupado' }).click();
+  await expect(userMenu(agent.page)).toHaveAccessibleName(/Ocupado/);
+  await write(second);
+
+  await page.getByRole('tab', { name: 'Asignación' }).click();
+  const queue = page.getByRole('region', { name: 'Cola de asignación' });
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Actualizar' }).click();
+    const waiting = queue.getByRole('row').filter({ hasText: second.name });
+    await expect(waiting).toContainText('nadie conectado', { timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await expect(queue.getByRole('row').filter({ hasText: agent.name })).toContainText('Ocupado');
+  await expect(row(first)).toBeVisible();
+  await expect(row(second)).toHaveCount(0);
+
+  // Leave the fake number free and the company as it was.
+  await page.getByRole('tab', { name: 'General' }).click();
+  await page.getByRole('button', { name: 'Archivar bandeja' }).click();
+  await page.getByRole('button', { name: 'Sí, archivar' }).click();
+  await expect(page.getByRole('heading', { name: 'Bandejas' })).toBeVisible();
+  await page.goto('/settings/members');
+  await page.getByRole('button', { name: `Quitar a ${agent.name}` }).click();
+  await page.getByRole('button', { name: 'Sí, quitar' }).click();
+  await expect(page.getByText(agent.email)).toHaveCount(0);
+  await agent.context.close();
 });

@@ -11,8 +11,8 @@ RETURNING last;
 SELECT pg_advisory_xact_lock(hashtextextended(@inbox_id::text || ':' || @contact_id::text, 0));
 
 -- name: InsertConversation :one
-INSERT INTO conversations (id, tenant_id, number, inbox_id, contact_id, status, last_activity_at, created_at, updated_at)
-VALUES (@id, @tenant_id, @number, @inbox_id, @contact_id, 'open', @now, @now, @now)
+INSERT INTO conversations (id, tenant_id, number, inbox_id, contact_id, status, last_activity_at, created_at, updated_at, waiting_since)
+VALUES (@id, @tenant_id, @number, @inbox_id, @contact_id, 'open', @now, @now, @now, @now)
 RETURNING *;
 
 -- name: GetConversation :one
@@ -40,7 +40,11 @@ FOR UPDATE;
 UPDATE conversations
 SET status = @status, version = version + 1, updated_at = @now,
     resolved_at = CASE WHEN @status::text = 'resolved' THEN @now::timestamptz ELSE NULL END,
-    last_activity_at = CASE WHEN @touch::boolean THEN @now::timestamptz ELSE last_activity_at END
+    last_activity_at = CASE WHEN @touch::boolean THEN @now::timestamptz ELSE last_activity_at END,
+    -- Spec 0027: back to open without an owner joins the queue now; any change of status
+    -- forgets why the last run could not assign it.
+    waiting_since = CASE WHEN @status::text = 'open' AND status <> 'open' AND assignee_id IS NULL THEN @now::timestamptz ELSE waiting_since END,
+    waiting_reason = CASE WHEN @status::text = status THEN waiting_reason ELSE NULL END
 WHERE tenant_id = @tenant_id AND id = @id AND (@expected_version::int = 0 OR version = @expected_version::int)
 RETURNING *;
 
@@ -78,8 +82,8 @@ WHERE tenant_id = @tenant_id
   AND inbox_id = ANY(@inbox_ids::uuid[]);
 
 -- name: InsertEvent :exec
-INSERT INTO conversation_events (id, tenant_id, conversation_id, kind, actor_type, actor_id, target_id, created_at)
-VALUES (@id, @tenant_id, @conversation_id, @kind, @actor_type, @actor_id, @target_id, @now);
+INSERT INTO conversation_events (id, tenant_id, conversation_id, kind, actor_type, actor_id, target_id, created_at, reason, active_count)
+VALUES (@id, @tenant_id, @conversation_id, @kind, @actor_type, @actor_id, @target_id, @now, sqlc.narg(reason), sqlc.narg(active_count));
 
 -- name: ListEvents :many
 SELECT * FROM conversation_events
@@ -111,6 +115,9 @@ WHERE tenant_id = @tenant_id AND id = @id;
 UPDATE conversations
 SET assignee_id = NULLIF(@assignee_id::uuid, '00000000-0000-0000-0000-000000000000'::uuid),
     assigned_at = CASE WHEN @assignee_id::uuid = '00000000-0000-0000-0000-000000000000'::uuid THEN NULL ELSE @now::timestamptz END,
+    -- Spec 0027: back in the queue, it waits from now; with an owner it waits no more.
+    waiting_since = CASE WHEN @assignee_id::uuid = '00000000-0000-0000-0000-000000000000'::uuid THEN @now::timestamptz ELSE NULL END,
+    waiting_reason = NULL,
     version = version + 1, updated_at = @now
 WHERE tenant_id = @tenant_id AND id = @id
 RETURNING *;

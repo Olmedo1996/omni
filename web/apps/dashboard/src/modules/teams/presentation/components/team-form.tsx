@@ -1,9 +1,10 @@
 import { Button } from '@omni/ui/components/button';
+import { CheckboxField } from '@omni/ui/components/checkbox-field';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@omni/ui/components/field';
 import { FormError } from '@omni/ui/components/form-alert';
 import { TextField } from '@omni/ui/components/text-field';
 import { Textarea } from '@omni/ui/components/textarea';
-import type { FormEvent } from 'react';
+import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { type Message, useTranslateMessage } from '@/shared/i18n/message';
@@ -37,10 +38,16 @@ export function TeamForm({
 }: TeamFormProps) {
   const { t } = useTranslation();
   const translate = useTranslateMessage();
+  // Only an existing team shows the box (spec 0027 §9); new teams hand out automatically.
+  const [autoAssign, setAutoAssign] = useState(initial?.autoAssign);
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
-    onSubmit({ name: String(data.get('name') ?? ''), description: String(data.get('description') ?? '') });
+    onSubmit({
+      name: String(data.get('name') ?? ''),
+      description: String(data.get('description') ?? ''),
+      ...(autoAssign === undefined ? {} : { autoAssign }),
+    });
   };
   const descriptionError = translate(fieldErrors.description);
   return (
@@ -69,6 +76,15 @@ export function TeamForm({
         <FieldDescription id={`${id}-description-hint`}>{t('teams.form.descriptionHint')}</FieldDescription>
         <FieldError>{descriptionError}</FieldError>
       </Field>
+      {autoAssign === undefined ? null : (
+        <CheckboxField
+          id={`${id}-auto-assign`}
+          label={t('teams.form.autoAssign')}
+          checked={autoAssign}
+          disabled={disabled}
+          onCheckedChange={setAutoAssign}
+        />
+      )}
       <FormError message={translate(error)} />
       {disabled ? null : (
         <div>

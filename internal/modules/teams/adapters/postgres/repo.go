@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -76,7 +78,7 @@ func (Repo) Get(ctx context.Context, tenant, id uuid.UUID) (domain.Team, error) 
 	})
 	return domain.Team{
 		ID: r.ID, TenantID: r.TenantID, Name: r.Name, Description: r.Description,
-		MemberCount: int(r.MemberCount), CreatedAt: r.CreatedAt,
+		MemberCount: int(r.MemberCount), CreatedAt: r.CreatedAt, AutoAssign: r.AutoAssign,
 	}, err
 }
 
@@ -97,7 +99,7 @@ func (Repo) List(ctx context.Context, tenant, user uuid.UUID) ([]domain.Team, er
 	for i, r := range rows {
 		out[i] = domain.Team{
 			ID: r.ID, TenantID: r.TenantID, Name: r.Name, Description: r.Description,
-			MemberCount: int(r.MemberCount), IsMember: r.IsMember, CreatedAt: r.CreatedAt,
+			MemberCount: int(r.MemberCount), IsMember: r.IsMember, CreatedAt: r.CreatedAt, AutoAssign: r.AutoAssign,
 		}
 	}
 	return out, err
@@ -106,7 +108,7 @@ func (Repo) List(ctx context.Context, tenant, user uuid.UUID) ([]domain.Team, er
 // Update implements app.Repository.
 func (Repo) Update(ctx context.Context, tenant, id uuid.UUID, p domain.Patch, now time.Time) error {
 	_, err := run(ctx, "update team", func(ctx context.Context, q *sqlcgen.Queries) (sqlcgen.Team, error) {
-		return q.UpdateTeam(ctx, sqlcgen.UpdateTeamParams{TenantID: tenant, ID: id, Name: p.Name, Description: p.Description, Now: now})
+		return q.UpdateTeam(ctx, sqlcgen.UpdateTeamParams{TenantID: tenant, ID: id, Name: p.Name, Description: p.Description, AutoAssign: optBool(p.AutoAssign), Now: now})
 	})
 	return err
 }
@@ -178,4 +180,19 @@ func (Repo) TeamIDsOf(ctx context.Context, tenant, user uuid.UUID) ([]uuid.UUID,
 		ids = []uuid.UUID{}
 	}
 	return ids, err
+}
+
+// AutoAssign implements app.Repository (spec 0027).
+func (Repo) AutoAssign(ctx context.Context, tenant, team uuid.UUID) (bool, []uuid.UUID, error) {
+	r, err := run(ctx, "team auto assign", func(ctx context.Context, q *sqlcgen.Queries) (sqlcgen.TeamAutoAssignRow, error) {
+		return q.TeamAutoAssign(ctx, sqlcgen.TeamAutoAssignParams{TenantID: tenant, ID: team})
+	})
+	return r.AutoAssign, r.MemberIds, err
+}
+
+func optBool(b *bool) pgtype.Bool {
+	if b == nil {
+		return pgtype.Bool{}
+	}
+	return pgtype.Bool{Bool: *b, Valid: true}
 }

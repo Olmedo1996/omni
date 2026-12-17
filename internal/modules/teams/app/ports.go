@@ -83,6 +83,9 @@ type Repository interface {
 	IsMember(ctx context.Context, tenant, team, user uuid.UUID) (bool, error)
 	Exists(ctx context.Context, tenant, team uuid.UUID) (bool, error)
 	TeamIDsOf(ctx context.Context, tenant, user uuid.UUID) ([]uuid.UUID, error)
+	// AutoAssign: whether the team shares its conversations out automatically, and its
+	// members (spec 0027). domain.ErrNotFound for a team that does not exist.
+	AutoAssign(ctx context.Context, tenant, team uuid.UUID) (bool, []uuid.UUID, error)
 }
 
 // Deps are the ports every use case shares.

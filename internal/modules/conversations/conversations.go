@@ -6,6 +6,7 @@ package conversations
 import (
 	"context"
 	"log/slog"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -29,6 +30,12 @@ import (
 type (
 	// Conversation is the unit of attention.
 	Conversation = domain.Conversation
+	// Assigner is automatic assignment (spec 0027; bootstrap connects it with UseAssigner).
+	Assigner = app.Assigner
+	// Load is how many active conversations a person owns, in the company and in an inbox.
+	Load = app.Load
+	// Waiting is a conversation of the queue as the assignment job sees it.
+	Waiting = app.Waiting
 	// Status of a conversation.
 	Status = domain.Status
 	// Outcome says what FindOrCreate did.
@@ -176,7 +183,7 @@ func New(d Deps) *Module {
 		d.Logger = slog.Default()
 	}
 	return &Module{logger: d.Logger, svc: app.NewService(app.Deps{
-		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Messages: postgres.Messages{}, Bulk: postgres.Bulk{},
+		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Messages: postgres.Messages{}, Bulk: postgres.Bulk{}, Auto: postgres.Auto{},
 		Enqueuer: cvjobs.Enqueuer{Jobs: d.Jobs}, Deliverer: d.Deliverer, Publisher: d.Publisher, Inboxes: d.Inboxes,
 		Contacts: d.Contacts, Teams: d.Teams, Channels: d.Channels, Clock: d.Clock, IDs: id.Random{}, Logger: d.Logger,
 	})}
@@ -230,6 +237,69 @@ func PeriodicJobs() []*river.PeriodicJob { return []*river.PeriodicJob{cvjobs.Pu
 // UseMacros lets bulk operations apply macros (spec 0026). Bootstrap calls it once the
 // replies module, which imports this one, exists.
 func (m *Module) UseMacros(a MacroApplier) { m.svc.UseMacros(a) }
+
+// UseAssigner connects automatic assignment (spec 0027). Bootstrap calls it once the
+// assignments module, which imports this one, exists.
+func (m *Module) UseAssigner(a Assigner) { m.svc.UseAssigner(a) }
+
+// The methods below serve automatic assignment (spec 0027). They run in the transaction of
+// ctx, which carries the company, and check no permission.
+
+// Waiting reasons and event kinds of automatic assignment (spec 0027).
+const (
+	WaitNobodyOnline      = domain.WaitNobodyOnline
+	WaitAllAtLimit        = domain.WaitAllAtLimit
+	WaitTeamDisabled      = domain.WaitTeamDisabled
+	WaitTooOld            = domain.WaitTooOld
+	WaitOnlyPreviousOwner = domain.WaitOnlyPreviousOwner
+)
+
+// WaitingIDs is the queue of the inbox in the order it is handed out, without the ones idle
+// since before activeSince.
+func (m *Module) WaitingIDs(ctx context.Context, inbox uuid.UUID, activeSince time.Time, limit int) ([]uuid.UUID, error) {
+	return m.svc.WaitingIDs(ctx, inbox, activeSince, limit)
+}
+
+// MarkTooOld gives the waiting reason too_old to the waiting ones idle since before activeSince.
+func (m *Module) MarkTooOld(ctx context.Context, inbox uuid.UUID, activeSince time.Time) error {
+	return m.svc.MarkTooOld(ctx, inbox, activeSince)
+}
+
+// LockWaiting locks the conversation if it still waits and nobody else holds it.
+func (m *Module) LockWaiting(ctx context.Context, id uuid.UUID) (Waiting, bool, error) {
+	return m.svc.LockWaiting(ctx, id)
+}
+
+// Loads are the active conversations of each person, in the company and in the inbox.
+func (m *Module) Loads(ctx context.Context, inbox uuid.UUID, users []uuid.UUID) (map[uuid.UUID]Load, error) {
+	return m.svc.Loads(ctx, inbox, users)
+}
+
+// AutoAssign gives a conversation locked with LockWaiting to the person.
+func (m *Module) AutoAssign(ctx context.Context, id, user uuid.UUID, active int) error {
+	return m.svc.AutoAssign(ctx, id, user, active)
+}
+
+// SetWaitingReason records why a waiting conversation was not handed out ("" clears it).
+func (m *Module) SetWaitingReason(ctx context.Context, id, inbox uuid.UUID, reason string) error {
+	return m.svc.SetWaitingReason(ctx, id, inbox, reason)
+}
+
+// WaitingByInbox is how many conversations wait without an owner in each inbox.
+func (m *Module) WaitingByInbox(ctx context.Context) (map[uuid.UUID]int64, error) {
+	return m.svc.WaitingByInbox(ctx)
+}
+
+// ReturnToQueue puts back in the queue the active conversations a person owns in an inbox
+// they lost access to.
+func (m *Module) ReturnToQueue(ctx context.Context, inbox, user uuid.UUID) error {
+	return m.svc.ReturnToQueue(ctx, inbox, user)
+}
+
+// ListWaiting is what waits in the inbox, in the order it is handed out.
+func (m *Module) ListWaiting(ctx context.Context, inbox uuid.UUID, limit int) ([]Conversation, error) {
+	return m.svc.ListWaiting(ctx, inbox, limit)
+}
 
 // PurgeBulk deletes the bulk operations older than 30 days of every company and returns
 // how many (the daily job calls it).

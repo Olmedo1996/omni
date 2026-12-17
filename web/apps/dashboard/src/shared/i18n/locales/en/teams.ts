@@ -25,6 +25,7 @@ export const teams = {
     name: 'Name',
     description: 'Description',
     descriptionHint: 'Optional. Which conversations this team is for.',
+    autoAssign: 'Hand out automatically among the members',
   },
   detail: {
     back: 'Back to teams',

@@ -82,8 +82,9 @@ func (s *Service) Create(ctx context.Context, name string, description *string) 
 	return out, err
 }
 
-// Update changes the name and/or the description of a team (permission teams.manage).
-func (s *Service) Update(ctx context.Context, id uuid.UUID, name, description *string) (domain.Team, error) {
+// Update changes the name, the description and/or whether automatic assignment shares its
+// conversations among its members (spec 0027) of a team (permission teams.manage).
+func (s *Service) Update(ctx context.Context, id uuid.UUID, name, description *string, autoAssign *bool) (domain.Team, error) {
 	a, err := s.d.Auth.Authorize(ctx, PermManage)
 	if err != nil {
 		return domain.Team{}, err
@@ -92,6 +93,7 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, name, description *s
 	if err != nil {
 		return domain.Team{}, err
 	}
+	p.AutoAssign = autoAssign
 	var out domain.Team
 	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
 		if !p.Empty() {

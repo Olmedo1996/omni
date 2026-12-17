@@ -110,9 +110,16 @@ func (s *Service) requireMember(ctx context.Context, c domain.Conversation, user
 // setOwner changes the owner, leaves its trace in the timeline and announces it.
 func (s *Service) setOwner(ctx context.Context, a Actor, c domain.Conversation, assignee uuid.UUID, kind string, target *uuid.UUID) (View, error) {
 	now := s.d.Clock.Now()
+	prev := c.AssigneeID
 	c, err := s.d.Repo.SetAssignee(ctx, c.ID, assignee, now)
 	if err != nil {
 		return View{}, err
+	}
+	// Spec 0027: the previous owner has room now, and an ownerless one waits in the queue.
+	if prev != nil || assignee == uuid.Nil {
+		if err := s.trigger(ctx, c.InboxID, prev); err != nil {
+			return View{}, err
+		}
 	}
 	uid := a.UserID
 	if err := s.d.Repo.InsertEvent(ctx, domain.Event{

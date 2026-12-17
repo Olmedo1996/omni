@@ -12,6 +12,15 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AgentAvailability struct {
+	TenantID           uuid.UUID
+	UserID             uuid.UUID
+	Status             string
+	LastSeenAt         *time.Time
+	LastAutoAssignedAt *time.Time
+	UpdatedAt          time.Time
+}
+
 type AuthIdentity struct {
 	ID                uuid.UUID
 	UserID            uuid.UUID
@@ -180,6 +189,8 @@ type Conversation struct {
 	LastMessageDirection *string
 	FirstReplyAt         *time.Time
 	TeamID               *uuid.UUID
+	WaitingSince         *time.Time
+	WaitingReason        *string
 }
 
 type ConversationCounter struct {
@@ -196,6 +207,8 @@ type ConversationEvent struct {
 	ActorID        *uuid.UUID
 	CreatedAt      time.Time
 	TargetID       *uuid.UUID
+	Reason         *string
+	ActiveCount    pgtype.Int4
 }
 
 type ConversationRead struct {
@@ -213,27 +226,30 @@ type ConversationTag struct {
 }
 
 type Inbox struct {
-	ID                uuid.UUID
-	TenantID          uuid.UUID
-	ConnectionID      uuid.UUID
-	Name              string
-	ReplyPolicy       string
-	ReopenWindowDays  int16
-	SenderNameStyle   string
-	BusinessName      *string
-	Version           int32
-	ArchivedAt        *time.Time
-	CreatedBy         *uuid.UUID
-	CreatedAt         time.Time
-	UpdatedAt         time.Time
-	SilenceAlertHours pgtype.Int2
+	ID                    uuid.UUID
+	TenantID              uuid.UUID
+	ConnectionID          uuid.UUID
+	Name                  string
+	ReplyPolicy           string
+	ReopenWindowDays      int16
+	SenderNameStyle       string
+	BusinessName          *string
+	Version               int32
+	ArchivedAt            *time.Time
+	CreatedBy             *uuid.UUID
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
+	SilenceAlertHours     pgtype.Int2
+	AutoAssign            bool
+	AutoAssignMaxPerAgent pgtype.Int2
 }
 
 type InboxMember struct {
-	TenantID  uuid.UUID
-	InboxID   uuid.UUID
-	UserID    uuid.UUID
-	CreatedAt time.Time
+	TenantID   uuid.UUID
+	InboxID    uuid.UUID
+	UserID     uuid.UUID
+	CreatedAt  time.Time
+	AutoAssign bool
 }
 
 type Installation struct {
@@ -356,6 +372,7 @@ type Team struct {
 	Description string
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
+	AutoAssign  bool
 }
 
 type TeamMember struct {

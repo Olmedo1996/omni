@@ -141,10 +141,10 @@ func TestTeams_CreateUpdateDelete(t *testing.T) {
 
 	other, err := e.svc.Create(e.ctx(), "Support", nil)
 	require.NoError(t, err)
-	_, err = e.svc.Update(e.ctx(), other.ID, ptr("billing"), nil)
+	_, err = e.svc.Update(e.ctx(), other.ID, ptr("billing"), nil, nil)
 	require.ErrorIs(t, err, domain.ErrNameTaken)
 
-	got, err := e.svc.Update(e.ctx(), tm.ID, nil, ptr(""))
+	got, err := e.svc.Update(e.ctx(), tm.ID, nil, ptr(""), nil)
 	require.NoError(t, err)
 	require.Equal(t, "Billing", got.Name, "a field left out keeps its value")
 	require.Empty(t, got.Description)
@@ -158,7 +158,7 @@ func TestTeams_CreateUpdateDelete(t *testing.T) {
 	require.ErrorIs(t, e.svc.Delete(e.ctx(), tm.ID), domain.ErrNotFound)
 	_, err = e.svc.Get(e.ctx(), tm.ID)
 	require.ErrorIs(t, err, domain.ErrNotFound)
-	_, err = e.svc.Update(e.ctx(), tm.ID, ptr("X"), nil)
+	_, err = e.svc.Update(e.ctx(), tm.ID, ptr("X"), nil, nil)
 	require.ErrorIs(t, err, domain.ErrNotFound)
 }
 

@@ -372,8 +372,14 @@ type HealthState string
 
 // Inbox defines model for Inbox.
 type Inbox struct {
-	Archived     bool    `json:"archived"`
-	BusinessName *string `json:"business_name"`
+	Archived bool `json:"archived"`
+
+	// AutoAssign Spec 0027. Whether new conversations are handed out automatically to the connected members.
+	AutoAssign bool `json:"auto_assign"`
+
+	// AutoAssignMaxPerAgent Spec 0027. Most open or pending conversations of this inbox one person receives automatically. Absent when there is no limit.
+	AutoAssignMaxPerAgent *int    `json:"auto_assign_max_per_agent,omitempty"`
+	BusinessName          *string `json:"business_name"`
 
 	// Connection The account an inbox listens on. Everybody who sees the inbox gets provider and status.
 	// Only people with inboxes.manage also get the other fields. webhook_url is only in
@@ -442,6 +448,8 @@ type InboxList struct {
 
 // InboxMember defines model for InboxMember.
 type InboxMember struct {
+	// AutoAssign Spec 0027. Whether this person receives conversations of this inbox automatically.
+	AutoAssign  bool      `json:"auto_assign"`
 	DisplayName string    `json:"display_name"`
 	Email       string    `json:"email"`
 	JoinedAt    time.Time `json:"joined_at"`
@@ -594,11 +602,22 @@ type SenderNameStyle string
 // StringMap defines model for StringMap.
 type StringMap map[string]string
 
+// UpdateInboxMemberRequest defines model for UpdateInboxMemberRequest.
+type UpdateInboxMemberRequest struct {
+	// AutoAssign Spec 0027. Whether this person receives conversations of this inbox automatically.
+	AutoAssign bool `json:"auto_assign"`
+}
+
 // UpdateInboxRequest Only the fields present change. version is the one the form was loaded with. An empty business_name clears it.
 type UpdateInboxRequest struct {
-	BusinessName     *string `json:"business_name"`
-	Name             *string `json:"name,omitempty"`
-	ReopenWindowDays *int    `json:"reopen_window_days,omitempty"`
+	// AutoAssign Spec 0027. Turns automatic assignment on or off. Turning it off keeps the current owners.
+	AutoAssign *bool `json:"auto_assign,omitempty"`
+
+	// AutoAssignMaxPerAgent Spec 0027. 1 to 100 sets the limit per person; 0 removes it.
+	AutoAssignMaxPerAgent *int    `json:"auto_assign_max_per_agent,omitempty"`
+	BusinessName          *string `json:"business_name"`
+	Name                  *string `json:"name,omitempty"`
+	ReopenWindowDays      *int    `json:"reopen_window_days,omitempty"`
 
 	// ReplyPolicy Who may answer a conversation of the inbox (ADR-0030).
 	ReplyPolicy     *ReplyPolicy     `json:"reply_policy,omitempty"`
@@ -718,6 +737,9 @@ type ReplaceInboxCredentialsJSONRequestBody = ReplaceCredentialsRequest
 // AddInboxMembersJSONRequestBody defines body for AddInboxMembers for application/json ContentType.
 type AddInboxMembersJSONRequestBody = AddInboxMembersRequest
 
+// UpdateInboxMemberJSONRequestBody defines body for UpdateInboxMember for application/json ContentType.
+type UpdateInboxMemberJSONRequestBody = UpdateInboxMemberRequest
+
 // ReconnectInboxJSONRequestBody defines body for ReconnectInbox for application/json ContentType.
 type ReconnectInboxJSONRequestBody = ReconnectInboxRequest
 
@@ -762,6 +784,9 @@ type ServerInterface interface {
 	// RemoveInboxMember Remove a member from an inbox
 	// (DELETE /api/v1/inboxes/{id}/members/{user_id})
 	RemoveInboxMember(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, userId openapi_types.UUID)
+	// UpdateInboxMember Change how a member receives conversations of an inbox
+	// (PATCH /api/v1/inboxes/{id}/members/{user_id})
+	UpdateInboxMember(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, userId openapi_types.UUID)
 	// ReconnectInbox Reconnect an inbox
 	// (POST /api/v1/inboxes/{id}/reconnect)
 	ReconnectInbox(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -854,6 +879,12 @@ func (_ Unimplemented) AddInboxMembers(w http.ResponseWriter, r *http.Request, i
 // RemoveInboxMember Remove a member from an inbox
 // (DELETE /api/v1/inboxes/{id}/members/{user_id})
 func (_ Unimplemented) RemoveInboxMember(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, userId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateInboxMember Change how a member receives conversations of an inbox
+// (PATCH /api/v1/inboxes/{id}/members/{user_id})
+func (_ Unimplemented) UpdateInboxMember(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, userId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1232,6 +1263,41 @@ func (siw *ServerInterfaceWrapper) RemoveInboxMember(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// UpdateInboxMember operation middleware
+func (siw *ServerInterfaceWrapper) UpdateInboxMember(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "user_id" -------------
+	var userId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "user_id", chi.URLParam(r, "user_id"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "user_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateInboxMember(w, r, id, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ReconnectInbox operation middleware
 func (siw *ServerInterfaceWrapper) ReconnectInbox(w http.ResponseWriter, r *http.Request) {
 
@@ -1477,6 +1543,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/api/v1/inboxes/{id}/members/{user_id}", wrapper.RemoveInboxMember)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/inboxes/{id}/members/{user_id}", wrapper.UpdateInboxMember)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/inboxes/{id}/disconnect", wrapper.DisconnectInbox)
@@ -3174,6 +3243,133 @@ func (response RemoveInboxMember503ApplicationProblemPlusJSONResponse) VisitRemo
 	return err
 }
 
+type UpdateInboxMemberRequestObject struct {
+	Id     openapi_types.UUID `json:"id"`
+	UserId openapi_types.UUID `json:"user_id"`
+	Body   *UpdateInboxMemberJSONRequestBody
+}
+
+type UpdateInboxMemberResponseObject interface {
+	VisitUpdateInboxMemberResponse(w http.ResponseWriter) error
+}
+
+type UpdateInboxMember200JSONResponse InboxMemberList
+
+func (response UpdateInboxMember200JSONResponse) VisitUpdateInboxMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateInboxMember401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateInboxMember401ApplicationProblemPlusJSONResponse) VisitUpdateInboxMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateInboxMember403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateInboxMember403ApplicationProblemPlusJSONResponse) VisitUpdateInboxMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateInboxMember404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateInboxMember404ApplicationProblemPlusJSONResponse) VisitUpdateInboxMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateInboxMember409ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateInboxMember409ApplicationProblemPlusJSONResponse) VisitUpdateInboxMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateInboxMember429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateInboxMember429ApplicationProblemPlusJSONResponse) VisitUpdateInboxMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateInboxMember503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateInboxMember503ApplicationProblemPlusJSONResponse) VisitUpdateInboxMemberResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ReconnectInboxRequestObject struct {
 	Id   openapi_types.UUID `json:"id"`
 	Body *ReconnectInboxJSONRequestBody
@@ -3726,6 +3922,9 @@ type StrictServerInterface interface {
 	// RemoveInboxMember Remove a member from an inbox
 	// (DELETE /api/v1/inboxes/{id}/members/{user_id})
 	RemoveInboxMember(ctx context.Context, request RemoveInboxMemberRequestObject) (RemoveInboxMemberResponseObject, error)
+	// UpdateInboxMember Change how a member receives conversations of an inbox
+	// (PATCH /api/v1/inboxes/{id}/members/{user_id})
+	UpdateInboxMember(ctx context.Context, request UpdateInboxMemberRequestObject) (UpdateInboxMemberResponseObject, error)
 	// ReconnectInbox Reconnect an inbox
 	// (POST /api/v1/inboxes/{id}/reconnect)
 	ReconnectInbox(ctx context.Context, request ReconnectInboxRequestObject) (ReconnectInboxResponseObject, error)
@@ -4140,6 +4339,40 @@ func (sh *strictHandler) RemoveInboxMember(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RemoveInboxMemberResponseObject); ok {
 		if err := validResponse.VisitRemoveInboxMemberResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateInboxMember operation middleware
+func (sh *strictHandler) UpdateInboxMember(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, userId openapi_types.UUID) {
+	var request UpdateInboxMemberRequestObject
+
+	request.Id = id
+	request.UserId = userId
+
+	var body UpdateInboxMemberJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateInboxMember(ctx, request.(UpdateInboxMemberRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateInboxMember")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateInboxMemberResponseObject); ok {
+		if err := validResponse.VisitUpdateInboxMemberResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -44,6 +44,72 @@ func (q *Queries) AddMembers(ctx context.Context, arg AddMembersParams) (int64, 
 	return result.RowsAffected(), nil
 }
 
+const autoAssignInboxesOfUser = `-- name: AutoAssignInboxesOfUser :many
+SELECT m.inbox_id FROM inbox_members m
+JOIN inboxes i ON i.tenant_id = m.tenant_id AND i.id = m.inbox_id
+WHERE m.tenant_id = $1 AND m.user_id = $2 AND m.auto_assign AND i.auto_assign AND i.archived_at IS NULL
+ORDER BY m.inbox_id
+`
+
+type AutoAssignInboxesOfUserParams struct {
+	TenantID uuid.UUID
+	UserID   uuid.UUID
+}
+
+// Spec 0027: the inboxes that assign automatically to the person (to drain their queues
+// when the person comes online or has room again).
+func (q *Queries) AutoAssignInboxesOfUser(ctx context.Context, arg AutoAssignInboxesOfUserParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, autoAssignInboxesOfUser, arg.TenantID, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var inbox_id uuid.UUID
+		if err := rows.Scan(&inbox_id); err != nil {
+			return nil, err
+		}
+		items = append(items, inbox_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const autoAssignMemberIDs = `-- name: AutoAssignMemberIDs :many
+SELECT user_id FROM inbox_members
+WHERE tenant_id = $1 AND inbox_id = $2 AND auto_assign
+ORDER BY user_id
+`
+
+type AutoAssignMemberIDsParams struct {
+	TenantID uuid.UUID
+	InboxID  uuid.UUID
+}
+
+// Spec 0027: the members who receive conversations automatically.
+func (q *Queries) AutoAssignMemberIDs(ctx context.Context, arg AutoAssignMemberIDsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, autoAssignMemberIDs, arg.TenantID, arg.InboxID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var user_id uuid.UUID
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const isMember = `-- name: IsMember :one
 SELECT EXISTS (
     SELECT 1 FROM inbox_members
@@ -65,7 +131,7 @@ func (q *Queries) IsMember(ctx context.Context, arg IsMemberParams) (bool, error
 }
 
 const listMembers = `-- name: ListMembers :many
-SELECT user_id, created_at
+SELECT user_id, created_at, auto_assign
 FROM inbox_members
 WHERE tenant_id = $1 AND inbox_id = $2
 ORDER BY created_at, user_id
@@ -77,8 +143,9 @@ type ListMembersParams struct {
 }
 
 type ListMembersRow struct {
-	UserID    uuid.UUID
-	CreatedAt time.Time
+	UserID     uuid.UUID
+	CreatedAt  time.Time
+	AutoAssign bool
 }
 
 func (q *Queries) ListMembers(ctx context.Context, arg ListMembersParams) ([]ListMembersRow, error) {
@@ -90,7 +157,7 @@ func (q *Queries) ListMembers(ctx context.Context, arg ListMembersParams) ([]Lis
 	var items []ListMembersRow
 	for rows.Next() {
 		var i ListMembersRow
-		if err := rows.Scan(&i.UserID, &i.CreatedAt); err != nil {
+		if err := rows.Scan(&i.UserID, &i.CreatedAt, &i.AutoAssign); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -145,6 +212,32 @@ type RemoveMemberParams struct {
 
 func (q *Queries) RemoveMember(ctx context.Context, arg RemoveMemberParams) (int64, error) {
 	result, err := q.db.Exec(ctx, removeMember, arg.TenantID, arg.InboxID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setMemberAutoAssign = `-- name: SetMemberAutoAssign :execrows
+UPDATE inbox_members SET auto_assign = $1
+WHERE tenant_id = $2 AND inbox_id = $3 AND user_id = $4
+`
+
+type SetMemberAutoAssignParams struct {
+	AutoAssign bool
+	TenantID   uuid.UUID
+	InboxID    uuid.UUID
+	UserID     uuid.UUID
+}
+
+// Spec 0027. 0 rows: the person is not a member of the inbox.
+func (q *Queries) SetMemberAutoAssign(ctx context.Context, arg SetMemberAutoAssignParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setMemberAutoAssign,
+		arg.AutoAssign,
+		arg.TenantID,
+		arg.InboxID,
+		arg.UserID,
+	)
 	if err != nil {
 		return 0, err
 	}

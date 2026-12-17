@@ -1,3 +1,5 @@
+import type { WaitingReason } from '@/modules/assignments';
+
 // What the inbox screens work with (spec 0015). Plain data: no framework, no HTTP.
 
 export type ConversationStatus = 'open' | 'pending' | 'snoozed' | 'resolved';
@@ -55,6 +57,8 @@ export interface Conversation {
   firstReplyAt: Date | null;
   /** The team it was handed to (spec 0019); null when it has none. */
   teamId: string | null;
+  /** Why automatic assignment has not handed it out yet (spec 0027); null when it has an owner or none is known. */
+  waitingReason: WaitingReason | null;
   /** Only in the detail (spec 0020): whether free text can be sent now. */
   replyWindow?: ReplyWindow;
   /** Only in the detail (spec 0020): what the channel can send. */

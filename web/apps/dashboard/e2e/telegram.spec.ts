@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { login, useDemoCompany } from './helpers';
+import { login, turnOffAutoAssign, useDemoCompany } from './helpers';
 
 // Journey of spec 0021 against the real backend and the fake Telegram of cmd/faketelegram
 // (make telegram-fake). The backend runs with TELEGRAM_ENABLED=true and
@@ -53,6 +53,8 @@ test('an admin connects a Telegram bot, answers a contact and recovers from a re
     await create();
     await expect(page.getByRole('heading', { name })).toBeVisible();
   }
+  // The conversation is taken by hand below, so nobody may receive it automatically first.
+  await turnOffAutoAssign(page);
 
   // Connection: the bot Telegram reported, and omni registered its webhook by itself.
   await page.getByRole('tab', { name: 'Conexión' }).click();

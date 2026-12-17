@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
+	"github.com/Olmedo1996/omni/internal/modules/assignments"
 	"github.com/Olmedo1996/omni/internal/modules/channels"
 	"github.com/Olmedo1996/omni/internal/modules/channels/simulator"
 	"github.com/Olmedo1996/omni/internal/modules/channels/telegram"
@@ -110,8 +111,14 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		Pool: pool, Logger: logger, Tenancy: ten, Identity: ident, Teams: tms, Contacts: con, Inboxes: inb, Conversations: conv,
 	})
 	conv.UseMacros(rep.BulkMacros())
+	asg := assignments.New(assignments.Deps{
+		Pool: pool, Logger: logger, Conversations: conv, Inboxes: inb, Teams: tms, Jobs: assignmentJobs(infra.Jobs),
+	})
+	conv.UseAssigner(asg)
+	inb.UseAssignment(asg)
 	rt := realtime.New(realtime.Deps{
 		Pool: pool, Logger: logger, Access: realtimeAccess{tenancy: ten, inboxes: inb}, PublicOrigin: cfg.Auth.PublicOrigin(),
+		Presence: asg,
 	})
 	go rt.Run(ctx) // ends with the process context
 	chn := channels.New(channels.Deps{
@@ -157,7 +164,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		// simulator sends many from one address); the token, the signature, the limit per
 		// connection and a generous limit per IP (it caps token probing) protect them.
 		Public: []func(chi.Router){webhooks},
-	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, sign.Mount, rt.Mount), nil
+	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, asg.Mount, sign.Mount, rt.Mount), nil
 }
 
 // newSSO builds the company sign-in module (spec 0022). A nil keyring or limiter stays a
@@ -297,11 +304,20 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 		Pool: pool, Logger: logger, Identity: ident,
 		Connections: contactConnections{integrations: integ, inboxes: inb}, CursorSecret: cfg.Auth.Secret,
 	})
+	tms := teams.New(teams.Deps{Pool: pool, Logger: logger, Tenancy: ten, Identity: ident})
 	conv := conversations.New(conversations.Deps{
 		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb, integrations: integ}, Contacts: conversationContacts{contacts: con},
-		Teams: teams.New(teams.Deps{Pool: pool, Logger: logger, Tenancy: ten, Identity: ident}), Deliverer: deliverers(cfg, integ), Publisher: conversationPublisher{},
+		Teams: tms, Deliverer: deliverers(cfg, integ), Publisher: conversationPublisher{},
 	})
 	conv.AddWorkers(ws)
+	// Automatic assignment (spec 0027): the job, the sweep, and the triggers of the incoming
+	// messages and inbox changes processed here.
+	asg := assignments.New(assignments.Deps{
+		Pool: pool, Logger: logger, Conversations: conv, Inboxes: inb, Teams: tms, Jobs: inserter,
+	})
+	conv.UseAssigner(asg)
+	inb.UseAssignment(asg)
+	asg.AddWorkers(ws)
 	newSSO(cfg, pool, logger, ident, ten, nil).AddWorkers(ws)
 	replies.New(replies.Deps{Pool: pool, Logger: logger}).AddWorkers(ws) // the purge needs only the database
 	chn := channels.New(channels.Deps{
@@ -312,7 +328,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	integ.UseHealth(healthSignals{inboxes: inb, channels: chn}, healthAlerts{tenancy: ten})
 	integ.AddWorkers(ws)
 	periodic := slices.Concat(identity.PeriodicJobs(), channels.PeriodicJobs(), sso.PeriodicJobs(), replies.PeriodicJobs(),
-		conversations.PeriodicJobs())
+		conversations.PeriodicJobs(), assignments.PeriodicJobs())
 	if cfg.HealthChecksEnabled {
 		periodic = slices.Concat(periodic, integrations.PeriodicJobs())
 	}
@@ -381,6 +397,14 @@ func jobsInserter(c *jobs.Client) channels.JobInserter {
 
 // conversationJobs is jobsInserter for the conversations module.
 func conversationJobs(c *jobs.Client) conversations.JobInserter {
+	if c == nil {
+		return nil
+	}
+	return c
+}
+
+// assignmentJobs is jobsInserter for the assignments module (spec 0027).
+func assignmentJobs(c *jobs.Client) assignments.Inserter {
 	if c == nil {
 		return nil
 	}

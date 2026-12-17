@@ -40,6 +40,17 @@ export function useRemoveMember(id: string) {
   });
 }
 
+/** Whether a member receives conversations by themselves (spec 0027). */
+export function useUpdateMember(id: string) {
+  const c = useContainer();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ userId, autoAssign }: { userId: string; autoAssign: boolean }) =>
+      c.inboxes.updateMember(id, userId, autoAssign),
+    onSuccess: (members) => queryClient.setQueryData([...INBOXES_KEY, 'members', id], members),
+  });
+}
+
 export function useDisconnect(id: string) {
   const c = useContainer();
   const queryClient = useQueryClient();

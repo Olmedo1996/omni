@@ -91,3 +91,32 @@ func (s *Service) VisibleIDs(ctx context.Context, user uuid.UUID, admin bool) ([
 	}
 	return out, nil
 }
+
+// Spec 0027: what automatic assignment (module assignments) needs of inboxes.
+
+// AutoAssignMemberIDs returns the members who receive conversations automatically.
+func (s *Service) AutoAssignMemberIDs(ctx context.Context, inbox uuid.UUID) ([]uuid.UUID, error) {
+	t, ok := ptenancy.TenantID(ctx)
+	if !ok {
+		return nil, ptenancy.ErrNoTenant
+	}
+	return s.d.Repo.AutoAssignMemberIDs(ctx, t, inbox)
+}
+
+// AutoAssignInboxesOf returns the inboxes that assign automatically to the person.
+func (s *Service) AutoAssignInboxesOf(ctx context.Context, user uuid.UUID) ([]uuid.UUID, error) {
+	t, ok := ptenancy.TenantID(ctx)
+	if !ok {
+		return nil, ptenancy.ErrNoTenant
+	}
+	return s.d.Repo.AutoAssignInboxesOf(ctx, t, user)
+}
+
+// AutoAssignInboxIDs returns the inboxes of the company that assign automatically.
+func (s *Service) AutoAssignInboxIDs(ctx context.Context) ([]uuid.UUID, error) {
+	t, ok := ptenancy.TenantID(ctx)
+	if !ok {
+		return nil, ptenancy.ErrNoTenant
+	}
+	return s.d.Repo.AutoAssignInboxIDs(ctx, t)
+}

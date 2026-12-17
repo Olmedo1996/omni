@@ -33,6 +33,7 @@ export const inboxes = {
     connection: 'Connection',
     health: 'Health',
     webhooks: 'Webhooks',
+    assignment: 'Assignment',
     archivedNotice: 'This inbox is archived: its data is kept and it cannot be changed.',
   },
   general: {

@@ -18,6 +18,7 @@ import {
 } from '@omni/api-client';
 import type { BulkAction as ApiBulkAction } from '@omni/api-client/schemas';
 
+import { isWaitingReason } from '@/modules/assignments';
 import { ApiError, UnauthenticatedError } from '@/shared/http/api-error';
 
 import { BULK_REASONS, type BulkAction, type BulkItem, type BulkRequest, type BulkResult } from '../domain/bulk';
@@ -156,6 +157,7 @@ function toConversation(res: Res, c: unknown): Conversation {
         : null,
     firstReplyAt: str(c.first_reply_at) ? new Date(c.first_reply_at) : null,
     teamId: nullableStr(c.team_id),
+    waitingReason: isWaitingReason(c.waiting_reason) ? c.waiting_reason : null,
     ...(toWindow(c.reply_window) ? { replyWindow: toWindow(c.reply_window) } : {}),
     ...(isRec(c.channel)
       ? {

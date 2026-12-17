@@ -79,7 +79,10 @@ type inboxRow struct {
 	UpdatedAt        time.Time
 	// SilenceAlertHours is spec 0023.
 	SilenceAlertHours pgtype.Int2
-	MemberCount       int64
+	// Spec 0027.
+	AutoAssign            bool
+	AutoAssignMaxPerAgent pgtype.Int2
+	MemberCount           int64
 }
 
 func (r inboxRow) inbox() domain.Inbox {
@@ -89,6 +92,7 @@ func (r inboxRow) inbox() domain.Inbox {
 			Name: r.Name, ReplyPolicy: domain.ReplyPolicy(r.ReplyPolicy), ReopenWindowDays: int(r.ReopenWindowDays),
 			SenderNameStyle: domain.SenderNameStyle(r.SenderNameStyle), BusinessName: r.BusinessName,
 			SilenceAlertHours: silenceHours(r.SilenceAlertHours),
+			AutoAssign:        r.AutoAssign, AutoAssignMax: silenceHours(r.AutoAssignMaxPerAgent),
 		},
 		Version: r.Version, ArchivedAt: r.ArchivedAt, MemberCount: int(r.MemberCount), CreatedAt: r.CreatedAt,
 	}
@@ -102,6 +106,7 @@ func (Repo) Insert(ctx context.Context, tenant uuid.UUID, n app.NewInbox) error 
 			ID: n.ID, TenantID: tenant, ConnectionID: n.ConnectionID, Name: n.Name,
 			ReplyPolicy: string(n.ReplyPolicy), ReopenWindowDays: int16(n.ReopenWindowDays), //nolint:gosec // validated 0-365
 			SenderNameStyle: string(n.SenderNameStyle), BusinessName: n.BusinessName, CreatedBy: &by, Now: n.Now,
+			AutoAssign: n.AutoAssign, AutoAssignMaxPerAgent: silenceParam(n.AutoAssignMax),
 		})
 	})
 	return err
@@ -120,6 +125,7 @@ func fromInbox(i sqlcgen.Inbox) domain.Inbox {
 		ID: i.ID, TenantID: i.TenantID, ConnectionID: i.ConnectionID, Name: i.Name, ReplyPolicy: i.ReplyPolicy,
 		ReopenWindowDays: i.ReopenWindowDays, SenderNameStyle: i.SenderNameStyle, BusinessName: i.BusinessName,
 		Version: i.Version, ArchivedAt: i.ArchivedAt, CreatedAt: i.CreatedAt, SilenceAlertHours: i.SilenceAlertHours,
+		AutoAssign: i.AutoAssign, AutoAssignMaxPerAgent: i.AutoAssignMaxPerAgent,
 	}.inbox()
 }
 
@@ -135,7 +141,7 @@ func silenceParam(h *int) pgtype.Int2 {
 	if h == nil {
 		return pgtype.Int2{}
 	}
-	return pgtype.Int2{Int16: int16(*h), Valid: true} //nolint:gosec // validated 1-168
+	return pgtype.Int2{Int16: int16(*h), Valid: true} //nolint:gosec // validated 1-168 (silence) or 1-100 (limit)
 }
 
 // GetForUpdate implements app.Repository.
@@ -194,6 +200,7 @@ func (Repo) Update(ctx context.Context, tenant, id uuid.UUID, version int32, s d
 			ReopenWindowDays: int16(s.ReopenWindowDays), //nolint:gosec // validated 0-365
 			SenderNameStyle:  string(s.SenderNameStyle), BusinessName: s.BusinessName,
 			SilenceAlertHours: silenceParam(s.SilenceAlertHours), Now: now,
+			AutoAssign: s.AutoAssign, AutoAssignMaxPerAgent: silenceParam(s.AutoAssignMax),
 		})
 	})
 	switch {
@@ -245,7 +252,7 @@ func (Repo) ListMembers(ctx context.Context, tenant, inbox uuid.UUID) ([]app.Mem
 	})
 	out := make([]app.MemberRow, len(rows))
 	for i, r := range rows {
-		out[i] = app.MemberRow{UserID: r.UserID, JoinedAt: r.CreatedAt}
+		out[i] = app.MemberRow{UserID: r.UserID, JoinedAt: r.CreatedAt, AutoAssign: r.AutoAssign}
 	}
 	return out, err
 }
@@ -254,5 +261,34 @@ func (Repo) ListMembers(ctx context.Context, tenant, inbox uuid.UUID) ([]app.Mem
 func (Repo) IsMember(ctx context.Context, tenant, inbox, user uuid.UUID) (bool, error) {
 	return run(ctx, "is member", func(ctx context.Context, q *sqlcgen.Queries) (bool, error) {
 		return q.IsMember(ctx, sqlcgen.IsMemberParams{TenantID: tenant, InboxID: inbox, UserID: user})
+	})
+}
+
+// SetMemberAutoAssign implements app.Repository.
+func (Repo) SetMemberAutoAssign(ctx context.Context, tenant, inbox, user uuid.UUID, on bool) (bool, error) {
+	n, err := run(ctx, "set member auto assign", func(ctx context.Context, q *sqlcgen.Queries) (int64, error) {
+		return q.SetMemberAutoAssign(ctx, sqlcgen.SetMemberAutoAssignParams{AutoAssign: on, TenantID: tenant, InboxID: inbox, UserID: user})
+	})
+	return n == 1, err
+}
+
+// AutoAssignMemberIDs implements app.Repository.
+func (Repo) AutoAssignMemberIDs(ctx context.Context, tenant, inbox uuid.UUID) ([]uuid.UUID, error) {
+	return run(ctx, "auto assign members", func(ctx context.Context, q *sqlcgen.Queries) ([]uuid.UUID, error) {
+		return q.AutoAssignMemberIDs(ctx, sqlcgen.AutoAssignMemberIDsParams{TenantID: tenant, InboxID: inbox})
+	})
+}
+
+// AutoAssignInboxesOf implements app.Repository.
+func (Repo) AutoAssignInboxesOf(ctx context.Context, tenant, user uuid.UUID) ([]uuid.UUID, error) {
+	return run(ctx, "auto assign inboxes of user", func(ctx context.Context, q *sqlcgen.Queries) ([]uuid.UUID, error) {
+		return q.AutoAssignInboxesOfUser(ctx, sqlcgen.AutoAssignInboxesOfUserParams{TenantID: tenant, UserID: user})
+	})
+}
+
+// AutoAssignInboxIDs implements app.Repository.
+func (Repo) AutoAssignInboxIDs(ctx context.Context, tenant uuid.UUID) ([]uuid.UUID, error) {
+	return run(ctx, "auto assign inboxes", func(ctx context.Context, q *sqlcgen.Queries) ([]uuid.UUID, error) {
+		return q.AutoAssignInboxIDs(ctx, tenant)
 	})
 }

@@ -52,6 +52,9 @@ func inboxesModule() Module {
 				Body:       body(map[string]any{"user_ids": []any{}}),
 				BodyIDs:    map[string]Ref{"user_ids[]": notYetMember},
 				Rejections: map[string]Rejection{"user_ids[]": invalidMember}},
+			// Spec 0027: a person who is not a member of the inbox is not_found.
+			{ID: "updateInboxMember", Class: Tenant, PathIDs: map[string]Ref{"id": inbox, "user_id": member},
+				Body: body(map[string]any{"auto_assign": false})},
 			{ID: "removeInboxMember", Class: Tenant, PathIDs: map[string]Ref{"id": inbox, "user_id": member},
 				Rejections: map[string]Rejection{"user_id": {Status: http.StatusNoContent}}},
 			{ID: "disconnectInbox", Class: Tenant, PathIDs: map[string]Ref{"id": inbox}},

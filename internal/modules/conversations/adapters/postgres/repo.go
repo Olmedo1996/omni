@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -53,7 +55,7 @@ func toDomain(c sqlcgen.Conversation) domain.Conversation {
 		LastActivityAt: c.LastActivityAt, ResolvedAt: c.ResolvedAt, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
 		Priority: domain.Priority(c.Priority), LastMessagePreview: c.LastMessagePreview,
 		LastMessageDirection: deref(c.LastMessageDirection), FirstReplyAt: c.FirstReplyAt,
-		TeamID: c.TeamID,
+		TeamID: c.TeamID, WaitingSince: c.WaitingSince, WaitingReason: deref(c.WaitingReason),
 	}
 }
 
@@ -279,6 +281,7 @@ func (Repo) InsertEvent(ctx context.Context, e domain.Event) error {
 	defer cancel()
 	if err := q.InsertEvent(ctx, sqlcgen.InsertEventParams{
 		ID: e.ID, TenantID: tenant, ConversationID: e.ConversationID, Kind: e.Kind, ActorType: e.ActorType, ActorID: e.ActorID, TargetID: e.TargetID, Now: e.CreatedAt,
+		Reason: optString(e.Reason), ActiveCount: optInt4(e.ActiveCount),
 	}); err != nil {
 		return fmt.Errorf("conversations: insert event: %w", err)
 	}
@@ -298,7 +301,11 @@ func (Repo) ListEvents(ctx context.Context, conversation uuid.UUID) ([]domain.Ev
 	}
 	out := make([]domain.Event, len(rows))
 	for i, r := range rows {
-		out[i] = domain.Event{ID: r.ID, ConversationID: r.ConversationID, Kind: r.Kind, ActorType: r.ActorType, ActorID: r.ActorID, TargetID: r.TargetID, CreatedAt: r.CreatedAt}
+		out[i] = domain.Event{ID: r.ID, ConversationID: r.ConversationID, Kind: r.Kind, ActorType: r.ActorType, ActorID: r.ActorID, TargetID: r.TargetID, CreatedAt: r.CreatedAt, Reason: deref(r.Reason)}
+		if r.ActiveCount.Valid {
+			n := int(r.ActiveCount.Int32)
+			out[i].ActiveCount = &n
+		}
 	}
 	return out, nil
 }
@@ -452,4 +459,18 @@ func (Repo) TagSuggestions(ctx context.Context, inboxes []uuid.UUID) ([]app.TagU
 		out[i] = app.TagUse{Tag: r.Tag, Uses: r.Uses}
 	}
 	return out, nil
+}
+
+func optString(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+func optInt4(n *int) pgtype.Int4 {
+	if n == nil {
+		return pgtype.Int4{}
+	}
+	return pgtype.Int4{Int32: int32(*n), Valid: true} //nolint:gosec // counts of conversations of one person
 }

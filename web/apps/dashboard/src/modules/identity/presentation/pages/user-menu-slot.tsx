@@ -1,6 +1,8 @@
 import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
+import { AvailabilityDot, useAvailabilityChoice } from '@/modules/assignments';
+
 import { useTranslateMessage } from '@/shared/i18n/message';
 import { isLocale, LOCALES } from '@/shared/preferences/locale';
 import { useNextOnResolve } from '@/shared/preferences/next-on-resolve';
@@ -22,6 +24,7 @@ export function UserMenuSlot() {
   const [nextOnResolve, setNextOnResolve] = useNextOnResolve();
   const logout = useLogout();
   const navigate = useNavigate();
+  const availability = useAvailabilityChoice();
   if (!user.data) return null;
   return (
     <UserMenu
@@ -40,6 +43,19 @@ export function UserMenuSlot() {
         options: THEMES.map((value) => ({ value, label: t(`common.themes.${value}`) })),
         onChange: setTheme,
       }}
+      availability={
+        availability
+          ? {
+              label: availability.label,
+              value: availability.value,
+              options: availability.options,
+              onChange: (value) => availability.onChange(value as typeof availability.value),
+              disabled: availability.disabled,
+              dot: <AvailabilityDot tone={availability.tone} />,
+              statusLabel: availability.options.find((o) => o.value === availability.value)?.label ?? '',
+            }
+          : undefined
+      }
       more={[
         {
           label: t('common.afterResolve.label'),
@@ -60,7 +76,7 @@ export function UserMenuSlot() {
           ? translate(formErrorMessage(logout.error))
           : locale.failed
             ? t('common.languageNotSaved')
-            : undefined
+            : availability?.error
       }
     />
   );

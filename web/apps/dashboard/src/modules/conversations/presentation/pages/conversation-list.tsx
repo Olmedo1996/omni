@@ -174,6 +174,11 @@ function Row({
             ))}
             {c.tags.length > 3 ? <span>+{c.tags.length - 3}</span> : null}
           </span>
+          {c.assigneeId === null && c.status === 'open' && c.waitingReason ? (
+            <span className="text-xs text-muted-foreground">
+              {t('assignment.waiting.label', { reason: t(`assignment.waiting.${c.waitingReason}`) })}
+            </span>
+          ) : null}
         </span>
       </Link>
     </div>

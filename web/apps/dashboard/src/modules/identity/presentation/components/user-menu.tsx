@@ -12,6 +12,7 @@ import {
 import { SidebarError, SidebarMenu, SidebarMenuButton, SidebarMenuItem } from '@omni/ui/components/sidebar';
 import { Link } from '@tanstack/react-router';
 import { ChevronsUpDownIcon, LogOutIcon, UserIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 export interface Choice<T extends string> {
   label: string;
@@ -28,6 +29,11 @@ export interface UserMenuProps<L extends string, T extends string> {
   theme: Choice<T>;
   /** More preferences of this device, like what to open after resolving a conversation. */
   more?: Choice<string>[];
+  /**
+   * The availability for automatic assignment (spec 0027), first in the menu, with its dot on the
+   * avatar: green, amber or grey.
+   */
+  availability?: Choice<string> & { dot: ReactNode; statusLabel: string };
   profileLabel: string;
   logoutLabel: string;
   logoutPending: boolean;
@@ -60,10 +66,20 @@ export function UserMenu<L extends string, T extends string>(props: UserMenuProp
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton size="lg" tooltip={props.name}>
-              <Avatar aria-hidden="true">
-                <AvatarFallback>{props.name.slice(0, 1).toUpperCase()}</AvatarFallback>
-              </Avatar>
-              <span className="min-w-0 flex-1 truncate">{props.name}</span>
+              <span className="relative">
+                <Avatar aria-hidden="true">
+                  <AvatarFallback>{props.name.slice(0, 1).toUpperCase()}</AvatarFallback>
+                </Avatar>
+                {props.availability ? (
+                  <span className="absolute -right-0.5 -bottom-0.5 flex rounded-full bg-sidebar p-0.5">
+                    {props.availability.dot}
+                  </span>
+                ) : null}
+              </span>
+              <span className="min-w-0 flex-1 truncate">
+                {props.name}
+                {props.availability ? <span className="sr-only">, {props.availability.statusLabel}</span> : null}
+              </span>
               <ChevronsUpDownIcon aria-hidden="true" />
             </SidebarMenuButton>
           </DropdownMenuTrigger>
@@ -72,6 +88,7 @@ export function UserMenu<L extends string, T extends string>(props: UserMenuProp
               <span className="block truncate">{props.name}</span>
               <span className="block truncate font-normal text-muted-foreground">{props.email}</span>
             </DropdownMenuLabel>
+            {props.availability ? <Choices {...props.availability} /> : null}
             <Choices {...props.language} />
             <Choices {...props.theme} />
             {props.more?.map((choice) => (

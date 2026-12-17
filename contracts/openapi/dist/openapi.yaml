@@ -45,6 +45,10 @@ tags:
       Conversations between contacts and the company through an inbox: one active per contact
       and inbox, states, reopening, read position and timeline (spec 0011). Changing the state
       uses If-Match and ETag.
+  - name: assignments
+    description: |
+      Automatic assignment (spec 0027): each person's availability and the queue of conversations
+      waiting for an owner in an inbox.
   - name: sso
     description: |
       Single sign-on per company with OpenID Connect (spec 0022): providers (Google
@@ -1229,6 +1233,54 @@ paths:
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/inboxes/{id}/members/{user_id}:
+    patch:
+      operationId: updateInboxMember
+      summary: Change how a member receives conversations of an inbox
+      description: Spec 0027. Permission inboxes.manage. Requires X-CSRF-Token. Returns the members of the inbox.
+      tags:
+        - inboxes
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateInboxMemberRequest'
+      responses:
+        '200':
+          description: The members.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InboxMemberList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: inbox_archived. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
     delete:
       operationId: removeInboxMember
       summary: Remove a member from an inbox
@@ -4547,6 +4599,94 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/me/availability:
+    get:
+      operationId: getMyAvailability
+      summary: My availability in the active company
+      description: Spec 0027. Whether the person receives conversations automatically. Defaults to online.
+      tags:
+        - assignments
+      responses:
+        '200':
+          description: The availability.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Availability'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    put:
+      operationId: setMyAvailability
+      summary: Change my availability
+      description: Spec 0027. Changing to online hands out the waiting conversations of the person's inboxes. Busy and offline keep the conversations the person already owns. Requires X-CSRF-Token.
+      tags:
+        - assignments
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetAvailabilityRequest'
+      responses:
+        '200':
+          description: The availability.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Availability'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          description: Codes active_tenant_changed when X-Omni-Tenant names another company than the session's active one.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/inboxes/{id}/assignment-queue:
+    get:
+      operationId: getAssignmentQueue
+      summary: Waiting conversations of an inbox and who can receive them
+      description: Spec 0027. Permission inboxes.manage, or a supervisor (manager) who is a member of the inbox. Names of the members come from GET /inboxes/{id}/members.
+      tags:
+        - assignments
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The queue.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AssignmentQueue'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/me/sso-links:
     get:
       operationId: listMySSOLinks
@@ -5684,6 +5824,7 @@ components:
         - my_access
         - connection
         - created_at
+        - auto_assign
       properties:
         id:
           type: string
@@ -5729,6 +5870,15 @@ components:
           maximum: 168
           x-omitempty: true
           description: 'Spec 0023: hours without any message after which the inbox is marked as silent. Absent when the alert is off.'
+        auto_assign:
+          type: boolean
+          description: Spec 0027. Whether new conversations are handed out automatically to the connected members.
+        auto_assign_max_per_agent:
+          type: integer
+          minimum: 1
+          maximum: 100
+          x-omitempty: true
+          description: Spec 0027. Most open or pending conversations of this inbox one person receives automatically. Absent when there is no limit.
     InboxList:
       type: object
       required:
@@ -5801,6 +5951,14 @@ components:
           minimum: 0
           maximum: 168
           description: Spec 0023. 1 to 168 hours turns the silence alert on; 0 turns it off.
+        auto_assign:
+          type: boolean
+          description: Spec 0027. Turns automatic assignment on or off. Turning it off keeps the current owners.
+        auto_assign_max_per_agent:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Spec 0027. 1 to 100 sets the limit per person; 0 removes it.
     ReconnectInboxRequest:
       type: object
       description: New credentials for the same account.
@@ -5819,6 +5977,7 @@ components:
         - email
         - role
         - joined_at
+        - auto_assign
       properties:
         user_id:
           type: string
@@ -5832,6 +5991,9 @@ components:
         joined_at:
           type: string
           format: date-time
+        auto_assign:
+          type: boolean
+          description: Spec 0027. Whether this person receives conversations of this inbox automatically.
     InboxMemberList:
       type: object
       required:
@@ -5853,6 +6015,14 @@ components:
           items:
             type: string
             format: uuid
+    UpdateInboxMemberRequest:
+      type: object
+      required:
+        - auto_assign
+      properties:
+        auto_assign:
+          type: boolean
+          description: Spec 0027. Whether this person receives conversations of this inbox automatically.
     ReceiptStatus:
       type: string
       enum:
@@ -6326,6 +6496,13 @@ components:
           $ref: '#/components/schemas/ReplyWindow'
         channel:
           $ref: '#/components/schemas/ChannelFeatures'
+        waiting_since:
+          type: string
+          format: date-time
+          x-omitempty: true
+          description: Spec 0027. Since when an open conversation waits without an owner; absent otherwise.
+        waiting_reason:
+          $ref: '#/components/schemas/WaitingReason'
     ConversationList:
       type: object
       required:
@@ -6405,6 +6582,124 @@ components:
           type: integer
           format: int64
           minimum: 0
+    WaitingReason:
+      type: string
+      description: 'Spec 0027. Why automatic assignment has not handed out a waiting conversation: nobody_online, all_at_limit, team_disabled, too_old (no activity in more than 7 days) or only_previous_owner. Absent when unknown.'
+      enum:
+        - nobody_online
+        - all_at_limit
+        - team_disabled
+        - too_old
+        - only_previous_owner
+      x-omitempty: true
+    AvailabilityStatus:
+      type: string
+      description: Spec 0027. online receives conversations automatically while connected; busy keeps its conversations and receives no new ones; offline receives none.
+      enum:
+        - online
+        - busy
+        - offline
+    Availability:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          $ref: '#/components/schemas/AvailabilityStatus'
+    SetAvailabilityRequest:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          $ref: '#/components/schemas/AvailabilityStatus'
+    QueueConversation:
+      type: object
+      required:
+        - id
+        - number
+        - contact_id
+        - priority
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int64
+        contact_id:
+          type: string
+          format: uuid
+        team_id:
+          type: string
+          format: uuid
+          nullable: true
+        priority:
+          $ref: '#/components/schemas/ConversationPriority'
+        waiting_since:
+          type: string
+          format: date-time
+          x-omitempty: true
+        waiting_reason:
+          $ref: '#/components/schemas/WaitingReason'
+    QueueMember:
+      type: object
+      required:
+        - user_id
+        - auto_assign
+        - status
+        - connected
+        - active
+        - active_in_inbox
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        auto_assign:
+          type: boolean
+          description: Whether the person receives conversations of this inbox automatically.
+        status:
+          $ref: '#/components/schemas/AvailabilityStatus'
+        connected:
+          type: boolean
+          description: Whether the person has the app open now (seen in the last 90 seconds).
+        active:
+          type: integer
+          minimum: 0
+          description: Open or pending conversations the person owns in the company.
+        active_in_inbox:
+          type: integer
+          minimum: 0
+          description: Open or pending conversations the person owns in this inbox.
+    AssignmentQueue:
+      type: object
+      required:
+        - auto_assign
+        - waiting
+        - items
+        - members
+      properties:
+        auto_assign:
+          type: boolean
+        max_per_agent:
+          type: integer
+          minimum: 1
+          maximum: 100
+          x-omitempty: true
+          description: The limit per person in this inbox; absent when there is none.
+        waiting:
+          type: integer
+          minimum: 0
+          description: Open conversations of the inbox without an owner.
+        items:
+          type: array
+          description: The first 100 waiting conversations, in the order they are handed out.
+          items:
+            $ref: '#/components/schemas/QueueConversation'
+        members:
+          type: array
+          items:
+            $ref: '#/components/schemas/QueueMember'
     ConversationEvent:
       type: object
       required:
@@ -6428,6 +6723,8 @@ components:
             - unassigned
             - team_changed
             - macro_applied
+            - auto_assigned
+            - returned_to_queue
         actor_type:
           type: string
           enum:
@@ -6442,7 +6739,19 @@ components:
           type: string
           format: uuid
           nullable: true
-          description: Who it was assigned or transferred to; for team_changed, the new team (null = taken out of its team); for macro_applied, the macro.
+          description: Who it was assigned or transferred to; for team_changed, the new team (null = taken out of its team); for macro_applied, the macro; for auto_assigned, who received it; for returned_to_queue, the previous owner.
+        reason:
+          type: string
+          enum:
+            - owner_unavailable
+            - access_lost
+          x-omitempty: true
+          description: Spec 0027. Why a returned_to_queue happened.
+        active_count:
+          type: integer
+          minimum: 0
+          x-omitempty: true
+          description: Spec 0027. For auto_assigned, how many open or pending conversations the person had when receiving it.
         created_at:
           type: string
           format: date-time
@@ -6809,6 +7118,7 @@ components:
         - member_count
         - is_member
         - created_at
+        - auto_assign
       properties:
         id:
           type: string
@@ -6825,6 +7135,9 @@ components:
         is_member:
           type: boolean
           description: Whether the person who asks belongs to the team.
+        auto_assign:
+          type: boolean
+          description: Spec 0027. Whether conversations of this team are handed out automatically among its members.
         created_at:
           type: string
           format: date-time
@@ -6859,6 +7172,9 @@ components:
         description:
           type: string
           maxLength: 200
+        auto_assign:
+          type: boolean
+          description: Spec 0027. Whether conversations of this team are handed out automatically among its members.
     TeamMember:
       type: object
       required:

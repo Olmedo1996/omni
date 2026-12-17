@@ -50,6 +50,11 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, version int32, p dom
 				slog.String("event", "inbox.settings_changed"), slog.String("result", "ok"),
 				slog.String("tenant_id", a.TenantID.String()), slog.String("actor_user_id", a.UserID.String()),
 				slog.String("inbox_id", id.String()), slog.Any("fields", changed))
+			if next.AutoAssign && s.d.Assignment != nil && widensAutoAssign(cur.Settings, next) {
+				if err := s.d.Assignment.AutoAssignEnabled(ctx, id); err != nil {
+					return err
+				}
+			}
 		} else if cur.Version != version {
 			return domain.ErrVersionConflict
 		}
@@ -57,4 +62,18 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, version int32, p dom
 		return err
 	})
 	return out, err
+}
+
+// widensAutoAssign reports whether the change may let waiting conversations be assigned:
+// automatic assignment switched on, or a higher limit (or none).
+func widensAutoAssign(before, after domain.Settings) bool {
+	switch {
+	case !before.AutoAssign:
+		return true
+	case after.AutoAssignMax == nil:
+		return before.AutoAssignMax != nil
+	case before.AutoAssignMax == nil:
+		return false
+	}
+	return *after.AutoAssignMax > *before.AutoAssignMax
 }

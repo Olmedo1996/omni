@@ -231,6 +231,39 @@ describe('/ (inbox)', () => {
     await waitFor(() => expect(resolved).toBe(true));
   });
 
+  it('says why an unassigned conversation waits and changes the availability from the palette (spec 0027)', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      ...base(),
+      http.get('*/api/v1/me/availability', () => HttpResponse.json({ status: 'online' })),
+      http.put('*/api/v1/me/availability', async ({ request }) => {
+        const body = (await request.json()) as { status: string };
+        sent.push(body);
+        return HttpResponse.json(body);
+      }),
+      http.get('*/api/v1/conversations', () =>
+        HttpResponse.json({
+          items: [
+            conv({ waiting_reason: 'nobody_online', waiting_since: '2026-12-10T10:00:00Z' }),
+            conv({ id: 'k2', number: 8, assignee_id: ME.id, waiting_reason: 'all_at_limit' }),
+          ],
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp('/');
+    const row = await screen.findByRole('link', { name: /^Conversación n\.º 7\b/ });
+    expect(row).toHaveTextContent('En espera: nadie conectado');
+    expect(screen.getByRole('link', { name: /^Conversación n\.º 8\b/ })).not.toHaveTextContent('En espera');
+
+    await user.keyboard('{Control>}k{/Control}');
+    const search = await screen.findByRole('textbox', { name: 'Buscar un comando…' });
+    expect(screen.queryByRole('button', { name: 'Cambiar disponibilidad: En línea' })).not.toBeInTheDocument();
+    await user.type(search, 'disponibilidad: ocup');
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(sent).toEqual([{ status: 'busy' }]));
+  });
+
   it('does not treat j or k as shortcuts while typing, and ? opens the help', async () => {
     server.use(
       ...base(),

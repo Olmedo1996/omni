@@ -50,7 +50,15 @@ type Settings struct {
 	// SilenceAlertHours: warn when no message arrives for this many hours (spec 0023);
 	// nil means no silence alert.
 	SilenceAlertHours *int
+	// AutoAssign gives new conversations to the members automatically (spec 0027);
+	// AutoAssignMax is how many active conversations of the inbox one person may get that
+	// way (nil = no limit).
+	AutoAssign    bool
+	AutoAssignMax *int
 }
+
+// MaxAutoAssignPerAgent is the highest limit per person of automatic assignment (spec 0027).
+const MaxAutoAssignPerAgent = 100
 
 // MaxSilenceAlertHours is the longest silence an inbox can be told to watch (7 days).
 const MaxSilenceAlertHours = 168
@@ -92,7 +100,8 @@ func (e *ValidationError) Error() string {
 
 // NewSettings validates the settings of a new inbox. nil means "the default".
 func NewSettings(name string, policy *ReplyPolicy, days *int, style *SenderNameStyle, business *string) (Settings, error) {
-	return Settings{ReplyPolicy: ReplyOpen, ReopenWindowDays: DefaultReopenDays, SenderNameStyle: StyleFriendly}.
+	// New inboxes assign automatically (spec 0027 §13); existing ones were left off.
+	return Settings{ReplyPolicy: ReplyOpen, ReopenWindowDays: DefaultReopenDays, SenderNameStyle: StyleFriendly, AutoAssign: true}.
 		withValues(&name, policy, days, style, business)
 }
 
@@ -106,6 +115,9 @@ type Patch struct {
 	BusinessName     *string
 	// SilenceAlertHours: 0 turns the silence alert off, 1-168 sets it.
 	SilenceAlertHours *int
+	// Spec 0027. AutoAssignMax: 0 removes the limit, 1-100 sets it.
+	AutoAssign    *bool
+	AutoAssignMax *int
 }
 
 // Apply returns s with p applied and the names of the fields that actually changed (for
@@ -126,7 +138,27 @@ func (s Settings) Apply(p Patch) (Settings, []string, error) {
 			out.SilenceAlertHours = &v
 		}
 	}
+	if p.AutoAssign != nil {
+		out.AutoAssign = *p.AutoAssign
+	}
+	if m := p.AutoAssignMax; m != nil {
+		switch {
+		case *m == 0:
+			out.AutoAssignMax = nil
+		case *m < 0 || *m > MaxAutoAssignPerAgent:
+			return Settings{}, nil, &ValidationError{Fields: []FieldError{{"auto_assign_max_per_agent", "out_of_range"}}}
+		default:
+			v := *m
+			out.AutoAssignMax = &v
+		}
+	}
 	var changed []string
+	if out.AutoAssign != s.AutoAssign {
+		changed = append(changed, "auto_assign")
+	}
+	if !sameInt(out.AutoAssignMax, s.AutoAssignMax) {
+		changed = append(changed, "auto_assign_max_per_agent")
+	}
 	if out.Name != s.Name {
 		changed = append(changed, "name")
 	}
@@ -249,3 +281,5 @@ func (e *AlreadyConnectedError) Error() string { return "inboxes: the account is
 type RateLimitedError struct{ RetryAfter time.Duration }
 
 func (e *RateLimitedError) Error() string { return "inboxes: rate limited" }
+
+func sameInt(a, b *int) bool { return (a == nil) == (b == nil) && (a == nil || *a == *b) }

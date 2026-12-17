@@ -27,6 +27,7 @@ type UseCases interface {
 	ListMembers(ctx context.Context, inbox uuid.UUID) ([]app.MemberView, error)
 	AddMembers(ctx context.Context, inbox uuid.UUID, users []uuid.UUID) ([]app.MemberView, error)
 	RemoveMember(ctx context.Context, inbox, user uuid.UUID) error
+	SetMemberAutoAssign(ctx context.Context, inbox, user uuid.UUID, on bool) ([]app.MemberView, error)
 	Disconnect(ctx context.Context, id uuid.UUID) error
 	Reconnect(ctx context.Context, id uuid.UUID, in app.ReconnectInput) (app.InboxView, error)
 	Archive(ctx context.Context, id uuid.UUID) error
@@ -163,13 +164,14 @@ func toInbox(v app.InboxView) Inbox {
 		SenderNameStyle: SenderNameStyle(v.SenderNameStyle), BusinessName: v.BusinessName, Version: int(v.Version),
 		Archived: v.Archived(), MemberCount: v.MemberCount, MyAccess: InboxMyAccess(v.MyAccess),
 		Connection: toConnection(v.Connection), CreatedAt: v.CreatedAt,
+		AutoAssign: v.AutoAssign, AutoAssignMaxPerAgent: v.AutoAssignMax,
 	}
 }
 
 func toMembers(ms []app.MemberView) InboxMemberList {
 	out := InboxMemberList{Items: make([]InboxMember, len(ms))}
 	for i, m := range ms {
-		out.Items[i] = InboxMember{UserId: m.UserID, DisplayName: m.DisplayName, Email: m.Email, Role: Role(m.Role), JoinedAt: m.JoinedAt}
+		out.Items[i] = InboxMember{UserId: m.UserID, DisplayName: m.DisplayName, Email: m.Email, Role: Role(m.Role), JoinedAt: m.JoinedAt, AutoAssign: m.AutoAssign}
 	}
 	return out
 }
@@ -277,6 +279,7 @@ func (s *Server) UpdateInbox(ctx context.Context, req UpdateInboxRequestObject) 
 		Name: b.Name, ReplyPolicy: policyPtr(b.ReplyPolicy), ReopenWindowDays: b.ReopenWindowDays,
 		SenderNameStyle: stylePtr(b.SenderNameStyle), BusinessName: b.BusinessName,
 		SilenceAlertHours: b.SilenceAlertHours,
+		AutoAssign:        b.AutoAssign, AutoAssignMax: b.AutoAssignMaxPerAgent,
 	})
 	if err != nil {
 		return nil, ToHTTP(err)
@@ -311,6 +314,18 @@ func (s *Server) RemoveInboxMember(ctx context.Context, req RemoveInboxMemberReq
 		return nil, ToHTTP(err)
 	}
 	return RemoveInboxMember204Response{}, nil
+}
+
+// UpdateInboxMember implements PATCH /api/v1/inboxes/{id}/members/{user_id} (spec 0027).
+func (s *Server) UpdateInboxMember(ctx context.Context, req UpdateInboxMemberRequestObject) (UpdateInboxMemberResponseObject, error) {
+	if req.Body == nil {
+		return nil, badBody()
+	}
+	ms, err := s.uc.SetMemberAutoAssign(ctx, req.Id, req.UserId, req.Body.AutoAssign)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return UpdateInboxMember200JSONResponse(toMembers(ms)), nil
 }
 
 // DisconnectInbox implements POST /api/v1/inboxes/{id}/disconnect.

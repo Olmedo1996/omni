@@ -37,6 +37,7 @@ export function createUpdateTeam(api: TeamsApiPort): UpdateTeam {
     const patch: TeamChanges = {
       ...(name === undefined ? {} : { name }),
       ...(description === undefined ? {} : { description }),
+      ...(changes.autoAssign === undefined ? {} : { autoAssign: changes.autoAssign }),
     };
     if (Object.keys(patch).length === 0) return api.getTeam(id);
     return api.updateTeam(id, patch);

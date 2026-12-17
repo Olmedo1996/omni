@@ -73,6 +73,20 @@ Conversation:
       $ref: '#/ReplyWindow'
     channel:
       $ref: '#/ChannelFeatures'
+    waiting_since:
+      type: string
+      format: date-time
+      x-omitempty: true
+      description: Spec 0027. Since when an open conversation waits without an owner; absent otherwise.
+    waiting_reason:
+      $ref: '#/WaitingReason'
+WaitingReason:
+  type: string
+  description: >-
+    Spec 0027. Why automatic assignment has not handed out a waiting conversation: nobody_online, all_at_limit,
+    team_disabled, too_old (no activity in more than 7 days) or only_previous_owner. Absent when unknown.
+  enum: [nobody_online, all_at_limit, team_disabled, too_old, only_previous_owner]
+  x-omitempty: true
 ChannelFeatures:
   type: object
   description: >-
@@ -175,7 +189,7 @@ ConversationEvent:
       format: uuid
     kind:
       type: string
-      enum: [created, reopened, resolved, claimed, assigned, transferred, unassigned, team_changed, macro_applied]
+      enum: [created, reopened, resolved, claimed, assigned, transferred, unassigned, team_changed, macro_applied, auto_assigned, returned_to_queue]
     actor_type:
       type: string
       enum: [contact, user, system]
@@ -187,7 +201,19 @@ ConversationEvent:
       type: string
       format: uuid
       nullable: true
-      description: Who it was assigned or transferred to; for team_changed, the new team (null = taken out of its team); for macro_applied, the macro.
+      description: >-
+        Who it was assigned or transferred to; for team_changed, the new team (null = taken out of its team); for macro_applied,
+        the macro; for auto_assigned, who received it; for returned_to_queue, the previous owner.
+    reason:
+      type: string
+      enum: [owner_unavailable, access_lost]
+      x-omitempty: true
+      description: Spec 0027. Why a returned_to_queue happened.
+    active_count:
+      type: integer
+      minimum: 0
+      x-omitempty: true
+      description: Spec 0027. For auto_assigned, how many open or pending conversations the person had when receiving it.
     created_at:
       type: string
       format: date-time

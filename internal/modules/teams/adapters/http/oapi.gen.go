@@ -120,6 +120,8 @@ type Role string
 
 // Team A group of people of the company that conversations are handed to (spec 0019). It grants no access to inboxes.
 type Team struct {
+	// AutoAssign Spec 0027. Whether conversations of this team are handed out automatically among its members.
+	AutoAssign  bool               `json:"auto_assign"`
 	CreatedAt   time.Time          `json:"created_at"`
 	Description string             `json:"description"`
 	Id          openapi_types.UUID `json:"id"`
@@ -153,6 +155,8 @@ type TeamMemberList struct {
 
 // UpdateTeamRequest defines model for UpdateTeamRequest.
 type UpdateTeamRequest struct {
+	// AutoAssign Spec 0027. Whether conversations of this team are handed out automatically among its members.
+	AutoAssign  *bool   `json:"auto_assign,omitempty"`
 	Description *string `json:"description,omitempty"`
 	Name        *string `json:"name,omitempty"`
 }

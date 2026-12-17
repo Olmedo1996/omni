@@ -13,6 +13,7 @@ export function fakeInboxesApi(overrides: Partial<InboxesApiPort> = {}): Inboxes
     'listMembers',
     'addMembers',
     'removeMember',
+    'updateMember',
     'disconnect',
     'reconnect',
     'replaceCredentials',

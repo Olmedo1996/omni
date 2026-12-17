@@ -21,7 +21,7 @@ type UseCases interface {
 	List(ctx context.Context) ([]domain.Team, error)
 	Get(ctx context.Context, id uuid.UUID) (domain.Team, error)
 	Create(ctx context.Context, name string, description *string) (domain.Team, error)
-	Update(ctx context.Context, id uuid.UUID, name, description *string) (domain.Team, error)
+	Update(ctx context.Context, id uuid.UUID, name, description *string, autoAssign *bool) (domain.Team, error)
 	Delete(ctx context.Context, id uuid.UUID) error
 	ListMembers(ctx context.Context, team uuid.UUID) ([]app.MemberView, error)
 	AddMembers(ctx context.Context, team uuid.UUID, users []uuid.UUID) ([]app.MemberView, error)
@@ -114,7 +114,7 @@ func (s *Server) UpdateTeam(ctx context.Context, req UpdateTeamRequestObject) (U
 	if req.Body == nil {
 		return nil, badBody()
 	}
-	t, err := s.uc.Update(ctx, req.Id, req.Body.Name, req.Body.Description)
+	t, err := s.uc.Update(ctx, req.Id, req.Body.Name, req.Body.Description, req.Body.AutoAssign)
 	if err != nil {
 		return nil, ToHTTP(err)
 	}
@@ -161,7 +161,7 @@ func (s *Server) RemoveTeamMember(ctx context.Context, req RemoveTeamMemberReque
 func toTeam(t domain.Team) Team {
 	return Team{
 		Id: t.ID, Name: t.Name, Description: t.Description, MemberCount: t.MemberCount,
-		IsMember: t.IsMember, CreatedAt: t.CreatedAt,
+		IsMember: t.IsMember, CreatedAt: t.CreatedAt, AutoAssign: t.AutoAssign,
 	}
 }
 

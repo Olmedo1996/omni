@@ -136,3 +136,16 @@ export async function newAgent(admin: Page, browser: Browser) {
   await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
   return { page, context, email, name: agentName };
 }
+
+/**
+ * On an inbox's page: turns off automatic assignment (spec 0027), so a conversation stays without
+ * an owner until someone takes it. New inboxes hand out conversations by themselves, and the
+ * development user is connected in every journey.
+ */
+export async function turnOffAutoAssign(page: Page) {
+  await page.getByRole('tab', { name: 'Asignación' }).click();
+  const toggle = page.getByRole('checkbox', { name: 'Asignar conversaciones automáticamente' });
+  await toggle.uncheck();
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.getByText('Cambios guardados.')).toBeVisible();
+}

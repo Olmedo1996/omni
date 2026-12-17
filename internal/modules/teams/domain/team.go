@@ -30,6 +30,8 @@ type Team struct {
 	// IsMember says whether the person who asked belongs to it (lists only).
 	IsMember  bool
 	CreatedAt time.Time
+	// AutoAssign: automatic assignment gives its conversations to its members (spec 0027).
+	AutoAssign bool
 }
 
 // Fields are the columns of a new team.
@@ -42,6 +44,7 @@ type Fields struct {
 type Patch struct {
 	Name        *string
 	Description *string
+	AutoAssign  *bool // spec 0027
 }
 
 // NewFields validates the fields of a new team.
@@ -94,7 +97,7 @@ func NewPatch(name, description *string) (Patch, error) {
 }
 
 // Empty reports whether the patch changes nothing.
-func (p Patch) Empty() bool { return p.Name == nil && p.Description == nil }
+func (p Patch) Empty() bool { return p.Name == nil && p.Description == nil && p.AutoAssign == nil }
 
 // CheckMemberCount rejects a request that adds too many members at once, or none.
 func CheckMemberCount(n int) error {

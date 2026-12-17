@@ -30,6 +30,7 @@ export const inboxes = {
     connection: 'Conexión',
     health: 'Salud',
     webhooks: 'Webhooks',
+    assignment: 'Asignación',
     archivedNotice: 'Esta bandeja está archivada: se conservan sus datos y no admite cambios.',
   },
   general: {

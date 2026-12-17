@@ -16,6 +16,7 @@ const team = (name: string, isMember = false): Team => ({
   description: '',
   memberCount: 0,
   isMember,
+  autoAssign: true,
   createdAt: new Date(0),
 });
 

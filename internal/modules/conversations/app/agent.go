@@ -287,12 +287,24 @@ func (s *Service) transition(ctx context.Context, id uuid.UUID, version int32, t
 			return domain.ErrInvalidTransition
 		}
 		now := s.d.Clock.Now()
+		owner := c.AssigneeID
 		c, err = s.d.Repo.SetStatus(ctx, id, to, 0, to == domain.StatusOpen, now)
 		if err != nil {
 			return err
 		}
 		uid := a.UserID
 		if err := s.event(ctx, id, kind, domain.ActorUser, &uid, now); err != nil {
+			return err
+		}
+		// Spec 0027: resolving frees room for the owner; reopening without an owner puts it
+		// in the queue.
+		switch {
+		case to == domain.StatusResolved && owner != nil:
+			err = s.trigger(ctx, c.InboxID, owner)
+		case to == domain.StatusOpen && c.AssigneeID == nil:
+			err = s.trigger(ctx, c.InboxID, nil)
+		}
+		if err != nil {
 			return err
 		}
 		if err := s.announce(ctx, NoticeConversationUpdated, c, nil); err != nil {

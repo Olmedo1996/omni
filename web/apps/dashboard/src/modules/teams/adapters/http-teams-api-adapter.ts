@@ -93,6 +93,7 @@ function toTeam(res: Res, t: unknown = res.data): Team {
     description: str(t.description) ? t.description : '',
     memberCount: t.member_count,
     isMember: t.is_member,
+    autoAssign: t.auto_assign !== false,
     createdAt: new Date(t.created_at),
   };
 }
@@ -143,6 +144,7 @@ export class HttpTeamsApiAdapter implements TeamsApiPort {
     const res = await updateTeam(id, {
       ...(changes.name === undefined ? {} : { name: changes.name }),
       ...(changes.description === undefined ? {} : { description: changes.description }),
+      ...(changes.autoAssign === undefined ? {} : { auto_assign: changes.autoAssign }),
     });
     ensureStatus(res, 200);
     return toTeam(res);
