@@ -3,6 +3,7 @@ package http_test
 import (
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -56,4 +57,12 @@ func TestToHTTP(t *testing.T) {
 	require.True(t, errors.As(webchathttp.ToHTTP(ve), &he))
 	require.Equal(t, http.StatusUnprocessableEntity, he.Status)
 	require.Equal(t, "body", he.Fields[0].Field)
+}
+
+func TestSnippet(t *testing.T) {
+	s := webchathttp.Snippet("https://widget.example.com", "abc</script>")
+	require.Contains(t, s, `"https://widget.example.com"`)
+	require.Contains(t, s, `/widget/sdk.js`)
+	require.NotContains(t, s, "abc</script>", "a key must never close the script tag")
+	require.Equal(t, 1, strings.Count(s, "</script>"))
 }

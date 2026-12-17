@@ -180,6 +180,12 @@ MarkReadRequest:
       type: integer
       format: int64
       minimum: 0
+TypingRequest:
+  type: object
+  required: [typing]
+  properties:
+    typing:
+      type: boolean
 ConversationEvent:
   type: object
   required: [id, kind, actor_type, created_at]

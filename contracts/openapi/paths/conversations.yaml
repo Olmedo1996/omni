@@ -307,6 +307,46 @@ conversationRead:
         $ref: ../responses/errors.yaml#/TooManyRequests
       '503':
         $ref: ../responses/errors.yaml#/ServiceUnavailable
+conversationTyping:
+  post:
+    operationId: setConversationTyping
+    summary: Tell the contact the agent is typing
+    description: >-
+      Spec 0028. Only web widget conversations show it; other channels ignore it. Sends no text. The client repeats
+      typing true while the agent types and sends false when it stops or sends; the widget hides it on its own after a
+      few seconds. Permission conversations.reply. Requires X-CSRF-Token.
+    tags:
+    - conversations
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/conversations.yaml#/TypingRequest
+    responses:
+      '204':
+        description: Sent.
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
 
 conversationEvents:
   get:

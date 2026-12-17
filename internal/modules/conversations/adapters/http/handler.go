@@ -28,6 +28,7 @@ type UseCases interface {
 	Resolve(ctx context.Context, id uuid.UUID, version int32) (app.View, error)
 	Reopen(ctx context.Context, id uuid.UUID, version int32) (app.View, error)
 	MarkRead(ctx context.Context, id uuid.UUID, seq int64) error
+	SetTyping(ctx context.Context, id uuid.UUID, on bool) error
 	Claim(ctx context.Context, id uuid.UUID) (app.View, error)
 	Assign(ctx context.Context, id, assignee uuid.UUID, version int32) (app.View, error)
 	Send(ctx context.Context, conversation uuid.UUID, in app.SendInput) (domain.Message, bool, error)
@@ -268,6 +269,17 @@ func (s *Server) MarkConversationRead(ctx context.Context, req MarkConversationR
 		return nil, ToHTTP(err)
 	}
 	return MarkConversationRead204Response{}, nil
+}
+
+// SetConversationTyping implements POST /api/v1/conversations/{id}/typing (spec 0028).
+func (s *Server) SetConversationTyping(ctx context.Context, req SetConversationTypingRequestObject) (SetConversationTypingResponseObject, error) {
+	if req.Body == nil {
+		return nil, httpx.BadRequest("A JSON body is required.")
+	}
+	if err := s.uc.SetTyping(ctx, req.Id, req.Body.Typing); err != nil {
+		return nil, ToHTTP(err)
+	}
+	return SetConversationTyping204Response{}, nil
 }
 
 // ListConversationEvents implements GET /api/v1/conversations/{id}/events.

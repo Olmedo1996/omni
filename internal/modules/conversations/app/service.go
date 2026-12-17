@@ -169,6 +169,9 @@ type Notice struct {
 	// (spec 0028): the web widget hears only its own contact and never a note.
 	ContactID uuid.UUID
 	Internal  bool
+	// Typing says whether the agent started or stopped writing, in a
+	// NoticeConversationTyping (spec 0028).
+	Typing bool
 }
 
 // Notice types.
@@ -177,6 +180,9 @@ const (
 	NoticeConversationUpdated = "conversation.updated"
 	NoticeMessageCreated      = "message.created"
 	NoticeMessageUpdated      = "message.updated"
+	// NoticeConversationTyping: an agent started or stopped writing (spec 0028). Only the
+	// web widget shows it to the contact.
+	NoticeConversationTyping = "conversation.typing"
 )
 
 // Publisher announces a change in the transaction of ctx; it is delivered when that

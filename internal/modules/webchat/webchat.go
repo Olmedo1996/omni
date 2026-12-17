@@ -29,6 +29,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/webchat/app"
 	"github.com/Olmedo1996/omni/internal/modules/webchat/domain"
 	"github.com/Olmedo1996/omni/internal/platform/clock"
+	"github.com/Olmedo1996/omni/internal/platform/httpx"
 	"github.com/Olmedo1996/omni/internal/platform/id"
 	"github.com/Olmedo1996/omni/internal/platform/jobs"
 	"github.com/Olmedo1996/omni/internal/platform/mail"
@@ -155,6 +156,22 @@ func (m *Module) Public(d PublicDeps, ws http.Handler) func(chi.Router) {
 
 // RateLimits are the policies of the widget for the keyed limiter.
 func RateLimits() map[string]ratelimit.Limit { return webchathttp.Limits() }
+
+// Panel returns the settings routes of the panel (spec 0028 §7), behind the API
+// middlewares. origin is WIDGET_PUBLIC_URL, empty when the server has none: then the
+// installation answers 503 widget_not_configured.
+func (m *Module) Panel(origin string) func(chi.Router) {
+	return func(r chi.Router) {
+		r.Group(func(r chi.Router) {
+			r.Use(webchathttp.PanelBodyLimit)
+			webchathttp.HandlerWithOptions(webchathttp.NewStrictHandlerWithOptions(
+				webchathttp.NewPanel(m.svc, origin), nil, webchathttp.StrictHTTPServerOptions{
+					RequestErrorHandlerFunc:  httpx.RequestErrorHandler,
+					ResponseErrorHandlerFunc: httpx.ResponseErrorHandler(m.logger),
+				}), webchathttp.ChiServerOptions{BaseRouter: r, ErrorHandlerFunc: httpx.RequestErrorHandler})
+		})
+	}
+}
 
 // VisitorAuth authenticates the socket of a widget visitor for the realtime module: the
 // widget key in the query (it is public) and the token as a subprotocol, since a browser

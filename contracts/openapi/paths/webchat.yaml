@@ -1,0 +1,130 @@
+webchatSettings:
+  get:
+    operationId: getWebchatSettings
+    summary: Settings of the web widget of an inbox
+    description: >-
+      Spec 0028. Look, form before the chat, allowed sites and identity rules. A widget nobody changed yet answers the
+      defaults with version 0. Permission inboxes.manage.
+    tags:
+    - webchat
+    parameters:
+    - &inboxId
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The settings.
+        content: &settings
+          application/json:
+            schema:
+              $ref: ../schemas/webchat.yaml#/WebchatSettings
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  put:
+    operationId: updateWebchatSettings
+    summary: Change the settings of the web widget of an inbox
+    description: >-
+      Spec 0028. Replaces every setting. version is the one the form was loaded with. Open widgets pick up the change
+      the next time they load. Permission inboxes.manage. Requires X-CSRF-Token.
+    tags:
+    - webchat
+    parameters:
+    - *inboxId
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/webchat.yaml#/WebchatSettings
+    responses:
+      '200':
+        description: The saved settings.
+        content: *settings
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: >-
+          Codes: version_conflict (someone else saved first; reload), active_tenant_changed when X-Omni-Tenant names
+          another company than the session's active one.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+webchatInstall:
+  get:
+    operationId: getWebchatInstall
+    summary: How to install the web widget of an inbox
+    description: >-
+      Spec 0028. The script to paste in the site and the identity secret to sign visitors on the site's server. Shown
+      only to admins (permission inboxes.manage) and audited. 503 widget_not_configured when the server has no
+      WIDGET_PUBLIC_URL.
+    tags:
+    - webchat
+    parameters:
+    - *inboxId
+    responses:
+      '200':
+        description: The installation.
+        content: &install
+          application/json:
+            schema:
+              $ref: ../schemas/webchat.yaml#/WebchatInstall
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+rotateWebchatSecret:
+  post:
+    operationId: rotateWebchatSecret
+    summary: Make a new identity secret for the web widget
+    description: >-
+      Spec 0028. The previous secret keeps verifying visitors for 24 hours so the site can deploy the new one.
+      Permission inboxes.manage. Requires X-CSRF-Token.
+    tags:
+    - webchat
+    parameters:
+    - *inboxId
+    responses:
+      '200':
+        description: The installation with the new secret.
+        content: *install
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable

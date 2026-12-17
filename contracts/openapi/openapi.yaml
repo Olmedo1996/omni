@@ -49,6 +49,10 @@ tags:
     description: |
       Automatic assignment (spec 0027): each person's availability and the queue of conversations
       waiting for an owner in an inbox.
+  - name: webchat
+    description: |
+      The web widget of an inbox (spec 0028): its look, the form before the chat, the sites it
+      may run on, the identity secret and the installation script.
   - name: sso
     description: |
       Single sign-on per company with OpenID Connect (spec 0022): providers (Google
@@ -143,6 +147,12 @@ paths:
     $ref: "./paths/inboxes.yaml#/inboxWebhooks"
   /api/v1/inboxes/{id}/webhooks/{receipt_id}/replay:
     $ref: "./paths/inboxes.yaml#/replayWebhookReceipt"
+  /api/v1/inboxes/{id}/webchat:
+    $ref: "./paths/webchat.yaml#/webchatSettings"
+  /api/v1/inboxes/{id}/webchat/install:
+    $ref: "./paths/webchat.yaml#/webchatInstall"
+  /api/v1/inboxes/{id}/webchat/hmac-secret/rotate:
+    $ref: "./paths/webchat.yaml#/rotateWebchatSecret"
   /api/v1/inboxes/{id}/archive:
     $ref: "./paths/inboxes.yaml#/archiveInbox"
   /api/v1/contacts:
@@ -183,6 +193,8 @@ paths:
     $ref: "./paths/conversations.yaml#/conversationTags"
   /api/v1/conversations/{id}/read:
     $ref: "./paths/conversations.yaml#/conversationRead"
+  /api/v1/conversations/{id}/typing:
+    $ref: "./paths/conversations.yaml#/conversationTyping"
   /api/v1/conversations/{id}/claim:
     $ref: "./paths/conversations.yaml#/claimConversation"
   /api/v1/conversations/{id}/assignee:
@@ -507,6 +519,14 @@ components:
       $ref: "./schemas/replies.yaml#/MacroActionResult"
     MacroApplication:
       $ref: "./schemas/replies.yaml#/MacroApplication"
+    WebchatFieldMode:
+      $ref: "./schemas/webchat.yaml#/WebchatFieldMode"
+    WebchatSettings:
+      $ref: "./schemas/webchat.yaml#/WebchatSettings"
+    WebchatInstall:
+      $ref: "./schemas/webchat.yaml#/WebchatInstall"
+    TypingRequest:
+      $ref: "./schemas/conversations.yaml#/TypingRequest"
     Team:
       $ref: "./schemas/teams.yaml#/Team"
     TeamList:

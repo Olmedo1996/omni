@@ -1,7 +1,8 @@
-// Package http serves the public API of the web chat widget (spec 0028 §7): /widget/v1,
+// This file serves the public API of the web chat widget (spec 0028 §7): /widget/v1,
 // called by the script on the customer's site (only POST /session, with CORS) and by the
 // widget page in its iframe (every other call, from the widget origin). It is outside
 // the OpenAPI contract of the dashboard: its client is the widget app, not api-client.
+
 package http
 
 import (

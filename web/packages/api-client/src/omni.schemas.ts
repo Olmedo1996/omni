@@ -1679,6 +1679,105 @@ export interface MacroApplication {
 }
 
 /**
+ * Whether a field of the form before the chat is hidden, optional or required.
+ */
+export type WebchatFieldMode = typeof WebchatFieldMode[keyof typeof WebchatFieldMode];
+
+
+export const WebchatFieldMode = {
+  off: 'off',
+  optional: 'optional',
+  required: 'required',
+} as const;
+
+export type WebchatSettingsReplyTime = typeof WebchatSettingsReplyTime[keyof typeof WebchatSettingsReplyTime];
+
+
+export const WebchatSettingsReplyTime = {
+  few_minutes: 'few_minutes',
+  few_hours: 'few_hours',
+  one_day: 'one_day',
+} as const;
+
+export type WebchatSettingsPosition = typeof WebchatSettingsPosition[keyof typeof WebchatSettingsPosition];
+
+
+export const WebchatSettingsPosition = {
+  right: 'right',
+  left: 'left',
+} as const;
+
+/**
+ * Language of the widget when the site does not set one.
+ */
+export type WebchatSettingsLocale = typeof WebchatSettingsLocale[keyof typeof WebchatSettingsLocale];
+
+
+export const WebchatSettingsLocale = {
+  es: 'es',
+  en: 'en',
+} as const;
+
+/**
+ * The settings of a widget. To change them send all of them back with the version they were loaded with.
+ */
+export interface WebchatSettings {
+  /** @pattern ^#[0-9a-fA-F]{6}$ */
+  color: string;
+  /** @maxLength 80 */
+  welcome_title: string;
+  /** @maxLength 240 */
+  welcome_tagline: string;
+  reply_time: WebchatSettingsReplyTime;
+  position: WebchatSettingsPosition;
+  /** Language of the widget when the site does not set one. */
+  locale: WebchatSettingsLocale;
+  prechat_enabled: boolean;
+  /** @maxLength 240 */
+  prechat_message: string;
+  prechat_name: WebchatFieldMode;
+  prechat_email: WebchatFieldMode;
+  prechat_phone: WebchatFieldMode;
+  /** Ask an anonymous visitor for an email after their first message. */
+  email_collect: boolean;
+  /** Let the visitor end the conversation from the widget. */
+  end_conversation: boolean;
+  /**
+     * Sites the widget may run on, as host names; "*.example.com" also allows every subdomain. An empty list blocks the widget everywhere.
+     * @maxItems 50
+     * @items.maxLength 253
+     */
+  allowed_domains: string[];
+  /** Refuse visitors that the site did not identify with a valid signature. */
+  hmac_required: boolean;
+  /**
+     * Grows with every change; 0 while the widget keeps the defaults. On a change, the version the form was loaded with.
+     * @minimum 0
+     */
+  version: number;
+}
+
+export interface WebchatInstall {
+  /** Public key of the widget. Not a secret; it goes in the site's page. */
+  key: string;
+  /** Origin that serves the widget. */
+  widget_url: string;
+  /** The snippet to paste before the end of the site's body. */
+  script: string;
+  /** Signs the identifier of a visitor (HMAC-SHA256, hex) on the site's server. */
+  hmac_secret: string;
+  /**
+     * Until when the previous secret still verifies, after a rotation.
+     * @nullable
+     */
+  hmac_previous_until?: string | null;
+}
+
+export interface TypingRequest {
+  typing: boolean;
+}
+
+/**
  * A group of people of the company that conversations are handed to (spec 0019). It grants no access to inboxes.
  */
 export interface Team {

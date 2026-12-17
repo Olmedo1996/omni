@@ -247,9 +247,12 @@ type adminAdapter struct{}
 
 var _ app.Admin = adminAdapter{}
 
-func (adminAdapter) Authorize(ctx context.Context) error {
-	_, err := tenancy.Authorize(ctx, tenancy.PermInboxesManage) // an *httpx.Error as is
-	return err
+func (adminAdapter) Authorize(ctx context.Context) (app.Actor, error) {
+	m, err := tenancy.Authorize(ctx, tenancy.PermInboxesManage) // an *httpx.Error as is
+	if err != nil {
+		return app.Actor{}, err
+	}
+	return app.Actor{TenantID: m.TenantID, UserID: m.UserID}, nil
 }
 
 type panelAdapter struct {

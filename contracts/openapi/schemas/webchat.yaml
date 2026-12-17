@@ -1,0 +1,87 @@
+WebchatFieldMode:
+  type: string
+  enum: ['off', optional, required]
+  description: Whether a field of the form before the chat is hidden, optional or required.
+WebchatSettings:
+  type: object
+  description: >-
+    The settings of a widget. To change them send all of them back with the version they were
+    loaded with.
+  required: [version, color, welcome_title, welcome_tagline, reply_time, position, locale, prechat_enabled, prechat_message, prechat_name, prechat_email, prechat_phone, email_collect, end_conversation, allowed_domains, hmac_required]
+  properties:
+    color:
+      type: string
+      pattern: '^#[0-9a-fA-F]{6}$'
+      example: '#1f93ff'
+    welcome_title:
+      type: string
+      maxLength: 80
+    welcome_tagline:
+      type: string
+      maxLength: 240
+    reply_time:
+      type: string
+      enum: [few_minutes, few_hours, one_day]
+    position:
+      type: string
+      enum: [right, left]
+    locale:
+      type: string
+      enum: [es, en]
+      description: Language of the widget when the site does not set one.
+    prechat_enabled:
+      type: boolean
+    prechat_message:
+      type: string
+      maxLength: 240
+    prechat_name:
+      $ref: '#/WebchatFieldMode'
+    prechat_email:
+      $ref: '#/WebchatFieldMode'
+    prechat_phone:
+      $ref: '#/WebchatFieldMode'
+    email_collect:
+      type: boolean
+      description: Ask an anonymous visitor for an email after their first message.
+    end_conversation:
+      type: boolean
+      description: Let the visitor end the conversation from the widget.
+    allowed_domains:
+      type: array
+      maxItems: 50
+      description: >-
+        Sites the widget may run on, as host names; "*.example.com" also allows every subdomain. An empty list blocks
+        the widget everywhere.
+      items:
+        type: string
+        maxLength: 253
+    hmac_required:
+      type: boolean
+      description: Refuse visitors that the site did not identify with a valid signature.
+    version:
+      type: integer
+      minimum: 0
+      description: >-
+        Grows with every change; 0 while the widget keeps the defaults. On a change, the version the form was loaded
+        with.
+WebchatInstall:
+  type: object
+  required: [key, widget_url, script, hmac_secret]
+  properties:
+    key:
+      type: string
+      description: Public key of the widget. Not a secret; it goes in the site's page.
+    widget_url:
+      type: string
+      description: Origin that serves the widget.
+    script:
+      type: string
+      description: The snippet to paste before the end of the site's body.
+    hmac_secret:
+      type: string
+      description: Signs the identifier of a visitor (HMAC-SHA256, hex) on the site's server.
+    hmac_previous_until:
+      type: string
+      format: date-time
+      nullable: true
+      description: Until when the previous secret still verifies, after a rotation.

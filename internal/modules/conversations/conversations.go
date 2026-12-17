@@ -87,6 +87,9 @@ type (
 	MacroOutcome = app.MacroOutcome
 )
 
+// NoticeConversationTyping is the Notice of an agent writing (spec 0028).
+const NoticeConversationTyping = app.NoticeConversationTyping
+
 // Errors a MacroApplier returns (spec 0026).
 var (
 	ErrMacroNotFound      = domain.ErrMacroNotFound

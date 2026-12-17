@@ -3,15 +3,23 @@ package app
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"slices"
 
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/webchat/domain"
 )
 
+// Actor is the admin making a change, for the audit lines.
+type Actor struct {
+	TenantID uuid.UUID
+	UserID   uuid.UUID
+}
+
 // Admin checks that the person of the request may configure inboxes.
 type Admin interface {
-	Authorize(ctx context.Context) error
+	Authorize(ctx context.Context) (Actor, error)
 }
 
 // Panel are what the settings screens need of inboxes and connections.
@@ -29,7 +37,7 @@ type Panel interface {
 
 // Settings returns the settings of the widget of an inbox.
 func (s *Service) Settings(ctx context.Context, inbox uuid.UUID) (domain.Settings, error) {
-	if err := s.d.Admin.Authorize(ctx); err != nil {
+	if _, err := s.d.Admin.Authorize(ctx); err != nil {
 		return domain.Settings{}, err
 	}
 	var out domain.Settings
@@ -46,28 +54,39 @@ func (s *Service) Settings(ctx context.Context, inbox uuid.UUID) (domain.Setting
 
 // SaveSettings changes the settings if st.Version is the one the admin read.
 func (s *Service) SaveSettings(ctx context.Context, inbox uuid.UUID, st domain.Settings) (domain.Settings, error) {
-	if err := s.d.Admin.Authorize(ctx); err != nil {
+	a, err := s.d.Admin.Authorize(ctx)
+	if err != nil {
 		return domain.Settings{}, err
 	}
-	st, err := st.Normalize()
+	st, err = st.Normalize()
 	if err != nil {
 		return domain.Settings{}, err
 	}
 	var out domain.Settings
+	var domainsChanged bool
 	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
 		conn, err := s.d.Panel.Connection(ctx, inbox)
 		if err != nil {
 			return err
 		}
+		before, err := s.d.Repo.Widget(ctx, conn)
+		if err != nil {
+			return err
+		}
+		domainsChanged = !slices.Equal(before.AllowedDomains, st.AllowedDomains)
 		out, err = s.d.Repo.SaveWidget(ctx, conn, st, s.d.Clock.Now())
 		return err
 	})
+	if err == nil {
+		s.audit(ctx, "webchat.settings_changed", a, inbox, slog.Bool("domains_changed", domainsChanged))
+	}
 	return out, err
 }
 
 // Installation returns the public key and the identity secret of the widget of an inbox.
 func (s *Service) Installation(ctx context.Context, inbox uuid.UUID) (string, domain.Secrets, error) {
-	if err := s.d.Admin.Authorize(ctx); err != nil {
+	a, err := s.d.Admin.Authorize(ctx)
+	if err != nil {
 		return "", domain.Secrets{}, err
 	}
 	conn, err := s.connection(ctx, inbox)
@@ -79,13 +98,18 @@ func (s *Service) Installation(ctx context.Context, inbox uuid.UUID) (string, do
 		return "", domain.Secrets{}, err
 	}
 	sec, err := s.d.Panel.Secrets(ctx, conn)
-	return key, sec, err
+	if err != nil {
+		return "", domain.Secrets{}, err
+	}
+	s.audit(ctx, "webchat.secret_viewed", a, inbox)
+	return key, sec, nil
 }
 
 // RotateSecret makes a new identity secret; the old one keeps working for 24 hours so the
 // site can deploy the new one (spec 0028 §7).
 func (s *Service) RotateSecret(ctx context.Context, inbox uuid.UUID) (domain.Secrets, error) {
-	if err := s.d.Admin.Authorize(ctx); err != nil {
+	a, err := s.d.Admin.Authorize(ctx)
+	if err != nil {
 		return domain.Secrets{}, err
 	}
 	conn, err := s.connection(ctx, inbox)
@@ -104,7 +128,18 @@ func (s *Service) RotateSecret(ctx context.Context, inbox uuid.UUID) (domain.Sec
 	if err := s.d.Panel.ReplaceSecrets(ctx, conn, creds); err != nil {
 		return domain.Secrets{}, err
 	}
+	s.audit(ctx, "webchat.secret_rotated", a, inbox)
 	return domain.SecretsFrom(creds), nil
+}
+
+// audit writes an audit line of a change to a widget (spec 0028 §10), never a secret.
+func (s *Service) audit(ctx context.Context, event string, a Actor, inbox uuid.UUID, attrs ...slog.Attr) {
+	all := append([]slog.Attr{
+		slog.String("event", event), slog.String("result", "ok"),
+		slog.String("tenant_id", a.TenantID.String()), slog.String("actor_user_id", a.UserID.String()),
+		slog.String("inbox_id", inbox.String()),
+	}, attrs...)
+	s.d.Logger.LogAttrs(ctx, slog.LevelInfo, "webchat event", all...)
 }
 
 func (s *Service) connection(ctx context.Context, inbox uuid.UUID) (uuid.UUID, error) {
