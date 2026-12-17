@@ -42,12 +42,14 @@ import { Thread } from '../components/thread';
 import { useMarkRead, useSendMessage } from '../hooks/mutations';
 import { useConversation, useConversationList, useThread } from '../hooks/queries';
 import { useRealtime } from '../hooks/realtime';
+import { useAgentTyping } from '../hooks/typing';
 import { BulkBar, type BulkCommand } from './bulk-bar';
 import { ContactPanel } from './contact-panel';
 import { ConversationHeader } from './conversation-header';
 import { ConversationList, FilterBar } from './conversation-list';
 import { InboxCommands } from './inbox-commands';
 import { TemplatePicker } from './template-picker';
+import { VisitorPresence } from './visitor-presence';
 
 // The canned replies and macros texts (spec 0024) load with the inbox, not with the app.
 loadLazyTexts();
@@ -73,6 +75,7 @@ function ReplyingComposer({
   const inbox = useInbox(c.inboxId).data;
   const me = useCurrentUser().data;
   const unresolved = useUnresolvedLabels();
+  const typing = useAgentTyping(c.id, c.channel?.typing === true);
   const values = buildReplyValues({
     contactName: contact?.name,
     contactEmail: contact?.email,
@@ -91,7 +94,11 @@ function ReplyingComposer({
       replyMenu={(p) => <ComposerReplyMenu values={values} {...p} />}
       unresolved={unresolved}
       openReplies={openReplies}
-      send={send}
+      send={(m) => {
+        typing.stop();
+        return send(m);
+      }}
+      onTyping={typing.typing}
     />
   );
 }
@@ -147,6 +154,7 @@ function OpenConversation({
         loadingOlder={thread.isFetchingNextPage}
         onOlder={() => void thread.fetchNextPage()}
       />
+      {c.channel?.typing ? <VisitorPresence c={c} /> : null}
       <ReplyingComposer
         c={c}
         lastSeenSeq={lastContactSeq(thread.messages)}

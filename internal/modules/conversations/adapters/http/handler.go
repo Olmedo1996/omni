@@ -150,8 +150,23 @@ func toConversation(v app.View) Conversation {
 			n := c.MaxTextLength
 			out.Channel.MaxTextLength = &n
 		}
+		if c.Typing {
+			typing := true
+			out.Channel.Typing = &typing
+		}
+	}
+	if w := v.Visitor; w != nil {
+		out.Visitor = &WidgetVisitor{Online: w.Online, PageUrl: nonEmpty(w.PageURL), Browser: nonEmpty(w.Browser)}
 	}
 	return out
+}
+
+// nonEmpty is nil for "", so an unknown value is left out of the JSON.
+func nonEmpty(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }
 
 // ListConversations implements GET /api/v1/conversations.

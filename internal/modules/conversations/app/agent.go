@@ -28,6 +28,8 @@ type View struct {
 	ReplyWindow *domain.ReplyWindow
 	// Channel is set only by Get: what the channel of the conversation can send.
 	Channel *ChannelCaps
+	// Visitor is set only by Get, for a web widget conversation (spec 0028).
+	Visitor *VisitorInfo
 }
 
 // Page is a page of conversations; NextCursor is empty on the last one.
@@ -193,7 +195,8 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (View, error) {
 			return err
 		}
 		out.ReplyWindow, out.Channel = &w, &caps
-		return nil
+		out.Visitor, err = s.visitor(ctx, c, caps)
+		return err
 	})
 	return out, err
 }

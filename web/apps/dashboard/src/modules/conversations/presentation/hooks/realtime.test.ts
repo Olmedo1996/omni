@@ -13,6 +13,11 @@ describe('staleKeys', () => {
     expect(conv).toContainEqual(['conversations', 'list']);
   });
 
+  it('typing refetches nothing (spec 0028)', () => {
+    const f = JSON.stringify({ v: 1, type: 'conversation.typing', conversation_id: C, actor: 'visitor', typing: true });
+    expect(staleKeys(f)).toEqual([]);
+  });
+
   it('resync invalidates everything', () => {
     expect(staleKeys(JSON.stringify({ v: 1, type: 'resync' }))).toEqual([['conversations']]);
   });

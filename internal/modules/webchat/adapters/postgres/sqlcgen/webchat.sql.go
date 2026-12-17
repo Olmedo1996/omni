@@ -553,3 +553,42 @@ func (q *Queries) VisitorByToken(ctx context.Context, arg VisitorByTokenParams) 
 	)
 	return i, err
 }
+
+const visitorOfContact = `-- name: VisitorOfContact :one
+SELECT v.page_url, v.browser, EXISTS (
+    SELECT 1 FROM widget_visitors o
+    WHERE o.tenant_id = v.tenant_id AND o.connection_id = v.connection_id AND o.contact_id = v.contact_id
+      AND o.revoked_at IS NULL AND o.online_until > $1::timestamptz
+)::boolean AS online
+FROM widget_visitors v
+WHERE v.tenant_id = $2 AND v.connection_id = $3 AND v.contact_id = $4
+ORDER BY v.last_active_at DESC
+LIMIT 1
+`
+
+type VisitorOfContactParams struct {
+	Now          time.Time
+	TenantID     uuid.UUID
+	ConnectionID uuid.UUID
+	ContactID    *uuid.UUID
+}
+
+type VisitorOfContactRow struct {
+	PageUrl *string
+	Browser *string
+	Online  bool
+}
+
+// The latest visitor of the contact on the connection, for the conversation panel, and
+// whether any of its live visitors has the widget open.
+func (q *Queries) VisitorOfContact(ctx context.Context, arg VisitorOfContactParams) (VisitorOfContactRow, error) {
+	row := q.db.QueryRow(ctx, visitorOfContact,
+		arg.Now,
+		arg.TenantID,
+		arg.ConnectionID,
+		arg.ContactID,
+	)
+	var i VisitorOfContactRow
+	err := row.Scan(&i.PageUrl, &i.Browser, &i.Online)
+	return i, err
+}

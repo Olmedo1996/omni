@@ -1186,6 +1186,8 @@ export interface ChannelFeatures {
   templates: boolean;
   /** Most characters of a free text message on this channel; absent when the channel sets none. */
   max_text_length?: number;
+  /** Spec 0028. The contact sees when the agent writes (POST /conversations/{id}/typing) and the inbox hears the contact writing through conversation.typing events. Absent on other channels. */
+  typing?: boolean;
 }
 
 /**
@@ -1201,6 +1203,18 @@ export const WaitingReason = {
   too_old: 'too_old',
   only_previous_owner: 'only_previous_owner',
 } as const;
+
+/**
+ * Spec 0028. The web widget visitor of the conversation's contact. Only in GET /conversations/{id}, and only for web widget conversations whose contact has used the widget.
+ */
+export interface WidgetVisitor {
+  /** The visitor has the widget open now (its connection answered in the last two minutes). */
+  online: boolean;
+  /** The page the visitor last wrote from; absent when unknown. */
+  page_url?: string;
+  /** Browser family and system, such as "Firefox, Windows"; absent when unknown. */
+  browser?: string;
+}
 
 /**
  * A conversation between a contact and a company through one inbox (spec 0011).
@@ -1246,6 +1260,7 @@ export interface Conversation {
   /** Spec 0027. Since when an open conversation waits without an owner; absent otherwise. */
   waiting_since?: string;
   waiting_reason?: WaitingReason;
+  visitor?: WidgetVisitor;
 }
 
 export interface ConversationList {

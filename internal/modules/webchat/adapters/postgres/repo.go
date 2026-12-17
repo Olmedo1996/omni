@@ -178,6 +178,26 @@ func (Repo) LatestPage(ctx context.Context, connection, contact uuid.UUID) (stri
 	})
 }
 
+// VisitorOf implements app.Repository.
+func (Repo) VisitorOf(ctx context.Context, connection, contact uuid.UUID, now time.Time) (app.VisitorPresence, error) {
+	return run(ctx, "visitor of contact", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (app.VisitorPresence, error) {
+		r, err := q.VisitorOfContact(ctx, sqlcgen.VisitorOfContactParams{
+			TenantID: tenant, ConnectionID: connection, ContactID: &contact, Now: now,
+		})
+		if err != nil {
+			return app.VisitorPresence{}, err
+		}
+		v := app.VisitorPresence{Online: r.Online}
+		if r.PageUrl != nil {
+			v.PageURL = *r.PageUrl
+		}
+		if r.Browser != nil {
+			v.Browser = *r.Browser
+		}
+		return v, nil
+	})
+}
+
 // DeleteStale implements app.Repository.
 func (Repo) DeleteStale(ctx context.Context, before time.Time) (int64, error) {
 	return run(ctx, "delete stale visitors", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (int64, error) {

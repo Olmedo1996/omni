@@ -2,6 +2,7 @@ import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
 import { CONVERSATIONS_KEY } from './queries';
+import { heardTyping, visitorTyping } from './typing';
 
 export type RealtimeState = 'connecting' | 'open' | 'reconnecting';
 
@@ -24,6 +25,8 @@ export function staleKeys(raw: string): (readonly unknown[])[] {
   }
   if (f.v !== 1 || typeof f.type !== 'string') return [];
   if (f.type === 'resync') return [CONVERSATIONS_KEY];
+  // "Typing" changes nothing stored (spec 0028): it is heard, never refetched.
+  if (f.type === 'conversation.typing') return [];
   const id = typeof f.conversation_id === 'string' ? f.conversation_id : null;
   if (!id) return [];
   const keys: (readonly unknown[])[] = [
@@ -59,6 +62,8 @@ function connect(qc: QueryClient, set: (s: RealtimeState) => void, signal: { sto
     };
     ws.onmessage = (e: MessageEvent) => {
       if (typeof e.data !== 'string') return;
+      const typing = visitorTyping(e.data);
+      if (typing) heardTyping(qc, typing);
       for (const queryKey of staleKeys(e.data)) void qc.invalidateQueries({ queryKey });
     };
     ws.onclose = () => {

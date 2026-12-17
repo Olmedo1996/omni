@@ -6,6 +6,12 @@ export const webchat = {
   saved: 'Cambios guardados.',
   conflict: 'Otra persona cambió estos ajustes mientras los editabas. Carga los cambios y vuelve a guardar.',
   reload: 'Cargar los cambios',
+  inbox: {
+    typing: 'El visitante está escribiendo…',
+    offline: 'El visitante no tiene el chat abierto. Verá tu respuesta cuando vuelva al sitio.',
+    page: 'Página',
+    browser: 'Navegador',
+  },
   appearance: {
     title: 'Apariencia',
     color: 'Color',

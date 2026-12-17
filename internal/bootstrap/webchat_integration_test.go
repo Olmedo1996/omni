@@ -250,6 +250,16 @@ func TestWebchat_PanelAndVisitorFlow(t *testing.T) {
 		rec := w.admin.Do(http.MethodGet, "/api/v1/conversations/"+conv, "")
 		return rec.Code == http.StatusOK
 	})
+	// The detail says the channel shows typing, and that the visitor is connected, with the
+	// page it wrote from and its browser family only.
+	var detail wcDetail
+	waitFor(t, "the visitor connected in the detail", func() bool {
+		detail = testkit.Decode[wcDetail](t, w.admin.Do(http.MethodGet, "/api/v1/conversations/"+conv, ""), http.StatusOK)
+		return detail.Visitor != nil && detail.Visitor.Online
+	})
+	require.True(t, detail.Channel.Typing)
+	require.Equal(t, wcSite+"/pricing", detail.Visitor.PageURL)
+	require.Equal(t, "Chrome, Linux", detail.Visitor.Browser)
 	note := w.admin.Do(http.MethodPost, "/api/v1/conversations/"+conv+"/messages",
 		`{"kind":"note","body":"cliente nuevo","client_message_id":"`+uuid.NewString()+`"}`)
 	require.Equal(t, http.StatusCreated, note.Code, note.Body.String())
@@ -331,6 +341,9 @@ func TestWebchat_PanelAndVisitorFlow(t *testing.T) {
 	// Revoking the session ends the token.
 	require.Equal(t, http.StatusNoContent, v.do(http.MethodPost, "/widget/v1/session/revoke", "").Code)
 	require.Equal(t, "session_invalid", testkit.Code(t, v.do(http.MethodGet, "/widget/v1/conversation", ""), http.StatusUnauthorized))
+	gone := testkit.Decode[wcDetail](t, w.admin.Do(http.MethodGet, "/api/v1/conversations/"+conv, ""), http.StatusOK)
+	require.NotNil(t, gone.Visitor)
+	require.False(t, gone.Visitor.Online, "a revoked visitor is not connected")
 
 	// Neither the secret nor a token nor a message body went to the logs.
 	logs := e.Logs.String()
@@ -338,6 +351,18 @@ func TestWebchat_PanelAndVisitorFlow(t *testing.T) {
 	require.NotContains(t, logs, rotated.HMACSecret)
 	require.NotContains(t, logs, v.token)
 	require.NotContains(t, logs, "tienen envío")
+}
+
+// wcDetail is what the web widget part of GET /conversations/{id} carries.
+type wcDetail struct {
+	Channel struct {
+		Typing bool `json:"typing"`
+	} `json:"channel"`
+	Visitor *struct {
+		Online  bool   `json:"online"`
+		PageURL string `json:"page_url"`
+		Browser string `json:"browser"`
+	} `json:"visitor"`
 }
 
 // Spec 0028 §11: what a site, a token or a bot cannot do.

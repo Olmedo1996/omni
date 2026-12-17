@@ -43,10 +43,10 @@ var widgetID = regexp.MustCompile(`^[A-Za-z0-9_-]{22}$`)
 // Key implements integrations.Provider.
 func (Provider) Key() string { return Key }
 
-// Capabilities implements integrations.Capable: no reply window, no templates, and the
-// widget takes messages as long as a visitor's.
+// Capabilities implements integrations.Capable: no reply window, no templates, the widget
+// takes messages as long as a visitor's, and both sides see the other writing.
 func (Provider) Capabilities() integrations.Capabilities {
-	return integrations.Capabilities{MaxTextLength: domain.MaxText}
+	return integrations.Capabilities{MaxTextLength: domain.MaxText, Typing: true}
 }
 
 // Fields implements integrations.Provider. The identity secrets are generated, never typed;

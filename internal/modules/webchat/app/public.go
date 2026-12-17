@@ -494,6 +494,17 @@ func (s *Service) Grant(ctx context.Context, c Caller) (VisitorGrant, error) {
 	return out, err
 }
 
+// VisitorOf is the visitor of a contact for the conversation panel, in the transaction of
+// ctx (the caller already checked the person may see the conversation). found is false when
+// the contact never used the widget of the connection.
+func (s *Service) VisitorOf(ctx context.Context, connection, contact uuid.UUID) (v VisitorPresence, found bool, err error) {
+	v, err = s.d.Repo.VisitorOf(ctx, connection, contact, s.d.Clock.Now())
+	if errors.Is(err, domain.ErrNotFound) {
+		return VisitorPresence{}, false, nil
+	}
+	return v, err == nil, err
+}
+
 // VisitorsSeen records that the sockets of these visitors are open, in the transaction
 // and company of ctx (the realtime module opens it).
 func (s *Service) VisitorsSeen(ctx context.Context, visitors []uuid.UUID) error {

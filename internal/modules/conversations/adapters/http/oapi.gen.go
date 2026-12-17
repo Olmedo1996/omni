@@ -605,6 +605,9 @@ type ChannelFeatures struct {
 
 	// Templates Approved templates can be sent (GET /inboxes/{id}/templates lists them).
 	Templates bool `json:"templates"`
+
+	// Typing Spec 0028. The contact sees when the agent writes (POST /conversations/{id}/typing) and the inbox hears the contact writing through conversation.typing events. Absent on other channels.
+	Typing *bool `json:"typing,omitempty"`
 }
 
 // Conversation A conversation between a contact and a company through one inbox (spec 0011).
@@ -652,6 +655,9 @@ type Conversation struct {
 
 	// Version Optimistic concurrency token; also the ETag.
 	Version int `json:"version"`
+
+	// Visitor Spec 0028. The web widget visitor of the conversation's contact. Only in GET /conversations/{id}, and only for web widget conversations whose contact has used the widget.
+	Visitor *WidgetVisitor `json:"visitor,omitempty"`
 
 	// WaitingReason Spec 0027. Why automatic assignment has not handed out a waiting conversation: nobody_online, all_at_limit, team_disabled, too_old (no activity in more than 7 days) or only_previous_owner. Absent when unknown.
 	WaitingReason *WaitingReason `json:"waiting_reason,omitempty"`
@@ -907,6 +913,18 @@ type TypingRequest struct {
 
 // WaitingReason Spec 0027. Why automatic assignment has not handed out a waiting conversation: nobody_online, all_at_limit, team_disabled, too_old (no activity in more than 7 days) or only_previous_owner. Absent when unknown.
 type WaitingReason string
+
+// WidgetVisitor Spec 0028. The web widget visitor of the conversation's contact. Only in GET /conversations/{id}, and only for web widget conversations whose contact has used the widget.
+type WidgetVisitor struct {
+	// Browser Browser family and system, such as "Firefox, Windows"; absent when unknown.
+	Browser *string `json:"browser,omitempty"`
+
+	// Online The visitor has the widget open now (its connection answered in the last two minutes).
+	Online bool `json:"online"`
+
+	// PageUrl The page the visitor last wrote from; absent when unknown.
+	PageUrl *string `json:"page_url,omitempty"`
+}
 
 // IfMatchParameter defines model for IfMatchParameter.
 type IfMatchParameter = string

@@ -196,6 +196,17 @@ func (a visitorAuth) AuthenticateVisitor(r *http.Request) (realtime.VisitorGrant
 	return realtime.VisitorGrant{Tenant: g.TenantID, Visitor: g.VisitorID, Inbox: g.InboxID, Contact: g.ContactID}, nil
 }
 
+// Visitors answers the conversation panel whether the visitor of a conversation is
+// connected, and where it wrote from (spec 0028). Bootstrap hands it to conversations.
+func (m *Module) Visitors() conversations.Visitors { return visitors{m} }
+
+type visitors struct{ m *Module }
+
+func (v visitors) Visitor(ctx context.Context, connection, contact uuid.UUID) (conversations.VisitorInfo, bool, error) {
+	p, found, err := v.m.svc.VisitorOf(ctx, connection, contact)
+	return conversations.VisitorInfo{Online: p.Online, PageURL: p.PageURL, Browser: p.Browser}, found, err
+}
+
 // VisitorsSeen records that these visitors have the widget open; the realtime module
 // calls it in a transaction of their company.
 func (m *Module) VisitorsSeen(ctx context.Context, visitors []uuid.UUID) error {

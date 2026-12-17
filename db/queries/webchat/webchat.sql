@@ -77,6 +77,19 @@ WHERE tenant_id = @tenant_id AND connection_id = @connection_id AND contact_id =
 ORDER BY last_active_at DESC
 LIMIT 1;
 
+-- name: VisitorOfContact :one
+-- The latest visitor of the contact on the connection, for the conversation panel, and
+-- whether any of its live visitors has the widget open.
+SELECT v.page_url, v.browser, EXISTS (
+    SELECT 1 FROM widget_visitors o
+    WHERE o.tenant_id = v.tenant_id AND o.connection_id = v.connection_id AND o.contact_id = v.contact_id
+      AND o.revoked_at IS NULL AND o.online_until > @now::timestamptz
+)::boolean AS online
+FROM widget_visitors v
+WHERE v.tenant_id = @tenant_id AND v.connection_id = @connection_id AND v.contact_id = @contact_id
+ORDER BY v.last_active_at DESC
+LIMIT 1;
+
 -- name: DeleteStaleVisitors :execrows
 -- Visitors whose token expired or was revoked before @before (spec 0028 §8: 30 days).
 DELETE FROM widget_visitors

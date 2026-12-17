@@ -123,6 +123,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		Identity: ident, Assignments: asg,
 	})
 	dl[webchat.Key] = wc.Deliverer()
+	conv.UseVisitors(wc.Visitors())
 	rt := realtime.New(realtime.Deps{
 		Pool: pool, Logger: logger, Access: realtimeAccess{tenancy: ten, inboxes: inb}, PublicOrigin: cfg.Auth.PublicOrigin(),
 		Presence: asg, VisitorPresence: wc,

@@ -52,6 +52,8 @@ type ChannelCaps struct {
 	ReplyWindow   time.Duration
 	Templates     bool
 	MaxTextLength int
+	// Typing: the contact sees the agent writing, and has a widget visitor (spec 0028).
+	Typing bool
 }
 
 // Channels is what conversations needs of the providers (integrations, adapted).
@@ -211,6 +213,8 @@ type Deps struct {
 	// Channels is nil in processes that never send nor show a conversation (the worker):
 	// then no channel has capabilities.
 	Channels Channels
+	// Visitors is the web widget (spec 0028); set late with UseVisitors, nil until then.
+	Visitors Visitors
 	Clock    clock.Clock
 	IDs      interface{ New() uuid.UUID }
 	Logger   *slog.Logger

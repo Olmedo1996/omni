@@ -29,12 +29,21 @@ type Repository interface {
 	MarkOnline(ctx context.Context, ids []uuid.UUID, until time.Time) error
 	ContactOnline(ctx context.Context, connection, contact uuid.UUID, now time.Time) (bool, error)
 	LatestPage(ctx context.Context, connection, contact uuid.UUID) (string, error)
+	// VisitorOf returns the latest visitor of the contact on the connection and whether any
+	// of its visitors has the widget open; domain.ErrNotFound when the contact has none.
+	VisitorOf(ctx context.Context, connection, contact uuid.UUID, now time.Time) (VisitorPresence, error)
 	DeleteStale(ctx context.Context, before time.Time) (int64, error)
 	TenantIDs(ctx context.Context) ([]uuid.UUID, error)
 	SeenSeq(ctx context.Context, conversation uuid.UUID) (int64, error)
 	ClaimEmailAsk(ctx context.Context, conversation uuid.UUID, now time.Time) (bool, error)
 	ClaimNotice(ctx context.Context, conversation uuid.UUID, now, notAfter time.Time) (bool, error)
 	AdvanceSeen(ctx context.Context, conversation uuid.UUID, seq int64) (int64, error)
+}
+
+// VisitorPresence is what the conversation panel shows of a visitor (spec 0028 §10).
+type VisitorPresence struct {
+	Online           bool
+	PageURL, Browser string
 }
 
 // NewVisitor is a visitor to insert.

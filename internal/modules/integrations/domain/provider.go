@@ -239,6 +239,9 @@ type Capabilities struct {
 	// WebhookRegistration: omni registers the webhook at the provider itself (spec 0021).
 	// The provider is then a WebhookRegistrar.
 	WebhookRegistration bool
+	// Typing: the contact sees when an agent writes, and the inbox hears the contact
+	// writing and whether it is connected (spec 0028).
+	Typing bool
 }
 
 // WebhookRegistrar is implemented by a provider whose webhook omni registers through the

@@ -52,6 +52,10 @@ type (
 	Channels = app.Channels
 	// ChannelCaps are what a channel supports beyond plain text.
 	ChannelCaps = app.ChannelCaps
+	// Visitors is what conversations needs of the web widget (spec 0028).
+	Visitors = app.Visitors
+	// VisitorInfo is a web widget visitor as the conversation panel shows it.
+	VisitorInfo = app.VisitorInfo
 	// TemplateRequest is an approved template an agent wants to send.
 	TemplateRequest = domain.TemplateRequest
 	// DeliveryRequest is what a provider needs to send one message.
@@ -258,6 +262,10 @@ func (m *Module) UseMacros(a MacroApplier) { m.svc.UseMacros(a) }
 // UseAssigner connects automatic assignment (spec 0027). Bootstrap calls it once the
 // assignments module, which imports this one, exists.
 func (m *Module) UseAssigner(a Assigner) { m.svc.UseAssigner(a) }
+
+// UseVisitors connects the web widget (spec 0028), which shows whether the visitor of a
+// conversation is connected. Bootstrap calls it once the webchat module exists.
+func (m *Module) UseVisitors(v Visitors) { m.svc.UseVisitors(v) }
 
 // The methods below serve automatic assignment (spec 0027). They run in the transaction of
 // ctx, which carries the company, and check no permission.
