@@ -13,6 +13,7 @@ import (
 	"github.com/riverqueue/river/rivertype"
 
 	"github.com/Olmedo1996/omni/internal/modules/webchat/app"
+	"github.com/Olmedo1996/omni/internal/modules/webchat/domain"
 	"github.com/Olmedo1996/omni/internal/platform/jobs"
 )
 
@@ -77,7 +78,11 @@ type noticeWorker struct {
 }
 
 func (w *noticeWorker) Work(ctx context.Context, j *river.Job[NoticeArgs]) error {
-	return w.svc.SendNotice(ctx, app.Notice{TenantID: j.Args.Tenant, ConnectionID: j.Args.Connection, ContactID: j.Args.Contact})
+	err := w.svc.SendNotice(ctx, app.Notice{TenantID: j.Args.Tenant, ConnectionID: j.Args.Connection, ContactID: j.Args.Contact})
+	if errors.Is(err, domain.ErrJobTenantMismatch) {
+		return river.JobCancel(err)
+	}
+	return err
 }
 
 // PurgeArgs is the daily cleanup of old visitors (global: it visits each company).

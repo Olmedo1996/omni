@@ -59,7 +59,11 @@ func (s *Service) SendNotice(ctx context.Context, n Notice) error {
 	if s.d.Mailer == nil {
 		return nil
 	}
-	ctx = ptenancy.WithTenantID(ctx, n.TenantID)
+	// The job's company comes from its metadata (spec 0005); args that name another
+	// company, or a job without one, never run (the worker cancels it).
+	if got, ok := ptenancy.TenantID(ctx); !ok || got != n.TenantID {
+		return domain.ErrJobTenantMismatch
+	}
 	var email *NoticeEmail
 	err := s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
 		var err error

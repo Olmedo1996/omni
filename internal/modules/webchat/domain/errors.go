@@ -30,6 +30,8 @@ var (
 	ErrEndDisabled = errors.New("webchat: ending conversations is off")
 	// ErrVersionConflict: the settings changed since they were read.
 	ErrVersionConflict = errors.New("webchat: version conflict")
+	// ErrJobTenantMismatch: the company of a job's metadata is not the one of its args.
+	ErrJobTenantMismatch = errors.New("webchat: job tenant does not match its args")
 )
 
 // FieldError is one invalid field.
