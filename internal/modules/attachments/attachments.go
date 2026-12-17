@@ -1,0 +1,218 @@
+// Package attachments is the public API of the attachments module (spec 0029): files that
+// agents, visitors and customers send in a conversation, stored in S3. Other modules import
+// only this package; the conversations, channels and webchat modules reach it through ports
+// wired in bootstrap.
+package attachments
+
+import (
+	"context"
+	"errors"
+	"io"
+	"log/slog"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
+
+	ajobs "github.com/Olmedo1996/omni/internal/modules/attachments/adapters/jobs"
+	"github.com/Olmedo1996/omni/internal/modules/attachments/adapters/postgres"
+	"github.com/Olmedo1996/omni/internal/modules/attachments/app"
+	"github.com/Olmedo1996/omni/internal/modules/attachments/domain"
+	"github.com/Olmedo1996/omni/internal/platform/clock"
+	"github.com/Olmedo1996/omni/internal/platform/id"
+	"github.com/Olmedo1996/omni/internal/platform/jobs"
+	"github.com/Olmedo1996/omni/internal/platform/storage"
+	"github.com/Olmedo1996/omni/internal/platform/tx"
+)
+
+// Types other modules use.
+type (
+	// Attachment is one file of a conversation.
+	Attachment = domain.Attachment
+	// Kind is the class of a file: image, audio, video, document or archive.
+	Kind = domain.Kind
+	// UploadInput is a file an agent or a visitor uploads before sending it.
+	UploadInput = app.UploadInput
+	// LinkInput ties uploads to a new message.
+	LinkInput = app.LinkInput
+	// IncomingFile is a file a customer sent through a provider.
+	IncomingFile = app.IncomingFile
+	// IncomingInput is the files of a message that just arrived.
+	IncomingInput = app.IncomingInput
+	// Content is how to answer a download.
+	Content = app.Content
+	// Object is a stored file being read.
+	Object = app.Object
+	// Media is a file a provider is sending us.
+	Media = app.Media
+	// Fetcher downloads a customer's file from the provider of a connection.
+	Fetcher = app.Fetcher
+	// Notifier announces that a message changed.
+	Notifier = app.Notifier
+	// TooLargeError carries the limit a file went over.
+	TooLargeError = domain.TooLargeError
+)
+
+// Kinds of file.
+const (
+	KindImage    = domain.KindImage
+	KindAudio    = domain.KindAudio
+	KindVideo    = domain.KindVideo
+	KindDocument = domain.KindDocument
+	KindArchive  = domain.KindArchive
+)
+
+// Who uploaded a file, states and failure reasons.
+const (
+	ByUser                = domain.ByUser
+	ByVisitor             = domain.ByVisitor
+	ByProvider            = domain.ByProvider
+	StatusPending         = domain.StatusPending
+	StatusReady           = domain.StatusReady
+	StatusFailed          = domain.StatusFailed
+	ReasonTooLarge        = domain.ReasonTooLarge
+	ReasonTypeNotAllowed  = domain.ReasonTypeNotAllowed
+	ReasonUnavailable     = domain.ReasonUnavailable
+	ReasonKindNotAccepted = domain.ReasonKindNotAccepted
+	MaxPerMessage         = domain.MaxPerMessage
+)
+
+// Errors of the module.
+var (
+	ErrNotFound           = domain.ErrNotFound
+	ErrTooLarge           = domain.ErrTooLarge
+	ErrTypeNotAllowed     = domain.ErrTypeNotAllowed
+	ErrKindNotAccepted    = domain.ErrKindNotAccepted
+	ErrNotAvailable       = domain.ErrNotAvailable
+	ErrNotReady           = domain.ErrNotReady
+	ErrTooMany            = domain.ErrTooMany
+	ErrEmpty              = domain.ErrEmpty
+	ErrStorageUnavailable = domain.ErrStorageUnavailable
+	ErrMediaGone          = domain.ErrMediaGone
+)
+
+// Inserter enqueues jobs in the transaction of the context (*jobs.Client).
+type Inserter = ajobs.Inserter
+
+// Deps are what the module needs.
+type Deps struct {
+	Pool   *pgxpool.Pool
+	Logger *slog.Logger
+	// Store is the bucket; nil turns attachments off (uploads answer 503, incoming files
+	// are recorded as unavailable).
+	Store *storage.Store
+	Jobs  Inserter
+	// Fetcher downloads customers' files; Notifier announces changed messages. Both may
+	// also be set later with UseFetcher and UseNotifier.
+	Fetcher  Fetcher
+	Notifier Notifier
+	// MaxBytes is the size limit of one file (ATTACHMENTS_MAX_MB).
+	MaxBytes int64
+	Clock    clock.Clock
+}
+
+// Module wires the use cases and adapters of attachments.
+type Module struct{ svc *app.Service }
+
+// New wires the module.
+func New(d Deps) *Module {
+	if d.Clock == nil {
+		d.Clock = clock.System{}
+	}
+	if d.Logger == nil {
+		d.Logger = slog.Default()
+	}
+	ad := app.Deps{
+		Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Jobs: ajobs.Enqueuer{Jobs: d.Jobs},
+		Fetchers: d.Fetcher, Notifier: d.Notifier, Clock: d.Clock, IDs: id.Random{}, Logger: d.Logger,
+		MaxBytes: d.MaxBytes,
+	}
+	if d.Store != nil {
+		ad.Store = store{d.Store}
+	}
+	return &Module{svc: app.NewService(ad)}
+}
+
+// UseFetcher sets the provider downloads (bootstrap, once the channels exist).
+func (m *Module) UseFetcher(f Fetcher) { m.svc.UseFetcher(f) }
+
+// UseNotifier sets who announces changed messages (bootstrap, once conversations exists).
+func (m *Module) UseNotifier(n Notifier) { m.svc.UseNotifier(n) }
+
+// Enabled reports whether files can be stored (S3 is configured).
+func (m *Module) Enabled() bool { return m.svc.Enabled() }
+
+// MaxBytes is the size limit of one file.
+func (m *Module) MaxBytes() int64 { return m.svc.MaxBytes() }
+
+// Upload checks a file, stores it and records it as a ready upload without a message.
+func (m *Module) Upload(ctx context.Context, in UploadInput) (Attachment, error) {
+	return m.svc.Upload(ctx, in)
+}
+
+// Link ties uploads to a new message in the transaction of ctx (see app.Service.Link).
+func (m *Module) Link(ctx context.Context, in LinkInput) ([]Attachment, error) {
+	return m.svc.Link(ctx, in)
+}
+
+// CreateIncoming records the files of an incoming message in the transaction of ctx and
+// queues their download.
+func (m *Module) CreateIncoming(ctx context.Context, in IncomingInput) ([]Attachment, error) {
+	return m.svc.CreateIncoming(ctx, in)
+}
+
+// ForMessages returns the attachments of the messages, in the transaction of ctx.
+func (m *Module) ForMessages(ctx context.Context, tenant uuid.UUID, messages []uuid.UUID) (map[uuid.UUID][]Attachment, error) {
+	return m.svc.ForMessages(ctx, tenant, messages)
+}
+
+// Open prepares the download of an attachment; check says whether the person may see it.
+func (m *Module) Open(ctx context.Context, tenant, id uuid.UUID, rng string, check func(ctx context.Context, a Attachment) error) (Content, error) {
+	return m.svc.Open(ctx, tenant, id, rng, check)
+}
+
+// Read gives a ready attachment and its file, for sending it to a provider.
+func (m *Module) Read(ctx context.Context, tenant, id uuid.UUID) (Attachment, Object, error) {
+	return m.svc.Read(ctx, tenant, id)
+}
+
+// MarkSent keeps the provider's id of a file that was sent.
+func (m *Module) MarkSent(ctx context.Context, tenant, id uuid.UUID, providerMessageID string) error {
+	return m.svc.MarkSent(ctx, tenant, id, providerMessageID)
+}
+
+// Sweep deletes old unsent uploads and the files of deleted attachments (the hourly job).
+func (m *Module) Sweep(ctx context.Context) (int64, error) { return m.svc.Sweep(ctx) }
+
+// AddWorkers registers the download and the sweep.
+func (m *Module) AddWorkers(ws *jobs.Workers) { ajobs.AddWorkers(ws, m.svc) }
+
+// PeriodicJobs are the module's scheduled jobs: the sweep.
+func PeriodicJobs() []*river.PeriodicJob { return []*river.PeriodicJob{ajobs.SweepPeriodicJob()} }
+
+// store adapts the bucket to the app.Store port.
+type store struct{ s *storage.Store }
+
+func (s store) Put(ctx context.Context, key string, body io.Reader, size int64, contentType string) error {
+	return s.s.Put(ctx, key, body, size, contentType)
+}
+
+func (s store) Get(ctx context.Context, key, rng string) (app.Object, error) {
+	o, err := s.s.Get(ctx, key, rng)
+	if errors.Is(err, storage.ErrNotFound) {
+		return app.Object{}, domain.ErrNotFound
+	}
+	if err != nil {
+		return app.Object{}, err
+	}
+	return app.Object{Body: o.Body, Size: o.Size, Length: o.Length, ContentRange: o.ContentRange}, nil
+}
+
+func (s store) Delete(ctx context.Context, key string) error { return s.s.Delete(ctx, key) }
+
+func (s store) CanPresign() bool { return s.s.CanPresign() }
+
+func (s store) PresignGet(ctx context.Context, key, contentType, disposition string, ttl time.Duration) (string, error) {
+	return s.s.PresignGet(ctx, key, contentType, disposition, ttl)
+}
