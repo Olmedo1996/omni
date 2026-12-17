@@ -106,10 +106,12 @@ type MemberRow struct {
 type Repository interface {
 	// Insert returns domain.ErrNameTaken for a repeated name among non archived inboxes.
 	Insert(ctx context.Context, tenant uuid.UUID, n NewInbox) error
-	// Get returns domain.ErrNotFound. GetForUpdate and GetForShare also take the row lock.
+	// Get returns domain.ErrNotFound. GetForUpdate, GetForShare and GetForAssignment also
+	// take the row lock (GetForAssignment the one automatic assignments take turns on).
 	Get(ctx context.Context, tenant, id uuid.UUID) (domain.Inbox, error)
 	GetForUpdate(ctx context.Context, tenant, id uuid.UUID) (domain.Inbox, error)
 	GetForShare(ctx context.Context, tenant, id uuid.UUID) (domain.Inbox, error)
+	GetForAssignment(ctx context.Context, tenant, id uuid.UUID) (domain.Inbox, error)
 	ByConnection(ctx context.Context, tenant, connectionID uuid.UUID) (domain.Inbox, error)
 	// ListAll returns every inbox (non archived unless includeArchived); ListForUser only
 	// the non archived inboxes the person is a member of.

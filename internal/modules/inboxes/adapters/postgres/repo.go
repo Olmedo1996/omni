@@ -152,6 +152,14 @@ func (Repo) GetForUpdate(ctx context.Context, tenant, id uuid.UUID) (domain.Inbo
 	return fromInbox(r), err
 }
 
+// GetForAssignment implements app.Repository.
+func (Repo) GetForAssignment(ctx context.Context, tenant, id uuid.UUID) (domain.Inbox, error) {
+	r, err := run(ctx, "assignment lock inbox", func(ctx context.Context, q *sqlcgen.Queries) (sqlcgen.Inbox, error) {
+		return q.GetInboxForAssignment(ctx, sqlcgen.GetInboxForAssignmentParams{TenantID: tenant, ID: id})
+	})
+	return fromInbox(r), err
+}
+
 // GetForShare implements app.Repository.
 func (Repo) GetForShare(ctx context.Context, tenant, id uuid.UUID) (domain.Inbox, error) {
 	r, err := run(ctx, "share lock inbox", func(ctx context.Context, q *sqlcgen.Queries) (sqlcgen.Inbox, error) {

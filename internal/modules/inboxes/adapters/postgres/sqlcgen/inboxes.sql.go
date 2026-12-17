@@ -159,6 +159,42 @@ func (q *Queries) GetInboxByConnection(ctx context.Context, arg GetInboxByConnec
 	return i, err
 }
 
+const getInboxForAssignment = `-- name: GetInboxForAssignment :one
+SELECT id, tenant_id, connection_id, name, reply_policy, reopen_window_days, sender_name_style, business_name, version, archived_at, created_by, created_at, updated_at, silence_alert_hours, auto_assign, auto_assign_max_per_agent FROM inboxes WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE
+`
+
+type GetInboxForAssignmentParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+// Spec 0027: automatic assignments of one inbox take turns on this lock, so each one reads
+// the limit and the loads the one before left. NO KEY UPDATE lets new conversations of
+// the inbox (their foreign key takes KEY SHARE) arrive meanwhile.
+func (q *Queries) GetInboxForAssignment(ctx context.Context, arg GetInboxForAssignmentParams) (Inbox, error) {
+	row := q.db.QueryRow(ctx, getInboxForAssignment, arg.TenantID, arg.ID)
+	var i Inbox
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.ConnectionID,
+		&i.Name,
+		&i.ReplyPolicy,
+		&i.ReopenWindowDays,
+		&i.SenderNameStyle,
+		&i.BusinessName,
+		&i.Version,
+		&i.ArchivedAt,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.SilenceAlertHours,
+		&i.AutoAssign,
+		&i.AutoAssignMaxPerAgent,
+	)
+	return i, err
+}
+
 const getInboxForShare = `-- name: GetInboxForShare :one
 SELECT id, tenant_id, connection_id, name, reply_policy, reopen_window_days, sender_name_style, business_name, version, archived_at, created_by, created_at, updated_at, silence_alert_hours, auto_assign, auto_assign_max_per_agent FROM inboxes WHERE tenant_id = $1 AND id = $2 FOR SHARE
 `

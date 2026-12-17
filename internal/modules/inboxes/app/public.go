@@ -22,6 +22,16 @@ func (s *Service) GetInbox(ctx context.Context, id uuid.UUID) (domain.Inbox, err
 	return s.d.Repo.Get(ctx, t, id)
 }
 
+// LockForAssignment returns the inbox and takes the lock that automatic assignments of the
+// inbox take turns on (spec 0027), in the transaction of ctx.
+func (s *Service) LockForAssignment(ctx context.Context, id uuid.UUID) (domain.Inbox, error) {
+	t, ok := ptenancy.TenantID(ctx)
+	if !ok {
+		return domain.Inbox{}, ptenancy.ErrNoTenant
+	}
+	return s.d.Repo.GetForAssignment(ctx, t, id)
+}
+
 // ByConnection returns the inbox fed by a connection.
 func (s *Service) ByConnection(ctx context.Context, connectionID uuid.UUID) (domain.Inbox, error) {
 	t, ok := ptenancy.TenantID(ctx)
