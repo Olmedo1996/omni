@@ -53,7 +53,13 @@ func TestConfigCheck_OK(t *testing.T) {
 	require.Contains(t, out.String(), "ok    config worker")
 	require.Contains(t, out.String(), "ok    config migrate")
 	require.Contains(t, out.String(), "config check: ok")
+	require.Contains(t, out.String(), "note  WIDGET_PUBLIC_URL is not set")
 	requireNoSecrets(t, out.String())
+
+	out.Reset()
+	require.NoError(t, configCmd(context.Background(), []string{"check"},
+		prodEnv(map[string]string{"WIDGET_PUBLIC_URL": "https://chat.example.com"}), &out, &errOut))
+	require.NotContains(t, out.String(), "WIDGET_PUBLIC_URL")
 }
 
 func TestConfigCheck_ReportsEveryProblemWithoutValues(t *testing.T) {

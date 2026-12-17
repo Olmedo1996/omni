@@ -93,6 +93,10 @@ func configCheck(ctx context.Context, getenv func(string) string, connect bool, 
 		}
 	}
 
+	if cfg, has := cfgs[config.RoleAPI]; has && cfg.Widget.Origin() == "" {
+		_, _ = fmt.Fprintln(out, "note  WIDGET_PUBLIC_URL is not set: the web widget cannot be installed (spec 0028)")
+	}
+
 	if connect {
 		if cfg, has := cfgs[config.RoleAPI]; has {
 			line("database (application user)", pingDB(ctx, cfg.DatabaseURL))

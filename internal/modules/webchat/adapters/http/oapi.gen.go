@@ -184,7 +184,7 @@ type WebchatInstall struct {
 
 // WebchatSettings The settings of a widget. To change them send all of them back with the version they were loaded with.
 type WebchatSettings struct {
-	// AllowedDomains Sites the widget may run on, as host names; "*.example.com" also allows every subdomain. An empty list blocks the widget everywhere.
+	// AllowedDomains Sites the widget may run on, as host names; "*.example.com" also allows every subdomain. An empty list allows any site.
 	AllowedDomains []string `json:"allowed_domains"`
 
 	// Color Example: #1f93ff

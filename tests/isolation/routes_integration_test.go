@@ -31,6 +31,13 @@ func TestServedRoutesAreTheContract(t *testing.T) {
 	// uses the session and the conversations.read permission, and is tested in internal/bootstrap.
 	// The GET of the webhook is the provider's URL check (spec 0020, Meta's hub.challenge).
 	contract := []string{"POST /webhooks/{provider}/{token}", "GET /webhooks/{provider}/{token}", "GET /api/v1/realtime"}
+	// The public API of the web widget (spec 0028 §7) lives on the widget's own origin and
+	// its client is the widget, not the dashboard. It has no session: the widget key and the
+	// visitor token carry the company, and its attacks (a token of one company against the
+	// key of another, a foreign origin) are in internal/modules/webchat.
+	contract = append(contract, "OPTIONS /widget/v1/session", "POST /widget/v1/session", "GET /widget/v1/conversation",
+		"POST /widget/v1/messages", "PATCH /widget/v1/contact", "POST /widget/v1/identify", "POST /widget/v1/seen",
+		"POST /widget/v1/typing", "POST /widget/v1/conversation/resolve", "POST /widget/v1/session/revoke", "GET /widget/v1/ws")
 	for _, op := range realContract(t) {
 		contract = append(contract, op.Method+" "+op.Path)
 	}

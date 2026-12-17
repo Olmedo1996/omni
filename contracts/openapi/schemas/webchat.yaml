@@ -50,8 +50,8 @@ WebchatSettings:
       type: array
       maxItems: 50
       description: >-
-        Sites the widget may run on, as host names; "*.example.com" also allows every subdomain. An empty list blocks
-        the widget everywhere.
+        Sites the widget may run on, as host names; "*.example.com" also allows every subdomain. An empty list allows
+        any site.
       items:
         type: string
         maxLength: 253

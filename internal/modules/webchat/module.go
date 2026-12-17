@@ -294,11 +294,19 @@ func lastSegment(u string) string {
 // Key is the last segment of the webhook URL: the public key is the connection's webhook
 // token (it carries the company and is stored hashed, with rotation and grace of 0023).
 func (a panelAdapter) Key(ctx context.Context, connection uuid.UUID) (string, error) {
-	d, err := a.integrations.Details(ctx, connection)
-	if err != nil {
-		return "", err
-	}
-	return lastSegment(d.WebhookURL), nil
+	var key string
+	err := a.tx.WithTenant(ctx, func(ctx context.Context) error {
+		d, err := a.integrations.Details(ctx, connection)
+		if err != nil {
+			return err
+		}
+		if d.WebhookURL == "" {
+			return errors.New("webchat: the widget key cannot be read")
+		}
+		key = lastSegment(d.WebhookURL)
+		return nil
+	})
+	return key, err
 }
 
 func (a panelAdapter) Secrets(ctx context.Context, connection uuid.UUID) (domain.Secrets, error) {

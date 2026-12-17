@@ -76,6 +76,9 @@ type Env struct {
 // Option changes the configuration before the API is built.
 type Option func(*config.Config)
 
+// WidgetOrigin is the origin of the web widget under test.
+const WidgetOrigin = "https://widget.example.test"
+
 // Config is the configuration of the API under test, with signup enabled.
 func Config() config.Config {
 	// Built at run time so that secret scanners do not take it for a real key.
@@ -87,6 +90,8 @@ func Config() config.Config {
 		// The periodic health checks (spec 0023) would change every company's data while
 		// a test runs; the tests of the checks run them on purpose.
 		"HEALTH_CHECKS_ENABLED": "false",
+		// The web widget (spec 0028) is served from its own origin.
+		"WIDGET_PUBLIC_URL": WidgetOrigin,
 	}
 	cfg, err := config.LoadFrom(config.RoleAll, func(k string) string { return vars[k] })
 	if err != nil {

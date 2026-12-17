@@ -1743,7 +1743,7 @@ export interface WebchatSettings {
   /** Let the visitor end the conversation from the widget. */
   end_conversation: boolean;
   /**
-     * Sites the widget may run on, as host names; "*.example.com" also allows every subdomain. An empty list blocks the widget everywhere.
+     * Sites the widget may run on, as host names; "*.example.com" also allows every subdomain. An empty list allows any site.
      * @maxItems 50
      * @items.maxLength 253
      */

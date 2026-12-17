@@ -71,11 +71,14 @@ type Company struct {
 	// one; SSODomainID a verified email domain and SSOPendingDomainID one not yet verified
 	// (spec 0022).
 	SSOProviderID, SSODraftProviderID, SSODomainID, SSOPendingDomainID uuid.UUID
+	// WebchatConnectionID and WebchatInboxID are a web widget and its inbox, with changed
+	// settings; VisitorID a visitor of it that is ContactID (spec 0028).
+	WebchatConnectionID, WebchatInboxID, VisitorID uuid.UUID
 }
 
 // IDs are the ids that belong to the company only.
 func (c Company) IDs() []uuid.UUID {
-	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID, c.OffConnectionID, c.OffInboxID, c.ContactID, c.NoteID, c.BlockedContactID, c.DeletedContactID, c.ReceiptID, c.FailedReceiptID, c.MessageID, c.ConversationID, c.ResolvedConversationID, c.TeamID, c.ReplyID, c.MacroID, c.SSOProviderID, c.SSODraftProviderID, c.SSODomainID, c.SSOPendingDomainID}
+	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID, c.OffConnectionID, c.OffInboxID, c.ContactID, c.NoteID, c.BlockedContactID, c.DeletedContactID, c.ReceiptID, c.FailedReceiptID, c.MessageID, c.ConversationID, c.ResolvedConversationID, c.TeamID, c.ReplyID, c.MacroID, c.SSOProviderID, c.SSODraftProviderID, c.SSODomainID, c.SSOPendingDomainID, c.WebchatConnectionID, c.WebchatInboxID, c.VisitorID}
 }
 
 // World is the environment of the attacks: A attacks, B is attacked. B is seeded once and
