@@ -140,6 +140,8 @@ type Conversations interface {
 	// Record stores a message of the contact (idempotent per provider id); created is false
 	// on a replay.
 	Record(ctx context.Context, inbox, contact, connection uuid.UUID, providerID, body string) (Message, uuid.UUID, bool, error)
+	// Messages returns the newest page of messages with seq < before (0: no bound) and
+	// seq > after, oldest first; more is true when older ones remain.
 	Messages(ctx context.Context, inbox, contact, conversation uuid.UUID, before, after int64, limit int) ([]Message, bool, error)
 	Read(ctx context.Context, inbox, contact, conversation uuid.UUID, seq int64) error
 	Resolve(ctx context.Context, inbox, contact, conversation uuid.UUID, version int32) (Conversation, error)

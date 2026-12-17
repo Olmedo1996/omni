@@ -204,10 +204,11 @@ func (a conversationsAdapter) Messages(ctx context.Context, inbox, contact, conv
 	if err != nil {
 		return nil, false, convError(err)
 	}
+	// conversations returns the newest first; the widget reads them oldest first.
 	out := make([]app.Message, 0, len(ms))
-	for _, m := range ms {
-		if m.Kind == conversations.KindMessage {
-			out = append(out, toMessage(m))
+	for i := len(ms) - 1; i >= 0; i-- {
+		if ms[i].Kind == conversations.KindMessage {
+			out = append(out, toMessage(ms[i]))
 		}
 	}
 	return out, more, nil

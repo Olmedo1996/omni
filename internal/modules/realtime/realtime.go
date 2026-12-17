@@ -142,11 +142,18 @@ func (m *Module) Run(ctx context.Context) {
 	_ = l.Run(ctx)
 }
 
+// VisitorProtocol is the WebSocket subprotocol of the widget socket; the visitor token
+// travels as a second subprotocol, VisitorTokenPrefix followed by the token.
+const (
+	VisitorProtocol    = "omni.widget.v1"
+	VisitorTokenPrefix = "omni.token."
+)
+
 // VisitorHandler serves the socket of a widget visitor (spec 0028). origin is the scheme://host
 // of the widget, the only page allowed to open it.
 func (m *Module) VisitorHandler(auth VisitorAuth, origin string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		rthttp.Handler(visitorConnector{m: m, auth: auth, r: r}, origin, m.d.Logger)(w, r)
+		rthttp.ProtocolHandler(visitorConnector{m: m, auth: auth, r: r}, origin, VisitorProtocol, m.d.Logger)(w, r)
 	}
 }
 

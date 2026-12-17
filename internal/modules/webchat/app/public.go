@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/webchat/domain"
+	ptenancy "github.com/Olmedo1996/omni/internal/platform/tenancy"
 )
 
 // PublicConfig is what any page of an allowed site may read of a widget: never the
@@ -164,7 +165,7 @@ type Thread struct {
 // before seq (0: the newest page).
 func (s *Service) GetThread(ctx context.Context, c Caller, before int64) (Thread, error) {
 	var out Thread
-	err := s.visit(ctx, c, func(_ context.Context, sc *scope) error {
+	err := s.visit(ctx, c, func(ctx context.Context, sc *scope) error {
 		if err := sc.requireIdentity(); err != nil {
 			return err
 		}
@@ -442,6 +443,32 @@ func (s *Service) current(ctx context.Context, sc *scope) (Conversation, bool, e
 		return Conversation{}, false, nil
 	}
 	return conv, err == nil, err
+}
+
+// Frame returns the frame-ancestors source list of the widget page for a key: the
+// allowed sites, so a browser shows the frame on no other page (spec 0028 §5).
+func (s *Service) Frame(ctx context.Context, key string) (string, error) {
+	w, err := s.d.Connections.ByKey(ctx, key)
+	if err != nil {
+		return "", err
+	}
+	var out string
+	err = s.d.Tx.WithTenant(ptenancy.WithTenantID(ctx, w.TenantID), func(ctx context.Context) error {
+		in, err := s.d.Inboxes.ByConnection(ctx, w.ConnectionID)
+		if errors.Is(err, domain.ErrNotFound) || (err == nil && in.Archived) {
+			return domain.ErrDisabled
+		}
+		if err != nil {
+			return err
+		}
+		st, err := s.d.Repo.Widget(ctx, w.ConnectionID)
+		if err != nil {
+			return err
+		}
+		out = domain.FrameAncestors(st.AllowedDomains)
+		return nil
+	})
+	return out, err
 }
 
 // VisitorGrant is what a visitor's socket may see.

@@ -38,7 +38,17 @@ type Connector interface {
 
 // Handler serves GET /api/v1/realtime.
 func Handler(conn Connector, publicOrigin string, logger *slog.Logger) nethttp.HandlerFunc {
-	patterns := originPatterns(publicOrigin)
+	return handler(conn, &websocket.AcceptOptions{OriginPatterns: originPatterns(publicOrigin)}, logger)
+}
+
+// ProtocolHandler is Handler for a socket that names protocol among its subprotocols
+// (the widget sends its token as a second one, since a browser cannot set headers on a
+// WebSocket); the server answers with protocol.
+func ProtocolHandler(conn Connector, origin, protocol string, logger *slog.Logger) nethttp.HandlerFunc {
+	return handler(conn, &websocket.AcceptOptions{OriginPatterns: originPatterns(origin), Subprotocols: []string{protocol}}, logger)
+}
+
+func handler(conn Connector, opts *websocket.AcceptOptions, logger *slog.Logger) nethttp.HandlerFunc {
 	return func(w nethttp.ResponseWriter, r *nethttp.Request) {
 		// Kick may run from another goroutine (the hub, the access refresh) at any moment,
 		// even before the socket exists: it records the reason and closes if it can.
@@ -56,7 +66,7 @@ func Handler(conn Connector, publicOrigin string, logger *slog.Logger) nethttp.H
 			return
 		}
 		defer conn.Close(client)
-		ws, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: patterns})
+		ws, err := websocket.Accept(w, r, opts)
 		if err != nil {
 			return // Accept already answered (403 for a foreign Origin)
 		}

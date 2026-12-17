@@ -73,3 +73,14 @@ func TestSettingsNormalize(t *testing.T) {
 	require.ErrorAs(t, err, &ve)
 	require.Len(t, ve.Fields, 3)
 }
+
+func TestFrameAncestors(t *testing.T) {
+	if got := domain.FrameAncestors(nil); got != "https: http:" {
+		t.Fatalf("empty list: %q", got)
+	}
+	got := domain.FrameAncestors([]string{"shop.example.com", "*.example.org"})
+	want := "https://shop.example.com:* http://shop.example.com:* https://*.example.org:* http://*.example.org:*"
+	if got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}

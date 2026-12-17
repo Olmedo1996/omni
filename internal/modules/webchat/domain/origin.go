@@ -91,15 +91,15 @@ func AllowedOrigin(domains []string, origin string) bool {
 	return false
 }
 
-// FrameAncestors is the CSP frame-ancestors source list of the sites: any https or http
-// page when the list is empty.
+// FrameAncestors is the CSP frame-ancestors source list of the sites, on any port like
+// AllowedOrigin: any https or http page when the list is empty.
 func FrameAncestors(domains []string) string {
 	if len(domains) == 0 {
 		return "https: http:"
 	}
 	parts := make([]string, 0, 2*len(domains))
 	for _, d := range domains {
-		parts = append(parts, "https://"+d, "http://"+d)
+		parts = append(parts, "https://"+d+":*", "http://"+d+":*")
 	}
 	return strings.Join(parts, " ")
 }

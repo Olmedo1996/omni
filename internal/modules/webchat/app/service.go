@@ -46,10 +46,13 @@ type Deps struct {
 	Typing        Typing
 	Admin         Admin
 	Panel         Panel
-	Clock         clock.Clock
-	IDs           IDs
-	Random        io.Reader
-	Logger        *slog.Logger
+	// Notices and Mailer, when set, send the email notice of spec 0028 P7.
+	Notices NoticeQueue
+	Mailer  Mailer
+	Clock   clock.Clock
+	IDs     IDs
+	Random  io.Reader
+	Logger  *slog.Logger
 }
 
 // Service runs the use cases of the widget.

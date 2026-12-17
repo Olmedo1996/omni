@@ -6,8 +6,14 @@ package webchat
 import (
 	"context"
 	"log/slog"
+	"net/http"
+	"net/netip"
+	"strings"
 
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
 
 	"github.com/Olmedo1996/omni/internal/modules/assignments"
 	"github.com/Olmedo1996/omni/internal/modules/contacts"
@@ -15,11 +21,18 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/identity"
 	"github.com/Olmedo1996/omni/internal/modules/inboxes"
 	"github.com/Olmedo1996/omni/internal/modules/integrations"
+	"github.com/Olmedo1996/omni/internal/modules/realtime"
+	webchathttp "github.com/Olmedo1996/omni/internal/modules/webchat/adapters/http"
+	wjobs "github.com/Olmedo1996/omni/internal/modules/webchat/adapters/jobs"
+	wmail "github.com/Olmedo1996/omni/internal/modules/webchat/adapters/mail"
 	"github.com/Olmedo1996/omni/internal/modules/webchat/adapters/postgres"
 	"github.com/Olmedo1996/omni/internal/modules/webchat/app"
 	"github.com/Olmedo1996/omni/internal/modules/webchat/domain"
 	"github.com/Olmedo1996/omni/internal/platform/clock"
 	"github.com/Olmedo1996/omni/internal/platform/id"
+	"github.com/Olmedo1996/omni/internal/platform/jobs"
+	"github.com/Olmedo1996/omni/internal/platform/mail"
+	"github.com/Olmedo1996/omni/internal/platform/ratelimit"
 	"github.com/Olmedo1996/omni/internal/platform/tx"
 )
 
@@ -44,7 +57,10 @@ type Deps struct {
 	Identity      *identity.Module
 	// Assignments, when set, limits the people the widget shows to those who receive.
 	Assignments *assignments.Module
-	Clock       clock.Clock
+	// Jobs and Mail, when set, send the email notice to visitors who left (worker role).
+	Jobs  wjobs.Inserter
+	Mail  mail.Sender
+	Clock clock.Clock
 }
 
 // Module wires the use cases and adapters of the web chat widget.
@@ -62,7 +78,16 @@ func New(d Deps) *Module {
 		d.Logger = slog.Default()
 	}
 	runner := tx.NewRunner(d.Pool, d.Logger)
+	var queue app.NoticeQueue
+	if d.Jobs != nil {
+		queue = wjobs.Queue{Jobs: d.Jobs}
+	}
+	var mailer app.Mailer
+	if d.Mail != nil {
+		mailer = wmail.Mailer{Sender: d.Mail}
+	}
 	return &Module{logger: d.Logger, svc: app.NewService(app.Deps{
+		Notices: queue, Mailer: mailer,
 		Tx: runner, Repo: postgres.Repo{},
 		Connections:   connectionsAdapter{d.Integrations},
 		Inboxes:       inboxesAdapter{d.Inboxes},
@@ -80,17 +105,82 @@ func New(d Deps) *Module {
 // 30 days ago and returns how many (the daily job calls it).
 func (m *Module) PurgeStale(ctx context.Context) (int64, error) { return m.svc.PurgeStale(ctx) }
 
+// AddWorkers registers the email notice and the daily cleanup of visitors.
+func (m *Module) AddWorkers(ws *jobs.Workers) { wjobs.AddWorkers(ws, m.svc, m.logger) }
+
+// PeriodicJobs are the module's scheduled jobs: the daily cleanup of old visitors.
+func PeriodicJobs() []*river.PeriodicJob { return []*river.PeriodicJob{wjobs.PurgePeriodicJob()} }
+
 // Deliverer is the outbound side of the widget: the visitor reads the agent's message from
 // the conversation (by the socket or the next fetch), so nothing goes over the network and
-// the message counts as sent at once.
-type Deliverer struct{}
+// the message counts as sent at once. It schedules the email notice for a visitor who
+// may have left.
+func (m *Module) Deliverer() conversations.Deliverer { return deliverer{m} }
 
-var _ conversations.Deliverer = Deliverer{}
+type deliverer struct{ m *Module }
 
 // Deliver accepts the message; the provider id is "w:" and the message id.
-func (Deliverer) Deliver(_ context.Context, r conversations.DeliveryRequest) (string, error) {
+func (d deliverer) Deliver(ctx context.Context, r conversations.DeliveryRequest) (string, error) {
 	if r.Template != nil {
 		return "", &conversations.PermanentError{Code: "invalid_template"} // the widget has no templates
 	}
+	if err := d.m.svc.ScheduleNotice(ctx, r.ConnectionID, r.ContactID); err != nil {
+		d.m.logger.LogAttrs(ctx, slog.LevelWarn, "widget notice not scheduled",
+			slog.String("message_id", r.MessageID.String()), slog.String("error", err.Error()))
+	}
 	return "w:" + r.MessageID.String(), nil
+}
+
+// PublicDeps are what the public routes need.
+type PublicDeps struct {
+	// Origin is scheme://host of the widget (WIDGET_PUBLIC_URL).
+	Origin string
+	// AssetsDir holds the built widget (WIDGET_ASSETS_DIR); empty serves no files.
+	AssetsDir      string
+	Limiter        webchathttp.Limiter
+	TrustedProxies []netip.Prefix
+}
+
+// Public returns the mount of the public routes: /widget/v1 (the API of the widget and,
+// with ws set, its socket) and the widget files. Each call authenticates itself with the
+// widget key and the visitor token; none uses the session of the dashboard.
+func (m *Module) Public(d PublicDeps, ws http.Handler) func(chi.Router) {
+	srv := &webchathttp.Server{Svc: m.svc, Origin: d.Origin, Limiter: d.Limiter, TrustedProxies: d.TrustedProxies, Logger: m.logger}
+	assets := &webchathttp.Assets{Dir: d.AssetsDir, Server: srv}
+	return func(r chi.Router) {
+		srv.Mount(r, ws)
+		assets.Mount(r)
+	}
+}
+
+// RateLimits are the policies of the widget for the keyed limiter.
+func RateLimits() map[string]ratelimit.Limit { return webchathttp.Limits() }
+
+// VisitorAuth authenticates the socket of a widget visitor for the realtime module: the
+// widget key in the query (it is public) and the token as a subprotocol, since a browser
+// sets no header on a WebSocket.
+func (m *Module) VisitorAuth() realtime.VisitorAuth { return visitorAuth{m} }
+
+type visitorAuth struct{ m *Module }
+
+func (a visitorAuth) AuthenticateVisitor(r *http.Request) (realtime.VisitorGrant, error) {
+	var token string
+	for _, h := range r.Header.Values("Sec-WebSocket-Protocol") {
+		for _, p := range strings.Split(h, ",") {
+			if t, ok := strings.CutPrefix(strings.TrimSpace(p), realtime.VisitorTokenPrefix); ok {
+				token = t
+			}
+		}
+	}
+	g, err := a.m.svc.Grant(r.Context(), app.Caller{Key: r.URL.Query().Get("key"), Origin: r.Header.Get("Origin"), Token: token})
+	if err != nil {
+		return realtime.VisitorGrant{}, webchathttp.ToHTTP(err)
+	}
+	return realtime.VisitorGrant{Tenant: g.TenantID, Visitor: g.VisitorID, Inbox: g.InboxID, Contact: g.ContactID}, nil
+}
+
+// VisitorsSeen records that these visitors have the widget open; the realtime module
+// calls it in a transaction of their company.
+func (m *Module) VisitorsSeen(ctx context.Context, visitors []uuid.UUID) error {
+	return m.svc.VisitorsSeen(ctx, visitors)
 }
