@@ -165,6 +165,10 @@ type Notice struct {
 	ConversationID uuid.UUID
 	MessageID      *uuid.UUID
 	Seq            int64
+	// ContactID is the contact of the conversation and Internal says the message is a note
+	// (spec 0028): the web widget hears only its own contact and never a note.
+	ContactID uuid.UUID
+	Internal  bool
 }
 
 // Notice types.
@@ -187,10 +191,11 @@ type Deps struct {
 	Tx        TxRunner
 	Repo      Repository
 	Messages  MessageRepository
-	Bulk      BulkRepository // spec 0026
-	Macros    MacroApplier   // spec 0026; set late with UseMacros, nil until then
-	Auto      AutoRepository // spec 0027
-	Assigner  Assigner       // spec 0027; set late with UseAssigner, nil until then
+	Bulk      BulkRepository    // spec 0026
+	Macros    MacroApplier      // spec 0026; set late with UseMacros, nil until then
+	Auto      AutoRepository    // spec 0027
+	Contact   ContactRepository // spec 0028; nil in processes without the web widget
+	Assigner  Assigner          // spec 0027; set late with UseAssigner, nil until then
 	Enqueuer  Enqueuer
 	Deliverer Deliverer
 	Publisher Publisher
@@ -229,9 +234,10 @@ func (s *Service) announce(ctx context.Context, typ string, c domain.Conversatio
 	if s.d.Publisher == nil {
 		return nil
 	}
-	n := Notice{Type: typ, InboxID: c.InboxID, ConversationID: c.ID}
+	n := Notice{Type: typ, InboxID: c.InboxID, ConversationID: c.ID, ContactID: c.ContactID}
 	if m != nil {
 		n.MessageID, n.Seq = &m.ID, m.Seq
+		n.Internal = m.Kind == domain.KindNote
 	}
 	return s.d.Publisher.Publish(ctx, n)
 }

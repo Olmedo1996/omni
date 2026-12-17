@@ -23,6 +23,15 @@ const (
 	// InboxHealthChanged: the health of the connection of an inbox changed (spec 0023). It
 	// has no conversation; the client refetches the health of the inbox.
 	InboxHealthChanged = "inbox.health_changed"
+	// ConversationTyping: someone started or stopped writing in a conversation (spec 0028).
+	// It is never stored: it goes through the bus and the client forgets it after a while.
+	ConversationTyping = "conversation.typing"
+)
+
+// Who is writing in a ConversationTyping event.
+const (
+	ActorAgent   = "agent"
+	ActorVisitor = "visitor"
 )
 
 // Event is what the bus carries. TenantID and InboxID decide who receives it and are not
@@ -35,6 +44,13 @@ type Event struct {
 	MessageID      *uuid.UUID `json:"message_id,omitempty"`
 	Seq            int64      `json:"seq,omitempty"`
 	At             time.Time  `json:"at"`
+	// ContactID is the contact of the conversation and Internal marks a note (spec 0028):
+	// they decide what a widget visitor receives and are not sent to agents.
+	ContactID uuid.UUID `json:"contact_id,omitempty"`
+	Internal  bool      `json:"internal,omitempty"`
+	// Actor and Typing describe a ConversationTyping event.
+	Actor  string `json:"actor,omitempty"`
+	Typing bool   `json:"typing,omitempty"`
 }
 
 // ErrInvalid means the event cannot be routed.
@@ -49,6 +65,10 @@ func (e Event) Validate() error {
 		}
 	case InboxHealthChanged:
 		if e.ConversationID != uuid.Nil || e.MessageID != nil {
+			return ErrInvalid
+		}
+	case ConversationTyping:
+		if e.ConversationID == uuid.Nil || e.MessageID != nil || (e.Actor != ActorAgent && e.Actor != ActorVisitor) {
 			return ErrInvalid
 		}
 	default:
@@ -68,11 +88,17 @@ type wire struct {
 	MessageID      *uuid.UUID `json:"message_id,omitempty"`
 	Seq            int64      `json:"seq,omitempty"`
 	At             time.Time  `json:"at"`
+	Actor          string     `json:"actor,omitempty"`
+	Typing         *bool      `json:"typing,omitempty"`
 }
 
 // ClientJSON is the frame a client receives: the company is implicit in the connection.
 func (e Event) ClientJSON() []byte {
 	w := wire{V: Version, Type: e.Type, MessageID: e.MessageID, Seq: e.Seq, At: e.At}
+	if e.Type == ConversationTyping {
+		typing := e.Typing
+		w.Actor, w.Typing = e.Actor, &typing
+	}
 	switch e.Type {
 	case Resync:
 	case InboxHealthChanged:
@@ -82,4 +108,34 @@ func (e Event) ClientJSON() []byte {
 	}
 	b, _ := json.Marshal(w) // cannot fail: plain fields
 	return b
+}
+
+// VisitorJSON is the frame a widget visitor receives (spec 0028): the conversation, never the
+// inbox nor the contact, which the visitor's connection already implies.
+func (e Event) VisitorJSON() []byte {
+	w := wire{V: Version, Type: e.Type, MessageID: e.MessageID, Seq: e.Seq, At: e.At}
+	if e.Type == ConversationTyping {
+		typing := e.Typing
+		w.Actor, w.Typing = e.Actor, &typing
+	}
+	if e.Type != Resync {
+		w.ConversationID = &e.ConversationID
+	}
+	b, _ := json.Marshal(w) // cannot fail: plain fields
+	return b
+}
+
+// ForVisitor reports whether a widget visitor may receive e: changes of conversations and
+// their messages, never a note, and "typing" only from agents.
+func (e Event) ForVisitor() bool {
+	if e.Internal {
+		return false
+	}
+	switch e.Type {
+	case ConversationCreated, ConversationUpdated, MessageCreated, MessageUpdated:
+		return true
+	case ConversationTyping:
+		return e.Actor == ActorAgent
+	}
+	return false
 }

@@ -30,7 +30,22 @@ type Client struct {
 	mu      sync.RWMutex
 	admin   bool
 	inboxes map[uuid.UUID]struct{}
+
+	// A widget visitor (spec 0028): User is the visitor id, and the client hears only the
+	// conversations of one contact in one inbox.
+	visitor bool
+	inbox   uuid.UUID
+	contact uuid.UUID
 }
+
+// NewVisitorClient returns the client of a widget visitor of the contact in the inbox.
+func NewVisitorClient(tenant, visitor, inbox, contact uuid.UUID, kick func(string)) *Client {
+	return &Client{Tenant: tenant, User: visitor, Send: make(chan []byte, SendBuffer), Kick: kick,
+		visitor: true, inbox: inbox, contact: contact}
+}
+
+// Visitor reports whether the client is a widget visitor.
+func (c *Client) Visitor() bool { return c.visitor }
 
 // NewClient returns a client with the access it had when it connected.
 func NewClient(tenant, user uuid.UUID, admin bool, inboxes []uuid.UUID, kick func(string)) *Client {
@@ -53,6 +68,12 @@ func (c *Client) SetAccess(admin bool, inboxes []uuid.UUID) {
 func (c *Client) sees(e domain.Event) bool {
 	if c.Tenant != e.TenantID {
 		return false
+	}
+	if c.visitor {
+		return e.InboxID == c.inbox && e.ContactID == c.contact && e.ForVisitor()
+	}
+	if e.Type == domain.ConversationTyping && e.Actor != domain.ActorVisitor {
+		return false // an agent hears the visitor writing, not the other agents
 	}
 	c.mu.RLock()
 	defer c.mu.RUnlock()
@@ -114,11 +135,22 @@ func (h *Hub) Clients() []*Client {
 // Dispatch sends e to every client that may see it. It never blocks: a client whose
 // buffer is full is kicked and will resync when it reconnects.
 func (h *Hub) Dispatch(e domain.Event) {
-	frame := e.ClientJSON()
+	var frame, visitorFrame []byte
 	for _, c := range h.Clients() {
-		if c.sees(e) {
-			h.send(c, frame)
+		if !c.sees(e) {
+			continue
 		}
+		if c.visitor {
+			if visitorFrame == nil {
+				visitorFrame = e.VisitorJSON()
+			}
+			h.send(c, visitorFrame)
+			continue
+		}
+		if frame == nil {
+			frame = e.ClientJSON()
+		}
+		h.send(c, frame)
 	}
 }
 

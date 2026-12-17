@@ -227,7 +227,7 @@ func (conversationPublisher) Publish(ctx context.Context, n conversations.Notice
 	}
 	return realtime.Publish(ctx, realtime.Event{
 		Type: n.Type, TenantID: tenant, InboxID: n.InboxID, ConversationID: n.ConversationID,
-		MessageID: n.MessageID, Seq: n.Seq,
+		MessageID: n.MessageID, Seq: n.Seq, ContactID: n.ContactID, Internal: n.Internal,
 	})
 }
 

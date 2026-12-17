@@ -151,6 +151,20 @@ const (
 // ErrNotFound means the conversation does not exist or is not visible to the person.
 var ErrNotFound = domain.ErrNotFound
 
+// Errors of a change of status (spec 0028 uses them for the widget).
+var (
+	ErrVersionConflict   = domain.ErrVersionConflict
+	ErrInvalidTransition = domain.ErrInvalidTransition
+)
+
+// Directions and kinds of a message.
+const (
+	DirectionIncoming = domain.DirectionIncoming
+	DirectionOutgoing = domain.DirectionOutgoing
+	KindMessage       = domain.KindMessage
+	KindNote          = domain.KindNote
+)
+
 // ErrInvalidMessage means the text is empty, too long or has no usable id.
 var ErrInvalidMessage = domain.ErrInvalidMessage
 
@@ -183,7 +197,7 @@ func New(d Deps) *Module {
 		d.Logger = slog.Default()
 	}
 	return &Module{logger: d.Logger, svc: app.NewService(app.Deps{
-		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Messages: postgres.Messages{}, Bulk: postgres.Bulk{}, Auto: postgres.Auto{},
+		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Messages: postgres.Messages{}, Bulk: postgres.Bulk{}, Auto: postgres.Auto{}, Contact: postgres.Contact{},
 		Enqueuer: cvjobs.Enqueuer{Jobs: d.Jobs}, Deliverer: d.Deliverer, Publisher: d.Publisher, Inboxes: d.Inboxes,
 		Contacts: d.Contacts, Teams: d.Teams, Channels: d.Channels, Clock: d.Clock, IDs: id.Random{}, Logger: d.Logger,
 	})}
@@ -299,6 +313,30 @@ func (m *Module) ReturnToQueue(ctx context.Context, inbox, user uuid.UUID) error
 // ListWaiting is what waits in the inbox, in the order it is handed out.
 func (m *Module) ListWaiting(ctx context.Context, inbox uuid.UUID, limit int) ([]Conversation, error) {
 	return m.svc.ListWaiting(ctx, inbox, limit)
+}
+
+// LatestForContact returns the newest conversation of the contact in the inbox (spec 0028),
+// in the transaction of ctx, or ErrNotFound. The web widget calls it for its visitor.
+func (m *Module) LatestForContact(ctx context.Context, inbox, contact uuid.UUID) (Conversation, error) {
+	return m.svc.LatestForContact(ctx, inbox, contact)
+}
+
+// ContactMessages returns the messages the contact may read (never notes) of their own
+// conversation in the inbox, newest first, in the transaction of ctx.
+func (m *Module) ContactMessages(ctx context.Context, inbox, contact, conversation uuid.UUID, before, after int64, limit int) ([]Message, bool, error) {
+	return m.svc.ContactMessages(ctx, inbox, contact, conversation, before, after, limit)
+}
+
+// ContactRead marks the outgoing messages up to seq as read by the contact, in the
+// transaction of ctx, and returns how many moved.
+func (m *Module) ContactRead(ctx context.Context, inbox, contact, conversation uuid.UUID, seq int64) (int, error) {
+	return m.svc.ContactRead(ctx, inbox, contact, conversation, seq)
+}
+
+// ContactResolve resolves the conversation for its contact, in the transaction of ctx; false
+// when it was already resolved.
+func (m *Module) ContactResolve(ctx context.Context, inbox, contact, conversation uuid.UUID, version int32) (Conversation, bool, error) {
+	return m.svc.ContactResolve(ctx, inbox, contact, conversation, version)
 }
 
 // PurgeBulk deletes the bulk operations older than 30 days of every company and returns

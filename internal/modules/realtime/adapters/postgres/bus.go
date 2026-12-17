@@ -41,6 +41,22 @@ func Notify(ctx context.Context, e domain.Event) error {
 	return nil
 }
 
+// NotifyNow publishes e at once on the pool, outside any transaction (events that are never
+// stored, such as "typing").
+func NotifyNow(ctx context.Context, pool *pgxpool.Pool, e domain.Event) error {
+	if err := e.Validate(); err != nil {
+		return err
+	}
+	payload, err := json.Marshal(e)
+	if err != nil {
+		return fmt.Errorf("realtime: marshal event: %w", err)
+	}
+	if _, err := pool.Exec(ctx, `SELECT pg_notify($1, $2)`, Channel, string(payload)); err != nil {
+		return fmt.Errorf("realtime: notify: %w", err)
+	}
+	return nil
+}
+
 // Listener receives the events of every replica on one dedicated connection.
 type Listener struct {
 	Pool   *pgxpool.Pool

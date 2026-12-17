@@ -112,3 +112,24 @@ func (s *Service) AutoAssignEnabled(ctx context.Context, inbox uuid.UUID) error 
 func (s *Service) MemberRemoved(ctx context.Context, inbox, user uuid.UUID) error {
 	return s.d.Conversations.ReturnToQueue(ctx, inbox, user)
 }
+
+// Receiving returns which of the people are online and connected now, in the transaction of
+// ctx (spec 0028: the web widget shows "online" and a few of their names). It says nothing
+// about who is busy or away.
+func (s *Service) Receiving(ctx context.Context, users []uuid.UUID) ([]uuid.UUID, error) {
+	if len(users) == 0 {
+		return nil, nil
+	}
+	rows, err := s.d.Repo.List(ctx, users)
+	if err != nil {
+		return nil, err
+	}
+	now := s.d.Clock.Now()
+	var out []uuid.UUID
+	for _, a := range rows {
+		if a.Receives(now) {
+			out = append(out, a.UserID)
+		}
+	}
+	return out, nil
+}
