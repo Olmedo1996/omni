@@ -60,3 +60,12 @@
 | Telegram corta a mitad un envío con varios adjuntos y no dice cuáles salieron. | `send_attachments_service.rb:15-30` | Estado de entrega por adjunto; un reintento no repite los que ya salieron. |
 | Disco local por defecto: no escala a varias réplicas. | `production.rb:43` | Siempre S3 (ADR-0032), RustFS en el compose. |
 | Procesar imágenes en el servidor para miniaturas (superficie de ataque de los decodificadores). | `attachment.rb:67-77` | Sin procesamiento en el servidor en la primera versión. |
+
+## 8. Ubicaciones
+
+- **Modelo**: una ubicación es un adjunto con `file_type: location` y sin archivo; guarda `coordinates_lat`, `coordinates_long` (flotantes, 0 por defecto) y un `fallback_title` (`app/models/attachment.rb:6-7` @v4.20.3).
+- **WhatsApp**: guarda latitud, longitud, `"nombre, dirección"` (cortado a 255) y la `url` que manda Meta (`app/services/whatsapp/incoming_message_base_service.rb:151-161` @v4.20.3).
+- **Telegram**: guarda latitud y longitud; de un `venue` solo toma el título (`app/services/telegram/incoming_message_service.rb:168-177`, `198-202` @v4.20.3).
+- **Panel**: una burbuja con icono de flecha, el título y el botón «Ver en el mapa», que abre `https://maps.google.com/?q=lat,long` (`app/javascript/dashboard/components-next/message/bubbles/Location.vue:25-38` @v4.20.3). No dibuja ningún mapa dentro del chat.
+- **Salida**: no encontramos forma de que el agente mande una ubicación por WhatsApp ni Telegram, ni de que el visitante del widget comparta la suya.
+- **Lo que cambiamos**: Omni guarda la ubicación en el mensaje (no es un archivo), conserva la dirección de un `venue` de Telegram, y dibuja un mapa pequeño con un pin usando teselas de OpenStreetMap sin clave, además de los enlaces para abrirla fuera.
