@@ -23,7 +23,7 @@ Backlog: M3 (adjuntos), W6 (adjuntos del widget), media de Ch8 WhatsApp y Ch9 Te
 - Las mismas reglas de tamaño y tipo en el servidor para todos los caminos.
 - S3 en el compose de producción (RustFS), que la spec 0025 dejó para esta.
 - Mostrar las ubicaciones que mandan los clientes por WhatsApp y Telegram con un mapa pequeño y un pin dentro del chat, y enlaces para abrirlas en OpenStreetMap y Google Maps (§5.12).
-- Que el admin elija qué tipos de archivo acepta cada bandeja de lo que mandan los clientes (§5.14, P9).
+- Que el admin elija qué tipos de archivo acepta cada bandeja de lo que mandan los clientes (§5.14).
 
 **No objetivos** (cada uno con su sitio)
 - Galería de archivos de la conversación y del contacto (Cv26, C14): spec propia después de esta. Ver P8.
@@ -229,7 +229,7 @@ Siguiendo libredesk (comportamiento) y `docs/design/UX_PRINCIPLES.md`:
 
 - **2026-12-17**: Diego aprobó las 8 recomendaciones de §15 tal como están.
 - **2026-12-17**: Diego pidió sumar las ubicaciones con un mapa dentro del chat, y que sea un mapa gratuito. Decisión: teselas de OpenStreetMap sin clave, con el servidor configurable en `MAP_TILES_URL`, sin librería de mapas, y los enlaces a OpenStreetMap y Google Maps como extra (§5.12, §5.13, §9).
-- **2026-12-17**: Diego pidió que el admin pueda elegir qué tipos de archivo acepta el chat, por ejemplo solo imágenes o sin ZIP. Propuesta en P9, pendiente de su respuesta.
+- **2026-12-17**: Diego pidió que el admin pueda elegir qué tipos de archivo acepta el chat, por ejemplo solo imágenes o sin ZIP. Diego eligió la propuesta de P9: por bandeja, comprimidos apagados por defecto, solo para lo que mandan los clientes (§5.14).
 
 ## 15. Preguntas abiertas
 
