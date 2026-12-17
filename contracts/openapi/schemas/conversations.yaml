@@ -80,6 +80,26 @@ Conversation:
       description: Spec 0027. Since when an open conversation waits without an owner; absent otherwise.
     waiting_reason:
       $ref: '#/WaitingReason'
+    visitor:
+      $ref: '#/WidgetVisitor'
+WidgetVisitor:
+  type: object
+  description: >-
+    Spec 0028. The web widget visitor of the conversation's contact. Only in GET /conversations/{id}, and
+    only for web widget conversations whose contact has used the widget.
+  required: [online]
+  properties:
+    online:
+      type: boolean
+      description: The visitor has the widget open now (its connection answered in the last two minutes).
+    page_url:
+      type: string
+      description: The page the visitor last wrote from; absent when unknown.
+      x-omitempty: true
+    browser:
+      type: string
+      description: Browser family and system, such as "Firefox, Windows"; absent when unknown.
+      x-omitempty: true
 WaitingReason:
   type: string
   description: >-
@@ -100,6 +120,12 @@ ChannelFeatures:
     max_text_length:
       type: integer
       description: Most characters of a free text message on this channel; absent when the channel sets none.
+      x-omitempty: true
+    typing:
+      type: boolean
+      description: >-
+        Spec 0028. The contact sees when the agent writes (POST /conversations/{id}/typing) and the inbox hears
+        the contact writing through conversation.typing events. Absent on other channels.
       x-omitempty: true
 ReplyWindow:
   type: object
@@ -180,6 +206,12 @@ MarkReadRequest:
       type: integer
       format: int64
       minimum: 0
+TypingRequest:
+  type: object
+  required: [typing]
+  properties:
+    typing:
+      type: boolean
 ConversationEvent:
   type: object
   required: [id, kind, actor_type, created_at]

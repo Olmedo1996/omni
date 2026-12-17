@@ -605,6 +605,9 @@ type ChannelFeatures struct {
 
 	// Templates Approved templates can be sent (GET /inboxes/{id}/templates lists them).
 	Templates bool `json:"templates"`
+
+	// Typing Spec 0028. The contact sees when the agent writes (POST /conversations/{id}/typing) and the inbox hears the contact writing through conversation.typing events. Absent on other channels.
+	Typing *bool `json:"typing,omitempty"`
 }
 
 // Conversation A conversation between a contact and a company through one inbox (spec 0011).
@@ -652,6 +655,9 @@ type Conversation struct {
 
 	// Version Optimistic concurrency token; also the ETag.
 	Version int `json:"version"`
+
+	// Visitor Spec 0028. The web widget visitor of the conversation's contact. Only in GET /conversations/{id}, and only for web widget conversations whose contact has used the widget.
+	Visitor *WidgetVisitor `json:"visitor,omitempty"`
 
 	// WaitingReason Spec 0027. Why automatic assignment has not handed out a waiting conversation: nobody_online, all_at_limit, team_disabled, too_old (no activity in more than 7 days) or only_previous_owner. Absent when unknown.
 	WaitingReason *WaitingReason `json:"waiting_reason,omitempty"`
@@ -900,8 +906,25 @@ type TemplateToSend struct {
 	Variables *map[string]string `json:"variables,omitempty"`
 }
 
+// TypingRequest defines model for TypingRequest.
+type TypingRequest struct {
+	Typing bool `json:"typing"`
+}
+
 // WaitingReason Spec 0027. Why automatic assignment has not handed out a waiting conversation: nobody_online, all_at_limit, team_disabled, too_old (no activity in more than 7 days) or only_previous_owner. Absent when unknown.
 type WaitingReason string
+
+// WidgetVisitor Spec 0028. The web widget visitor of the conversation's contact. Only in GET /conversations/{id}, and only for web widget conversations whose contact has used the widget.
+type WidgetVisitor struct {
+	// Browser Browser family and system, such as "Firefox, Windows"; absent when unknown.
+	Browser *string `json:"browser,omitempty"`
+
+	// Online The visitor has the widget open now (its connection answered in the last two minutes).
+	Online bool `json:"online"`
+
+	// PageUrl The page the visitor last wrote from; absent when unknown.
+	PageUrl *string `json:"page_url,omitempty"`
+}
 
 // IfMatchParameter defines model for IfMatchParameter.
 type IfMatchParameter = string
@@ -1072,6 +1095,9 @@ type SetConversationTagsJSONRequestBody = SetTagsRequest
 // SetConversationTeamJSONRequestBody defines body for SetConversationTeam for application/json ContentType.
 type SetConversationTeamJSONRequestBody = SetTeamRequest
 
+// SetConversationTypingJSONRequestBody defines body for SetConversationTyping for application/json ContentType.
+type SetConversationTypingJSONRequestBody = TypingRequest
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
 	// ListConversations Conversations
@@ -1125,6 +1151,9 @@ type ServerInterface interface {
 	// SetConversationTeam Hand a conversation to a team
 	// (PUT /api/v1/conversations/{id}/team)
 	SetConversationTeam(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params SetConversationTeamParams)
+	// SetConversationTyping Tell the contact the agent is typing
+	// (POST /api/v1/conversations/{id}/typing)
+	SetConversationTyping(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -1229,6 +1258,12 @@ func (_ Unimplemented) SetConversationTags(w http.ResponseWriter, r *http.Reques
 // SetConversationTeam Hand a conversation to a team
 // (PUT /api/v1/conversations/{id}/team)
 func (_ Unimplemented) SetConversationTeam(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params SetConversationTeamParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetConversationTyping Tell the contact the agent is typing
+// (POST /api/v1/conversations/{id}/typing)
+func (_ Unimplemented) SetConversationTyping(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1882,6 +1917,32 @@ func (siw *ServerInterfaceWrapper) SetConversationTeam(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// SetConversationTyping operation middleware
+func (siw *ServerInterfaceWrapper) SetConversationTyping(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetConversationTyping(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -2028,6 +2089,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/v1/conversations/{id}/read", wrapper.MarkConversationRead)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/conversations/{id}/typing", wrapper.SetConversationTyping)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/conversations/{id}/claim", wrapper.ClaimConversation)
@@ -4567,6 +4631,144 @@ func (response SetConversationTeam503ApplicationProblemPlusJSONResponse) VisitSe
 	return err
 }
 
+type SetConversationTypingRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *SetConversationTypingJSONRequestBody
+}
+
+type SetConversationTypingResponseObject interface {
+	VisitSetConversationTypingResponse(w http.ResponseWriter) error
+}
+
+type SetConversationTyping204Response struct {
+}
+
+func (response SetConversationTyping204Response) VisitSetConversationTypingResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SetConversationTyping401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationTyping401ApplicationProblemPlusJSONResponse) VisitSetConversationTypingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationTyping403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationTyping403ApplicationProblemPlusJSONResponse) VisitSetConversationTypingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationTyping404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationTyping404ApplicationProblemPlusJSONResponse) VisitSetConversationTypingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationTyping409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationTyping409ApplicationProblemPlusJSONResponse) VisitSetConversationTypingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationTyping422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationTyping422ApplicationProblemPlusJSONResponse) VisitSetConversationTypingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationTyping429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationTyping429ApplicationProblemPlusJSONResponse) VisitSetConversationTypingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationTyping503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationTyping503ApplicationProblemPlusJSONResponse) VisitSetConversationTypingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// ListConversations Conversations
@@ -4620,6 +4822,9 @@ type StrictServerInterface interface {
 	// SetConversationTeam Hand a conversation to a team
 	// (PUT /api/v1/conversations/{id}/team)
 	SetConversationTeam(ctx context.Context, request SetConversationTeamRequestObject) (SetConversationTeamResponseObject, error)
+	// SetConversationTyping Tell the contact the agent is typing
+	// (POST /api/v1/conversations/{id}/typing)
+	SetConversationTyping(ctx context.Context, request SetConversationTypingRequestObject) (SetConversationTypingResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -5153,6 +5358,39 @@ func (sh *strictHandler) SetConversationTeam(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetConversationTeamResponseObject); ok {
 		if err := validResponse.VisitSetConversationTeamResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetConversationTyping operation middleware
+func (sh *strictHandler) SetConversationTyping(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request SetConversationTypingRequestObject
+
+	request.Id = id
+
+	var body SetConversationTypingJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetConversationTyping(ctx, request.(SetConversationTypingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetConversationTyping")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetConversationTypingResponseObject); ok {
+		if err := validResponse.VisitSetConversationTypingResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

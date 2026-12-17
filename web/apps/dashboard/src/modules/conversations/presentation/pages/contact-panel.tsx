@@ -117,6 +117,9 @@ function InformationSection({ c }: { c: Conversation }) {
     [t('conversations.panel.started'), c.createdAt ? date(c.createdAt) : '—'],
     [t('conversations.panel.firstReply'), c.firstReplyAt ? date(c.firstReplyAt) : t('conversations.panel.noReplyYet')],
   ];
+  // Where a web chat visitor wrote from (spec 0028), shown as text: the site reported it.
+  if (c.visitor?.pageUrl) rows.push([t('webchat.inbox.page'), c.visitor.pageUrl]);
+  if (c.visitor?.browser) rows.push([t('webchat.inbox.browser'), c.visitor.browser]);
   return (
     <section aria-label={t('conversations.panel.information')} className="flex flex-col gap-2 p-4 text-sm">
       <h3 className="text-sm font-semibold">{t('conversations.panel.information')}</h3>
@@ -124,7 +127,7 @@ function InformationSection({ c }: { c: Conversation }) {
         {rows.map(([k, v]) => (
           <div key={k} className="contents">
             <dt className="text-muted-foreground">{k}</dt>
-            <dd>{v}</dd>
+            <dd className="min-w-0 break-words">{v}</dd>
           </div>
         ))}
       </dl>

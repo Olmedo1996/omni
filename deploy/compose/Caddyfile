@@ -1,5 +1,5 @@
-# Omni · proxy de producción (spec 0025). Caddy pide y renueva el certificado de {$DOMAIN}
-# con Let's Encrypt; con DOMAIN=localhost usa uno propio (el navegador avisa).
+# Omni · proxy de producción (spec 0025). Caddy pide y renueva los certificados de {$DOMAIN}
+# y {$WIDGET_DOMAIN} con Let's Encrypt; con localhost usa uno propio (el navegador avisa).
 {
 	email {$ACME_EMAIL}
 	admin off
@@ -37,6 +37,27 @@
 		header Cache-Control "no-cache"
 		try_files {path} /index.html
 		file_server
+	}
+}
+
+# Chat web (spec 0028): sdk.js, la página del iframe y su API, servidos por la API desde su
+# propio host. Sin "frame-ancestors 'none'": la API pone en /widget/frame la lista de sitios
+# de cada widget. Cualquier otra ruta da 404 (el dashboard nunca se sirve aquí).
+{$WIDGET_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+
+	handle /widget/* {
+		reverse_proxy api:8080
+	}
+
+	handle {
+		respond 404
 	}
 }
 

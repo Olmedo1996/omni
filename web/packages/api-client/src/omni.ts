@@ -118,6 +118,7 @@ import type {
   TenantMembershipList,
   TokenRequest,
   TooManyRequestsResponse,
+  TypingRequest,
   UnauthorizedResponse,
   UpdateAuthProviderRequest,
   UpdateContactRequest,
@@ -130,6 +131,8 @@ import type {
   UpdateTeamRequest,
   UpdateTenantRequest,
   ValidationFailedResponse,
+  WebchatInstall,
+  WebchatSettings,
   WebhookDiagnostics,
   WebhookTokenRotation
 } from './omni.schemas';
@@ -3539,6 +3542,278 @@ export const replayWebhookReceipt = async (id: string,
 
 
 
+export type getWebchatSettingsResponse200 = {
+  data: WebchatSettings
+  status: 200
+}
+
+export type getWebchatSettingsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getWebchatSettingsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getWebchatSettingsResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getWebchatSettingsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getWebchatSettingsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getWebchatSettingsResponseSuccess = (getWebchatSettingsResponse200) & {
+  headers: Headers;
+};
+export type getWebchatSettingsResponseError = (getWebchatSettingsResponse401 | getWebchatSettingsResponse403 | getWebchatSettingsResponse404 | getWebchatSettingsResponse429 | getWebchatSettingsResponse503) & {
+  headers: Headers;
+};
+
+export type getWebchatSettingsResponse = (getWebchatSettingsResponseSuccess | getWebchatSettingsResponseError)
+
+export const getGetWebchatSettingsUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/inboxes/${id}/webchat`
+}
+
+/**
+ * Spec 0028. Look, form before the chat, allowed sites and identity rules. A widget nobody changed yet answers the defaults with version 0. Permission inboxes.manage.
+ * @summary Settings of the web widget of an inbox
+ */
+export const getWebchatSettings = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<getWebchatSettingsResponse> => {
+
+  return customFetch<getWebchatSettingsResponse>(getGetWebchatSettingsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type updateWebchatSettingsResponse200 = {
+  data: WebchatSettings
+  status: 200
+}
+
+export type updateWebchatSettingsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateWebchatSettingsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type updateWebchatSettingsResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type updateWebchatSettingsResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type updateWebchatSettingsResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type updateWebchatSettingsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type updateWebchatSettingsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type updateWebchatSettingsResponseSuccess = (updateWebchatSettingsResponse200) & {
+  headers: Headers;
+};
+export type updateWebchatSettingsResponseError = (updateWebchatSettingsResponse401 | updateWebchatSettingsResponse403 | updateWebchatSettingsResponse404 | updateWebchatSettingsResponse409 | updateWebchatSettingsResponse422 | updateWebchatSettingsResponse429 | updateWebchatSettingsResponse503) & {
+  headers: Headers;
+};
+
+export type updateWebchatSettingsResponse = (updateWebchatSettingsResponseSuccess | updateWebchatSettingsResponseError)
+
+export const getUpdateWebchatSettingsUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/inboxes/${id}/webchat`
+}
+
+/**
+ * Spec 0028. Replaces every setting. version is the one the form was loaded with. Open widgets pick up the change the next time they load. Permission inboxes.manage. Requires X-CSRF-Token.
+ * @summary Change the settings of the web widget of an inbox
+ */
+export const updateWebchatSettings = async (id: string,
+    webchatSettings: WebchatSettings, options?: Parameters<typeof customFetch>[1]): Promise<updateWebchatSettingsResponse> => {
+
+  return customFetch<updateWebchatSettingsResponse>(getUpdateWebchatSettingsUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(webchatSettings)
+  }
+);}
+
+
+
+export type getWebchatInstallResponse200 = {
+  data: WebchatInstall
+  status: 200
+}
+
+export type getWebchatInstallResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getWebchatInstallResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getWebchatInstallResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getWebchatInstallResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getWebchatInstallResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getWebchatInstallResponseSuccess = (getWebchatInstallResponse200) & {
+  headers: Headers;
+};
+export type getWebchatInstallResponseError = (getWebchatInstallResponse401 | getWebchatInstallResponse403 | getWebchatInstallResponse404 | getWebchatInstallResponse429 | getWebchatInstallResponse503) & {
+  headers: Headers;
+};
+
+export type getWebchatInstallResponse = (getWebchatInstallResponseSuccess | getWebchatInstallResponseError)
+
+export const getGetWebchatInstallUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/inboxes/${id}/webchat/install`
+}
+
+/**
+ * Spec 0028. The script to paste in the site and the identity secret to sign visitors on the site's server. Shown only to admins (permission inboxes.manage) and audited. 503 widget_not_configured when the server has no WIDGET_PUBLIC_URL.
+ * @summary How to install the web widget of an inbox
+ */
+export const getWebchatInstall = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<getWebchatInstallResponse> => {
+
+  return customFetch<getWebchatInstallResponse>(getGetWebchatInstallUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type rotateWebchatSecretResponse200 = {
+  data: WebchatInstall
+  status: 200
+}
+
+export type rotateWebchatSecretResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type rotateWebchatSecretResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type rotateWebchatSecretResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type rotateWebchatSecretResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type rotateWebchatSecretResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type rotateWebchatSecretResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type rotateWebchatSecretResponseSuccess = (rotateWebchatSecretResponse200) & {
+  headers: Headers;
+};
+export type rotateWebchatSecretResponseError = (rotateWebchatSecretResponse401 | rotateWebchatSecretResponse403 | rotateWebchatSecretResponse404 | rotateWebchatSecretResponse409 | rotateWebchatSecretResponse429 | rotateWebchatSecretResponse503) & {
+  headers: Headers;
+};
+
+export type rotateWebchatSecretResponse = (rotateWebchatSecretResponseSuccess | rotateWebchatSecretResponseError)
+
+export const getRotateWebchatSecretUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/inboxes/${id}/webchat/hmac-secret/rotate`
+}
+
+/**
+ * Spec 0028. The previous secret keeps verifying visitors for 24 hours so the site can deploy the new one. Permission inboxes.manage. Requires X-CSRF-Token.
+ * @summary Make a new identity secret for the web widget
+ */
+export const rotateWebchatSecret = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<rotateWebchatSecretResponse> => {
+
+  return customFetch<rotateWebchatSecretResponse>(getRotateWebchatSecretUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
 export type archiveInboxResponse204 = {
   data: void
   status: 204
@@ -5442,6 +5717,81 @@ export const markConversationRead = async (id: string,
     method: 'PUT',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(markReadRequest)
+  }
+);}
+
+
+
+export type setConversationTypingResponse204 = {
+  data: void
+  status: 204
+}
+
+export type setConversationTypingResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type setConversationTypingResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type setConversationTypingResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type setConversationTypingResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type setConversationTypingResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type setConversationTypingResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type setConversationTypingResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type setConversationTypingResponseSuccess = (setConversationTypingResponse204) & {
+  headers: Headers;
+};
+export type setConversationTypingResponseError = (setConversationTypingResponse401 | setConversationTypingResponse403 | setConversationTypingResponse404 | setConversationTypingResponse409 | setConversationTypingResponse422 | setConversationTypingResponse429 | setConversationTypingResponse503) & {
+  headers: Headers;
+};
+
+export type setConversationTypingResponse = (setConversationTypingResponseSuccess | setConversationTypingResponseError)
+
+export const getSetConversationTypingUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/typing`
+}
+
+/**
+ * Spec 0028. Only web widget conversations show it; other channels ignore it. Sends no text. The client repeats typing true while the agent types and sends false when it stops or sends; the widget hides it on its own after a few seconds. Permission conversations.reply. Requires X-CSRF-Token.
+ * @summary Tell the contact the agent is typing
+ */
+export const setConversationTyping = async (id: string,
+    typingRequest: TypingRequest, options?: Parameters<typeof customFetch>[1]): Promise<setConversationTypingResponse> => {
+
+  return customFetch<setConversationTypingResponse>(getSetConversationTypingUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(typingRequest)
   }
 );}
 

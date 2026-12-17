@@ -212,6 +212,10 @@ func (s *Server) ListProviders(ctx context.Context, _ ListProvidersRequestObject
 		fs := make([]ProviderField, len(p.Fields))
 		for j, f := range p.Fields {
 			fs[j] = ProviderField{Key: f.Key, Kind: ProviderFieldKind(f.Kind), Required: f.Required}
+			if f.Generated {
+				generated := true
+				fs[j].Generated = &generated
+			}
 		}
 		c := p.Capabilities
 		out.Items[i] = Provider{Key: p.Key, Fields: fs, Capabilities: ProviderCapabilities{

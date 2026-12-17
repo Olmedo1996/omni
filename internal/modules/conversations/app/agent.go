@@ -28,6 +28,8 @@ type View struct {
 	ReplyWindow *domain.ReplyWindow
 	// Channel is set only by Get: what the channel of the conversation can send.
 	Channel *ChannelCaps
+	// Visitor is set only by Get, for a web widget conversation (spec 0028).
+	Visitor *VisitorInfo
 }
 
 // Page is a page of conversations; NextCursor is empty on the last one.
@@ -193,7 +195,8 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (View, error) {
 			return err
 		}
 		out.ReplyWindow, out.Channel = &w, &caps
-		return nil
+		out.Visitor, err = s.visitor(ctx, c, caps)
+		return err
 	})
 	return out, err
 }
@@ -347,6 +350,30 @@ func (s *Service) MarkRead(ctx context.Context, id uuid.UUID, seq int64) error {
 			return err
 		}
 		return s.d.Repo.MarkRead(ctx, id, a.UserID, min(seq, c.LastSeq), s.d.Clock.Now())
+	})
+}
+
+// SetTyping tells the contact of a conversation that the person is (or stopped) writing
+// (spec 0028). Nothing is stored; channels other than the web widget never show it.
+func (s *Service) SetTyping(ctx context.Context, id uuid.UUID, on bool) error {
+	a, err := s.d.Auth.Write(ctx)
+	if err != nil {
+		return err
+	}
+	return s.d.Tx.WithTenant(ctxTenant(ctx, a), func(ctx context.Context) error {
+		c, err := s.d.Repo.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.visible(ctx, a, c); err != nil {
+			return err
+		}
+		if s.d.Publisher == nil {
+			return nil
+		}
+		return s.d.Publisher.Publish(ctx, Notice{
+			Type: NoticeConversationTyping, InboxID: c.InboxID, ConversationID: c.ID, ContactID: c.ContactID, Typing: on,
+		})
 	})
 }
 

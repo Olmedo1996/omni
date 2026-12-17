@@ -6,6 +6,9 @@ import { type ConversationFilter, mergeMessages, type TeamScope, teamScopeParam 
 
 export const CONVERSATIONS_KEY = ['conversations'] as const;
 
+/** How often the detail of a web chat looks again whether its visitor is connected (spec 0028). */
+const VISITOR_REFRESH = 60_000;
+
 export function useConversationList(filter: ConversationFilter, team: TeamScope | null) {
   const c = useContainer();
   return useInfiniteQuery({
@@ -33,6 +36,8 @@ export function useConversation(id: string) {
     queryFn: () => c.conversations.get(id),
     retry: false,
     enabled: id !== '',
+    // Whether the web chat visitor is connected changes with no event: look again now and then.
+    refetchInterval: (q) => (q.state.data?.visitor ? VISITOR_REFRESH : false),
   });
 }
 

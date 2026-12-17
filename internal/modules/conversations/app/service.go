@@ -52,6 +52,8 @@ type ChannelCaps struct {
 	ReplyWindow   time.Duration
 	Templates     bool
 	MaxTextLength int
+	// Typing: the contact sees the agent writing, and has a widget visitor (spec 0028).
+	Typing bool
 }
 
 // Channels is what conversations needs of the providers (integrations, adapted).
@@ -165,6 +167,13 @@ type Notice struct {
 	ConversationID uuid.UUID
 	MessageID      *uuid.UUID
 	Seq            int64
+	// ContactID is the contact of the conversation and Internal says the message is a note
+	// (spec 0028): the web widget hears only its own contact and never a note.
+	ContactID uuid.UUID
+	Internal  bool
+	// Typing says whether the agent started or stopped writing, in a
+	// NoticeConversationTyping (spec 0028).
+	Typing bool
 }
 
 // Notice types.
@@ -173,6 +182,9 @@ const (
 	NoticeConversationUpdated = "conversation.updated"
 	NoticeMessageCreated      = "message.created"
 	NoticeMessageUpdated      = "message.updated"
+	// NoticeConversationTyping: an agent started or stopped writing (spec 0028). Only the
+	// web widget shows it to the contact.
+	NoticeConversationTyping = "conversation.typing"
 )
 
 // Publisher announces a change in the transaction of ctx; it is delivered when that
@@ -187,10 +199,11 @@ type Deps struct {
 	Tx        TxRunner
 	Repo      Repository
 	Messages  MessageRepository
-	Bulk      BulkRepository // spec 0026
-	Macros    MacroApplier   // spec 0026; set late with UseMacros, nil until then
-	Auto      AutoRepository // spec 0027
-	Assigner  Assigner       // spec 0027; set late with UseAssigner, nil until then
+	Bulk      BulkRepository    // spec 0026
+	Macros    MacroApplier      // spec 0026; set late with UseMacros, nil until then
+	Auto      AutoRepository    // spec 0027
+	Contact   ContactRepository // spec 0028; nil in processes without the web widget
+	Assigner  Assigner          // spec 0027; set late with UseAssigner, nil until then
 	Enqueuer  Enqueuer
 	Deliverer Deliverer
 	Publisher Publisher
@@ -200,6 +213,8 @@ type Deps struct {
 	// Channels is nil in processes that never send nor show a conversation (the worker):
 	// then no channel has capabilities.
 	Channels Channels
+	// Visitors is the web widget (spec 0028); set late with UseVisitors, nil until then.
+	Visitors Visitors
 	Clock    clock.Clock
 	IDs      interface{ New() uuid.UUID }
 	Logger   *slog.Logger
@@ -229,9 +244,10 @@ func (s *Service) announce(ctx context.Context, typ string, c domain.Conversatio
 	if s.d.Publisher == nil {
 		return nil
 	}
-	n := Notice{Type: typ, InboxID: c.InboxID, ConversationID: c.ID}
+	n := Notice{Type: typ, InboxID: c.InboxID, ConversationID: c.ID, ContactID: c.ContactID}
 	if m != nil {
 		n.MessageID, n.Seq = &m.ID, m.Seq
+		n.Internal = m.Kind == domain.KindNote
 	}
 	return s.d.Publisher.Publish(ctx, n)
 }

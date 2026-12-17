@@ -9,6 +9,8 @@ on:
     paths:
       - deploy/**
       - Dockerfile
+      - .dockerignore
+      - web/apps/widget/**
       - web/Dockerfile
       - migrations/**
       - cmd/**

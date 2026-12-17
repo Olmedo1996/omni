@@ -108,6 +108,12 @@ func (m *Module) KeepsOwner(ctx context.Context, inbox, owner uuid.UUID) (bool, 
 // gateway calls it).
 func (m *Module) Seen(ctx context.Context, users []uuid.UUID) error { return m.svc.Seen(ctx, users) }
 
+// Receiving returns which of the people are online and connected now, in the transaction of
+// ctx (spec 0028).
+func (m *Module) Receiving(ctx context.Context, users []uuid.UUID) ([]uuid.UUID, error) {
+	return m.svc.Receiving(ctx, users)
+}
+
 // AutoAssignEnabled is told by inboxes when an inbox can hand out more.
 func (m *Module) AutoAssignEnabled(ctx context.Context, inbox uuid.UUID) error {
 	return m.svc.AutoAssignEnabled(ctx, inbox)

@@ -241,7 +241,12 @@ export class HttpInboxesApiAdapter implements InboxesApiPort {
         },
         fields: (p.fields as unknown[]).map((f) => {
           if (!isRec(f) || !str(f.key)) throw bad(res);
-          return { key: f.key, kind: f.kind === 'secret' ? 'secret' : 'config', required: f.required === true };
+          return {
+            key: f.key,
+            kind: f.kind === 'secret' ? 'secret' : 'config',
+            required: f.required === true,
+            generated: f.generated === true,
+          };
         }),
       };
     });

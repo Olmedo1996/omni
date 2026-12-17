@@ -108,6 +108,7 @@ export function Composer({
   unresolved,
   openReplies,
   send,
+  onTyping,
 }: {
   lastSeenSeq: number;
   disabledHint: string | null;
@@ -122,6 +123,8 @@ export function Composer({
   /** Changes when the palette asks to insert a reply: opens the menu. */
   openReplies?: number;
   send: (m: OutgoingMessage) => Promise<unknown>;
+  /** Called as the person writes a reply, never a note: the contact may see them typing. */
+  onTyping?: () => void;
 }) {
   const { t } = useTranslation();
   const [kind, setKind] = useState<MessageKind>('message');
@@ -283,6 +286,7 @@ export function Composer({
               onChange={(e) => {
                 setBody(e.target.value);
                 setConfirming([]);
+                if (kind === 'message') onTyping?.();
                 track(e.target.value, e.target.selectionStart);
               }}
               onSelect={(e) => track(e.currentTarget.value, e.currentTarget.selectionStart)}

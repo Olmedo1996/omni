@@ -31,6 +31,8 @@ export interface ConversationsApiPort {
   resolve(id: string, version: number): Promise<Conversation>;
   reopen(id: string, version: number): Promise<Conversation>;
   markRead(id: string, seq: number): Promise<void>;
+  /** Tells the web chat visitor that the person is writing, or stopped (spec 0028). */
+  setTyping(id: string, typing: boolean): Promise<void>;
   setPriority(id: string, priority: Priority, version: number): Promise<Conversation>;
   /** The tags become exactly this set; no version involved. */
   setTags(id: string, tags: string[]): Promise<Conversation>;

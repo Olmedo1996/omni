@@ -30,6 +30,8 @@ type Field struct {
 	Key      string
 	Kind     Kind
 	Required bool
+	// Generated values are made by omni, never typed: the screens do not ask for them.
+	Generated bool
 }
 
 // Account is what a provider understands of the data a person sent: the stable id of the
@@ -237,6 +239,9 @@ type Capabilities struct {
 	// WebhookRegistration: omni registers the webhook at the provider itself (spec 0021).
 	// The provider is then a WebhookRegistrar.
 	WebhookRegistration bool
+	// Typing: the contact sees when an agent writes, and the inbox hears the contact
+	// writing and whether it is connected (spec 0028).
+	Typing bool
 }
 
 // WebhookRegistrar is implemented by a provider whose webhook omni registers through the

@@ -49,6 +49,10 @@ tags:
     description: |
       Automatic assignment (spec 0027): each person's availability and the queue of conversations
       waiting for an owner in an inbox.
+  - name: webchat
+    description: |
+      The web widget of an inbox (spec 0028): its look, the form before the chat, the sites it
+      may run on, the identity secret and the installation script.
   - name: sso
     description: |
       Single sign-on per company with OpenID Connect (spec 0022): providers (Google
@@ -1748,6 +1752,145 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/inboxes/{id}/webchat:
+    get:
+      operationId: getWebchatSettings
+      summary: Settings of the web widget of an inbox
+      description: Spec 0028. Look, form before the chat, allowed sites and identity rules. A widget nobody changed yet answers the defaults with version 0. Permission inboxes.manage.
+      tags:
+        - webchat
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebchatSettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    put:
+      operationId: updateWebchatSettings
+      summary: Change the settings of the web widget of an inbox
+      description: Spec 0028. Replaces every setting. version is the one the form was loaded with. Open widgets pick up the change the next time they load. Permission inboxes.manage. Requires X-CSRF-Token.
+      tags:
+        - webchat
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebchatSettings'
+      responses:
+        '200':
+          description: The saved settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebchatSettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: version_conflict (someone else saved first; reload), active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/inboxes/{id}/webchat/install:
+    get:
+      operationId: getWebchatInstall
+      summary: How to install the web widget of an inbox
+      description: Spec 0028. The script to paste in the site and the identity secret to sign visitors on the site's server. Shown only to admins (permission inboxes.manage) and audited. 503 widget_not_configured when the server has no WIDGET_PUBLIC_URL.
+      tags:
+        - webchat
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The installation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebchatInstall'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/inboxes/{id}/webchat/hmac-secret/rotate:
+    post:
+      operationId: rotateWebchatSecret
+      summary: Make a new identity secret for the web widget
+      description: Spec 0028. The previous secret keeps verifying visitors for 24 hours so the site can deploy the new one. Permission inboxes.manage. Requires X-CSRF-Token.
+      tags:
+        - webchat
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The installation with the new secret.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebchatInstall'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/inboxes/{id}/archive:
     post:
       operationId: archiveInbox
@@ -2862,6 +3005,43 @@ paths:
       responses:
         '204':
           description: Marked.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/conversations/{id}/typing:
+    post:
+      operationId: setConversationTyping
+      summary: Tell the contact the agent is typing
+      description: Spec 0028. Only web widget conversations show it; other channels ignore it. Sends no text. The client repeats typing true while the agent types and sends false when it stops or sends; the widget hides it on its own after a few seconds. Permission conversations.reply. Requires X-CSRF-Token.
+      tags:
+        - conversations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TypingRequest'
+      responses:
+        '204':
+          description: Sent.
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -5730,6 +5910,9 @@ components:
           description: config values are stored as they are and shown to admins; secret values are stored encrypted and never returned.
         required:
           type: boolean
+        generated:
+          type: boolean
+          description: omni makes the value itself (for example the identity secret of a web widget); screens do not ask for it.
     Provider:
       type: object
       description: A channel that can be connected and the fields it needs.
@@ -6503,6 +6686,8 @@ components:
           description: Spec 0027. Since when an open conversation waits without an owner; absent otherwise.
         waiting_reason:
           $ref: '#/components/schemas/WaitingReason'
+        visitor:
+          $ref: '#/components/schemas/WidgetVisitor'
     ConversationList:
       type: object
       required:
@@ -7108,6 +7293,124 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/MacroActionResult'
+    WebchatFieldMode:
+      type: string
+      enum:
+        - 'off'
+        - optional
+        - required
+      description: Whether a field of the form before the chat is hidden, optional or required.
+    WebchatSettings:
+      type: object
+      description: The settings of a widget. To change them send all of them back with the version they were loaded with.
+      required:
+        - version
+        - color
+        - welcome_title
+        - welcome_tagline
+        - reply_time
+        - position
+        - locale
+        - prechat_enabled
+        - prechat_message
+        - prechat_name
+        - prechat_email
+        - prechat_phone
+        - email_collect
+        - end_conversation
+        - allowed_domains
+        - hmac_required
+      properties:
+        color:
+          type: string
+          pattern: ^#[0-9a-fA-F]{6}$
+          example: '#1f93ff'
+        welcome_title:
+          type: string
+          maxLength: 80
+        welcome_tagline:
+          type: string
+          maxLength: 240
+        reply_time:
+          type: string
+          enum:
+            - few_minutes
+            - few_hours
+            - one_day
+        position:
+          type: string
+          enum:
+            - right
+            - left
+        locale:
+          type: string
+          enum:
+            - es
+            - en
+          description: Language of the widget when the site does not set one.
+        prechat_enabled:
+          type: boolean
+        prechat_message:
+          type: string
+          maxLength: 240
+        prechat_name:
+          $ref: '#/components/schemas/WebchatFieldMode'
+        prechat_email:
+          $ref: '#/components/schemas/WebchatFieldMode'
+        prechat_phone:
+          $ref: '#/components/schemas/WebchatFieldMode'
+        email_collect:
+          type: boolean
+          description: Ask an anonymous visitor for an email after their first message.
+        end_conversation:
+          type: boolean
+          description: Let the visitor end the conversation from the widget.
+        allowed_domains:
+          type: array
+          maxItems: 50
+          description: Sites the widget may run on, as host names; "*.example.com" also allows every subdomain. An empty list allows any site.
+          items:
+            type: string
+            maxLength: 253
+        hmac_required:
+          type: boolean
+          description: Refuse visitors that the site did not identify with a valid signature.
+        version:
+          type: integer
+          minimum: 0
+          description: Grows with every change; 0 while the widget keeps the defaults. On a change, the version the form was loaded with.
+    WebchatInstall:
+      type: object
+      required:
+        - key
+        - widget_url
+        - script
+        - hmac_secret
+      properties:
+        key:
+          type: string
+          description: Public key of the widget. Not a secret; it goes in the site's page.
+        widget_url:
+          type: string
+          description: Origin that serves the widget.
+        script:
+          type: string
+          description: The snippet to paste before the end of the site's body.
+        hmac_secret:
+          type: string
+          description: Signs the identifier of a visitor (HMAC-SHA256, hex) on the site's server.
+        hmac_previous_until:
+          type: string
+          format: date-time
+          nullable: true
+          description: Until when the previous secret still verifies, after a rotation.
+    TypingRequest:
+      type: object
+      required:
+        - typing
+      properties:
+        typing:
+          type: boolean
     Team:
       type: object
       description: A group of people of the company that conversations are handed to (spec 0019). It grants no access to inboxes.
@@ -7593,6 +7896,27 @@ components:
         max_text_length:
           type: integer
           description: Most characters of a free text message on this channel; absent when the channel sets none.
+          x-omitempty: true
+        typing:
+          type: boolean
+          description: Spec 0028. The contact sees when the agent writes (POST /conversations/{id}/typing) and the inbox hears the contact writing through conversation.typing events. Absent on other channels.
+          x-omitempty: true
+    WidgetVisitor:
+      type: object
+      description: Spec 0028. The web widget visitor of the conversation's contact. Only in GET /conversations/{id}, and only for web widget conversations whose contact has used the widget.
+      required:
+        - online
+      properties:
+        online:
+          type: boolean
+          description: The visitor has the widget open now (its connection answered in the last two minutes).
+        page_url:
+          type: string
+          description: The page the visitor last wrote from; absent when unknown.
+          x-omitempty: true
+        browser:
+          type: string
+          description: Browser family and system, such as "Firefox, Windows"; absent when unknown.
           x-omitempty: true
     BulkActionType:
       type: string

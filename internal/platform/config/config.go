@@ -85,6 +85,8 @@ type Config struct {
 	Telegram Telegram
 	// SSO configures company sign-in with OpenID Connect (spec 0022).
 	SSO SSO
+	// Widget configures the web chat widget (spec 0028).
+	Widget Widget
 	// PublicBaseURL is the public base of the webhook URLs (PUBLIC_BASE_URL, spec 0021): a
 	// tunnel to the local backend in development, the public domain in production. Nil
 	// means the webhooks hang from APP_PUBLIC_URL. See WebhookBaseURL.
@@ -216,7 +218,52 @@ func LoadFrom(role Role, getenv func(string) string) (Config, error) {
 	if err := loadSSO(&cfg, getenv); err != nil {
 		return Config{}, err
 	}
+	if err := loadWidget(&cfg, getenv); err != nil {
+		return Config{}, err
+	}
 	return cfg, nil
+}
+
+// Widget configures the web chat widget (spec 0028).
+type Widget struct {
+	// PublicURL is the origin the widget is served from (WIDGET_PUBLIC_URL): the page in
+	// the iframe and its API calls come from it, and the script tag loads from it. It
+	// should be its own host (widget.example.com), not the dashboard's. Nil: the widget
+	// is not served; `omni config check` warns.
+	PublicURL *url.URL
+	// AssetsDir holds the built widget (WIDGET_ASSETS_DIR): sdk.js, frame.html and assets/.
+	// Empty: the API serves no widget files (development serves them from Vite).
+	AssetsDir string
+}
+
+// Origin is scheme://host of the widget, or "" when it is not configured.
+func (w Widget) Origin() string {
+	if w.PublicURL == nil {
+		return ""
+	}
+	return w.PublicURL.Scheme + "://" + w.PublicURL.Host
+}
+
+func loadWidget(cfg *Config, getenv func(string) string) error {
+	cfg.Widget.AssetsDir = strings.TrimSpace(getenv("WIDGET_ASSETS_DIR"))
+	raw := strings.TrimSpace(getenv("WIDGET_PUBLIC_URL"))
+	if raw == "" && cfg.Env == Development {
+		raw = "http://localhost:5174"
+	}
+	if raw == "" {
+		return nil
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil ||
+		(u.Path != "" && u.Path != "/") || u.RawQuery != "" || u.Fragment != "" {
+		return fmt.Errorf("config: WIDGET_PUBLIC_URL %q must be an absolute http(s) URL without path", raw)
+	}
+	if cfg.Env == Production && u.Scheme != "https" {
+		return fmt.Errorf("config: WIDGET_PUBLIC_URL %q must use https with APP_ENV=production", raw)
+	}
+	u.Path = ""
+	cfg.Widget.PublicURL = u
+	return nil
 }
 
 // WebhookBaseURL is the base of the webhook URLs, without trailing slash: PUBLIC_BASE_URL

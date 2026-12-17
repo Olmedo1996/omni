@@ -63,6 +63,18 @@ export interface Conversation {
   replyWindow?: ReplyWindow;
   /** Only in the detail (spec 0020): what the channel can send. */
   channel?: ChannelFeatures;
+  /** Only in the detail, for a web chat whose contact has used the widget (spec 0028). */
+  visitor?: WidgetVisitor;
+}
+
+/** The web chat visitor of a conversation (spec 0028). */
+export interface WidgetVisitor {
+  /** The visitor has the chat open on the site now. */
+  online: boolean;
+  /** The page the visitor last wrote from. */
+  pageUrl: string | null;
+  /** Browser family and system, such as "Firefox, Windows". */
+  browser: string | null;
 }
 
 /**
@@ -76,6 +88,8 @@ export interface ReplyWindow {
 
 export interface ChannelFeatures {
   templates: boolean;
+  /** The contact sees the agent writing, and the inbox hears the contact writing (spec 0028). */
+  typing: boolean;
   /** Most characters of a free text message; null when the channel sets none. */
   maxTextLength: number | null;
 }

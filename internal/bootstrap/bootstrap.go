@@ -29,6 +29,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/sso"
 	"github.com/Olmedo1996/omni/internal/modules/teams"
 	"github.com/Olmedo1996/omni/internal/modules/tenancy"
+	"github.com/Olmedo1996/omni/internal/modules/webchat"
 	"github.com/Olmedo1996/omni/internal/platform/auth"
 	"github.com/Olmedo1996/omni/internal/platform/config"
 	"github.com/Olmedo1996/omni/internal/platform/csrf"
@@ -102,9 +103,10 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	tms := teams.New(teams.Deps{Pool: pool, Logger: logger, Tenancy: ten, Identity: ident})
 	sign := newSSO(cfg, pool, logger, ident, ten, limiter)
 	ident.SetSignupGuard(sign.SignupNeedsSSO)
+	dl := deliverers(cfg, integ)
 	conv := conversations.New(conversations.Deps{
 		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb, integrations: integ}, Contacts: conversationContacts{contacts: con},
-		Teams: tms, Jobs: conversationJobs(infra.Jobs), Deliverer: deliverers(cfg, integ), Publisher: conversationPublisher{},
+		Teams: tms, Jobs: conversationJobs(infra.Jobs), Deliverer: dl, Publisher: conversationPublisher{},
 		Channels: conversationChannels{integrations: integ},
 	})
 	rep := replies.New(replies.Deps{
@@ -116,9 +118,15 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	})
 	conv.UseAssigner(asg)
 	inb.UseAssignment(asg)
+	wc := webchat.New(webchat.Deps{
+		Pool: pool, Logger: logger, Integrations: integ, Inboxes: inb, Contacts: con, Conversations: conv,
+		Identity: ident, Assignments: asg,
+	})
+	dl[webchat.Key] = wc.Deliverer()
+	conv.UseVisitors(wc.Visitors())
 	rt := realtime.New(realtime.Deps{
 		Pool: pool, Logger: logger, Access: realtimeAccess{tenancy: ten, inboxes: inb}, PublicOrigin: cfg.Auth.PublicOrigin(),
-		Presence: asg,
+		Presence: asg, VisitorPresence: wc,
 	})
 	go rt.Run(ctx) // ends with the process context
 	chn := channels.New(channels.Deps{
@@ -163,8 +171,8 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		// Webhooks of providers: no session, no CSRF, no per-IP limit (a provider or the
 		// simulator sends many from one address); the token, the signature, the limit per
 		// connection and a generous limit per IP (it caps token probing) protect them.
-		Public: []func(chi.Router){webhooks},
-	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, asg.Mount, sign.Mount, rt.Mount), nil
+		Public: []func(chi.Router){webhooks, widgetRoutes(cfg, wc, rt, limiter)},
+	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount), nil
 }
 
 // newSSO builds the company sign-in module (spec 0022). A nil keyring or limiter stays a
@@ -212,6 +220,10 @@ func buildIntegrations(cfg config.Config, pool *pgxpool.Pool, infra Infra, logge
 			return nil, fmt.Errorf("bootstrap: %w", err)
 		}
 	}
+	// The web widget calls no provider (spec 0028), so it is always on.
+	if err := m.Register(webchat.Provider{}); err != nil {
+		return nil, fmt.Errorf("bootstrap: %w", err)
+	}
 	for _, p := range infra.Providers {
 		if err := m.Register(p); err != nil {
 			return nil, fmt.Errorf("bootstrap: %w", err)
@@ -241,10 +253,22 @@ func deliverers(cfg config.Config, integ *integrations.Module) providerDeliverer
 	return d
 }
 
+// widgetRoutes are the public routes of the web chat widget (spec 0028): its API, its
+// visitor socket and its files. Without WIDGET_PUBLIC_URL the widget is not served.
+func widgetRoutes(cfg config.Config, wc *webchat.Module, rt *realtime.Module, limiter *ratelimit.KeyedLimiter) func(chi.Router) {
+	origin := cfg.Widget.Origin()
+	if origin == "" {
+		return func(chi.Router) {}
+	}
+	return wc.Public(webchat.PublicDeps{
+		Origin: origin, AssetsDir: cfg.Widget.AssetsDir, Limiter: limiter, TrustedProxies: cfg.TrustedProxies,
+	}, rt.VisitorHandler(wc.VisitorAuth(), origin))
+}
+
 // rateLimits are the policies of every module, for one keyed limiter.
 func rateLimits() map[string]ratelimit.Limit {
 	all := identity.RateLimits()
-	for _, m := range []map[string]ratelimit.Limit{tenancy.RateLimits(), inboxes.RateLimits(), contacts.RateLimits(), channels.RateLimits(), sso.RateLimits()} {
+	for _, m := range []map[string]ratelimit.Limit{tenancy.RateLimits(), inboxes.RateLimits(), contacts.RateLimits(), channels.RateLimits(), sso.RateLimits(), webchat.RateLimits()} {
 		for k, v := range m {
 			all[k] = v
 		}
@@ -305,9 +329,10 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 		Connections: contactConnections{integrations: integ, inboxes: inb}, CursorSecret: cfg.Auth.Secret,
 	})
 	tms := teams.New(teams.Deps{Pool: pool, Logger: logger, Tenancy: ten, Identity: ident})
+	dl := deliverers(cfg, integ)
 	conv := conversations.New(conversations.Deps{
 		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb, integrations: integ}, Contacts: conversationContacts{contacts: con},
-		Teams: tms, Deliverer: deliverers(cfg, integ), Publisher: conversationPublisher{},
+		Teams: tms, Deliverer: dl, Publisher: conversationPublisher{},
 	})
 	conv.AddWorkers(ws)
 	// Automatic assignment (spec 0027): the job, the sweep, and the triggers of the incoming
@@ -318,6 +343,13 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	conv.UseAssigner(asg)
 	inb.UseAssignment(asg)
 	asg.AddWorkers(ws)
+	// The web widget (spec 0028): its deliveries schedule the email notice, sent here.
+	wc := webchat.New(webchat.Deps{
+		Pool: pool, Logger: logger, Integrations: integ, Inboxes: inb, Contacts: con, Conversations: conv,
+		Identity: ident, Assignments: asg, Jobs: inserter, Mail: sender,
+	})
+	dl[webchat.Key] = wc.Deliverer()
+	wc.AddWorkers(ws)
 	newSSO(cfg, pool, logger, ident, ten, nil).AddWorkers(ws)
 	replies.New(replies.Deps{Pool: pool, Logger: logger}).AddWorkers(ws) // the purge needs only the database
 	chn := channels.New(channels.Deps{
@@ -328,7 +360,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	integ.UseHealth(healthSignals{inboxes: inb, channels: chn}, healthAlerts{tenancy: ten})
 	integ.AddWorkers(ws)
 	periodic := slices.Concat(identity.PeriodicJobs(), channels.PeriodicJobs(), sso.PeriodicJobs(), replies.PeriodicJobs(),
-		conversations.PeriodicJobs(), assignments.PeriodicJobs())
+		conversations.PeriodicJobs(), assignments.PeriodicJobs(), webchat.PeriodicJobs())
 	if cfg.HealthChecksEnabled {
 		periodic = slices.Concat(periodic, integrations.PeriodicJobs())
 	}

@@ -225,10 +225,14 @@ func (conversationPublisher) Publish(ctx context.Context, n conversations.Notice
 	if !ok {
 		return ptenancy.ErrNoTenant
 	}
-	return realtime.Publish(ctx, realtime.Event{
+	e := realtime.Event{
 		Type: n.Type, TenantID: tenant, InboxID: n.InboxID, ConversationID: n.ConversationID,
-		MessageID: n.MessageID, Seq: n.Seq,
-	})
+		MessageID: n.MessageID, Seq: n.Seq, ContactID: n.ContactID, Internal: n.Internal,
+	}
+	if n.Type == conversations.NoticeConversationTyping {
+		e.Actor, e.Typing = realtime.ActorAgent, n.Typing
+	}
+	return realtime.Publish(ctx, e)
 }
 
 // realtimeAccess says what a connected person may see: their role in the company and the

@@ -1,8 +1,16 @@
-# Only cmd/, internal/, migrations/ and go.mod/go.sum enter the image build.
+# Only cmd/, internal/, migrations/, go.mod/go.sum and the web chat widget's sources enter the
+# image build.
 *
 !go.mod
 !go.sum
 !cmd/
 !internal/
 !migrations/
+!web/package.json
+!web/pnpm-lock.yaml
+!web/pnpm-workspace.yaml
+!web/tsconfig.base.json
+!web/apps/widget/
+web/apps/widget/node_modules
+web/apps/widget/dist
 **/*_test.go

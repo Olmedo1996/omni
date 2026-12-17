@@ -9,6 +9,7 @@ Si solo quieres verlo funcionar en tu máquina, salta a [Probar en local](#proba
 - Un servidor Linux de 64 bits (amd64 o arm64) con **2 vCPU y 4 GB de RAM** como mínimo.
 - **Docker 24 o más nuevo con Compose v2** (`docker compose version` debe responder).
 - Un **dominio** (por ejemplo `omni.tuempresa.com`) con un registro DNS `A` (y `AAAA` si usas IPv6) que apunte al servidor.
+- Un **segundo nombre para el chat web** de tu sitio, por defecto `widget.<dominio>` (`widget.omni.tuempresa.com`), con otro registro DNS al mismo servidor. Va aparte para que una página ajena con el chat nunca comparta origen con el dashboard. Si no vas a usar el chat web, Caddy solo deja un aviso en el log al no poder pedir su certificado.
 - Los puertos **80 y 443** libres y abiertos en el firewall: Caddy los usa para pedir el certificado y servir Omni.
 - Un **servidor SMTP** para las invitaciones, recuperar contraseñas y los avisos (el de tu correo de empresa, Amazon SES, Postmark, Brevo...).
 
@@ -58,6 +59,7 @@ Las URLs de webhook que muestra Omni al conectar un canal ya usan tu dominio (`h
 - **WhatsApp Cloud API:** [guía de WhatsApp](../channels/WHATSAPP_CLOUD_API.md), desde el paso 1 (el paso 0 es solo para desarrollo).
 - **Telegram:** [guía de Telegram](../channels/TELEGRAM.md). Deja `TELEGRAM_API_BASE_URL` sin definir.
 - **SSO (Google, Microsoft, Keycloak, Active Directory):** [guía de SSO](../sso/README.md).
+- **Chat web para tu sitio:** [guía del chat web](../webchat/README.md). El código para pegar ya usa `https://<WIDGET_DOMAIN>`.
 
 Para apagar un canal en toda la instalación, pon `TELEGRAM_ENABLED`, `WHATSAPP_ENABLED` o `SSO_ENABLED` en `false` en `.env` y ejecuta `docker compose up -d`.
 
@@ -119,12 +121,12 @@ Si el servidor ya tiene nginx, Traefik o un balanceador con HTTPS, Caddy puede q
 docker compose -f docker-compose.yml -f docker-compose.own-proxy.yml up -d
 ```
 
-Tu proxy pasa todo el tráfico del dominio, WebSocket incluido. Con nginx:
+Tu proxy pasa todo el tráfico del dominio y del chat web (`WIDGET_DOMAIN`), WebSocket incluido y con la cabecera `Host` intacta: Caddy sabe por ella cuál de los dos sirve. Con nginx:
 
 ```nginx
 server {
     listen 443 ssl http2;
-    server_name omni.tuempresa.com;
+    server_name omni.tuempresa.com widget.omni.tuempresa.com;
     # ssl_certificate y ssl_certificate_key de tu certificado
 
     client_max_body_size 25m;
@@ -156,7 +158,7 @@ make prod-local-down               # para todo (conserva los datos)
 bash scripts/prod-local.sh reset   # borra datos, imágenes locales y deploy/compose/.env.local
 ```
 
-Usa `deploy/compose/.env.local` y el proyecto `omni-prod-local`, así no toca tu entorno de desarrollo. El navegador avisará del certificado (lo firma Caddy localmente): acéptalo. Los emails se ven en `http://127.0.0.1:8026`. El código de `/setup` sale con `docker compose -p omni-prod-local logs api | grep setup_code`.
+Usa `deploy/compose/.env.local` y el proyecto `omni-prod-local`, así no toca tu entorno de desarrollo. El chat web queda en `https://widget.localhost:8443`. El navegador avisará del certificado (lo firma Caddy localmente): acéptalo. Los emails se ven en `http://127.0.0.1:8026`. El código de `/setup` sale con `docker compose -p omni-prod-local logs api | grep setup_code`.
 
 ## 10. Problemas frecuentes
 
@@ -168,6 +170,7 @@ Usa `deploy/compose/.env.local` y el proyecto `omni-prod-local`, así no toca tu
 | `bind: address already in use` en `web` | Otro programa usa el 80 o el 443 (`sudo ss -ltnp 'sport = :443'`). Páralo, cambia `HTTP_PORT`/`HTTPS_PORT` o usa [tu propio proxy](#8-con-tu-propio-proxy). |
 | No llegan los emails | `docker compose run --rm cli config check --connect` prueba la conexión SMTP. Revisa `SMTP_TLS` (`starttls` en 587, `tls` en 465) y el remitente que permite tu proveedor. |
 | El tiempo real no se actualiza | Si usas tu propio proxy, faltan las cabeceras `Upgrade` y `Connection` del ejemplo de nginx. |
+| El chat web no aparece en tu sitio | Abre `https://<WIDGET_DOMAIN>/widget/sdk.js`: debe responder JavaScript. Si no, revisa el DNS de `WIDGET_DOMAIN` y `docker compose logs web`. Si responde, mira la pestaña **Seguridad** de la bandeja: con sitios en la lista, el chat solo aparece en ellos. |
 | `Pool overlaps with other one on this address space` | La red `edge` (`172.31.250.0/24`) choca con otra red del servidor. Cambia `EDGE_SUBNET` en `.env`. |
 | Las credenciales de un canal dejaron de funcionar tras restaurar | El `.env` no es el de la instalación que hizo la copia: `SECRETS_ENCRYPTION_KEYS` tiene que ser el mismo. |
 
@@ -183,6 +186,7 @@ Todas van en `deploy/compose/.env`. Las marcadas con * son obligatorias; `init-e
 | `OMNI_IMAGE`, `OMNI_WEB_IMAGE` | Imágenes de la API y del dashboard | `ghcr.io/olmedo1996/omni`, `ghcr.io/olmedo1996/omni-web` |
 | `DOMAIN`* | Dominio, sin `https://` | |
 | `ACME_EMAIL`* | Email para los avisos de Let's Encrypt | |
+| `WIDGET_DOMAIN` | Nombre del chat web para tu sitio, sin `https://`. Necesita su propio registro DNS | `widget.<DOMAIN>` |
 | `HTTP_PORT`, `HTTPS_PORT` | Puertos publicados por Caddy | `80`, `443` |
 | `EDGE_SUBNET` | Red entre Caddy y la API; la API solo confía en `X-Forwarded-For` desde aquí | `172.31.250.0/24` |
 | `POSTGRES_PASSWORD`* | Contraseña del dueño de las tablas (solo la usan `migrate` y `cli`) | |
@@ -202,3 +206,4 @@ Todas van en `deploy/compose/.env`. Las marcadas con * son obligatorias; `init-e
 | `AUTH_HASH_CONCURRENCY` | Cálculos de contraseña a la vez (memoria) | `4` |
 | `WEB_LOCAL_PORT` | Puerto local de Caddy con [tu propio proxy](#8-con-tu-propio-proxy) | `8081` |
 | `APP_PUBLIC_URL` | Solo para pruebas con otro puerto (`make prod-local-up`) | `https://<DOMAIN>` |
+| `WIDGET_PUBLIC_URL` | Solo para pruebas con otro puerto (`make prod-local-up`) | `https://<WIDGET_DOMAIN>` |

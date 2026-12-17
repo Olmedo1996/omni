@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net/http"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -32,6 +33,9 @@ const (
 	MessageCreated      = domain.MessageCreated
 	MessageUpdated      = domain.MessageUpdated
 	InboxHealthChanged  = domain.InboxHealthChanged
+	ConversationTyping  = domain.ConversationTyping
+	ActorAgent          = domain.ActorAgent
+	ActorVisitor        = domain.ActorVisitor
 )
 
 // ErrForbidden is what Access returns when the person is no longer a member of the company.
@@ -55,6 +59,24 @@ type Presence interface {
 	Seen(ctx context.Context, users []uuid.UUID) error
 }
 
+// VisitorGrant is what a widget visitor may hear (spec 0028): the conversations of one
+// contact in one inbox of a company.
+type VisitorGrant struct {
+	Tenant, Visitor, Inbox, Contact uuid.UUID
+}
+
+// VisitorAuth validates the request of a widget visitor's socket (bootstrap implements it
+// with the webchat module). Its errors are httpx errors or are answered as 503.
+type VisitorAuth interface {
+	AuthenticateVisitor(r *http.Request) (VisitorGrant, error)
+}
+
+// VisitorPresence is told which widget visitors have the widget open, inside a transaction
+// of their company (spec 0028: the email notice waits while the visitor is there).
+type VisitorPresence interface {
+	VisitorsSeen(ctx context.Context, visitors []uuid.UUID) error
+}
+
 // Deps are what the module needs.
 type Deps struct {
 	Pool   *pgxpool.Pool
@@ -66,6 +88,8 @@ type Deps struct {
 	// PublicOrigin is the scheme://host the browser app is served from; sockets from other
 	// origins are refused (cross-site WebSocket hijacking).
 	PublicOrigin string
+	// VisitorPresence, when set, hears every PresenceEvery about the open widgets.
+	VisitorPresence VisitorPresence
 }
 
 // RefreshEvery is how often the access of connected people is checked again.
@@ -98,15 +122,80 @@ func Publish(ctx context.Context, e Event) error {
 	return postgres.Notify(ctx, e)
 }
 
+// PublishNow sends an event at once, outside any transaction (spec 0028: "typing" is never
+// stored). The company and the routing come from the caller, which validated them.
+func (m *Module) PublishNow(ctx context.Context, e Event) error {
+	if e.At.IsZero() {
+		e.At = time.Now().UTC()
+	}
+	return postgres.NotifyNow(ctx, m.d.Pool, e)
+}
+
 // Run delivers events to the sockets of this process and keeps their access fresh, until
 // ctx ends. Start it once per API process.
 func (m *Module) Run(ctx context.Context) {
 	go m.refreshLoop(ctx)
-	if m.d.Presence != nil {
+	if m.d.Presence != nil || m.d.VisitorPresence != nil {
 		go m.presenceLoop(ctx)
 	}
 	l := &postgres.Listener{Pool: m.d.Pool, Logger: m.d.Logger, OnEvent: m.hub.Dispatch, OnReconnect: m.hub.Resync}
 	_ = l.Run(ctx)
+}
+
+// VisitorProtocol is the WebSocket subprotocol of the widget socket; the visitor token
+// travels as a second subprotocol, VisitorTokenPrefix followed by the token.
+const (
+	VisitorProtocol    = "omni.widget.v1"
+	VisitorTokenPrefix = "omni.token."
+)
+
+// VisitorHandler serves the socket of a widget visitor (spec 0028). origin is the scheme://host
+// of the widget, the only page allowed to open it.
+func (m *Module) VisitorHandler(auth VisitorAuth, origin string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		rthttp.ProtocolHandler(visitorConnector{m: m, auth: auth, r: r}, origin, VisitorProtocol, m.d.Logger)(w, r)
+	}
+}
+
+type visitorConnector struct {
+	m    *Module
+	auth VisitorAuth
+	r    *http.Request
+}
+
+func (c visitorConnector) Open(ctx context.Context, kick func(string)) (*app.Client, error) {
+	g, err := c.auth.AuthenticateVisitor(c.r)
+	if err != nil {
+		return nil, err
+	}
+	cl := app.NewVisitorClient(g.Tenant, g.Visitor, g.Inbox, g.Contact, kick)
+	if err := c.m.hub.Register(cl); err != nil {
+		return nil, err
+	}
+	widgetSockets.Add(ctx, 1)
+	c.m.visitorsSeen(ctx, g.Tenant, []uuid.UUID{g.Visitor})
+	return cl, nil
+}
+
+func (c visitorConnector) Close(cl *app.Client) {
+	c.m.hub.Unregister(cl)
+	widgetSockets.Add(context.Background(), -1)
+}
+
+// visitorsSeen reports the visitors as present; a failure is logged only.
+func (m *Module) visitorsSeen(ctx context.Context, tenant uuid.UUID, visitors []uuid.UUID) {
+	if m.d.VisitorPresence == nil {
+		return
+	}
+	sctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	err := m.runr.WithTenant(tenantCtx(sctx, tenant), func(ctx context.Context) error {
+		return m.d.VisitorPresence.VisitorsSeen(ctx, visitors)
+	})
+	if err != nil {
+		m.d.Logger.LogAttrs(ctx, slog.LevelWarn, "realtime visitor presence failed",
+			slog.String("tenant_id", tenant.String()), slog.Int("visitors", len(visitors)), slog.String("error", err.Error()))
+	}
 }
 
 // Mount registers GET /api/v1/realtime behind the API middlewares.
@@ -154,6 +243,9 @@ func (m *Module) refreshLoop(ctx context.Context) {
 			return
 		case <-t.C:
 			for _, c := range m.hub.Clients() {
+				if c.Visitor() {
+					continue // a visitor's access is its token, checked when the socket opens
+				}
 				gctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 				g, err := m.grant(gctx, c.Tenant, c.User)
 				cancel()
@@ -179,8 +271,13 @@ func (m *Module) presenceLoop(ctx context.Context) {
 			return
 		case <-t.C:
 			byTenant := map[uuid.UUID][]uuid.UUID{}
+			visitors := map[uuid.UUID][]uuid.UUID{}
 			seen := map[[2]uuid.UUID]bool{}
 			for _, c := range m.hub.Clients() {
+				if c.Visitor() {
+					visitors[c.Tenant] = append(visitors[c.Tenant], c.User)
+					continue
+				}
 				k := [2]uuid.UUID{c.Tenant, c.User}
 				if !seen[k] {
 					seen[k] = true
@@ -189,6 +286,9 @@ func (m *Module) presenceLoop(ctx context.Context) {
 			}
 			for tenant, users := range byTenant {
 				m.seen(ctx, tenant, users)
+			}
+			for tenant, ids := range visitors {
+				m.visitorsSeen(ctx, tenant, ids)
 			}
 		}
 	}

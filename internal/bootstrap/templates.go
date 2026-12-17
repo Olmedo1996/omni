@@ -44,7 +44,9 @@ var _ conversations.Channels = conversationChannels{}
 
 func (c conversationChannels) Capabilities(provider string) conversations.ChannelCaps {
 	caps := c.integrations.Capabilities(provider)
-	return conversations.ChannelCaps{ReplyWindow: caps.ReplyWindow, Templates: caps.Templates, MaxTextLength: caps.MaxTextLength}
+	return conversations.ChannelCaps{
+		ReplyWindow: caps.ReplyWindow, Templates: caps.Templates, MaxTextLength: caps.MaxTextLength, Typing: caps.Typing,
+	}
 }
 
 func (c conversationChannels) RenderTemplate(ctx context.Context, connection uuid.UUID, t conversations.TemplateRequest) (string, error) {

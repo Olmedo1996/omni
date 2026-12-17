@@ -15,6 +15,7 @@ import {
   setConversationPriority,
   setConversationTags,
   setConversationTeam,
+  setConversationTyping,
 } from '@omni/api-client';
 import type { BulkAction as ApiBulkAction } from '@omni/api-client/schemas';
 
@@ -163,7 +164,17 @@ function toConversation(res: Res, c: unknown): Conversation {
       ? {
           channel: {
             templates: c.channel.templates === true,
+            typing: c.channel.typing === true,
             maxTextLength: num(c.channel.max_text_length) ? c.channel.max_text_length : null,
+          },
+        }
+      : {}),
+    ...(isRec(c.visitor)
+      ? {
+          visitor: {
+            online: c.visitor.online === true,
+            pageUrl: str(c.visitor.page_url) ? c.visitor.page_url : null,
+            browser: str(c.visitor.browser) ? c.visitor.browser : null,
           },
         }
       : {}),
@@ -409,6 +420,11 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
 
   async markRead(id: string, seq: number): Promise<void> {
     const res = await markConversationRead(id, { seq });
+    ensure(res, 204);
+  }
+
+  async setTyping(id: string, typing: boolean): Promise<void> {
+    const res = await setConversationTyping(id, { typing });
     ensure(res, 204);
   }
 }

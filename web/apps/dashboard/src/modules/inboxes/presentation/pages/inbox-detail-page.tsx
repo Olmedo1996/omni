@@ -5,7 +5,7 @@ import { FormError } from '@omni/ui/components/form-alert';
 import { PageContainer, PageHeader } from '@omni/ui/components/page-header';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { AssignmentQueueSection } from '@/modules/assignments';
@@ -45,6 +45,25 @@ loadLazyTexts();
 
 const MEMBER_TABS: readonly TabId[] = ['general', 'members', 'assignment', 'connection'];
 const ADMIN_TABS: readonly TabId[] = [...MEMBER_TABS, 'health', 'webhooks'];
+/** A web chat inbox (spec 0028): its own settings come after General, for admins only. */
+const WEBCHAT_TABS: readonly TabId[] = [
+  'general',
+  'appearance',
+  'prechat',
+  'security',
+  'install',
+  'members',
+  'assignment',
+  'connection',
+  'health',
+  'webhooks',
+];
+const WEBCHAT_SECTIONS = ['appearance', 'prechat', 'security', 'install'] as const;
+type WebchatTab = (typeof WEBCHAT_SECTIONS)[number];
+const isWebchatTab = (tab: TabId): tab is WebchatTab => (WEBCHAT_SECTIONS as readonly string[]).includes(tab);
+
+// Only web chat inboxes use these tabs: they load when one opens.
+const WebchatSection = lazy(() => import('./webchat-tabs').then((m) => ({ default: m.WebchatSection })));
 const timeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
 /** /settings/inboxes/$inboxId (spec 0008 §9): General, Members and Connection tabs. */
@@ -91,13 +110,24 @@ export function InboxDetailPage() {
           </AlertDescription>
         </Alert>
       ) : null}
-      <InboxTabs tabs={data.myAccess === 'admin' ? ADMIN_TABS : MEMBER_TABS} selected={tab} onSelect={setTab}>
+      <InboxTabs
+        tabs={
+          data.myAccess !== 'admin' ? MEMBER_TABS : data.connection.provider === 'webchat' ? WEBCHAT_TABS : ADMIN_TABS
+        }
+        selected={tab}
+        onSelect={setTab}
+      >
         {tab === 'general' ? <GeneralTab id={inboxId} /> : null}
         {tab === 'members' ? <MembersTab id={inboxId} /> : null}
         {tab === 'assignment' ? <AssignmentTab id={inboxId} /> : null}
         {tab === 'connection' ? <ConnectionTab id={inboxId} /> : null}
         {tab === 'health' && data.myAccess === 'admin' ? <HealthTab id={inboxId} /> : null}
         {tab === 'webhooks' && data.myAccess === 'admin' ? <WebhooksTab id={inboxId} /> : null}
+        {isWebchatTab(tab) && data.myAccess === 'admin' && data.connection.provider === 'webchat' ? (
+          <Suspense fallback={<p role="status">{t('common.loading')}</p>}>
+            <WebchatSection inboxId={inboxId} section={tab} timeZone={timeZone()} />
+          </Suspense>
+        ) : null}
       </InboxTabs>
     </PageContainer>
   );

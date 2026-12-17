@@ -1,0 +1,148 @@
+package http
+
+import (
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/Olmedo1996/omni/internal/modules/webchat/app"
+)
+
+type prechatJSON struct {
+	Enabled bool   `json:"enabled"`
+	Message string `json:"message"`
+	Name    string `json:"name"`
+	Email   string `json:"email"`
+	Phone   string `json:"phone"`
+}
+
+type agentJSON struct {
+	ID   uuid.UUID `json:"id"`
+	Name string    `json:"name"`
+}
+
+type configJSON struct {
+	InboxName       string      `json:"inbox_name"`
+	Color           string      `json:"color"`
+	WelcomeTitle    string      `json:"welcome_title"`
+	WelcomeTagline  string      `json:"welcome_tagline"`
+	ReplyTime       string      `json:"reply_time"`
+	Position        string      `json:"position"`
+	Locale          string      `json:"locale"`
+	Prechat         prechatJSON `json:"prechat"`
+	EmailCollect    bool        `json:"email_collect"`
+	EndConversation bool        `json:"end_conversation"`
+	HMACRequired    bool        `json:"hmac_required"`
+	Online          bool        `json:"online"`
+	Agents          []agentJSON `json:"agents"`
+}
+
+type visitorJSON struct {
+	ID              uuid.UUID `json:"id"`
+	Verified        bool      `json:"verified"`
+	HasName         bool      `json:"has_name"`
+	HasEmail        bool      `json:"has_email"`
+	HasPhone        bool      `json:"has_phone"`
+	HasConversation bool      `json:"has_conversation"`
+}
+
+// sessionJSON: token is null when the page keeps the token it sent.
+type sessionJSON struct {
+	Token     *string     `json:"token"`
+	WidgetURL string      `json:"widget_url"`
+	Config    configJSON  `json:"config"`
+	Visitor   visitorJSON `json:"visitor"`
+}
+
+type conversationJSON struct {
+	ID       uuid.UUID `json:"id"`
+	Status   string    `json:"status"`
+	Resolved bool      `json:"resolved"`
+	LastSeq  int64     `json:"last_seq"`
+}
+
+type messageJSON struct {
+	ID         uuid.UUID `json:"id"`
+	Seq        int64     `json:"seq"`
+	From       string    `json:"from"`
+	Body       string    `json:"body"`
+	SenderName *string   `json:"sender_name"`
+	Status     string    `json:"status"`
+	CreatedAt  time.Time `json:"created_at"`
+}
+
+type threadJSON struct {
+	Conversation *conversationJSON `json:"conversation"`
+	Messages     []messageJSON     `json:"messages"`
+	More         bool              `json:"more"`
+	SeenSeq      int64             `json:"seen_seq"`
+}
+
+// sentResponse: message is null when the message was dropped (blocked contact), which the
+// widget shows as sent like any other (spec 0007).
+type sentResponse struct {
+	Message        *messageJSON `json:"message"`
+	ConversationID *uuid.UUID   `json:"conversation_id"`
+	AskEmail       bool         `json:"ask_email"`
+}
+
+func toSession(s app.Session, widgetURL string) sessionJSON {
+	out := sessionJSON{WidgetURL: widgetURL, Visitor: toVisitor(s.Visitor), Config: toConfig(s.Config)}
+	if s.Token != "" {
+		out.Token = &s.Token
+	}
+	return out
+}
+
+func toConfig(c app.PublicConfig) configJSON {
+	st := c.Settings
+	out := configJSON{
+		InboxName: c.InboxName, Color: st.Color, WelcomeTitle: st.WelcomeTitle, WelcomeTagline: st.WelcomeTagline,
+		ReplyTime: st.ReplyTime, Position: st.Position, Locale: st.Locale,
+		Prechat: prechatJSON{
+			Enabled: st.PrechatEnabled, Message: st.PrechatMessage,
+			Name: string(st.PrechatName), Email: string(st.PrechatEmail), Phone: string(st.PrechatPhone),
+		},
+		EmailCollect: st.EmailCollect, EndConversation: st.EndConversation, HMACRequired: st.HMACRequired,
+		Online: c.Online, Agents: make([]agentJSON, 0, len(c.Agents)),
+	}
+	for _, a := range c.Agents {
+		out.Agents = append(out.Agents, agentJSON{ID: a.ID, Name: a.Name})
+	}
+	return out
+}
+
+func toVisitor(v app.VisitorState) visitorJSON {
+	return visitorJSON{
+		ID: v.ID, Verified: v.Verified, HasName: v.HasName, HasEmail: v.HasEmail, HasPhone: v.HasPhone,
+		HasConversation: v.HasConversation,
+	}
+}
+
+func toConversation(c app.Conversation) conversationJSON {
+	return conversationJSON{ID: c.ID, Status: c.Status, Resolved: c.Resolved, LastSeq: c.LastSeq}
+}
+
+func toMessage(m app.Message, names map[uuid.UUID]string) messageJSON {
+	out := messageJSON{ID: m.ID, Seq: m.Seq, From: "agent", Body: m.Body, Status: m.Delivery, CreatedAt: m.CreatedAt.UTC()}
+	if m.Incoming {
+		out.From = "visitor"
+	} else if m.SenderID != nil {
+		if n, ok := names[*m.SenderID]; ok {
+			out.SenderName = &n
+		}
+	}
+	return out
+}
+
+func toThread(t app.Thread) threadJSON {
+	out := threadJSON{Messages: make([]messageJSON, 0, len(t.Messages)), More: t.More, SeenSeq: t.SeenSeq}
+	if t.Conversation != nil {
+		c := toConversation(*t.Conversation)
+		out.Conversation = &c
+	}
+	for _, m := range t.Messages {
+		out.Messages = append(out.Messages, toMessage(m, t.Agents))
+	}
+	return out
+}
