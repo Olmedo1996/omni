@@ -6,7 +6,8 @@
 #   bash scripts/prod-local.sh smoke  # comprueba la instalación levantada (lo que hace el CI)
 #   bash scripts/prod-local.sh reset  # para todo y borra datos, imágenes locales y .env.local
 # Usa deploy/compose/.env.local y el proyecto omni-prod-local, así no toca tu entorno de
-# desarrollo (puertos 8880, 8443 y 8026 para Mailpit).
+# desarrollo (puertos 8880, 8443 y 8026 para Mailpit). El chat web queda en
+# https://widget.localhost:8443.
 set -euo pipefail
 cd "$(dirname "$0")/../deploy/compose"
 export OMNI_ENV_FILE=.env.local COMPOSE_PROJECT_NAME=omni-prod-local
@@ -37,6 +38,10 @@ smoke() {
   check "healthz" "$(req -o /dev/null -w '%{http_code}' $base/healthz)" 200
   check "dashboard" "$(req -o /dev/null -w '%{http_code}' $base/inbox)" 200
   check "asset que no existe" "$(req -o /dev/null -w '%{http_code}' $base/assets/no-existe.js)" 404
+  # El chat web desde su propio host (spec 0028): sdk.js, y nada del dashboard.
+  wreq() { curl -sk --noproxy localhost --resolve widget.localhost:8443:127.0.0.1 "$@"; }
+  check "chat web: sdk.js" "$(wreq -o /dev/null -w '%{http_code}' https://widget.localhost:8443/widget/sdk.js)" 200
+  check "chat web: sin dashboard" "$(wreq -o /dev/null -w '%{http_code}' https://widget.localhost:8443/inbox)" 404
   code="$(compose logs api | grep -o '"setup_code":"[^"]*"' | tail -1 | cut -d'"' -f4)"
   [[ -n "$code" ]] || { echo "FALLO no encuentro setup_code en el log de api (¿ya estaba configurada?)" >&2; exit 1; }
   check "primera empresa (/setup)" "$(req -o /dev/null -w '%{http_code}' -X POST $base/api/v1/setup \
@@ -82,13 +87,15 @@ case "${1:-}" in
       # shellcheck source=deploy/compose/scripts/lib.sh
       ( source scripts/lib.sh
         env_set HTTP_PORT 8880; env_set HTTPS_PORT 8443; env_set MAILPIT_UI_PORT 8026
-        env_set APP_PUBLIC_URL https://localhost:8443 )
+        env_set APP_PUBLIC_URL https://localhost:8443
+        env_set WIDGET_PUBLIC_URL https://widget.localhost:8443 )
     fi
     compose up -d --wait
     compose run --rm cli config check --connect
     cat <<MSG
 
 Listo: https://localhost:8443 (el navegador avisará del certificado local: acéptalo).
+  Chat web: https://widget.localhost:8443/widget/sdk.js (acepta también su certificado).
   Primera empresa: abre https://localhost:8443/setup con el código de
     docker compose -p omni-prod-local logs api | grep setup_code
   Emails enviados: http://127.0.0.1:8026

@@ -44,6 +44,28 @@
 	}
 }
 
+# Chat web (spec 0028): sdk.js, la página del iframe y su API, servidos por la API desde su
+# propio host. Sin "frame-ancestors 'none'": la API pone en /widget/frame la lista de sitios
+# de cada widget. Cualquier otra ruta da 404 (el dashboard nunca se sirve aquí). Tu proxy
+# le pasa el tráfico de WIDGET_DOMAIN con su cabecera Host intacta.
+http://{$WIDGET_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		-Server
+	}
+
+	handle /widget/* {
+		reverse_proxy api:8080
+	}
+
+	handle {
+		respond 404
+	}
+}
+
 # Solo dentro del contenedor (sin puerto publicado): healthcheck de Docker.
 :9180 {
 	respond /health "ok" 200

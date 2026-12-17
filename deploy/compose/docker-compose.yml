@@ -16,6 +16,8 @@ x-omni-env: &omni-env
   LOG_LEVEL: ${LOG_LEVEL:-info}
   DATABASE_URL: postgres://${APP_DB_USER:-omni_api}:${APP_DB_PASSWORD:?Falta APP_DB_PASSWORD en .env}@postgres:5432/${POSTGRES_DB:-omni}?sslmode=disable
   APP_PUBLIC_URL: ${APP_PUBLIC_URL:-https://${DOMAIN:?Falta DOMAIN en .env}}   # solo se cambia para probar con otro puerto
+  # Origen del chat web (spec 0028): su propio host, servido por la API a través de Caddy.
+  WIDGET_PUBLIC_URL: ${WIDGET_PUBLIC_URL:-https://${WIDGET_DOMAIN:-widget.${DOMAIN}}}
   AUTH_SECRET: ${AUTH_SECRET:?Falta AUTH_SECRET en .env}
   SECRETS_ENCRYPTION_KEYS: ${SECRETS_ENCRYPTION_KEYS:?Falta SECRETS_ENCRYPTION_KEYS en .env}
   VALKEY_URL: redis://:${VALKEY_PASSWORD:?Falta VALKEY_PASSWORD en .env}@valkey:6379/0
@@ -121,6 +123,7 @@ services:
     restart: unless-stopped
     environment:
       DOMAIN: ${DOMAIN}
+      WIDGET_DOMAIN: ${WIDGET_DOMAIN:-widget.${DOMAIN}}
       ACME_EMAIL: ${ACME_EMAIL:?Falta ACME_EMAIL en .env}
     ports:
       - "${HTTP_PORT:-80}:80"

@@ -172,11 +172,15 @@ func (c visitorConnector) Open(ctx context.Context, kick func(string)) (*app.Cli
 	if err := c.m.hub.Register(cl); err != nil {
 		return nil, err
 	}
+	widgetSockets.Add(ctx, 1)
 	c.m.visitorsSeen(ctx, g.Tenant, []uuid.UUID{g.Visitor})
 	return cl, nil
 }
 
-func (c visitorConnector) Close(cl *app.Client) { c.m.hub.Unregister(cl) }
+func (c visitorConnector) Close(cl *app.Client) {
+	c.m.hub.Unregister(cl)
+	widgetSockets.Add(context.Background(), -1)
+}
 
 // visitorsSeen reports the visitors as present; a failure is logged only.
 func (m *Module) visitorsSeen(ctx context.Context, tenant uuid.UUID, visitors []uuid.UUID) {
