@@ -1,6 +1,6 @@
 # 0028 · Widget web de chat en vivo
 
-**Estado:** Draft · **Módulo dueño:** channels (proveedor `webchat`) con integrations (conexión, secretos) y una app nueva `web/apps/widget` · **Depende de:** 0012, 0013, 0017, 0023, 0027 · **Fecha:** 2026-12-17
+**Estado:** Approved (Diego, 2026-12-17) · **Módulo dueño:** channels (proveedor `webchat`) con integrations (conexión, secretos) y una app nueva `web/apps/widget` · **Depende de:** 0012, 0013, 0017, 0023, 0027 · **Fecha:** 2026-12-17
 
 > Backlog: línea 0021 `channel-webchat` de la [0000](../0000-mvp-scope/spec.md#16-backlog-ordenado-de-specs) (Ch10, W1–W7, D4). Lleva el número 0028 porque 0021 a 0027 ya están usados.
 > Referencias: [chatwoot-web-widget](../../docs/research/chatwoot-web-widget.md) (comportamiento de Chatwoot v4.20.3), [chatwoot-features](../../docs/research/chatwoot-features.md) §2.6.1, [chatwoot-issues](../../docs/research/chatwoot-issues.md) #11804 y #11162, [03](../../docs/plan/03_ARQUITECTURA_ESCALA_SEGURIDAD.md) (widget en otro origen, `postMessage` estricto, HMAC), [04](../../docs/plan/04_ESTRUCTURA_REPO_MODULAR.md) (`web/apps/widget`), [ADR-0027](../../docs/adr/0027-license.md) (widget MIT), [ADR-0028](../../docs/adr/0028-initial-channels.md), [JOURNEYS](../../docs/JOURNEYS.md) D4. Solo comportamiento; no se copia código.
@@ -183,9 +183,17 @@ Errores: `401 identity_required`, `403 origin_not_allowed`, `403 widget_disabled
 - Guía `docs/guides/webchat/README.md` con pasos para probar en local con una página de ejemplo.
 
 ## 14. Clarificaciones
-Ninguna todavía.
+Diego aprobó las 8 recomendaciones de §15 («Aprobar las 8», 2026-12-17):
+- P1 adjuntos → R: spec propia de adjuntos para todos los canales justo después; el widget sale con texto y emojis.
+- P2 origen → R: subdominio propio servido por el mismo binario; en local, otro puerto.
+- P3 librería → R: Preact con CSS propio, ADR y presupuesto de 60 KB gzip (app) y 5 KB (cargador).
+- P4 anónimo → identificado → R: se une solo con HMAC válido; fórmula HMAC-SHA256 hexadecimal, compatible con Chatwoot.
+- P5 formulario previo → R: nombre, email y teléfono activables y obligatorios; tarjeta de email activa por defecto; campos personalizados después.
+- P6 saludo y horario → R: en la spec de reglas de automatización.
+- P7 aviso por email → R: aviso «tienes una respuesta» con enlace, como mucho uno cada 30 min por conversación y solo si el visitante no tiene el widget abierto; contestar por email con el canal de email.
+- P8 SDK → R: API propia `window.Omni` versión 1 y tabla de equivalencias con Chatwoot en la guía.
 
-## 15. Preguntas abiertas
+## 15. Preguntas abiertas (decididas, ver §14)
 Cada una con mi recomendación.
 
 1. **Adjuntos**. Omni todavía no guarda adjuntos en ningún canal (WhatsApp y Telegram muestran una tarjeta). ¿Los hacemos dentro de esta spec solo para el widget, o en una spec propia de adjuntos para todos los canales justo después?
