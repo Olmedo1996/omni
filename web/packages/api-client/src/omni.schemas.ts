@@ -625,6 +625,8 @@ export interface ProviderField {
   /** config values are stored as they are and shown to admins; secret values are stored encrypted and never returned. */
   kind: ProviderFieldKind;
   required: boolean;
+  /** omni makes the value itself (for example the identity secret of a web widget); screens do not ask for it. */
+  generated?: boolean;
 }
 
 /**

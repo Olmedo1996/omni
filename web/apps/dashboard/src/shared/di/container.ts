@@ -59,7 +59,6 @@ import { createSignup, type Signup } from '@/modules/identity/application/use-ca
 import { createUpdateProfile, type UpdateProfile } from '@/modules/identity/application/use-cases/update-profile';
 import { createVerifyEmail, type VerifyEmail } from '@/modules/identity/application/use-cases/verify-email';
 import type { IdentityApiPort } from '@/modules/identity/ports/identity-api-port';
-import { HttpInboxesApiAdapter } from '@/modules/inboxes/adapters/http-inboxes-api-adapter';
 import {
   type AddInboxMembers,
   type ArchiveInbox,
@@ -91,6 +90,7 @@ import {
   type UpdateInboxMember,
 } from '@/modules/inboxes/application/use-cases/inboxes';
 import type { InboxesApiPort } from '@/modules/inboxes/ports/inboxes-api-port';
+import type { WebchatApiPort } from '@/modules/inboxes/ports/webchat-api-port';
 import type { WebhooksApiPort } from '@/modules/inboxes/ports/webhooks-api-port';
 import type { RepliesApiPort } from '@/modules/replies/ports/replies-api-port';
 import { HttpSsoApiAdapter } from '@/modules/sso/adapters/http-sso-api-adapter';
@@ -178,6 +178,8 @@ export interface Container {
   assignments: AssignmentsApiPort;
   /** Webhook diagnostics of an inbox (spec 0017); used directly, no use-case wrappers. */
   webhooks: WebhooksApiPort;
+  /** Settings and installation of a web widget inbox (spec 0028); used directly. */
+  webchat: WebchatApiPort;
   contacts: {
     list: ListContacts;
     get: GetContactUseCase;
@@ -271,6 +273,7 @@ export interface ContainerPorts {
   repliesApi: RepliesApiPort;
   assignmentsApi: AssignmentsApiPort;
   webhooksApi: WebhooksApiPort;
+  webchatApi: WebchatApiPort;
   teamsApi: TeamsApiPort;
   ssoApi: SsoApiPort;
   invitationTokens: InvitationTokenStore;
@@ -280,7 +283,11 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
   const ports: ContainerPorts = {
     identityApi: overrides.identityApi ?? new HttpIdentityApiAdapter(),
     tenancyApi: overrides.tenancyApi ?? new HttpTenancyApiAdapter(),
-    inboxesApi: overrides.inboxesApi ?? new HttpInboxesApiAdapter(),
+    inboxesApi:
+      overrides.inboxesApi ??
+      lazyPort(() =>
+        import('@/modules/inboxes/adapters/http-inboxes-api-adapter').then((m) => new m.HttpInboxesApiAdapter()),
+      ),
     contactsApi: overrides.contactsApi ?? new HttpContactsApiAdapter(),
     conversationsApi:
       overrides.conversationsApi ??
@@ -305,6 +312,11 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
       overrides.webhooksApi ??
       lazyPort(() =>
         import('@/modules/inboxes/adapters/http-webhooks-api-adapter').then((m) => new m.HttpWebhooksApiAdapter()),
+      ),
+    webchatApi:
+      overrides.webchatApi ??
+      lazyPort(() =>
+        import('@/modules/inboxes/adapters/http-webchat-api-adapter').then((m) => new m.HttpWebchatApiAdapter()),
       ),
     teamsApi:
       overrides.teamsApi ??
@@ -334,6 +346,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
     replies: ports.repliesApi,
     assignments: ports.assignmentsApi,
     webhooks: ports.webhooksApi,
+    webchat: ports.webchatApi,
     sso: ports.ssoApi,
     contacts: {
       list: createListContacts(contacts),

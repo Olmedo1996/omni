@@ -1,9 +1,7 @@
 import { Button } from '@omni/ui/components/button';
 import { ConfirmDialog } from '@omni/ui/components/confirm-dialog';
 import { FormError, FormStatus } from '@omni/ui/components/form-alert';
-import { Input } from '@omni/ui/components/input';
 import { SectionCard } from '@omni/ui/components/section-card';
-import { CheckIcon, CopyIcon } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -12,6 +10,7 @@ import { type Message, useTranslateMessage } from '@/shared/i18n/message';
 
 import type { Inbox, Provider } from '../../domain/inbox';
 import { useProviderText } from '../view-models/provider-text';
+import { CopyField } from './copy-field';
 import { ProviderFields } from './provider-fields';
 import { StatusBadge } from './status-badge';
 
@@ -54,7 +53,7 @@ export function ConnectionPanel(props: ConnectionPanelProps) {
   // config entries that are not fields the admin typed.
   const typed = new Set(provider?.fields.map((f) => f.key));
   const reported = provider ? Object.entries(c.config ?? {}).filter(([k, v]) => !typed.has(k) && v !== '') : [];
-  const secrets = provider?.fields.filter((f) => f.kind === 'secret') ?? [];
+  const secrets = provider?.fields.filter((f) => f.kind === 'secret' && !f.generated) ?? [];
   const registers = provider?.capabilities.webhookRegistration === true;
   return (
     <div className="flex flex-col gap-4">
@@ -213,29 +212,6 @@ function Registration({ inbox, timeZone, registering, registerError, onRegisterW
   );
 }
 
-/** A read-only value to paste somewhere else, with a button to copy it. */
-function CopyField({ value, label, help }: { value: string; label: string; help: string }) {
-  const { t } = useTranslation();
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    await navigator.clipboard.writeText(value);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-  return (
-    <div className="flex flex-col gap-2">
-      <p className="text-muted-foreground text-sm">{help}</p>
-      <div className="flex gap-2">
-        <Input readOnly value={value} aria-label={label} onFocus={(e) => e.target.select()} />
-        <Button type="button" variant="outline" onClick={() => void copy()}>
-          {copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
-          <span role="status">{copied ? t('inboxes.connection.copied') : t('inboxes.connection.copy')}</span>
-        </Button>
-      </div>
-    </div>
-  );
-}
-
 function ReconnectForm({
   inbox,
   provider,
@@ -252,7 +228,12 @@ function ReconnectForm({
     e.preventDefault();
     const config: Record<string, string> = {};
     const credentials: Record<string, string> = {};
-    for (const f of provider.fields) (f.kind === 'secret' ? credentials : config)[f.key] = values[f.key] ?? '';
+    for (const f of provider.fields) {
+      // A generated secret is made again by omni; a generated config value (the widget's id) is kept.
+      if (f.kind === 'secret') {
+        if (!f.generated) credentials[f.key] = values[f.key] ?? '';
+      } else config[f.key] = values[f.key] ?? '';
+    }
     if (await onReconnect(config, credentials)) {
       setValues({ ...inbox.connection.config });
     }

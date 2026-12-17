@@ -1,7 +1,24 @@
 import { type KeyboardEvent, type ReactNode, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
-export type TabId = 'general' | 'members' | 'assignment' | 'connection' | 'health' | 'webhooks';
+export type TabId =
+  | 'general'
+  | 'members'
+  | 'assignment'
+  | 'connection'
+  | 'health'
+  | 'webhooks'
+  | 'appearance'
+  | 'prechat'
+  | 'security'
+  | 'install';
+
+type WebchatTab = 'appearance' | 'prechat' | 'security' | 'install';
+
+// The web chat tabs take their names from the web chat texts, which load with the page.
+function isWebchatTab(tab: TabId): tab is WebchatTab {
+  return tab === 'appearance' || tab === 'prechat' || tab === 'security' || tab === 'install';
+}
 
 /**
  * Tabs with the keyboard pattern of WAI-ARIA: arrows, Home and End move between them, and only
@@ -58,7 +75,7 @@ export function InboxTabs({
             onKeyDown={(e) => move(e, index)}
             className="-mb-px border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground aria-selected:border-primary aria-selected:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
           >
-            {t(`inboxes.detail.${tab}`)}
+            {isWebchatTab(tab) ? t(`webchat.${tab}.title`) : t(`inboxes.detail.${tab}`)}
           </button>
         ))}
       </div>

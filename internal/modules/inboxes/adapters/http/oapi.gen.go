@@ -564,7 +564,9 @@ type ProviderCapabilities struct {
 
 // ProviderField defines model for ProviderField.
 type ProviderField struct {
-	Key string `json:"key"`
+	// Generated omni makes the value itself (for example the identity secret of a web widget); screens do not ask for it.
+	Generated *bool  `json:"generated,omitempty"`
+	Key       string `json:"key"`
 
 	// Kind config values are stored as they are and shown to admins; secret values are stored encrypted and never returned.
 	Kind     ProviderFieldKind `json:"kind"`

@@ -184,6 +184,13 @@ export const inboxes = {
       },
       hints: { bot_token: '@BotFather gives it to you when you create the bot with /newbot.' },
     },
+    webchat: {
+      name: 'Web chat',
+      fields: { website_url: 'Site address' },
+      hints: {
+        website_url: 'For example https://shop.example.com. The code to paste shows once the inbox is created.',
+      },
+    },
   },
   errors: {
     forbidden: 'Your role does not allow this.',

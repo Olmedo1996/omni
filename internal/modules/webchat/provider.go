@@ -54,10 +54,10 @@ func (Provider) Capabilities() integrations.Capabilities {
 func (Provider) Fields() []integrations.Field {
 	return []integrations.Field{
 		{Key: FieldWebsiteURL, Kind: integrations.KindConfig, Required: true},
-		{Key: FieldWidgetID, Kind: integrations.KindConfig},
-		{Key: domain.CredSecret, Kind: integrations.KindSecret},
-		{Key: domain.CredPrevious, Kind: integrations.KindSecret},
-		{Key: domain.CredPreviousUntil, Kind: integrations.KindSecret},
+		{Key: FieldWidgetID, Kind: integrations.KindConfig, Generated: true},
+		{Key: domain.CredSecret, Kind: integrations.KindSecret, Generated: true},
+		{Key: domain.CredPrevious, Kind: integrations.KindSecret, Generated: true},
+		{Key: domain.CredPreviousUntil, Kind: integrations.KindSecret, Generated: true},
 	}
 }
 

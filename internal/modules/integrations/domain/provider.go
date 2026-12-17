@@ -30,6 +30,8 @@ type Field struct {
 	Key      string
 	Kind     Kind
 	Required bool
+	// Generated values are made by omni, never typed: the screens do not ask for them.
+	Generated bool
 }
 
 // Account is what a provider understands of the data a person sent: the stable id of the

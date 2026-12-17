@@ -119,7 +119,9 @@ export function CreateInboxPage() {
     if (!provider) return;
     const config: Record<string, string> = {};
     const credentials: Record<string, string> = {};
-    for (const f of provider.fields) (f.kind === 'secret' ? credentials : config)[f.key] = fields[f.key] ?? '';
+    for (const f of provider.fields) {
+      if (!f.generated) (f.kind === 'secret' ? credentials : config)[f.key] = fields[f.key] ?? '';
+    }
     const reopen = Number.parseInt(settings.reopenWindowDays, 10);
     const { value: created, error } = await create.run({
       provider: provider.key,

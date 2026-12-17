@@ -21,7 +21,7 @@ export interface ProviderFieldsProps {
 
 /**
  * The fields a channel asks for, generated from `GET /providers`. `secret` ones are password
- * inputs that the browser must not fill or remember.
+ * inputs that the browser must not fill or remember. Fields omni makes itself are not shown.
  */
 export function ProviderFields({ provider, values, onChange, errors, idPrefix, disabled }: ProviderFieldsProps) {
   const { t } = useTranslation();
@@ -29,31 +29,33 @@ export function ProviderFields({ provider, values, onChange, errors, idPrefix, d
   const text = useProviderText();
   return (
     <FieldGroup>
-      {provider.fields.map((f) => {
-        const secret = f.kind === 'secret';
-        return (
-          <TextField
-            key={f.key}
-            id={`${idPrefix}-${f.key}`}
-            name={f.key}
-            label={text.field(provider.key, f.key)}
-            type={secret ? 'password' : 'text'}
-            autoComplete={secret ? 'new-password' : 'off'}
-            autoCapitalize="none"
-            spellCheck={false}
-            required={f.required}
-            disabled={disabled}
-            value={values[f.key] ?? ''}
-            onChange={(e) => onChange(f.key, e.target.value)}
-            hint={
-              [text.hint(provider.key, f.key), secret ? t('inboxes.wizard.account.secretHint') : undefined]
-                .filter(Boolean)
-                .join(' ') || undefined
-            }
-            error={translate(errors[`${secret ? 'credentials' : 'config'}.${f.key}`])}
-          />
-        );
-      })}
+      {provider.fields
+        .filter((f) => !f.generated)
+        .map((f) => {
+          const secret = f.kind === 'secret';
+          return (
+            <TextField
+              key={f.key}
+              id={`${idPrefix}-${f.key}`}
+              name={f.key}
+              label={text.field(provider.key, f.key)}
+              type={secret ? 'password' : 'text'}
+              autoComplete={secret ? 'new-password' : 'off'}
+              autoCapitalize="none"
+              spellCheck={false}
+              required={f.required}
+              disabled={disabled}
+              value={values[f.key] ?? ''}
+              onChange={(e) => onChange(f.key, e.target.value)}
+              hint={
+                [text.hint(provider.key, f.key), secret ? t('inboxes.wizard.account.secretHint') : undefined]
+                  .filter(Boolean)
+                  .join(' ') || undefined
+              }
+              error={translate(errors[`${secret ? 'credentials' : 'config'}.${f.key}`])}
+            />
+          );
+        })}
     </FieldGroup>
   );
 }

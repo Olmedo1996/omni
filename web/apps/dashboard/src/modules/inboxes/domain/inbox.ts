@@ -69,6 +69,8 @@ export interface ProviderField {
   /** `secret` values are sent once, stored encrypted and never shown again. */
   kind: 'config' | 'secret';
   required: boolean;
+  /** omni makes the value itself (a web widget's id and identity secret): never asked for. */
+  generated: boolean;
 }
 
 /** What a channel supports (spec 0020); the screens adapt to these, never to the provider key. */

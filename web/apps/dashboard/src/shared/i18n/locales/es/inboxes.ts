@@ -181,6 +181,13 @@ export const inboxes = {
       },
       hints: { bot_token: 'Te lo da @BotFather al crear el bot con /newbot.' },
     },
+    webchat: {
+      name: 'Chat web',
+      fields: { website_url: 'Dirección del sitio' },
+      hints: {
+        website_url: 'Por ejemplo https://tienda.ejemplo.com. El código para pegar aparece al crear la bandeja.',
+      },
+    },
   },
   errors: {
     forbidden: 'Tu rol no permite hacer esto.',

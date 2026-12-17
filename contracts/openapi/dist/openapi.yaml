@@ -5910,6 +5910,9 @@ components:
           description: config values are stored as they are and shown to admins; secret values are stored encrypted and never returned.
         required:
           type: boolean
+        generated:
+          type: boolean
+          description: omni makes the value itself (for example the identity secret of a web widget); screens do not ask for it.
     Provider:
       type: object
       description: A channel that can be connected and the fields it needs.

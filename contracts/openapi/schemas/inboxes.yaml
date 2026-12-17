@@ -17,6 +17,9 @@ ProviderField:
       description: config values are stored as they are and shown to admins; secret values are stored encrypted and never returned.
     required:
       type: boolean
+    generated:
+      type: boolean
+      description: omni makes the value itself (for example the identity secret of a web widget); screens do not ask for it.
 ProviderCapabilities:
   type: object
   description: What the channel supports (spec 0020). The interface adapts to these, never to the provider key.
