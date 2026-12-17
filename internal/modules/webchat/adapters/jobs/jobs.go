@@ -31,13 +31,16 @@ func (NoticeArgs) Kind() string { return "webchat.notice" }
 // TenantID is the company of the contact.
 func (a NoticeArgs) TenantID() uuid.UUID { return a.Tenant }
 
-// InsertOpts makes replies close together share one pending job. A retry after a failed
-// send finds the notice claimed and sends nothing, so nobody gets two.
+// InsertOpts makes replies close together share one job. A reply that comes while the job
+// runs needs no job of its own: the notice that run sends covers it, and the 30-minute
+// limit would hold a second one anyway. A retry after a failed send finds the notice
+// claimed and sends nothing, so nobody gets two. River requires the running state here.
 func (NoticeArgs) InsertOpts() river.InsertOpts {
 	return river.InsertOpts{
 		MaxAttempts: 3,
 		UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: []rivertype.JobState{
-			rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateScheduled, rivertype.JobStateRetryable,
+			rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRunning,
+			rivertype.JobStateScheduled, rivertype.JobStateRetryable,
 		}},
 	}
 }
