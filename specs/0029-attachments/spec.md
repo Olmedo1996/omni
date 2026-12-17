@@ -74,7 +74,7 @@ El panel y el widget piden `GET …/attachments/{id}/content` (P1). El servidor 
 
 ### Alternativos y de fallo
 - **Ubicación con coordenadas fuera de rango** (latitud fuera de −90..90 o longitud fuera de −180..180): se guarda el texto y no las coordenadas; el panel muestra la tarjeta sin mapa.
-- **Sin servidor de mapas** (`MAP_TILES_URL` vacío) o las teselas no cargan: la tarjeta muestra el nombre, la dirección y los enlaces, sin el mapa.
+- **Sin servidor de mapas** (`MAP_TILES_URL=off`) o las teselas no cargan: la tarjeta muestra el nombre, la dirección y los enlaces, sin el mapa.
 - **Archivo de un tipo que la bandeja no acepta** (P9): si llega por WhatsApp o Telegram, Omni no lo descarga; el adjunto queda `failed` con motivo `kind_not_accepted` y la conversación muestra «El cliente envió un archivo comprimido y esta bandeja no los acepta.». Por el widget, el selector solo ofrece los tipos aceptados y el servidor responde 415 `attachment_kind_not_accepted`.
 - **Archivo demasiado grande o de tipo no permitido**: 413 o 415 al subir, con el límite en el error. Desde un proveedor: el adjunto queda `failed` con motivo `too_large` o `type_not_allowed`, y el panel dice «El archivo es demasiado grande para Omni. Ábrelo en WhatsApp.».
 - **El proveedor no entrega el medio** (token caducado, medio borrado, 404): reintentos con espera creciente; al agotarse, `failed` con motivo `unavailable`. Un 401 de Meta además marca la salud del canal como hace hoy la comprobación de 0023.
@@ -98,7 +98,7 @@ El panel y el widget piden `GET …/attachments/{id}/content` (P1). El servidor 
 10. **Borrado**: borrar un inbox, una conversación o la empresa borra sus adjuntos (fila en cascada; el archivo en S3 lo borra el job `attachments.sweep` a partir de una tabla de borrados pendientes, nunca dentro de la transacción).
 11. Los logs nunca llevan el nombre del archivo ni su contenido; sí el id, el tamaño y el tipo.
 12. **Ubicación**: un mensaje `location` guarda latitud y longitud (las dos o ninguna, dentro de rango), y nombre y dirección opcionales (máx. 255 cada uno). Una ubicación no es un adjunto: no pasa por S3 ni cuenta para el límite de archivos. Los logs nunca llevan coordenadas.
-13. **Mapa**: el navegador del agente pide las teselas al servidor de `MAP_TILES_URL` (por defecto las teselas públicas de OpenStreetMap, sin clave). Ese servidor ve la IP del agente y la zona del mapa; con `MAP_TILES_URL` vacío no se pide nada fuera de Omni. El mapa siempre muestra «© OpenStreetMap», como pide su política de uso, y una instalación con mucho tráfico debe apuntar a un servidor propio o a un proveedor (MapTiler, Stadia, Thunderforest) con su clave en la URL.
+13. **Mapa**: el navegador del agente pide las teselas al servidor de `MAP_TILES_URL` (por defecto las teselas públicas de OpenStreetMap, sin clave). Ese servidor ve la IP del agente y la zona del mapa; con `MAP_TILES_URL=off` no se pide nada fuera de Omni. El mapa siempre muestra «© OpenStreetMap», como pide su política de uso, y una instalación con mucho tráfico debe apuntar a un servidor propio o a un proveedor (MapTiler, Stadia, Thunderforest) con su clave en la URL.
 14. **Tipos que acepta la bandeja** (P9): cada bandeja guarda qué clases de archivo acepta de los clientes: `image`, `audio`, `video`, `document`, `archive` (comprimidos: ZIP). Por defecto todas menos `archive`. Solo afecta a lo que entra (WhatsApp, Telegram, widget); los agentes pueden mandar cualquier tipo de §5.3. Cambiarlo no toca los archivos ya guardados.
 
 ## 6. Concurrencia e idempotencia
@@ -209,7 +209,7 @@ Siguiendo libredesk (comportamiento) y `docs/design/UX_PRINCIPLES.md`:
 - [ ] Dado un widget con adjuntos desactivados, cuando el visitante intenta subir, entonces recibe 403 y no ve el botón.
 - [ ] Dado el compose de producción, cuando se instala con `scripts/init-env.sh`, entonces S3 arranca con su bucket y el humo de `prod-local.sh` sube y descarga un archivo.
 - [ ] Dado un contacto de WhatsApp que manda una ubicación con nombre, cuando llega el webhook, entonces la conversación muestra el mapa con el pin, el nombre, la dirección y los enlaces a OpenStreetMap y Google Maps.
-- [ ] Dado `MAP_TILES_URL` vacío, cuando llega una ubicación, entonces la tarjeta muestra los enlaces sin mapa y el navegador no pide nada fuera de Omni.
+- [ ] Dado `MAP_TILES_URL=off`, cuando llega una ubicación, entonces la tarjeta muestra los enlaces sin mapa y el navegador no pide nada fuera de Omni.
 - [ ] Dada una bandeja que no acepta comprimidos, cuando un contacto manda un ZIP, entonces Omni no lo descarga y la conversación dice que la bandeja no los acepta.
 - [ ] Dada una bandeja que solo acepta imágenes, cuando el visitante del widget elige un PDF, entonces el selector no lo ofrece y el servidor responde 415 si llega igual.
 - [ ] `make check` en verde y el presupuesto inicial del panel sigue bajo 250 KB.
@@ -221,7 +221,7 @@ Siguiendo libredesk (comportamiento) y `docs/design/UX_PRINCIPLES.md`:
 - `config check` (0025) exige `S3_*` y comprueba el bucket al arrancar; si S3 no responde, la API arranca igual y las subidas dan 503.
 - Dependencia nueva: AWS SDK for Go v2 (módulo `s3`), ya aceptada en ADR-0032; solo se importa en `internal/platform/storage`.
 - Los mensajes de medio que entraron antes de esta spec no tienen archivo: siguen mostrando la tarjeta de hoy.
-- Variable nueva `MAP_TILES_URL` (por defecto `https://tile.openstreetmap.org/{z}/{x}/{y}.png`); `scripts/init-env.sh` la deja con ese valor y la guía de self-hosting explica la política de uso de OpenStreetMap y cómo cambiar de servidor o dejarla vacía.
+- Variable nueva `MAP_TILES_URL` (por defecto `https://tile.openstreetmap.org/{z}/{x}/{y}.png`); `scripts/init-env.sh` la deja con ese valor y la guía de self-hosting explica la política de uso de OpenStreetMap y cómo cambiar de servidor o quitar el mapa con `off`.
 - Las bandejas existentes quedan aceptando todo menos comprimidos.
 - Guía local `docs/guides/attachments/README.md` y filas nuevas en la guía de self-hosting (copia de seguridad del volumen de S3).
 

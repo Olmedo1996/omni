@@ -87,6 +87,8 @@ type Config struct {
 	SSO SSO
 	// Widget configures the web chat widget (spec 0028).
 	Widget Widget
+	// Storage configures attachment files and location maps (spec 0029).
+	Storage Storage
 	// PublicBaseURL is the public base of the webhook URLs (PUBLIC_BASE_URL, spec 0021): a
 	// tunnel to the local backend in development, the public domain in production. Nil
 	// means the webhooks hang from APP_PUBLIC_URL. See WebhookBaseURL.
@@ -216,6 +218,9 @@ func LoadFrom(role Role, getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 	if err := loadSSO(&cfg, getenv); err != nil {
+		return Config{}, err
+	}
+	if err := loadStorage(&cfg, getenv); err != nil {
 		return Config{}, err
 	}
 	if err := loadWidget(&cfg, getenv); err != nil {

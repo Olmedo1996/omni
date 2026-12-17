@@ -21,6 +21,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/platform/db"
 	"github.com/Olmedo1996/omni/internal/platform/mail"
 	"github.com/Olmedo1996/omni/internal/platform/ratelimit"
+	"github.com/Olmedo1996/omni/internal/platform/storage"
 )
 
 const configUsage = `usage: omni config check [--connect]   validate the configuration of api, worker and migrate
@@ -96,6 +97,9 @@ func configCheck(ctx context.Context, getenv func(string) string, connect bool, 
 	if cfg, has := cfgs[config.RoleAPI]; has && cfg.Widget.Origin() == "" {
 		_, _ = fmt.Fprintln(out, "note  WIDGET_PUBLIC_URL is not set: the web widget cannot be installed (spec 0028)")
 	}
+	if cfg, has := cfgs[config.RoleAPI]; has && !cfg.Storage.Configured() {
+		_, _ = fmt.Fprintln(out, "note  S3_BUCKET is not set: attachments are off (spec 0029)")
+	}
 
 	if connect {
 		if cfg, has := cfgs[config.RoleAPI]; has {
@@ -104,6 +108,9 @@ func configCheck(ctx context.Context, getenv func(string) string, connect bool, 
 				line("valkey", pingValkey(ctx, cfg.ValkeyURL))
 			}
 			line("smtp", checkSMTP(ctx, cfg.SMTP))
+			if cfg.Storage.Configured() {
+				line("s3 bucket", pingStorage(ctx, cfg.Storage))
+			}
 		}
 		if cfg, has := cfgs[config.RoleMigrate]; has {
 			line("database (owner of the tables)", pingDB(ctx, cfg.MigrationDatabaseURL))
@@ -126,6 +133,16 @@ func pingDB(ctx context.Context, url string) error {
 	}
 	defer pool.Close()
 	return db.Ping(ctx, pool)
+}
+
+func pingStorage(ctx context.Context, cfg config.Storage) error {
+	store, err := storage.New(storage.FromConfig(cfg))
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, checkTimeout)
+	defer cancel()
+	return store.Ping(ctx)
 }
 
 func pingValkey(ctx context.Context, url string) error {

@@ -31,6 +31,13 @@ linters:
               desc: platform no conoce los módulos; inviértelo con una interfaz o regístralo en bootstrap
             - pkg: github.com/Olmedo1996/omni/internal/bootstrap
               desc: platform no conoce el composition root
+        aws-only-in-storage:
+          # ADR-0032: el SDK de AWS solo se importa en internal/platform/storage.
+          list-mode: lax
+          files: ["$all", "!**/internal/platform/storage/**"]
+          deny:
+            - pkg: github.com/aws
+              desc: usa internal/platform/storage (ADR-0032)
         domain-pure:
           list-mode: lax
           files: ["**/internal/modules/*/domain/**"]
