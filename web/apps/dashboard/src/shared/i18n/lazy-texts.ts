@@ -2,18 +2,21 @@
 // pages few people open, such as admin settings, belong here: the rest ships with the app.
 // The replies texts (spec 0024) and the bulk actions texts (spec 0026) are here too: they load
 // with the inbox, itself a lazy page. So do the automatic assignment texts (spec 0027), apart from
-// the availability, which the user menu shows everywhere, and the web chat settings (spec 0028).
+// the availability, which the user menu shows everywhere, the web chat settings (spec 0028) and the
+// attachment and location texts (spec 0029).
 // The page imports `loadLazyTexts` from this file's module and calls it at module level, so
 // the texts are there before its first render, in both languages.
 import i18n from './index';
 
 import { assignment as enAssignment } from './locales/en/assignment';
+import { attachments as enAttachments } from './locales/en/attachments';
 import { bulk as enBulk } from './locales/en/bulk';
 import { inboxHealth as enInboxHealth } from './locales/en/inbox-health';
 import { replies as enReplies } from './locales/en/replies';
 import { ssoSettings as enSsoSettings } from './locales/en/sso-settings';
 import { webchat as enWebchat } from './locales/en/webchat';
 import { assignment as esAssignment } from './locales/es/assignment';
+import { attachments as esAttachments } from './locales/es/attachments';
 import { bulk as esBulk } from './locales/es/bulk';
 import { inboxHealth as esInboxHealth } from './locales/es/inbox-health';
 import { replies as esReplies } from './locales/es/replies';
@@ -28,6 +31,7 @@ export const lazyTexts = {
     bulk: esBulk,
     assignment: esAssignment,
     webchat: esWebchat,
+    attachments: esAttachments,
   },
   en: {
     ssoSettings: enSsoSettings,
@@ -36,6 +40,7 @@ export const lazyTexts = {
     bulk: enBulk,
     assignment: enAssignment,
     webchat: enWebchat,
+    attachments: enAttachments,
   },
 };
 

@@ -81,3 +81,14 @@ export function useTemplates(inboxId: string, enabled: boolean) {
     staleTime: 60_000,
   });
 }
+
+/** What the storage allows (spec 0029): it changes only with the server's configuration. */
+export function useFileSettings() {
+  const c = useContainer();
+  return useQuery({
+    queryKey: [...CONVERSATIONS_KEY, 'file-settings'],
+    queryFn: () => c.conversations.fileSettings(),
+    staleTime: 30 * 60_000,
+    retry: false,
+  });
+}

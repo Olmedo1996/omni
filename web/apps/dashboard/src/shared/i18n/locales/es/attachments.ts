@@ -1,0 +1,40 @@
+// Attachment and location texts (spec 0029): they load with the inbox, see ../../lazy-texts.ts.
+export const attachments = {
+  files: {
+    uploading: 'Subiendo {{name}}…',
+    uploaded: '{{name}} está listo para enviar.',
+    remove: 'Quitar {{name}}',
+    unsupported: 'Este canal no puede enviar este archivo. Quítalo para enviar.',
+    tooLarge: 'No se adjuntó {{names}}: supera el máximo de {{max}}.',
+    tooMany: 'Cada mensaje lleva hasta 10 archivos; {{count}} quedaron fuera.',
+    downloading: 'Descargando archivo…',
+    download: 'Descargar {{name}}',
+    open: 'Ver {{name}} en grande',
+    retry: 'Reintentar',
+    loadFailed: 'No se pudo cargar {{name}}.',
+    failed: {
+      too_large: 'El archivo supera el tamaño que acepta Omni y no se descargó.',
+      type_not_allowed: 'Este tipo de archivo no está permitido y no se descargó.',
+      unavailable: 'No se pudo descargar el archivo. Pide al cliente que lo envíe de nuevo.',
+    },
+    notAccepted: {
+      image: 'El cliente envió una imagen y esta bandeja no las acepta.',
+      audio: 'El cliente envió un audio y esta bandeja no los acepta.',
+      video: 'El cliente envió un vídeo y esta bandeja no los acepta.',
+      document: 'El cliente envió un documento y esta bandeja no los acepta.',
+      archive: 'El cliente envió un archivo comprimido y esta bandeja no los acepta.',
+    },
+    changeKinds: 'Cambiar los archivos que acepta',
+    viewer: 'Imagen {{index}} de {{total}}',
+    previous: 'Imagen anterior',
+    next: 'Imagen siguiente',
+    close: 'Cerrar',
+  },
+  location: {
+    map: 'Mapa de {{place}}',
+    coordinates: '{{latitude}}, {{longitude}}',
+    openOsm: 'Abrir en OpenStreetMap',
+    openGoogle: 'Abrir en Google Maps',
+    attribution: '© OpenStreetMap',
+  },
+};
