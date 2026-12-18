@@ -173,6 +173,16 @@ func TestPanel_SendsFilesToWhatsApp(t *testing.T) {
 	require.Equal(t, http.StatusConflict, rec.Code, rec.Body.String())
 	require.Contains(t, rec.Body.String(), "attachment_not_available")
 
+	// An image over WhatsApp's 5 MB is refused at send time, naming the file so the composer
+	// can mark it, and nothing is stored.
+	big := append(append([]byte{}, pic.Body...), make([]byte, 6<<20)...)
+	up3 := testkit.Decode[uploaded](t, w.admin.Upload(uploads, "file", "grande.png", big), http.StatusCreated)
+	rec = w.send(conv.ID, `{"kind":"message","client_message_id":"f-3","attachment_ids":["`+up3.ID+`"]}`)
+	require.Equal(t, http.StatusUnprocessableEntity, rec.Code, rec.Body.String())
+	require.Contains(t, rec.Body.String(), "attachment_not_supported_by_channel")
+	require.Contains(t, rec.Body.String(), `"attachment_id":"`+up3.ID+`"`)
+	require.Equal(t, 0, w.e.Count(`SELECT count(*) FROM messages WHERE client_message_id = 'f-3'`))
+
 	list := testkit.Decode[struct {
 		Items []sentWithFiles `json:"items"`
 	}](t, w.admin.Do(http.MethodGet, "/api/v1/conversations/"+conv.ID+"/messages", ""), http.StatusOK)

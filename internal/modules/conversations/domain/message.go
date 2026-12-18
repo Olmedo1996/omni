@@ -163,6 +163,17 @@ var (
 	ErrUnknownProviderMessage = errors.New("conversations: no message with that provider id")
 )
 
+// AttachmentNotSupportedError names the file the channel cannot send, so the composer can mark
+// it. It matches ErrAttachmentNotSupported with errors.Is.
+type AttachmentNotSupportedError struct{ ID uuid.UUID }
+
+func (e *AttachmentNotSupportedError) Error() string { return ErrAttachmentNotSupported.Error() }
+
+// Is lets errors.Is(err, ErrAttachmentNotSupported) match it.
+func (e *AttachmentNotSupportedError) Is(target error) bool {
+	return target == ErrAttachmentNotSupported
+}
+
 // Attachment is a file of a message as the API shows it (spec 0029).
 type Attachment struct {
 	ID                          uuid.UUID

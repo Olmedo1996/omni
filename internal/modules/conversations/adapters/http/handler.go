@@ -90,7 +90,12 @@ func ToHTTP(err error) error {
 		{domain.ErrAttachmentNotSupported, http.StatusUnprocessableEntity, "attachment_not_supported_by_channel", "This channel cannot send one of the files (too large or of a type it does not take)."},
 	} {
 		if errors.Is(err, m.err) {
-			return httpx.NewError(m.status, m.code, m.detail)
+			e := httpx.NewError(m.status, m.code, m.detail)
+			var unsupported *domain.AttachmentNotSupportedError
+			if errors.As(err, &unsupported) {
+				e.Meta = map[string]string{"attachment_id": unsupported.ID.String()}
+			}
+			return e
 		}
 	}
 	return httpx.ServiceUnavailable(err)

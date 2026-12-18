@@ -77,7 +77,7 @@ func (s *Service) linkFiles(ctx context.Context, a Actor, m *domain.Message, ids
 	if caps != nil && caps.FileFits != nil {
 		for _, f := range files {
 			if !caps.FileFits(f.ContentType, f.Size) {
-				return domain.ErrAttachmentNotSupported
+				return &domain.AttachmentNotSupportedError{ID: f.ID}
 			}
 		}
 	}
