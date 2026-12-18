@@ -141,6 +141,13 @@ func (r *fakeRepo) GetForUpdate(_ context.Context, tenant, id uuid.UUID) (domain
 	return r.get(tenant, id)
 }
 
+func (r *fakeRepo) GetForAssignment(_ context.Context, tenant, id uuid.UUID) (domain.Inbox, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.rec("lock_inbox_assignment")
+	return r.get(tenant, id)
+}
+
 func (r *fakeRepo) GetForShare(_ context.Context, tenant, id uuid.UUID) (domain.Inbox, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

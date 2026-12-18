@@ -46,6 +46,8 @@ type Inbox struct {
 type Inboxes interface {
 	// Get returns domain.ErrNotFound when the inbox is not one of the company.
 	Get(ctx context.Context, inbox uuid.UUID) (Inbox, error)
+	// Lock is Get that also takes the lock the assignments of the inbox take turns on.
+	Lock(ctx context.Context, inbox uuid.UUID) (Inbox, error)
 	IsMember(ctx context.Context, inbox, user uuid.UUID) (bool, error)
 	MemberIDs(ctx context.Context, inbox uuid.UUID) ([]uuid.UUID, error)
 	// AutoAssignMemberIDs are the members that receive its conversations automatically.

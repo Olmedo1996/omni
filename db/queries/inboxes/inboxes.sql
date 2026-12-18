@@ -17,6 +17,12 @@ WHERE i.tenant_id = @tenant_id AND i.id = @id;
 -- Takes the row lock: archive and reconnect serialise on it (spec 0008 §6).
 SELECT * FROM inboxes WHERE tenant_id = @tenant_id AND id = @id FOR UPDATE;
 
+-- name: GetInboxForAssignment :one
+-- Spec 0027: automatic assignments of one inbox take turns on this lock, so each one reads
+-- the limit and the loads the one before left. NO KEY UPDATE lets new conversations of
+-- the inbox (their foreign key takes KEY SHARE) arrive meanwhile.
+SELECT * FROM inboxes WHERE tenant_id = @tenant_id AND id = @id FOR NO KEY UPDATE;
+
 -- name: GetInboxForShare :one
 -- Adding members only needs the inbox not to be archived meanwhile.
 SELECT * FROM inboxes WHERE tenant_id = @tenant_id AND id = @id FOR SHARE;

@@ -90,6 +90,12 @@ func (m *Module) Get(ctx context.Context, id uuid.UUID) (Inbox, error) {
 	return m.svc.GetInbox(ctx, id)
 }
 
+// LockForAssignment returns the inbox and takes the lock that automatic assignments of the
+// inbox take turns on (spec 0027), in the transaction of ctx.
+func (m *Module) LockForAssignment(ctx context.Context, id uuid.UUID) (Inbox, error) {
+	return m.svc.LockForAssignment(ctx, id)
+}
+
 // ByConnection returns the inbox a connection feeds.
 func (m *Module) ByConnection(ctx context.Context, connectionID uuid.UUID) (Inbox, error) {
 	return m.svc.ByConnection(ctx, connectionID)

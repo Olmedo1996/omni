@@ -22,13 +22,13 @@ func (s *Service) RunInbox(ctx context.Context, tenant, inbox uuid.UUID) error {
 	start := s.d.Clock.Now()
 	defer func() { s.m.took(ctx, s.d.Clock.Now().Sub(start)) }()
 	for range domain.MaxPasses {
-		in, ids, err := s.queue(ctx, inbox)
+		ids, err := s.queue(ctx, inbox)
 		if err != nil || len(ids) == 0 {
 			return err
 		}
 		assigned := 0
 		for _, id := range ids {
-			ok, err := s.assignOne(ctx, inbox, in, id)
+			ok, err := s.assignOne(ctx, inbox, id)
 			if err != nil {
 				return err
 			}
@@ -44,12 +44,10 @@ func (s *Service) RunInbox(ctx context.Context, tenant, inbox uuid.UUID) error {
 }
 
 // queue reads the inbox and its queue, and marks the conversations too old to hand out.
-func (s *Service) queue(ctx context.Context, inbox uuid.UUID) (Inbox, []uuid.UUID, error) {
-	var in Inbox
+func (s *Service) queue(ctx context.Context, inbox uuid.UUID) ([]uuid.UUID, error) {
 	var ids []uuid.UUID
 	err := s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
-		var err error
-		in, err = s.d.Inboxes.Get(ctx, inbox)
+		in, err := s.d.Inboxes.Get(ctx, inbox)
 		if errors.Is(err, domain.ErrNotFound) {
 			return nil
 		}
@@ -63,16 +61,25 @@ func (s *Service) queue(ctx context.Context, inbox uuid.UUID) (Inbox, []uuid.UUI
 		ids, err = s.d.Conversations.WaitingIDs(ctx, inbox, since, domain.BatchSize)
 		return err
 	})
-	return in, ids, err
+	return ids, err
 }
 
-// assignOne hands out one waiting conversation, or records why it waits. The conversation
-// row is locked first and then the availability row of the person chosen: every job takes
-// them in that order, so none waits on another in a circle, and two jobs that chose the
-// same person count their load one after the other.
-func (s *Service) assignOne(ctx context.Context, inbox uuid.UUID, in Inbox, id uuid.UUID) (bool, error) {
+// assignOne hands out one waiting conversation, or records why it waits. The inbox row is
+// locked first, then the conversation row and then the availability row of the person
+// chosen: every job takes them in that order, so none waits on another in a circle, and
+// two jobs that chose the same person count their load one after the other.
+func (s *Service) assignOne(ctx context.Context, inbox uuid.UUID, id uuid.UUID) (bool, error) {
 	assigned := false
 	err := s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+		// The assignments of the inbox take turns: each one ranks with the loads the one
+		// before left and with the limit as it is now, not as it was when the pass began.
+		in, err := s.d.Inboxes.Lock(ctx, inbox)
+		if errors.Is(err, domain.ErrNotFound) {
+			return nil
+		}
+		if err != nil || !in.AutoAssign || in.Archived {
+			return err
+		}
 		w, found, err := s.d.Conversations.LockWaiting(ctx, id)
 		if err != nil || !found {
 			return err // taken by hand meanwhile, resolved, or held by someone else

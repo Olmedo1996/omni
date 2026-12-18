@@ -43,6 +43,15 @@ var _ app.Inboxes = inboxesAdapter{}
 
 func (a inboxesAdapter) Get(ctx context.Context, inbox uuid.UUID) (app.Inbox, error) {
 	in, err := a.m.Get(ctx, inbox)
+	return toInbox(in, err)
+}
+
+func (a inboxesAdapter) Lock(ctx context.Context, inbox uuid.UUID) (app.Inbox, error) {
+	in, err := a.m.LockForAssignment(ctx, inbox)
+	return toInbox(in, err)
+}
+
+func toInbox(in inboxes.Inbox, err error) (app.Inbox, error) {
 	switch {
 	case errors.Is(err, inboxes.ErrNotFound):
 		return app.Inbox{}, domain.ErrNotFound
