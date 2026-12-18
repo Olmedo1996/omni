@@ -182,6 +182,15 @@ jobs:
         run: pnpm -C web/apps/dashboard exec playwright install --with-deps chromium
       - if: steps.pw-cache.outputs.cache-hit == 'true'
         run: pnpm -C web/apps/dashboard exec playwright install-deps chromium
+      # S3 de los adjuntos (spec 0029), con su bucket: un service no acepta el comando de RustFS.
+      - name: S3 para adjuntos (RustFS)
+        run: |
+          docker run -d --name s3 -p 9000:9000 -e RUSTFS_ACCESS_KEY=omni -e RUSTFS_SECRET_KEY=omni-dev-secret \
+            rustfs/rustfs:1.0.6 /data
+          aws_cli() { docker run --rm --network host -e AWS_ACCESS_KEY_ID=omni -e AWS_SECRET_ACCESS_KEY=omni-dev-secret \
+            -e AWS_DEFAULT_REGION=us-east-1 amazon/aws-cli:2.42.1 --endpoint-url http://127.0.0.1:9000 "$@"; }
+          for _ in $(seq 60); do aws_cli s3 ls >/dev/null 2>&1 && break; sleep 1; done
+          aws_cli s3 mb s3://omni-attachments
       # El mismo script que `make e2e` en local; aquí la infraestructura son los services del job.
       - name: E2E (backend con proveedores falsos + Playwright)
         env: { E2E_INFRA: external }

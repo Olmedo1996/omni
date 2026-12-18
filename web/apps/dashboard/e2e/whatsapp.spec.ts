@@ -465,3 +465,112 @@ test('a connected agent receives a new conversation by themselves, and while Bus
   await expect(page.getByText(agent.email)).toHaveCount(0);
   await agent.context.close();
 });
+
+// Spec 0029 runs here too, for the same reason: a picture with its caption, a location drawn
+// with tiles from a test server, and a ZIP the inbox does not accept, from the fake Meta.
+test('a contact sends a picture, a location and a ZIP, and the agent sees each one', async ({ page }) => {
+  const up = await page.request.get(`${META}/_fake/sent`).catch(() => null);
+  test.skip(!up?.ok(), 'the fake Meta is not running (make whatsapp-fake)');
+  await page.request.post(`${META}/_fake/token`, { data: { token: TOKEN, ok: true } });
+
+  // The backend runs with MAP_TILES_URL=https://tiles.e2e.test/{z}/{x}/{y}.png (scripts/e2e.sh):
+  // the browser gets the tiles from here, never from OpenStreetMap.
+  const tiles: string[] = [];
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+    'base64',
+  );
+  await page.route('https://tiles.e2e.test/**', (route) => {
+    tiles.push(route.request().url());
+    return route.fulfill({ status: 200, contentType: 'image/png', body: png });
+  });
+
+  const stamp = Date.now();
+  const name = `WhatsApp archivos ${stamp}`;
+  const contact = `Dora ${stamp}`;
+  const from = `549118${String(stamp).slice(-7)}`;
+
+  await login(page);
+  await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
+  await useDemoCompany(page);
+
+  const create = async () => {
+    await page.goto('/settings/inboxes/new');
+    await page.getByRole('radio', { name: 'WhatsApp' }).check();
+    await page.getByRole('button', { name: 'Siguiente' }).click();
+    await page.getByLabel('Identificador del número de teléfono').fill('100000000000001');
+    await page.getByLabel('Identificador de la cuenta de WhatsApp Business').fill('200000000000001');
+    await page.getByLabel('Token de acceso').fill(TOKEN);
+    await page.getByLabel('Clave secreta de la app').fill(APP_SECRET);
+    await page.getByRole('button', { name: 'Siguiente' }).click();
+    await page.getByLabel('Nombre', { exact: true }).fill(name);
+    await page.getByRole('button', { name: 'Siguiente' }).click();
+    await page.getByRole('checkbox', { name: /dev@omni\.local/ }).check();
+    await page.getByRole('button', { name: 'Crear bandeja' }).click();
+  };
+  await create();
+  const taken = page.getByRole('link', { name: 'Ver la bandeja que la tiene' });
+  await expect(page.getByRole('heading', { name }).or(taken)).toBeVisible();
+  if (await taken.isVisible()) {
+    await taken.click();
+    await page.getByRole('button', { name: 'Archivar bandeja' }).click();
+    await page.getByRole('button', { name: 'Sí, archivar' }).click();
+    await expect(page.getByRole('heading', { name: 'Bandejas' })).toBeVisible();
+    await create();
+    await expect(page.getByRole('heading', { name })).toBeVisible();
+  }
+  // The new inbox accepts every kind but archives (spec 0029 §9).
+  await expect(page.getByRole('checkbox', { name: 'Imágenes' })).toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Comprimidos (ZIP)' })).not.toBeChecked();
+  await page.getByRole('tab', { name: 'Conexión' }).click();
+  const webhook = await page.getByRole('textbox', { name: 'URL del webhook' }).inputValue();
+  expect((await page.request.post(`${META}/_fake/webhook`, { data: { url: webhook } })).ok()).toBe(true);
+
+  const send = async (data: Record<string, unknown>) => {
+    const inbound = await page.request.post(`${META}/_fake/inbound`, { data: { from, name: contact, ...data } });
+    expect(((await inbound.json()) as { omni_status: number }).omni_status).toBe(200);
+  };
+  await send({ file: 'image', caption: `Así llegó la caja ${stamp}` });
+  await send({ latitude: -34.6037, longitude: -58.3816, place: 'Obelisco', address: 'Av. 9 de Julio s/n' });
+  await send({ file: 'archive' });
+
+  await page.goto('/');
+  await page.getByRole('link').filter({ hasText: contact }).first().click();
+  const thread = page.getByRole('log');
+
+  // The picture shows once it is downloaded, with its caption, and opens large.
+  await expect(thread.getByText(`Así llegó la caja ${stamp}`)).toBeVisible();
+  const open = thread.getByRole('button', { name: /^Ver .+ en grande$/ });
+  await expect(open).toBeVisible({ timeout: 15_000 });
+  await expect
+    .poll(() => open.locator('img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0))
+    .toBe(true);
+  await open.click();
+  await expect(page.getByRole('dialog').getByRole('img')).toBeVisible();
+  await page.getByRole('button', { name: 'Cerrar' }).click();
+
+  // The location: the map from the test tiles and the two links.
+  const map = thread.getByRole('link', { name: 'Mapa de Obelisco' });
+  await expect(map).toBeVisible();
+  await expect.poll(() => tiles.length).toBeGreaterThan(0);
+  await expect(thread.getByText('Av. 9 de Julio s/n')).toBeVisible();
+  await expect(thread.getByRole('link', { name: 'Abrir en OpenStreetMap' })).toHaveAttribute(
+    'href',
+    /openstreetmap\.org.*-34\.6037/,
+  );
+  await expect(thread.getByRole('link', { name: 'Abrir en Google Maps' })).toHaveAttribute(
+    'href',
+    /google\.com\/maps.*-34\.6037/,
+  );
+
+  // The ZIP is not downloaded: the thread says so, and the admin can change the kinds.
+  await expect(thread.getByText('El cliente envió un archivo comprimido y esta bandeja no los acepta.')).toBeVisible();
+  await expect(thread.getByRole('link', { name: 'Cambiar los archivos que acepta' })).toBeVisible();
+
+  // Leave the fake number free for the next run.
+  await page.goto('/settings/inboxes');
+  await page.getByRole('link', { name: `Abrir ${name}` }).click();
+  await page.getByRole('button', { name: 'Archivar bandeja' }).click();
+  await page.getByRole('button', { name: 'Sí, archivar' }).click();
+  await expect(page.getByRole('heading', { name: 'Bandejas' })).toBeVisible();
+});
