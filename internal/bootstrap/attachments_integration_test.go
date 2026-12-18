@@ -57,6 +57,11 @@ func TestWhatsApp_IncomingFilesAndPlaces(t *testing.T) {
 			WHERE a.tenant_id = $1 AND m.provider_message_id = 'wamid.PIC' AND a.status = 'ready'
 			AND a.kind = 'image' AND a.content_type = 'image/png' AND a.size_bytes = $2`, w.tenant, len(pic.Body)) == 1
 	})
+	// Meta delivers the same webhook again: still one message and one file.
+	w.post(whatsapptest.Webhook(waNumber, []whatsapptest.Inbound{{WAMID: "wamid.PIC", From: "5491100000001",
+		Name: "Ana", Type: "image", MediaID: "m-pic", MimeType: pic.MimeType, At: now}}, nil))
+	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM attachments a JOIN messages m ON m.id = a.message_id
+		WHERE a.tenant_id = $1 AND m.provider_message_id = 'wamid.PIC'`, w.tenant), "a redelivered webhook adds no file")
 	keys := s3.Keys()
 	require.Len(t, keys, 1)
 	got, _ := s3.Object(keys[0])
