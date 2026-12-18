@@ -1,6 +1,7 @@
 package channels_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -66,11 +67,33 @@ func TestInboundEventValidate(t *testing.T) {
 		"bad status":     func(e *channels.InboundEvent) { e.Kind = channels.KindStatus; e.Status = "exploded" },
 		"no time":        func(e *channels.InboundEvent) { e.OccurredAt = time.Time{} },
 		"event id large": func(e *channels.InboundEvent) { e.EventID = string(make([]byte, 300)) },
+		"media no ref":   func(e *channels.InboundEvent) { e.Media = []channels.InboundMedia{{Filename: "a.pdf"}} },
+		"media negative": func(e *channels.InboundEvent) { e.Media = []channels.InboundMedia{{Ref: "f", Size: -1}} },
+		"too much media": func(e *channels.InboundEvent) {
+			e.Media = make([]channels.InboundMedia, channels.MaxMedia+1)
+			for i := range e.Media {
+				e.Media[i].Ref = "f"
+			}
+		},
+		"bad location": func(e *channels.InboundEvent) { e.Location = &channels.InboundLocation{Latitude: 91} },
 	} {
 		t.Run(name, func(t *testing.T) {
 			e := ok
 			mut(&e)
 			require.Error(t, e.Validate())
 		})
+	}
+}
+
+func TestNewLocation(t *testing.T) {
+	l := channels.NewLocation(-34.6, -58.38, "  Obelisco ", "Av. 9 de Julio")
+	require.NotNil(t, l)
+	require.Equal(t, "Obelisco", l.Name, "trimmed")
+	require.Equal(t, "Av. 9 de Julio", l.Address)
+	long := channels.NewLocation(0, 0, strings.Repeat("a", 400), "")
+	require.NotNil(t, long)
+	require.Len(t, long.Name, channels.MaxLocationField, "cut to the limit")
+	for _, c := range [][2]float64{{91, 0}, {-91, 0}, {0, 181}, {0, -181}} {
+		require.Nil(t, channels.NewLocation(c[0], c[1], "", ""), c)
 	}
 }

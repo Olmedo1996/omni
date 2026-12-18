@@ -203,8 +203,8 @@ func TestParse_WholeBatch(t *testing.T) {
 		require.Equal(t, phoneID, e.AccountRef)
 		byID[e.EventID] = e
 	}
-	// 9 messages - 1 reaction + 3 statuses - 1 unknown status.
-	require.Len(t, evs, 10)
+	// 12 messages - 1 reaction + 3 statuses - 1 unknown status.
+	require.Len(t, evs, 13)
 
 	text := byID["wamid.T1"]
 	require.Equal(t, channels.KindMessage, text.Kind)
@@ -220,8 +220,18 @@ func TestParse_WholeBatch(t *testing.T) {
 	require.Equal(t, "la factura", img.Text)
 	require.Equal(t, "Beto", img.ContactName)
 
-	require.Equal(t, "presupuesto.pdf", byID["wamid.D1"].Text)
-	require.Equal(t, "-34.603700,-58.381600", byID["wamid.L1"].Text)
+	require.Equal(t, []channels.InboundMedia{{Ref: "m1", MimeType: "image/jpeg", Class: "image"}}, img.Media)
+
+	doc := byID["wamid.D1"]
+	require.Empty(t, doc.Text, "a document's text is its caption only")
+	require.Len(t, doc.Media, 1)
+	require.Equal(t, "m2", doc.Media[0].Ref)
+	require.Equal(t, "presupuesto.pdf", doc.Media[0].Filename)
+	loc := byID["wamid.L1"]
+	require.Equal(t, "-34.603700,-58.381600", loc.Text)
+	require.NotNil(t, loc.Location)
+	require.InDelta(t, -34.6037, loc.Location.Latitude, 1e-9)
+	require.InDelta(t, -58.3816, loc.Location.Longitude, 1e-9)
 	require.Equal(t, "Carla, Dani", byID["wamid.C1"].Text)
 	require.Equal(t, channels.ContentText, byID["wamid.B1"].ContentType)
 	require.Equal(t, "Sí, confirmo", byID["wamid.B1"].Text)
@@ -230,6 +240,13 @@ func TestParse_WholeBatch(t *testing.T) {
 	require.Equal(t, "wamid.U1", unsupported.MessageID, "an own event id, so the real content resent under the same wamid is not a repeat")
 	require.Equal(t, channels.ContentAudio, byID["wamid.A1"].ContentType)
 	require.Empty(t, byID["wamid.A1"].Text)
+	require.Equal(t, []channels.InboundMedia{{Ref: "m4", MimeType: "audio/ogg", Class: "voice"}}, byID["wamid.V1"].Media,
+		"a voice note keeps its class and the mime type without parameters")
+	place := byID["wamid.P1"].Location
+	require.NotNil(t, place)
+	require.Equal(t, "Obelisco", place.Name)
+	require.Equal(t, "Av. 9 de Julio", place.Address)
+	require.Nil(t, byID["wamid.Q1"].Location, "coordinates out of range keep only the text")
 	_, reaction := byID["wamid.R1"]
 	require.False(t, reaction, "reactions are dropped")
 

@@ -146,8 +146,8 @@ func TestParse_MapsEachKindOfContent(t *testing.T) {
 		{"video note", "", channels.ContentVideo, "", map[string]any{"video_note": map[string]any{"file_id": "a"}}},
 		{"animation", "", channels.ContentVideo, "", map[string]any{"animation": map[string]any{"file_id": "a"}, "document": map[string]any{"file_id": "a", "file_name": "x.gif"}}},
 		{"voice", "", channels.ContentAudio, "", map[string]any{"voice": map[string]any{"file_id": "a"}}},
-		{"audio", "", channels.ContentAudio, "Soda Stereo De música ligera", map[string]any{"audio": map[string]any{"file_id": "a", "performer": "Soda Stereo", "title": "De música ligera"}}},
-		{"document", "", channels.ContentDocument, "factura.pdf", map[string]any{"document": map[string]any{"file_id": "a", "file_name": "factura.pdf"}}},
+		{"audio", "", channels.ContentAudio, "", map[string]any{"audio": map[string]any{"file_id": "a", "performer": "Soda Stereo", "title": "De música ligera"}}},
+		{"document", "", channels.ContentDocument, "", map[string]any{"document": map[string]any{"file_id": "a", "file_name": "factura.pdf"}}},
 		{"sticker", "", channels.ContentSticker, "😀", map[string]any{"sticker": map[string]any{"emoji": "😀"}}},
 		{"location", "", channels.ContentLocation, "-34.603722,-58.381592", map[string]any{"location": map[string]any{"latitude": -34.603722, "longitude": -58.381592}}},
 		{"venue", "", channels.ContentLocation, "Obelisco, Av. 9 de Julio", map[string]any{"location": map[string]any{"latitude": 1, "longitude": 1}, "venue": map[string]any{"title": "Obelisco", "address": "Av. 9 de Julio"}}},
@@ -165,6 +165,56 @@ func TestParse_MapsEachKindOfContent(t *testing.T) {
 			require.Empty(t, evs[0].ContactPhone, "a shared contact's phone is never the sender's")
 		})
 	}
+}
+
+func TestParse_ReadsFilesAndPlaces(t *testing.T) {
+	from := telegramtest.From{ID: 42, FirstName: "Ana"}
+	parse := func(extra map[string]any) channels.InboundEvent {
+		t.Helper()
+		evs, err := telegram.Parse(telegramtest.Update(1, from, 9, "", time.Unix(1_765_000_000, 0), extra))
+		require.NoError(t, err)
+		require.Len(t, evs, 1)
+		return evs[0]
+	}
+
+	photo := parse(map[string]any{"photo": []any{
+		map[string]any{"file_id": "small", "width": 90, "height": 60, "file_size": 1000},
+		map[string]any{"file_id": "big", "width": 1280, "height": 853, "file_size": 90000},
+		map[string]any{"file_id": "mid", "width": 320, "height": 213, "file_size": 9000},
+	}})
+	require.Equal(t, []channels.InboundMedia{{Ref: "big", MimeType: "image/jpeg", Size: 90000, Class: "image"}}, photo.Media,
+		"the largest size, which Telegram encodes as JPEG")
+
+	doc := parse(map[string]any{"document": map[string]any{
+		"file_id": "d1", "file_name": "factura.pdf", "mime_type": "application/pdf", "file_size": 2048,
+	}, "caption": "la de marzo"})
+	require.Equal(t, "la de marzo", doc.Text)
+	require.Equal(t, []channels.InboundMedia{{Ref: "d1", Filename: "factura.pdf", MimeType: "application/pdf", Size: 2048, Class: "document"}}, doc.Media)
+
+	voice := parse(map[string]any{"voice": map[string]any{"file_id": "v1", "mime_type": "audio/ogg"}})
+	require.Equal(t, "voice", voice.Media[0].Class)
+
+	anim := parse(map[string]any{"animation": map[string]any{"file_id": "g1"}, "document": map[string]any{"file_id": "g1"}})
+	require.Len(t, anim.Media, 1, "an animation is one file, not also a document")
+	require.Equal(t, "animation", anim.Media[0].Class)
+
+	sticker := parse(map[string]any{"sticker": map[string]any{"file_id": "s1", "emoji": "x"}})
+	require.Equal(t, "x", sticker.Text)
+	require.Equal(t, "s1", sticker.Media[0].Ref)
+
+	venue := parse(map[string]any{
+		"location": map[string]any{"latitude": -34.6, "longitude": -58.38},
+		"venue": map[string]any{"title": "Obelisco", "address": "Av. 9 de Julio",
+			"location": map[string]any{"latitude": -34.6, "longitude": -58.38}},
+	})
+	require.Equal(t, &channels.InboundLocation{Latitude: -34.6, Longitude: -58.38, Name: "Obelisco", Address: "Av. 9 de Julio"}, venue.Location)
+
+	pin := parse(map[string]any{"location": map[string]any{"latitude": -34.6, "longitude": -58.38}})
+	require.Equal(t, &channels.InboundLocation{Latitude: -34.6, Longitude: -58.38}, pin.Location)
+
+	far := parse(map[string]any{"location": map[string]any{"latitude": 95, "longitude": 0}})
+	require.Nil(t, far.Location, "coordinates out of range keep only the text")
+	require.Equal(t, channels.ContentLocation, far.ContentType)
 }
 
 func TestParse_DropsWhatIsNotAPrivateMessageFromAPerson(t *testing.T) {

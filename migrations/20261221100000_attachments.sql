@@ -38,6 +38,9 @@ CREATE TABLE attachments (
 CREATE INDEX attachments_message ON attachments (tenant_id, message_id) WHERE message_id IS NOT NULL;
 CREATE INDEX attachments_conversation ON attachments (tenant_id, conversation_id);
 CREATE INDEX attachments_unsent ON attachments (created_at) WHERE message_id IS NULL;
+-- A delivery report for one of the provider messages a file was sent as (spec 0029 §5.4).
+CREATE INDEX attachments_provider_message ON attachments (tenant_id, provider_message_id)
+    WHERE provider_message_id IS NOT NULL;
 
 ALTER TABLE attachments ENABLE ROW LEVEL SECURITY;
 ALTER TABLE attachments FORCE ROW LEVEL SECURITY;
@@ -74,7 +77,8 @@ CREATE TRIGGER attachments_deleted AFTER DELETE ON attachments
 ALTER TABLE messages DROP CONSTRAINT messages_body_check;
 ALTER TABLE messages ADD CONSTRAINT messages_body_check CHECK (length(body) BETWEEN 0 AND 20000);
 UPDATE messages SET body = ''
- WHERE content_type IN ('image', 'audio', 'video', 'document', 'sticker') AND body = content_type;
+ WHERE content_type IN ('image', 'audio', 'video', 'document', 'sticker', 'location', 'contacts', 'unsupported')
+   AND body = content_type;
 
 -- A shared location (spec 0029 §5.12): both coordinates or none, in range.
 ALTER TABLE messages
@@ -101,7 +105,8 @@ ALTER TABLE messages
     DROP COLUMN location_longitude,
     DROP COLUMN location_latitude;
 UPDATE messages SET body = content_type
- WHERE content_type IN ('image', 'audio', 'video', 'document', 'sticker') AND body = '';
+ WHERE content_type IN ('image', 'audio', 'video', 'document', 'sticker', 'location', 'contacts', 'unsupported')
+   AND body = '';
 DELETE FROM messages WHERE body = '';
 ALTER TABLE messages DROP CONSTRAINT messages_body_check;
 ALTER TABLE messages ADD CONSTRAINT messages_body_check CHECK (length(body) BETWEEN 1 AND 20000);

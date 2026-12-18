@@ -33,7 +33,9 @@ var (
 
 type fakeTx struct{}
 
-func (fakeTx) WithTenant(ctx context.Context, fn func(ctx context.Context) error) error { return fn(ctx) }
+func (fakeTx) WithTenant(ctx context.Context, fn func(ctx context.Context) error) error {
+	return fn(ctx)
+}
 func (fakeTx) WithoutTenant(ctx context.Context, _ string, fn func(ctx context.Context) error) error {
 	return fn(ctx)
 }
@@ -120,8 +122,10 @@ func (r *fakeRepo) SetProviderMessageID(context.Context, uuid.UUID, uuid.UUID, s
 	return nil
 }
 
-func (r *fakeRepo) DeleteUnsent(context.Context, uuid.UUID, time.Time, int) (int64, error) { return 0, nil }
-func (r *fakeRepo) ListTenantIDs(context.Context) ([]uuid.UUID, error)                    { return []uuid.UUID{tenA}, nil }
+func (r *fakeRepo) DeleteUnsent(context.Context, uuid.UUID, time.Time, int) (int64, error) {
+	return 0, nil
+}
+func (r *fakeRepo) ListTenantIDs(context.Context) ([]uuid.UUID, error) { return []uuid.UUID{tenA}, nil }
 
 func (r *fakeRepo) ListDeletions(_ context.Context, limit int) ([]string, error) {
 	r.mu.Lock()
@@ -290,7 +294,7 @@ func TestLinkTiesEveryUploadOrNone(t *testing.T) {
 	e := newEnv(t, fakeFetcher{})
 	a, err := upload(e, png, "a.png", nil)
 	require.NoError(t, err)
-	b, err := upload(e, png, "b.png", nil)
+	_, err = upload(e, png, "b.png", nil)
 	require.NoError(t, err)
 
 	in := app.LinkInput{TenantID: tenA, MessageID: msgA, ConversationID: convA, ByType: domain.ByUser, ByID: userA}
@@ -308,7 +312,7 @@ func TestLinkTiesEveryUploadOrNone(t *testing.T) {
 
 	e2 := newEnv(t, fakeFetcher{})
 	a, _ = upload(e2, png, "a.png", nil)
-	b, _ = upload(e2, png, "b.png", nil)
+	b, _ := upload(e2, png, "b.png", nil)
 	in.IDs = []uuid.UUID{b.ID, a.ID}
 	got, err := e2.svc.Link(context.Background(), in)
 	require.NoError(t, err)
