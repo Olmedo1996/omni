@@ -1,9 +1,11 @@
+import { File as NodeFile } from 'node:buffer';
+
 import { getGetMeMockHandler } from '@omni/api-client/msw';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { realtimeHandler } from '@/test/realtime-handler';
 import { renderApp } from '@/test/render-app';
@@ -112,13 +114,32 @@ function problem(status: number, code: string, meta?: Record<string, string>) {
   );
 }
 
-// jsdom's File loses its name on the way into the request (a browser sends it), so each upload
-// gets its id from its size.
+// jsdom's FormData and File are not the ones fetch knows: newer Node versions abort the request
+// and older ones send the file without its name. The upload tests use Node's own FormData and
+// File, as a browser would. Node's FormData is taken from a Response because jsdom replaces the
+// global one. Each upload gets its id from its size.
+function nodeFile(content: string, name: string, type: string): File {
+  return new NodeFile([content], name, { type }) as unknown as File;
+}
+
+async function useNodeForms() {
+  const NodeFormData = (await new Response(new URLSearchParams('x=1')).formData()).constructor;
+  vi.stubGlobal('FormData', NodeFormData);
+}
+
+// The size of the one file in a multipart body. request.formData() is left out because Node's
+// parser refuses the File it builds while jsdom is loaded.
+function fileSize(body: string): number {
+  const start = body.indexOf('\r\n\r\n') + 4;
+  const end = body.indexOf('\r\n--', start);
+  return end - start;
+}
+
 function uploads(sizes: number[]) {
   return http.post('*/api/v1/conversations/k1/uploads', async ({ request }) => {
-    const f = (await request.formData()).get('file') as File;
-    sizes.push(f.size);
-    return HttpResponse.json(file({ id: `u-${f.size}`, kind: 'document', filename: 'x', size: f.size }), {
+    const size = fileSize(await request.text());
+    sizes.push(size);
+    return HttpResponse.json(file({ id: `u-${size}`, kind: 'document', filename: 'x', size }), {
       status: 201,
     });
   });
@@ -126,7 +147,10 @@ function uploads(sizes: number[]) {
 
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
-afterEach(() => server.resetHandlers());
+afterEach(() => {
+  server.resetHandlers();
+  vi.unstubAllGlobals();
+});
 afterAll(() => server.close());
 
 function picker(): HTMLInputElement {
@@ -194,6 +218,7 @@ describe('files in the thread (spec 0029)', () => {
 
 describe('files in the composer (spec 0029)', () => {
   it('uploads a file and sends it without text', async () => {
+    await useNodeForms();
     const sizes: number[] = [];
     const sent: Record<string, unknown>[] = [];
     server.use(
@@ -215,7 +240,7 @@ describe('files in the composer (spec 0029)', () => {
     await screen.findByRole('button', { name: 'Adjuntar archivos' });
     const send = screen.getByRole('button', { name: 'Enviar' });
     expect(send).toBeDisabled();
-    await user.upload(picker(), new File(['%PDF'], 'presupuesto.pdf', { type: 'application/pdf' }));
+    await user.upload(picker(), nodeFile('%PDF', 'presupuesto.pdf', 'application/pdf'));
     expect(await screen.findByText('presupuesto.pdf está listo para enviar.')).toBeInTheDocument();
     expect(sizes).toEqual([4]);
     await waitFor(() => expect(send).toBeEnabled());
@@ -227,6 +252,7 @@ describe('files in the composer (spec 0029)', () => {
   });
 
   it('marks the file the channel cannot send and keeps the draft', async () => {
+    await useNodeForms();
     server.use(
       ...base([message({ body: 'Hola' })]),
       uploads([]),
@@ -238,8 +264,8 @@ describe('files in the composer (spec 0029)', () => {
     renderApp('/c/k1');
     await screen.findByRole('button', { name: 'Adjuntar archivos' });
     await user.upload(picker(), [
-      new File(['a'], 'nota.txt', { type: 'text/plain' }),
-      new File(['bb'], 'enorme.mov', { type: 'video/quicktime' }),
+      nodeFile('a', 'nota.txt', 'text/plain'),
+      nodeFile('bb', 'enorme.mov', 'video/quicktime'),
     ]);
     await screen.findByText('enorme.mov está listo para enviar.');
     await screen.findByText('nota.txt está listo para enviar.');
