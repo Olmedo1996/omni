@@ -216,3 +216,7 @@ func (s store) CanPresign() bool { return s.s.CanPresign() }
 func (s store) PresignGet(ctx context.Context, key, contentType, disposition string, ttl time.Duration) (string, error) {
 	return s.s.PresignGet(ctx, key, contentType, disposition, ttl)
 }
+
+// Detect returns the type and kind of a file from its first bytes and its name (spec 0029
+// §5.3), or ErrTypeNotAllowed.
+func Detect(head []byte, filename string) (string, Kind, error) { return app.Detect(head, filename) }

@@ -261,7 +261,7 @@ func TestSendText_PlainTextWithoutPreview(t *testing.T) {
 	id, err := s.SendText(context.Background(), "42", "Hola *Ana* https://example.com")
 	require.NoError(t, err)
 	require.Equal(t, "42:1", id)
-	require.Equal(t, []telegramtest.Sent{{BotID: bot.ID, ChatID: 42, MessageID: 1, Text: "Hola *Ana* https://example.com"}}, fake.Sent())
+	require.Equal(t, []telegramtest.Sent{{BotID: bot.ID, ChatID: 42, MessageID: 1, Text: "Hola *Ana* https://example.com", Method: "sendMessage"}}, fake.Sent())
 }
 
 func TestSendText_ClassifiesFailures(t *testing.T) {

@@ -184,7 +184,7 @@ func TestTelegram_EndToEnd(t *testing.T) {
 	sent := w.tg.Sent()
 	require.Len(t, sent, 1)
 	require.Equal(t, telegramtest.Sent{BotID: tgBot.ID, ChatID: ana.ID, MessageID: sent[0].MessageID,
-		Text: "Hola Ana, *ya* lo vemos: https://acme.example/estado"}, sent[0])
+		Text: "Hola Ana, *ya* lo vemos: https://acme.example/estado", Method: "sendMessage"}, sent[0])
 	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM messages WHERE id = $1 AND provider_message_id = $2`,
 		reply.ID, "4200000001:"+itoa64(sent[0].MessageID)))
 
