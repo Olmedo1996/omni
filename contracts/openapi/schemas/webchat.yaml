@@ -7,7 +7,7 @@ WebchatSettings:
   description: >-
     The settings of a widget. To change them send all of them back with the version they were
     loaded with.
-  required: [version, color, welcome_title, welcome_tagline, reply_time, position, locale, prechat_enabled, prechat_message, prechat_name, prechat_email, prechat_phone, email_collect, end_conversation, allowed_domains, hmac_required]
+  required: [version, color, welcome_title, welcome_tagline, reply_time, position, locale, prechat_enabled, prechat_message, prechat_name, prechat_email, prechat_phone, email_collect, end_conversation, allowed_domains, hmac_required, allow_attachments]
   properties:
     color:
       type: string
@@ -58,6 +58,9 @@ WebchatSettings:
     hmac_required:
       type: boolean
       description: Refuse visitors that the site did not identify with a valid signature.
+    allow_attachments:
+      type: boolean
+      description: Spec 0029. Let visitors attach files; the kinds they may send are the inbox's incoming_file_kinds.
     version:
       type: integer
       minimum: 0

@@ -50,6 +50,8 @@ type Settings struct {
 	EndConversation bool
 	AllowedDomains  []string
 	HMACRequired    bool
+	// AllowAttachments lets visitors attach files (spec 0029 §3).
+	AllowAttachments bool
 	// Version grows with every change (ADR-0022); 0 means the widget keeps the defaults.
 	Version int
 }
@@ -60,7 +62,7 @@ func DefaultSettings() Settings {
 	return Settings{
 		Color: DefaultColor, ReplyTime: ReplyFewMinutes, Position: PositionRight, Locale: "es",
 		PrechatName: FieldOptional, PrechatEmail: FieldRequired, PrechatPhone: FieldOff,
-		EmailCollect: true, EndConversation: true, AllowedDomains: []string{},
+		EmailCollect: true, EndConversation: true, AllowedDomains: []string{}, AllowAttachments: true,
 	}
 }
 

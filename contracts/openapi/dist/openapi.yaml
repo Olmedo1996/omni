@@ -7597,6 +7597,7 @@ components:
         - end_conversation
         - allowed_domains
         - hmac_required
+        - allow_attachments
       properties:
         color:
           type: string
@@ -7652,6 +7653,9 @@ components:
         hmac_required:
           type: boolean
           description: Refuse visitors that the site did not identify with a valid signature.
+        allow_attachments:
+          type: boolean
+          description: Spec 0029. Let visitors attach files; the kinds they may send are the inbox's incoming_file_kinds.
         version:
           type: integer
           minimum: 0

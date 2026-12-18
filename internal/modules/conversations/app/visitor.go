@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/conversations/domain"
+	ptenancy "github.com/Olmedo1996/omni/internal/platform/tenancy"
 )
 
 // ContactRepository is what the web widget needs (spec 0028): the conversation a contact
@@ -44,7 +45,25 @@ func (s *Service) ContactMessages(ctx context.Context, inbox, contact, conversat
 	if len(list) > limit {
 		list, more = list[:limit], true
 	}
-	return list, more, nil
+	if tenant, ok := ptenancy.TenantID(ctx); ok {
+		err = s.withFiles(ctx, tenant, list)
+	}
+	return list, more, err
+}
+
+// ContactSees says whether the contact may see the message in the inbox: a message, not a
+// note, of one of their conversations there; domain.ErrNotFound otherwise. It runs in the
+// transaction of ctx (spec 0029: a visitor opening a file).
+func (s *Service) ContactSees(ctx context.Context, inbox, contact, message uuid.UUID) error {
+	m, err := s.d.Messages.Get(ctx, message)
+	if err != nil {
+		return err
+	}
+	if m.Kind != domain.KindMessage {
+		return domain.ErrNotFound
+	}
+	_, err = s.ownConversation(ctx, inbox, contact, m.ConversationID, false)
+	return err
 }
 
 // ContactRead marks the outgoing messages up to seq as read by the contact and announces

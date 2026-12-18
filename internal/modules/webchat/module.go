@@ -69,7 +69,7 @@ func (a inboxesAdapter) ByConnection(ctx context.Context, connection uuid.UUID) 
 	if err != nil {
 		return app.Inbox{}, err
 	}
-	return app.Inbox{ID: in.ID, Name: in.Name, Archived: in.Archived()}, nil
+	return app.Inbox{ID: in.ID, Name: in.Name, Archived: in.Archived(), FileKinds: append([]string{}, in.IncomingFileKinds...)}, nil
 }
 
 func (a inboxesAdapter) Members(ctx context.Context, inbox uuid.UUID) ([]uuid.UUID, error) {
@@ -165,10 +165,17 @@ func toConversation(c conversations.Conversation) app.Conversation {
 }
 
 func toMessage(m conversations.Message) app.Message {
-	return app.Message{
+	out := app.Message{
 		ID: m.ID, Seq: m.Seq, Incoming: m.Direction == conversations.DirectionIncoming, Body: m.Body,
 		SenderID: m.SenderID, Delivery: string(m.Delivery), CreatedAt: m.CreatedAt,
 	}
+	for _, a := range m.Attachments {
+		out.Attachments = append(out.Attachments, app.File{
+			ID: a.ID, Kind: a.Kind, Filename: a.Filename, ContentType: a.ContentType, Size: a.Size,
+			Status: a.Status, FailureReason: a.FailureReason,
+		})
+	}
+	return out
 }
 
 func convError(err error) error {
@@ -186,10 +193,14 @@ func (a conversationsAdapter) Latest(ctx context.Context, inbox, contact uuid.UU
 	return toConversation(c), nil
 }
 
-func (a conversationsAdapter) Record(ctx context.Context, inbox, contact, connection uuid.UUID, providerID, body string) (app.Message, uuid.UUID, bool, error) {
+func (a conversationsAdapter) Record(ctx context.Context, in app.Incoming) (app.Message, uuid.UUID, bool, error) {
 	m, created, err := a.m.RecordIncoming(ctx, conversations.IncomingMessage{
-		Inbox: inbox, Contact: contact, Connection: connection, ProviderMessageID: providerID, Body: body,
+		Inbox: in.Inbox, Contact: in.Contact, Connection: in.Connection, ProviderMessageID: in.ProviderID, Body: in.Body,
+		Uploads: in.Files, Visitor: in.Visitor,
 	})
+	if errors.Is(err, conversations.ErrAttachmentNotAvailable) {
+		return app.Message{}, uuid.Nil, false, domain.ErrAttachmentNotAvailable
+	}
 	if errors.Is(err, conversations.ErrInvalidMessage) {
 		return app.Message{}, uuid.Nil, false, &domain.ValidationError{Fields: []domain.FieldError{{Field: "body", Code: domain.CodeInvalid}}}
 	}
@@ -225,6 +236,10 @@ func (a conversationsAdapter) Resolve(ctx context.Context, inbox, contact, conve
 		return app.Conversation{}, convError(err)
 	}
 	return toConversation(c), nil
+}
+
+func (a conversationsAdapter) Visible(ctx context.Context, inbox, contact, message uuid.UUID) error {
+	return convError(a.m.ContactSees(ctx, inbox, contact, message))
 }
 
 type typingAdapter struct{}

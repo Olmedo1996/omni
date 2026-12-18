@@ -126,7 +126,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	inb.UseAssignment(asg)
 	wc := webchat.New(webchat.Deps{
 		Pool: pool, Logger: logger, Integrations: integ, Inboxes: inb, Contacts: con, Conversations: conv,
-		Identity: ident, Assignments: asg,
+		Identity: ident, Assignments: asg, Files: att,
 	})
 	dl[webchat.Key] = wc.Deliverer()
 	conv.UseVisitors(wc.Visitors())
@@ -177,7 +177,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		// Webhooks of providers: no session, no CSRF, no per-IP limit (a provider or the
 		// simulator sends many from one address); the token, the signature, the limit per
 		// connection and a generous limit per IP (it caps token probing) protect them.
-		Public: []func(chi.Router){webhooks, widgetRoutes(cfg, wc, rt, limiter)},
+		Public: []func(chi.Router){webhooks, widgetRoutes(cfg, wc, rt, att, limiter)},
 	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount,
 		att.Routes(attachmentAccess{conversations: conv}, limiter, cfg.Storage.MapTilesURL)), nil
 }
@@ -262,13 +262,14 @@ func deliverers(cfg config.Config, integ *integrations.Module, att *attachments.
 
 // widgetRoutes are the public routes of the web chat widget (spec 0028): its API, its
 // visitor socket and its files. Without WIDGET_PUBLIC_URL the widget is not served.
-func widgetRoutes(cfg config.Config, wc *webchat.Module, rt *realtime.Module, limiter *ratelimit.KeyedLimiter) func(chi.Router) {
+func widgetRoutes(cfg config.Config, wc *webchat.Module, rt *realtime.Module, att *attachments.Module, limiter *ratelimit.KeyedLimiter) func(chi.Router) {
 	origin := cfg.Widget.Origin()
 	if origin == "" {
 		return func(chi.Router) {}
 	}
 	return wc.Public(webchat.PublicDeps{
 		Origin: origin, AssetsDir: cfg.Widget.AssetsDir, Limiter: limiter, TrustedProxies: cfg.TrustedProxies,
+		Files: widgetFiles{attachments: att},
 	}, rt.VisitorHandler(wc.VisitorAuth(), origin))
 }
 

@@ -30,6 +30,10 @@ var (
 	ErrEndDisabled = errors.New("webchat: ending conversations is off")
 	// ErrVersionConflict: the settings changed since they were read.
 	ErrVersionConflict = errors.New("webchat: version conflict")
+	// ErrAttachmentsDisabled: the widget does not let visitors attach files (spec 0029).
+	ErrAttachmentsDisabled = errors.New("webchat: attachments disabled")
+	// ErrAttachmentNotAvailable: a file of the message is not a ready upload of this visitor.
+	ErrAttachmentNotAvailable = errors.New("webchat: attachment not available")
 	// ErrJobTenantMismatch: the company of a job's metadata is not the one of its args.
 	ErrJobTenantMismatch = errors.New("webchat: job tenant does not match its args")
 )

@@ -363,6 +363,12 @@ func (m *Module) LatestForContact(ctx context.Context, inbox, contact uuid.UUID)
 	return m.svc.LatestForContact(ctx, inbox, contact)
 }
 
+// ContactSees says whether the contact may see the message in the inbox (a message, not a
+// note, of one of their conversations there), in the transaction of ctx; ErrNotFound otherwise.
+func (m *Module) ContactSees(ctx context.Context, inbox, contact, message uuid.UUID) error {
+	return m.svc.ContactSees(ctx, inbox, contact, message)
+}
+
 // ContactMessages returns the messages the contact may read (never notes) of their own
 // conversation in the inbox, newest first, in the transaction of ctx.
 func (m *Module) ContactMessages(ctx context.Context, inbox, contact, conversation uuid.UUID, before, after int64, limit int) ([]Message, bool, error) {

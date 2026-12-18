@@ -5,9 +5,12 @@ package bootstrap_test
 import (
 	"bytes"
 	"context"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -204,4 +207,182 @@ func TestPanel_SendsFilesToWhatsApp(t *testing.T) {
 	require.Equal(t, http.StatusNotFound, rec.Code, "another company never sees the file")
 	rec = stranger.Upload(uploads, "file", "foto.png", pic.Body)
 	require.Equal(t, http.StatusNotFound, rec.Code)
+}
+
+// upload sends a file as the widget page does: multipart, from the widget origin.
+func (v *visitor) upload(name string, data []byte) *httptest.ResponseRecorder {
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	fw, err := mw.CreateFormFile("file", name)
+	require.NoError(v.t, err)
+	_, err = fw.Write(data)
+	require.NoError(v.t, err)
+	require.NoError(v.t, mw.Close())
+	req := httptest.NewRequest(http.MethodPost, "/widget/v1/uploads", &buf)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	req.Header.Set("Origin", testkit.WidgetOrigin)
+	req.Header.Set("X-Omni-Widget", v.key)
+	req.Header.Set("Authorization", "Bearer "+v.token)
+	rec := httptest.NewRecorder()
+	v.h.ServeHTTP(rec, req)
+	return rec
+}
+
+type wcFileMessage struct {
+	ID          string     `json:"id"`
+	From        string     `json:"from"`
+	Body        string     `json:"body"`
+	Attachments []uploaded `json:"attachments"`
+}
+
+// Spec 0029 §4 and §11 for the widget: a visitor attaches a picture and sends it without
+// text, the agent sees and opens it; the agent sends a PDF the visitor opens, and a file
+// of an internal note stays hidden from the visitor; another visitor sees nothing; the
+// inbox's kinds limit what a visitor sends, and the admin can turn files off.
+func TestWebchat_VisitorFiles(t *testing.T) {
+	_, bucket := withBucket(t)
+	e := testkit.New(t, bucket)
+	w := newWebchat(t, e, "Acme", "admin@acme.test")
+	require.True(t, w.settings().AllowFiles, "visitors may attach files by default")
+
+	s := testkit.Decode[struct {
+		Token  *string `json:"token"`
+		Config struct {
+			AllowAttachments bool     `json:"allow_attachments"`
+			MaxBytes         int64    `json:"max_bytes"`
+			AcceptedKinds    []string `json:"accepted_kinds"`
+		} `json:"config"`
+	}](t, wcCall(e.Handler, http.MethodPost, "/widget/v1/session", wcSite, w.install.Key, "", `{"page_url":"`+wcSite+`/"}`), http.StatusOK)
+	require.True(t, s.Config.AllowAttachments)
+	require.Equal(t, int64(config.DefaultAttachmentsMaxMB<<20), s.Config.MaxBytes)
+	require.ElementsMatch(t, []string{"image", "audio", "video", "document"}, s.Config.AcceptedKinds)
+	v := &visitor{t: t, h: e.Handler, key: w.install.Key, token: *s.Token}
+
+	pic, _ := samplefiles.For(samplefiles.Image)
+	zip, _ := samplefiles.For(samplefiles.Archive)
+	up := testkit.Decode[uploaded](t, v.upload("foto.png", pic.Body), http.StatusCreated)
+	require.Equal(t, "image", up.Kind)
+	rec := v.upload("cosas.zip", zip.Body)
+	require.Equal(t, http.StatusUnsupportedMediaType, rec.Code, rec.Body.String())
+	require.Contains(t, rec.Body.String(), "attachment_kind_not_accepted")
+	rec = v.do(http.MethodGet, "/widget/v1/attachments/"+up.ID+"/content", "")
+	require.Equal(t, http.StatusOK, rec.Code, "a visitor opens its own upload before sending it")
+
+	sent := testkit.Decode[struct {
+		Message        wcFileMessage `json:"message"`
+		ConversationID string        `json:"conversation_id"`
+	}](t, v.do(http.MethodPost, "/widget/v1/messages", `{"client_message_id":"`+uuid.NewString()+`","body":"","attachment_ids":["`+up.ID+`"]}`), http.StatusCreated)
+	require.Len(t, sent.Message.Attachments, 1)
+	require.Empty(t, sent.Message.Body)
+	conv := sent.ConversationID
+
+	rec = v.do(http.MethodPost, "/widget/v1/messages", `{"client_message_id":"`+uuid.NewString()+`","body":"otra","attachment_ids":["`+up.ID+`"]}`)
+	require.Equal(t, http.StatusConflict, rec.Code, rec.Body.String())
+	require.Contains(t, rec.Body.String(), "attachment_not_available")
+	rec = v.do(http.MethodPost, "/widget/v1/messages", `{"client_message_id":"`+uuid.NewString()+`","body":""}`)
+	require.Equal(t, http.StatusUnprocessableEntity, rec.Code, "a message without text needs a file")
+
+	type panelMsg struct {
+		ID          string `json:"id"`
+		Body        string `json:"body"`
+		ContentType string `json:"content_type"`
+		Attachments []struct {
+			ID string `json:"id"`
+		} `json:"attachments"`
+	}
+	list := testkit.Decode[struct {
+		Items []panelMsg `json:"items"`
+	}](t, w.admin.Do(http.MethodGet, "/api/v1/conversations/"+conv+"/messages", ""), http.StatusOK)
+	var got *panelMsg
+	for i := range list.Items {
+		if list.Items[i].ID == sent.Message.ID {
+			got = &list.Items[i]
+		}
+	}
+	require.NotNil(t, got)
+	require.Equal(t, "image", got.ContentType)
+	require.Len(t, got.Attachments, 1)
+	rec = w.admin.Do(http.MethodGet, "/api/v1/attachments/"+up.ID+"/content", "")
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.True(t, bytes.Equal(pic.Body, rec.Body.Bytes()))
+
+	doc, _ := samplefiles.For(samplefiles.Document)
+	uploads := "/api/v1/conversations/" + conv + "/uploads"
+	reply := testkit.Decode[uploaded](t, w.admin.Upload(uploads, "file", doc.Filename, doc.Body), http.StatusCreated)
+	secret := testkit.Decode[uploaded](t, w.admin.Upload(uploads, "file", "interno.pdf", doc.Body), http.StatusCreated)
+	testkit.Decode[sentWithFiles](t, w.admin.Do(http.MethodPost, "/api/v1/conversations/"+conv+"/messages",
+		`{"kind":"message","body":"El presupuesto","client_message_id":"a-1","attachment_ids":["`+reply.ID+`"]}`), http.StatusCreated)
+	testkit.Decode[sentWithFiles](t, w.admin.Do(http.MethodPost, "/api/v1/conversations/"+conv+"/messages",
+		`{"kind":"note","body":"Solo para el equipo","client_message_id":"a-2","attachment_ids":["`+secret.ID+`"]}`), http.StatusCreated)
+
+	th := testkit.Decode[struct {
+		Messages []wcFileMessage `json:"messages"`
+	}](t, v.do(http.MethodGet, "/widget/v1/conversation", ""), http.StatusOK)
+	var files []string
+	for _, m := range th.Messages {
+		for _, a := range m.Attachments {
+			files = append(files, a.ID)
+		}
+		require.NotEqual(t, "Solo para el equipo", m.Body, "the visitor never sees notes")
+	}
+	require.Equal(t, []string{up.ID, reply.ID}, files)
+	rec = v.do(http.MethodGet, "/widget/v1/attachments/"+reply.ID+"/content", "")
+	require.Equal(t, http.StatusOK, rec.Code)
+	require.True(t, strings.HasPrefix(rec.Header().Get("Content-Disposition"), "attachment"))
+	rec = v.do(http.MethodGet, "/widget/v1/attachments/"+secret.ID+"/content", "")
+	require.Equal(t, http.StatusNotFound, rec.Code, "a note's file is hidden from the visitor")
+
+	other := w.visitor()
+	for _, id := range []string{up.ID, reply.ID} {
+		rec = other.do(http.MethodGet, "/widget/v1/attachments/"+id+"/content", "")
+		require.Equal(t, http.StatusNotFound, rec.Code, "another visitor sees nothing")
+	}
+	rec = wcCall(e.Handler, http.MethodGet, "/widget/v1/attachments/"+up.ID+"/content", testkit.WidgetOrigin, w.install.Key, "", "")
+	require.Equal(t, http.StatusUnauthorized, rec.Code)
+
+	w.save(func(s *wcSettings) { s.AllowFiles = false })
+	rec = v.upload("foto.png", pic.Body)
+	require.Equal(t, http.StatusForbidden, rec.Code, rec.Body.String())
+	require.Contains(t, rec.Body.String(), "attachments_disabled")
+	rec = v.do(http.MethodPost, "/widget/v1/messages", `{"client_message_id":"`+uuid.NewString()+`","body":"hola","attachment_ids":["`+uuid.NewString()+`"]}`)
+	require.Equal(t, http.StatusForbidden, rec.Code, rec.Body.String())
+}
+
+// Spec 0029 §12: an upload goes with one message only. Sends that race for the same file
+// get one 201 and the rest 409 attachment_not_available, and the file ends tied to the one
+// message that was stored.
+func TestPanel_ConcurrentSendsOfOneFile(t *testing.T) {
+	_, bucket := withBucket(t)
+	w := newWhatsApp(t, bucket)
+	w.inbound("wamid.RACE", "5491100000003", "hola", time.Now().UTC().Truncate(time.Second))
+	conv := w.conversation("5491100000003")
+	doc, _ := samplefiles.For(samplefiles.Document)
+	up := testkit.Decode[uploaded](t, w.admin.Upload("/api/v1/conversations/"+conv.ID+"/uploads", "file", doc.Filename, doc.Body),
+		http.StatusCreated)
+
+	const senders = 8
+	var wg sync.WaitGroup
+	codes := make(chan int, senders)
+	for i := range senders {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			codes <- w.send(conv.ID, `{"kind":"note","body":"n","client_message_id":"race-`+strconv.Itoa(i)+`",
+				"attachment_ids":["`+up.ID+`"]}`).Code
+		}()
+	}
+	wg.Wait()
+	close(codes)
+	won := 0
+	for c := range codes {
+		require.Contains(t, []int{http.StatusCreated, http.StatusConflict}, c)
+		if c == http.StatusCreated {
+			won++
+		}
+	}
+	require.Equal(t, 1, won)
+	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM messages WHERE conversation_id = $1 AND kind = 'note'`, conv.ID),
+		"the losers stored no message")
+	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM attachments a JOIN messages m ON m.id = a.message_id
+		WHERE a.id = $1 AND m.kind = 'note'`, up.ID))
 }

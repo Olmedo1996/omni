@@ -35,6 +35,10 @@ type configJSON struct {
 	HMACRequired    bool        `json:"hmac_required"`
 	Online          bool        `json:"online"`
 	Agents          []agentJSON `json:"agents"`
+	// Spec 0029: whether the visitor may attach files, the largest one and the kinds taken.
+	AllowAttachments bool     `json:"allow_attachments"`
+	MaxBytes         int64    `json:"max_bytes"`
+	AcceptedKinds    []string `json:"accepted_kinds"`
 }
 
 type visitorJSON struct {
@@ -69,6 +73,18 @@ type messageJSON struct {
 	SenderName *string   `json:"sender_name"`
 	Status     string    `json:"status"`
 	CreatedAt  time.Time `json:"created_at"`
+	// Attachments are the files of the message, in order (spec 0029).
+	Attachments []fileJSON `json:"attachments"`
+}
+
+type fileJSON struct {
+	ID            uuid.UUID `json:"id"`
+	Kind          string    `json:"kind"`
+	Filename      string    `json:"filename"`
+	ContentType   string    `json:"content_type"`
+	Size          int64     `json:"size"`
+	Status        string    `json:"status,omitempty"`
+	FailureReason string    `json:"failure_reason,omitempty"`
 }
 
 type threadJSON struct {
@@ -105,6 +121,10 @@ func toConfig(c app.PublicConfig) configJSON {
 		},
 		EmailCollect: st.EmailCollect, EndConversation: st.EndConversation, HMACRequired: st.HMACRequired,
 		Online: c.Online, Agents: make([]agentJSON, 0, len(c.Agents)),
+		AllowAttachments: c.Attachments, MaxBytes: c.MaxBytes, AcceptedKinds: c.AcceptedKinds,
+	}
+	if out.AcceptedKinds == nil {
+		out.AcceptedKinds = []string{}
 	}
 	for _, a := range c.Agents {
 		out.Agents = append(out.Agents, agentJSON{ID: a.ID, Name: a.Name})
@@ -124,7 +144,13 @@ func toConversation(c app.Conversation) conversationJSON {
 }
 
 func toMessage(m app.Message, names map[uuid.UUID]string) messageJSON {
-	out := messageJSON{ID: m.ID, Seq: m.Seq, From: "agent", Body: m.Body, Status: m.Delivery, CreatedAt: m.CreatedAt.UTC()}
+	out := messageJSON{
+		ID: m.ID, Seq: m.Seq, From: "agent", Body: m.Body, Status: m.Delivery, CreatedAt: m.CreatedAt.UTC(),
+		Attachments: make([]fileJSON, 0, len(m.Attachments)),
+	}
+	for _, f := range m.Attachments {
+		out.Attachments = append(out.Attachments, toFile(f))
+	}
 	if m.Incoming {
 		out.From = "visitor"
 	} else if m.SenderID != nil {
@@ -133,6 +159,13 @@ func toMessage(m app.Message, names map[uuid.UUID]string) messageJSON {
 		}
 	}
 	return out
+}
+
+func toFile(f app.File) fileJSON {
+	return fileJSON{
+		ID: f.ID, Kind: f.Kind, Filename: f.Filename, ContentType: f.ContentType, Size: f.Size,
+		Status: f.Status, FailureReason: f.FailureReason,
+	}
 }
 
 func toThread(t app.Thread) threadJSON {

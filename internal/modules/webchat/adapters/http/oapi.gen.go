@@ -184,6 +184,9 @@ type WebchatInstall struct {
 
 // WebchatSettings The settings of a widget. To change them send all of them back with the version they were loaded with.
 type WebchatSettings struct {
+	// AllowAttachments Spec 0029. Let visitors attach files; the kinds they may send are the inbox's incoming_file_kinds.
+	AllowAttachments bool `json:"allow_attachments"`
+
 	// AllowedDomains Sites the widget may run on, as host names; "*.example.com" also allows every subdomain. An empty list allows any site.
 	AllowedDomains []string `json:"allowed_domains"`
 

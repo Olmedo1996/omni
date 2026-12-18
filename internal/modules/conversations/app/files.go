@@ -50,6 +50,8 @@ type Files interface {
 	// domain.ErrAttachmentNotAvailable when one is not a ready upload of theirs for the
 	// conversation.
 	Link(ctx context.Context, tenant, conversation, message, user uuid.UUID, ids []uuid.UUID) ([]File, error)
+	// LinkVisitor does the same with the uploads of a web widget visitor.
+	LinkVisitor(ctx context.Context, tenant, conversation, message, visitor uuid.UUID, ids []uuid.UUID) ([]File, error)
 	// Incoming records the files of a message of the contact and queues their download.
 	Incoming(ctx context.Context, in IncomingFiles) error
 	// ForMessages returns the files of each message, in order.
@@ -80,6 +82,34 @@ func (s *Service) linkFiles(ctx context.Context, a Actor, m *domain.Message, ids
 		}
 	}
 	if len(files) == 0 || m.ContentType == domain.ContentTemplate {
+		return nil
+	}
+	m.ContentType = domain.FileContent(files[0].Kind)
+	return s.d.Messages.SetContentType(ctx, m.ID, m.ContentType, m.UpdatedAt)
+}
+
+// linkUploads ties a widget visitor's uploads to their just stored message and gives it the
+// content type of its first file, in the transaction of ctx.
+func (s *Service) linkUploads(ctx context.Context, m *domain.Message, in IncomingMessage) error {
+	if len(in.Uploads) == 0 {
+		return nil
+	}
+	if s.d.Files == nil {
+		return domain.ErrAttachmentNotAvailable
+	}
+	tenant, ok := ptenancy.TenantID(ctx)
+	if !ok {
+		return ptenancy.ErrNoTenant
+	}
+	files, err := s.d.Files.LinkVisitor(ctx, tenant, m.ConversationID, m.ID, in.Visitor, in.Uploads)
+	if err != nil {
+		return err
+	}
+	m.Attachments = make([]domain.Attachment, 0, len(files))
+	for _, f := range files {
+		m.Attachments = append(m.Attachments, f.attachment())
+	}
+	if len(files) == 0 || m.ContentType != domain.ContentText {
 		return nil
 	}
 	m.ContentType = domain.FileContent(files[0].Kind)

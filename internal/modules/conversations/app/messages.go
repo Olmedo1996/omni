@@ -354,6 +354,10 @@ type IncomingMessage struct {
 	Accept []string
 	// Location is the place the contact shared, nil otherwise.
 	Location *domain.Location
+	// Uploads are files a web widget visitor uploaded before sending (spec 0029), tied to
+	// the message in order; Visitor is who uploaded them. The text may then be empty.
+	Uploads []uuid.UUID
+	Visitor uuid.UUID
 }
 
 // RecordIncoming stores a message of the contact in its conversation (found, reopened or
@@ -367,11 +371,11 @@ func (s *Service) RecordIncoming(ctx context.Context, in IncomingMessage) (domai
 	if in.ContentType == "" {
 		in.ContentType = domain.ContentText
 	}
-	if in.ProviderMessageID == "" || len(in.Files) > domain.MaxFiles {
+	if in.ProviderMessageID == "" || len(in.Files) > domain.MaxFiles || len(in.Uploads) > domain.MaxFiles {
 		return domain.Message{}, false, domain.ErrInvalidMessage
 	}
 	// A file, a place or a card without text keeps an empty body: what it holds is its content.
-	if in.ContentType == domain.ContentText {
+	if in.ContentType == domain.ContentText && len(in.Uploads) == 0 {
 		if domain.ValidateBody(in.Body) != nil {
 			return domain.Message{}, false, domain.ErrInvalidMessage
 		}
@@ -383,7 +387,10 @@ func (s *Service) RecordIncoming(ctx context.Context, in IncomingMessage) (domai
 	}
 	if prev, err := s.d.Messages.ByProviderID(ctx, in.Connection, in.ProviderMessageID); err == nil {
 		if prev.ContentType != domain.ContentUnsupported || in.ContentType == domain.ContentUnsupported {
-			return prev, false, nil
+			if tenant, ok := ptenancy.TenantID(ctx); ok {
+				err = s.withFile(ctx, tenant, &prev)
+			}
+			return prev, false, err
 		}
 		// The provider resent as real content a message it first gave as unsupported.
 		m, ok, err := s.d.Messages.ReplaceUnsupported(ctx, prev.ID, in.Body, in.ContentType, in.Location, s.d.Clock.Now())
@@ -420,7 +427,10 @@ func (s *Service) RecordIncoming(ctx context.Context, in IncomingMessage) (domai
 	if err := s.recordFiles(ctx, m, in); err != nil {
 		return domain.Message{}, false, err
 	}
-	if err := s.d.Repo.SetLastMessage(ctx, o.Conversation.ID, domain.MessagePreview(in.Body, in.ContentType), string(domain.DirectionIncoming), false, now); err != nil {
+	if err := s.linkUploads(ctx, &m, in); err != nil {
+		return domain.Message{}, false, err
+	}
+	if err := s.d.Repo.SetLastMessage(ctx, o.Conversation.ID, domain.MessagePreview(m.Body, m.ContentType), string(domain.DirectionIncoming), false, now); err != nil {
 		return domain.Message{}, false, err
 	}
 	return m, true, s.announce(ctx, NoticeMessageCreated, o.Conversation, &m)

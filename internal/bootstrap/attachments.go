@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
 	"strings"
 	"unicode/utf16"
 	"unicode/utf8"
@@ -20,6 +21,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/conversations"
 	"github.com/Olmedo1996/omni/internal/modules/integrations"
 	"github.com/Olmedo1996/omni/internal/modules/tenancy"
+	"github.com/Olmedo1996/omni/internal/modules/webchat"
 	"github.com/Olmedo1996/omni/internal/platform/config"
 	"github.com/Olmedo1996/omni/internal/platform/jobs"
 	"github.com/Olmedo1996/omni/internal/platform/storage"
@@ -60,6 +62,21 @@ var _ conversations.Files = conversationFiles{}
 func (f conversationFiles) Link(ctx context.Context, tenant, conversation, message, user uuid.UUID, ids []uuid.UUID) ([]conversations.File, error) {
 	got, err := f.attachments.Link(ctx, attachments.LinkInput{
 		TenantID: tenant, MessageID: message, ConversationID: conversation, ByType: attachments.ByUser, ByID: user, IDs: ids,
+	})
+	switch {
+	case errors.Is(err, attachments.ErrNotAvailable), errors.Is(err, attachments.ErrTooMany):
+		return nil, conversations.ErrAttachmentNotAvailable
+	case err != nil:
+		return nil, err
+	}
+	return toFiles(got), nil
+}
+
+func (f conversationFiles) LinkVisitor(ctx context.Context, tenant, conversation, message, visitor uuid.UUID, ids []uuid.UUID) ([]conversations.File, error) {
+	v := visitor
+	got, err := f.attachments.Link(ctx, attachments.LinkInput{
+		TenantID: tenant, MessageID: message, ConversationID: conversation, ByType: attachments.ByVisitor, ByID: visitor,
+		VisitorID: &v, IDs: ids,
 	})
 	switch {
 	case errors.Is(err, attachments.ErrNotAvailable), errors.Is(err, attachments.ErrTooMany):
@@ -317,4 +334,51 @@ func (a attachmentAccess) Access(ctx context.Context, conversation uuid.UUID, wr
 		return uuid.Nil, uuid.Nil, attachments.ErrNotFound
 	}
 	return tenant, user, err
+}
+
+// widgetFiles reads and serves the files of web widget visitors (spec 0029 §4) with the
+// attachments module; the widget decided before who the visitor is and what it may see.
+type widgetFiles struct{ attachments *attachments.Module }
+
+var _ webchat.FileTransfer = widgetFiles{}
+
+func (f widgetFiles) Upload(w http.ResponseWriter, r *http.Request, s webchat.UploadScope) (webchat.File, error) {
+	if !f.attachments.Enabled() {
+		return webchat.File{}, attachments.ToHTTP(attachments.ErrStorageUnavailable)
+	}
+	part, err := attachments.FilePart(w, r, f.attachments.MaxBytes())
+	if err != nil {
+		return webchat.File{}, attachments.ToHTTP(err)
+	}
+	defer func() { _ = part.Close() }()
+	accept := make([]attachments.Kind, len(s.Accept))
+	for i, k := range s.Accept {
+		accept[i] = attachments.Kind(k)
+	}
+	visitor := s.VisitorID
+	a, err := f.attachments.Upload(r.Context(), attachments.UploadInput{
+		TenantID: s.TenantID, ByType: attachments.ByVisitor, ByID: visitor, VisitorID: &visitor, Accept: accept,
+		Filename: part.FileName(), Body: part,
+	})
+	if err != nil {
+		return webchat.File{}, attachments.ToHTTP(err)
+	}
+	return webchat.File{
+		ID: a.ID, Kind: string(a.Kind), Filename: a.Filename, ContentType: a.ContentType, Size: a.SizeBytes, Status: string(a.Status),
+	}, nil
+}
+
+func (f widgetFiles) Serve(w http.ResponseWriter, r *http.Request, s webchat.ReadScope, id uuid.UUID) error {
+	c, err := f.attachments.Open(r.Context(), s.TenantID, id, r.Header.Get("Range"), func(ctx context.Context, a attachments.Attachment) error {
+		err := s.Check(ctx, webchat.FileRef{MessageID: a.MessageID, VisitorID: a.VisitorID})
+		if errors.Is(err, webchat.ErrNotFound) {
+			return attachments.ErrNotFound
+		}
+		return err
+	})
+	if err != nil {
+		return attachments.ToHTTP(err)
+	}
+	f.attachments.Serve(w, r, c)
+	return nil
 }

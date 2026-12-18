@@ -47,6 +47,22 @@ var (
 // Settings are the settings of a widget.
 type Settings = domain.Settings
 
+// What the widget needs of the attachments module (spec 0029).
+type (
+	// Files says whether visitors can attach files and how large they may be.
+	Files = app.Files
+	// FileTransfer reads and serves the files of visitors over HTTP.
+	FileTransfer = webchathttp.Files
+	// File is a file of a message as the visitor sees it.
+	File = app.File
+	// UploadScope is where a visitor's upload goes.
+	UploadScope = app.UploadScope
+	// ReadScope is the company of a visitor and the check of each file it asks for.
+	ReadScope = app.ReadScope
+	// FileRef is what the check needs of a file.
+	FileRef = app.FileRef
+)
+
 // Deps are what the module needs.
 type Deps struct {
 	Pool          *pgxpool.Pool
@@ -62,6 +78,8 @@ type Deps struct {
 	Jobs  wjobs.Inserter
 	Mail  mail.Sender
 	Clock clock.Clock
+	// Files, when set, lets visitors attach files (spec 0029).
+	Files Files
 }
 
 // Module wires the use cases and adapters of the web chat widget.
@@ -96,6 +114,7 @@ func New(d Deps) *Module {
 		Contacts:      contactsAdapter{d.Contacts},
 		Conversations: conversationsAdapter{d.Conversations},
 		Typing:        typingAdapter{},
+		Files:         d.Files,
 		Admin:         adminAdapter{},
 		Panel:         panelAdapter{inboxes: d.Inboxes, integrations: d.Integrations, tx: runner},
 		Clock:         d.Clock, IDs: id.Random{}, Logger: d.Logger,
@@ -140,13 +159,17 @@ type PublicDeps struct {
 	AssetsDir      string
 	Limiter        webchathttp.Limiter
 	TrustedProxies []netip.Prefix
+	// Files, when set, serves the uploads and downloads of visitors (spec 0029).
+	Files FileTransfer
 }
 
 // Public returns the mount of the public routes: /widget/v1 (the API of the widget and,
 // with ws set, its socket) and the widget files. Each call authenticates itself with the
 // widget key and the visitor token; none uses the session of the dashboard.
 func (m *Module) Public(d PublicDeps, ws http.Handler) func(chi.Router) {
-	srv := &webchathttp.Server{Svc: m.svc, Origin: d.Origin, Limiter: d.Limiter, TrustedProxies: d.TrustedProxies, Logger: m.logger}
+	srv := &webchathttp.Server{
+		Svc: m.svc, Origin: d.Origin, Limiter: d.Limiter, TrustedProxies: d.TrustedProxies, Files: d.Files, Logger: m.logger,
+	}
 	assets := &webchathttp.Assets{Dir: d.AssetsDir, Server: srv}
 	return func(r chi.Router) {
 		srv.Mount(r, ws)

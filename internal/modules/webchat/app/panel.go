@@ -63,7 +63,7 @@ func (s *Service) SaveSettings(ctx context.Context, inbox uuid.UUID, st domain.S
 		return domain.Settings{}, err
 	}
 	var out domain.Settings
-	var domainsChanged bool
+	var domainsChanged, filesChanged bool
 	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
 		conn, err := s.d.Panel.Connection(ctx, inbox)
 		if err != nil {
@@ -74,11 +74,16 @@ func (s *Service) SaveSettings(ctx context.Context, inbox uuid.UUID, st domain.S
 			return err
 		}
 		domainsChanged = !slices.Equal(before.AllowedDomains, st.AllowedDomains)
+		filesChanged = before.AllowAttachments != st.AllowAttachments
 		out, err = s.d.Repo.SaveWidget(ctx, conn, st, s.d.Clock.Now())
 		return err
 	})
 	if err == nil {
-		s.audit(ctx, "webchat.settings_changed", a, inbox, slog.Bool("domains_changed", domainsChanged))
+		attrs := []slog.Attr{slog.Bool("domains_changed", domainsChanged)}
+		if filesChanged {
+			attrs = append(attrs, slog.Bool("allow_attachments", out.AllowAttachments))
+		}
+		s.audit(ctx, "webchat.settings_changed", a, inbox, attrs...)
 	}
 	return out, err
 }

@@ -44,8 +44,10 @@ type Deps struct {
 	Contacts      Contacts
 	Conversations Conversations
 	Typing        Typing
-	Admin         Admin
-	Panel         Panel
+	// Files, when set, lets visitors attach files (spec 0029).
+	Files Files
+	Admin Admin
+	Panel Panel
 	// Notices and Mailer, when set, send the email notice of spec 0028 P7.
 	Notices NoticeQueue
 	Mailer  Mailer
@@ -189,7 +191,16 @@ func (s *Service) ensureContact(ctx context.Context, sc *scope) (Contact, error)
 // cleanText trims a visitor's message and checks its length.
 func cleanText(body string) (string, error) {
 	b := strings.TrimSpace(body)
-	if b == "" || !utf8.ValidString(b) || utf8.RuneCountInString(b) > domain.MaxText {
+	if b == "" {
+		return "", &domain.ValidationError{Fields: []domain.FieldError{{Field: "body", Code: domain.CodeInvalid}}}
+	}
+	return cleanOptional(b)
+}
+
+// cleanOptional is cleanText for a message with files, whose text may be empty.
+func cleanOptional(body string) (string, error) {
+	b := strings.TrimSpace(body)
+	if !utf8.ValidString(b) || utf8.RuneCountInString(b) > domain.MaxText {
 		return "", &domain.ValidationError{Fields: []domain.FieldError{{Field: "body", Code: domain.CodeInvalid}}}
 	}
 	return b, nil

@@ -1870,6 +1870,8 @@ export interface WebchatSettings {
   allowed_domains: string[];
   /** Refuse visitors that the site did not identify with a valid signature. */
   hmac_required: boolean;
+  /** Spec 0029. Let visitors attach files; the kinds they may send are the inbox's incoming_file_kinds. */
+  allow_attachments: boolean;
   /**
      * Grows with every change; 0 while the widget keeps the defaults. On a change, the version the form was loaded with.
      * @minimum 0
