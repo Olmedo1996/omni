@@ -308,9 +308,12 @@ func TestWhatsApp_EndToEnd(t *testing.T) {
 	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM conversations c JOIN contact_identities i
 		ON i.tenant_id = c.tenant_id AND i.contact_id = c.contact_id WHERE c.tenant_id = $1 AND i.external_id = '5491100000003'`, w.tenant))
 	require.Equal(t, 5, w.e.Count(`SELECT count(*) FROM messages WHERE tenant_id = $1 AND content_type = 'image'`, w.tenant))
-	// Without a bucket the files are recorded, never downloaded (spec 0029 §5.1).
-	require.Equal(t, 5, w.e.Count(`SELECT count(*) FROM attachments WHERE tenant_id = $1
-		AND status = 'failed' AND failure_reason = 'unavailable'`, w.tenant))
+	// Without a bucket the files are recorded, never downloaded (spec 0029 §5.1). The fetch
+	// jobs run after the receipts, so wait for them.
+	waitFor(t, "fetch jobs failed the files", func() bool {
+		return w.e.Count(`SELECT count(*) FROM attachments WHERE tenant_id = $1
+			AND status = 'failed' AND failure_reason = 'unavailable'`, w.tenant) == 5
+	})
 
 	// An event for another number on this connection's URL is dropped: nothing in this
 	// company and nothing in the company that owns that number.
