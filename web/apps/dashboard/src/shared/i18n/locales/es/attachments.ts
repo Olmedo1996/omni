@@ -30,6 +30,17 @@ export const attachments = {
     next: 'Imagen siguiente',
     close: 'Cerrar',
   },
+  inboxKinds: {
+    legend: 'Archivos que acepta de los clientes',
+    hint: 'Los demás no se descargan: la conversación avisa que llegó uno. Las personas del equipo pueden enviar cualquier tipo.',
+    kinds: {
+      image: 'Imágenes',
+      audio: 'Audio',
+      video: 'Vídeo',
+      document: 'Documentos (PDF, Word, Excel, texto)',
+      archive: 'Comprimidos (ZIP)',
+    },
+  },
   location: {
     map: 'Mapa de {{place}}',
     coordinates: '{{latitude}}, {{longitude}}',

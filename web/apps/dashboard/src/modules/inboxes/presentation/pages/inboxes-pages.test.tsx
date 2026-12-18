@@ -177,6 +177,34 @@ describe('/settings/inboxes/$inboxId', () => {
     expect(bodies[1]).toMatchObject({ version: 4 });
   });
 
+  it('admins choose the kinds of file the inbox accepts from its customers (spec 0029)', async () => {
+    const bodies: Record<string, unknown>[] = [];
+    server.use(
+      ...as('admin'),
+      http.get('*/api/v1/inboxes/i1', () =>
+        HttpResponse.json(inbox({ incoming_file_kinds: ['image', 'audio', 'video', 'document'] })),
+      ),
+      http.get('*/api/v1/inboxes', () => HttpResponse.json({ items: [] })),
+      http.patch('*/api/v1/inboxes/i1', async ({ request }) => {
+        bodies.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json(inbox({ version: 2, incoming_file_kinds: ['image', 'archive'] }));
+      }),
+    );
+    renderApp('/settings/inboxes/i1');
+    const user = userEvent.setup();
+    const zip = await screen.findByRole('checkbox', { name: 'Comprimidos (ZIP)' });
+    expect(zip).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Imágenes' })).toBeChecked();
+    await user.click(zip);
+    await user.click(screen.getByRole('checkbox', { name: 'Audio' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Vídeo' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Documentos (PDF, Word, Excel, texto)' }));
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByText('Guardado.')).toBeInTheDocument();
+    expect(bodies[0]?.incoming_file_kinds).toEqual(['image', 'archive']);
+    expect(screen.getByRole('checkbox', { name: 'Comprimidos (ZIP)' })).toBeChecked();
+  });
+
   it('a member sees the settings read-only and no connection details', async () => {
     server.use(
       ...as('agent'),

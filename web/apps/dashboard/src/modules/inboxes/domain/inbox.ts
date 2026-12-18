@@ -61,6 +61,8 @@ export interface Inbox {
   autoAssign: boolean;
   /** Most open or pending conversations of this inbox one person receives that way; null = no limit. */
   autoAssignMaxPerAgent: number | null;
+  /** Kinds of file the inbox downloads from its customers (spec 0029); the rest only leave a note. */
+  incomingFileKinds: FileKind[];
 }
 
 /** One field a channel asks for, from GET /providers. */
@@ -113,6 +115,12 @@ export interface NewInbox {
   memberIds: string[];
 }
 
+/** Kinds of file an inbox may accept from its customers (spec 0029). */
+export const FILE_KINDS = ['image', 'audio', 'video', 'document', 'archive'] as const;
+export type FileKind = (typeof FILE_KINDS)[number];
+/** What a new inbox accepts: everything but archives. */
+export const DEFAULT_FILE_KINDS: readonly FileKind[] = ['image', 'audio', 'video', 'document'];
+
 export interface InboxChanges {
   name?: string;
   replyPolicy?: ReplyPolicy;
@@ -126,6 +134,8 @@ export interface InboxChanges {
   autoAssign?: boolean;
   /** 1 to 100 sets the limit per person; 0 removes it. */
   autoAssignMaxPerAgent?: number;
+  /** The whole list of kinds of file the inbox accepts from its customers. */
+  incomingFileKinds?: FileKind[];
 }
 
 export interface Reconnection {

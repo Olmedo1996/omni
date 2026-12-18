@@ -1,14 +1,22 @@
 import { Button } from '@omni/ui/components/button';
-import { FieldGroup, FieldSet } from '@omni/ui/components/field';
+import { CheckboxField } from '@omni/ui/components/checkbox-field';
+import { FieldDescription, FieldGroup, FieldLegend, FieldSet } from '@omni/ui/components/field';
 import { FormError, FormStatus } from '@omni/ui/components/form-alert';
 import { SelectField } from '@omni/ui/components/select-field';
 import { TextField } from '@omni/ui/components/text-field';
-import type { FormEvent } from 'react';
+import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type Message, useTranslateMessage } from '@/shared/i18n/message';
 import { LIMITS } from '@/shared/limits';
 
-import type { Inbox, InboxChanges, ReplyPolicy, SenderNameStyle } from '../../domain/inbox';
+import {
+  FILE_KINDS,
+  type FileKind,
+  type Inbox,
+  type InboxChanges,
+  type ReplyPolicy,
+  type SenderNameStyle,
+} from '../../domain/inbox';
 
 const POLICIES: readonly ReplyPolicy[] = ['open', 'assignee_only'];
 const STYLES: readonly SenderNameStyle[] = ['friendly', 'professional'];
@@ -29,9 +37,17 @@ export interface GeneralFormProps {
 
 /** Name and settings of the inbox, with the explanation of the reopen window. */
 export function GeneralForm(props: GeneralFormProps) {
+  // key: a reload starts again from the saved values.
+  return <GeneralFormBody key={props.inbox.version} {...props} />;
+}
+
+function GeneralFormBody(props: GeneralFormProps) {
   const { inbox, canEdit, pending, saved, error, conflict, fieldErrors, onSubmit, onReload } = props;
   const { t } = useTranslation();
   const translate = useTranslateMessage();
+  const [kinds, setKinds] = useState<FileKind[]>(inbox.incomingFileKinds);
+  const toggle = (kind: FileKind, on: boolean) =>
+    setKinds((now) => FILE_KINDS.filter((k) => (k === kind ? on : now.includes(k))));
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
@@ -41,11 +57,11 @@ export function GeneralForm(props: GeneralFormProps) {
       reopenWindowDays: Number.parseInt(String(f.get('reopen_window_days') ?? ''), 10) || 0,
       senderNameStyle: f.get('sender_name_style') === 'professional' ? 'professional' : 'friendly',
       businessName: String(f.get('business_name') ?? ''),
+      incomingFileKinds: kinds,
     });
   };
   return (
-    // key: a reload shows the new values in the uncontrolled inputs.
-    <form key={inbox.version} noValidate onSubmit={submit} aria-label={t('inboxes.detail.general')}>
+    <form noValidate onSubmit={submit} aria-label={t('inboxes.detail.general')}>
       <FieldGroup>
         <FieldSet disabled={!canEdit || pending}>
           <TextField
@@ -93,6 +109,23 @@ export function GeneralForm(props: GeneralFormProps) {
             maxLength={LIMITS.nameMax}
             error={translate(fieldErrors.business_name)}
           />
+          <FieldSet>
+            <FieldLegend variant="label">{t('attachments.inboxKinds.legend')}</FieldLegend>
+            <FieldDescription>{t('attachments.inboxKinds.hint')}</FieldDescription>
+            {FILE_KINDS.map((kind) => (
+              <CheckboxField
+                key={kind}
+                id={`inbox-file-kind-${kind}`}
+                label={t(`attachments.inboxKinds.kinds.${kind}`)}
+                checked={kinds.includes(kind)}
+                onCheckedChange={(on) => toggle(kind, on)}
+                disabled={!canEdit || pending}
+              />
+            ))}
+            {fieldErrors.incoming_file_kinds ? (
+              <p className="text-destructive text-sm">{translate(fieldErrors.incoming_file_kinds)}</p>
+            ) : null}
+          </FieldSet>
         </FieldSet>
         {saved ? <FormStatus>{t('inboxes.general.saved')}</FormStatus> : null}
         <FormError message={translate(error)}>
