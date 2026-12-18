@@ -163,7 +163,7 @@ func (q *Queries) GetInboxByConnection(ctx context.Context, arg GetInboxByConnec
 }
 
 const getInboxForAssignment = `-- name: GetInboxForAssignment :one
-SELECT id, tenant_id, connection_id, name, reply_policy, reopen_window_days, sender_name_style, business_name, version, archived_at, created_by, created_at, updated_at, silence_alert_hours, auto_assign, auto_assign_max_per_agent FROM inboxes WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE
+SELECT id, tenant_id, connection_id, name, reply_policy, reopen_window_days, sender_name_style, business_name, version, archived_at, created_by, created_at, updated_at, silence_alert_hours, auto_assign, auto_assign_max_per_agent, incoming_file_kinds FROM inboxes WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE
 `
 
 type GetInboxForAssignmentParams struct {
@@ -194,6 +194,7 @@ func (q *Queries) GetInboxForAssignment(ctx context.Context, arg GetInboxForAssi
 		&i.SilenceAlertHours,
 		&i.AutoAssign,
 		&i.AutoAssignMaxPerAgent,
+		&i.IncomingFileKinds,
 	)
 	return i, err
 }
