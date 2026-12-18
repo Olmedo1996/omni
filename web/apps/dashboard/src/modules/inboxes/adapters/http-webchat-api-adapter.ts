@@ -44,6 +44,7 @@ function toSettings(res: Res): WebchatSettings {
     endConversation: d.end_conversation === true,
     allowedDomains: Array.isArray(d.allowed_domains) ? d.allowed_domains.filter(str) : [],
     hmacRequired: d.hmac_required === true,
+    allowAttachments: d.allow_attachments !== false,
   };
 }
 
@@ -83,6 +84,7 @@ export class HttpWebchatApiAdapter implements WebchatApiPort {
       end_conversation: s.endConversation,
       allowed_domains: s.allowedDomains,
       hmac_required: s.hmacRequired,
+      allow_attachments: s.allowAttachments,
     });
     return toSettings(res as Res);
   }

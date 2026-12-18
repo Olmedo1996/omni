@@ -29,6 +29,8 @@ export interface WebchatSettings {
   /** Host names; "*.example.com" also allows subdomains. Empty allows any site. */
   allowedDomains: string[];
   hmacRequired: boolean;
+  /** Visitors may attach files, of the kinds the inbox accepts (spec 0029). */
+  allowAttachments: boolean;
 }
 
 export interface WebchatInstall {
