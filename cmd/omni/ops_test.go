@@ -110,7 +110,7 @@ func TestConfigSecrets(t *testing.T) {
 		require.True(t, ok, l)
 		got[k] = v
 	}
-	for _, k := range []string{"AUTH_SECRET", "RATE_LIMIT_KEY", "POSTGRES_PASSWORD", "APP_DB_PASSWORD", "VALKEY_PASSWORD"} {
+	for _, k := range []string{"AUTH_SECRET", "RATE_LIMIT_KEY", "POSTGRES_PASSWORD", "APP_DB_PASSWORD", "VALKEY_PASSWORD", "S3_SECRET_KEY"} {
 		require.Len(t, got[k], 64, k)
 	}
 	_, err := credcrypt.NewKeyring(got["SECRETS_ENCRYPTION_KEYS"])

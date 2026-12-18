@@ -51,6 +51,28 @@ smoke() {
   tenant="$(req $base/api/v1/me/tenants | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)"
   csrf="$(awk '$6 == "__Host-omni_csrf" {print $7}' "$jar")"
   check "empresa activa" "$(req -o /dev/null -w '%{http_code}' -H "X-CSRF-Token: $csrf" -X POST $base/api/v1/me/active-tenant -d "{\"tenant_id\":\"$tenant\"}")" 200
+  # Adjuntos (spec 0029): un visitante del chat web sube una imagen al S3 incluido, la envía
+  # sin texto y el panel la descarga igual, byte a byte.
+  check "adjuntos activos" "$(req $base/api/v1/attachments/settings | grep -o '"enabled":[a-z]*')" '"enabled":true'
+  local inbox key token file id sum
+  inbox="$(req -H "X-CSRF-Token: $csrf" -X POST $base/api/v1/inboxes \
+    -d '{"provider":"webchat","name":"Chat de prueba","config":{"website_url":"https://tienda.example"},"credentials":{}}' \
+    | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)"
+  key="$(req $base/api/v1/inboxes/$inbox/webchat/install | grep -o '"key":"[^"]*"' | cut -d'"' -f4)"
+  local ua='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0 Safari/537.36' wbase=https://widget.localhost:8443
+  token="$(wreq -A "$ua" -H 'Origin: https://tienda.example' -H "X-Omni-Widget: $key" -H 'Content-Type: application/json' \
+    -X POST $wbase/widget/v1/session -d '{"page_url":"https://tienda.example/"}' | grep -o '"token":"[^"]*"' | cut -d'"' -f4)"
+  [[ -n "$token" ]] || { echo "FALLO no pude abrir una sesión del chat web" >&2; exit 1; }
+  vis() { wreq -A "$ua" -H "Origin: $wbase" -H "X-Omni-Widget: $key" -H "Authorization: Bearer $token" "$@"; }
+  file="$(mktemp --suffix=.png)"
+  echo 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==' | base64 -d > "$file"
+  sum="$(sha256sum < "$file")"
+  id="$(vis -F "file=@$file;type=image/png" $wbase/widget/v1/uploads | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)"
+  rm -f "$file"
+  [[ -n "$id" ]] || { echo "FALLO el visitante no pudo subir la imagen" >&2; exit 1; }
+  check "adjuntos: el visitante envía la imagen" "$(vis -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -X POST \
+    $wbase/widget/v1/messages -d "{\"client_message_id\":\"$(cat /proc/sys/kernel/random/uuid)\",\"body\":\"\",\"attachment_ids\":[\"$id\"]}")" 201
+  check "adjuntos: el panel descarga la misma imagen" "$(req $base/api/v1/attachments/$id/content | sha256sum)" "$sum"
   ws() { curl -sk --noproxy localhost -b "$jar" --http1.1 --max-time 3 -o /dev/null -w '%{http_code}' -H "Origin: $1" \
     -H 'Connection: Upgrade' -H 'Upgrade: websocket' -H 'Sec-WebSocket-Version: 13' \
     -H "Sec-WebSocket-Key: $(head -c 16 /dev/urandom | base64)" $base/api/v1/realtime || true; }

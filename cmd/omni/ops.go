@@ -179,7 +179,7 @@ func printSecrets(out io.Writer) error {
 		return err
 	}
 	lines := []string{"SECRETS_ENCRYPTION_KEYS=1:" + base64.StdEncoding.EncodeToString(key)}
-	for _, name := range []string{"AUTH_SECRET", "RATE_LIMIT_KEY", "POSTGRES_PASSWORD", "APP_DB_PASSWORD", "VALKEY_PASSWORD"} {
+	for _, name := range []string{"AUTH_SECRET", "RATE_LIMIT_KEY", "POSTGRES_PASSWORD", "APP_DB_PASSWORD", "VALKEY_PASSWORD", "S3_SECRET_KEY"} {
 		v, err := hexOf(32)
 		if err != nil {
 			return err

@@ -60,6 +60,7 @@ Las URLs de webhook que muestra Omni al conectar un canal ya usan tu dominio (`h
 - **Telegram:** [guía de Telegram](../channels/TELEGRAM.md). Deja `TELEGRAM_API_BASE_URL` sin definir.
 - **SSO (Google, Microsoft, Keycloak, Active Directory):** [guía de SSO](../sso/README.md).
 - **Chat web para tu sitio:** [guía del chat web](../webchat/README.md). El código para pegar ya usa `https://<WIDGET_DOMAIN>`.
+- **Archivos, imágenes y ubicaciones:** [guía de adjuntos](../attachments/README.md). Se guardan en el servicio `s3` incluido (volumen `s3data`), o en tu propio S3 si cambias las variables `S3_*`.
 
 Para apagar un canal en toda la instalación, pon `TELEGRAM_ENABLED`, `WHATSAPP_ENABLED` o `SSO_ENABLED` en `false` en `.env` y ejecuta `docker compose up -d`.
 
@@ -76,6 +77,15 @@ Guarda `backups/omni-<fecha>.dump` (formato de `pg_dump -Fc`) con su suma SHA-25
 ```
 
 Copia la carpeta `backups/` a otro lugar (otro servidor, almacenamiento de objetos) con la herramienta que ya uses: una copia que solo vive en el mismo disco no sirve si el disco falla. **La copia no incluye `.env`**; guárdalo aparte, como dice el paso 2.
+
+**La copia tampoco incluye los archivos adjuntos** (imágenes, documentos, audios), que viven en el volumen `omni_s3data` del servicio `s3`. Cópialo aparte, por ejemplo junto a la de la base:
+
+```bash
+docker run --rm -v omni_s3data:/data:ro -v "$PWD/backups:/out" alpine \
+  tar czf "/out/omni-s3-$(date -u +%Y%m%d-%H%M%S).tgz" -C /data .
+```
+
+Para restaurarlo, con todo parado (`docker compose stop`): `docker run --rm -v omni_s3data:/data -v "$PWD/backups:/in" alpine sh -c 'rm -rf /data/* && tar xzf /in/omni-s3-<fecha>.tgz -C /data'` y luego `docker compose up -d`. Si usas tu propio S3 (AWS, R2, B2), sus copias son las de tu proveedor.
 
 ## 6. Restaurar
 
@@ -96,7 +106,7 @@ git pull                       # trae el compose y los scripts de la versión nu
 ./scripts/upgrade.sh v0.2.0
 ```
 
-`upgrade.sh` hace una copia de seguridad, cambia `OMNI_VERSION` en `.env`, descarga las imágenes y arranca; `migrate` aplica las migraciones nuevas antes que `api` y `worker`. Si la descarga falla, nada cambia. Si la versión nueva no arranca, el script dice cómo volver:
+`upgrade.sh` hace una copia de seguridad, cambia `OMNI_VERSION` en `.env`, añade a `.env` los secretos nuevos que pida la versión (por ejemplo `S3_SECRET_KEY`, que llegó con los adjuntos; los que ya tienes no cambian), descarga las imágenes y arranca; `migrate` aplica las migraciones nuevas antes que `api` y `worker`. Si la descarga falla, nada cambia. Si la versión nueva no arranca, el script dice cómo volver:
 
 ```bash
 ./scripts/upgrade.sh v0.1.0-beta.1            # la versión anterior
@@ -172,6 +182,8 @@ Usa `deploy/compose/.env.local` y el proyecto `omni-prod-local`, así no toca tu
 | El tiempo real no se actualiza | Si usas tu propio proxy, faltan las cabeceras `Upgrade` y `Connection` del ejemplo de nginx. |
 | El chat web no aparece en tu sitio | Abre `https://<WIDGET_DOMAIN>/widget/sdk.js`: debe responder JavaScript. Si no, revisa el DNS de `WIDGET_DOMAIN` y `docker compose logs web`. Si responde, mira la pestaña **Seguridad** de la bandeja: con sitios en la lista, el chat solo aparece en ellos. |
 | `Pool overlaps with other one on this address space` | La red `edge` (`172.31.250.0/24`) choca con otra red del servidor. Cambia `EDGE_SUBNET` en `.env`. |
+| `Falta S3_SECRET_KEY en .env` tras un `git pull` | Tu `.env` es anterior a los adjuntos. `./scripts/upgrade.sh <versión>` la genera; o añade a mano `S3_SECRET_KEY=` con un valor de `openssl rand -hex 32`. |
+| Subir un archivo dice que el almacenamiento no está disponible | `docker compose ps -a s3 s3-init`: `s3` debe estar en marcha y `s3-init` terminado sin error (`docker compose logs s3-init`). Con tu propio S3, revisa `S3_ENDPOINT`, las claves y que el bucket exista. |
 | Las credenciales de un canal dejaron de funcionar tras restaurar | El `.env` no es el de la instalación que hizo la copia: `SECRETS_ENCRYPTION_KEYS` tiene que ser el mismo. |
 
 Cada servicio guarda como máximo 50 MB de logs (5 archivos de 10 MB). `docker compose logs -f api worker` los muestra en vivo; los logs nunca incluyen el contenido de los mensajes, tokens ni secretos.
@@ -195,6 +207,12 @@ Todas van en `deploy/compose/.env`. Las marcadas con * son obligatorias; `init-e
 | `AUTH_SECRET`* | Firma de sesiones y tokens CSRF | |
 | `RATE_LIMIT_KEY`* | Clave de los contadores de límites (32 caracteres o más) | |
 | `SECRETS_ENCRYPTION_KEYS`* | Claves que cifran las credenciales de los canales (`id:base64`) | |
+| `S3_SECRET_KEY`* | Clave del S3 de los adjuntos (la del servicio `s3`, o la de tu proveedor) | |
+| `S3_ENDPOINT`, `S3_REGION`, `S3_ACCESS_KEY`, `S3_BUCKET` | Dónde se guardan los adjuntos. Cambia los cuatro para usar AWS, R2 o B2 | `http://s3:9000`, vacío, `omni`, `omni-attachments` |
+| `S3_FORCE_PATH_STYLE` | Bucket en la ruta (`true`) o en el nombre del host (`false`, el de AWS) | `true` si hay `S3_ENDPOINT` |
+| `S3_PUBLIC_ENDPOINT` | Solo con tu propio S3 público: las descargas van por URL firmada a esta dirección (`https://`) en vez de pasar por la API | vacío |
+| `ATTACHMENTS_MAX_MB` | Tamaño máximo de un archivo (1 a 100). WhatsApp y Telegram tienen topes propios | `25` |
+| `MAP_TILES_URL` | Mosaicos del mapa de las ubicaciones (`https://...{z}/{x}/{y}...`), u `off` para mostrar solo los enlaces | OpenStreetMap |
 | `SMTP_HOST`*, `SMTP_PORT`, `SMTP_TLS`, `SMTP_USERNAME`, `SMTP_PASSWORD` | Servidor de correo saliente | puerto `587`, `starttls` |
 | `SMTP_FROM`* | Remitente, por ejemplo `Omni <no-reply@tuempresa.com>` | |
 | `TELEGRAM_ENABLED`, `WHATSAPP_ENABLED`, `SSO_ENABLED` | Canales y SSO disponibles en la instalación | `false` (el `.env` de `init-env.sh` los enciende) |

@@ -21,6 +21,19 @@ latest="$(printf '%s\n' backups/omni-*.dump | sort -r | head -1)"
 echo "2/4 $old → $new"
 env_set OMNI_VERSION "$new"
 
+# Una versión nueva puede pedir secretos que el .env aún no tiene (S3_SECRET_KEY llegó con
+# la 0029): se generan con la imagen nueva solo los que faltan; los existentes no se tocan.
+image="$(env_get OMNI_IMAGE)"; image="${image:-ghcr.io/olmedo1996/omni}:$new"
+if ! secrets="$(docker run --rm "$image" config secrets)"; then
+  env_set OMNI_VERSION "$old"
+  die "no pude ejecutar $image; sigues en $old sin cambios"
+fi
+while IFS= read -r line; do
+  [[ "$line" == *=* && -z "$(env_get "${line%%=*}")" ]] || continue
+  env_set "${line%%=*}" "${line#*=}"
+  echo "    secreto nuevo en .env: ${line%%=*}"
+done <<< "$secrets"
+
 echo "3/4 descargando imágenes"
 if ! compose pull migrate api worker web; then
   env_set OMNI_VERSION "$old"
