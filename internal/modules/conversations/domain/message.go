@@ -96,6 +96,8 @@ type Message struct {
 	TemplateVariables map[string]string
 	// Location is the place a contact shared (spec 0029 §5.12), nil otherwise.
 	Location *Location
+	// Attachments are its files, in order (filled by the reads that show messages).
+	Attachments []Attachment
 	// What the provider says an outgoing message costs (last report wins).
 	PricingCategory *string
 	Billable        *bool
@@ -160,6 +162,14 @@ var (
 	// stored as sent (yet).
 	ErrUnknownProviderMessage = errors.New("conversations: no message with that provider id")
 )
+
+// Attachment is a file of a message as the API shows it (spec 0029).
+type Attachment struct {
+	ID                          uuid.UUID
+	Kind, Filename, ContentType string
+	Size                        int64
+	Status, FailureReason       string
+}
 
 // Location is a shared place: coordinates in range, name and address optional (at most
 // MaxLocationField characters each, empty when unknown).

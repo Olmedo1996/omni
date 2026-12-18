@@ -1,0 +1,80 @@
+AttachmentKind:
+  type: string
+  enum: [image, audio, video, document, archive]
+  description: The class of a file (spec 0029 §5.3).
+MessageAttachment:
+  type: object
+  required: [id, kind, filename, content_type, size, status]
+  properties:
+    id:
+      type: string
+      format: uuid
+    kind:
+      $ref: '#/AttachmentKind'
+    filename:
+      type: string
+    content_type:
+      type: string
+      description: The type detected from the file's first bytes.
+    size:
+      type: integer
+      format: int64
+      description: Bytes; 0 while an incoming file is still downloading.
+    status:
+      type: string
+      enum: [pending, ready, failed]
+      description: pending is an incoming file being downloaded; only ready can be opened or sent.
+    failure_reason:
+      type: string
+      enum: [too_large, type_not_allowed, unavailable, kind_not_accepted]
+      nullable: true
+MessageLocation:
+  type: object
+  required: [latitude, longitude]
+  properties:
+    latitude:
+      type: number
+      format: double
+      minimum: -90
+      maximum: 90
+    longitude:
+      type: number
+      format: double
+      minimum: -180
+      maximum: 180
+    name:
+      type: string
+      x-omitempty: true
+    address:
+      type: string
+      x-omitempty: true
+UploadedAttachment:
+  type: object
+  required: [id, kind, filename, content_type, size]
+  properties:
+    id:
+      type: string
+      format: uuid
+    kind:
+      $ref: '#/AttachmentKind'
+    filename:
+      type: string
+    content_type:
+      type: string
+    size:
+      type: integer
+      format: int64
+AttachmentSettings:
+  type: object
+  required: [enabled, max_bytes, map_tiles_url]
+  properties:
+    enabled:
+      type: boolean
+      description: Whether files can be uploaded (a bucket is configured).
+    max_bytes:
+      type: integer
+      format: int64
+      description: The size limit of one file (ATTACHMENTS_MAX_MB).
+    map_tiles_url:
+      type: string
+      description: The tile template ({z}/{x}/{y}) locations are drawn with; empty when maps are off.

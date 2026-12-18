@@ -1,9 +1,11 @@
 package testkit
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -53,13 +55,31 @@ func (e *Env) Login(email string) *Client {
 // Do serves one request from the client's browser. An empty body means no body.
 func (c *Client) Do(method, path, body string) *httptest.ResponseRecorder {
 	c.Env.T.Helper()
-	var r io.Reader
-	if body != "" {
-		r = strings.NewReader(body)
+	if body == "" {
+		return c.DoRaw(method, path, nil, "")
 	}
+	return c.DoRaw(method, path, strings.NewReader(body), "application/json")
+}
+
+// Upload sends one file as multipart/form-data in the part named field.
+func (c *Client) Upload(path, field, filename string, data []byte) *httptest.ResponseRecorder {
+	c.Env.T.Helper()
+	var b bytes.Buffer
+	mw := multipart.NewWriter(&b)
+	fw, err := mw.CreateFormFile(field, filename)
+	require.NoError(c.Env.T, err)
+	_, err = fw.Write(data)
+	require.NoError(c.Env.T, err)
+	require.NoError(c.Env.T, mw.Close())
+	return c.DoRaw(http.MethodPost, path, &b, mw.FormDataContentType())
+}
+
+// DoRaw serves one request with a body of any type; nil means no body.
+func (c *Client) DoRaw(method, path string, r io.Reader, contentType string) *httptest.ResponseRecorder {
+	c.Env.T.Helper()
 	req := httptest.NewRequestWithContext(context.Background(), method, path, r)
-	if body != "" {
-		req.Header.Set("Content-Type", "application/json")
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
 	}
 	req.Header.Set("Origin", Origin)
 	if c.CSRF != "" {

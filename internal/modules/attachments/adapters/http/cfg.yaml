@@ -1,0 +1,10 @@
+# oapi-codegen config: attachments endpoints (tag "attachments"). Run `make gen`.
+# Not a strict server: uploads stream the multipart body and downloads write the file with
+# their own headers.
+package: http
+output: oapi.gen.go
+generate:
+  chi-server: true
+  models: true
+output-options:
+  include-tags: [attachments]

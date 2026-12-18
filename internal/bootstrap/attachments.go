@@ -19,6 +19,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/channels/whatsapp"
 	"github.com/Olmedo1996/omni/internal/modules/conversations"
 	"github.com/Olmedo1996/omni/internal/modules/integrations"
+	"github.com/Olmedo1996/omni/internal/modules/tenancy"
 	"github.com/Olmedo1996/omni/internal/platform/config"
 	"github.com/Olmedo1996/omni/internal/platform/jobs"
 	"github.com/Olmedo1996/omni/internal/platform/storage"
@@ -88,12 +89,16 @@ func (f conversationFiles) Incoming(ctx context.Context, in conversations.Incomi
 	return err
 }
 
-func (f conversationFiles) Of(ctx context.Context, tenant, message uuid.UUID) ([]conversations.File, error) {
-	got, err := f.attachments.ForMessages(ctx, tenant, []uuid.UUID{message})
+func (f conversationFiles) ForMessages(ctx context.Context, tenant uuid.UUID, messages []uuid.UUID) (map[uuid.UUID][]conversations.File, error) {
+	got, err := f.attachments.ForMessages(ctx, tenant, messages)
 	if err != nil {
 		return nil, err
 	}
-	return toFiles(got[message]), nil
+	out := make(map[uuid.UUID][]conversations.File, len(got))
+	for id, list := range got {
+		out[id] = toFiles(list)
+	}
+	return out, nil
 }
 
 func toFiles(list []attachments.Attachment) []conversations.File {
@@ -101,6 +106,10 @@ func toFiles(list []attachments.Attachment) []conversations.File {
 	for i, a := range list {
 		out[i] = conversations.File{
 			ID: a.ID, Kind: string(a.Kind), Filename: a.Filename, ContentType: a.ContentType, Size: a.SizeBytes,
+			Status: string(a.Status),
+		}
+		if a.FailureReason != nil {
+			out[i].FailureReason = *a.FailureReason
 		}
 		if a.ProviderMessageID != nil {
 			out[i].ProviderMessageID = *a.ProviderMessageID
@@ -287,4 +296,25 @@ func (t telegramFiles) sendFile(ctx context.Context, f channels.OutboundFile, ca
 
 func (t telegramFiles) sendText(ctx context.Context, text string) (string, error) {
 	return t.sender.SendText(ctx, t.to, text)
+}
+
+// attachmentAccess checks the agent behind a panel request for the attachments routes.
+type attachmentAccess struct{ conversations *conversations.Module }
+
+var _ attachments.Access = attachmentAccess{}
+
+func (a attachmentAccess) Reader(ctx context.Context) (uuid.UUID, error) {
+	m, err := tenancy.Authorize(ctx, tenancy.PermConversationsRead)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	return m.TenantID, nil
+}
+
+func (a attachmentAccess) Access(ctx context.Context, conversation uuid.UUID, write bool) (uuid.UUID, uuid.UUID, error) {
+	tenant, user, err := a.conversations.Access(ctx, conversation, write)
+	if errors.Is(err, conversations.ErrNotFound) {
+		return uuid.Nil, uuid.Nil, attachments.ErrNotFound
+	}
+	return tenant, user, err
 }

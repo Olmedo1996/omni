@@ -178,7 +178,8 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		// simulator sends many from one address); the token, the signature, the limit per
 		// connection and a generous limit per IP (it caps token probing) protect them.
 		Public: []func(chi.Router){webhooks, widgetRoutes(cfg, wc, rt, limiter)},
-	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount), nil
+	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount,
+		att.Routes(attachmentAccess{conversations: conv}, limiter, cfg.Storage.MapTilesURL)), nil
 }
 
 // newSSO builds the company sign-in module (spec 0022). A nil keyring or limiter stays a
@@ -274,7 +275,7 @@ func widgetRoutes(cfg config.Config, wc *webchat.Module, rt *realtime.Module, li
 // rateLimits are the policies of every module, for one keyed limiter.
 func rateLimits() map[string]ratelimit.Limit {
 	all := identity.RateLimits()
-	for _, m := range []map[string]ratelimit.Limit{tenancy.RateLimits(), inboxes.RateLimits(), contacts.RateLimits(), channels.RateLimits(), sso.RateLimits(), webchat.RateLimits()} {
+	for _, m := range []map[string]ratelimit.Limit{tenancy.RateLimits(), inboxes.RateLimits(), contacts.RateLimits(), channels.RateLimits(), sso.RateLimits(), webchat.RateLimits(), attachments.RateLimits()} {
 		for k, v := range m {
 			all[k] = v
 		}

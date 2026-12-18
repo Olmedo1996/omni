@@ -16,8 +16,17 @@ type File struct {
 	Filename    string
 	ContentType string
 	Size        int64
+	// Status is pending, ready or failed; FailureReason says why a file failed.
+	Status, FailureReason string
 	// ProviderMessageID is set once the file was sent, so a retry skips it.
 	ProviderMessageID string
+}
+
+func (f File) attachment() domain.Attachment {
+	return domain.Attachment{
+		ID: f.ID, Kind: f.Kind, Filename: f.Filename, ContentType: f.ContentType, Size: f.Size,
+		Status: f.Status, FailureReason: f.FailureReason,
+	}
 }
 
 // IncomingFile is a file a contact sent, as the provider declares it.
@@ -43,8 +52,8 @@ type Files interface {
 	Link(ctx context.Context, tenant, conversation, message, user uuid.UUID, ids []uuid.UUID) ([]File, error)
 	// Incoming records the files of a message of the contact and queues their download.
 	Incoming(ctx context.Context, in IncomingFiles) error
-	// Of returns the files of a message, in order.
-	Of(ctx context.Context, tenant, message uuid.UUID) ([]File, error)
+	// ForMessages returns the files of each message, in order.
+	ForMessages(ctx context.Context, tenant uuid.UUID, messages []uuid.UUID) (map[uuid.UUID][]File, error)
 }
 
 // UseFiles connects the attachments module (spec 0029).
@@ -105,4 +114,64 @@ func (s *Service) recordFiles(ctx context.Context, m domain.Message, in Incoming
 // module (one of its files was downloaded or failed).
 func (s *Service) MessageChanged(ctx context.Context, message uuid.UUID) error {
 	return s.announceStored(ctx, message)
+}
+
+// withFiles fills the attachments of the messages, in the transaction of ctx.
+func (s *Service) withFiles(ctx context.Context, tenant uuid.UUID, list []domain.Message) error {
+	if s.d.Files == nil || len(list) == 0 {
+		return nil
+	}
+	ids := make([]uuid.UUID, len(list))
+	for i, m := range list {
+		ids[i] = m.ID
+	}
+	byMessage, err := s.d.Files.ForMessages(ctx, tenant, ids)
+	if err != nil {
+		return err
+	}
+	for i := range list {
+		m := &list[i]
+		files := byMessage[m.ID]
+		if len(files) == 0 {
+			continue
+		}
+		atts := make([]domain.Attachment, 0, len(files))
+		for _, f := range files {
+			atts = append(atts, f.attachment())
+		}
+		m.Attachments = atts
+	}
+	return nil
+}
+
+// withFile fills the attachments of one message.
+func (s *Service) withFile(ctx context.Context, tenant uuid.UUID, m *domain.Message) error {
+	list := []domain.Message{*m}
+	if err := s.withFiles(ctx, tenant, list); err != nil {
+		return err
+	}
+	*m = list[0]
+	return nil
+}
+
+// Access confirms that the person of ctx may read the conversation (or, with write, write
+// in it) and returns who they are. domain.ErrNotFound when they may not see it. Used by the
+// attachments module before an upload and before a download (spec 0029 §3).
+func (s *Service) Access(ctx context.Context, conversation uuid.UUID, write bool) (Actor, error) {
+	auth := s.d.Auth.Read
+	if write {
+		auth = s.d.Auth.Write
+	}
+	a, err := auth(ctx)
+	if err != nil {
+		return Actor{}, err
+	}
+	err = s.d.Tx.WithTenant(ctxTenant(ctx, a), func(ctx context.Context) error {
+		c, err := s.d.Repo.Get(ctx, conversation)
+		if err != nil {
+			return err
+		}
+		return s.visible(ctx, a, c)
+	})
+	return a, err
 }

@@ -287,6 +287,14 @@ func (m *Module) MessageChanged(ctx context.Context, message uuid.UUID) error {
 	return m.svc.MessageChanged(ctx, message)
 }
 
+// Access confirms that the signed-in person may read the conversation (or, with write,
+// write in it) and returns their company and user; ErrNotFound when they may not see it.
+// It reuses the transaction of ctx when there is one of the same company.
+func (m *Module) Access(ctx context.Context, conversation uuid.UUID, write bool) (tenant, user uuid.UUID, err error) {
+	a, err := m.svc.Access(ctx, conversation, write)
+	return a.TenantID, a.UserID, err
+}
+
 // UseFiles connects the attachments module (spec 0029): messages then carry files.
 func (m *Module) UseFiles(f Files) { m.svc.UseFiles(f) }
 

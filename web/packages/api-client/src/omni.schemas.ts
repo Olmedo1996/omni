@@ -8,6 +8,91 @@
  * OpenAPI spec version: 0.1.0
  */
 /**
+ * The class of a file (spec 0029 §5.3).
+ */
+export type AttachmentKind = typeof AttachmentKind[keyof typeof AttachmentKind];
+
+
+export const AttachmentKind = {
+  image: 'image',
+  audio: 'audio',
+  video: 'video',
+  document: 'document',
+  archive: 'archive',
+} as const;
+
+/**
+ * pending is an incoming file being downloaded; only ready can be opened or sent.
+ */
+export type MessageAttachmentStatus = typeof MessageAttachmentStatus[keyof typeof MessageAttachmentStatus];
+
+
+export const MessageAttachmentStatus = {
+  pending: 'pending',
+  ready: 'ready',
+  failed: 'failed',
+} as const;
+
+/**
+ * @nullable
+ */
+export type MessageAttachmentFailureReason = typeof MessageAttachmentFailureReason[keyof typeof MessageAttachmentFailureReason] | null;
+
+
+export const MessageAttachmentFailureReason = {
+  too_large: 'too_large',
+  type_not_allowed: 'type_not_allowed',
+  unavailable: 'unavailable',
+  kind_not_accepted: 'kind_not_accepted',
+} as const;
+
+export interface MessageAttachment {
+  id: string;
+  kind: AttachmentKind;
+  filename: string;
+  /** The type detected from the file's first bytes. */
+  content_type: string;
+  /** Bytes; 0 while an incoming file is still downloading. */
+  size: number;
+  /** pending is an incoming file being downloaded; only ready can be opened or sent. */
+  status: MessageAttachmentStatus;
+  /** @nullable */
+  failure_reason?: MessageAttachmentFailureReason;
+}
+
+export interface MessageLocation {
+  /**
+     * @minimum -90
+     * @maximum 90
+     */
+  latitude: number;
+  /**
+     * @minimum -180
+     * @maximum 180
+     */
+  longitude: number;
+  name?: string;
+  address?: string;
+}
+
+export interface UploadedAttachment {
+  id: string;
+  kind: AttachmentKind;
+  filename: string;
+  content_type: string;
+  size: number;
+}
+
+export interface AttachmentSettings {
+  /** Whether files can be uploaded (a bucket is configured). */
+  enabled: boolean;
+  /** The size limit of one file (ATTACHMENTS_MAX_MB). */
+  max_bytes: number;
+  /** The tile template ({z}/{x}/{y}) locations are drawn with; empty when maps are off. */
+  map_tiles_url: string;
+}
+
+/**
  * Template of the provider. Each one builds the issuer from a few fields.
  */
 export type SSOProviderKind = typeof SSOProviderKind[keyof typeof SSOProviderKind];
@@ -1877,7 +1962,7 @@ export interface AddTeamMembersRequest {
 }
 
 /**
- * message and note need body; template needs template and sends an approved template, also with the reply window closed.
+ * message and note need body or attachment_ids; template needs template and sends an approved template, also with the reply window closed.
  */
 export type SendMessageRequestKind = typeof SendMessageRequestKind[keyof typeof SendMessageRequestKind];
 
@@ -1903,13 +1988,18 @@ export interface TemplateToSend {
 }
 
 export interface SendMessageRequest {
-  /** message and note need body; template needs template and sends an approved template, also with the reply window closed. */
+  /** message and note need body or attachment_ids; template needs template and sends an approved template, also with the reply window closed. */
   kind: SendMessageRequestKind;
   /**
-     * @minLength 1
+     * The text; may be left out when the message carries files (it then goes as the caption of the first file that takes one).
      * @maxLength 20000
      */
   body?: string;
+  /**
+     * Uploads of the person in this conversation (POST /conversations/{id}/uploads), in the order to send them. Not with kind template.
+     * @maxItems 10
+     */
+  attachment_ids?: string[];
   template?: TemplateToSend;
   /**
      * Idempotency key chosen by the composer; the same one returns the same message.
@@ -1963,7 +2053,7 @@ export const MessageDeliveryStatus = {
 } as const;
 
 /**
- * What the message is. For media, body holds the caption or the file name (spec 0020).
+ * What the message is. For files, body holds the caption, possibly empty (spec 0029).
  */
 export type MessageContentType = typeof MessageContentType[keyof typeof MessageContentType];
 
@@ -1996,8 +2086,12 @@ export interface Message {
   delivery_status: MessageDeliveryStatus;
   /** @nullable */
   failure_code?: string | null;
-  /** What the message is. For media, body holds the caption or the file name (spec 0020). */
+  /** What the message is. For files, body holds the caption, possibly empty (spec 0029). */
   content_type: MessageContentType;
+  /** The files of the message, in order (spec 0029). */
+  attachments?: MessageAttachment[];
+  /** The place of a location message with valid coordinates. */
+  location?: MessageLocation | null;
   template_name?: string;
   template_language?: string;
   created_at: string;
@@ -2425,6 +2519,10 @@ export type ListConversationMessagesParams = {
    * @maximum 100
    */
   limit?: number;
+};
+
+export type UploadConversationFileBody = {
+  file: Blob | File;
 };
 
 export type StartSSOLoginParams = {

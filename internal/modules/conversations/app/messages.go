@@ -149,7 +149,7 @@ func (s *Service) Send(ctx context.Context, conversation uuid.UUID, in SendInput
 		switch {
 		case err == nil:
 			m = prev
-			return nil
+			return s.withFile(ctx, a.TenantID, &m)
 		case !errors.Is(err, domain.ErrNotFound):
 			return err
 		}
@@ -194,9 +194,11 @@ func (s *Service) Send(ctx context.Context, conversation uuid.UUID, in SendInput
 			return err
 		}
 		if in.Kind == domain.KindMessage {
-			return s.d.Enqueuer.EnqueueDelivery(ctx, a.TenantID, m.ID)
+			if err := s.d.Enqueuer.EnqueueDelivery(ctx, a.TenantID, m.ID); err != nil {
+				return err
+			}
 		}
-		return nil
+		return s.withFile(ctx, a.TenantID, &m)
 	})
 	return m, created, err
 }
@@ -329,8 +331,10 @@ func (s *Service) Messages(ctx context.Context, conversation uuid.UUID, before i
 		if err := s.visible(ctx, a, c); err != nil {
 			return err
 		}
-		list, err = s.d.Messages.List(ctx, conversation, before, limit+1)
-		return err
+		if list, err = s.d.Messages.List(ctx, conversation, before, limit+1); err != nil {
+			return err
+		}
+		return s.withFiles(ctx, a.TenantID, list)
 	})
 	if len(list) > limit {
 		list, more = list[:limit], true
@@ -508,9 +512,11 @@ func (s *Service) Deliver(ctx context.Context, tenantID, messageID uuid.UUID) er
 			req.Template = &TemplateRef{Name: *m.TemplateName, Language: *m.TemplateLanguage, Variables: m.TemplateVariables}
 		}
 		if s.d.Files != nil && req.Template == nil {
-			if req.Files, err = s.d.Files.Of(ctx, tenantID, m.ID); err != nil {
+			byMessage, err := s.d.Files.ForMessages(ctx, tenantID, []uuid.UUID{m.ID})
+			if err != nil {
 				return err
 			}
+			req.Files = byMessage[m.ID]
 		}
 		return nil
 	})

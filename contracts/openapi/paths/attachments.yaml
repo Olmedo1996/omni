@@ -1,0 +1,155 @@
+attachmentSettings:
+  get:
+    operationId: getAttachmentSettings
+    summary: Limits of files and maps
+    description: >-
+      Permission conversations.read. Whether files can be uploaded, the size limit of one file and the map tiles the dashboard draws locations with (spec 0029).
+    tags:
+    - attachments
+    responses:
+      '200':
+        description: The settings.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/attachments.yaml#/AttachmentSettings
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+conversationUploads:
+  post:
+    operationId: uploadConversationFile
+    summary: Upload a file to send in a conversation
+    description: >-
+      Permission conversations.write. Requires X-CSRF-Token. One file in the part named file. The file is checked by its first bytes, stored and kept without a message: send it with attachment_ids on POST /conversations/{id}/messages. An upload not sent within 24 hours is deleted. A file over the limit is a 413 attachment_too_large with meta.max_bytes; a type not allowed (HTML, SVG, executables and anything outside spec 0029 §5.3) a 415 attachment_type_not_allowed; an empty file a 422 invalid_attachment; storage not configured or not answering a 503 storage_unavailable.
+    tags:
+    - attachments
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        multipart/form-data:
+          schema:
+            type: object
+            required: [file]
+            properties:
+              file:
+                type: string
+                format: binary
+    responses:
+      '201':
+        description: The file was stored.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/attachments.yaml#/UploadedAttachment
+      '400':
+        description: The body is not multipart/form-data with a part named file (code bad_request).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '413':
+        description: The file is larger than the limit (code attachment_too_large, meta.max_bytes).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '415':
+        description: The type of the file is not allowed (code attachment_type_not_allowed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        description: The file is empty (code invalid_attachment).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        description: File storage is not configured or not answering (code storage_unavailable).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+attachmentContent:
+  get:
+    operationId: getAttachmentContent
+    summary: Open or download a file
+    description: >-
+      Permission conversations.read and access to the conversation of the file (otherwise 404). Serves the file with its detected type, X-Content-Type-Options nosniff and Content-Security-Policy sandbox; anything but images, audio and video comes as Content-Disposition attachment with the sanitized name. Honors Range (206). When S3_PUBLIC_ENDPOINT is set it redirects (302) to a link valid for 5 minutes. A file still downloading or that failed is a 409 attachment_not_ready.
+    tags:
+    - attachments
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: Range
+      in: header
+      required: false
+      schema:
+        type: string
+    responses:
+      '200':
+        description: The file.
+        content:
+          '*/*':
+            schema:
+              type: string
+              format: binary
+      '206':
+        description: The requested range of the file.
+        content:
+          '*/*':
+            schema:
+              type: string
+              format: binary
+      '302':
+        description: A presigned link to the file, valid for 5 minutes.
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: The file is not ready (code attachment_not_ready), or the active company changed.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '416':
+        description: The range cannot be satisfied.
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        description: File storage is not answering (code storage_unavailable).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem

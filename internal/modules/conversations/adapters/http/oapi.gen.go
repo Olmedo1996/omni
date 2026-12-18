@@ -16,6 +16,33 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AttachmentKind.
+const (
+	AttachmentKindArchive  AttachmentKind = "archive"
+	AttachmentKindAudio    AttachmentKind = "audio"
+	AttachmentKindDocument AttachmentKind = "document"
+	AttachmentKindImage    AttachmentKind = "image"
+	AttachmentKindVideo    AttachmentKind = "video"
+)
+
+// Valid indicates whether the value is a known member of the AttachmentKind enum.
+func (e AttachmentKind) Valid() bool {
+	switch e {
+	case AttachmentKindArchive:
+		return true
+	case AttachmentKindAudio:
+		return true
+	case AttachmentKindDocument:
+		return true
+	case AttachmentKindImage:
+		return true
+	case AttachmentKindVideo:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BulkActionType.
 const (
 	AddTags     BulkActionType = "add_tags"
@@ -403,6 +430,51 @@ func (e MessageSenderType) Valid() bool {
 	}
 }
 
+// Defines values for MessageAttachmentFailureReason.
+const (
+	KindNotAccepted MessageAttachmentFailureReason = "kind_not_accepted"
+	TooLarge        MessageAttachmentFailureReason = "too_large"
+	TypeNotAllowed  MessageAttachmentFailureReason = "type_not_allowed"
+	Unavailable     MessageAttachmentFailureReason = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the MessageAttachmentFailureReason enum.
+func (e MessageAttachmentFailureReason) Valid() bool {
+	switch e {
+	case KindNotAccepted:
+		return true
+	case TooLarge:
+		return true
+	case TypeNotAllowed:
+		return true
+	case Unavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MessageAttachmentStatus.
+const (
+	MessageAttachmentStatusFailed  MessageAttachmentStatus = "failed"
+	MessageAttachmentStatusPending MessageAttachmentStatus = "pending"
+	MessageAttachmentStatusReady   MessageAttachmentStatus = "ready"
+)
+
+// Valid indicates whether the value is a known member of the MessageAttachmentStatus enum.
+func (e MessageAttachmentStatus) Valid() bool {
+	switch e {
+	case MessageAttachmentStatusFailed:
+		return true
+	case MessageAttachmentStatusPending:
+		return true
+	case MessageAttachmentStatusReady:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReplyWindowState.
 const (
 	ReplyWindowStateClosed ReplyWindowState = "closed"
@@ -536,6 +608,9 @@ func (e ListConversationsParamsTeam) Valid() bool {
 type AssignConversationRequest struct {
 	UserId *openapi_types.UUID `json:"user_id"`
 }
+
+// AttachmentKind The class of a file (spec 0029 §5.3).
+type AttachmentKind string
 
 // BulkAction One action for every conversation. Only the fields of its type are read: assign takes user_id (null or absent = nobody; it may be the person who asks), set_team takes team_id (null or absent = no team), add_tags and remove_tags take tags, set_priority takes priority, apply_macro takes macro_id and macro_version.
 type BulkAction struct {
@@ -745,26 +820,31 @@ type MarkReadRequest struct {
 
 // Message defines model for Message.
 type Message struct {
-	Body            string  `json:"body"`
-	ClientMessageId *string `json:"client_message_id"`
+	// Attachments The files of the message, in order (spec 0029).
+	Attachments     *[]MessageAttachment `json:"attachments,omitempty"`
+	Body            string               `json:"body"`
+	ClientMessageId *string              `json:"client_message_id"`
 
-	// ContentType What the message is. For media, body holds the caption or the file name (spec 0020).
-	ContentType      MessageContentType    `json:"content_type"`
-	ConversationId   openapi_types.UUID    `json:"conversation_id"`
-	CreatedAt        time.Time             `json:"created_at"`
-	DeliveryStatus   MessageDeliveryStatus `json:"delivery_status"`
-	Direction        MessageDirection      `json:"direction"`
-	FailureCode      *string               `json:"failure_code"`
-	Id               openapi_types.UUID    `json:"id"`
-	Kind             MessageKind           `json:"kind"`
-	SenderId         *openapi_types.UUID   `json:"sender_id"`
-	SenderType       MessageSenderType     `json:"sender_type"`
-	Seq              int64                 `json:"seq"`
-	TemplateLanguage *string               `json:"template_language,omitempty"`
-	TemplateName     *string               `json:"template_name,omitempty"`
+	// ContentType What the message is. For files, body holds the caption, possibly empty (spec 0029).
+	ContentType    MessageContentType    `json:"content_type"`
+	ConversationId openapi_types.UUID    `json:"conversation_id"`
+	CreatedAt      time.Time             `json:"created_at"`
+	DeliveryStatus MessageDeliveryStatus `json:"delivery_status"`
+	Direction      MessageDirection      `json:"direction"`
+	FailureCode    *string               `json:"failure_code"`
+	Id             openapi_types.UUID    `json:"id"`
+	Kind           MessageKind           `json:"kind"`
+
+	// Location The place of a location message with valid coordinates.
+	Location         *MessageLocation    `json:"location,omitempty"`
+	SenderId         *openapi_types.UUID `json:"sender_id"`
+	SenderType       MessageSenderType   `json:"sender_type"`
+	Seq              int64               `json:"seq"`
+	TemplateLanguage *string             `json:"template_language,omitempty"`
+	TemplateName     *string             `json:"template_name,omitempty"`
 }
 
-// MessageContentType What the message is. For media, body holds the caption or the file name (spec 0020).
+// MessageContentType What the message is. For files, body holds the caption, possibly empty (spec 0029).
 type MessageContentType string
 
 // MessageDeliveryStatus defines model for Message.DeliveryStatus.
@@ -779,10 +859,42 @@ type MessageKind string
 // MessageSenderType defines model for Message.SenderType.
 type MessageSenderType string
 
+// MessageAttachment defines model for MessageAttachment.
+type MessageAttachment struct {
+	// ContentType The type detected from the file's first bytes.
+	ContentType   string                          `json:"content_type"`
+	FailureReason *MessageAttachmentFailureReason `json:"failure_reason"`
+	Filename      string                          `json:"filename"`
+	Id            openapi_types.UUID              `json:"id"`
+
+	// Kind The class of a file (spec 0029 §5.3).
+	Kind AttachmentKind `json:"kind"`
+
+	// Size Bytes; 0 while an incoming file is still downloading.
+	Size int64 `json:"size"`
+
+	// Status pending is an incoming file being downloaded; only ready can be opened or sent.
+	Status MessageAttachmentStatus `json:"status"`
+}
+
+// MessageAttachmentFailureReason defines model for MessageAttachment.FailureReason.
+type MessageAttachmentFailureReason string
+
+// MessageAttachmentStatus pending is an incoming file being downloaded; only ready can be opened or sent.
+type MessageAttachmentStatus string
+
 // MessageList defines model for MessageList.
 type MessageList struct {
 	HasMore bool      `json:"has_more"`
 	Items   []Message `json:"items"`
+}
+
+// MessageLocation defines model for MessageLocation.
+type MessageLocation struct {
+	Address   *string `json:"address,omitempty"`
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
+	Name      *string `json:"name,omitempty"`
 }
 
 // Problem RFC 9457 problem details. Every API error uses it. Clients translate by `code`, never
@@ -848,12 +960,16 @@ type ReplyWindowState string
 
 // SendMessageRequest defines model for SendMessageRequest.
 type SendMessageRequest struct {
+	// AttachmentIds Uploads of the person in this conversation (POST /conversations/{id}/uploads), in the order to send them. Not with kind template.
+	AttachmentIds *[]openapi_types.UUID `json:"attachment_ids,omitempty"`
+
+	// Body The text; may be left out when the message carries files (it then goes as the caption of the first file that takes one).
 	Body *string `json:"body,omitempty"`
 
 	// ClientMessageId Idempotency key chosen by the composer; the same one returns the same message.
 	ClientMessageId string `json:"client_message_id"`
 
-	// Kind message and note need body; template needs template and sends an approved template, also with the reply window closed.
+	// Kind message and note need body or attachment_ids; template needs template and sends an approved template, also with the reply window closed.
 	Kind SendMessageRequestKind `json:"kind"`
 
 	// LastSeenSeq Last contact message the composer had on screen; if the contact wrote after it the answer is 409 new_messages.
@@ -861,7 +977,7 @@ type SendMessageRequest struct {
 	Template    *TemplateToSend `json:"template,omitempty"`
 }
 
-// SendMessageRequestKind message and note need body; template needs template and sends an approved template, also with the reply window closed.
+// SendMessageRequestKind message and note need body or attachment_ids; template needs template and sends an approved template, also with the reply window closed.
 type SendMessageRequestKind string
 
 // SetPriorityRequest defines model for SetPriorityRequest.

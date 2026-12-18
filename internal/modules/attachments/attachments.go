@@ -9,12 +9,16 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"mime/multipart"
+	"net/http"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 
+	ahttp "github.com/Olmedo1996/omni/internal/modules/attachments/adapters/http"
 	ajobs "github.com/Olmedo1996/omni/internal/modules/attachments/adapters/jobs"
 	"github.com/Olmedo1996/omni/internal/modules/attachments/adapters/postgres"
 	"github.com/Olmedo1996/omni/internal/modules/attachments/app"
@@ -22,6 +26,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/platform/clock"
 	"github.com/Olmedo1996/omni/internal/platform/id"
 	"github.com/Olmedo1996/omni/internal/platform/jobs"
+	"github.com/Olmedo1996/omni/internal/platform/ratelimit"
 	"github.com/Olmedo1996/omni/internal/platform/storage"
 	"github.com/Olmedo1996/omni/internal/platform/tx"
 )
@@ -113,7 +118,10 @@ type Deps struct {
 }
 
 // Module wires the use cases and adapters of attachments.
-type Module struct{ svc *app.Service }
+type Module struct {
+	svc    *app.Service
+	logger *slog.Logger
+}
 
 // New wires the module.
 func New(d Deps) *Module {
@@ -131,7 +139,7 @@ func New(d Deps) *Module {
 	if d.Store != nil {
 		ad.Store = store{d.Store}
 	}
-	return &Module{svc: app.NewService(ad)}
+	return &Module{svc: app.NewService(ad), logger: d.Logger}
 }
 
 // UseFetcher sets the provider downloads (bootstrap, once the channels exist).
@@ -226,3 +234,38 @@ func (s store) PresignGet(ctx context.Context, key, contentType, disposition str
 // Detect returns the type and kind of a file from its first bytes and its name (spec 0029
 // §5.3), or ErrTypeNotAllowed.
 func Detect(head []byte, filename string) (string, Kind, error) { return app.Detect(head, filename) }
+
+// Access is how the panel routes check the signed-in agent (implemented in bootstrap over
+// the tenancy and conversations modules).
+type Access = ahttp.Conversations
+
+// Limiter spends one event of a rate limit policy for a value.
+type Limiter = ahttp.Limiter
+
+// PolicyUpload is the rate limit policy of uploads, per person.
+const PolicyUpload = ahttp.PolicyUpload
+
+// RateLimits are the rate limit policies of the module.
+func RateLimits() map[string]ratelimit.Limit {
+	return map[string]ratelimit.Limit{PolicyUpload: {Rate: ahttp.UploadLimit.Rate, Period: ahttp.UploadLimit.Period}}
+}
+
+// Routes returns the panel routes (spec 0029 §7): uploads, downloads and the limits.
+// mapTilesURL is the tile template of the dashboard map ("" = no map).
+func (m *Module) Routes(access Access, limiter Limiter, mapTilesURL string) func(chi.Router) {
+	s := &ahttp.Server{UC: m.svc, Conversations: access, Limiter: limiter, MapTilesURL: mapTilesURL, Logger: m.logger}
+	return s.Mount
+}
+
+// FilePart reads a multipart/form-data upload up to its part named file.
+func FilePart(w http.ResponseWriter, r *http.Request, maxBytes int64) (*multipart.Part, error) {
+	return ahttp.FilePart(w, r, maxBytes)
+}
+
+// Serve answers a download prepared by Open.
+func (m *Module) Serve(w http.ResponseWriter, r *http.Request, c Content) {
+	ahttp.ServeContent(w, r, c, m.logger)
+}
+
+// ToHTTP turns the errors of the module into problems (codes of spec 0029 §7).
+func ToHTTP(err error) error { return ahttp.ToHTTP(err) }

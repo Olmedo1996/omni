@@ -49,6 +49,10 @@ tags:
     description: |
       Automatic assignment (spec 0027): each person's availability and the queue of conversations
       waiting for an owner in an inbox.
+  - name: attachments
+    description: |
+      Files of conversations (spec 0029): uploads before sending, opening and downloading
+      them, and the limits the dashboard checks before uploading.
   - name: webchat
     description: |
       The web widget of an inbox (spec 0028): its look, the form before the chat, the sites it
@@ -3988,7 +3992,7 @@ paths:
     post:
       operationId: sendConversationMessage
       summary: Send a message or write an internal note
-      description: 'Permission conversations.write. Requires X-CSRF-Token. Idempotent per client_message_id: a retry returns the first message (200) instead of a duplicate (201). A message (kind message) is queued for delivery and starts as pending; a note is only stored. A resolved conversation is a 409 conversation_resolved (reopen it first); a blocked contact is a 409 contact_not_writable. On a channel with a reply window (spec 0020) free text with the window closed is a 422 reply_window_closed; a template (kind template) can always be sent: a template the account does not have approved is a 422 template_not_found and missing or extra variables a 422 template_variables. A channel without templates answers kind template with 422 capability_unsupported; the provider being unreachable while checking the template is a 503 provider_unavailable, credentials the provider rejected a 409 credentials_invalid and a disconnected inbox a 409 not_connected. Text longer than the channel allows is a 422 invalid_message.'
+      description: 'Permission conversations.write. Requires X-CSRF-Token. Idempotent per client_message_id: a retry returns the first message (200) instead of a duplicate (201). A message (kind message) is queued for delivery and starts as pending; a note is only stored. A resolved conversation is a 409 conversation_resolved (reopen it first); a blocked contact is a 409 contact_not_writable. On a channel with a reply window (spec 0020) free text with the window closed is a 422 reply_window_closed; a template (kind template) can always be sent: a template the account does not have approved is a 422 template_not_found and missing or extra variables a 422 template_variables. A channel without templates answers kind template with 422 capability_unsupported; the provider being unreachable while checking the template is a 503 provider_unavailable, credentials the provider rejected a 409 credentials_invalid and a disconnected inbox a 409 not_connected. Text longer than the channel allows is a 422 invalid_message. Files (spec 0029): attachment_ids that are not ready uploads of the person in this conversation, or already sent, are a 409 attachment_not_available and nothing is stored; a file the channel cannot send (for example an image over 5 MB on WhatsApp) is a 422 attachment_not_supported_by_channel.'
       tags:
         - conversations
       parameters:
@@ -4031,6 +4035,159 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/conversations/{id}/uploads:
+    post:
+      operationId: uploadConversationFile
+      summary: Upload a file to send in a conversation
+      description: 'Permission conversations.write. Requires X-CSRF-Token. One file in the part named file. The file is checked by its first bytes, stored and kept without a message: send it with attachment_ids on POST /conversations/{id}/messages. An upload not sent within 24 hours is deleted. A file over the limit is a 413 attachment_too_large with meta.max_bytes; a type not allowed (HTML, SVG, executables and anything outside spec 0029 §5.3) a 415 attachment_type_not_allowed; an empty file a 422 invalid_attachment; storage not configured or not answering a 503 storage_unavailable.'
+      tags:
+        - attachments
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '201':
+          description: The file was stored.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadedAttachment'
+        '400':
+          description: The body is not multipart/form-data with a part named file (code bad_request).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '413':
+          description: The file is larger than the limit (code attachment_too_large, meta.max_bytes).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '415':
+          description: The type of the file is not allowed (code attachment_type_not_allowed).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: The file is empty (code invalid_attachment).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          description: File storage is not configured or not answering (code storage_unavailable).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/attachments/settings:
+    get:
+      operationId: getAttachmentSettings
+      summary: Limits of files and maps
+      description: Permission conversations.read. Whether files can be uploaded, the size limit of one file and the map tiles the dashboard draws locations with (spec 0029).
+      tags:
+        - attachments
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttachmentSettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/attachments/{id}/content:
+    get:
+      operationId: getAttachmentContent
+      summary: Open or download a file
+      description: Permission conversations.read and access to the conversation of the file (otherwise 404). Serves the file with its detected type, X-Content-Type-Options nosniff and Content-Security-Policy sandbox; anything but images, audio and video comes as Content-Disposition attachment with the sanitized name. Honors Range (206). When S3_PUBLIC_ENDPOINT is set it redirects (302) to a link valid for 5 minutes. A file still downloading or that failed is a 409 attachment_not_ready.
+      tags:
+        - attachments
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Range
+          in: header
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The file.
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: binary
+        '206':
+          description: The requested range of the file.
+          content:
+            '*/*':
+              schema:
+                type: string
+                format: binary
+        '302':
+          description: A presigned link to the file, valid for 5 minutes.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: The file is not ready (code attachment_not_ready), or the active company changed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '416':
+          description: The range cannot be satisfied.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          description: File storage is not answering (code storage_unavailable).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/v1/auth/sso/discover:
     post:
       operationId: discoverSSO
@@ -4936,6 +5093,114 @@ paths:
           $ref: '#/components/responses/ServiceUnavailable'
 components:
   schemas:
+    AttachmentKind:
+      type: string
+      enum:
+        - image
+        - audio
+        - video
+        - document
+        - archive
+      description: The class of a file (spec 0029 §5.3).
+    MessageAttachment:
+      type: object
+      required:
+        - id
+        - kind
+        - filename
+        - content_type
+        - size
+        - status
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/AttachmentKind'
+        filename:
+          type: string
+        content_type:
+          type: string
+          description: The type detected from the file's first bytes.
+        size:
+          type: integer
+          format: int64
+          description: Bytes; 0 while an incoming file is still downloading.
+        status:
+          type: string
+          enum:
+            - pending
+            - ready
+            - failed
+          description: pending is an incoming file being downloaded; only ready can be opened or sent.
+        failure_reason:
+          type: string
+          enum:
+            - too_large
+            - type_not_allowed
+            - unavailable
+            - kind_not_accepted
+          nullable: true
+    MessageLocation:
+      type: object
+      required:
+        - latitude
+        - longitude
+      properties:
+        latitude:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
+        name:
+          type: string
+          x-omitempty: true
+        address:
+          type: string
+          x-omitempty: true
+    UploadedAttachment:
+      type: object
+      required:
+        - id
+        - kind
+        - filename
+        - content_type
+        - size
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/AttachmentKind'
+        filename:
+          type: string
+        content_type:
+          type: string
+        size:
+          type: integer
+          format: int64
+    AttachmentSettings:
+      type: object
+      required:
+        - enabled
+        - max_bytes
+        - map_tiles_url
+      properties:
+        enabled:
+          type: boolean
+          description: Whether files can be uploaded (a bucket is configured).
+        max_bytes:
+          type: integer
+          format: int64
+          description: The size limit of one file (ATTACHMENTS_MAX_MB).
+        map_tiles_url:
+          type: string
+          description: The tile template ({z}/{x}/{y}) locations are drawn with; empty when maps are off.
     SSOProviderKind:
       type: string
       description: Template of the provider. Each one builds the issuer from a few fields.
@@ -7544,11 +7809,19 @@ components:
             - message
             - note
             - template
-          description: message and note need body; template needs template and sends an approved template, also with the reply window closed.
+          description: message and note need body or attachment_ids; template needs template and sends an approved template, also with the reply window closed.
         body:
           type: string
-          minLength: 1
           maxLength: 20000
+          description: The text; may be left out when the message carries files (it then goes as the caption of the first file that takes one).
+        attachment_ids:
+          type: array
+          maxItems: 10
+          uniqueItems: true
+          description: Uploads of the person in this conversation (POST /conversations/{id}/uploads), in the order to send them. Not with kind template.
+          items:
+            type: string
+            format: uuid
         template:
           $ref: '#/components/schemas/TemplateToSend'
         client_message_id:
@@ -7635,7 +7908,19 @@ components:
             - contacts
             - unsupported
             - template
-          description: What the message is. For media, body holds the caption or the file name (spec 0020).
+          description: What the message is. For files, body holds the caption, possibly empty (spec 0029).
+        attachments:
+          type: array
+          x-omitempty: true
+          description: The files of the message, in order (spec 0029).
+          items:
+            $ref: '#/components/schemas/MessageAttachment'
+        location:
+          allOf:
+            - $ref: '#/components/schemas/MessageLocation'
+          nullable: true
+          x-omitempty: true
+          description: The place of a location message with valid coordinates.
         template_name:
           type: string
           x-omitempty: true
