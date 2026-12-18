@@ -40,6 +40,14 @@ function setup(opts: { visible?: boolean } = {}) {
     typing: vi.fn<Api['typing']>(async () => {}),
     resolve: vi.fn<Api['resolve']>(async () => {}),
     revoke: vi.fn<Api['revoke']>(async () => {}),
+    upload: vi.fn<Api['upload']>(async (f) => ({
+      id: `file-${f.name}`,
+      kind: 'document',
+      filename: f.name,
+      content_type: f.type,
+      size: f.size,
+    })),
+    content: vi.fn<Api['content']>(async () => new Blob(['x'])),
   } satisfies Api;
   const posted: ToPage[] = [];
   const sockets: { key: string; token: string; frame: (d: unknown) => void; close: () => void; closed: boolean }[] = [];
@@ -235,5 +243,32 @@ describe('Controller', () => {
     await vi.waitFor(() => expect(posted).toContainEqual({ v: 1, type: 'reset-done' }));
     expect(api.revoke).toHaveBeenCalled();
     expect(sockets[0]?.closed).toBe(true);
+  });
+
+  it('uploads the files the visitor attaches and sends them with the message (spec 0029)', async () => {
+    const { c, api, init } = setup();
+    await init({ allow_attachments: true, max_bytes: 10, accepted_kinds: ['document'] });
+    c.attach([new File(['12345'], 'a.pdf', { type: 'application/pdf' }), new File(['12345678901'], 'big.pdf')]);
+    expect(c.state.error).toBe('files.tooLarge');
+    expect(c.state.drafts.map((d) => [d.name, d.state])).toEqual([['a.pdf', 'uploading']]);
+    await c.send('');
+    expect(api.send).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(c.state.drafts[0]?.state).toBe('ready'));
+    await c.send('');
+    expect(api.send).toHaveBeenCalledWith('local-2', '', ['file-a.pdf']);
+    expect(c.state.drafts).toEqual([]);
+  });
+
+  it('takes no files when the widget does not allow them, and says so when the server refuses', async () => {
+    const { c, api, init } = setup();
+    await init();
+    c.attach([new File(['1'], 'a.pdf')]);
+    expect(api.upload).not.toHaveBeenCalled();
+
+    await init({ allow_attachments: true, accepted_kinds: ['image'] });
+    api.upload.mockRejectedValueOnce(new ApiError(403, 'attachments_disabled'));
+    c.attach([new File(['1'], 'a.png')]);
+    await vi.waitFor(() => expect(c.state.error).toBe('files.disabled'));
+    expect(c.state.drafts[0]?.state).toBe('failed');
   });
 });

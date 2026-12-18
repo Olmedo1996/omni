@@ -43,6 +43,17 @@ const es = {
   'error.unavailable': 'El chat no está disponible en este momento.',
   'error.generic': 'Algo salió mal. Inténtalo de nuevo.',
   'error.tooLong': 'El mensaje es demasiado largo.',
+  'files.attach': 'Adjuntar archivo',
+  'files.remove': 'Quitar {name}',
+  'files.uploading': 'Subiendo…',
+  'files.failed': 'No se pudo subir',
+  'files.download': 'Descargar {name}',
+  'files.unavailable': 'Archivo no disponible',
+  'files.tooLarge': 'El archivo es demasiado grande.',
+  'files.tooMany': 'Puedes adjuntar hasta 10 archivos por mensaje.',
+  'files.notAccepted': 'Este tipo de archivo no se puede enviar.',
+  'files.disabled': 'Este chat no acepta archivos.',
+  'files.storage': 'No se pudo guardar el archivo. Inténtalo más tarde.',
 } as const;
 
 export type MessageKey = keyof typeof es;
@@ -90,6 +101,17 @@ const en: Record<MessageKey, string> = {
   'error.unavailable': 'The chat is not available right now.',
   'error.generic': 'Something went wrong. Please try again.',
   'error.tooLong': 'The message is too long.',
+  'files.attach': 'Attach a file',
+  'files.remove': 'Remove {name}',
+  'files.uploading': 'Uploading…',
+  'files.failed': 'Could not upload',
+  'files.download': 'Download {name}',
+  'files.unavailable': 'File not available',
+  'files.tooLarge': 'The file is too large.',
+  'files.tooMany': 'You can attach up to 10 files per message.',
+  'files.notAccepted': 'This kind of file cannot be sent.',
+  'files.disabled': 'This chat does not take files.',
+  'files.storage': 'The file could not be saved. Try again later.',
 };
 
 export type Locale = 'es' | 'en';

@@ -9,7 +9,7 @@ import { App } from './app';
 import { Controller } from './controller';
 import { ControllerContext } from './use-controller';
 
-function mount(over: Partial<Api> = {}) {
+function mount(over: Partial<Api> = {}, cfg: Partial<typeof config> = {}) {
   const api: Api = {
     thread: vi.fn(async () => ({ conversation: null, messages: [], more: false, seen_seq: 0 })),
     send: vi.fn(async (id: string, body: string) => ({
@@ -31,6 +31,14 @@ function mount(over: Partial<Api> = {}) {
     typing: vi.fn(async () => {}),
     resolve: vi.fn(async () => {}),
     revoke: vi.fn(async () => {}),
+    upload: vi.fn(async (f: File) => ({
+      id: 'f1',
+      kind: 'image',
+      filename: f.name,
+      content_type: f.type,
+      size: f.size,
+    })),
+    content: vi.fn(async () => new Blob(['x'])),
     ...over,
   };
   const posted: ToPage[] = [];
@@ -50,7 +58,7 @@ function mount(over: Partial<Api> = {}) {
       <App />
     </ControllerContext.Provider>,
   );
-  c.receive({ v: 1, type: 'init', key: 'key-1', token: 'tok-1', config, visitor });
+  c.receive({ v: 1, type: 'init', key: 'key-1', token: 'tok-1', config: { ...config, ...cfg }, visitor });
   return { c, api, posted };
 }
 
@@ -93,5 +101,49 @@ describe('widget app', () => {
     await screen.findByRole('heading', { name: 'Hola' });
     await user.keyboard('{Escape}');
     expect(posted).toContainEqual({ v: 1, type: 'close' });
+  });
+
+  it('attaches a picture, sends it and shows it in the conversation (spec 0029)', async () => {
+    const user = userEvent.setup();
+    const createObjectURL = vi.fn(() => 'blob:widget/1');
+    URL.createObjectURL = createObjectURL;
+    const send = vi.fn<Api['send']>(async (id) => ({
+      message: {
+        id: `s-${id}`,
+        seq: 1,
+        from: 'visitor' as const,
+        body: '',
+        sender_name: null,
+        status: 'sent',
+        created_at: '2026-12-17T12:00:00Z',
+        attachments: [{ id: 'f1', kind: 'image', filename: 'foto.png', content_type: 'image/png', size: 3 }],
+      },
+      conversation_id: 'c1',
+      ask_email: false,
+    }));
+    const { api } = mount(
+      { send },
+      { allow_attachments: true, max_bytes: 1000, accepted_kinds: ['image', 'document'] },
+    );
+    await user.click(await screen.findByRole('button', { name: 'Empezar conversación' }));
+    const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+    expect(input?.accept).toBe('image/*,.pdf,.txt,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp');
+    if (!input) throw new Error('no file input');
+    await user.upload(input, new File(['png'], 'foto.png', { type: 'image/png' }));
+    expect(api.upload).toHaveBeenCalled();
+    const sendButton = screen.getByRole('button', { name: 'Enviar' });
+    await waitFor(() => expect(sendButton).toBeEnabled());
+    await user.click(sendButton);
+    expect(send).toHaveBeenCalledWith(expect.any(String), '', ['f1']);
+    const img = await screen.findByRole('img', { name: 'foto.png' });
+    expect(img).toHaveAttribute('src', 'blob:widget/1');
+    expect(api.content).toHaveBeenCalledWith('f1');
+  });
+
+  it('shows no attach button when the widget does not take files', async () => {
+    const user = userEvent.setup();
+    mount();
+    await user.click(await screen.findByRole('button', { name: 'Empezar conversación' }));
+    expect(screen.queryByRole('button', { name: 'Adjuntar archivo' })).not.toBeInTheDocument();
   });
 });

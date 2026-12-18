@@ -77,14 +77,15 @@ func (a *Assets) page(w http.ResponseWriter, r *http.Request) {
 }
 
 // FramePolicy is the Content-Security-Policy of the iframe page: its own scripts and
-// styles, calls and socket to its own origin, framed only by the widget's sites.
+// styles, calls and socket to its own origin, framed only by the widget's sites. Pictures of
+// the conversation are fetched with the visitor's token and shown as blob URLs (spec 0029).
 func FramePolicy(ancestors, origin string) string {
 	ws := strings.Replace(strings.Replace(origin, "https://", "wss://", 1), "http://", "ws://", 1)
 	return strings.Join([]string{
 		"default-src 'self'",
 		"script-src 'self'",
 		"style-src 'self' 'unsafe-inline'",
-		"img-src 'self' data:",
+		"img-src 'self' data: blob:",
 		"connect-src 'self' " + ws,
 		"base-uri 'none'",
 		"form-action 'none'",

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 
 import type { Message } from '../controller';
 import { useController, useT } from '../use-controller';
+import { accept, Drafts, Files } from './files';
 
 function time(locale: string, iso: string): string {
   const d = new Date(iso);
@@ -18,10 +19,13 @@ function Bubble({ m }: { m: Message }) {
   return (
     <li class={mine ? 'msg mine' : 'msg'}>
       {!mine && <span class="msg-name">{who}</span>}
-      <div class="bubble">
-        <span class="sr-only">{`${who}: `}</span>
-        {m.body}
-      </div>
+      <Files files={m.files} />
+      {(m.body || m.files.length === 0) && (
+        <div class="bubble">
+          <span class="sr-only">{`${who}: `}</span>
+          {m.body}
+        </div>
+      )}
       <div class="msg-meta">
         {m.local === 'sending' && <span>{t('chat.sending')}</span>}
         {m.local === 'failed' && (
@@ -86,11 +90,15 @@ function Composer() {
   const t = useT();
   const [text, setText] = useState('');
   const ref = useRef<HTMLTextAreaElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (s.open) ref.current?.focus();
   }, [s.open]);
+  const files = s.config?.allow_attachments && (s.config.accepted_kinds?.length ?? 0) > 0;
+  const ready = s.drafts.length > 0 && s.drafts.every((d) => d.state === 'ready');
+  const canSend = !s.blocked && (text.trim() !== '' || ready) && s.drafts.every((d) => d.state === 'ready');
   const submit = () => {
-    if (text.trim() === '') return;
+    if (!canSend) return;
     void c.send(text);
     setText('');
   };
@@ -101,7 +109,42 @@ function Composer() {
         e.preventDefault();
         submit();
       }}
+      onDragOver={(e) => files && e.preventDefault()}
+      onDrop={(e) => {
+        if (!files) return;
+        e.preventDefault();
+        c.attach([...(e.dataTransfer?.files ?? [])]);
+      }}
     >
+      <Drafts />
+      {files && (
+        <>
+          <input
+            ref={picker}
+            type="file"
+            multiple
+            hidden
+            tabIndex={-1}
+            accept={accept(s.config?.accepted_kinds)}
+            onChange={(e) => {
+              const input = e.target as HTMLInputElement;
+              c.attach([...(input.files ?? [])]);
+              input.value = '';
+            }}
+          />
+          <button
+            type="button"
+            class="attach"
+            aria-label={t('files.attach')}
+            disabled={!!s.blocked}
+            onClick={() => picker.current?.click()}
+          >
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor">
+              <path d="M16.5 6.5v10a4.5 4.5 0 0 1-9 0V5a3 3 0 0 1 6 0v10.5a1.5 1.5 0 0 1-3 0V6.5H9v9a3 3 0 0 0 6 0V5a4.5 4.5 0 0 0-9 0v11.5a6 6 0 0 0 12 0v-10z" />
+            </svg>
+          </button>
+        </>
+      )}
       <label class="sr-only" for="composer">
         {t('chat.placeholder')}
       </label>
@@ -117,6 +160,13 @@ function Composer() {
           setText((e.target as HTMLTextAreaElement).value);
           c.typing();
         }}
+        onPaste={(e) => {
+          const pasted = [...(e.clipboardData?.files ?? [])];
+          if (files && pasted.length > 0 && !e.clipboardData?.getData('text/plain')) {
+            e.preventDefault();
+            c.attach(pasted);
+          }
+        }}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
             e.preventDefault();
@@ -124,7 +174,7 @@ function Composer() {
           }
         }}
       />
-      <button type="submit" class="send" aria-label={t('chat.send')} disabled={!!s.blocked || text.trim() === ''}>
+      <button type="submit" class="send" aria-label={t('chat.send')} disabled={!canSend}>
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor">
           <path d="M3 20.5l18-8.5L3 3.5v6.6l12 1.9-12 1.9z" />
         </svg>

@@ -20,6 +20,10 @@ export interface PublicConfig {
   hmac_required: boolean;
   online: boolean;
   agents: { id: string; name: string }[];
+  /** Spec 0029: whether the visitor may attach files, the largest one and the kinds taken. */
+  allow_attachments?: boolean;
+  max_bytes?: number;
+  accepted_kinds?: string[];
 }
 
 export interface VisitorState {
