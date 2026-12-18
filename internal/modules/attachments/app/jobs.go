@@ -98,6 +98,9 @@ func (s *Service) fetch(ctx context.Context, a domain.Attachment, in FetchInput)
 	if err != nil {
 		return domain.ReasonTypeNotAllowed, s.fail(ctx, a, domain.ReasonTypeNotAllowed)
 	}
+	if name == "" {
+		name = domain.DefaultFilename(kind, ct)
+	}
 	if in.Accept != nil && !slices.Contains(in.Accept, kind) {
 		s.m.Rejected(ctx, kind)
 		return domain.ReasonKindNotAccepted, s.fail(ctx, a, domain.ReasonKindNotAccepted)

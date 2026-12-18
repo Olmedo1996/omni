@@ -110,7 +110,7 @@ func (r *fakeRepo) set(id uuid.UUID, fn func(a *domain.Attachment)) bool {
 
 func (r *fakeRepo) MarkReady(_ context.Context, _, id uuid.UUID, rd app.Ready, _ time.Time) (bool, error) {
 	return r.set(id, func(a *domain.Attachment) {
-		a.Status, a.Kind, a.ContentType, a.SizeBytes, a.SHA256 = domain.StatusReady, rd.Kind, rd.ContentType, rd.Size, rd.SHA256
+		a.Status, a.Kind, a.ContentType, a.SizeBytes, a.SHA256, a.Filename = domain.StatusReady, rd.Kind, rd.ContentType, rd.Size, rd.SHA256, rd.Filename
 	}), nil
 }
 
@@ -373,6 +373,18 @@ func TestFetchStoresTheFileAndAnnouncesTheMessage(t *testing.T) {
 
 	require.NoError(t, fetch(e, a, false), "a repeated job does nothing")
 	require.Len(t, e.notifier.messages, 1)
+}
+
+func TestFetchNamesAFileThatCameWithoutOne(t *testing.T) {
+	e := newEnv(t, fakeFetcher{body: png})
+	got, err := e.svc.CreateIncoming(context.Background(), app.IncomingInput{
+		TenantID: tenA, ConversationID: convA, MessageID: msgA, ConnectionID: uuid.New(),
+		Files: []app.IncomingFile{{Ref: "m1", ContentType: "image/jpeg"}},
+	})
+	require.NoError(t, err)
+	require.NoError(t, fetch(e, got[0], false))
+	a, _ := e.repo.Get(context.Background(), tenA, got[0].ID)
+	require.Equal(t, "image.png", a.Filename, "a WhatsApp photo has no name: it gets its kind and type")
 }
 
 func TestFetchFailures(t *testing.T) {

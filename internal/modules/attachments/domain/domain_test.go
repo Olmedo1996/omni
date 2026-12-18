@@ -19,6 +19,14 @@ func TestSanitizeFilename(t *testing.T) {
 	require.True(t, strings.HasSuffix(long, ".pdf"))
 }
 
+func TestDefaultFilename(t *testing.T) {
+	require.Equal(t, "image.jpg", domain.DefaultFilename(domain.KindImage, "image/jpeg"))
+	require.Equal(t, "audio.ogg", domain.DefaultFilename(domain.KindAudio, "audio/ogg"))
+	require.Equal(t, "document.docx", domain.DefaultFilename(domain.KindDocument,
+		"application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
+	require.Equal(t, "video", domain.DefaultFilename(domain.KindVideo, "video/unknown"))
+}
+
 func TestKindOfDeclared(t *testing.T) {
 	require.Equal(t, domain.KindImage, domain.KindOfDeclared("", "sticker"))
 	require.Equal(t, domain.KindAudio, domain.KindOfDeclared("audio/ogg; codecs=opus", ""))

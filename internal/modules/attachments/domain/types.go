@@ -142,3 +142,41 @@ func KindOfDeclared(declared, providerClass string) Kind {
 	}
 	return KindDocument
 }
+
+// DefaultFilename names a file that arrived without a name, as a WhatsApp photo or voice
+// note does: its kind and the extension of its type, such as image.jpg. The panel and the
+// widget show it, and a download saves it under it.
+func DefaultFilename(kind Kind, contentType string) string {
+	return string(kind) + extensions[contentType]
+}
+
+var extensions = map[string]string{
+	"image/jpeg":                    ".jpg",
+	"image/png":                     ".png",
+	"image/gif":                     ".gif",
+	"image/webp":                    ".webp",
+	"image/heic":                    ".heic",
+	"audio/amr":                     ".amr",
+	"audio/aac":                     ".aac",
+	"audio/mp4":                     ".m4a",
+	"audio/mpeg":                    ".mp3",
+	"audio/wav":                     ".wav",
+	"audio/ogg":                     ".ogg",
+	"video/mp4":                     ".mp4",
+	"video/quicktime":               ".mov",
+	"video/3gpp":                    ".3gp",
+	"video/webm":                    ".webm",
+	"application/pdf":               ".pdf",
+	"text/plain":                    ".txt",
+	"text/csv":                      ".csv",
+	"application/zip":               ".zip",
+	"application/msword":            ".doc",
+	"application/vnd.ms-excel":      ".xls",
+	"application/vnd.ms-powerpoint": ".ppt",
+	"application/vnd.openxmlformats-officedocument.wordprocessingml.document":   ".docx",
+	"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet":         ".xlsx",
+	"application/vnd.openxmlformats-officedocument.presentationml.presentation": ".pptx",
+	"application/vnd.oasis.opendocument.text":                                   ".odt",
+	"application/vnd.oasis.opendocument.spreadsheet":                            ".ods",
+	"application/vnd.oasis.opendocument.presentation":                           ".odp",
+}

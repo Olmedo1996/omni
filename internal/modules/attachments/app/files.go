@@ -53,6 +53,9 @@ func (s *Service) Upload(ctx context.Context, in UploadInput) (domain.Attachment
 	if err != nil {
 		return domain.Attachment{}, err
 	}
+	if name == "" {
+		name = domain.DefaultFilename(kind, ct)
+	}
 	if in.Accept != nil && !slices.Contains(in.Accept, kind) {
 		s.m.Rejected(ctx, kind)
 		return domain.Attachment{}, domain.ErrKindNotAccepted
