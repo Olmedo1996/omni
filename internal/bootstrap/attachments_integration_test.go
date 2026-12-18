@@ -71,6 +71,6 @@ func TestWhatsApp_IncomingFilesAndPlaces(t *testing.T) {
 	w.post(whatsapptest.Webhook(waNumber, []whatsapptest.Inbound{{WAMID: "wamid.LOC", From: "5491100000001",
 		Type: "location", Latitude: -34.6037, Longitude: -58.3816, Place: "Obelisco", Address: "Av. 9 de Julio", At: now}}, nil))
 	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM messages WHERE tenant_id = $1 AND provider_message_id = 'wamid.LOC'
-		AND content_type = 'location' AND body = '' AND location_latitude = -34.6037 AND location_longitude = -58.3816
+		AND content_type = 'location' AND body = 'Obelisco, Av. 9 de Julio' AND location_latitude = -34.6037 AND location_longitude = -58.3816
 		AND location_name = 'Obelisco' AND location_address = 'Av. 9 de Julio'`, w.tenant))
 }

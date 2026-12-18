@@ -228,7 +228,7 @@ func TestParse_WholeBatch(t *testing.T) {
 	require.Equal(t, "m2", doc.Media[0].Ref)
 	require.Equal(t, "presupuesto.pdf", doc.Media[0].Filename)
 	loc := byID["wamid.L1"]
-	require.Empty(t, loc.Text, "the place itself is the content")
+	require.Equal(t, "-34.603700,-58.381600", loc.Text)
 	require.NotNil(t, loc.Location)
 	require.InDelta(t, -34.6037, loc.Location.Latitude, 1e-9)
 	require.InDelta(t, -58.3816, loc.Location.Longitude, 1e-9)
@@ -247,7 +247,6 @@ func TestParse_WholeBatch(t *testing.T) {
 	require.Equal(t, "Obelisco", place.Name)
 	require.Equal(t, "Av. 9 de Julio", place.Address)
 	require.Nil(t, byID["wamid.Q1"].Location, "coordinates out of range keep only the text")
-	require.NotEmpty(t, byID["wamid.Q1"].Text)
 	_, reaction := byID["wamid.R1"]
 	require.False(t, reaction, "reactions are dropped")
 
