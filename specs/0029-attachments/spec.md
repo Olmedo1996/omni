@@ -231,6 +231,10 @@ Siguiendo libredesk (comportamiento) y `docs/design/UX_PRINCIPLES.md`:
 - **2026-12-17**: Diego pidió sumar las ubicaciones con un mapa dentro del chat, y que sea un mapa gratuito. Decisión: teselas de OpenStreetMap sin clave, con el servidor configurable en `MAP_TILES_URL`, sin librería de mapas, y los enlaces a OpenStreetMap y Google Maps como extra (§5.12, §5.13, §9).
 - **2026-12-17**: Diego pidió que el admin pueda elegir qué tipos de archivo acepta el chat, por ejemplo solo imágenes o sin ZIP. Diego eligió la propuesta de P9: por bandeja, comprimidos apagados por defecto, solo para lo que mandan los clientes (§5.14).
 
+- **2026-12-18** (implementación): no existía una configuración pública del panel, así que `map_tiles_url`, el límite por archivo y si hay almacenamiento llegan en `GET /api/v1/attachments/settings` (permiso `conversations.read`) en vez de en una configuración general (§7).
+- **2026-12-18** (implementación): `attachment_deletions` es una tabla global, sin `tenant_id`, para que el barrido borre también los archivos de una empresa eliminada; la escribe solo el trigger, que corre con el rol de quien borra el adjunto (sin `SECURITY DEFINER`).
+- **2026-12-18** (implementación): el visitante del widget puede abrir lo que subió antes de enviarlo, para la vista previa; después, solo los archivos de su conversación que no sean notas (§7).
+
 ## 15. Preguntas abiertas
 
 1. **Cómo viajan los archivos.** Chatwoot sube directo del navegador al almacenamiento con URL prefirmada, lo que obliga a publicar el S3 y configurar CORS.

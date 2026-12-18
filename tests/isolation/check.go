@@ -84,7 +84,7 @@ func checkOperation(c ContractOperation, op Operation, report func(string, ...an
 			report("operation %s: Plain parameter %s is not in the contract", c.ID, name)
 		}
 	}
-	if c.HasBody && op.Body == nil {
+	if c.HasBody && op.Body == nil && op.Upload == nil {
 		report("operation %s: the contract has a request body and there is no example Body", c.ID)
 	}
 	ofActiveCompany := c.Path == "/api/v1/tenant" || strings.HasPrefix(c.Path, "/api/v1/tenant/") ||

@@ -18,6 +18,7 @@ func conversationsModule() Module {
 	inbox := Ref(func(c Company) uuid.UUID { return c.InboxID })
 	contact := Ref(func(c Company) uuid.UUID { return c.ContactID })
 	team := Ref(func(c Company) uuid.UUID { return c.TeamID })
+	upload := Ref(func(c Company) uuid.UUID { return c.AttachmentID })
 	ifMatch := func(Company) map[string]string { return map[string]string{"If-Match": `"1"`} }
 	// A filter by an inbox or contact of another company matches nothing: an empty 200,
 	// the same as for an id that does not exist.
@@ -65,9 +66,12 @@ func conversationsModule() Module {
 				Plain: map[string]string{"before_seq": "10", "limit": "10"}},
 			bulkOperation(conv, team),
 			{ID: "sendConversationMessage", Class: Tenant, PathIDs: map[string]Ref{"id": conv},
+				BodyIDs: map[string]Ref{"attachment_ids[]": upload},
 				Body: func(Company) map[string]any {
 					return map[string]any{"kind": "note", "body": "internal", "client_message_id": "iso-note"}
-				}},
+				},
+				// A file of another company is answered like one that does not exist (spec 0029).
+				Rejections: map[string]Rejection{"attachment_ids[]": {Status: http.StatusConflict, Code: "attachment_not_available"}}},
 		},
 		Jobs: []Job{
 			{Kind: "conversations.deliver_message", Class: TenantJob, NoEmail: true,

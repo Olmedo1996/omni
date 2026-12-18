@@ -38,6 +38,13 @@ func (s *S3) Keys() []string {
 	return out
 }
 
+// Put stores body under key, as a PutObject would.
+func (s *S3) Put(key, contentType string, body []byte) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.objs[key] = object{body: body, contentType: contentType}
+}
+
 // Object returns the bytes stored under key.
 func (s *S3) Object(key string) ([]byte, bool) {
 	s.mu.Lock()

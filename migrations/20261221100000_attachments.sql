@@ -49,17 +49,20 @@ CREATE POLICY tenant_isolation ON attachments
   WITH CHECK (tenant_id = NULLIF(current_setting('app.tenant_id', true), '')::uuid);
 
 -- Objects to delete in S3. Only the key is kept (it names the company itself), so a company
--- deleted with its rows still has its files removed. The rows are written by the trigger
--- below, as the owner of the tables: the application only reads and deletes them.
+-- deleted with its rows still has its files removed: the table is global, without tenant_id,
+-- and the sweep reads it without a company. The rows are written only by the trigger below,
+-- which runs as whoever deletes the attachment (no SECURITY DEFINER, spec 0005): that role
+-- already passed the RLS of attachments, so it only records keys of rows it could delete.
+-- The application never updates a key.
 CREATE TABLE attachment_deletions (
     storage_key text        PRIMARY KEY CHECK (storage_key ~ '^t/[0-9a-f-]{36}/a/[0-9a-f-]{36}$'),
     created_at  timestamptz NOT NULL DEFAULT now()
 );
-REVOKE INSERT, UPDATE ON attachment_deletions FROM omni_app;
+REVOKE UPDATE ON attachment_deletions FROM omni_app;
 
 -- +goose StatementBegin
 CREATE FUNCTION attachments_record_deletion() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+LANGUAGE plpgsql SET search_path = public, pg_temp AS $$
 BEGIN
     INSERT INTO attachment_deletions (storage_key)
     VALUES ('t/' || OLD.tenant_id::text || '/a/' || OLD.id::text)
