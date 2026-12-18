@@ -64,3 +64,8 @@ SELECT storage_key FROM attachment_deletions ORDER BY created_at LIMIT @max_rows
 
 -- name: DeleteDeletion :exec
 DELETE FROM attachment_deletions WHERE storage_key = @storage_key;
+
+-- name: SentFileExists :one
+-- A provider's state for a file sent as part of a message (spec 0029 §6): only the first
+-- file's id is the message's own, the others are known here.
+SELECT EXISTS (SELECT 1 FROM attachments WHERE tenant_id = @tenant_id AND provider_message_id = @provider_message_id);

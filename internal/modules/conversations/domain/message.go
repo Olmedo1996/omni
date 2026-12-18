@@ -94,6 +94,8 @@ type Message struct {
 	TemplateName      *string
 	TemplateLanguage  *string
 	TemplateVariables map[string]string
+	// Location is the place a contact shared (spec 0029 §5.12), nil otherwise.
+	Location *Location
 	// What the provider says an outgoing message costs (last report wins).
 	PricingCategory *string
 	Billable        *bool
@@ -149,10 +151,61 @@ var (
 	// ErrDeliveryUnknown: the provider may have taken the message but did not say so (a
 	// timeout after sending). The message becomes unknown and is not retried on its own.
 	ErrDeliveryUnknown = errors.New("conversations: delivery outcome unknown")
+	// ErrAttachmentNotAvailable: a file given to a message is not a ready upload of this
+	// person for this conversation, or is already tied to a message (spec 0029).
+	ErrAttachmentNotAvailable = errors.New("conversations: attachment not available")
+	// ErrAttachmentNotSupported: the channel cannot send one of the files (type or size).
+	ErrAttachmentNotSupported = errors.New("conversations: attachment not supported by the channel")
 	// ErrUnknownProviderMessage: a provider reported the state of a message omni has not
 	// stored as sent (yet).
 	ErrUnknownProviderMessage = errors.New("conversations: no message with that provider id")
 )
+
+// Location is a shared place: coordinates in range, name and address optional (at most
+// MaxLocationField characters each, empty when unknown).
+type Location struct {
+	Latitude, Longitude float64
+	Name, Address       string
+}
+
+// MaxLocationField bounds the name and the address of a location (as the database does).
+const MaxLocationField = 255
+
+// MaxFiles is how many files one message may carry (spec 0029 §5.2).
+const MaxFiles = 10
+
+// FileContent is the content type a message takes from its first file: an archive is a document.
+func FileContent(kind string) string {
+	switch kind {
+	case ContentImage, ContentAudio, ContentVideo:
+		return kind
+	}
+	return ContentDocument
+}
+
+// MessagePreview is the line a conversation list shows for a message: its text, or what
+// it holds when it carries only files or a place.
+func MessagePreview(body, contentType string) string {
+	if strings.TrimSpace(body) != "" || contentType == "" {
+		return Preview(body)
+	}
+	return contentType
+}
+
+// ValidateContent checks the text of a message that may carry files: with files the text
+// may be empty, never too long.
+func ValidateContent(body string, files int) error {
+	if files > MaxFiles {
+		return ErrInvalidMessage
+	}
+	if files > 0 && strings.TrimSpace(body) == "" {
+		if utf8.RuneCountInString(body) > MaxBodyLen {
+			return ErrInvalidMessage
+		}
+		return nil
+	}
+	return ValidateBody(body)
+}
 
 // ValidateBody checks the text of a message or note.
 func ValidateBody(body string) error {

@@ -118,6 +118,10 @@ func (r *fakeRepo) MarkFailed(_ context.Context, _, id uuid.UUID, reason string,
 	return r.set(id, func(a *domain.Attachment) { a.Status, a.FailureReason = domain.StatusFailed, &reason }), nil
 }
 
+func (r *fakeRepo) SentFileExists(context.Context, uuid.UUID, string) (bool, error) {
+	return false, nil
+}
+
 func (r *fakeRepo) SetProviderMessageID(context.Context, uuid.UUID, uuid.UUID, string, time.Time) error {
 	return nil
 }

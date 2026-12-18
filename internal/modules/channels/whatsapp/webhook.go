@@ -324,9 +324,13 @@ func messageEvent(m message, account string, names, bsuids map[string]string) (c
 		ev.ContentType, ev.Text, ev.Media = channels.ContentDocument, m.Document.Caption, m.Document.file("document")
 	case "location":
 		l := m.Location
-		ev.ContentType, ev.Text = channels.ContentLocation, location(m)
+		ev.ContentType = channels.ContentLocation
 		if l.Latitude != 0 || l.Longitude != 0 {
 			ev.Location = channels.NewLocation(l.Latitude, l.Longitude, l.Name, l.Address)
+		}
+		if ev.Location == nil {
+			// Coordinates out of range: the description is all the conversation can show.
+			ev.Text = location(m)
 		}
 	case "contacts":
 		var ns []string

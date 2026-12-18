@@ -242,6 +242,12 @@ type Capabilities struct {
 	// Typing: the contact sees when an agent writes, and the inbox hears the contact
 	// writing and whether it is connected (spec 0028).
 	Typing bool
+	// FileFits reports whether the channel can send a file of this type and size (spec
+	// 0029 §5.4); nil means any file the general limit allows.
+	FileFits func(mimeType string, size int64) bool
+	// MaxDownloadBytes is the largest file omni can fetch from the provider; 0 means only
+	// the general limit.
+	MaxDownloadBytes int64
 }
 
 // WebhookRegistrar is implemented by a provider whose webhook omni registers through the

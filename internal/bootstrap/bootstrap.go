@@ -14,6 +14,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"github.com/Olmedo1996/omni/internal/modules/assignments"
+	"github.com/Olmedo1996/omni/internal/modules/attachments"
 	"github.com/Olmedo1996/omni/internal/modules/channels"
 	"github.com/Olmedo1996/omni/internal/modules/channels/simulator"
 	"github.com/Olmedo1996/omni/internal/modules/channels/telegram"
@@ -103,7 +104,11 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	tms := teams.New(teams.Deps{Pool: pool, Logger: logger, Tenancy: ten, Identity: ident})
 	sign := newSSO(cfg, pool, logger, ident, ten, limiter)
 	ident.SetSignupGuard(sign.SignupNeedsSSO)
-	dl := deliverers(cfg, integ)
+	att, err := buildAttachments(cfg, pool, infra.Jobs, logger)
+	if err != nil {
+		return nil, err
+	}
+	dl := deliverers(cfg, integ, att)
 	conv := conversations.New(conversations.Deps{
 		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb, integrations: integ}, Contacts: conversationContacts{contacts: con},
 		Teams: tms, Jobs: conversationJobs(infra.Jobs), Deliverer: dl, Publisher: conversationPublisher{},
@@ -113,6 +118,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		Pool: pool, Logger: logger, Tenancy: ten, Identity: ident, Teams: tms, Contacts: con, Inboxes: inb, Conversations: conv,
 	})
 	conv.UseMacros(rep.BulkMacros())
+	wireAttachments(att, conv, integ, cfg)
 	asg := assignments.New(assignments.Deps{
 		Pool: pool, Logger: logger, Conversations: conv, Inboxes: inb, Teams: tms, Jobs: assignmentJobs(infra.Jobs),
 	})
@@ -131,7 +137,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	go rt.Run(ctx) // ends with the process context
 	chn := channels.New(channels.Deps{
 		Pool: pool, Logger: logger, Jobs: jobsInserter(infra.Jobs), Resolver: channelResolver{integrations: integ},
-		Contacts: channelContacts{contacts: con}, Sink: conversationSink{conversations: conv, inboxes: inb}, Limiter: limiter,
+		Contacts: channelContacts{contacts: con}, Sink: conversationSink{conversations: conv, inboxes: inb, attachments: att}, Limiter: limiter,
 		Inboxes: channelInboxes{inboxes: inb},
 	})
 	integ.UseHealth(healthSignals{inboxes: inb, channels: chn}, healthAlerts{tenancy: ten})
@@ -239,16 +245,16 @@ func graphClient(cfg config.Config) *whatsapp.Client {
 }
 
 // deliverers are the outbound adapters of the enabled providers, by provider key.
-func deliverers(cfg config.Config, integ *integrations.Module) providerDeliverer {
+func deliverers(cfg config.Config, integ *integrations.Module, att *attachments.Module) providerDeliverer {
 	d := providerDeliverer{}
 	if cfg.SimulatorEnabled {
 		d[simulator.Key] = simulatorDeliverer{}
 	}
 	if cfg.WhatsApp.Enabled {
-		d[whatsapp.Key] = whatsappDeliverer{integrations: integ, graph: graphClient(cfg)}
+		d[whatsapp.Key] = whatsappDeliverer{integrations: integ, graph: graphClient(cfg), files: att}
 	}
 	if cfg.Telegram.Enabled {
-		d[telegram.Key] = telegramDeliverer{integrations: integ, api: telegramClient(cfg)}
+		d[telegram.Key] = telegramDeliverer{integrations: integ, api: telegramClient(cfg), files: att}
 	}
 	return d
 }
@@ -329,12 +335,21 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 		Connections: contactConnections{integrations: integ, inboxes: inb}, CursorSecret: cfg.Auth.Secret,
 	})
 	tms := teams.New(teams.Deps{Pool: pool, Logger: logger, Tenancy: ten, Identity: ident})
-	dl := deliverers(cfg, integ)
+	att, err := buildAttachments(cfg, pool, inserter, logger)
+	if err != nil {
+		return jobs.Config{}, err
+	}
+	dl := deliverers(cfg, integ, att)
 	conv := conversations.New(conversations.Deps{
 		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb, integrations: integ}, Contacts: conversationContacts{contacts: con},
-		Teams: tms, Deliverer: dl, Publisher: conversationPublisher{},
+		// Channels: the receipts processed here need each provider's download limit (spec 0029).
+		Teams: tms, Deliverer: dl, Publisher: conversationPublisher{}, Channels: conversationChannels{integrations: integ},
 	})
 	conv.AddWorkers(ws)
+	// Attachments (spec 0029): the downloads of customers' files and the sweep of uploads
+	// never sent; incoming files are recorded by the receipts processed here.
+	wireAttachments(att, conv, integ, cfg)
+	att.AddWorkers(ws)
 	// Automatic assignment (spec 0027): the job, the sweep, and the triggers of the incoming
 	// messages and inbox changes processed here.
 	asg := assignments.New(assignments.Deps{
@@ -354,13 +369,13 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	replies.New(replies.Deps{Pool: pool, Logger: logger}).AddWorkers(ws) // the purge needs only the database
 	chn := channels.New(channels.Deps{
 		Pool: pool, Logger: logger, Contacts: channelContacts{contacts: con},
-		Sink: conversationSink{conversations: conv, inboxes: inb},
+		Sink: conversationSink{conversations: conv, inboxes: inb, attachments: att},
 	})
 	chn.AddWorkers(ws)
 	integ.UseHealth(healthSignals{inboxes: inb, channels: chn}, healthAlerts{tenancy: ten})
 	integ.AddWorkers(ws)
 	periodic := slices.Concat(identity.PeriodicJobs(), channels.PeriodicJobs(), sso.PeriodicJobs(), replies.PeriodicJobs(),
-		conversations.PeriodicJobs(), assignments.PeriodicJobs(), webchat.PeriodicJobs())
+		conversations.PeriodicJobs(), assignments.PeriodicJobs(), webchat.PeriodicJobs(), attachments.PeriodicJobs())
 	if cfg.HealthChecksEnabled {
 		periodic = slices.Concat(periodic, integrations.PeriodicJobs())
 	}

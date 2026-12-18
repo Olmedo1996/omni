@@ -54,6 +54,8 @@ type Repository interface {
 	MarkReady(ctx context.Context, tenant, id uuid.UUID, r Ready, now time.Time) (bool, error)
 	MarkFailed(ctx context.Context, tenant, id uuid.UUID, reason string, now time.Time) (bool, error)
 	SetProviderMessageID(ctx context.Context, tenant, id uuid.UUID, providerMessageID string, now time.Time) error
+	// SentFileExists reports whether a file was sent with that provider message id.
+	SentFileExists(ctx context.Context, tenant uuid.UUID, providerMessageID string) (bool, error)
 	DeleteUnsent(ctx context.Context, tenant uuid.UUID, before time.Time, limit int) (int64, error)
 	// ListTenantIDs, ListDeletions and DeleteDeletion run without a company.
 	ListTenantIDs(ctx context.Context) ([]uuid.UUID, error)

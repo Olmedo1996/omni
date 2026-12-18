@@ -35,7 +35,9 @@ type MessageRepository interface {
 	MarkUnknown(ctx context.Context, id uuid.UUID, now time.Time) error
 	// ReplaceUnsupported replaces the content of a message stored as unsupported; false
 	// when the message is not unsupported.
-	ReplaceUnsupported(ctx context.Context, id uuid.UUID, body, contentType string, now time.Time) (domain.Message, bool, error)
+	ReplaceUnsupported(ctx context.Context, id uuid.UUID, body, contentType string, loc *domain.Location, now time.Time) (domain.Message, bool, error)
+	// SetContentType changes what a message holds (an outgoing message takes the kind of its first file).
+	SetContentType(ctx context.Context, id uuid.UUID, contentType string, now time.Time) error
 }
 
 // Enqueuer queues the delivery of a message in the transaction of ctx.
@@ -52,6 +54,8 @@ type DeliveryRequest struct {
 	ContactRef string
 	// Template is set when the message is a provider template (spec 0020).
 	Template *TemplateRef
+	// Files of the message in order (spec 0029). One already sent has its provider id.
+	Files []File
 }
 
 // TemplateRef is a provider template with the values of its body variables.
@@ -79,6 +83,9 @@ type SendInput struct {
 	// Template, with Kind message, sends an approved template of the provider instead of
 	// Body (spec 0020). It can be sent with the reply window closed.
 	Template *domain.TemplateRequest
+	// AttachmentIDs are the agent's uploads the message or note carries, in order (spec
+	// 0029); with files the body may be empty.
+	AttachmentIDs []uuid.UUID
 }
 
 func (in SendInput) validate() error {
@@ -87,12 +94,12 @@ func (in SendInput) validate() error {
 	}
 	switch {
 	case in.Template != nil:
-		if in.Kind != domain.KindMessage {
+		if in.Kind != domain.KindMessage || len(in.AttachmentIDs) > 0 {
 			return domain.ErrInvalidMessage
 		}
 		return in.Template.Validate()
 	case in.Kind == domain.KindMessage || in.Kind == domain.KindNote:
-		return domain.ValidateBody(in.Body)
+		return domain.ValidateContent(in.Body, len(in.AttachmentIDs))
 	}
 	return domain.ErrInvalidMessage
 }
@@ -147,11 +154,13 @@ func (s *Service) Send(ctx context.Context, conversation uuid.UUID, in SendInput
 			return err
 		}
 		delivery := domain.DeliveryNone
+		var caps *ChannelCaps
 		if in.Kind == domain.KindMessage {
-			if err := s.canAnswer(ctx, a, c, in); err != nil {
+			cc, err := s.canAnswer(ctx, a, c, in)
+			if err != nil {
 				return err
 			}
-			delivery = domain.DeliveryPending
+			caps, delivery = &cc, domain.DeliveryPending
 		}
 		now := s.d.Clock.Now()
 		seq, err := s.d.Messages.AllocateSeq(ctx, conversation, false, now)
@@ -172,9 +181,12 @@ func (s *Service) Send(ctx context.Context, conversation uuid.UUID, in SendInput
 		if err != nil {
 			return err
 		}
+		if err := s.linkFiles(ctx, a, &m, in.AttachmentIDs, caps); err != nil {
+			return err // rolls back the message and the link
+		}
 		created = true
 		if in.Kind == domain.KindMessage {
-			if err := s.d.Repo.SetLastMessage(ctx, conversation, domain.Preview(body), string(domain.DirectionOutgoing), true, now); err != nil {
+			if err := s.d.Repo.SetLastMessage(ctx, conversation, domain.MessagePreview(body, m.ContentType), string(domain.DirectionOutgoing), true, now); err != nil {
 				return err
 			}
 		}
@@ -193,39 +205,40 @@ func (s *Service) Send(ctx context.Context, conversation uuid.UUID, in SendInput
 // now: the conversation is active, the contact writable, the reply policy allows them,
 // they saw the last message, and on a channel with a reply window free text is sent only
 // while it is open (spec 0020 §5.2).
-func (s *Service) canAnswer(ctx context.Context, a Actor, c domain.Conversation, in SendInput) error {
+// It returns the capabilities of the channel (none for a template or without channels).
+func (s *Service) canAnswer(ctx context.Context, a Actor, c domain.Conversation, in SendInput) (ChannelCaps, error) {
 	if !c.Status.Active() {
-		return domain.ErrConversationResolved
+		return ChannelCaps{}, domain.ErrConversationResolved
 	}
 	ok, err := s.d.Contacts.Writable(ctx, c.ContactID)
 	if err != nil {
-		return err
+		return ChannelCaps{}, err
 	}
 	if !ok {
-		return domain.ErrContactBlocked
+		return ChannelCaps{}, domain.ErrContactBlocked
 	}
 	if only, err := s.d.Inboxes.AssigneeOnly(ctx, c.InboxID); err != nil {
-		return err
+		return ChannelCaps{}, err
 	} else if only && (c.AssigneeID == nil || *c.AssigneeID != a.UserID) {
-		return domain.ErrNotAssignee
+		return ChannelCaps{}, domain.ErrNotAssignee
 	}
 	if in.LastSeenSeq != nil && c.LastIncomingSeq > *in.LastSeenSeq {
-		return domain.ErrNewMessages
+		return ChannelCaps{}, domain.ErrNewMessages
 	}
 	if in.Template != nil || s.d.Channels == nil {
-		return nil
+		return ChannelCaps{}, nil
 	}
 	w, caps, err := s.window(ctx, c)
 	if err != nil {
-		return err
+		return ChannelCaps{}, err
 	}
 	if caps.MaxTextLength > 0 && utf8.RuneCountInString(in.Body) > caps.MaxTextLength {
-		return domain.ErrInvalidMessage
+		return ChannelCaps{}, domain.ErrInvalidMessage
 	}
 	if w.State == domain.WindowClosed {
-		return domain.ErrReplyWindowClosed
+		return ChannelCaps{}, domain.ErrReplyWindowClosed
 	}
-	return nil
+	return caps, nil
 }
 
 // window is the reply window of the conversation now, with the capabilities of its
@@ -327,11 +340,16 @@ func (s *Service) Messages(ctx context.Context, conversation uuid.UUID, before i
 
 // IncomingMessage is a message the contact wrote, already accepted by ingestion.
 // ContentType is "" or domain.ContentText for text; for other content Body is the caption
-// or description and may be empty (the content type stands in for it).
+// and may be empty.
 type IncomingMessage struct {
 	Inbox, Contact, Connection uuid.UUID
 	ProviderMessageID, Body    string
 	ContentType                string
+	// Files the contact sent (spec 0029); Accept is the kinds the inbox takes.
+	Files  []IncomingFile
+	Accept []string
+	// Location is the place the contact shared, nil otherwise.
+	Location *domain.Location
 }
 
 // RecordIncoming stores a message of the contact in its conversation (found, reopened or
@@ -345,22 +363,31 @@ func (s *Service) RecordIncoming(ctx context.Context, in IncomingMessage) (domai
 	if in.ContentType == "" {
 		in.ContentType = domain.ContentText
 	}
-	if in.ContentType != domain.ContentText && strings.TrimSpace(in.Body) == "" {
-		// Media without a caption: the type stands in for the text (the interface
-		// translates it) until the attachments spec stores the file.
-		in.Body = in.ContentType
-	}
-	if domain.ValidateBody(in.Body) != nil || in.ProviderMessageID == "" {
+	if in.ProviderMessageID == "" || len(in.Files) > domain.MaxFiles {
 		return domain.Message{}, false, domain.ErrInvalidMessage
+	}
+	// A file, a place or a card without text keeps an empty body: what it holds is its content.
+	if in.ContentType == domain.ContentText {
+		if domain.ValidateBody(in.Body) != nil {
+			return domain.Message{}, false, domain.ErrInvalidMessage
+		}
+	} else if utf8.RuneCountInString(in.Body) > domain.MaxBodyLen {
+		return domain.Message{}, false, domain.ErrInvalidMessage
+	}
+	if strings.TrimSpace(in.Body) == "" {
+		in.Body = ""
 	}
 	if prev, err := s.d.Messages.ByProviderID(ctx, in.Connection, in.ProviderMessageID); err == nil {
 		if prev.ContentType != domain.ContentUnsupported || in.ContentType == domain.ContentUnsupported {
 			return prev, false, nil
 		}
 		// The provider resent as real content a message it first gave as unsupported.
-		m, ok, err := s.d.Messages.ReplaceUnsupported(ctx, prev.ID, in.Body, in.ContentType, s.d.Clock.Now())
+		m, ok, err := s.d.Messages.ReplaceUnsupported(ctx, prev.ID, in.Body, in.ContentType, in.Location, s.d.Clock.Now())
 		if err != nil || !ok {
 			return prev, false, err
+		}
+		if err := s.recordFiles(ctx, m, in); err != nil {
+			return m, false, err
 		}
 		return m, false, s.announceMessage(ctx, NoticeMessageUpdated, m)
 	} else if !errors.Is(err, domain.ErrNotFound) {
@@ -381,12 +408,15 @@ func (s *Service) RecordIncoming(ctx context.Context, in IncomingMessage) (domai
 		ID: s.d.IDs.New(), ConversationID: o.Conversation.ID, Seq: seq, Direction: domain.DirectionIncoming,
 		Kind: domain.KindMessage, Body: in.Body, SenderType: domain.ActorContact, SenderID: &cid,
 		ConnectionID: &conn, ProviderMessageID: &pid, Delivery: domain.DeliveryNone, ContentType: in.ContentType,
-		CreatedAt: now, UpdatedAt: now,
+		Location: in.Location, CreatedAt: now, UpdatedAt: now,
 	})
 	if err != nil {
 		return domain.Message{}, false, err
 	}
-	if err := s.d.Repo.SetLastMessage(ctx, o.Conversation.ID, domain.Preview(in.Body), string(domain.DirectionIncoming), false, now); err != nil {
+	if err := s.recordFiles(ctx, m, in); err != nil {
+		return domain.Message{}, false, err
+	}
+	if err := s.d.Repo.SetLastMessage(ctx, o.Conversation.ID, domain.MessagePreview(in.Body, in.ContentType), string(domain.DirectionIncoming), false, now); err != nil {
 		return domain.Message{}, false, err
 	}
 	return m, true, s.announce(ctx, NoticeMessageCreated, o.Conversation, &m)
@@ -476,6 +506,11 @@ func (s *Service) Deliver(ctx context.Context, tenantID, messageID uuid.UUID) er
 		req.ContactRef = ref
 		if m.ContentType == domain.ContentTemplate && m.TemplateName != nil && m.TemplateLanguage != nil {
 			req.Template = &TemplateRef{Name: *m.TemplateName, Language: *m.TemplateLanguage, Variables: m.TemplateVariables}
+		}
+		if s.d.Files != nil && req.Template == nil {
+			if req.Files, err = s.d.Files.Of(ctx, tenantID, m.ID); err != nil {
+				return err
+			}
 		}
 		return nil
 	})

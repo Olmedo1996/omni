@@ -152,6 +152,13 @@ func (Repo) SetProviderMessageID(ctx context.Context, tenant, id uuid.UUID, prov
 	return err
 }
 
+// SentFileExists implements app.Repository.
+func (Repo) SentFileExists(ctx context.Context, tenant uuid.UUID, providerMessageID string) (bool, error) {
+	return run(ctx, "sent file exists", func(ctx context.Context, q *sqlcgen.Queries) (bool, error) {
+		return q.SentFileExists(ctx, sqlcgen.SentFileExistsParams{TenantID: tenant, ProviderMessageID: &providerMessageID})
+	})
+}
+
 // DeleteUnsent implements app.Repository.
 func (Repo) DeleteUnsent(ctx context.Context, tenant uuid.UUID, before time.Time, limit int) (int64, error) {
 	return run(ctx, "delete unsent", func(ctx context.Context, q *sqlcgen.Queries) (int64, error) {

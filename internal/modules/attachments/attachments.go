@@ -182,6 +182,12 @@ func (m *Module) MarkSent(ctx context.Context, tenant, id uuid.UUID, providerMes
 	return m.svc.MarkSent(ctx, tenant, id, providerMessageID)
 }
 
+// IsSentFile reports, in the transaction of ctx, whether a file was sent with that provider
+// message id.
+func (m *Module) IsSentFile(ctx context.Context, tenant uuid.UUID, providerMessageID string) (bool, error) {
+	return m.svc.IsSentFile(ctx, tenant, providerMessageID)
+}
+
 // Sweep deletes old unsent uploads and the files of deleted attachments (the hourly job).
 func (m *Module) Sweep(ctx context.Context) (int64, error) { return m.svc.Sweep(ctx) }
 

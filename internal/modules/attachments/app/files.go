@@ -306,6 +306,15 @@ func (s *Service) MarkSent(ctx context.Context, tenant, id uuid.UUID, providerMe
 	})
 }
 
+// IsSentFile reports, in the transaction of ctx, whether a file was sent with that provider
+// message id (a state report for a file other than the first of a message).
+func (s *Service) IsSentFile(ctx context.Context, tenant uuid.UUID, providerMessageID string) (bool, error) {
+	if providerMessageID == "" {
+		return false, nil
+	}
+	return s.d.Repo.SentFileExists(ctx, tenant, providerMessageID)
+}
+
 // storageErr keeps domain.ErrNotFound and turns anything else into ErrStorageUnavailable.
 func storageErr(err error) error {
 	if errors.Is(err, domain.ErrNotFound) {

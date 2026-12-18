@@ -34,6 +34,15 @@ func toMessage(m sqlcgen.Message) domain.Message {
 		b := m.Billable.Bool
 		out.Billable = &b
 	}
+	if m.LocationLatitude.Valid && m.LocationLongitude.Valid {
+		out.Location = &domain.Location{Latitude: m.LocationLatitude.Float64, Longitude: m.LocationLongitude.Float64}
+		if m.LocationName != nil {
+			out.Location.Name = *m.LocationName
+		}
+		if m.LocationAddress != nil {
+			out.Location.Address = *m.LocationAddress
+		}
+	}
 	if len(m.TemplateVariables) > 0 {
 		_ = json.Unmarshal(m.TemplateVariables, &out.TemplateVariables) // the CHECK keeps it an object
 	}
@@ -71,12 +80,14 @@ func (Messages) Insert(ctx context.Context, m domain.Message) (domain.Message, e
 			return domain.Message{}, fmt.Errorf("conversations: encode template variables: %w", err)
 		}
 	}
+	lat, lng, name, addr := locationParams(m.Location)
 	row, err := q.InsertMessage(ctx, sqlcgen.InsertMessageParams{
 		ID: m.ID, TenantID: tenant, ConversationID: m.ConversationID, Seq: m.Seq, Direction: string(m.Direction),
 		Kind: string(m.Kind), Body: m.Body, SenderType: m.SenderType, SenderID: m.SenderID,
 		ClientMessageID: m.ClientMessageID, ConnectionID: m.ConnectionID, ProviderMessageID: m.ProviderMessageID,
 		DeliveryStatus: string(m.Delivery), ContentType: content, TemplateName: m.TemplateName,
 		TemplateLanguage: m.TemplateLanguage, TemplateVariables: vars, Now: m.CreatedAt,
+		LocationLatitude: lat, LocationLongitude: lng, LocationName: name, LocationAddress: addr,
 	})
 	if err != nil {
 		return domain.Message{}, fmt.Errorf("conversations: insert message: %w", err)
@@ -231,13 +242,17 @@ func (Messages) MarkUnknown(ctx context.Context, id uuid.UUID, now time.Time) er
 }
 
 // ReplaceUnsupported implements app.MessageRepository.
-func (Messages) ReplaceUnsupported(ctx context.Context, id uuid.UUID, body, contentType string, now time.Time) (domain.Message, bool, error) {
+func (Messages) ReplaceUnsupported(ctx context.Context, id uuid.UUID, body, contentType string, loc *domain.Location, now time.Time) (domain.Message, bool, error) {
 	q, tenant, ctx, cancel, err := querier(ctx)
 	if err != nil {
 		return domain.Message{}, false, err
 	}
 	defer cancel()
-	row, err := q.ReplaceUnsupported(ctx, sqlcgen.ReplaceUnsupportedParams{Body: body, ContentType: contentType, Now: now, TenantID: tenant, ID: id})
+	lat, lng, name, addr := locationParams(loc)
+	row, err := q.ReplaceUnsupported(ctx, sqlcgen.ReplaceUnsupportedParams{
+		Body: body, ContentType: contentType, Now: now, TenantID: tenant, ID: id,
+		LocationLatitude: lat, LocationLongitude: lng, LocationName: name, LocationAddress: addr,
+	})
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return domain.Message{}, false, nil
@@ -245,4 +260,33 @@ func (Messages) ReplaceUnsupported(ctx context.Context, id uuid.UUID, body, cont
 		return domain.Message{}, false, fmt.Errorf("conversations: replace unsupported: %w", err)
 	}
 	return toMessage(row), true, nil
+}
+
+// SetContentType implements app.MessageRepository.
+func (Messages) SetContentType(ctx context.Context, id uuid.UUID, contentType string, now time.Time) error {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return err
+	}
+	defer cancel()
+	if err := q.SetMessageContentType(ctx, sqlcgen.SetMessageContentTypeParams{ContentType: contentType, Now: now, TenantID: tenant, ID: id}); err != nil {
+		return fmt.Errorf("conversations: set content type: %w", err)
+	}
+	return nil
+}
+
+// locationParams turns a location into its nullable columns (empty name or address: NULL).
+func locationParams(l *domain.Location) (lat, lng pgtype.Float8, name, addr *string) {
+	if l == nil {
+		return lat, lng, nil, nil
+	}
+	lat = pgtype.Float8{Float64: l.Latitude, Valid: true}
+	lng = pgtype.Float8{Float64: l.Longitude, Valid: true}
+	if l.Name != "" {
+		name = &l.Name
+	}
+	if l.Address != "" {
+		addr = &l.Address
+	}
+	return lat, lng, name, addr
 }

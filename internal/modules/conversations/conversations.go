@@ -56,6 +56,16 @@ type (
 	Visitors = app.Visitors
 	// VisitorInfo is a web widget visitor as the conversation panel shows it.
 	VisitorInfo = app.VisitorInfo
+	// Files is what conversations needs of the attachments module (spec 0029).
+	Files = app.Files
+	// File is a file of a message.
+	File = app.File
+	// IncomingFile is a file a contact sent, as the provider declares it.
+	IncomingFile = app.IncomingFile
+	// IncomingFiles is the files of a message that just arrived.
+	IncomingFiles = app.IncomingFiles
+	// Location is a place a contact shared.
+	Location = domain.Location
 	// TemplateRequest is an approved template an agent wants to send.
 	TemplateRequest = domain.TemplateRequest
 	// DeliveryRequest is what a provider needs to send one message.
@@ -131,6 +141,10 @@ var (
 	ErrDeliveryUnknown = domain.ErrDeliveryUnknown
 	// ErrUnknownProviderMessage: a state for a message not stored as sent (yet).
 	ErrUnknownProviderMessage = domain.ErrUnknownProviderMessage
+	// ErrAttachmentNotAvailable: a file given to a message is not a ready upload of the person.
+	ErrAttachmentNotAvailable = domain.ErrAttachmentNotAvailable
+	// ErrAttachmentNotSupported: the channel cannot send one of the files.
+	ErrAttachmentNotSupported = domain.ErrAttachmentNotSupported
 	// Errors Channels returns (spec 0020).
 	ErrTemplateNotFound      = domain.ErrTemplateNotFound
 	ErrTemplateVariables     = domain.ErrTemplateVariables
@@ -266,6 +280,15 @@ func (m *Module) UseAssigner(a Assigner) { m.svc.UseAssigner(a) }
 // UseVisitors connects the web widget (spec 0028), which shows whether the visitor of a
 // conversation is connected. Bootstrap calls it once the webchat module exists.
 func (m *Module) UseVisitors(v Visitors) { m.svc.UseVisitors(v) }
+
+// MessageChanged announces, in the transaction of ctx, that a message changed outside this
+// module (spec 0029: a file of it was downloaded or failed).
+func (m *Module) MessageChanged(ctx context.Context, message uuid.UUID) error {
+	return m.svc.MessageChanged(ctx, message)
+}
+
+// UseFiles connects the attachments module (spec 0029): messages then carry files.
+func (m *Module) UseFiles(f Files) { m.svc.UseFiles(f) }
 
 // The methods below serve automatic assignment (spec 0027). They run in the transaction of
 // ctx, which carries the company, and check no permission.

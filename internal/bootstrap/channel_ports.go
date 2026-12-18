@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/Olmedo1996/omni/internal/modules/attachments"
 	"github.com/Olmedo1996/omni/internal/modules/channels"
 	"github.com/Olmedo1996/omni/internal/modules/contacts"
 	"github.com/Olmedo1996/omni/internal/modules/conversations"
@@ -153,6 +154,7 @@ func (c conversationContacts) ReplyTarget(ctx context.Context, contact, connecti
 type conversationSink struct {
 	conversations *conversations.Module
 	inboxes       *inboxes.Module
+	attachments   *attachments.Module // spec 0029; nil knows no sent files
 }
 
 var _ channels.Sink = conversationSink{}
@@ -168,10 +170,20 @@ func (s conversationSink) Accept(ctx context.Context, a channels.Accepted) error
 		if providerID == "" {
 			providerID = a.Event.EventID
 		}
-		_, _, err = s.conversations.RecordIncoming(ctx, conversations.IncomingMessage{
+		in := conversations.IncomingMessage{
 			Inbox: inbox.ID, Contact: a.ContactID, Connection: a.ConnectionID,
 			ProviderMessageID: providerID, Body: a.Event.Text, ContentType: a.Event.ContentType,
-		})
+			Accept: inbox.IncomingFileKinds,
+		}
+		for _, m := range a.Event.Media {
+			in.Files = append(in.Files, conversations.IncomingFile{
+				Ref: m.Ref, Filename: m.Filename, ContentType: m.MimeType, Class: m.Class, Size: m.Size,
+			})
+		}
+		if l := a.Event.Location; l != nil {
+			in.Location = &conversations.Location{Latitude: l.Latitude, Longitude: l.Longitude, Name: l.Name, Address: l.Address}
+		}
+		_, _, err = s.conversations.RecordIncoming(ctx, in)
 		if errors.Is(err, conversations.ErrInvalidMessage) {
 			return nil // an empty or oversized text is dropped, not retried for a day
 		}
@@ -182,12 +194,28 @@ func (s conversationSink) Accept(ctx context.Context, a channels.Accepted) error
 			PricingCategory: a.Event.PricingCategory, Billable: a.Event.Billable,
 		})
 		if errors.Is(err, conversations.ErrUnknownProviderMessage) {
+			if sent, serr := s.sentFile(ctx, a.Event.MessageID); serr != nil || sent {
+				// A file after the first of a message: its state is the first file's.
+				return serr
+			}
 			// The webhook came before the send stored the provider id: try again later.
 			return channels.ErrNotYet
 		}
 		return err
 	}
 	return nil
+}
+
+// sentFile reports whether the provider id is of a file sent with a message (spec 0029).
+func (s conversationSink) sentFile(ctx context.Context, providerID string) (bool, error) {
+	if s.attachments == nil {
+		return false, nil
+	}
+	tenant, ok := ptenancy.TenantID(ctx)
+	if !ok {
+		return false, ptenancy.ErrNoTenant
+	}
+	return s.attachments.IsSentFile(ctx, tenant, providerID)
 }
 
 // providerDeliverer routes a delivery to the outbound adapter of its provider (spec 0020

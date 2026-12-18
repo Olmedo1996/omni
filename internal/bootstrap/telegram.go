@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Olmedo1996/omni/internal/modules/attachments"
 	"github.com/Olmedo1996/omni/internal/modules/channels/telegram"
 	"github.com/Olmedo1996/omni/internal/modules/conversations"
 	"github.com/Olmedo1996/omni/internal/modules/integrations"
@@ -24,6 +25,7 @@ import (
 type telegramDeliverer struct {
 	integrations *integrations.Module
 	api          *telegram.Client
+	files        *attachments.Module // spec 0029; nil sends no files
 }
 
 var _ conversations.Deliverer = telegramDeliverer{}
@@ -42,11 +44,20 @@ func (d telegramDeliverer) Deliver(ctx context.Context, r conversations.Delivery
 		return "", &conversations.PermanentError{Code: telegram.FailureCredentials}
 	}
 	sender := telegram.Sender{API: d.api, Token: s.Credentials[telegram.FieldBotToken]}
-	id, err := sender.SendText(ctx, r.ContactRef, r.Body)
+	var id string
+	if len(r.Files) > 0 && d.files != nil {
+		id, err = deliverFiles(ctx, d.files, r, telegramFiles{sender: sender, to: r.ContactRef})
+	} else {
+		id, err = sender.SendText(ctx, r.ContactRef, r.Body)
+	}
 	if err == nil {
 		return id, nil
 	}
 	switch {
+	case errors.Is(err, conversations.ErrPermanentDelivery):
+		return "", err // already classified (a file that is no longer there)
+	case errors.Is(err, telegram.ErrBadMedia):
+		return "", &conversations.PermanentError{Code: "invalid_media"}
 	case errors.Is(err, telegram.ErrBadRecipient):
 		return "", &conversations.PermanentError{Code: "invalid_recipient"}
 	case errors.Is(err, telegram.ErrBadText):

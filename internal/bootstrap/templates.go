@@ -46,6 +46,7 @@ func (c conversationChannels) Capabilities(provider string) conversations.Channe
 	caps := c.integrations.Capabilities(provider)
 	return conversations.ChannelCaps{
 		ReplyWindow: caps.ReplyWindow, Templates: caps.Templates, MaxTextLength: caps.MaxTextLength, Typing: caps.Typing,
+		FileFits: caps.FileFits, MaxDownloadBytes: caps.MaxDownloadBytes,
 	}
 }
 

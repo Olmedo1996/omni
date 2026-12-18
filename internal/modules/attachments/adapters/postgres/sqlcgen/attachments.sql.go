@@ -374,6 +374,24 @@ func (q *Queries) MarkReady(ctx context.Context, arg MarkReadyParams) (int64, er
 	return result.RowsAffected(), nil
 }
 
+const sentFileExists = `-- name: SentFileExists :one
+SELECT EXISTS (SELECT 1 FROM attachments WHERE tenant_id = $1 AND provider_message_id = $2)
+`
+
+type SentFileExistsParams struct {
+	TenantID          uuid.UUID
+	ProviderMessageID *string
+}
+
+// A provider's state for a file sent as part of a message (spec 0029 §6): only the first
+// file's id is the message's own, the others are known here.
+func (q *Queries) SentFileExists(ctx context.Context, arg SentFileExistsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, sentFileExists, arg.TenantID, arg.ProviderMessageID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const setProviderMessageID = `-- name: SetProviderMessageID :exec
 UPDATE attachments
 SET provider_message_id = $1, updated_at = $2::timestamptz

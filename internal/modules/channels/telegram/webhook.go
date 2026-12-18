@@ -227,13 +227,17 @@ func content(ev *channels.InboundEvent, m Message) {
 		ev.ContentType, ev.Text, ev.Media = channels.ContentSticker, m.Sticker.Emoji, m.Sticker.media("sticker")
 	case m.Venue != nil:
 		v := m.Venue
-		ev.ContentType, ev.Text = channels.ContentLocation, joinNonEmpty(", ", v.Title, v.Address)
-		ev.Location = channels.NewLocation(v.Location.Latitude, v.Location.Longitude, v.Title, v.Address)
+		ev.ContentType = channels.ContentLocation
+		// The card shows the place; the text is only a fallback for coordinates out of range.
+		if ev.Location = channels.NewLocation(v.Location.Latitude, v.Location.Longitude, v.Title, v.Address); ev.Location == nil {
+			ev.Text = joinNonEmpty(", ", v.Title, v.Address)
+		}
 	case m.Location != nil:
 		l := m.Location
 		ev.ContentType = channels.ContentLocation
-		ev.Text = strconv.FormatFloat(l.Latitude, 'f', 6, 64) + "," + strconv.FormatFloat(l.Longitude, 'f', 6, 64)
-		ev.Location = channels.NewLocation(l.Latitude, l.Longitude, "", "")
+		if ev.Location = channels.NewLocation(l.Latitude, l.Longitude, "", ""); ev.Location == nil {
+			ev.Text = strconv.FormatFloat(l.Latitude, 'f', 6, 64) + "," + strconv.FormatFloat(l.Longitude, 'f', 6, 64)
+		}
 	case m.Contact != nil:
 		ev.ContentType, ev.Text = channels.ContentContacts, strings.TrimSpace(m.Contact.FirstName+" "+m.Contact.LastName)
 	default:

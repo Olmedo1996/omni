@@ -149,8 +149,8 @@ func TestParse_MapsEachKindOfContent(t *testing.T) {
 		{"audio", "", channels.ContentAudio, "", map[string]any{"audio": map[string]any{"file_id": "a", "performer": "Soda Stereo", "title": "De música ligera"}}},
 		{"document", "", channels.ContentDocument, "", map[string]any{"document": map[string]any{"file_id": "a", "file_name": "factura.pdf"}}},
 		{"sticker", "", channels.ContentSticker, "😀", map[string]any{"sticker": map[string]any{"emoji": "😀"}}},
-		{"location", "", channels.ContentLocation, "-34.603722,-58.381592", map[string]any{"location": map[string]any{"latitude": -34.603722, "longitude": -58.381592}}},
-		{"venue", "", channels.ContentLocation, "Obelisco, Av. 9 de Julio", map[string]any{"location": map[string]any{"latitude": 1, "longitude": 1}, "venue": map[string]any{"title": "Obelisco", "address": "Av. 9 de Julio"}}},
+		{"location", "", channels.ContentLocation, "", map[string]any{"location": map[string]any{"latitude": -34.603722, "longitude": -58.381592}}},
+		{"venue", "", channels.ContentLocation, "", map[string]any{"location": map[string]any{"latitude": 1, "longitude": 1}, "venue": map[string]any{"title": "Obelisco", "address": "Av. 9 de Julio"}}},
 		{"contact", "", channels.ContentContacts, "Beto Gil", map[string]any{"contact": map[string]any{"first_name": "Beto", "last_name": "Gil", "phone_number": "+5491100000000"}}},
 		{"poll", "", channels.ContentUnsupported, "", map[string]any{"poll": map[string]any{"id": "1"}}},
 	}
