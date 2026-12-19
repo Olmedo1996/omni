@@ -1,6 +1,6 @@
 # 0032 · Búsqueda de conversaciones, mensajes y contactos
 
-**Estado:** Draft · **Módulo dueño:** `search` (nuevo, solo lectura), con índices en `conversations` y `contacts` y web · **Fecha:** 2026-12-19
+**Estado:** Approved · **Módulo dueño:** `search` (nuevo, solo lectura), con índices en `conversations` y `contacts` y web · **Fecha:** 2026-12-19
 
 ## 1. Problema
 
@@ -197,7 +197,7 @@ Backlog: Cv20 (búsqueda global), C2 (búsqueda de contactos), journey A8. Spec 
 
 ## 14. Clarificaciones
 
-(se completa con las respuestas de Diego)
+- 2026-12-19: Diego aprobó las 8 recomendaciones de §15 («Apruebo las 8»): pantalla propia `/search`, configuración `simple` con `unaccent` y prefijo, todo el historial, notas incluidas, 3 s configurables con `SEARCH_TIMEOUT`, 5 recientes por empresa en el navegador, nombre de adjuntos, más recientes primero.
 
 ## 15. Preguntas abiertas
 
