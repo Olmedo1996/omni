@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -77,11 +78,15 @@ type Company struct {
 	// AttachmentID is a stored file the admin uploaded to ConversationID and has not sent
 	// yet (spec 0029).
 	AttachmentID uuid.UUID
+	// NotificationID is an unread notice of the admin about ConversationID, unread since
+	// NotificationSince (spec 0030).
+	NotificationID    uuid.UUID
+	NotificationSince time.Time
 }
 
 // IDs are the ids that belong to the company only.
 func (c Company) IDs() []uuid.UUID {
-	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID, c.OffConnectionID, c.OffInboxID, c.ContactID, c.NoteID, c.BlockedContactID, c.DeletedContactID, c.ReceiptID, c.FailedReceiptID, c.MessageID, c.ConversationID, c.ResolvedConversationID, c.TeamID, c.ReplyID, c.MacroID, c.SSOProviderID, c.SSODraftProviderID, c.SSODomainID, c.SSOPendingDomainID, c.WebchatConnectionID, c.WebchatInboxID, c.VisitorID, c.AttachmentID}
+	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID, c.OffConnectionID, c.OffInboxID, c.ContactID, c.NoteID, c.BlockedContactID, c.DeletedContactID, c.ReceiptID, c.FailedReceiptID, c.MessageID, c.ConversationID, c.ResolvedConversationID, c.TeamID, c.ReplyID, c.MacroID, c.SSOProviderID, c.SSODraftProviderID, c.SSODomainID, c.SSOPendingDomainID, c.WebchatConnectionID, c.WebchatInboxID, c.VisitorID, c.AttachmentID, c.NotificationID}
 }
 
 // World is the environment of the attacks: A attacks, B is attacked. B is seeded once and

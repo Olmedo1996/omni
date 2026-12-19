@@ -34,6 +34,7 @@ const (
 	MessageUpdated      = domain.MessageUpdated
 	InboxHealthChanged  = domain.InboxHealthChanged
 	ConversationTyping  = domain.ConversationTyping
+	NotificationChanged = domain.NotificationChanged
 	ActorAgent          = domain.ActorAgent
 	ActorVisitor        = domain.ActorVisitor
 )

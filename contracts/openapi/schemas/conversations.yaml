@@ -277,6 +277,14 @@ SendMessageRequest:
       items:
         type: string
         format: uuid
+    mention_ids:
+      type: array
+      maxItems: 10
+      uniqueItems: true
+      description: Only with kind note (spec 0030). People of the company who can see the conversation (members of its inbox or administrators); each one gets a notice. The author is ignored. Anyone else is a 422 invalid_mention.
+      items:
+        type: string
+        format: uuid
     template:
       $ref: '#/TemplateToSend'
     client_message_id:
@@ -359,6 +367,13 @@ Message:
       nullable: true
       x-omitempty: true
       description: The place of a location message with valid coordinates.
+    mention_ids:
+      type: array
+      x-omitempty: true
+      description: The people a note mentions (spec 0030).
+      items:
+        type: string
+        format: uuid
     template_name:
       type: string
       x-omitempty: true

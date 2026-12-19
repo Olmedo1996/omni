@@ -53,6 +53,10 @@ tags:
     description: |
       Files of conversations (spec 0029): uploads before sending, opening and downloading
       them, and the limits the dashboard checks before uploading.
+  - name: notifications
+    description: |
+      Notifications of the people of a company (spec 0030): the notice center, the
+      preferences by reason and medium, and browser push subscriptions.
   - name: webchat
     description: |
       The web widget of an inbox (spec 0028): its look, the form before the chat, the sites it
@@ -235,6 +239,22 @@ paths:
     $ref: "./paths/attachments.yaml#/attachmentSettings"
   /api/v1/attachments/{id}/content:
     $ref: "./paths/attachments.yaml#/attachmentContent"
+  /api/v1/notifications:
+    $ref: "./paths/notifications.yaml#/notifications"
+  /api/v1/notifications/unread-count:
+    $ref: "./paths/notifications.yaml#/notificationsUnreadCount"
+  /api/v1/notifications/read-all:
+    $ref: "./paths/notifications.yaml#/notificationsReadAll"
+  /api/v1/notifications/preferences:
+    $ref: "./paths/notifications.yaml#/notificationPreferences"
+  /api/v1/notifications/push-config:
+    $ref: "./paths/notifications.yaml#/pushConfig"
+  /api/v1/notifications/push-subscriptions:
+    $ref: "./paths/notifications.yaml#/pushSubscriptions"
+  /api/v1/notifications/{id}/read:
+    $ref: "./paths/notifications.yaml#/notificationRead"
+  /api/v1/notifications/{id}/unread:
+    $ref: "./paths/notifications.yaml#/notificationUnread"
   /api/v1/auth/sso/discover:
     $ref: "./paths/sso.yaml#/ssoDiscover"
   /api/v1/auth/sso/tenants/{tenant_id}:
@@ -279,6 +299,12 @@ components:
       $ref: "./schemas/attachments.yaml#/UploadedAttachment"
     AttachmentSettings:
       $ref: "./schemas/attachments.yaml#/AttachmentSettings"
+    NotificationReason:
+      $ref: "./schemas/notifications.yaml#/NotificationReason"
+    Notification:
+      $ref: "./schemas/notifications.yaml#/Notification"
+    NotificationPreferences:
+      $ref: "./schemas/notifications.yaml#/NotificationPreferences"
     SSOProviderKind:
       $ref: "./schemas/sso.yaml#/SSOProviderKind"
     SSOProviderStatus:

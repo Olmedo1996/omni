@@ -93,6 +93,88 @@ export interface AttachmentSettings {
 }
 
 /**
+ * Why the person has the notice (spec 0030 §5.1).
+ */
+export type NotificationReason = typeof NotificationReason[keyof typeof NotificationReason];
+
+
+export const NotificationReason = {
+  assigned: 'assigned',
+  new_message: 'new_message',
+  new_conversation: 'new_conversation',
+  mention: 'mention',
+} as const;
+
+export type NotificationActorType = typeof NotificationActorType[keyof typeof NotificationActorType];
+
+
+export const NotificationActorType = {
+  user: 'user',
+  contact: 'contact',
+  system: 'system',
+} as const;
+
+export interface NotificationActor {
+  type: NotificationActorType;
+  /**
+     * The person or contact; null for the system.
+     * @nullable
+     */
+  id?: string | null;
+}
+
+export interface Notification {
+  id: string;
+  conversation_id: string;
+  conversation_number: number;
+  inbox_id: string;
+  contact_id: string;
+  reason: NotificationReason;
+  /** How many events landed on the notice since it was last read. */
+  count: number;
+  read: boolean;
+  actor: NotificationActor;
+  last_activity_at: string;
+}
+
+export interface NotificationMedia {
+  in_app: boolean;
+  email: boolean;
+  push: boolean;
+}
+
+export type NotificationPreferencesTypes = {
+  assigned: NotificationMedia;
+  new_message: NotificationMedia;
+  new_conversation: NotificationMedia;
+  mention: NotificationMedia;
+};
+
+/**
+ * Which new notices play a sound.
+ */
+export type NotificationPreferencesSoundMode = typeof NotificationPreferencesSoundMode[keyof typeof NotificationPreferencesSoundMode];
+
+
+export const NotificationPreferencesSoundMode = {
+  off: 'off',
+  mine: 'mine',
+  all: 'all',
+} as const;
+
+export type NotificationPreferencesSound = {
+  /** Which new notices play a sound. */
+  mode: NotificationPreferencesSoundMode;
+  /** Also with the tab in view (otherwise only when it is hidden). */
+  always: boolean;
+};
+
+export interface NotificationPreferences {
+  types: NotificationPreferencesTypes;
+  sound: NotificationPreferencesSound;
+}
+
+/**
  * Template of the provider. Each one builds the issuer from a few fields.
  */
 export type SSOProviderKind = typeof SSOProviderKind[keyof typeof SSOProviderKind];
@@ -2002,6 +2084,11 @@ export interface SendMessageRequest {
      * @maxItems 10
      */
   attachment_ids?: string[];
+  /**
+     * Only with kind note (spec 0030). People of the company who can see the conversation (members of its inbox or administrators); each one gets a notice. The author is ignored. Anyone else is a 422 invalid_mention.
+     * @maxItems 10
+     */
+  mention_ids?: string[];
   template?: TemplateToSend;
   /**
      * Idempotency key chosen by the composer; the same one returns the same message.
@@ -2094,6 +2181,8 @@ export interface Message {
   attachments?: MessageAttachment[];
   /** The place of a location message with valid coordinates. */
   location?: MessageLocation | null;
+  /** The people a note mentions (spec 0030). */
+  mention_ids?: string[];
   template_name?: string;
   template_language?: string;
   created_at: string;
@@ -2325,6 +2414,46 @@ export interface ConversationCounts {
   resolved: number;
 }
 
+export interface NotificationPage {
+  items: Notification[];
+  /**
+     * Pass it as cursor for the next page; null on the last one.
+     * @nullable
+     */
+  next_cursor?: string | null;
+}
+
+export interface UnreadCount {
+  /** Unread notices of the inboxes the person sees, at most 1000. */
+  count: number;
+}
+
+export interface PushConfig {
+  /**
+     * The VAPID public key (base64url) to subscribe with; null when push is not configured.
+     * @nullable
+     */
+  public_key: string | null;
+}
+
+export type PushSubscriptionRequestKeys = {
+  /** @maxLength 200 */
+  p256dh: string;
+  /** @maxLength 100 */
+  auth: string;
+};
+
+export interface PushSubscriptionRequest {
+  /** @maxLength 1024 */
+  endpoint: string;
+  keys: PushSubscriptionRequestKeys;
+}
+
+export interface PushUnsubscribeRequest {
+  /** @maxLength 1024 */
+  endpoint: string;
+}
+
 /**
  * The request changes a resource with optimistic concurrency and has no If-Match header
  * (code precondition_required). Send the ETag of the version you read; see ADR-0022.
@@ -2526,6 +2655,20 @@ export type ListConversationMessagesParams = {
 export type UploadConversationFileBody = {
   file: Blob | File;
 };
+
+export type ListNotificationsParams = {
+  status?: ListNotificationsStatus;
+  /** @maxLength 200 */
+  cursor?: string;
+};
+
+export type ListNotificationsStatus = typeof ListNotificationsStatus[keyof typeof ListNotificationsStatus];
+
+
+export const ListNotificationsStatus = {
+  unread: 'unread',
+  all: 'all',
+} as const;
 
 export type StartSSOLoginParams = {
   tenant_id: string;

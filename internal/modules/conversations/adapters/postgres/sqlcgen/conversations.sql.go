@@ -358,6 +358,59 @@ func (q *Queries) ListConversations(ctx context.Context, arg ListConversationsPa
 	return items, nil
 }
 
+const listConversationsByIDs = `-- name: ListConversationsByIDs :many
+SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason FROM conversations WHERE tenant_id = $1 AND id = ANY($2::uuid[])
+`
+
+type ListConversationsByIDsParams struct {
+	TenantID uuid.UUID
+	Ids      []uuid.UUID
+}
+
+// Spec 0030: the conversations of a list of notices (no permission here: the caller filtered).
+func (q *Queries) ListConversationsByIDs(ctx context.Context, arg ListConversationsByIDsParams) ([]Conversation, error) {
+	rows, err := q.db.Query(ctx, listConversationsByIDs, arg.TenantID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Conversation
+	for rows.Next() {
+		var i Conversation
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.Number,
+			&i.InboxID,
+			&i.ContactID,
+			&i.Status,
+			&i.LastSeq,
+			&i.LastIncomingSeq,
+			&i.Version,
+			&i.LastActivityAt,
+			&i.ResolvedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.AssigneeID,
+			&i.AssignedAt,
+			&i.Priority,
+			&i.LastMessagePreview,
+			&i.LastMessageDirection,
+			&i.FirstReplyAt,
+			&i.TeamID,
+			&i.WaitingSince,
+			&i.WaitingReason,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listEvents = `-- name: ListEvents :many
 SELECT id, tenant_id, conversation_id, kind, actor_type, actor_id, created_at, target_id, reason, active_count FROM conversation_events
 WHERE tenant_id = $1 AND conversation_id = $2

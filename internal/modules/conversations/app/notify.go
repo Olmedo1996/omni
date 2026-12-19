@@ -1,0 +1,123 @@
+package app
+
+import (
+	"context"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/Olmedo1996/omni/internal/modules/conversations/domain"
+)
+
+// NotifyEvent is a change that may notify people (spec 0030): an event of the timeline or a
+// stored message. It carries ids, never text.
+type NotifyEvent struct {
+	// Kind is the timeline kind (created, assigned, transferred, auto_assigned) or "message".
+	Kind           string
+	ConversationID uuid.UUID
+	// EventID is the timeline event or the message.
+	EventID   uuid.UUID
+	ActorType string
+	ActorID   *uuid.UUID
+	TargetID  *uuid.UUID
+	// A message: its position, whether it is a note and the people it mentions.
+	Seq      int64
+	Note     bool
+	Mentions []uuid.UUID
+	At       time.Time
+}
+
+// NotifyMessage is the Kind of a NotifyEvent about a message.
+const NotifyMessage = "message"
+
+// Notifier is the notifications module (spec 0030), set late with UseNotifier. Its methods
+// run in the transaction of ctx.
+type Notifier interface {
+	// Notify queues the notices of e; they exist only if the transaction commits.
+	Notify(ctx context.Context, e NotifyEvent) error
+	// Mentionable reports whether the person may be mentioned in a conversation of the inbox
+	// (an administrator or a member of it).
+	Mentionable(ctx context.Context, inbox, user uuid.UUID) (bool, error)
+	// ConversationRead marks the person's notice of the conversation read up to seq.
+	ConversationRead(ctx context.Context, conversation, user uuid.UUID, seq int64) error
+}
+
+// UseNotifier connects the notifications module.
+func (s *Service) UseNotifier(n Notifier) { s.d.Notifier = n }
+
+// notified are the timeline kinds a notifier hears about.
+var notified = map[string]bool{
+	domain.EventCreated: true, domain.EventAssigned: true, domain.EventTransferred: true, domain.EventAutoAssigned: true,
+}
+
+// notifyingRepo tells the notifier about the timeline events worth a notice, in the same
+// transaction as the event: every event goes through InsertEvent.
+type notifyingRepo struct {
+	Repository
+	s *Service
+}
+
+func (r notifyingRepo) InsertEvent(ctx context.Context, e domain.Event) error {
+	if err := r.Repository.InsertEvent(ctx, e); err != nil {
+		return err
+	}
+	n := r.s.d.Notifier
+	if n == nil || !notified[e.Kind] {
+		return nil
+	}
+	return n.Notify(ctx, NotifyEvent{
+		Kind: e.Kind, ConversationID: e.ConversationID, EventID: e.ID, ActorType: e.ActorType, ActorID: e.ActorID,
+		TargetID: e.TargetID, At: e.CreatedAt,
+	})
+}
+
+// notifyingMessages tells the notifier about every stored message, in its transaction.
+type notifyingMessages struct {
+	MessageRepository
+	s *Service
+}
+
+func (r notifyingMessages) Insert(ctx context.Context, m domain.Message) (domain.Message, error) {
+	out, err := r.MessageRepository.Insert(ctx, m)
+	if err != nil {
+		return out, err
+	}
+	n := r.s.d.Notifier
+	if n == nil || out.SenderType == domain.ActorSystem {
+		return out, nil
+	}
+	return out, n.Notify(ctx, NotifyEvent{
+		Kind: NotifyMessage, ConversationID: out.ConversationID, EventID: out.ID, ActorType: out.SenderType,
+		ActorID: out.SenderID, Seq: out.Seq, Note: out.Kind == domain.KindNote, Mentions: out.MentionIDs, At: out.CreatedAt,
+	})
+}
+
+// checkMentions verifies, in the transaction of ctx, that every person a note mentions may
+// see the conversation (spec 0030 §5.12).
+func (s *Service) checkMentions(ctx context.Context, c domain.Conversation, ids []uuid.UUID) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	if s.d.Notifier == nil {
+		return domain.ErrInvalidMention
+	}
+	for _, u := range ids {
+		ok, err := s.d.Notifier.Mentionable(ctx, c.InboxID, u)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return domain.ErrInvalidMention
+		}
+	}
+	return nil
+}
+
+// ByIDs returns the conversations of ids that exist, in the transaction of ctx, without
+// checking any permission: the notifications module filters by what the person sees.
+func (s *Service) ByIDs(ctx context.Context, ids []uuid.UUID) ([]domain.Conversation, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	return s.d.Repo.ByIDs(ctx, ids)
+}

@@ -360,6 +360,65 @@ type Message struct {
 	LocationLongitude pgtype.Float8
 	LocationName      pgtype.Text
 	LocationAddress   pgtype.Text
+	MentionIds        []uuid.UUID
+}
+
+type Notification struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	UserID         uuid.UUID
+	ConversationID uuid.UUID
+	InboxID        uuid.UUID
+	Reason         string
+	Count          int32
+	ActorType      string
+	ActorID        *uuid.UUID
+	LastEventID    uuid.UUID
+	LastSeq        int64
+	ReadSeq        int64
+	ReadAt         *time.Time
+	UnreadSince    time.Time
+	EmailedAt      *time.Time
+	LastActivityAt time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type NotificationEvent struct {
+	TenantID  uuid.UUID
+	UserID    uuid.UUID
+	EventID   uuid.UUID
+	CreatedAt time.Time
+}
+
+type NotificationPreference struct {
+	TenantID  uuid.UUID
+	UserID    uuid.UUID
+	Reason    string
+	InApp     bool
+	Email     bool
+	Push      bool
+	UpdatedAt time.Time
+}
+
+type NotificationSetting struct {
+	TenantID    uuid.UUID
+	UserID      uuid.UUID
+	SoundMode   string
+	SoundAlways bool
+	UpdatedAt   time.Time
+}
+
+type PushSubscription struct {
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	UserID       uuid.UUID
+	EndpointHash []byte
+	Secret       []byte
+	KeyID        int16
+	UserAgent    string
+	CreatedAt    time.Time
+	LastUsedAt   *time.Time
 }
 
 type Session struct {

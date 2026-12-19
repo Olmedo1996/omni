@@ -70,6 +70,7 @@ import type {
   ListConversationsParams,
   ListInboxTemplatesParams,
   ListInboxesParams,
+  ListNotificationsParams,
   ListRepliesParams,
   ListWebhookReceiptsParams,
   LoginRequest,
@@ -87,9 +88,14 @@ import type {
   MySSOLinkList,
   NotFoundResponse,
   NoteRequest,
+  NotificationPage,
+  NotificationPreferences,
   PreconditionRequiredResponse,
   Problem,
   ProviderList,
+  PushConfig,
+  PushSubscriptionRequest,
+  PushUnsubscribeRequest,
   ReconnectInboxRequest,
   ReplaceCredentialsRequest,
   ResetPasswordRequest,
@@ -121,6 +127,7 @@ import type {
   TooManyRequestsResponse,
   TypingRequest,
   UnauthorizedResponse,
+  UnreadCount,
   UpdateAuthProviderRequest,
   UpdateContactRequest,
   UpdateInboxMemberRequest,
@@ -7583,7 +7590,7 @@ export const getSendConversationMessageUrl = (id: string,) => {
 }
 
 /**
- * Permission conversations.write. Requires X-CSRF-Token. Idempotent per client_message_id: a retry returns the first message (200) instead of a duplicate (201). A message (kind message) is queued for delivery and starts as pending; a note is only stored. A resolved conversation is a 409 conversation_resolved (reopen it first); a blocked contact is a 409 contact_not_writable. On a channel with a reply window (spec 0020) free text with the window closed is a 422 reply_window_closed; a template (kind template) can always be sent: a template the account does not have approved is a 422 template_not_found and missing or extra variables a 422 template_variables. A channel without templates answers kind template with 422 capability_unsupported; the provider being unreachable while checking the template is a 503 provider_unavailable, credentials the provider rejected a 409 credentials_invalid and a disconnected inbox a 409 not_connected. Text longer than the channel allows is a 422 invalid_message. Files (spec 0029): attachment_ids that are not ready uploads of the person in this conversation, or already sent, are a 409 attachment_not_available and nothing is stored; a file the channel cannot send (for example an image over 5 MB on WhatsApp) is a 422 attachment_not_supported_by_channel whose meta.attachment_id names the file.
+ * Permission conversations.write. Requires X-CSRF-Token. Idempotent per client_message_id: a retry returns the first message (200) instead of a duplicate (201). A message (kind message) is queued for delivery and starts as pending; a note is only stored. A resolved conversation is a 409 conversation_resolved (reopen it first); a blocked contact is a 409 contact_not_writable. On a channel with a reply window (spec 0020) free text with the window closed is a 422 reply_window_closed; a template (kind template) can always be sent: a template the account does not have approved is a 422 template_not_found and missing or extra variables a 422 template_variables. A channel without templates answers kind template with 422 capability_unsupported; the provider being unreachable while checking the template is a 503 provider_unavailable, credentials the provider rejected a 409 credentials_invalid and a disconnected inbox a 409 not_connected. Text longer than the channel allows is a 422 invalid_message. Files (spec 0029): attachment_ids that are not ready uploads of the person in this conversation, or already sent, are a 409 attachment_not_available and nothing is stored; a file the channel cannot send (for example an image over 5 MB on WhatsApp) is a 422 attachment_not_supported_by_channel whose meta.attachment_id names the file. Mentions (spec 0030): mention_ids on anything but a note, more than 10, or of someone who cannot see the conversation are a 422 invalid_mention.
  * @summary Send a message or write an internal note
  */
 export const sendConversationMessage = async (id: string,
@@ -7828,6 +7835,643 @@ export const getAttachmentContent = async (id: string, options?: Parameters<type
   {
     ...options,
     method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listNotificationsResponse200 = {
+  data: NotificationPage
+  status: 200
+}
+
+export type listNotificationsResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type listNotificationsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listNotificationsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listNotificationsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listNotificationsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listNotificationsResponseSuccess = (listNotificationsResponse200) & {
+  headers: Headers;
+};
+export type listNotificationsResponseError = (listNotificationsResponse400 | listNotificationsResponse401 | listNotificationsResponse403 | listNotificationsResponse409 | listNotificationsResponse429) & {
+  headers: Headers;
+};
+
+export type listNotificationsResponse = (listNotificationsResponseSuccess | listNotificationsResponseError)
+
+export const getListNotificationsUrl = (params?: ListNotificationsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/notifications?${stringifiedParams}` : `/api/v1/notifications`
+}
+
+/**
+ * Any member of the company. The notices of the signed-in person in the active company (spec 0030), newest activity first, 20 per page, only of conversations of the inboxes they see. Notices never carry message text.
+ * @summary My notifications
+ */
+export const listNotifications = async (params?: ListNotificationsParams, options?: Parameters<typeof customFetch>[1]): Promise<listNotificationsResponse> => {
+
+  return customFetch<listNotificationsResponse>(getListNotificationsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type countUnreadNotificationsResponse200 = {
+  data: UnreadCount
+  status: 200
+}
+
+export type countUnreadNotificationsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type countUnreadNotificationsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type countUnreadNotificationsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type countUnreadNotificationsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type countUnreadNotificationsResponseSuccess = (countUnreadNotificationsResponse200) & {
+  headers: Headers;
+};
+export type countUnreadNotificationsResponseError = (countUnreadNotificationsResponse401 | countUnreadNotificationsResponse403 | countUnreadNotificationsResponse409 | countUnreadNotificationsResponse429) & {
+  headers: Headers;
+};
+
+export type countUnreadNotificationsResponse = (countUnreadNotificationsResponseSuccess | countUnreadNotificationsResponseError)
+
+export const getCountUnreadNotificationsUrl = () => {
+
+
+
+
+  return `/api/v1/notifications/unread-count`
+}
+
+/**
+ * Any member of the company. Unread notices of the inboxes the person sees, at most 1000.
+ * @summary How many notifications I have not read
+ */
+export const countUnreadNotifications = async ( options?: Parameters<typeof customFetch>[1]): Promise<countUnreadNotificationsResponse> => {
+
+  return customFetch<countUnreadNotificationsResponse>(getCountUnreadNotificationsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type markAllNotificationsReadResponse204 = {
+  data: void
+  status: 204
+}
+
+export type markAllNotificationsReadResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type markAllNotificationsReadResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type markAllNotificationsReadResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type markAllNotificationsReadResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type markAllNotificationsReadResponseSuccess = (markAllNotificationsReadResponse204) & {
+  headers: Headers;
+};
+export type markAllNotificationsReadResponseError = (markAllNotificationsReadResponse401 | markAllNotificationsReadResponse403 | markAllNotificationsReadResponse409 | markAllNotificationsReadResponse429) & {
+  headers: Headers;
+};
+
+export type markAllNotificationsReadResponse = (markAllNotificationsReadResponseSuccess | markAllNotificationsReadResponseError)
+
+export const getMarkAllNotificationsReadUrl = () => {
+
+
+
+
+  return `/api/v1/notifications/read-all`
+}
+
+/**
+ * Requires X-CSRF-Token. Every notice of the person in the active company.
+ * @summary Mark all my notifications read
+ */
+export const markAllNotificationsRead = async ( options?: Parameters<typeof customFetch>[1]): Promise<markAllNotificationsReadResponse> => {
+
+  return customFetch<markAllNotificationsReadResponse>(getMarkAllNotificationsReadUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type getNotificationPreferencesResponse200 = {
+  data: NotificationPreferences
+  status: 200
+}
+
+export type getNotificationPreferencesResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getNotificationPreferencesResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getNotificationPreferencesResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getNotificationPreferencesResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getNotificationPreferencesResponseSuccess = (getNotificationPreferencesResponse200) & {
+  headers: Headers;
+};
+export type getNotificationPreferencesResponseError = (getNotificationPreferencesResponse401 | getNotificationPreferencesResponse403 | getNotificationPreferencesResponse409 | getNotificationPreferencesResponse429) & {
+  headers: Headers;
+};
+
+export type getNotificationPreferencesResponse = (getNotificationPreferencesResponseSuccess | getNotificationPreferencesResponseError)
+
+export const getGetNotificationPreferencesUrl = () => {
+
+
+
+
+  return `/api/v1/notifications/preferences`
+}
+
+/**
+ * Any member of the company. For each reason, whether it shows in the panel, by email and by push; and the sound. Defaults when never changed.
+ * @summary My notification preferences
+ */
+export const getNotificationPreferences = async ( options?: Parameters<typeof customFetch>[1]): Promise<getNotificationPreferencesResponse> => {
+
+  return customFetch<getNotificationPreferencesResponse>(getGetNotificationPreferencesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type putNotificationPreferencesResponse200 = {
+  data: NotificationPreferences
+  status: 200
+}
+
+export type putNotificationPreferencesResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type putNotificationPreferencesResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type putNotificationPreferencesResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type putNotificationPreferencesResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type putNotificationPreferencesResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type putNotificationPreferencesResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type putNotificationPreferencesResponseSuccess = (putNotificationPreferencesResponse200) & {
+  headers: Headers;
+};
+export type putNotificationPreferencesResponseError = (putNotificationPreferencesResponse400 | putNotificationPreferencesResponse401 | putNotificationPreferencesResponse403 | putNotificationPreferencesResponse409 | putNotificationPreferencesResponse422 | putNotificationPreferencesResponse429) & {
+  headers: Headers;
+};
+
+export type putNotificationPreferencesResponse = (putNotificationPreferencesResponseSuccess | putNotificationPreferencesResponseError)
+
+export const getPutNotificationPreferencesUrl = () => {
+
+
+
+
+  return `/api/v1/notifications/preferences`
+}
+
+/**
+ * Requires X-CSRF-Token. Replaces all the preferences of the person in the active company.
+ * @summary Change my notification preferences
+ */
+export const putNotificationPreferences = async (notificationPreferences: NotificationPreferences, options?: Parameters<typeof customFetch>[1]): Promise<putNotificationPreferencesResponse> => {
+
+  return customFetch<putNotificationPreferencesResponse>(getPutNotificationPreferencesUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(notificationPreferences)
+  }
+);}
+
+
+
+export type getPushConfigResponse200 = {
+  data: PushConfig
+  status: 200
+}
+
+export type getPushConfigResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getPushConfigResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getPushConfigResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getPushConfigResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getPushConfigResponseSuccess = (getPushConfigResponse200) & {
+  headers: Headers;
+};
+export type getPushConfigResponseError = (getPushConfigResponse401 | getPushConfigResponse403 | getPushConfigResponse409 | getPushConfigResponse429) & {
+  headers: Headers;
+};
+
+export type getPushConfigResponse = (getPushConfigResponseSuccess | getPushConfigResponseError)
+
+export const getGetPushConfigUrl = () => {
+
+
+
+
+  return `/api/v1/notifications/push-config`
+}
+
+/**
+ * Any member of the company. The VAPID public key, or null when the server has no keys (then push is off).
+ * @summary How to subscribe this browser to pushes
+ */
+export const getPushConfig = async ( options?: Parameters<typeof customFetch>[1]): Promise<getPushConfigResponse> => {
+
+  return customFetch<getPushConfigResponse>(getGetPushConfigUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type subscribePushResponse204 = {
+  data: void
+  status: 204
+}
+
+export type subscribePushResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type subscribePushResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type subscribePushResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type subscribePushResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type subscribePushResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type subscribePushResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type subscribePushResponseSuccess = (subscribePushResponse204) & {
+  headers: Headers;
+};
+export type subscribePushResponseError = (subscribePushResponse400 | subscribePushResponse401 | subscribePushResponse403 | subscribePushResponse409 | subscribePushResponse422 | subscribePushResponse429) & {
+  headers: Headers;
+};
+
+export type subscribePushResponse = (subscribePushResponseSuccess | subscribePushResponseError)
+
+export const getSubscribePushUrl = () => {
+
+
+
+
+  return `/api/v1/notifications/push-subscriptions`
+}
+
+/**
+ * Requires X-CSRF-Token. Stores the browser's subscription for the person in the active company (encrypted). The endpoint must be HTTPS at a known push service (Google, Mozilla, Microsoft, Apple); keys must be a P-256 key and a 16-byte secret. Subscribing the same browser again replaces its keys. At most 10 browsers per person: the oldest is dropped.
+ * @summary Receive pushes in this browser
+ */
+export const subscribePush = async (pushSubscriptionRequest: PushSubscriptionRequest, options?: Parameters<typeof customFetch>[1]): Promise<subscribePushResponse> => {
+
+  return customFetch<subscribePushResponse>(getSubscribePushUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(pushSubscriptionRequest)
+  }
+);}
+
+
+
+export type unsubscribePushResponse204 = {
+  data: void
+  status: 204
+}
+
+export type unsubscribePushResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type unsubscribePushResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type unsubscribePushResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type unsubscribePushResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type unsubscribePushResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type unsubscribePushResponseSuccess = (unsubscribePushResponse204) & {
+  headers: Headers;
+};
+export type unsubscribePushResponseError = (unsubscribePushResponse400 | unsubscribePushResponse401 | unsubscribePushResponse403 | unsubscribePushResponse409 | unsubscribePushResponse429) & {
+  headers: Headers;
+};
+
+export type unsubscribePushResponse = (unsubscribePushResponseSuccess | unsubscribePushResponseError)
+
+export const getUnsubscribePushUrl = () => {
+
+
+
+
+  return `/api/v1/notifications/push-subscriptions`
+}
+
+/**
+ * Requires X-CSRF-Token. Removes the subscription of this endpoint for the person; also 204 when there was none.
+ * @summary Stop receiving pushes in this browser
+ */
+export const unsubscribePush = async (pushUnsubscribeRequest: PushUnsubscribeRequest, options?: Parameters<typeof customFetch>[1]): Promise<unsubscribePushResponse> => {
+
+  return customFetch<unsubscribePushResponse>(getUnsubscribePushUrl(),
+  {
+    ...options,
+    method: 'DELETE',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(pushUnsubscribeRequest)
+  }
+);}
+
+
+
+export type markNotificationReadResponse204 = {
+  data: void
+  status: 204
+}
+
+export type markNotificationReadResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type markNotificationReadResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type markNotificationReadResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type markNotificationReadResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type markNotificationReadResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type markNotificationReadResponseSuccess = (markNotificationReadResponse204) & {
+  headers: Headers;
+};
+export type markNotificationReadResponseError = (markNotificationReadResponse401 | markNotificationReadResponse403 | markNotificationReadResponse404 | markNotificationReadResponse409 | markNotificationReadResponse429) & {
+  headers: Headers;
+};
+
+export type markNotificationReadResponse = (markNotificationReadResponseSuccess | markNotificationReadResponseError)
+
+export const getMarkNotificationReadUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/notifications/${id}/read`
+}
+
+/**
+ * Requires X-CSRF-Token. Only the person's own notices; anything else is a 404. Idempotent.
+ * @summary Mark a notification read
+ */
+export const markNotificationRead = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<markNotificationReadResponse> => {
+
+  return customFetch<markNotificationReadResponse>(getMarkNotificationReadUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type markNotificationUnreadResponse204 = {
+  data: void
+  status: 204
+}
+
+export type markNotificationUnreadResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type markNotificationUnreadResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type markNotificationUnreadResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type markNotificationUnreadResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type markNotificationUnreadResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type markNotificationUnreadResponseSuccess = (markNotificationUnreadResponse204) & {
+  headers: Headers;
+};
+export type markNotificationUnreadResponseError = (markNotificationUnreadResponse401 | markNotificationUnreadResponse403 | markNotificationUnreadResponse404 | markNotificationUnreadResponse409 | markNotificationUnreadResponse429) & {
+  headers: Headers;
+};
+
+export type markNotificationUnreadResponse = (markNotificationUnreadResponseSuccess | markNotificationUnreadResponseError)
+
+export const getMarkNotificationUnreadUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/notifications/${id}/unread`
+}
+
+/**
+ * Requires X-CSRF-Token. Only the person's own notices; anything else is a 404. It keeps its time and does not touch what was read of the conversation.
+ * @summary Mark a notification unread
+ */
+export const markNotificationUnread = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<markNotificationUnreadResponse> => {
+
+  return customFetch<markNotificationUnreadResponse>(getMarkNotificationUnreadUrl(id),
+  {
+    ...options,
+    method: 'POST'
 
 
   }

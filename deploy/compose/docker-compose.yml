@@ -47,6 +47,10 @@ x-omni-env: &omni-env
   S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-}   # https; descargas por URL firmada en vez de por la API
   ATTACHMENTS_MAX_MB: ${ATTACHMENTS_MAX_MB:-25}
   MAP_TILES_URL: ${MAP_TILES_URL:-https://tile.openstreetmap.org/{z}/{x}/{y}.png}
+  # Avisos (spec 0030): sin claves VAPID no hay push del navegador; el resto funciona.
+  VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+  VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+  NOTIFY_EMAIL_DELAY: ${NOTIFY_EMAIL_DELAY:-5m}
 
 services:
   postgres:

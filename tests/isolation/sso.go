@@ -29,6 +29,7 @@ func Configure(c *config.Config) {
 		Endpoint: bucketURL(), Bucket: bucketName, AccessKey: "test", SecretKey: "test", ForcePathStyle: true,
 		MaxBytes: config.DefaultAttachmentsMaxMB << 20, MapTilesURL: config.DefaultMapTilesURL,
 	}
+	configureNotifications(c)
 }
 
 var (

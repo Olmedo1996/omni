@@ -89,6 +89,8 @@ type Config struct {
 	Widget Widget
 	// Storage configures attachment files and location maps (spec 0029).
 	Storage Storage
+	// Notifications configures the delayed email and the browser push (spec 0030).
+	Notifications Notifications
 	// PublicBaseURL is the public base of the webhook URLs (PUBLIC_BASE_URL, spec 0021): a
 	// tunnel to the local backend in development, the public domain in production. Nil
 	// means the webhooks hang from APP_PUBLIC_URL. See WebhookBaseURL.
@@ -224,6 +226,9 @@ func LoadFrom(role Role, getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 	if err := loadWidget(&cfg, getenv); err != nil {
+		return Config{}, err
+	}
+	if err := loadNotifications(&cfg, getenv); err != nil {
 		return Config{}, err
 	}
 	return cfg, nil

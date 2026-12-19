@@ -25,6 +25,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/inboxes"
 	"github.com/Olmedo1996/omni/internal/modules/integrations"
 	"github.com/Olmedo1996/omni/internal/modules/integrations/devprovider"
+	"github.com/Olmedo1996/omni/internal/modules/notifications"
 	"github.com/Olmedo1996/omni/internal/modules/realtime"
 	"github.com/Olmedo1996/omni/internal/modules/replies"
 	"github.com/Olmedo1996/omni/internal/modules/sso"
@@ -130,6 +131,13 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	})
 	dl[webchat.Key] = wc.Deliverer()
 	conv.UseVisitors(wc.Visitors())
+	pusher, err := notificationPusher(cfg)
+	if err != nil {
+		return nil, err
+	}
+	ntf := buildNotifications(cfg, pool, infra.Jobs, logger, notificationModules{
+		conversations: conv, contacts: con, inboxes: inb, tenancy: ten, identity: ident,
+	}, nil, pusher)
 	rt := realtime.New(realtime.Deps{
 		Pool: pool, Logger: logger, Access: realtimeAccess{tenancy: ten, inboxes: inb}, PublicOrigin: cfg.Auth.PublicOrigin(),
 		Presence: asg, VisitorPresence: wc,
@@ -178,7 +186,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		// simulator sends many from one address); the token, the signature, the limit per
 		// connection and a generous limit per IP (it caps token probing) protect them.
 		Public: []func(chi.Router){webhooks, widgetRoutes(cfg, wc, rt, att, limiter)},
-	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount,
+	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount, ntf.Mount,
 		att.Routes(attachmentAccess{conversations: conv}, limiter, cfg.Storage.MapTilesURL)), nil
 }
 
@@ -367,6 +375,15 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	})
 	dl[webchat.Key] = wc.Deliverer()
 	wc.AddWorkers(ws)
+	// Notifications (spec 0030): the fan-out of what happened in conversations, the delayed
+	// email and the browser push.
+	pusher, err := notificationPusher(cfg)
+	if err != nil {
+		return jobs.Config{}, err
+	}
+	buildNotifications(cfg, pool, inserter, logger, notificationModules{
+		conversations: conv, contacts: con, inboxes: inb, tenancy: ten, identity: ident,
+	}, notifications.NewMailer(sender), pusher).AddWorkers(ws)
 	newSSO(cfg, pool, logger, ident, ten, nil).AddWorkers(ws)
 	replies.New(replies.Deps{Pool: pool, Logger: logger}).AddWorkers(ws) // the purge needs only the database
 	chn := channels.New(channels.Deps{
@@ -377,7 +394,8 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	integ.UseHealth(healthSignals{inboxes: inb, channels: chn}, healthAlerts{tenancy: ten})
 	integ.AddWorkers(ws)
 	periodic := slices.Concat(identity.PeriodicJobs(), channels.PeriodicJobs(), sso.PeriodicJobs(), replies.PeriodicJobs(),
-		conversations.PeriodicJobs(), assignments.PeriodicJobs(), webchat.PeriodicJobs(), attachments.PeriodicJobs())
+		conversations.PeriodicJobs(), assignments.PeriodicJobs(), webchat.PeriodicJobs(), attachments.PeriodicJobs(),
+		notifications.PeriodicJobs())
 	if cfg.HealthChecksEnabled {
 		periodic = slices.Concat(periodic, integrations.PeriodicJobs())
 	}

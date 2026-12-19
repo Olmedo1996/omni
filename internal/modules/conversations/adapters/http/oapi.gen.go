@@ -836,12 +836,15 @@ type Message struct {
 	Kind           MessageKind           `json:"kind"`
 
 	// Location The place of a location message with valid coordinates.
-	Location         *MessageLocation    `json:"location,omitempty"`
-	SenderId         *openapi_types.UUID `json:"sender_id"`
-	SenderType       MessageSenderType   `json:"sender_type"`
-	Seq              int64               `json:"seq"`
-	TemplateLanguage *string             `json:"template_language,omitempty"`
-	TemplateName     *string             `json:"template_name,omitempty"`
+	Location *MessageLocation `json:"location,omitempty"`
+
+	// MentionIds The people a note mentions (spec 0030).
+	MentionIds       *[]openapi_types.UUID `json:"mention_ids,omitempty"`
+	SenderId         *openapi_types.UUID   `json:"sender_id"`
+	SenderType       MessageSenderType     `json:"sender_type"`
+	Seq              int64                 `json:"seq"`
+	TemplateLanguage *string               `json:"template_language,omitempty"`
+	TemplateName     *string               `json:"template_name,omitempty"`
 }
 
 // MessageContentType What the message is. For files, body holds the caption, possibly empty (spec 0029).
@@ -973,8 +976,11 @@ type SendMessageRequest struct {
 	Kind SendMessageRequestKind `json:"kind"`
 
 	// LastSeenSeq Last contact message the composer had on screen; if the contact wrote after it the answer is 409 new_messages.
-	LastSeenSeq *int64          `json:"last_seen_seq,omitempty"`
-	Template    *TemplateToSend `json:"template,omitempty"`
+	LastSeenSeq *int64 `json:"last_seen_seq,omitempty"`
+
+	// MentionIds Only with kind note (spec 0030). People of the company who can see the conversation (members of its inbox or administrators); each one gets a notice. The author is ignored. Anyone else is a 422 invalid_mention.
+	MentionIds *[]openapi_types.UUID `json:"mention_ids,omitempty"`
+	Template   *TemplateToSend       `json:"template,omitempty"`
 }
 
 // SendMessageRequestKind message and note need body or attachment_ids; template needs template and sends an approved template, also with the reply window closed.

@@ -74,12 +74,17 @@ const FetchCooldown = 10 * time.Millisecond
 // SMTP server does not hold the default queue.
 const QueueEmail = "email"
 
+// QueueNotifications is the queue of notifications (spec 0030): fan-out and browser pushes
+// on their own workers, so a slow push service does not hold the default queue.
+const QueueNotifications = "notifications"
+
 // DefaultQueues are the queues every worker process works. Specs add their own queues.
 // A job kind chooses its queue and its MaxAttempts with InsertOpts() on its args.
 func DefaultQueues() map[string]river.QueueConfig {
 	return map[string]river.QueueConfig{
 		river.QueueDefault: {MaxWorkers: 10},
 		QueueEmail:         {MaxWorkers: 5},
+		QueueNotifications: {MaxWorkers: 5},
 	}
 }
 

@@ -130,3 +130,7 @@ SET team_id = NULLIF(@team_id::uuid, '00000000-0000-0000-0000-000000000000'::uui
     version = version + 1, updated_at = @now
 WHERE tenant_id = @tenant_id AND id = @id
 RETURNING *;
+
+-- name: ListConversationsByIDs :many
+-- Spec 0030: the conversations of a list of notices (no permission here: the caller filtered).
+SELECT * FROM conversations WHERE tenant_id = @tenant_id AND id = ANY(@ids::uuid[]);

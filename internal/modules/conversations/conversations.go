@@ -32,6 +32,10 @@ type (
 	Conversation = domain.Conversation
 	// Assigner is automatic assignment (spec 0027; bootstrap connects it with UseAssigner).
 	Assigner = app.Assigner
+	// Notifier is the notifications module (spec 0030; bootstrap connects it with UseNotifier).
+	Notifier = app.Notifier
+	// NotifyEvent is a change that may notify people.
+	NotifyEvent = app.NotifyEvent
 	// Load is how many active conversations a person owns, in the company and in an inbox.
 	Load = app.Load
 	// Waiting is a conversation of the queue as the assignment job sees it.
@@ -189,6 +193,13 @@ const (
 // ErrInvalidMessage means the text is empty, too long or has no usable id.
 var ErrInvalidMessage = domain.ErrInvalidMessage
 
+// ErrInvalidMention means a note mentions someone who cannot see the conversation, too many
+// people, or a message that is not a note mentions anyone (spec 0030).
+var ErrInvalidMention = domain.ErrInvalidMention
+
+// NotifyMessage is the Kind of a NotifyEvent about a message.
+const NotifyMessage = app.NotifyMessage
+
 // Deps are what the module needs.
 type Deps struct {
 	Pool      *pgxpool.Pool
@@ -276,6 +287,15 @@ func (m *Module) UseMacros(a MacroApplier) { m.svc.UseMacros(a) }
 // UseAssigner connects automatic assignment (spec 0027). Bootstrap calls it once the
 // assignments module, which imports this one, exists.
 func (m *Module) UseAssigner(a Assigner) { m.svc.UseAssigner(a) }
+
+// UseNotifier connects the notifications module (spec 0030), which imports this one.
+func (m *Module) UseNotifier(n Notifier) { m.svc.UseNotifier(n) }
+
+// ByIDs returns the conversations of ids that exist, in the transaction of ctx (which
+// carries the company), without checking any permission (spec 0030).
+func (m *Module) ByIDs(ctx context.Context, ids []uuid.UUID) ([]Conversation, error) {
+	return m.svc.ByIDs(ctx, ids)
+}
 
 // UseVisitors connects the web widget (spec 0028), which shows whether the visitor of a
 // conversation is connected. Bootstrap calls it once the webchat module exists.

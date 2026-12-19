@@ -130,6 +130,8 @@ type Repository interface {
 	LockPair(ctx context.Context, inbox, contact uuid.UUID) error
 	Insert(ctx context.Context, c domain.Conversation) (domain.Conversation, error)
 	Get(ctx context.Context, id uuid.UUID) (domain.Conversation, error)
+	// ByIDs returns the conversations of ids that exist (spec 0030).
+	ByIDs(ctx context.Context, ids []uuid.UUID) ([]domain.Conversation, error)
 	Lock(ctx context.Context, id uuid.UUID) (domain.Conversation, error)
 	// ActiveForPair locks the active conversation of the pair, or domain.ErrNotFound.
 	ActiveForPair(ctx context.Context, inbox, contact uuid.UUID) (domain.Conversation, error)
@@ -222,10 +224,13 @@ type Deps struct {
 	Visitors Visitors
 	// Files is the attachments module (spec 0029); set late with UseFiles, nil until then
 	// (then messages carry no files).
-	Files  Files
-	Clock  clock.Clock
-	IDs    interface{ New() uuid.UUID }
-	Logger *slog.Logger
+	Files Files
+	// Notifier is the notifications module (spec 0030); set late with UseNotifier, nil
+	// until then (then nobody is notified and notes cannot mention).
+	Notifier Notifier
+	Clock    clock.Clock
+	IDs      interface{ New() uuid.UUID }
+	Logger   *slog.Logger
 }
 
 // Service is the conversations use cases.
@@ -239,7 +244,14 @@ func NewService(d Deps) *Service {
 	if d.Logger == nil {
 		d.Logger = slog.Default()
 	}
-	return &Service{d: d}
+	s := &Service{d: d}
+	if d.Repo != nil {
+		s.d.Repo = notifyingRepo{Repository: d.Repo, s: s}
+	}
+	if d.Messages != nil {
+		s.d.Messages = notifyingMessages{MessageRepository: d.Messages, s: s}
+	}
+	return s
 }
 
 // ctxTenant puts the company of the validated person in ctx for tx.WithTenant.

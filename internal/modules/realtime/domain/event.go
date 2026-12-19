@@ -26,6 +26,9 @@ const (
 	// ConversationTyping: someone started or stopped writing in a conversation (spec 0028).
 	// It is never stored: it goes through the bus and the client forgets it after a while.
 	ConversationTyping = "conversation.typing"
+	// NotificationChanged: the notifications of one person changed (spec 0030). It goes
+	// only to that person (UserID) and carries nothing else: the client refetches.
+	NotificationChanged = "notification.changed"
 )
 
 // Who is writing in a ConversationTyping event.
@@ -51,6 +54,9 @@ type Event struct {
 	// Actor and Typing describe a ConversationTyping event.
 	Actor  string `json:"actor,omitempty"`
 	Typing bool   `json:"typing,omitempty"`
+	// UserID is the only person who receives a NotificationChanged event; it is not sent
+	// to the client.
+	UserID uuid.UUID `json:"user_id,omitempty"`
 }
 
 // ErrInvalid means the event cannot be routed.
@@ -71,6 +77,11 @@ func (e Event) Validate() error {
 		if e.ConversationID == uuid.Nil || e.MessageID != nil || (e.Actor != ActorAgent && e.Actor != ActorVisitor) {
 			return ErrInvalid
 		}
+	case NotificationChanged:
+		if e.TenantID == uuid.Nil || e.UserID == uuid.Nil || e.ConversationID != uuid.Nil || e.MessageID != nil {
+			return ErrInvalid
+		}
+		return nil
 	default:
 		return ErrInvalid
 	}
@@ -100,7 +111,7 @@ func (e Event) ClientJSON() []byte {
 		w.Actor, w.Typing = e.Actor, &typing
 	}
 	switch e.Type {
-	case Resync:
+	case Resync, NotificationChanged:
 	case InboxHealthChanged:
 		w.InboxID = &e.InboxID
 	default:
