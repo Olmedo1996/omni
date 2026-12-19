@@ -133,7 +133,7 @@ func toConversation(v app.View) Conversation {
 		AssigneeId: v.AssigneeID, LastSeq: v.LastSeq, Unread: v.Unread, Version: int(v.Version), LastActivityAt: v.LastActivityAt,
 		ResolvedAt: v.ResolvedAt, CreatedAt: v.CreatedAt,
 		Priority: ConversationPriority(v.Priority), Tags: v.Tags, LastMessagePreview: v.LastMessagePreview,
-		FirstReplyAt: v.FirstReplyAt, TeamId: v.TeamID,
+		FirstReplyAt: v.FirstReplyAt, TeamId: v.TeamID, SnoozedUntil: v.SnoozedUntil,
 	}
 	if out.Tags == nil {
 		out.Tags = []string{}
@@ -316,6 +316,7 @@ func (s *Server) ListConversationEvents(ctx context.Context, req ListConversatio
 		out.Items[i] = ConversationEvent{
 			Id: e.ID, Kind: ConversationEventKind(e.Kind), ActorType: ConversationEventActorType(e.ActorType),
 			ActorId: e.ActorID, TargetId: e.TargetID, CreatedAt: e.CreatedAt, ActiveCount: e.ActiveCount,
+			ActorLabel: e.ActorLabel,
 		}
 		if e.Reason != "" {
 			r := ConversationEventReason(e.Reason)
@@ -336,7 +337,7 @@ func toMessage(m domain.Message) Message {
 		ClientMessageId: m.ClientMessageID, DeliveryStatus: MessageDeliveryStatus(m.Delivery), FailureCode: m.FailureCode,
 		CreatedAt: m.CreatedAt, ContentType: MessageContentType(content), TemplateName: m.TemplateName,
 		TemplateLanguage: m.TemplateLanguage, Attachments: toAttachments(m.Attachments), Location: toLocation(m.Location),
-		MentionIds: toMentions(m.MentionIDs),
+		MentionIds: toMentions(m.MentionIDs), SenderLabel: m.SenderLabel,
 	}
 }
 

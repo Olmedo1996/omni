@@ -295,8 +295,7 @@ func (s *Service) transition(ctx context.Context, id uuid.UUID, version int32, t
 		if err != nil {
 			return err
 		}
-		uid := a.UserID
-		if err := s.event(ctx, id, kind, domain.ActorUser, &uid, now); err != nil {
+		if err := s.d.Repo.InsertEvent(ctx, a.stamp(domain.Event{ID: s.d.IDs.New(), ConversationID: id, Kind: kind, CreatedAt: now})); err != nil {
 			return err
 		}
 		// Spec 0027: resolving frees room for the owner; reopening without an owner puts it

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -22,6 +23,9 @@ const (
 	StepAssignUser   = "assign_user"
 	StepAssignNobody = "assign_nobody"
 	StepResolve      = "resolve"
+	// Spec 0031, rules only: snooze until a time, and hand to automatic assignment.
+	StepSnooze     = "snooze"
+	StepAutoAssign = "auto_assign"
 )
 
 // Step is one action of a macro with its text already rendered.
@@ -33,6 +37,7 @@ type Step struct {
 	Priority        string    // set_priority
 	Team            uuid.UUID // set_team; uuid.Nil = out of its team
 	User            uuid.UUID // assign_user
+	Until           time.Time // snooze
 }
 
 // StepResult is what one step did. Problem is set when it cannot be applied, with a reason
@@ -180,6 +185,19 @@ func (s *Service) step(ctx context.Context, a Actor, id uuid.UUID, st Step) (boo
 		}
 		_, err := s.Resolve(ctx, id, 0)
 		return err == nil, err
+	case StepSnooze:
+		return s.snooze(ctx, a, id, st.Until)
+	case StepAutoAssign:
+		// Back to the queue, where automatic assignment hands it out (spec 0027); one that
+		// already waits is asked about again.
+		if !c.Status.Active() {
+			return false, domain.ErrConversationResolved
+		}
+		if c.AssigneeID == nil {
+			return false, s.trigger(ctx, c.InboxID, nil)
+		}
+		_, err := s.Assign(ctx, id, uuid.Nil, 0)
+		return err == nil, err
 	}
 	return false, domain.ErrInvalidMessage
 }
@@ -202,6 +220,7 @@ func stepProblem(err error) string {
 		{domain.ErrInvalidTags, "too_many_tags"},
 		{domain.ErrInvalidMessage, "invalid"},
 		{domain.ErrInvalidPriority, "invalid"},
+		{domain.ErrInvalidSnooze, "invalid"},
 	} {
 		if errors.Is(err, m.err) {
 			return m.reason

@@ -23,6 +23,9 @@ type MessageRepository interface {
 	ByClientID(ctx context.Context, conversation uuid.UUID, clientID string) (domain.Message, error)
 	ByProviderID(ctx context.Context, connection uuid.UUID, providerID string) (domain.Message, error)
 	Get(ctx context.Context, id uuid.UUID) (domain.Message, error)
+	// LastIncoming is the latest message of the contact in the conversation, or
+	// domain.ErrNotFound (spec 0031).
+	LastIncoming(ctx context.Context, conversation uuid.UUID) (domain.Message, error)
 	// List returns up to limit messages with seq < before (0 = from the latest), newest first.
 	List(ctx context.Context, conversation uuid.UUID, before int64, limit int) ([]domain.Message, error)
 	MarkDispatched(ctx context.Context, id, connection uuid.UUID, providerID string, now time.Time) error
@@ -176,10 +179,11 @@ func (s *Service) Send(ctx context.Context, conversation uuid.UUID, in SendInput
 		if err := s.checkMentions(ctx, c, mentions); err != nil {
 			return err
 		}
-		uid, cid := a.UserID, in.ClientMessageID
+		cid := in.ClientMessageID
+		who := a.who()
 		msg := domain.Message{
 			ID: s.d.IDs.New(), ConversationID: conversation, Seq: seq, Direction: domain.DirectionOutgoing, Kind: in.Kind,
-			Body: body, SenderType: domain.ActorUser, SenderID: &uid, ClientMessageID: &cid, Delivery: delivery,
+			Body: body, SenderType: who.Type, SenderID: who.ID, SenderLabel: who.Label, ClientMessageID: &cid, Delivery: delivery,
 			CreatedAt: now, UpdatedAt: now, MentionIDs: mentions,
 		}
 		if t := in.Template; t != nil {
@@ -230,7 +234,7 @@ func (s *Service) canAnswer(ctx context.Context, a Actor, c domain.Conversation,
 	}
 	if only, err := s.d.Inboxes.AssigneeOnly(ctx, c.InboxID); err != nil {
 		return ChannelCaps{}, err
-	} else if only && (c.AssigneeID == nil || *c.AssigneeID != a.UserID) {
+	} else if only && a.Rule == nil && (c.AssigneeID == nil || *c.AssigneeID != a.UserID) {
 		return ChannelCaps{}, domain.ErrNotAssignee
 	}
 	if in.LastSeenSeq != nil && c.LastIncomingSeq > *in.LastSeenSeq {

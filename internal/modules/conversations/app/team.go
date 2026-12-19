@@ -66,11 +66,9 @@ func (s *Service) SetTeam(ctx context.Context, id, team uuid.UUID, version int32
 		if team != uuid.Nil {
 			target = &team
 		}
-		uid := a.UserID
-		if err := s.d.Repo.InsertEvent(ctx, domain.Event{
-			ID: s.d.IDs.New(), ConversationID: c.ID, Kind: domain.EventTeamChanged, ActorType: domain.ActorUser,
-			ActorID: &uid, TargetID: target, CreatedAt: now,
-		}); err != nil {
+		if err := s.d.Repo.InsertEvent(ctx, a.stamp(domain.Event{
+			ID: s.d.IDs.New(), ConversationID: c.ID, Kind: domain.EventTeamChanged, TargetID: target, CreatedAt: now,
+		})); err != nil {
 			return err
 		}
 		prev := c.AssigneeID
@@ -83,10 +81,9 @@ func (s *Service) SetTeam(ctx context.Context, id, team uuid.UUID, version int32
 				if c, err = s.d.Repo.SetAssignee(ctx, c.ID, uuid.Nil, now); err != nil {
 					return err
 				}
-				if err := s.d.Repo.InsertEvent(ctx, domain.Event{
-					ID: s.d.IDs.New(), ConversationID: c.ID, Kind: domain.EventUnassigned, ActorType: domain.ActorUser,
-					ActorID: &uid, CreatedAt: now,
-				}); err != nil {
+				if err := s.d.Repo.InsertEvent(ctx, a.stamp(domain.Event{
+					ID: s.d.IDs.New(), ConversationID: c.ID, Kind: domain.EventUnassigned, CreatedAt: now,
+				})); err != nil {
 					return err
 				}
 			}

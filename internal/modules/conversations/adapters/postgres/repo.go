@@ -56,6 +56,7 @@ func toDomain(c sqlcgen.Conversation) domain.Conversation {
 		Priority: domain.Priority(c.Priority), LastMessagePreview: c.LastMessagePreview,
 		LastMessageDirection: deref(c.LastMessageDirection), FirstReplyAt: c.FirstReplyAt,
 		TeamID: c.TeamID, WaitingSince: c.WaitingSince, WaitingReason: deref(c.WaitingReason),
+		SnoozedUntil: c.SnoozedUntil,
 	}
 }
 
@@ -299,7 +300,7 @@ func (Repo) InsertEvent(ctx context.Context, e domain.Event) error {
 	defer cancel()
 	if err := q.InsertEvent(ctx, sqlcgen.InsertEventParams{
 		ID: e.ID, TenantID: tenant, ConversationID: e.ConversationID, Kind: e.Kind, ActorType: e.ActorType, ActorID: e.ActorID, TargetID: e.TargetID, Now: e.CreatedAt,
-		Reason: optString(e.Reason), ActiveCount: optInt4(e.ActiveCount),
+		Reason: optString(e.Reason), ActiveCount: optInt4(e.ActiveCount), ActorLabel: e.ActorLabel,
 	}); err != nil {
 		return fmt.Errorf("conversations: insert event: %w", err)
 	}
@@ -319,7 +320,7 @@ func (Repo) ListEvents(ctx context.Context, conversation uuid.UUID) ([]domain.Ev
 	}
 	out := make([]domain.Event, len(rows))
 	for i, r := range rows {
-		out[i] = domain.Event{ID: r.ID, ConversationID: r.ConversationID, Kind: r.Kind, ActorType: r.ActorType, ActorID: r.ActorID, TargetID: r.TargetID, CreatedAt: r.CreatedAt, Reason: deref(r.Reason)}
+		out[i] = domain.Event{ID: r.ID, ConversationID: r.ConversationID, Kind: r.Kind, ActorType: r.ActorType, ActorID: r.ActorID, TargetID: r.TargetID, CreatedAt: r.CreatedAt, Reason: deref(r.Reason), ActorLabel: r.ActorLabel}
 		if r.ActiveCount.Valid {
 			n := int(r.ActiveCount.Int32)
 			out[i].ActiveCount = &n
@@ -491,4 +492,75 @@ func optInt4(n *int) pgtype.Int4 {
 		return pgtype.Int4{}
 	}
 	return pgtype.Int4{Int32: int32(*n), Valid: true} //nolint:gosec // counts of conversations of one person
+}
+
+// Snooze implements app.Repository.
+func (Repo) Snooze(ctx context.Context, id uuid.UUID, until, now time.Time) (domain.Conversation, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return domain.Conversation{}, err
+	}
+	defer cancel()
+	row, err := q.Snooze(ctx, sqlcgen.SnoozeParams{TenantID: tenant, ID: id, Until: &until, Now: now})
+	if err != nil {
+		return domain.Conversation{}, notFound(err, "snooze")
+	}
+	return toDomain(row), nil
+}
+
+// DueSnoozed implements app.Repository.
+func (Repo) DueSnoozed(ctx context.Context, now time.Time, max int) ([]uuid.UUID, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer cancel()
+	ids, err := q.DueSnoozed(ctx, sqlcgen.DueSnoozedParams{TenantID: tenant, Now: &now, Max: int32(min(max, 1000))}) //nolint:gosec // bounded above
+	if err != nil {
+		return nil, fmt.Errorf("conversations: due snoozed: %w", err)
+	}
+	return ids, nil
+}
+
+// TenantsWithDueSnoozed implements app.Repository. It runs without a company (RLS off).
+func (Repo) TenantsWithDueSnoozed(ctx context.Context, now time.Time) ([]uuid.UUID, error) {
+	t, err := tx.From(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, QueryTimeout)
+	defer cancel()
+	ids, err := sqlcgen.New(t).TenantsWithDueSnoozed(ctx, &now)
+	if err != nil {
+		return nil, fmt.Errorf("conversations: companies with due snoozed: %w", err)
+	}
+	return ids, nil
+}
+
+// CountForContact implements app.Repository.
+func (Repo) CountForContact(ctx context.Context, contact uuid.UUID) (int64, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer cancel()
+	n, err := q.CountForContact(ctx, sqlcgen.CountForContactParams{TenantID: tenant, ContactID: contact})
+	if err != nil {
+		return 0, fmt.Errorf("conversations: count for contact: %w", err)
+	}
+	return n, nil
+}
+
+// RecentIDs implements app.Repository.
+func (Repo) RecentIDs(ctx context.Context, limit int) ([]uuid.UUID, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer cancel()
+	ids, err := q.RecentConversationIDs(ctx, sqlcgen.RecentConversationIDsParams{TenantID: tenant, Max: int32(min(limit, 500))}) //nolint:gosec // bounded above
+	if err != nil {
+		return nil, fmt.Errorf("conversations: recent: %w", err)
+	}
+	return ids, nil
 }

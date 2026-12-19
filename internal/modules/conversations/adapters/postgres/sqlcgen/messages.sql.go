@@ -23,7 +23,7 @@ WHERE tenant_id = $4 AND connection_id = $5 AND provider_message_id = $6
       ELSE (CASE delivery_status WHEN 'pending' THEN 0 WHEN 'unknown' THEN 0 WHEN 'sent' THEN 1 WHEN 'delivered' THEN 2 WHEN 'read' THEN 3 ELSE 9 END)
          < (CASE $1::text WHEN 'sent' THEN 1 WHEN 'delivered' THEN 2 WHEN 'read' THEN 3 ELSE 9 END)
   END
-RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids
+RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label
 `
 
 type AdvanceDeliveryParams struct {
@@ -77,6 +77,7 @@ func (q *Queries) AdvanceDelivery(ctx context.Context, arg AdvanceDeliveryParams
 		&i.LocationName,
 		&i.LocationAddress,
 		&i.MentionIds,
+		&i.SenderLabel,
 	)
 	return i, err
 }
@@ -117,7 +118,7 @@ func (q *Queries) AllocateSeq(ctx context.Context, arg AllocateSeqParams) (int64
 }
 
 const getMessage = `-- name: GetMessage :one
-SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids FROM messages WHERE tenant_id = $1 AND id = $2
+SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label FROM messages WHERE tenant_id = $1 AND id = $2
 `
 
 type GetMessageParams struct {
@@ -156,21 +157,22 @@ func (q *Queries) GetMessage(ctx context.Context, arg GetMessageParams) (Message
 		&i.LocationName,
 		&i.LocationAddress,
 		&i.MentionIds,
+		&i.SenderLabel,
 	)
 	return i, err
 }
 
 const insertMessage = `-- name: InsertMessage :one
-INSERT INTO messages (id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id,
+INSERT INTO messages (id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, sender_label,
                       client_message_id, connection_id, provider_message_id, delivery_status,
                       content_type, template_name, template_language, template_variables,
                       location_latitude, location_longitude, location_name, location_address, mention_ids, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
-        $10, $11, $12, $13,
-        $14, $15, $16, $17,
-        $18::double precision, $19::double precision,
-        $20::text, $21::text, $22::uuid[], $23, $23)
-RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::text,
+        $11, $12, $13, $14,
+        $15, $16, $17, $18,
+        $19::double precision, $20::double precision,
+        $21::text, $22::text, $23::uuid[], $24, $24)
+RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label
 `
 
 type InsertMessageParams struct {
@@ -183,6 +185,7 @@ type InsertMessageParams struct {
 	Body              string
 	SenderType        string
 	SenderID          *uuid.UUID
+	SenderLabel       *string
 	ClientMessageID   *string
 	ConnectionID      *uuid.UUID
 	ProviderMessageID *string
@@ -210,6 +213,7 @@ func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) (M
 		arg.Body,
 		arg.SenderType,
 		arg.SenderID,
+		arg.SenderLabel,
 		arg.ClientMessageID,
 		arg.ConnectionID,
 		arg.ProviderMessageID,
@@ -254,12 +258,62 @@ func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) (M
 		&i.LocationName,
 		&i.LocationAddress,
 		&i.MentionIds,
+		&i.SenderLabel,
+	)
+	return i, err
+}
+
+const lastIncomingMessage = `-- name: LastIncomingMessage :one
+SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label FROM messages
+WHERE tenant_id = $1 AND conversation_id = $2 AND sender_type = 'contact' AND kind = 'message'
+ORDER BY seq DESC
+LIMIT 1
+`
+
+type LastIncomingMessageParams struct {
+	TenantID       uuid.UUID
+	ConversationID uuid.UUID
+}
+
+// Spec 0031: the latest message of the contact in the conversation.
+func (q *Queries) LastIncomingMessage(ctx context.Context, arg LastIncomingMessageParams) (Message, error) {
+	row := q.db.QueryRow(ctx, lastIncomingMessage, arg.TenantID, arg.ConversationID)
+	var i Message
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.ConversationID,
+		&i.Seq,
+		&i.Direction,
+		&i.Kind,
+		&i.Body,
+		&i.SenderType,
+		&i.SenderID,
+		&i.ClientMessageID,
+		&i.ConnectionID,
+		&i.ProviderMessageID,
+		&i.DeliveryStatus,
+		&i.FailureCode,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ContentType,
+		&i.TemplateName,
+		&i.TemplateLanguage,
+		&i.TemplateVariables,
+		&i.PricingCategory,
+		&i.Billable,
+		&i.LocationLatitude,
+		&i.LocationLongitude,
+		&i.LocationName,
+		&i.LocationAddress,
+		&i.MentionIds,
+		&i.SenderLabel,
 	)
 	return i, err
 }
 
 const listMessages = `-- name: ListMessages :many
-SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids FROM messages
+SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label FROM messages
 WHERE tenant_id = $1 AND conversation_id = $2
   AND ($3::bigint = 0 OR seq < $3::bigint)
 ORDER BY seq DESC
@@ -316,6 +370,7 @@ func (q *Queries) ListMessages(ctx context.Context, arg ListMessagesParams) ([]M
 			&i.LocationName,
 			&i.LocationAddress,
 			&i.MentionIds,
+			&i.SenderLabel,
 		); err != nil {
 			return nil, err
 		}
@@ -328,7 +383,7 @@ func (q *Queries) ListMessages(ctx context.Context, arg ListMessagesParams) ([]M
 }
 
 const lockMessage = `-- name: LockMessage :one
-SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids FROM messages WHERE tenant_id = $1 AND id = $2 FOR UPDATE
+SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label FROM messages WHERE tenant_id = $1 AND id = $2 FOR UPDATE
 `
 
 type LockMessageParams struct {
@@ -367,6 +422,7 @@ func (q *Queries) LockMessage(ctx context.Context, arg LockMessageParams) (Messa
 		&i.LocationName,
 		&i.LocationAddress,
 		&i.MentionIds,
+		&i.SenderLabel,
 	)
 	return i, err
 }
@@ -377,7 +433,7 @@ SET provider_message_id = $1, connection_id = $2,
     delivery_status = CASE WHEN delivery_status = 'pending' THEN 'sent' ELSE delivery_status END,
     updated_at = $3
 WHERE tenant_id = $4 AND id = $5
-RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids
+RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label
 `
 
 type MarkDispatchedParams struct {
@@ -426,6 +482,7 @@ func (q *Queries) MarkDispatched(ctx context.Context, arg MarkDispatchedParams) 
 		&i.LocationName,
 		&i.LocationAddress,
 		&i.MentionIds,
+		&i.SenderLabel,
 	)
 	return i, err
 }
@@ -471,7 +528,7 @@ func (q *Queries) MarkUnknown(ctx context.Context, arg MarkUnknownParams) error 
 }
 
 const messageByClientID = `-- name: MessageByClientID :one
-SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids FROM messages WHERE tenant_id = $1 AND conversation_id = $2 AND client_message_id = $3
+SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label FROM messages WHERE tenant_id = $1 AND conversation_id = $2 AND client_message_id = $3
 `
 
 type MessageByClientIDParams struct {
@@ -511,12 +568,13 @@ func (q *Queries) MessageByClientID(ctx context.Context, arg MessageByClientIDPa
 		&i.LocationName,
 		&i.LocationAddress,
 		&i.MentionIds,
+		&i.SenderLabel,
 	)
 	return i, err
 }
 
 const messageByProviderID = `-- name: MessageByProviderID :one
-SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids FROM messages WHERE tenant_id = $1 AND connection_id = $2 AND provider_message_id = $3
+SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label FROM messages WHERE tenant_id = $1 AND connection_id = $2 AND provider_message_id = $3
 `
 
 type MessageByProviderIDParams struct {
@@ -556,6 +614,7 @@ func (q *Queries) MessageByProviderID(ctx context.Context, arg MessageByProvider
 		&i.LocationName,
 		&i.LocationAddress,
 		&i.MentionIds,
+		&i.SenderLabel,
 	)
 	return i, err
 }
@@ -567,7 +626,7 @@ UPDATE messages SET body = $1, content_type = $2,
     location_name = $5::text, location_address = $6::text,
     updated_at = $7
 WHERE tenant_id = $8 AND id = $9 AND content_type = 'unsupported'
-RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids
+RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label
 `
 
 type ReplaceUnsupportedParams struct {
@@ -625,6 +684,7 @@ func (q *Queries) ReplaceUnsupported(ctx context.Context, arg ReplaceUnsupported
 		&i.LocationName,
 		&i.LocationAddress,
 		&i.MentionIds,
+		&i.SenderLabel,
 	)
 	return i, err
 }

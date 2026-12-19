@@ -81,8 +81,10 @@ type Message struct {
 	Direction          Direction
 	Kind               MessageKind
 	Body               string
-	SenderType         string // contact | user | system
+	SenderType         string // contact | user | system | automation
 	SenderID           *uuid.UUID
+	// SenderLabel is the name of the rule that sent it (spec 0031), nil otherwise.
+	SenderLabel *string
 	ClientMessageID    *string
 	ConnectionID       *uuid.UUID
 	ProviderMessageID  *string
@@ -200,6 +202,15 @@ const MaxLocationField = 255
 
 // MaxFiles is how many files one message may carry (spec 0029 §5.2).
 const MaxFiles = 10
+
+// HasMedia reports whether a message of the content type holds a file or a picture (spec 0031).
+func HasMedia(contentType string) bool {
+	switch contentType {
+	case ContentImage, ContentAudio, ContentVideo, ContentDocument, ContentSticker:
+		return true
+	}
+	return false
+}
 
 // FileContent is the content type a message takes from its first file: an archive is a document.
 func FileContent(kind string) string {

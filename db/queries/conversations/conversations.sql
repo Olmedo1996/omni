@@ -44,9 +44,29 @@ SET status = @status, version = version + 1, updated_at = @now,
     -- Spec 0027: back to open without an owner joins the queue now; any change of status
     -- forgets why the last run could not assign it.
     waiting_since = CASE WHEN @status::text = 'open' AND status <> 'open' AND assignee_id IS NULL THEN @now::timestamptz ELSE waiting_since END,
-    waiting_reason = CASE WHEN @status::text = status THEN waiting_reason ELSE NULL END
+    waiting_reason = CASE WHEN @status::text = status THEN waiting_reason ELSE NULL END,
+    -- Spec 0031: snoozing goes through Snooze; any other status forgets the time.
+    snoozed_until = NULL
 WHERE tenant_id = @tenant_id AND id = @id AND (@expected_version::int = 0 OR version = @expected_version::int)
 RETURNING *;
+
+-- name: Snooze :one
+-- Spec 0031: an active conversation snoozed until a time. The caller holds the row lock.
+UPDATE conversations
+SET status = 'snoozed', snoozed_until = @until, version = version + 1, updated_at = @now,
+    waiting_reason = NULL
+WHERE tenant_id = @tenant_id AND id = @id
+RETURNING *;
+
+-- name: DueSnoozed :many
+-- The snoozed conversations of the company whose time came, oldest first.
+SELECT id FROM conversations
+WHERE tenant_id = @tenant_id AND status = 'snoozed' AND snoozed_until <= @now
+ORDER BY snoozed_until, id
+LIMIT @max;
+
+-- name: TenantsWithDueSnoozed :many
+SELECT DISTINCT tenant_id FROM conversations WHERE status = 'snoozed' AND snoozed_until <= @now;
 
 -- name: ListConversations :many
 -- Keyset pagination on (last_activity_at, id), newest first. @inbox_ids limits the inboxes
@@ -82,8 +102,8 @@ WHERE tenant_id = @tenant_id
   AND inbox_id = ANY(@inbox_ids::uuid[]);
 
 -- name: InsertEvent :exec
-INSERT INTO conversation_events (id, tenant_id, conversation_id, kind, actor_type, actor_id, target_id, created_at, reason, active_count)
-VALUES (@id, @tenant_id, @conversation_id, @kind, @actor_type, @actor_id, @target_id, @now, sqlc.narg(reason), sqlc.narg(active_count));
+INSERT INTO conversation_events (id, tenant_id, conversation_id, kind, actor_type, actor_id, target_id, created_at, reason, active_count, actor_label)
+VALUES (@id, @tenant_id, @conversation_id, @kind, @actor_type, @actor_id, @target_id, @now, sqlc.narg(reason), sqlc.narg(active_count), sqlc.narg(actor_label)::text);
 
 -- name: ListEvents :many
 SELECT * FROM conversation_events
@@ -134,3 +154,11 @@ RETURNING *;
 -- name: ListConversationsByIDs :many
 -- Spec 0030: the conversations of a list of notices (no permission here: the caller filtered).
 SELECT * FROM conversations WHERE tenant_id = @tenant_id AND id = ANY(@ids::uuid[]);
+
+-- name: CountForContact :one
+-- Spec 0031: how many conversations the contact has in the company.
+SELECT count(*) FROM conversations WHERE tenant_id = @tenant_id AND contact_id = @contact_id;
+
+-- name: RecentConversationIDs :many
+-- Spec 0031: the latest conversations of the company, to test a rule.
+SELECT id FROM conversations WHERE tenant_id = @tenant_id ORDER BY last_activity_at DESC, id DESC LIMIT @max;

@@ -1412,6 +1412,11 @@ export interface Conversation {
   contact_id: string;
   status: ConversationStatus;
   /**
+     * Spec 0031. Until when a snoozed conversation waits.
+     * @nullable
+     */
+  snoozed_until?: string | null;
+  /**
      * The owner (spec 0014); null while the conversation is in the queue.
      * @nullable
      */
@@ -1568,6 +1573,8 @@ export const ConversationEventKind = {
   macro_applied: 'macro_applied',
   auto_assigned: 'auto_assigned',
   returned_to_queue: 'returned_to_queue',
+  snoozed: 'snoozed',
+  automation_applied: 'automation_applied',
 } as const;
 
 export type ConversationEventActorType = typeof ConversationEventActorType[keyof typeof ConversationEventActorType];
@@ -1577,6 +1584,7 @@ export const ConversationEventActorType = {
   contact: 'contact',
   user: 'user',
   system: 'system',
+  automation: 'automation',
 } as const;
 
 /**
@@ -1594,10 +1602,18 @@ export interface ConversationEvent {
   id: string;
   kind: ConversationEventKind;
   actor_type: ConversationEventActorType;
-  /** @nullable */
+  /**
+     * The person or the contact; for automation, the rule (spec 0031).
+     * @nullable
+     */
   actor_id?: string | null;
   /**
-     * Who it was assigned or transferred to; for team_changed, the new team (null = taken out of its team); for macro_applied, the macro; for auto_assigned, who received it; for returned_to_queue, the previous owner.
+     * Spec 0031. For automation, the name of the rule when it acted.
+     * @nullable
+     */
+  actor_label?: string | null;
+  /**
+     * Who it was assigned or transferred to; for team_changed, the new team (null = taken out of its team); for macro_applied, the macro; for auto_assigned, who received it; for returned_to_queue, the previous owner; for automation_applied, the rule.
      * @nullable
      */
   target_id?: string | null;
@@ -2126,6 +2142,7 @@ export const MessageSenderType = {
   contact: 'contact',
   user: 'user',
   system: 'system',
+  automation: 'automation',
 } as const;
 
 export type MessageDeliveryStatus = typeof MessageDeliveryStatus[keyof typeof MessageDeliveryStatus];
@@ -2168,8 +2185,16 @@ export interface Message {
   kind: MessageKind;
   body: string;
   sender_type: MessageSenderType;
-  /** @nullable */
+  /**
+     * The person or the contact; for automation, the rule (spec 0031).
+     * @nullable
+     */
   sender_id?: string | null;
+  /**
+     * Spec 0031. For automation, the name of the rule that sent it.
+     * @nullable
+     */
+  sender_label?: string | null;
   /** @nullable */
   client_message_id?: string | null;
   delivery_status: MessageDeliveryStatus;

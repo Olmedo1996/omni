@@ -103,6 +103,27 @@ type (
 	MacroApplier = app.MacroApplier
 	// MacroOutcome is what applying a macro to one conversation did.
 	MacroOutcome = app.MacroOutcome
+	// Automator hears the changes automation rules react to (spec 0031).
+	Automator = app.Automator
+	// AutomationEvent is one of those changes: ids, never text.
+	AutomationEvent = app.AutomationEvent
+	// Automation is a rule acting on conversations (WithAutomation).
+	Automation = app.Automation
+	// Facts is what the conditions of a rule read about a conversation.
+	Facts = app.Facts
+)
+
+// WithAutomation returns a context in which the use cases act as the rule, with the rights
+// of an administrator of its company (spec 0031). Only the automations module uses it.
+func WithAutomation(ctx context.Context, r Automation) context.Context { return app.WithAutomation(ctx, r) }
+
+// The events automation rules hear (spec 0031 §5.1).
+const (
+	TriggerConversationCreated  = app.TriggerConversationCreated
+	TriggerMessageReceived      = app.TriggerMessageReceived
+	TriggerConversationAssigned = app.TriggerConversationAssigned
+	TriggerConversationResolved = app.TriggerConversationResolved
+	TriggerConversationReopened = app.TriggerConversationReopened
 )
 
 // NoticeConversationTyping is the Notice of an agent writing (spec 0028).
@@ -127,6 +148,9 @@ const (
 	StepAssignUser   = app.StepAssignUser
 	StepAssignNobody = app.StepAssignNobody
 	StepResolve      = app.StepResolve
+	// Rules only (spec 0031).
+	StepSnooze     = app.StepSnooze
+	StepAutoAssign = app.StepAutoAssign
 )
 
 // Delivery states a provider reports.
@@ -275,10 +299,14 @@ func (m *Module) ApplyDelivery(ctx context.Context, connection uuid.UUID, provid
 func (m *Module) AddWorkers(ws *jobs.Workers) {
 	cvjobs.AddWorker(ws, m.svc)
 	cvjobs.AddPurgeBulkWorker(ws, m.svc, m.logger)
+	cvjobs.AddWakeWorker(ws, m.svc, m.logger)
 }
 
-// PeriodicJobs are the module's scheduled jobs: the daily purge of bulk operations.
-func PeriodicJobs() []*river.PeriodicJob { return []*river.PeriodicJob{cvjobs.PurgeBulkPeriodicJob()} }
+// PeriodicJobs are the module's scheduled jobs: the daily purge of bulk operations and, every
+// minute, opening the snoozed conversations whose time came (spec 0031).
+func PeriodicJobs() []*river.PeriodicJob {
+	return []*river.PeriodicJob{cvjobs.PurgeBulkPeriodicJob(), cvjobs.WakeSnoozedPeriodicJob()}
+}
 
 // UseMacros lets bulk operations apply macros (spec 0026). Bootstrap calls it once the
 // replies module, which imports this one, exists.
@@ -290,6 +318,32 @@ func (m *Module) UseAssigner(a Assigner) { m.svc.UseAssigner(a) }
 
 // UseNotifier connects the notifications module (spec 0030), which imports this one.
 func (m *Module) UseNotifier(n Notifier) { m.svc.UseNotifier(n) }
+
+// UseAutomator connects the automations module (spec 0031), which imports this one.
+func (m *Module) UseAutomator(a Automator) { m.svc.UseAutomator(a) }
+
+// FactsOf reads what the conditions of a rule need about a conversation, in the transaction
+// of ctx, without checking any permission (spec 0031). message nil takes the last message of
+// the contact.
+func (m *Module) FactsOf(ctx context.Context, id uuid.UUID, message *uuid.UUID) (Facts, error) {
+	return m.svc.FactsOf(ctx, id, message)
+}
+
+// RecentIDs are the latest conversations of the company of ctx, to test a rule.
+func (m *Module) RecentIDs(ctx context.Context, limit int) ([]uuid.UUID, error) {
+	return m.svc.RecentIDs(ctx, limit)
+}
+
+// LockForAutomation takes the row lock of a conversation in the transaction of ctx.
+func (m *Module) LockForAutomation(ctx context.Context, id uuid.UUID) error {
+	return m.svc.LockForAutomation(ctx, id)
+}
+
+// ApplyAutomation runs the steps of the rule acting in ctx (WithAutomation), in the
+// transaction of ctx; a step that cannot be applied is skipped with its reason.
+func (m *Module) ApplyAutomation(ctx context.Context, id uuid.UUID, steps []MacroStep) ([]MacroStepResult, error) {
+	return m.svc.ApplyAutomation(ctx, id, steps)
+}
 
 // ByIDs returns the conversations of ids that exist, in the transaction of ctx (which
 // carries the company), without checking any permission (spec 0030).
@@ -429,6 +483,10 @@ type authAdapter struct{}
 var _ app.Auth = authAdapter{}
 
 func (authAdapter) actor(ctx context.Context, p tenancy.Permission) (app.Actor, error) {
+	// A rule acts with the rights of an administrator of its company (spec 0031 §3).
+	if r, ok := app.AutomationOf(ctx); ok {
+		return app.Actor{TenantID: r.TenantID, Admin: true, Manager: true, Rule: &r}, nil
+	}
 	m, err := tenancy.Authorize(ctx, p) // returns an *httpx.Error as is
 	if err != nil {
 		return app.Actor{}, err

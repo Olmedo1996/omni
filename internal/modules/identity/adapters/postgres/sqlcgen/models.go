@@ -70,6 +70,49 @@ type AuthToken struct {
 	CreatedAt time.Time
 }
 
+type AutoReplySend struct {
+	TenantID       uuid.UUID
+	ConversationID uuid.UUID
+	Kind           string
+	Day            pgtype.Date
+	MessageID      *uuid.UUID
+	CreatedAt      time.Time
+}
+
+type AutomationRule struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	Name           string
+	Description    string
+	Event          string
+	Conditions     []byte
+	Actions        []byte
+	Position       int32
+	StopAfterMatch bool
+	Active         bool
+	Version        int32
+	CreatedBy      *uuid.UUID
+	UpdatedBy      *uuid.UUID
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
+type AutomationRun struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	RuleID         uuid.UUID
+	RuleName       string
+	RuleVersion    int32
+	RuleSnapshot   []byte
+	EventID        uuid.UUID
+	Event          string
+	ConversationID uuid.UUID
+	Depth          int16
+	Outcome        string
+	Details        []byte
+	CreatedAt      time.Time
+}
+
 type BulkOperation struct {
 	ID             uuid.UUID
 	TenantID       uuid.UUID
@@ -218,6 +261,7 @@ type Conversation struct {
 	TeamID               *uuid.UUID
 	WaitingSince         *time.Time
 	WaitingReason        *string
+	SnoozedUntil         *time.Time
 }
 
 type ConversationCounter struct {
@@ -236,6 +280,7 @@ type ConversationEvent struct {
 	TargetID       *uuid.UUID
 	Reason         *string
 	ActiveCount    pgtype.Int4
+	ActorLabel     *string
 }
 
 type ConversationRead struct {
@@ -270,6 +315,18 @@ type Inbox struct {
 	AutoAssign            bool
 	AutoAssignMaxPerAgent pgtype.Int2
 	IncomingFileKinds     []string
+}
+
+type InboxAutoReply struct {
+	TenantID           uuid.UUID
+	InboxID            uuid.UUID
+	TimeZone           *string
+	Hours              []byte
+	GreetingMessage    *string
+	OutOfOfficeMessage *string
+	Version            int32
+	UpdatedBy          *uuid.UUID
+	UpdatedAt          time.Time
 }
 
 type InboxMember struct {
@@ -361,6 +418,7 @@ type Message struct {
 	LocationName      *string
 	LocationAddress   *string
 	MentionIds        []uuid.UUID
+	SenderLabel       *string
 }
 
 type Notification struct {

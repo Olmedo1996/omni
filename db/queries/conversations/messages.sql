@@ -12,11 +12,11 @@ WHERE tenant_id = @tenant_id AND id = @id
 RETURNING last_seq;
 
 -- name: InsertMessage :one
-INSERT INTO messages (id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id,
+INSERT INTO messages (id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, sender_label,
                       client_message_id, connection_id, provider_message_id, delivery_status,
                       content_type, template_name, template_language, template_variables,
                       location_latitude, location_longitude, location_name, location_address, mention_ids, created_at, updated_at)
-VALUES (@id, @tenant_id, @conversation_id, @seq, @direction, @kind, @body, @sender_type, @sender_id,
+VALUES (@id, @tenant_id, @conversation_id, @seq, @direction, @kind, @body, @sender_type, @sender_id, sqlc.narg(sender_label)::text,
         @client_message_id, @connection_id, @provider_message_id, @delivery_status,
         @content_type, @template_name, @template_language, @template_variables,
         sqlc.narg(location_latitude)::double precision, sqlc.narg(location_longitude)::double precision,
@@ -99,3 +99,10 @@ RETURNING *;
 -- An outgoing message takes the kind of its first file once the files are linked (spec 0029 §5.3).
 UPDATE messages SET content_type = @content_type, updated_at = @now
 WHERE tenant_id = @tenant_id AND id = @id;
+
+-- name: LastIncomingMessage :one
+-- Spec 0031: the latest message of the contact in the conversation.
+SELECT * FROM messages
+WHERE tenant_id = @tenant_id AND conversation_id = @conversation_id AND sender_type = 'contact' AND kind = 'message'
+ORDER BY seq DESC
+LIMIT 1;
