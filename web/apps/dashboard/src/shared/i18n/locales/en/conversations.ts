@@ -102,6 +102,7 @@ export const conversations = {
     goFilter: 'Go to: {{name}}',
     goTeam: 'Go to team: {{name}}',
     goContacts: 'Go to contacts',
+    goSearch: 'Search messages, conversations or contacts',
     next: 'Next conversation',
     previous: 'Previous conversation',
     help: 'Show keyboard shortcuts',

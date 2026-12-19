@@ -99,6 +99,7 @@ export const conversations = {
     goFilter: 'Ir a: {{name}}',
     goTeam: 'Ir a equipo: {{name}}',
     goContacts: 'Ir a contactos',
+    goSearch: 'Buscar mensajes, conversaciones o contactos',
     next: 'Siguiente conversación',
     previous: 'Conversación anterior',
     help: 'Ver atajos de teclado',

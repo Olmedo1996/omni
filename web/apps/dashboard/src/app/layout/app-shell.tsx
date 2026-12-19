@@ -27,6 +27,7 @@ import {
   type LucideIcon,
   MessageSquareTextIcon,
   PlugIcon,
+  SearchIcon,
   UserIcon,
   UsersIcon,
   UsersRoundIcon,
@@ -49,6 +50,7 @@ interface Entry {
     | '/'
     | '/welcome'
     | '/contacts'
+    | '/search'
     | '/settings/general'
     | '/settings/members'
     | '/settings/inboxes'
@@ -134,7 +136,11 @@ function AppSidebar() {
                       ? { to: '/', label: t('common.shell.inbox'), icon: InboxIcon }
                       : { to: '/welcome', label: t('common.shell.home'), icon: HouseIcon },
                     ...(hasCompany
-                      ? [{ to: '/contacts', label: t('common.shell.contacts'), icon: ContactIcon } as Entry]
+                      ? [
+                          // Search of the company (spec 0032); `/` opens it from anywhere.
+                          { to: '/search', label: t('common.shell.search'), icon: SearchIcon } as Entry,
+                          { to: '/contacts', label: t('common.shell.contacts'), icon: ContactIcon } as Entry,
+                        ]
                       : []),
                   ]}
                 />
@@ -162,6 +168,31 @@ function AppSidebar() {
       </SidebarFooter>
     </Sidebar>
   );
+}
+
+/**
+ * `/` outside a field opens the search (spec 0032 §9), or focuses its box when it is open. The
+ * inbox's own keys (j, k, x, ?) are other keys, so nothing is taken from it.
+ */
+function SearchShortcut() {
+  const router = useRouter();
+  const company = useActiveTenant().data;
+  useEffect(() => {
+    if (!company) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+      const el = e.target instanceof HTMLElement ? e.target : null;
+      if (el && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]')) return;
+      e.preventDefault();
+      const box = document.querySelector<HTMLInputElement>('input[type="search"]');
+      if (box) box.focus();
+      else void router.navigate({ to: '/search' });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [company, router]);
+  return null;
 }
 
 /** The drawer closes when the user goes somewhere. */
@@ -192,6 +223,7 @@ export function AppShell() {
           {t('common.shell.skipToContent')}
         </a>
         <CloseDrawerOnNavigation />
+        <SearchShortcut />
         <UpdateNotice />
         <AppSidebar />
         <SidebarInset>
