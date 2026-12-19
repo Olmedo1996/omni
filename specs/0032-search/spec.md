@@ -211,3 +211,18 @@ Cada una con mi recomendación.
 - **P6. Búsquedas recientes.** → **Recomiendo** las últimas 5 por empresa, guardadas solo en el navegador (no en el servidor), con botón para borrarlas.
 - **P7. Adjuntos.** ¿Buscar por nombre de archivo ahora? → **Recomiendo** sí al nombre del archivo (barato y útil: «comprobante.pdf»), y dejar para después buscar dentro del contenido de PDF o imágenes.
 - **P8. Orden de los mensajes.** ¿Más recientes primero o por relevancia? → **Recomiendo** más recientes primero: es lo que un agente busca casi siempre («lo que dijo ayer»), es predecible y pagina bien. La relevancia se puede sumar como opción después.
+
+## 16. Notas de implementación
+
+Diferencias con lo escrito arriba, y por qué:
+
+- **Índice por expresión, no columna generada (§8).** Una columna `tsvector` generada en `messages` haría que cada lectura de mensajes (que usa `SELECT *`) arrastre el vector. En su lugar, la función `omni_search_vector(text)` define el texto buscable una sola vez y la usan el índice GIN y las consultas. La garantía es la misma: el índice no puede desfasarse del texto. El test `TestSearch_MessagesUseTheIndex` comprueba con `EXPLAIN` que la consulta usa `messages_search`.
+- **Supervisores (§3).** Buscan en las mismas bandejas que ven en la lista y pueden abrir (las suyas), no en todas: así nadie encuentra lo que después no puede abrir. Los administradores, en todas.
+- **Contactos por nombre (§5.5).** Primero los de email o teléfono exactos (en la primera página) y después por nombre sin tildes; los contactos sin nombre al final.
+- **El nombre del contacto se compara sin tildes** (`omni_unaccent(lower(name))`, con su índice de trigramas). La lista de contactos de 0007 no cambia de comportamiento: aprovecha los índices de email y teléfono.
+- **Prefijo siempre en la última palabra** (§5.1), salvo que tenga una sola letra.
+- **El resaltado marca la palabra entera** que empieza con un término buscado, no solo la parte que coincide.
+- **La paleta de comandos abre la búsqueda vacía**; no pasa lo escrito en la paleta.
+- **Abrir un mensaje** marca el mensaje si está entre los cargados de la conversación (los últimos 50). Cargar alrededor de un mensaje más antiguo (`around_seq`) queda para después.
+- **Filtros de bandeja y estado** en la pantalla son de una opción cada uno; la API ya acepta varios.
+- **Pendiente (después):** ordenar por relevancia, buscar dentro de PDF e imágenes, asunto de correos (con el canal de correo).
