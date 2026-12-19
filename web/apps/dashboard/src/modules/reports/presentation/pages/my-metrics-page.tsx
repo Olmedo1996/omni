@@ -10,7 +10,7 @@ import { FilterSelect } from '../components/filter-select';
 import { MetricCard } from '../components/metric-card';
 import { ReportState } from '../components/report-state';
 import { useMe } from '../hooks/queries';
-import type { MeParams } from '../routes';
+import { type MeParams, presetOf } from '../routes';
 import { errorText } from '../view-models/errors';
 import { formatAgo } from '../view-models/format';
 import { cardsOf } from '../view-models/metrics';
@@ -24,7 +24,7 @@ export function MyMetricsPage() {
   const navigate = useNavigate();
   const settings = useCompanySettings().data;
   const zone = settings?.timeZone ?? 'UTC';
-  const preset: Preset = params.range ?? '30';
+  const preset: Preset = presetOf(params.range);
   const business = params.bh === true;
   const range = useMemo(() => (settings ? presetRange(preset, todayIn(zone)) : null), [settings, preset, zone]);
   const me = useMe(range, business);
@@ -57,7 +57,7 @@ export function MyMetricsPage() {
           label={t('reports.range.label')}
           value={preset}
           options={PRESETS.map((p) => ({ value: p, label: t(`reports.range.preset_${p}`) }))}
-          onChange={(v) => set({ range: v === '30' ? undefined : (v as Preset) })}
+          onChange={(v) => set({ range: v === '30' ? undefined : Number(v) })}
         />
         <label className="flex items-center gap-2 pb-1 text-sm" title={t('reports.filter.businessHint')}>
           <input

@@ -34,7 +34,7 @@ import { MetricCard } from '../components/metric-card';
 import { ReportState } from '../components/report-state';
 import { ReportTable } from '../components/report-table';
 import { useLive, useLiveAgents, useLiveTeams, useSeries, useSummary, useTable } from '../hooks/queries';
-import type { ReportParams, Tab } from '../routes';
+import { presetOf, type ReportParams, type Tab } from '../routes';
 import { downloadText } from '../view-models/download';
 import { errorText } from '../view-models/errors';
 import { formatAgo, formatDay, formatDuration } from '../view-models/format';
@@ -52,7 +52,7 @@ export function ReportsPage() {
   const navigate = useNavigate();
   const settings = useCompanySettings().data;
   const zone = settings?.timeZone ?? 'UTC';
-  const preset: Preset = params.range ?? '30';
+  const preset: Preset = presetOf(params.range);
   const tab: Tab = params.tab ?? 'summary';
   const range = useMemo(() => (settings ? presetRange(preset, todayIn(zone)) : null), [settings, preset, zone]);
   const days = Number(preset);
@@ -115,7 +115,7 @@ export function ReportsPage() {
           label={t('reports.range.label')}
           value={preset}
           options={PRESETS.map((p) => ({ value: p, label: t(`reports.range.preset_${p}`) }))}
-          onChange={(v) => set({ range: v === '30' ? undefined : (v as Preset), group: undefined })}
+          onChange={(v) => set({ range: v === '30' ? undefined : Number(v), group: undefined })}
         />
         {summaryTab ? (
           <>
