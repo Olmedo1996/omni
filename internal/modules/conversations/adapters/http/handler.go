@@ -88,6 +88,7 @@ func ToHTTP(err error) error {
 		{domain.ErrProviderUnavailable, http.StatusServiceUnavailable, "provider_unavailable", "The channel could not be reached. Try again."},
 		{domain.ErrAttachmentNotAvailable, http.StatusConflict, "attachment_not_available", "A file is not one of your uploads here, or was already sent. Upload it again."},
 		{domain.ErrAttachmentNotSupported, http.StatusUnprocessableEntity, "attachment_not_supported_by_channel", "This channel cannot send one of the files (too large or of a type it does not take)."},
+		{domain.ErrInvalidMention, http.StatusUnprocessableEntity, "invalid_mention", "A note may mention at most 10 people who can see the conversation; other messages mention nobody."},
 	} {
 		if errors.Is(err, m.err) {
 			e := httpx.NewError(m.status, m.code, m.detail)
@@ -335,7 +336,15 @@ func toMessage(m domain.Message) Message {
 		ClientMessageId: m.ClientMessageID, DeliveryStatus: MessageDeliveryStatus(m.Delivery), FailureCode: m.FailureCode,
 		CreatedAt: m.CreatedAt, ContentType: MessageContentType(content), TemplateName: m.TemplateName,
 		TemplateLanguage: m.TemplateLanguage, Attachments: toAttachments(m.Attachments), Location: toLocation(m.Location),
+		MentionIds: toMentions(m.MentionIDs),
 	}
+}
+
+func toMentions(ids []uuid.UUID) *[]uuid.UUID {
+	if len(ids) == 0 {
+		return nil
+	}
+	return &ids
 }
 
 func toAttachments(list []domain.Attachment) *[]MessageAttachment {
@@ -395,6 +404,9 @@ func (s *Server) SendConversationMessage(ctx context.Context, req SendConversati
 	}
 	if req.Body.AttachmentIds != nil {
 		in.AttachmentIDs = *req.Body.AttachmentIds
+	}
+	if req.Body.MentionIds != nil {
+		in.MentionIDs = *req.Body.MentionIds
 	}
 	if req.Body.Kind == SendMessageRequestKindTemplate {
 		// A template is a message whose text comes from the provider.

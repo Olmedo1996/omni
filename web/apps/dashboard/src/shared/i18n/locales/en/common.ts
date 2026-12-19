@@ -23,6 +23,7 @@ export const common = {
     signIn: 'Sign-in',
     contacts: 'Contacts',
     profile: 'Profile',
+    notifications: 'Notifications',
   },
   notFound: { title: 'Page not found', body: 'The address does not exist or has changed.', home: 'Go to the start' },
   routeError: { title: 'The page could not be loaded', body: 'Check your connection and try again.' },

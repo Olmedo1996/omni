@@ -15,12 +15,12 @@ RETURNING last_seq;
 INSERT INTO messages (id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id,
                       client_message_id, connection_id, provider_message_id, delivery_status,
                       content_type, template_name, template_language, template_variables,
-                      location_latitude, location_longitude, location_name, location_address, created_at, updated_at)
+                      location_latitude, location_longitude, location_name, location_address, mention_ids, created_at, updated_at)
 VALUES (@id, @tenant_id, @conversation_id, @seq, @direction, @kind, @body, @sender_type, @sender_id,
         @client_message_id, @connection_id, @provider_message_id, @delivery_status,
         @content_type, @template_name, @template_language, @template_variables,
         sqlc.narg(location_latitude)::double precision, sqlc.narg(location_longitude)::double precision,
-        sqlc.narg(location_name)::text, sqlc.narg(location_address)::text, @now, @now)
+        sqlc.narg(location_name)::text, sqlc.narg(location_address)::text, sqlc.narg(mention_ids)::uuid[], @now, @now)
 RETURNING *;
 
 -- name: MessageByClientID :one

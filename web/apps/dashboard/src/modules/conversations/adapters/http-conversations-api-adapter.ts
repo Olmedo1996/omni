@@ -289,6 +289,7 @@ function toMessage(res: Res, m: unknown): Message {
     templateLanguage: nullableStr(m.template_language),
     attachments: Array.isArray(m.attachments) ? m.attachments.flatMap(toAttachment) : [],
     location: toLocation(m.location),
+    mentionIds: Array.isArray(m.mention_ids) ? m.mention_ids.filter(str) : [],
   };
 }
 
@@ -398,6 +399,7 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
             kind: message.kind,
             ...(message.body !== '' || !message.attachmentIds?.length ? { body: message.body } : {}),
             ...(message.attachmentIds?.length ? { attachment_ids: message.attachmentIds } : {}),
+            ...(message.mentionIds?.length ? { mention_ids: message.mentionIds } : {}),
             client_message_id: message.clientMessageId,
             last_seen_seq: message.lastSeenSeq,
           },

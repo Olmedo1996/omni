@@ -1,0 +1,138 @@
+NotificationReason:
+  type: string
+  enum: [assigned, new_message, new_conversation, mention]
+  description: Why the person has the notice (spec 0030 §5.1).
+NotificationActor:
+  type: object
+  required: [type]
+  properties:
+    type:
+      type: string
+      enum: [user, contact, system]
+    id:
+      type: string
+      format: uuid
+      nullable: true
+      description: The person or contact; null for the system.
+Notification:
+  type: object
+  required: [id, conversation_id, conversation_number, inbox_id, contact_id, reason, count, read, actor, last_activity_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    conversation_id:
+      type: string
+      format: uuid
+    conversation_number:
+      type: integer
+      format: int64
+    inbox_id:
+      type: string
+      format: uuid
+    contact_id:
+      type: string
+      format: uuid
+    reason:
+      $ref: '#/NotificationReason'
+    count:
+      type: integer
+      format: int32
+      description: How many events landed on the notice since it was last read.
+    read:
+      type: boolean
+    actor:
+      $ref: '#/NotificationActor'
+    last_activity_at:
+      type: string
+      format: date-time
+NotificationPage:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/Notification'
+    next_cursor:
+      type: string
+      nullable: true
+      description: Pass it as cursor for the next page; null on the last one.
+UnreadCount:
+  type: object
+  required: [count]
+  properties:
+    count:
+      type: integer
+      format: int32
+      description: Unread notices of the inboxes the person sees, at most 1000.
+NotificationMedia:
+  type: object
+  required: [in_app, email, push]
+  properties:
+    in_app:
+      type: boolean
+    email:
+      type: boolean
+    push:
+      type: boolean
+NotificationPreferences:
+  type: object
+  required: [types, sound]
+  properties:
+    types:
+      type: object
+      required: [assigned, new_message, new_conversation, mention]
+      additionalProperties: false
+      properties:
+        assigned:
+          $ref: '#/NotificationMedia'
+        new_message:
+          $ref: '#/NotificationMedia'
+        new_conversation:
+          $ref: '#/NotificationMedia'
+        mention:
+          $ref: '#/NotificationMedia'
+    sound:
+      type: object
+      required: [mode, always]
+      properties:
+        mode:
+          type: string
+          enum: ['off', mine, all]
+          description: Which new notices play a sound.
+        always:
+          type: boolean
+          description: Also with the tab in view (otherwise only when it is hidden).
+PushConfig:
+  type: object
+  required: [public_key]
+  properties:
+    public_key:
+      type: string
+      nullable: true
+      description: The VAPID public key (base64url) to subscribe with; null when push is not configured.
+PushSubscriptionRequest:
+  type: object
+  required: [endpoint, keys]
+  properties:
+    endpoint:
+      type: string
+      maxLength: 1024
+    keys:
+      type: object
+      required: [p256dh, auth]
+      properties:
+        p256dh:
+          type: string
+          maxLength: 200
+        auth:
+          type: string
+          maxLength: 100
+PushUnsubscribeRequest:
+  type: object
+  required: [endpoint]
+  properties:
+    endpoint:
+      type: string
+      maxLength: 1024

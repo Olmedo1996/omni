@@ -31,6 +31,7 @@ const msg = (id: string, seq: number, over: Partial<Message> = {}): Message => (
   templateName: null,
   templateLanguage: null,
   attachments: [],
+  mentionIds: [],
   location: null,
   ...over,
 });

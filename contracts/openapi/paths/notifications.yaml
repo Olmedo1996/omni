@@ -1,0 +1,288 @@
+notifications:
+  get:
+    operationId: listNotifications
+    summary: My notifications
+    description: >-
+      Any member of the company. The notices of the signed-in person in the active company (spec 0030), newest activity first, 20 per page, only of conversations of the inboxes they see. Notices never carry message text.
+    tags:
+    - notifications
+    parameters:
+    - name: status
+      in: query
+      schema:
+        type: string
+        enum: [unread, all]
+        default: all
+    - name: cursor
+      in: query
+      schema:
+        type: string
+        maxLength: 200
+    responses:
+      '200':
+        description: A page of notices.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/notifications.yaml#/NotificationPage
+      '400':
+        description: The cursor is not one this API gave (code bad_request).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+notificationsUnreadCount:
+  get:
+    operationId: countUnreadNotifications
+    summary: How many notifications I have not read
+    description: Any member of the company. Unread notices of the inboxes the person sees, at most 1000.
+    tags:
+    - notifications
+    responses:
+      '200':
+        description: The count.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/notifications.yaml#/UnreadCount
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+notificationRead:
+  post:
+    operationId: markNotificationRead
+    summary: Mark a notification read
+    description: Requires X-CSRF-Token. Only the person's own notices; anything else is a 404. Idempotent.
+    tags:
+    - notifications
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204':
+        description: Read.
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+notificationUnread:
+  post:
+    operationId: markNotificationUnread
+    summary: Mark a notification unread
+    description: Requires X-CSRF-Token. Only the person's own notices; anything else is a 404. It keeps its time and does not touch what was read of the conversation.
+    tags:
+    - notifications
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204':
+        description: Unread.
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+notificationsReadAll:
+  post:
+    operationId: markAllNotificationsRead
+    summary: Mark all my notifications read
+    description: Requires X-CSRF-Token. Every notice of the person in the active company.
+    tags:
+    - notifications
+    responses:
+      '204':
+        description: All read.
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+notificationPreferences:
+  get:
+    operationId: getNotificationPreferences
+    summary: My notification preferences
+    description: Any member of the company. For each reason, whether it shows in the panel, by email and by push; and the sound. Defaults when never changed.
+    tags:
+    - notifications
+    responses:
+      '200':
+        description: The preferences.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/notifications.yaml#/NotificationPreferences
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+  put:
+    operationId: putNotificationPreferences
+    summary: Change my notification preferences
+    description: Requires X-CSRF-Token. Replaces all the preferences of the person in the active company.
+    tags:
+    - notifications
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/notifications.yaml#/NotificationPreferences
+    responses:
+      '200':
+        description: The stored preferences.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/notifications.yaml#/NotificationPreferences
+      '400':
+        description: The body is not valid (code bad_request).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        description: A reason or sound mode is missing or unknown (code invalid_preferences).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+pushConfig:
+  get:
+    operationId: getPushConfig
+    summary: How to subscribe this browser to pushes
+    description: Any member of the company. The VAPID public key, or null when the server has no keys (then push is off).
+    tags:
+    - notifications
+    responses:
+      '200':
+        description: The push configuration.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/notifications.yaml#/PushConfig
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+pushSubscriptions:
+  post:
+    operationId: subscribePush
+    summary: Receive pushes in this browser
+    description: >-
+      Requires X-CSRF-Token. Stores the browser's subscription for the person in the active company (encrypted). The endpoint must be HTTPS at a known push service (Google, Mozilla, Microsoft, Apple); keys must be a P-256 key and a 16-byte secret. Subscribing the same browser again replaces its keys. At most 10 browsers per person: the oldest is dropped.
+    tags:
+    - notifications
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/notifications.yaml#/PushSubscriptionRequest
+    responses:
+      '204':
+        description: Subscribed.
+      '400':
+        description: The body is not valid (code bad_request).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        description: The active company changed (code active_tenant_changed) or the server has no VAPID keys (code push_not_configured).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        description: The endpoint or keys are not accepted (code invalid_push_endpoint).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+  delete:
+    operationId: unsubscribePush
+    summary: Stop receiving pushes in this browser
+    description: Requires X-CSRF-Token. Removes the subscription of this endpoint for the person; also 204 when there was none.
+    tags:
+    - notifications
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/notifications.yaml#/PushUnsubscribeRequest
+    responses:
+      '204':
+        description: Unsubscribed.
+      '400':
+        description: The body is not valid (code bad_request).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests

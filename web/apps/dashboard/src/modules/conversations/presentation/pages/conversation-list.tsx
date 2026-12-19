@@ -9,9 +9,11 @@ import { CornerUpLeftIcon, InboxIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { contactDisplayName, useContact } from '@/modules/contacts';
+import { useInbox } from '@/modules/inboxes';
 import { useTeams } from '@/modules/teams';
 
 import { type Conversation, type ConversationFilter, type TeamScope, teamScopeParam } from '../../domain/conversation';
+import { ChannelIcon } from '../components/channel-icon';
 import { PriorityMark } from '../components/priority-mark';
 import { VirtualList } from '../components/virtual-list';
 import { useConversationList, useCounts } from '../hooks/queries';
@@ -65,6 +67,13 @@ function TeamLabel({ id }: { id: string }) {
 }
 
 /** Name of the contact; the query is shared with the thread header, so it is fetched once. */
+/** The channel of the row's inbox (spec 0030 §9.2): the inbox list is already cached. */
+function RowChannel({ inboxId }: { inboxId: string }) {
+  const inbox = useInbox(inboxId).data;
+  if (!inbox) return null;
+  return <ChannelIcon provider={inbox.connection.provider} label={inbox.name} />;
+}
+
 export function ContactName({ id }: { id: string }) {
   const { t } = useTranslation();
   const q = useContact(id);
@@ -140,6 +149,7 @@ function Row({
         </Avatar>
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="flex items-center gap-2">
+            <RowChannel inboxId={c.inboxId} />
             <span className={cn('min-w-0 flex-1 truncate', c.unread ? 'font-semibold' : 'font-medium')}>
               <ContactName id={c.contactId} />
             </span>

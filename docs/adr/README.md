@@ -45,5 +45,6 @@
 | [0042](0042-list-virtualization.md) | Virtualización de listas con `@tanstack/react-virtual` | Accepted |
 | [0043](0043-caddy-production-proxy.md) | Caddy como proxy de la instalación de producción | Accepted |
 | [0044](0044-preact-web-widget.md) | Preact para el widget de chat web | Accepted |
+| [0045](0045-web-push-standard-library.md) | Push del navegador con la librería estándar de Go | Accepted |
 
 Las ADR 0001–0015 vienen de `docs/DECISIONS.md`; 0016–0025 del plan (`docs/plan/03 §9`); 0026–0031 de las decisiones de Diego del 23/11/2026. Para crear una nueva: `/adr <título>`.

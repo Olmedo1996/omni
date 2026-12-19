@@ -139,6 +139,24 @@ func (Repo) Get(ctx context.Context, id uuid.UUID) (domain.Conversation, error) 
 	return toDomain(row), nil
 }
 
+// ByIDs implements app.Repository.
+func (Repo) ByIDs(ctx context.Context, ids []uuid.UUID) ([]domain.Conversation, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer cancel()
+	rows, err := q.ListConversationsByIDs(ctx, sqlcgen.ListConversationsByIDsParams{TenantID: tenant, Ids: ids})
+	if err != nil {
+		return nil, fmt.Errorf("conversations: list by ids: %w", err)
+	}
+	out := make([]domain.Conversation, len(rows))
+	for i, r := range rows {
+		out[i] = toDomain(r)
+	}
+	return out, nil
+}
+
 // Lock implements app.Repository.
 func (Repo) Lock(ctx context.Context, id uuid.UUID) (domain.Conversation, error) {
 	q, tenant, ctx, cancel, err := querier(ctx)

@@ -66,12 +66,16 @@ func conversationsModule() Module {
 				Plain: map[string]string{"before_seq": "10", "limit": "10"}},
 			bulkOperation(conv, team),
 			{ID: "sendConversationMessage", Class: Tenant, PathIDs: map[string]Ref{"id": conv},
-				BodyIDs: map[string]Ref{"attachment_ids[]": upload},
+				BodyIDs: map[string]Ref{"attachment_ids[]": upload, "mention_ids[]": Ref(func(c Company) uuid.UUID { return c.AgentID })},
 				Body: func(Company) map[string]any {
 					return map[string]any{"kind": "note", "body": "internal", "client_message_id": "iso-note"}
 				},
 				// A file of another company is answered like one that does not exist (spec 0029).
-				Rejections: map[string]Rejection{"attachment_ids[]": {Status: http.StatusConflict, Code: "attachment_not_available"}}},
+				// A person of another company cannot be mentioned (spec 0030).
+				Rejections: map[string]Rejection{
+					"attachment_ids[]": {Status: http.StatusConflict, Code: "attachment_not_available"},
+					"mention_ids[]":    {Status: http.StatusUnprocessableEntity, Code: "invalid_mention"},
+				}},
 		},
 		Jobs: []Job{
 			{Kind: "conversations.deliver_message", Class: TenantJob, NoEmail: true,

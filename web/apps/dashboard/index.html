@@ -6,6 +6,13 @@
     <!-- Spec 0003: the verify-email and reset-password URLs carry a token; never send it in Referer. -->
     <meta name="referrer" content="no-referrer" />
     <title>omni</title>
+    <!-- The installable panel (spec 0030 §9.1). -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#18181b" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Omni" />
     <!-- Before anything paints (spec 0006 §5.7). -->
     <script vite-ignore src="/theme-init.js"></script>
   </head>

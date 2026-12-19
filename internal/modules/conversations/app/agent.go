@@ -349,7 +349,14 @@ func (s *Service) MarkRead(ctx context.Context, id uuid.UUID, seq int64) error {
 		if err := s.visible(ctx, a, c); err != nil {
 			return err
 		}
-		return s.d.Repo.MarkRead(ctx, id, a.UserID, min(seq, c.LastSeq), s.d.Clock.Now())
+		seq = min(seq, c.LastSeq)
+		if err := s.d.Repo.MarkRead(ctx, id, a.UserID, seq, s.d.Clock.Now()); err != nil {
+			return err
+		}
+		if s.d.Notifier == nil {
+			return nil
+		}
+		return s.d.Notifier.ConversationRead(ctx, id, a.UserID, seq) // spec 0030 §5.7
 	})
 }
 

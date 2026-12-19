@@ -166,6 +166,8 @@ export interface Message {
   attachments: Attachment[];
   /** The place of a location message with valid coordinates (spec 0029). */
   location: Location | null;
+  /** The people a note mentions (spec 0030); empty otherwise. */
+  mentionIds: string[];
 }
 
 /** The kind of a file (spec 0029): what decides how it is shown and whether an inbox accepts it. */
@@ -262,6 +264,8 @@ export interface OutgoingMessage {
   template?: TemplateToSend;
   /** Uploads of the person in this conversation, in the order to send them (spec 0029). */
   attachmentIds?: string[];
+  /** People a note mentions (spec 0030), at most ten; only with kind note. */
+  mentionIds?: string[];
   /** Stable per draft: sending twice returns the same message (spec 0012). */
   clientMessageId: string;
   lastSeenSeq: number;

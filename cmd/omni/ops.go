@@ -186,7 +186,13 @@ func printSecrets(out io.Writer) error {
 		}
 		lines = append(lines, name+"="+v)
 	}
-	_, err := fmt.Fprintln(out, strings.Join(lines, "\n"))
+	// Browser pushes (spec 0030): a VAPID key pair, the two lines together.
+	pub, priv, err := config.GenerateVAPID()
+	if err != nil {
+		return err
+	}
+	lines = append(lines, "VAPID_PUBLIC_KEY="+pub, "VAPID_PRIVATE_KEY="+priv)
+	_, err = fmt.Fprintln(out, strings.Join(lines, "\n"))
 	return err
 }
 

@@ -1,0 +1,9 @@
+# oapi-codegen config: notifications endpoints (tag "notifications"). Run `make gen`.
+package: http
+output: oapi.gen.go
+generate:
+  chi-server: true
+  strict-server: true
+  models: true
+output-options:
+  include-tags: [notifications]

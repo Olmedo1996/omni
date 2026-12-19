@@ -39,6 +39,7 @@ import { neighbor, shortcutFor } from '../../domain/shortcuts';
 import { Composer } from '../components/composer';
 import { ShortcutsHelp } from '../components/shortcuts-help';
 import { Thread } from '../components/thread';
+import { useMentionables, usePeopleNames } from '../hooks/mentionables';
 import { useMarkRead, useSendMessage, useUploadFile } from '../hooks/mutations';
 import { useConversation, useConversationList, useFileSettings, useThread } from '../hooks/queries';
 import { useRealtime } from '../hooks/realtime';
@@ -78,6 +79,7 @@ function ReplyingComposer({
   const typing = useAgentTyping(c.id, c.channel?.typing === true);
   const fileSettings = useFileSettings().data;
   const upload = useUploadFile(c.id);
+  const mentionables = useMentionables(c.inboxId);
   const values = buildReplyValues({
     contactName: contact?.name,
     contactEmail: contact?.email,
@@ -102,6 +104,7 @@ function ReplyingComposer({
       }}
       onTyping={typing.typing}
       files={fileSettings?.enabled ? { maxBytes: fileSettings.maxBytes, upload } : undefined}
+      mentionables={mentionables}
     />
   );
 }
@@ -123,6 +126,7 @@ function OpenConversation({
   const thread = useThread(id);
   const send = useSendMessage(id);
   const fileSettings = useFileSettings().data;
+  const people = usePeopleNames();
   const { mutate: markRead } = useMarkRead(id);
   const newest = thread.messages.at(-1)?.seq ?? 0;
   const unread = conv.data?.unread ?? false;
@@ -159,6 +163,7 @@ function OpenConversation({
         onOlder={() => void thread.fetchNextPage()}
         tilesUrl={fileSettings?.mapTilesUrl ?? ''}
         settingsLink={<FileKindsLink inboxId={c.inboxId} />}
+        people={people}
       />
       {c.channel?.typing ? <VisitorPresence c={c} /> : null}
       <ReplyingComposer

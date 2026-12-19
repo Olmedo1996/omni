@@ -115,12 +115,15 @@ func TestConfigSecrets(t *testing.T) {
 	}
 	_, err := credcrypt.NewKeyring(got["SECRETS_ENCRYPTION_KEYS"])
 	require.NoError(t, err, "a valid keyring")
+	require.NotEmpty(t, got["VAPID_PUBLIC_KEY"])
+	require.NotEmpty(t, got["VAPID_PRIVATE_KEY"])
 
 	// The generated values pass the production checks.
 	var out bytes.Buffer
 	require.NoError(t, configCmd(context.Background(), []string{"check"}, prodEnv(map[string]string{
 		"AUTH_SECRET": got["AUTH_SECRET"], "RATE_LIMIT_KEY": got["RATE_LIMIT_KEY"],
 		"SECRETS_ENCRYPTION_KEYS": got["SECRETS_ENCRYPTION_KEYS"], "APP_DB_PASSWORD": got["APP_DB_PASSWORD"],
+		"VAPID_PUBLIC_KEY": got["VAPID_PUBLIC_KEY"], "VAPID_PRIVATE_KEY": got["VAPID_PRIVATE_KEY"],
 	}), &out, &bytes.Buffer{}), out.String())
 }
 

@@ -18,6 +18,7 @@ import {
 import { TooltipProvider } from '@omni/ui/components/tooltip';
 import { Link, Outlet, useRouter } from '@tanstack/react-router';
 import {
+  BellIcon,
   Building2Icon,
   ContactIcon,
   HouseIcon,
@@ -35,9 +36,12 @@ import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { UserMenuSlot } from '@/modules/identity';
+import { NotificationBellSlot } from '@/modules/notifications';
 import { TeamsNavSlot } from '@/modules/teams';
 import { TenantSwitcherSlot, useActiveTenant } from '@/modules/tenancy';
 import { useSidebarOpen } from '@/shared/preferences/sidebar';
+
+import { InstallMenuEntry, UpdateNotice } from './pwa';
 
 interface Entry {
   to:
@@ -51,6 +55,7 @@ interface Entry {
     | '/settings/replies'
     | '/settings/macros'
     | '/settings/security/sign-in'
+    | '/settings/notifications'
     | '/settings/profile';
   label: string;
   icon: LucideIcon;
@@ -100,6 +105,7 @@ function AppSidebar() {
               { to: '/settings/security/sign-in', label: t('common.shell.signIn'), icon: KeyRoundIcon } as Entry,
             ]
           : []),
+        { to: '/settings/notifications', label: t('common.shell.notifications'), icon: BellIcon },
         profile,
       ]
     : [profile];
@@ -141,7 +147,14 @@ function AppSidebar() {
         </nav>
       </SidebarContent>
       <SidebarFooter>
-        <UserMenuSlot />
+        {/* Side by side when open; stacked when the menu shows only icons, so both fit. */}
+        <div className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col-reverse">
+          <div className="min-w-0 flex-1">
+            <UserMenuSlot extra={<InstallMenuEntry />} />
+          </div>
+          {/* The notices are of a company (spec 0030 §3). */}
+          {hasCompany ? <NotificationBellSlot /> : null}
+        </div>
       </SidebarFooter>
     </Sidebar>
   );
@@ -175,6 +188,7 @@ export function AppShell() {
           {t('common.shell.skipToContent')}
         </a>
         <CloseDrawerOnNavigation />
+        <UpdateNotice />
         <AppSidebar />
         <SidebarInset>
           <header className="flex h-12 shrink-0 items-center gap-2 border-b px-2">

@@ -86,11 +86,16 @@ type SendInput struct {
 	// AttachmentIDs are the agent's uploads the message or note carries, in order (spec
 	// 0029); with files the body may be empty.
 	AttachmentIDs []uuid.UUID
+	// MentionIDs are the people a note mentions (spec 0030), at most MaxMentions.
+	MentionIDs []uuid.UUID
 }
 
 func (in SendInput) validate() error {
 	if domain.ValidateClientID(in.ClientMessageID) != nil {
 		return domain.ErrInvalidMessage
+	}
+	if len(in.MentionIDs) > 0 && (in.Kind != domain.KindNote || len(in.MentionIDs) > domain.MaxMentions) {
+		return domain.ErrInvalidMention
 	}
 	switch {
 	case in.Template != nil:
@@ -167,11 +172,15 @@ func (s *Service) Send(ctx context.Context, conversation uuid.UUID, in SendInput
 		if err != nil {
 			return err
 		}
+		mentions := domain.Mentions(in.MentionIDs, a.UserID)
+		if err := s.checkMentions(ctx, c, mentions); err != nil {
+			return err
+		}
 		uid, cid := a.UserID, in.ClientMessageID
 		msg := domain.Message{
 			ID: s.d.IDs.New(), ConversationID: conversation, Seq: seq, Direction: domain.DirectionOutgoing, Kind: in.Kind,
 			Body: body, SenderType: domain.ActorUser, SenderID: &uid, ClientMessageID: &cid, Delivery: delivery,
-			CreatedAt: now, UpdatedAt: now,
+			CreatedAt: now, UpdatedAt: now, MentionIDs: mentions,
 		}
 		if t := in.Template; t != nil {
 			name, lang := t.Name, t.Language

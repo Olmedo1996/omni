@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Omni · Sin conexión</title>
+    <style>
+      body { font-family: system-ui, sans-serif; display: grid; place-items: center; min-height: 100vh; margin: 0; color: #18181b; background: #fafafa; }
+      main { max-width: 28rem; padding: 2rem; text-align: center; }
+      @media (prefers-color-scheme: dark) { body { color: #fafafa; background: #09090b; } }
+      button { margin-top: 1rem; padding: .5rem 1rem; border-radius: .5rem; border: 1px solid currentColor; background: transparent; color: inherit; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Omni necesita conexión</h1>
+      <p>Revisa tu red y vuelve a intentarlo.</p>
+      <p lang="en">Omni needs a connection. Check your network and try again.</p>
+      <button type="button" onclick="location.reload()">Reintentar · Retry</button>
+    </main>
+  </body>
+</html>

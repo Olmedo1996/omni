@@ -2,6 +2,7 @@ package domain
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -98,6 +99,8 @@ type Message struct {
 	Location *Location
 	// Attachments are its files, in order (filled by the reads that show messages).
 	Attachments []Attachment
+	// MentionIDs are the people a note mentions (spec 0030), nil otherwise.
+	MentionIDs []uuid.UUID
 	// What the provider says an outgoing message costs (last report wins).
 	PricingCategory *string
 	Billable        *bool
@@ -146,6 +149,9 @@ func (e *PermanentError) Is(target error) bool { return target == ErrPermanentDe
 var (
 	// ErrInvalidMessage: empty or too long body, bad kind or client id. Never says why with the content.
 	ErrInvalidMessage = errors.New("conversations: invalid message")
+	// ErrInvalidMention: a note mentions someone who cannot see the conversation, too many
+	// people, or a message that is not a note mentions anyone (spec 0030).
+	ErrInvalidMention = errors.New("conversations: invalid mention")
 	// ErrConversationResolved: agents answer active conversations; reopen first.
 	ErrConversationResolved = errors.New("conversations: the conversation is resolved")
 	// ErrPermanentDelivery: the provider will never accept this message; do not retry.
@@ -242,4 +248,20 @@ func ValidateClientID(s string) error {
 		return ErrInvalidMessage
 	}
 	return nil
+}
+
+// MaxMentions is how many people one note may mention (spec 0030 §5.12).
+const MaxMentions = 10
+
+// Mentions returns the people of ids once each, without the author and without empty ids,
+// in their order; nil when nobody is left.
+func Mentions(ids []uuid.UUID, author uuid.UUID) []uuid.UUID {
+	var out []uuid.UUID
+	for _, id := range ids {
+		if id == uuid.Nil || id == author || slices.Contains(out, id) {
+			continue
+		}
+		out = append(out, id)
+	}
+	return out
 }

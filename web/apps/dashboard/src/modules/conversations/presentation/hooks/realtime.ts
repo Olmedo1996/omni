@@ -1,6 +1,8 @@
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
+import { NOTIFICATIONS_QUERY_KEY as NOTIFICATIONS_KEY } from '@/modules/notifications';
+
 import { CONVERSATIONS_KEY } from './queries';
 import { heardTyping, visitorTyping } from './typing';
 
@@ -24,7 +26,9 @@ export function staleKeys(raw: string): (readonly unknown[])[] {
     return [];
   }
   if (f.v !== 1 || typeof f.type !== 'string') return [];
-  if (f.type === 'resync') return [CONVERSATIONS_KEY];
+  if (f.type === 'resync') return [CONVERSATIONS_KEY, NOTIFICATIONS_KEY];
+  // The person's notices changed (spec 0030): the bell and the center refetch.
+  if (f.type === 'notification.changed') return [NOTIFICATIONS_KEY];
   // "Typing" changes nothing stored (spec 0028): it is heard, never refetched.
   if (f.type === 'conversation.typing') return [];
   const id = typeof f.conversation_id === 'string' ? f.conversation_id : null;
