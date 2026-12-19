@@ -1,6 +1,6 @@
 # 0030 · Notificaciones para los agentes
 
-**Estado:** Draft · **Módulo dueño:** `notifications` (nuevo), con cambios en `conversations`, `realtime`, `identity` (correo) y web · **Fecha:** 2026-12-19
+**Estado:** Approved · **Módulo dueño:** `notifications` (nuevo), con cambios en `conversations`, `realtime`, `identity` (correo) y web · **Fecha:** 2026-12-19
 
 ## 1. Problema
 
@@ -25,6 +25,8 @@ Backlog: N1 (centro de notificaciones), N2 (tipos), N3 (preferencias por tipo y 
 - **Sonido** y número de avisos en el título de la pestaña (P6).
 - Avisos solo de conversaciones que la persona puede ver, comprobado al crear, al listar y antes de mandar correo o push.
 - Retención: 30 días y como mucho 300 avisos por persona y empresa (P7).
+- **Instalar el panel como app** (PWA) en el celular y el escritorio, con el mismo service worker del push (§9.1, pedido de Diego el 2026-12-19).
+- **Ícono del canal** (WhatsApp, Telegram, widget web y, cuando exista, correo) en cada fila de la lista de conversaciones (§9.2, pedido de Diego el 2026-12-19).
 
 **No objetivos** (cada uno con su sitio)
 - Avisos de SLA incumplido: con la spec de SLA (0029 del índice).
@@ -34,7 +36,8 @@ Backlog: N1 (centro de notificaciones), N2 (tipos), N3 (preferencias por tipo y 
 - Avisos de salud de conexión: siguen como en [0023](../0023-connection-health/spec.md) (correo a los admins). No se duplican en el centro.
 - Resumen diario por correo.
 - Avisos a visitantes del widget o a contactos: ya existe el aviso por correo al visitante de [0028](../0028-web-widget/spec.md).
-- Menciones de equipos (Chatwoot expande un equipo a sus miembros): solo personas, si P2 sale que sí.
+- Menciones de equipos (Chatwoot expande un equipo a sus miembros): solo personas.
+- Uso sin conexión: la PWA no guarda conversaciones en el dispositivo; sin red muestra una página que lo explica.
 
 ## 3. Actores, tenant y permisos
 
@@ -63,7 +66,7 @@ Backlog: N1 (centro de notificaciones), N2 (tipos), N3 (preferencias por tipo y 
 1. Se crea la conversación. En la misma transacción se encola `notifications.fanout`.
 2. El job avisa a los miembros de la bandeja que tengan el tipo «conversación nueva» activo en algún medio (apagado por defecto). Si la asignación automática la asigna en el mismo momento, el asignado recibe «asignada» y los demás no reciben nada (§5.4).
 
-### Principal: me mencionan en una nota (si P2 sale que sí)
+### Principal: me mencionan en una nota ((P2))
 1. Una persona escribe una nota con `@` y me elige de la lista (personas con acceso a la conversación).
 2. La nota se guarda con los ids mencionados. En la misma transacción se encola `notifications.fanout`.
 3. Recibo un aviso «te mencionaron» aunque la conversación no sea mía.
@@ -99,7 +102,7 @@ Backlog: N1 (centro de notificaciones), N2 (tipos), N3 (preferencias por tipo y 
 9. **Push** (P5): se manda a las suscripciones de la persona **en esa empresa**. El contenido es el motivo y el número de conversación con el nombre del contacto, la etiqueta `conversation:{id}` (reemplaza el anterior de la misma conversación) y la ruta de la conversación. Sin el texto de los mensajes. El service worker no muestra el aviso si hay una ventana del panel enfocada. Solo se aceptan endpoints HTTPS de servicios de push conocidos (Google, Mozilla, Microsoft, Apple); `PUSH_ALLOW_ANY_ENDPOINT=true` lo desactiva para pruebas locales y E2E. Como mucho 10 suscripciones por persona y empresa; la más vieja se reemplaza.
 10. **Acceso**: se comprueba al crear el aviso, al listarlo y antes de cada correo y push.
 11. **Retención** (P7): un barrido diario borra los avisos con `last_activity_at` de más de 30 días y deja como mucho 300 por persona y empresa (los más recientes).
-12. **Menciones** (si P2 sale que sí): solo en notas; como mucho 10 personas por nota; solo personas de la empresa con acceso a la conversación (si no, 422 `invalid_mention`). Mencionarse a uno mismo no avisa.
+12. **Menciones** ((P2)): solo en notas; como mucho 10 personas por nota; solo personas de la empresa con acceso a la conversación (si no, 422 `invalid_mention`). Mencionarse a uno mismo no avisa.
 13. Los avisos nunca guardan texto de mensajes: solo ids, motivo, cuenta y horas.
 
 ## 6. Concurrencia e idempotencia
@@ -181,8 +184,20 @@ Diseño como libredesk: discreto, sin modales para lo cotidiano.
   - Sonido: «Sonar con avisos de» (ninguno, mis conversaciones, todos) y «Sonar aunque la pestaña esté a la vista». Botón «Probar sonido».
   - Si el correo no está verificado, un aviso con enlace a verificarlo.
 - **Sonido** (P6): un sonido corto al llegar un aviso nuevo que cumpla las preferencias; solo con la pestaña oculta salvo la opción «siempre». Una vez por aviso, sin repetición.
-- **Notas con mención** (si P2 sale que sí): en el editor de notas, `@` abre una lista de personas con acceso a la conversación (filtrable con el teclado, como el menú `/` de respuestas guardadas). La nota muestra la mención resaltada.
+- **Notas con mención** ((P2)): en el editor de notas, `@` abre una lista de personas con acceso a la conversación (filtrable con el teclado, como el menú `/` de respuestas guardadas). La nota muestra la mención resaltada.
 - i18n es/en; nada de texto literal en `.tsx`.
+
+### 9.1 Instalar el panel (PWA)
+- El panel publica un **manifiesto** (`/manifest.webmanifest`): nombre «Omni», iconos de 192 y 512 px (y uno enmascarable), color de tema, `display: standalone` y `start_url: /`. Con el manifiesto y el service worker, Chrome, Edge y Android ofrecen «Instalar app»; en iPhone y iPad se instala desde «Compartir → Añadir a pantalla de inicio» (y desde ahí recibe pushes, iOS 16.4 o posterior).
+- Un botón **«Instalar Omni»** en el menú del perfil aparece solo cuando el navegador lo permite (evento `beforeinstallprompt`) y desaparece al instalar. En iPhone, el mismo lugar muestra los pasos para añadirlo a la pantalla de inicio.
+- El **service worker** (`/sw.js`) es uno solo para el push y la instalación. Solo guarda en caché los archivos estáticos con huella del build (JS, CSS, iconos), nunca respuestas de la API ni datos de conversaciones. Sin red, muestra una página corta que dice que Omni necesita conexión.
+- Una versión nueva del panel activa su service worker al recargar; el panel avisa «Hay una versión nueva» con un botón para recargar.
+- Referencia: Chatwoot publica un manifiesto y un service worker solo para push (`public/manifest.json`, `public/sw.js @v4.20.3`).
+
+### 9.2 Ícono del canal en la lista de conversaciones
+- Cada fila de la lista muestra un ícono pequeño del canal de su bandeja (WhatsApp, Telegram, widget web; correo cuando exista el canal) junto al nombre del contacto, con el nombre de la bandeja como texto accesible y como ayuda al pasar el ratón. Como en libredesk y en la tarjeta de conversación de Chatwoot (`components-next/Conversation/ConversationCard/ConversationCard.vue:53 @v4.20.3`).
+- El canal sale de la bandeja (que el panel ya tiene cargada), sin cambios en la API de conversaciones.
+- Los íconos son SVG pequeños dentro del bundle; si no caben en el presupuesto de 250 KB de la carga inicial, se compensa moviendo otra pieza a carga diferida.
 
 ## 10. Observabilidad y auditoría
 
@@ -224,13 +239,25 @@ Diseño como libredesk: discreto, sin modales para lo cotidiano.
 - VAPID opcional: sin claves no hay push y lo demás funciona. `omni config secrets` genera las claves; `upgrade.sh` rellena las que falten en el `.env` de producción (como `S3_SECRET_KEY` en 0029).
 - Nueva cola River `notifications` con concurrencia acotada, para que un atasco de correos no frene la ingesta.
 - El service worker se sirve desde la raíz del panel (`/sw.js`) para poder recibir pushes de todas las rutas. Caddy y el compose de producción lo sirven sin caché larga.
-- Guía local: `docs/guides/notifications/README.md` con los pasos para probar campana, correo (Mailpit) y push en `localhost`.
+- Guía local: `docs/guides/notifications/README.md` con los pasos para probar campana, correo (Mailpit), push e instalación en `localhost`.
+- El manifiesto y los iconos se sirven desde la raíz del panel; la imagen web y Caddy no cachean `sw.js` ni el manifiesto.
 
 ## 14. Clarificaciones
 
-(Se completan con las respuestas a §15.)
+- 2026-12-19 · Diego aprobó las 8 recomendaciones de §15 tal como están («Ok perfecto apruebo todo»):
+  - P1 → avisos de asignada, mensaje nuevo y conversación nueva (apagada por defecto); notas solo con mención.
+  - P2 → menciones `@` en notas en esta spec, solo personas, hasta 10 por nota.
+  - P3 → un aviso por persona y conversación con la cuenta.
+  - P4 → correo por defecto para asignada y mención, con 5 minutos de espera y uno por periodo sin leer.
+  - P5 → push del navegador con VAPID, sin el texto del mensaje. Librería pequeña con ADR.
+  - P6 → sonido una vez por aviso con la pestaña oculta; contador en el título.
+  - P7 → 30 días y 300 avisos por persona y empresa.
+  - P8 → sin posponer avisos; sí «marcar como no leída».
+- 2026-12-19 · Diego pidió además instalar el panel como app (PWA) y un ícono del canal en la lista de conversaciones. Se suman a esta spec (§9.1, §9.2) porque la PWA comparte el service worker del push y el ícono es un cambio pequeño de la misma lista.
 
 ## 15. Preguntas abiertas
+
+Respondidas el 2026-12-19 (§14). Se dejan para referencia.
 
 > PREGUNTA P1: ¿Qué avisos incluimos? **Recomiendo:** asignada a mí, mensaje nuevo en mis conversaciones (del cliente o de otra persona que responde) y conversación nueva sin asignar en mis bandejas (apagada por defecto, como Chatwoot). Las notas avisan solo con mención (P2). SLA y reglas automáticas, con sus specs.
 

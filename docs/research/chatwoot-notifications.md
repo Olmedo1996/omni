@@ -49,7 +49,11 @@
 
 - En el perfil se elige cuándo sonar: nunca, mis conversaciones, sin asignar o todas; solo con la pestaña oculta o siempre; el tono; y repetir cada 30 segundos mientras haya conversaciones sin leer (`app/javascript/dashboard/helper/AudioAlerts/DashboardAudioNotificationHelper.js:22-160 @v4.20.3`). También cambia el favicon (`faviconHelper.js`).
 
-## 7. Garantías y fallos
+## 7. Instalación (PWA)
+
+- Publica un manifiesto con nombre, iconos y colores (`public/manifest.json @v4.20.3`) y un service worker de unas 40 líneas que solo recibe el push y abre la conversación al pulsarlo (`public/sw.js:3-37`). El panel lo registra al activar el push (`app/javascript/dashboard/helper/pushHelper.js:18`). No guarda nada para usar sin conexión.
+
+## 8. Garantías y fallos
 
 - **Duplicados por carrera**: «¿ya avisé a esta persona por este mensaje?» se mira y luego se crea (`new_message_notification_service.rb:48-50`), sin restricción única. Dos jobs a la vez pueden crear dos avisos.
 - **Agrupar a posteriori**: deja un aviso por persona y conversación borrando los anteriores en otro job (`remove_duplicate_notification_job.rb:11-15`), ordenando por `created_at`. Entre medias hay duplicados visibles, y dos jobs a la vez pueden borrar el más nuevo. Los índices se llaman «uniq» pero no son únicos (`db/schema.rb:1597-1598`).
@@ -59,7 +63,7 @@
 - **Push a cualquier hora**: no tiene en cuenta si la persona tiene el panel abierto y a la vista.
 - **Acceso perdido**: el aviso sigue guardado; se oculta al listar, pero el push y el correo ya salieron.
 
-## 8. Qué haremos distinto en Omni
+## 9. Qué haremos distinto en Omni
 
 | Tema | Chatwoot | Omni (spec 0030) |
 |---|---|---|
@@ -72,6 +76,6 @@
 | Posponer avisos | Sí | No: ya se puede posponer la conversación (ver P8) |
 | Retención | 1 mes y 300 por persona | Igual, con un barrido diario |
 
-## 9. Preguntas abiertas
+## 10. Preguntas abiertas
 
 Pasan a la spec 0030 §15.
