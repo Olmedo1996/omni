@@ -26,6 +26,11 @@ func pushText(locale string, r domain.Reason, n int32) string {
 			return "New conversation"
 		}
 		return "Conversación nueva"
+	case domain.ReasonSLAMissed:
+		if en {
+			return "A target of the SLA was missed"
+		}
+		return "Se incumplió un objetivo del SLA"
 	}
 	switch {
 	case n > 1 && en:

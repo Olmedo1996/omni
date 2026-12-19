@@ -20,10 +20,12 @@ const (
 	ReasonNewMessage      Reason = "new_message"
 	ReasonNewConversation Reason = "new_conversation"
 	ReasonMention         Reason = "mention"
+	// ReasonSLAMissed is a missed target of an SLA (spec 0034).
+	ReasonSLAMissed Reason = "sla_missed"
 )
 
 // Reasons lists every reason, in the order the preferences show them.
-var Reasons = []Reason{ReasonAssigned, ReasonNewMessage, ReasonNewConversation, ReasonMention}
+var Reasons = []Reason{ReasonAssigned, ReasonNewMessage, ReasonNewConversation, ReasonMention, ReasonSLAMissed}
 
 // Valid reports whether r is a known reason.
 func (r Reason) Valid() bool { return slices.Contains(Reasons, r) }
@@ -72,12 +74,13 @@ type Change struct {
 }
 
 // KeepsReason reports whether an unread notice with reason current keeps it when an event
-// with reason next arrives: "assigned" and "mention" are not hidden by "new message" (§5.3).
+// with reason next arrives: "assigned", "mention" and "sla_missed" are not hidden by "new
+// message" (§5.3).
 func KeepsReason(current, next Reason, unread bool) bool {
 	if !unread || next != ReasonNewMessage {
 		return false
 	}
-	return current == ReasonAssigned || current == ReasonMention
+	return current == ReasonAssigned || current == ReasonMention || current == ReasonSLAMissed
 }
 
 // Media of a preference.
@@ -98,6 +101,7 @@ func DefaultPreferences() Preferences {
 		ReasonNewMessage:      {InApp: true, Email: false, Push: true},
 		ReasonNewConversation: {},
 		ReasonMention:         {InApp: true, Email: true, Push: true},
+		ReasonSLAMissed:       {InApp: true, Email: true, Push: true},
 	}
 }
 

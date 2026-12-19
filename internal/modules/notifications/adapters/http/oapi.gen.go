@@ -64,6 +64,7 @@ const (
 	Mention         NotificationReason = "mention"
 	NewConversation NotificationReason = "new_conversation"
 	NewMessage      NotificationReason = "new_message"
+	SlaMissed       NotificationReason = "sla_missed"
 )
 
 // Valid indicates whether the value is a known member of the NotificationReason enum.
@@ -76,6 +77,8 @@ func (e NotificationReason) Valid() bool {
 	case NewConversation:
 		return true
 	case NewMessage:
+		return true
+	case SlaMissed:
 		return true
 	default:
 		return false
@@ -173,6 +176,7 @@ type NotificationPreferences struct {
 		Mention         NotificationMedia `json:"mention"`
 		NewConversation NotificationMedia `json:"new_conversation"`
 		NewMessage      NotificationMedia `json:"new_message"`
+		SlaMissed       NotificationMedia `json:"sla_missed"`
 	} `json:"types"`
 }
 

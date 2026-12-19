@@ -120,6 +120,24 @@ func (d notificationDirectory) InboxMembers(ctx context.Context, inbox uuid.UUID
 	return d.inboxes.MemberUserIDs(ctx, inbox)
 }
 
+func (d notificationDirectory) InboxLeads(ctx context.Context, inbox uuid.UUID) ([]uuid.UUID, error) {
+	members, err := d.inboxes.MemberUserIDs(ctx, inbox)
+	if err != nil || len(members) == 0 {
+		return nil, err
+	}
+	roles, err := d.tenancy.RolesByUsersTx(ctx, members)
+	if err != nil {
+		return nil, err
+	}
+	var out []uuid.UUID
+	for _, u := range members {
+		if r := roles[u]; r == tenancy.RoleAdmin || r == tenancy.RoleSupervisor {
+			out = append(out, u)
+		}
+	}
+	return out, nil
+}
+
 func (d notificationDirectory) Recipient(ctx context.Context, user uuid.UUID) (notifications.Recipient, error) {
 	users, err := d.identity.UsersByIDsTx(ctx, []uuid.UUID{user})
 	if err != nil {

@@ -7042,6 +7042,7 @@ components:
         - new_message
         - new_conversation
         - mention
+        - sla_missed
       description: Why the person has the notice (spec 0030 §5.1).
     Notification:
       type: object
@@ -7098,6 +7099,7 @@ components:
             - new_message
             - new_conversation
             - mention
+            - sla_missed
           additionalProperties: false
           properties:
             assigned:
@@ -7107,6 +7109,8 @@ components:
             new_conversation:
               $ref: '#/components/schemas/NotificationMedia'
             mention:
+              $ref: '#/components/schemas/NotificationMedia'
+            sla_missed:
               $ref: '#/components/schemas/NotificationMedia'
         sound:
           type: object
@@ -8894,6 +8898,8 @@ components:
           $ref: '#/components/schemas/WaitingReason'
         visitor:
           $ref: '#/components/schemas/WidgetVisitor'
+        sla:
+          $ref: '#/components/schemas/ConversationSla'
     ConversationList:
       type: object
       required:

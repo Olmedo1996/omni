@@ -13,6 +13,8 @@ const (
 	EventTransferred = "transferred"
 	EventAutoAssign  = "auto_assigned"
 	EventMessage     = "message"
+	// EventSLAMissed is a target of an SLA missed (spec 0034).
+	EventSLAMissed = "sla_missed"
 )
 
 // Event is what happened in a conversation, as the fan-out job receives it.
@@ -47,7 +49,8 @@ type Target struct {
 
 // Targets returns who hears about e (spec 0030 §4, §5.4, §5.5): never the person who caused
 // it, and nothing about a blocked contact but mentions. members are the people of the inbox,
-// used only for a new conversation without owner.
+// used only for a new conversation without owner; for a missed SLA without owner they are the
+// supervisors and administrators of the inbox (spec 0034 §15 P6).
 func Targets(e Event, c Conversation, members []uuid.UUID) []Target {
 	actor := uuid.Nil
 	if e.ActorType == ActorUser && e.ActorID != nil {
@@ -76,6 +79,14 @@ func Targets(e Event, c Conversation, members []uuid.UUID) []Target {
 	case EventAssigned, EventTransferred, EventAutoAssign:
 		if e.TargetID != nil {
 			add(*e.TargetID, ReasonAssigned)
+		}
+	case EventSLAMissed:
+		if c.AssigneeID != nil {
+			add(*c.AssigneeID, ReasonSLAMissed)
+			return out
+		}
+		for _, m := range members {
+			add(m, ReasonSLAMissed)
 		}
 	case EventMessage:
 		if e.ActorType == ActorSystem {

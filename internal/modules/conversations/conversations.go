@@ -111,6 +111,12 @@ type (
 	Automation = app.Automation
 	// Facts is what the conditions of a rule read about a conversation.
 	Facts = app.Facts
+	// SLAReader is the SLA module (spec 0034), which shows the running SLA of conversations.
+	SLAReader = app.SLAReader
+	// SLASummary is the SLA a conversation runs now.
+	SLASummary = app.SLASummary
+	// SLATarget is one target of it.
+	SLATarget = app.SLATarget
 )
 
 // WithAutomation returns a context in which the use cases act as the rule, with the rights
@@ -126,6 +132,7 @@ const (
 	TriggerConversationAssigned = app.TriggerConversationAssigned
 	TriggerConversationResolved = app.TriggerConversationResolved
 	TriggerConversationReopened = app.TriggerConversationReopened
+	TriggerSLAMissed            = app.TriggerSLAMissed
 )
 
 // NoticeConversationTyping is the Notice of an agent writing (spec 0028).
@@ -323,6 +330,9 @@ func (m *Module) UseNotifier(n Notifier) { m.svc.UseNotifier(n) }
 
 // UseAutomator connects the automations module (spec 0031), which imports this one.
 func (m *Module) UseAutomator(a Automator) { m.svc.UseAutomator(a) }
+
+// UseSLA connects the SLA module (spec 0034), which imports this one.
+func (m *Module) UseSLA(r SLAReader) { m.svc.UseSLA(r) }
 
 // FactsOf reads what the conditions of a rule need about a conversation, in the transaction
 // of ctx, without checking any permission (spec 0031). message nil takes the last message of

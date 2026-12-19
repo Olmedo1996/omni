@@ -93,3 +93,35 @@ func (s *Service) CanSee(ctx context.Context, conversation uuid.UUID) (bool, err
 	}
 	return true, nil
 }
+
+// SLATarget is one target of a running SLA: running, paused, hit or missed, with its due date
+// when it has one.
+type SLATarget struct {
+	Status string
+	DueAt  *time.Time
+}
+
+// SLASummary is the SLA a conversation runs now (spec 0034 §9), shown in the list and the
+// conversation.
+type SLASummary struct {
+	PolicyID                                uuid.UUID
+	PolicyName                              string
+	StartedAt                               time.Time
+	FirstResponse, NextResponse, Resolution SLATarget
+}
+
+// SLAReader is the SLA module (spec 0034), set late with UseSLA: the running SLA of each
+// conversation that has one, read in the transaction of ctx.
+type SLAReader interface {
+	Running(ctx context.Context, conversations []uuid.UUID) (map[uuid.UUID]SLASummary, error)
+}
+
+// UseSLA connects the SLA module, which imports this one.
+func (s *Service) UseSLA(r SLAReader) { s.d.SLA = r }
+
+func (s *Service) slaOf(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]SLASummary, error) {
+	if s.d.SLA == nil || len(ids) == 0 {
+		return nil, nil
+	}
+	return s.d.SLA.Running(ctx, ids)
+}

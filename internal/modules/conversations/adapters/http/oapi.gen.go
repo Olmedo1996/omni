@@ -529,6 +529,30 @@ func (e SendMessageRequestKind) Valid() bool {
 	}
 }
 
+// Defines values for SlaTargetStatusStatus.
+const (
+	Hit     SlaTargetStatusStatus = "hit"
+	Missed  SlaTargetStatusStatus = "missed"
+	Paused  SlaTargetStatusStatus = "paused"
+	Running SlaTargetStatusStatus = "running"
+)
+
+// Valid indicates whether the value is a known member of the SlaTargetStatusStatus enum.
+func (e SlaTargetStatusStatus) Valid() bool {
+	switch e {
+	case Hit:
+		return true
+	case Missed:
+		return true
+	case Paused:
+		return true
+	case Running:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WaitingReason.
 const (
 	AllAtLimit        WaitingReason = "all_at_limit"
@@ -730,6 +754,9 @@ type Conversation struct {
 	ReplyWindow *ReplyWindow `json:"reply_window,omitempty"`
 	ResolvedAt  *time.Time   `json:"resolved_at"`
 
+	// Sla The SLA a conversation runs now (spec 0034 §7).
+	Sla *ConversationSla `json:"sla,omitempty"`
+
 	// SnoozedUntil Spec 0031. Until when a snoozed conversation waits.
 	SnoozedUntil *time.Time         `json:"snoozed_until,omitempty"`
 	Status       ConversationStatus `json:"status"`
@@ -816,6 +843,21 @@ type ConversationList struct {
 
 // ConversationPriority defines model for ConversationPriority.
 type ConversationPriority string
+
+// ConversationSla The SLA a conversation runs now (spec 0034 §7).
+type ConversationSla struct {
+	// FirstResponse A target of the running SLA: its status and, while it runs, its deadline. status is null when the policy has no such target or it has not started (next response before the contact waits).
+	FirstResponse SlaTargetStatus `json:"first_response"`
+
+	// NextResponse A target of the running SLA: its status and, while it runs, its deadline. status is null when the policy has no such target or it has not started (next response before the contact waits).
+	NextResponse SlaTargetStatus    `json:"next_response"`
+	PolicyId     openapi_types.UUID `json:"policy_id"`
+	PolicyName   string             `json:"policy_name"`
+
+	// Resolution A target of the running SLA: its status and, while it runs, its deadline. status is null when the policy has no such target or it has not started (next response before the contact waits).
+	Resolution SlaTargetStatus `json:"resolution"`
+	StartedAt  time.Time       `json:"started_at"`
+}
 
 // FieldError defines model for FieldError.
 type FieldError struct {
@@ -1026,6 +1068,15 @@ type SetTeamRequest struct {
 	// TeamId The team, or null to take the conversation out of its team.
 	TeamId *openapi_types.UUID `json:"team_id"`
 }
+
+// SlaTargetStatus A target of the running SLA: its status and, while it runs, its deadline. status is null when the policy has no such target or it has not started (next response before the contact waits).
+type SlaTargetStatus struct {
+	DueAt  *time.Time             `json:"due_at"`
+	Status *SlaTargetStatusStatus `json:"status"`
+}
+
+// SlaTargetStatusStatus defines model for SlaTargetStatus.Status.
+type SlaTargetStatusStatus string
 
 // StartConversationRequest defines model for StartConversationRequest.
 type StartConversationRequest struct {

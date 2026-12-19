@@ -103,6 +103,7 @@ export const NotificationReason = {
   new_message: 'new_message',
   new_conversation: 'new_conversation',
   mention: 'mention',
+  sla_missed: 'sla_missed',
 } as const;
 
 export type NotificationActorType = typeof NotificationActorType[keyof typeof NotificationActorType];
@@ -148,6 +149,7 @@ export type NotificationPreferencesTypes = {
   new_message: NotificationMedia;
   new_conversation: NotificationMedia;
   mention: NotificationMedia;
+  sla_missed: NotificationMedia;
 };
 
 /**
@@ -1402,6 +1404,41 @@ export interface WidgetVisitor {
 }
 
 /**
+ * @nullable
+ */
+export type SlaTargetStatusStatus = typeof SlaTargetStatusStatus[keyof typeof SlaTargetStatusStatus] | null;
+
+
+export const SlaTargetStatusStatus = {
+  running: 'running',
+  paused: 'paused',
+  hit: 'hit',
+  missed: 'missed',
+} as const;
+
+/**
+ * A target of the running SLA: its status and, while it runs, its deadline. status is null when the policy has no such target or it has not started (next response before the contact waits).
+ */
+export interface SlaTargetStatus {
+  /** @nullable */
+  status: SlaTargetStatusStatus;
+  /** @nullable */
+  due_at: string | null;
+}
+
+/**
+ * The SLA a conversation runs now (spec 0034 §7).
+ */
+export interface ConversationSla {
+  policy_id: string;
+  policy_name: string;
+  started_at: string;
+  first_response: SlaTargetStatus;
+  next_response: SlaTargetStatus;
+  resolution: SlaTargetStatus;
+}
+
+/**
  * A conversation between a contact and a company through one inbox (spec 0011).
  */
 export interface Conversation {
@@ -1451,6 +1488,7 @@ export interface Conversation {
   waiting_since?: string;
   waiting_reason?: WaitingReason;
   visitor?: WidgetVisitor;
+  sla?: ConversationSla;
 }
 
 export interface ConversationList {
@@ -2419,41 +2457,6 @@ export interface SlaPolicyInput {
   business_hours?: boolean;
   /** The version the client read; required to edit (409 version_conflict when it changed). */
   version?: number;
-}
-
-/**
- * @nullable
- */
-export type SlaTargetStatusStatus = typeof SlaTargetStatusStatus[keyof typeof SlaTargetStatusStatus] | null;
-
-
-export const SlaTargetStatusStatus = {
-  running: 'running',
-  paused: 'paused',
-  hit: 'hit',
-  missed: 'missed',
-} as const;
-
-/**
- * A target of the running SLA: its status and, while it runs, its deadline. status is null when the policy has no such target or it has not started (next response before the contact waits).
- */
-export interface SlaTargetStatus {
-  /** @nullable */
-  status: SlaTargetStatusStatus;
-  /** @nullable */
-  due_at: string | null;
-}
-
-/**
- * The SLA a conversation runs now (spec 0034 §7).
- */
-export interface ConversationSla {
-  policy_id: string;
-  policy_name: string;
-  started_at: string;
-  first_response: SlaTargetStatus;
-  next_response: SlaTargetStatus;
-  resolution: SlaTargetStatus;
 }
 
 export interface ApplySlaInput {

@@ -241,9 +241,12 @@ type Deps struct {
 	Notifier Notifier
 	// Automator is the automations module (spec 0031), set late with UseAutomator.
 	Automator Automator
-	Clock     clock.Clock
-	IDs       interface{ New() uuid.UUID }
-	Logger    *slog.Logger
+	// SLA is the SLA module (spec 0034), set late with UseSLA; nil until then (then no
+	// conversation shows an SLA).
+	SLA    SLAReader
+	Clock  clock.Clock
+	IDs    interface{ New() uuid.UUID }
+	Logger *slog.Logger
 }
 
 // Service is the conversations use cases.

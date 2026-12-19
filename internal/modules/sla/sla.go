@@ -164,3 +164,23 @@ func (a authAdapter) Member(ctx context.Context) (app.Actor, error) {
 func (a authAdapter) Reports(ctx context.Context) (app.Actor, error) {
 	return a.actor(ctx, tenancy.PermReportsRead)
 }
+
+// Reader is the port the conversations module reads the running SLA through (bootstrap
+// passes it to conversations.UseSLA).
+func (m *Module) Reader() conversations.SLAReader { return reader{m} }
+
+type reader struct{ m *Module }
+
+func (r reader) Running(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]conversations.SLASummary, error) {
+	cur, err := r.m.Current(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]conversations.SLASummary, len(cur))
+	t := func(x Target) conversations.SLATarget { return conversations.SLATarget{Status: x.Status, DueAt: x.DueAt} }
+	for k, a := range cur {
+		out[k] = conversations.SLASummary{PolicyID: a.PolicyID, PolicyName: a.PolicyName, StartedAt: a.StartedAt,
+			FirstResponse: t(a.FirstResponse), NextResponse: t(a.NextResponse), Resolution: t(a.Resolution)}
+	}
+	return out, nil
+}

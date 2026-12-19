@@ -72,6 +72,7 @@ const (
 	ReasonNewMessage      = domain.ReasonNewMessage
 	ReasonNewConversation = domain.ReasonNewConversation
 	ReasonMention         = domain.ReasonMention
+	ReasonSLAMissed       = domain.ReasonSLAMissed
 )
 
 // Inserter enqueues jobs in the transaction of the context (*jobs.Client).
