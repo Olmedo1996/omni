@@ -66,7 +66,7 @@ Backlog: N1 (centro de notificaciones), N2 (tipos), N3 (preferencias por tipo y 
 1. Se crea la conversación. En la misma transacción se encola `notifications.fanout`.
 2. El job avisa a los miembros de la bandeja que tengan el tipo «conversación nueva» activo en algún medio (apagado por defecto). Si la asignación automática la asigna en el mismo momento, el asignado recibe «asignada» y los demás no reciben nada (§5.4).
 
-### Principal: me mencionan en una nota ((P2))
+### Principal: me mencionan en una nota (P2)
 1. Una persona escribe una nota con `@` y me elige de la lista (personas con acceso a la conversación).
 2. La nota se guarda con los ids mencionados. En la misma transacción se encola `notifications.fanout`.
 3. Recibo un aviso «te mencionaron» aunque la conversación no sea mía.
@@ -102,7 +102,7 @@ Backlog: N1 (centro de notificaciones), N2 (tipos), N3 (preferencias por tipo y 
 9. **Push** (P5): se manda a las suscripciones de la persona **en esa empresa**. El contenido es el motivo y el número de conversación con el nombre del contacto, la etiqueta `conversation:{id}` (reemplaza el anterior de la misma conversación) y la ruta de la conversación. Sin el texto de los mensajes. El service worker no muestra el aviso si hay una ventana del panel enfocada. Solo se aceptan endpoints HTTPS de servicios de push conocidos (Google, Mozilla, Microsoft, Apple); `PUSH_ALLOW_ANY_ENDPOINT=true` lo desactiva para pruebas locales y E2E. Como mucho 10 suscripciones por persona y empresa; la más vieja se reemplaza.
 10. **Acceso**: se comprueba al crear el aviso, al listarlo y antes de cada correo y push.
 11. **Retención** (P7): un barrido diario borra los avisos con `last_activity_at` de más de 30 días y deja como mucho 300 por persona y empresa (los más recientes).
-12. **Menciones** ((P2)): solo en notas; como mucho 10 personas por nota; solo personas de la empresa con acceso a la conversación (si no, 422 `invalid_mention`). Mencionarse a uno mismo no avisa.
+12. **Menciones** (P2): solo en notas; como mucho 10 personas por nota; solo personas de la empresa con acceso a la conversación (si no, 422 `invalid_mention`). Mencionarse a uno mismo no avisa.
 13. Los avisos nunca guardan texto de mensajes: solo ids, motivo, cuenta y horas.
 
 ## 6. Concurrencia e idempotencia
@@ -128,7 +128,7 @@ Backlog: N1 (centro de notificaciones), N2 (tipos), N3 (preferencias por tipo y 
 - `GET /api/v1/notifications/push-config` → `{public_key}` o `{public_key: null}` si no hay VAPID.
 - `POST /api/v1/notifications/push-subscriptions` `{endpoint, keys: {p256dh, auth}}` → 204. 409 `push_not_configured`; 422 `invalid_push_endpoint` (host no permitido, no HTTPS, claves mal formadas). Límite de peticiones por persona.
 - `DELETE /api/v1/notifications/push-subscriptions` `{endpoint}` → 204 (también si no existía).
-- Si P2 sale que sí: `POST /conversations/{id}/messages` con `kind: note` acepta `mention_ids` (hasta 10). 422 `invalid_mention`. Los mensajes de nota devuelven `mention_ids`.
+- (P2) `POST /conversations/{id}/messages` con `kind: note` acepta `mention_ids` (hasta 10). 422 `invalid_mention`. Los mensajes de nota devuelven `mention_ids`.
 
 ### Eventos realtime
 - `notification.changed` `{v, type, at}`: va **solo a la persona** del aviso (nuevo campo de enrutado `user_id` en el bus, que no se manda al cliente). El cliente vuelve a pedir el contador y, si la lista está abierta, la lista. No lleva ids de conversación para que un aviso no se cuele en otra pestaña con otra empresa activa: el enrutado comprueba empresa y persona.
@@ -156,7 +156,7 @@ Backlog: N1 (centro de notificaciones), N2 (tipos), N3 (preferencias por tipo y 
 
 - `notification_settings`: `tenant_id`, `user_id`, `sound_mode` (`off | mine | all`, por defecto `mine`), `sound_always` (por defecto falso: solo con la pestaña oculta); PK `(tenant_id, user_id)`.
 - `push_subscriptions`: `id`, `tenant_id`, `user_id`, `endpoint_hash` (SHA-256 del endpoint), `endpoint`, `p256dh`, `auth` (endpoint y claves cifrados con `credcrypt`, porque con ellos cualquiera puede mandar pushes a ese navegador), `user_agent` (familia del navegador, para que la persona reconozca sus dispositivos), `created_at`, `last_used_at`. `UNIQUE (tenant_id, endpoint_hash)`.
-- Si P2 sale que sí: `messages.mention_ids uuid[]` (nulo salvo en notas con menciones).
+- (P2) `messages.mention_ids uuid[]` (nulo salvo en notas con menciones).
 - Al salir una persona de la empresa: se borran sus filas de las cuatro tablas en esa empresa, en la misma transacción que la baja.
 - Configuración nueva: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (las genera `omni config secrets`; sin ellas no hay push), `NOTIFY_EMAIL_DELAY` (5m), `PUSH_ALLOW_ANY_ENDPOINT` (falso).
 
@@ -184,7 +184,7 @@ Diseño como libredesk: discreto, sin modales para lo cotidiano.
   - Sonido: «Sonar con avisos de» (ninguno, mis conversaciones, todos) y «Sonar aunque la pestaña esté a la vista». Botón «Probar sonido».
   - Si el correo no está verificado, un aviso con enlace a verificarlo.
 - **Sonido** (P6): un sonido corto al llegar un aviso nuevo que cumpla las preferencias; solo con la pestaña oculta salvo la opción «siempre». Una vez por aviso, sin repetición.
-- **Notas con mención** ((P2)): en el editor de notas, `@` abre una lista de personas con acceso a la conversación (filtrable con el teclado, como el menú `/` de respuestas guardadas). La nota muestra la mención resaltada.
+- **Notas con mención** (P2): en el editor de notas, `@` abre una lista de personas con acceso a la conversación (filtrable con el teclado, como el menú `/` de respuestas guardadas). La nota muestra la mención resaltada.
 - i18n es/en; nada de texto literal en `.tsx`.
 
 ### 9.1 Instalar el panel (PWA)
