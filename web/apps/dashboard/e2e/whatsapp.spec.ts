@@ -830,6 +830,8 @@ test('an agent finds a message with /, opens it marked in its conversation, and 
     await create();
     await expect(page.getByRole('heading', { name })).toBeVisible();
   }
+  // A new inbox opens on its settings tab; the webhook URL is on Connection.
+  await page.getByRole('tab', { name: 'Conexión' }).click();
   const webhook = await page.getByRole('textbox', { name: 'URL del webhook' }).inputValue();
   expect((await page.request.post(`${META}/_fake/webhook`, { data: { url: webhook } })).ok()).toBe(true);
 
