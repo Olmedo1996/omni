@@ -50,6 +50,7 @@ const message = (over: Record<string, unknown> = {}) => ({
   content_type: 'text',
   created_at: '2026-12-10T10:00:00Z',
   attachments: [],
+  mentionIds: [],
   ...over,
 });
 const file = (over: Record<string, unknown> = {}) => ({

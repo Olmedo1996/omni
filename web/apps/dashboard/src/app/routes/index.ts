@@ -5,6 +5,7 @@ import { createContactsRoutes } from '@/modules/contacts';
 import { createConversationsRoutes } from '@/modules/conversations';
 import { createIdentityRoutes } from '@/modules/identity';
 import { createInboxesRoutes } from '@/modules/inboxes';
+import { createNotificationsRoutes } from '@/modules/notifications';
 import { createRepliesRoutes } from '@/modules/replies';
 import { createSsoRoutes } from '@/modules/sso';
 import { createTeamsRoutes } from '@/modules/teams';
@@ -48,6 +49,7 @@ export const routeTree = rootRoute.addChildren([
         ...createRepliesRoutes(tenancy.tenantLayout),
         ...sso.settings(tenancy.tenantLayout),
         ...createContactsRoutes(tenancy.tenantLayout),
+        ...createNotificationsRoutes(tenancy.tenantLayout),
       ]),
     ]),
   ]),

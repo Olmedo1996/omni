@@ -20,6 +20,7 @@ import {
 import { lazy, type ReactNode, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Attachment, ContentType, Message } from '../../domain/conversation';
+import { splitMentions } from '../../domain/mentions';
 import { cx as cn } from '../view-models/classes';
 import { useDateText } from '../view-models/dates';
 import { LocationCard } from './location-card';
@@ -90,9 +91,32 @@ function ContentLabel({ m }: { m: Message }) {
 }
 
 interface FileProps {
+  /** Names of the company's people by id, to highlight a note's mentions (spec 0030). */
+  people?: ReadonlyMap<string, string>;
   tilesUrl: string;
   settingsLink?: ReactNode;
   onOpenImage: (images: Attachment[], index: number) => void;
+}
+
+/** The text of a message; a note shows the people it mentions highlighted. */
+function Body({ m, people }: { m: Message; people?: ReadonlyMap<string, string> }) {
+  if (m.kind !== 'note' || m.mentionIds.length === 0 || !people) return <>{m.body}</>;
+  const names = m.mentionIds.map((id) => people.get(id) ?? '');
+  return (
+    <>
+      {splitMentions(m.body, names).map((part, i) =>
+        part.mention ? (
+          // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one text never move.
+          <mark key={i} className="rounded bg-primary/15 px-0.5 font-medium text-foreground">
+            {part.text}
+          </mark>
+        ) : (
+          // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one text never move.
+          <span key={i}>{part.text}</span>
+        ),
+      )}
+    </>
+  );
 }
 
 function Bubble({ m, files }: { m: Message; files: FileProps }) {
@@ -130,7 +154,7 @@ function Bubble({ m, files }: { m: Message; files: FileProps }) {
           <LocationCard location={m.location} tilesUrl={files.tilesUrl} />
         ) : (
           // The body of a location is only its name and address as text: the card already shows them.
-          m.body
+          <Body m={m} people={files.people} />
         )}
         {m.contentType === 'unsupported' ? (
           <span className="block text-xs opacity-80">{t('conversations.content.unsupportedHelp')}</span>
@@ -152,6 +176,7 @@ export function Thread({
   onOlder,
   tilesUrl = '',
   settingsLink,
+  people,
 }: {
   messages: readonly Message[];
   loading: boolean;
@@ -162,10 +187,17 @@ export function Thread({
   tilesUrl?: string;
   /** Link to the inbox settings, shown with a file the inbox did not accept; only for admins. */
   settingsLink?: ReactNode;
+  /** Names of the company's people by id, for the mentions of notes (spec 0030). */
+  people?: ReadonlyMap<string, string>;
 }) {
   const { t } = useTranslation();
   const [viewing, setViewing] = useState<{ images: Attachment[]; index: number } | null>(null);
-  const files: FileProps = { tilesUrl, settingsLink, onOpenImage: (images, index) => setViewing({ images, index }) };
+  const files: FileProps = {
+    people,
+    tilesUrl,
+    settingsLink,
+    onOpenImage: (images, index) => setViewing({ images, index }),
+  };
   if (loading) {
     return (
       <div className="flex flex-1 flex-col gap-3 p-4" aria-busy="true">

@@ -20,6 +20,7 @@ export const common = {
     signIn: 'Inicio de sesión',
     contacts: 'Contactos',
     profile: 'Perfil',
+    notifications: 'Avisos',
   },
   notFound: { title: 'Página no encontrada', body: 'La dirección no existe o cambió.', home: 'Ir al inicio' },
   routeError: { title: 'No se pudo cargar la página', body: 'Revisa tu conexión e inténtalo de nuevo.' },

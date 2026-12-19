@@ -2,7 +2,7 @@ import { Button } from '@omni/ui/components/button';
 import { FormError } from '@omni/ui/components/form-alert';
 import { Textarea } from '@omni/ui/components/textarea';
 import { ClockIcon, FileTextIcon, MessageSquareTextIcon, PaperclipIcon } from 'lucide-react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   type ChannelFeatures,
@@ -14,12 +14,14 @@ import {
   windowAt,
 } from '../../domain/conversation';
 import { AttachmentNotSupportedError, NewMessagesError } from '../../domain/errors';
+import { filterMentionables, type Mentionable, type MentionQuery, mentionAt, mentionIds } from '../../domain/mentions';
 import { cx as cn } from '../view-models/classes';
 import { useDateText } from '../view-models/dates';
 import { addDrafts, canSend, type DraftFile, draftIds, markUnsupported, settleDraft } from '../view-models/drafts';
 import { useBytesText } from '../view-models/files';
 import { errorMessage } from '../view-models/messages';
 import { ComposerFiles } from './composer-files';
+import { MentionMenu } from './mention-menu';
 
 /** Longest text the composer takes when the channel sets no limit (messages.body). */
 const MAX_BODY = 20000;
@@ -121,6 +123,7 @@ export function Composer({
   send,
   onTyping,
   files: filesSlot,
+  mentionables,
 }: {
   lastSeenSeq: number;
   disabledHint: string | null;
@@ -138,6 +141,8 @@ export function Composer({
   /** Called as the person writes a reply, never a note: the contact may see them typing. */
   onTyping?: () => void;
   files?: ComposerFilesSlot;
+  /** Who a note can mention (spec 0030): `@` opens the list. Without it, `@` is plain text. */
+  mentionables?: readonly Mentionable[];
 }) {
   const { t } = useTranslation();
   const [kind, setKind] = useState<MessageKind>('message');
@@ -160,6 +165,10 @@ export function Composer({
   const [dragging, setDragging] = useState(false);
   const filePicker = useRef<HTMLInputElement>(null);
   const bytes = useBytesText();
+  const [mention, setMention] = useState<MentionQuery | null>(null);
+  const [mentionActive, setMentionActive] = useState(0);
+  const [picked, setPicked] = useState<Mentionable[]>([]);
+  const mentionListId = useId();
 
   // The palette's "Insert reply…": a `/` on a new line and the menu open.
   const asked = useRef(openReplies);
@@ -179,7 +188,52 @@ export function Composer({
 
   const menuOpen = replyMenu !== undefined && slash !== null && !closed;
 
-  const track = (text: string, caret: number) => setSlash(replyMenu ? slashAt(text, caret) : null);
+  const mentionOpen = kind === 'note' && mentionables !== undefined && mention !== null;
+  const mentionMatches = mentionOpen ? filterMentionables(mentionables, mention.query) : [];
+
+  const track = (text: string, caret: number) => {
+    setSlash(replyMenu ? slashAt(text, caret) : null);
+    const next = kind === 'note' && mentionables ? mentionAt(text, caret) : null;
+    setMention((cur) => (cur?.start === next?.start && cur?.query === next?.query ? cur : next));
+    if (next?.query !== mention?.query) setMentionActive(0);
+  };
+
+  /** Puts `@Name ` in place of `@query` and remembers who it is. */
+  const pickMention = (p: Mentionable) => {
+    if (!mention) return;
+    const caret = area.current?.selectionStart ?? body.length;
+    const text = `@${p.displayName} `;
+    const next = (body.slice(0, mention.start) + text + body.slice(Math.max(caret, mention.start))).slice(0, maxLength);
+    const at = mention.start + text.length;
+    setBody(next);
+    setMention(null);
+    setPicked((cur) => (cur.some((x) => x.userId === p.userId) ? cur : [...cur, p]));
+    requestAnimationFrame(() => {
+      area.current?.focus();
+      area.current?.setSelectionRange(at, at);
+    });
+  };
+
+  /** Arrow keys, Enter, Tab and Escape while the `@` list is open; true when it used the key. */
+  const mentionKey = (key: string): boolean => {
+    if (!mentionOpen) return false;
+    if (key === 'Escape') {
+      setMention(null);
+      return true;
+    }
+    if (mentionMatches.length === 0) return false;
+    if (key === 'ArrowDown' || key === 'ArrowUp') {
+      const step = key === 'ArrowDown' ? 1 : -1;
+      setMentionActive((i) => (i + step + mentionMatches.length) % mentionMatches.length);
+      return true;
+    }
+    if (key === 'Enter' || key === 'Tab') {
+      const p = mentionMatches[Math.min(mentionActive, mentionMatches.length - 1)];
+      if (p) pickMention(p);
+      return true;
+    }
+    return false;
+  };
 
   /** Opens the menu with a `/` at the start of a line, at the end of the text. */
   function startReply() {
@@ -254,10 +308,12 @@ export function Composer({
     setError(null);
     try {
       const attachmentIds = draftIds(files);
+      const mentioned = kind === 'note' ? mentionIds(text, picked) : [];
       await send({
         kind,
         body: text,
         ...(attachmentIds.length > 0 ? { attachmentIds } : {}),
+        ...(mentioned.length > 0 ? { mentionIds: mentioned } : {}),
         clientMessageId: draftId.current,
         lastSeenSeq,
       });
@@ -265,6 +321,7 @@ export function Composer({
       setFiles([]);
       setNotice(null);
       setInserted([]);
+      setPicked([]);
       draftId.current = crypto.randomUUID();
     } catch (e) {
       setError(e);
@@ -319,7 +376,10 @@ export function Composer({
                 size="sm"
                 variant={k === kind ? 'secondary' : 'ghost'}
                 aria-pressed={k === kind}
-                onClick={() => setKind(k)}
+                onClick={() => {
+                  setKind(k);
+                  setMention(null);
+                }}
               >
                 {k === 'message' ? t('conversations.composer.reply') : t('conversations.composer.noteTab')}
               </Button>
@@ -352,11 +412,24 @@ export function Composer({
                   },
                 })
               : null}
+            {mentionOpen ? (
+              <MentionMenu
+                id={mentionListId}
+                people={mentionMatches}
+                active={mentionActive}
+                onPick={pickMention}
+                onHover={setMentionActive}
+              />
+            ) : null}
             <Textarea
               ref={area}
               aria-label={t('conversations.composer.label')}
-              aria-autocomplete={replyMenu ? 'list' : undefined}
-              aria-expanded={replyMenu ? menuOpen : undefined}
+              aria-autocomplete={replyMenu || mentionables ? 'list' : undefined}
+              aria-expanded={replyMenu || mentionables ? menuOpen || mentionOpen : undefined}
+              aria-controls={mentionOpen && mentionMatches.length > 0 ? mentionListId : undefined}
+              aria-activedescendant={
+                mentionOpen && mentionMatches.length > 0 ? `${mentionListId}-${mentionActive}` : undefined
+              }
               value={body}
               maxLength={maxLength}
               rows={3}
@@ -377,10 +450,17 @@ export function Composer({
                 e.preventDefault();
                 addFiles(pasted);
               }}
-              onBlur={() => setSlash(null)}
+              onBlur={() => {
+                setSlash(null);
+                setMention(null);
+              }}
               onKeyDown={(e) => {
                 const modified = e.ctrlKey || e.metaKey || e.altKey || e.shiftKey;
                 if (menuOpen && !modified && menuKeys.current?.(e.key)) {
+                  e.preventDefault();
+                  return;
+                }
+                if (!modified && mentionKey(e.key)) {
                   e.preventDefault();
                   return;
                 }

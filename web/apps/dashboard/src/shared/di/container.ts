@@ -3,7 +3,6 @@
 // only place outside a module allowed to import the module's adapters and use cases.
 
 import type { AssignmentsApiPort } from '@/modules/assignments/ports/assignments-api-port';
-import { HttpContactsApiAdapter } from '@/modules/contacts/adapters/http-contacts-api-adapter';
 import {
   type AddNote,
   type BlockContact,
@@ -92,6 +91,7 @@ import {
 import type { InboxesApiPort } from '@/modules/inboxes/ports/inboxes-api-port';
 import type { WebchatApiPort } from '@/modules/inboxes/ports/webchat-api-port';
 import type { WebhooksApiPort } from '@/modules/inboxes/ports/webhooks-api-port';
+import type { NotificationsApiPort } from '@/modules/notifications/ports/notifications-api-port';
 import type { RepliesApiPort } from '@/modules/replies/ports/replies-api-port';
 import { HttpSsoApiAdapter } from '@/modules/sso/adapters/http-sso-api-adapter';
 import { installSsoRequiredRedirect } from '@/modules/sso/adapters/sso-required';
@@ -178,6 +178,8 @@ export interface Container {
   assignments: AssignmentsApiPort;
   /** Webhook diagnostics of an inbox (spec 0017); used directly, no use-case wrappers. */
   webhooks: WebhooksApiPort;
+  /** The person's notices, preferences and browser pushes (spec 0030): plain calls. */
+  notifications: NotificationsApiPort;
   /** Settings and installation of a web widget inbox (spec 0028); used directly. */
   webchat: WebchatApiPort;
   contacts: {
@@ -272,6 +274,7 @@ export interface ContainerPorts {
   conversationsApi: ConversationsApiPort;
   repliesApi: RepliesApiPort;
   assignmentsApi: AssignmentsApiPort;
+  notificationsApi: NotificationsApiPort;
   webhooksApi: WebhooksApiPort;
   webchatApi: WebchatApiPort;
   teamsApi: TeamsApiPort;
@@ -288,7 +291,13 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
       lazyPort(() =>
         import('@/modules/inboxes/adapters/http-inboxes-api-adapter').then((m) => new m.HttpInboxesApiAdapter()),
       ),
-    contactsApi: overrides.contactsApi ?? new HttpContactsApiAdapter(),
+    // Lazy since spec 0030 (ADR-0023 budget): contacts are read by the inbox and the contacts
+    // page, both lazy pages.
+    contactsApi:
+      overrides.contactsApi ??
+      lazyPort(() =>
+        import('@/modules/contacts/adapters/http-contacts-api-adapter').then((m) => new m.HttpContactsApiAdapter()),
+      ),
     conversationsApi:
       overrides.conversationsApi ??
       lazyPort(() =>
@@ -306,6 +315,13 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
       lazyPort(() =>
         import('@/modules/assignments/adapters/http-assignments-api-adapter').then(
           (m) => new m.HttpAssignmentsApiAdapter(),
+        ),
+      ),
+    notificationsApi:
+      overrides.notificationsApi ??
+      lazyPort(() =>
+        import('@/modules/notifications/adapters/http-notifications-api-adapter').then(
+          (m) => new m.HttpNotificationsApiAdapter(),
         ),
       ),
     webhooksApi:
@@ -345,6 +361,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
     conversations: ports.conversationsApi,
     replies: ports.repliesApi,
     assignments: ports.assignmentsApi,
+    notifications: ports.notificationsApi,
     webhooks: ports.webhooksApi,
     webchat: ports.webchatApi,
     sso: ports.ssoApi,
