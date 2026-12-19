@@ -147,7 +147,8 @@ function AppSidebar() {
         </nav>
       </SidebarContent>
       <SidebarFooter>
-        <div className="flex items-center gap-1">
+        {/* Side by side when open; stacked when the menu shows only icons, so both fit. */}
+        <div className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col-reverse">
           <div className="min-w-0 flex-1">
             <UserMenuSlot extra={<InstallMenuEntry />} />
           </div>
