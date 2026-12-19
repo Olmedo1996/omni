@@ -574,3 +574,112 @@ test('a contact sends a picture, a location and a ZIP, and the agent sees each o
   await page.getByRole('button', { name: 'Sí, archivar' }).click();
   await expect(page.getByRole('heading', { name: 'Bandejas' })).toBeVisible();
 });
+
+// Spec 0030 runs here too, for the same reason: it needs conversations on the fake number.
+test('an assigned agent sees the notice on the bell, reads it, and a medium turned off stays quiet', async ({
+  page,
+  browser,
+}) => {
+  const up = await page.request.get(`${META}/_fake/sent`).catch(() => null);
+  test.skip(!up?.ok(), 'the fake Meta is not running (make whatsapp-fake)');
+  await page.request.post(`${META}/_fake/token`, { data: { token: TOKEN, ok: true } });
+
+  const stamp = Date.now();
+  const name = `WhatsApp avisos ${stamp}`;
+  const contact = { name: `Gema Avisos ${stamp}`, from: `549119${String(stamp).slice(-7)}` };
+
+  await login(page);
+  await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
+  await useDemoCompany(page);
+  const agent = await newAgent(page, browser);
+
+  const create = async () => {
+    await page.goto('/settings/inboxes/new');
+    await page.getByRole('radio', { name: 'WhatsApp' }).check();
+    await page.getByRole('button', { name: 'Siguiente' }).click();
+    await page.getByLabel('Identificador del número de teléfono').fill('100000000000001');
+    await page.getByLabel('Identificador de la cuenta de WhatsApp Business').fill('200000000000001');
+    await page.getByLabel('Token de acceso').fill(TOKEN);
+    await page.getByLabel('Clave secreta de la app').fill(APP_SECRET);
+    await page.getByRole('button', { name: 'Siguiente' }).click();
+    await page.getByLabel('Nombre', { exact: true }).fill(name);
+    await page.getByRole('button', { name: 'Siguiente' }).click();
+    await page.getByRole('checkbox', { name: new RegExp(agent.name) }).check();
+    await page.getByRole('button', { name: 'Crear bandeja' }).click();
+  };
+  await create();
+  const taken = page.getByRole('link', { name: 'Ver la bandeja que la tiene' });
+  await expect(page.getByRole('heading', { name }).or(taken)).toBeVisible();
+  if (await taken.isVisible()) {
+    await taken.click();
+    await page.getByRole('button', { name: 'Archivar bandeja' }).click();
+    await page.getByRole('button', { name: 'Sí, archivar' }).click();
+    await expect(page.getByRole('heading', { name: 'Bandejas' })).toBeVisible();
+    await create();
+    await expect(page.getByRole('heading', { name })).toBeVisible();
+  }
+  // The admin hands the conversation over by hand below.
+  await turnOffAutoAssign(page);
+  await page.getByRole('tab', { name: 'Conexión' }).click();
+  const webhook = await page.getByRole('textbox', { name: 'URL del webhook' }).inputValue();
+  expect((await page.request.post(`${META}/_fake/webhook`, { data: { url: webhook } })).ok()).toBe(true);
+  const write = async (text: string) => {
+    const inbound = await page.request.post(`${META}/_fake/inbound`, {
+      data: { from: contact.from, name: contact.name, text },
+    });
+    expect(((await inbound.json()) as { omni_status: number }).omni_status).toBe(200);
+  };
+
+  // An unassigned conversation gives the agent nothing: new conversations are off by default.
+  await write('Hola, ¿me ayudan?');
+  const bell = agent.page.getByTestId('notification-bell');
+  await expect(bell).toHaveAccessibleName('Avisos');
+
+  // The admin assigns it to the agent: one notice on the bell, live.
+  await page.goto('/');
+  await page.locator('[data-conversation-id]').filter({ hasText: contact.name }).getByRole('link').click();
+  await expect(page.locator('header').getByRole('heading')).toHaveText(contact.name);
+  await page.locator('header').getByRole('button', { name: 'Asignar' }).click();
+  await page.getByRole('menuitem', { name: agent.name }).click();
+  await expect(page.locator('header').getByText(`Asignada a: ${agent.name}`)).toBeVisible();
+  // The bell follows the change live; a reload covers a slow job without hiding a missing one.
+  await expect(async () => {
+    await agent.page.reload();
+    await expect(bell).toHaveAccessibleName('Avisos: 1 sin leer', { timeout: 5_000 });
+  }).toPass({ timeout: 30_000 });
+
+  // From the center to the conversation: the notice is read and the bell is empty again.
+  await bell.click();
+  const center = agent.page.getByRole('dialog', { name: 'Avisos' });
+  await expect(center.getByText('Te asignaron esta conversación')).toBeVisible();
+  await center.getByRole('button', { name: new RegExp(contact.name) }).click();
+  await expect(agent.page.locator('header').getByRole('heading')).toHaveText(contact.name);
+  await expect(bell).toHaveAccessibleName('Avisos');
+
+  // The agent turns off new messages on the panel: the next message adds nothing.
+  await agent.page.goto('/settings/notifications');
+  await agent.page.getByRole('checkbox', { name: 'Mensaje nuevo en mis conversaciones por Panel' }).uncheck();
+  await agent.page.getByRole('button', { name: 'Guardar' }).click();
+  await expect(agent.page.getByText('Preferencias guardadas.')).toBeVisible();
+  await write('¿Siguen ahí?');
+  await agent.page.goto('/');
+  await expect(agent.page.locator('[data-conversation-id]').filter({ hasText: contact.name })).toContainText(
+    '¿Siguen ahí?',
+  );
+  // The notice job runs right after the message; give it the time a live notice takes above.
+  await agent.page.waitForTimeout(3_000);
+  await agent.page.reload();
+  await expect(bell).toHaveAccessibleName('Avisos');
+
+  // Leave the fake number free and the company as it was.
+  await page.goto('/settings/inboxes');
+  await page.getByRole('link', { name: `Abrir ${name}` }).click();
+  await page.getByRole('button', { name: 'Archivar bandeja' }).click();
+  await page.getByRole('button', { name: 'Sí, archivar' }).click();
+  await expect(page.getByRole('heading', { name: 'Bandejas' })).toBeVisible();
+  await page.goto('/settings/members');
+  await page.getByRole('button', { name: `Quitar a ${agent.name}` }).click();
+  await page.getByRole('button', { name: 'Sí, quitar' }).click();
+  await expect(page.getByText(agent.email)).toHaveCount(0);
+  await agent.context.close();
+});

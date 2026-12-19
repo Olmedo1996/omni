@@ -60,7 +60,7 @@ export const DEMO_OPTION = `${DEMO_COMPANY} · Administrador/a`;
 export const companyBlock = (page: Page) => page.locator('[data-slot="sidebar-header"]');
 
 /** The button of the user menu, at the bottom of the menu. */
-export const userMenu = (page: Page) => page.locator('[data-slot="sidebar-footer"]').getByRole('button');
+export const userMenu = (page: Page) => page.locator('[data-slot="sidebar-footer"] [data-slot="sidebar-menu-button"]');
 
 export async function logout(page: Page) {
   await userMenu(page).click();
