@@ -101,6 +101,12 @@ func (m *Module) WorkingTime(ctx context.Context, inbox uuid.UUID) (func(from, t
 	return m.svc.WorkingTime(ctx, inbox)
 }
 
+// BusinessClock returns the clock of the inbox's business hours, in the transaction of ctx
+// (spec 0034).
+func (m *Module) BusinessClock(ctx context.Context, inbox uuid.UUID) (func(from time.Time, seconds float64) (time.Time, bool), func(from, to time.Time) float64, error) {
+	return m.svc.BusinessClock(ctx, inbox)
+}
+
 // AddWorkers registers the evaluation of events and the daily purge of the history.
 func (m *Module) AddWorkers(ws *jobs.Workers) { ajobs.AddWorkers(ws, m.svc) }
 

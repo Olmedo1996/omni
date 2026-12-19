@@ -16,6 +16,7 @@ import type {
   AddInboxMembersRequest,
   AddTeamMembersRequest,
   ApplyMacroRequest,
+  ApplySlaInput,
   AssignConversationRequest,
   AssignmentQueue,
   AttachmentSettings,
@@ -39,6 +40,7 @@ import type {
   CannedReplyList,
   ChangePasswordRequest,
   CloneAutomationRequest,
+  ConflictResponse,
   Contact,
   ContactEventList,
   ContactList,
@@ -48,6 +50,7 @@ import type {
   ConversationCounts,
   ConversationEventList,
   ConversationList,
+  ConversationSla,
   CreateAuthProviderRequest,
   CreateContactRequest,
   CreateInboxRequest,
@@ -66,6 +69,7 @@ import type {
   GetReportsLiveTeamsParams,
   GetReportsMeParams,
   GetReportsSeriesParams,
+  GetReportsSlaParams,
   GetReportsSummaryParams,
   GetReportsTeamsParams,
   Health,
@@ -89,6 +93,7 @@ import type {
   ListInboxesParams,
   ListNotificationsParams,
   ListRepliesParams,
+  ListSlaPoliciesParams,
   ListWebhookReceiptsParams,
   LoginRequest,
   Macro,
@@ -146,6 +151,10 @@ import type {
   SetupRequest,
   SetupStatus,
   SignupRequest,
+  SlaPolicy,
+  SlaPolicyInput,
+  SlaPolicyList,
+  SlaReport,
   SsoCallbackParams,
   StartConversationRequest,
   StartSSOLoginParams,
@@ -10997,6 +11006,479 @@ export const getReportsMe = async (params: GetReportsMeParams, options?: Paramet
   {
     ...options,
     method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getReportsSlaResponse200 = {
+  data: SlaReport
+  status: 200
+}
+
+export type getReportsSlaResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getReportsSlaResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getReportsSlaResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type getReportsSlaResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getReportsSlaResponseSuccess = (getReportsSlaResponse200) & {
+  headers: Headers;
+};
+export type getReportsSlaResponseError = (getReportsSlaResponse401 | getReportsSlaResponse403 | getReportsSlaResponse422 | getReportsSlaResponse429) & {
+  headers: Headers;
+};
+
+export type getReportsSlaResponse = (getReportsSlaResponseSuccess | getReportsSlaResponseError)
+
+export const getGetReportsSlaUrl = (params: GetReportsSlaParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/reports/sla?${stringifiedParams}` : `/api/v1/reports/sla`
+}
+
+/**
+ * Cycles of SLA started in the range, hit and missed among those that ended, misses and their list, newest first (spec 0034 §9). Permission reports.read.
+ * @summary SLA report
+ */
+export const getReportsSla = async (params: GetReportsSlaParams, options?: Parameters<typeof customFetch>[1]): Promise<getReportsSlaResponse> => {
+
+  return customFetch<getReportsSlaResponse>(getGetReportsSlaUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listSlaPoliciesResponse200 = {
+  data: SlaPolicyList
+  status: 200
+}
+
+export type listSlaPoliciesResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listSlaPoliciesResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listSlaPoliciesResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listSlaPoliciesResponseSuccess = (listSlaPoliciesResponse200) & {
+  headers: Headers;
+};
+export type listSlaPoliciesResponseError = (listSlaPoliciesResponse401 | listSlaPoliciesResponse403 | listSlaPoliciesResponse409) & {
+  headers: Headers;
+};
+
+export type listSlaPoliciesResponse = (listSlaPoliciesResponseSuccess | listSlaPoliciesResponseError)
+
+export const getListSlaPoliciesUrl = (params?: ListSlaPoliciesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/sla-policies?${stringifiedParams}` : `/api/v1/sla-policies`
+}
+
+/**
+ * The SLA policies of the company (spec 0034). Every member sees them, to understand the label of a conversation; archived ones only when asked.
+ * @summary SLA policies
+ */
+export const listSlaPolicies = async (params?: ListSlaPoliciesParams, options?: Parameters<typeof customFetch>[1]): Promise<listSlaPoliciesResponse> => {
+
+  return customFetch<listSlaPoliciesResponse>(getListSlaPoliciesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createSlaPolicyResponse201 = {
+  data: SlaPolicy
+  status: 201
+}
+
+export type createSlaPolicyResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type createSlaPolicyResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type createSlaPolicyResponse409 = {
+  data: ConflictResponse
+  status: 409
+}
+
+export type createSlaPolicyResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type createSlaPolicyResponseSuccess = (createSlaPolicyResponse201) & {
+  headers: Headers;
+};
+export type createSlaPolicyResponseError = (createSlaPolicyResponse401 | createSlaPolicyResponse403 | createSlaPolicyResponse409 | createSlaPolicyResponse422) & {
+  headers: Headers;
+};
+
+export type createSlaPolicyResponse = (createSlaPolicyResponseSuccess | createSlaPolicyResponseError)
+
+export const getCreateSlaPolicyUrl = () => {
+
+
+
+
+  return `/api/v1/sla-policies`
+}
+
+/**
+ * Permission sla.manage (administrators). At least one target, each between 1 minute and 30 days.
+ * @summary Create an SLA policy
+ */
+export const createSlaPolicy = async (slaPolicyInput: SlaPolicyInput, options?: Parameters<typeof customFetch>[1]): Promise<createSlaPolicyResponse> => {
+
+  return customFetch<createSlaPolicyResponse>(getCreateSlaPolicyUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(slaPolicyInput)
+  }
+);}
+
+
+
+export type updateSlaPolicyResponse200 = {
+  data: SlaPolicy
+  status: 200
+}
+
+export type updateSlaPolicyResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateSlaPolicyResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type updateSlaPolicyResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type updateSlaPolicyResponse409 = {
+  data: ConflictResponse
+  status: 409
+}
+
+export type updateSlaPolicyResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type updateSlaPolicyResponseSuccess = (updateSlaPolicyResponse200) & {
+  headers: Headers;
+};
+export type updateSlaPolicyResponseError = (updateSlaPolicyResponse401 | updateSlaPolicyResponse403 | updateSlaPolicyResponse404 | updateSlaPolicyResponse409 | updateSlaPolicyResponse422) & {
+  headers: Headers;
+};
+
+export type updateSlaPolicyResponse = (updateSlaPolicyResponseSuccess | updateSlaPolicyResponseError)
+
+export const getUpdateSlaPolicyUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/sla-policies/${id}`
+}
+
+/**
+ * Permission sla.manage. version is the one the client read. The conversations that already have the policy keep the targets they were given (§15 P3).
+ * @summary Edit an SLA policy
+ */
+export const updateSlaPolicy = async (id: string,
+    slaPolicyInput: SlaPolicyInput, options?: Parameters<typeof customFetch>[1]): Promise<updateSlaPolicyResponse> => {
+
+  return customFetch<updateSlaPolicyResponse>(getUpdateSlaPolicyUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(slaPolicyInput)
+  }
+);}
+
+
+
+export type archiveSlaPolicyResponse200 = {
+  data: SlaPolicy
+  status: 200
+}
+
+export type archiveSlaPolicyResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type archiveSlaPolicyResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type archiveSlaPolicyResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type archiveSlaPolicyResponseSuccess = (archiveSlaPolicyResponse200) & {
+  headers: Headers;
+};
+export type archiveSlaPolicyResponseError = (archiveSlaPolicyResponse401 | archiveSlaPolicyResponse403 | archiveSlaPolicyResponse404) & {
+  headers: Headers;
+};
+
+export type archiveSlaPolicyResponse = (archiveSlaPolicyResponseSuccess | archiveSlaPolicyResponseError)
+
+export const getArchiveSlaPolicyUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/sla-policies/${id}/archive`
+}
+
+/**
+ * Permission sla.manage. It can no longer be applied; conversations that have it keep it until their cycle ends.
+ * @summary Archive an SLA policy
+ */
+export const archiveSlaPolicy = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<archiveSlaPolicyResponse> => {
+
+  return customFetch<archiveSlaPolicyResponse>(getArchiveSlaPolicyUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type restoreSlaPolicyResponse200 = {
+  data: SlaPolicy
+  status: 200
+}
+
+export type restoreSlaPolicyResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type restoreSlaPolicyResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type restoreSlaPolicyResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type restoreSlaPolicyResponseSuccess = (restoreSlaPolicyResponse200) & {
+  headers: Headers;
+};
+export type restoreSlaPolicyResponseError = (restoreSlaPolicyResponse401 | restoreSlaPolicyResponse403 | restoreSlaPolicyResponse404) & {
+  headers: Headers;
+};
+
+export type restoreSlaPolicyResponse = (restoreSlaPolicyResponseSuccess | restoreSlaPolicyResponseError)
+
+export const getRestoreSlaPolicyUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/sla-policies/${id}/restore`
+}
+
+/**
+ * Permission sla.manage.
+ * @summary Restore an archived SLA policy
+ */
+export const restoreSlaPolicy = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<restoreSlaPolicyResponse> => {
+
+  return customFetch<restoreSlaPolicyResponse>(getRestoreSlaPolicyUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type applyConversationSlaResponse200 = {
+  data: ConversationSla
+  status: 200
+}
+
+export type applyConversationSlaResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type applyConversationSlaResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type applyConversationSlaResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type applyConversationSlaResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type applyConversationSlaResponseSuccess = (applyConversationSlaResponse200) & {
+  headers: Headers;
+};
+export type applyConversationSlaResponseError = (applyConversationSlaResponse401 | applyConversationSlaResponse403 | applyConversationSlaResponse404 | applyConversationSlaResponse422) & {
+  headers: Headers;
+};
+
+export type applyConversationSlaResponse = (applyConversationSlaResponseSuccess | applyConversationSlaResponseError)
+
+export const getApplyConversationSlaUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/sla`
+}
+
+/**
+ * Permission sla.apply (administrators and supervisors who see the conversation). The clocks start now; a running SLA is replaced and its misses stay. 422 policy_archived or conversation_resolved.
+ * @summary Apply an SLA to a conversation
+ */
+export const applyConversationSla = async (id: string,
+    applySlaInput: ApplySlaInput, options?: Parameters<typeof customFetch>[1]): Promise<applyConversationSlaResponse> => {
+
+  return customFetch<applyConversationSlaResponse>(getApplyConversationSlaUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(applySlaInput)
+  }
+);}
+
+
+
+export type removeConversationSlaResponse204 = {
+  data: void
+  status: 204
+}
+
+export type removeConversationSlaResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type removeConversationSlaResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type removeConversationSlaResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type removeConversationSlaResponseSuccess = (removeConversationSlaResponse204) & {
+  headers: Headers;
+};
+export type removeConversationSlaResponseError = (removeConversationSlaResponse401 | removeConversationSlaResponse403 | removeConversationSlaResponse404) & {
+  headers: Headers;
+};
+
+export type removeConversationSlaResponse = (removeConversationSlaResponseSuccess | removeConversationSlaResponseError)
+
+export const getRemoveConversationSlaUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/sla`
+}
+
+/**
+ * Permission sla.apply. 404 when it runs none. Its misses stay in the report.
+ * @summary Remove the SLA of a conversation
+ */
+export const removeConversationSla = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<removeConversationSlaResponse> => {
+
+  return customFetch<removeConversationSlaResponse>(getRemoveConversationSlaUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
 
 
   }

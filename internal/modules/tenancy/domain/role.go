@@ -82,6 +82,14 @@ const PermAutomationsManage Permission = "automations.manage"
 // Administrators and supervisors; every member sees their own metrics without it.
 const PermReportsRead Permission = "reports.read"
 
+// PermSLAManage is the permission of spec 0034 to create, edit and archive SLA policies.
+// Administrators only.
+const PermSLAManage Permission = "sla.manage"
+
+// PermSLAApply is the permission of spec 0034 to apply, change or remove the SLA of a
+// conversation by hand. Administrators and supervisors.
+const PermSLAApply Permission = "sla.apply"
+
 var permissions = map[Role]map[Permission]bool{
 	RoleAdmin: {
 		PermTenantRead: true, PermMembersRead: true, PermTenantUpdate: true,
@@ -92,6 +100,7 @@ var permissions = map[Role]map[Permission]bool{
 		PermConversationsRead: true, PermConversationsWrite: true,
 		PermTeamsRead: true, PermTeamsManage: true,
 		PermAuthSettingsManage: true, PermAutomationsManage: true, PermReportsRead: true,
+		PermSLAManage: true, PermSLAApply: true,
 		PermRepliesRead: true, PermRepliesWriteOwn: true, PermRepliesManage: true,
 	},
 	RoleSupervisor: {
@@ -100,7 +109,7 @@ var permissions = map[Role]map[Permission]bool{
 		PermConversationsRead: true, PermConversationsWrite: true,
 		PermTeamsRead:   true,
 		PermRepliesRead: true, PermRepliesWriteOwn: true, PermRepliesManage: true,
-		PermReportsRead: true,
+		PermReportsRead: true, PermSLAApply: true,
 	},
 	RoleAgent: {
 		PermTenantRead: true, PermMembersRead: true, PermInboxesRead: true,

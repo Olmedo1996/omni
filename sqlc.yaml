@@ -547,3 +547,40 @@ sql:
               type: string
               pointer: true
             nullable: true
+  - engine: postgresql
+    schema: migrations
+    queries: db/queries/sla
+    gen:
+      go:
+        package: sqlcgen
+        out: internal/modules/sla/adapters/postgres/sqlcgen
+        sql_package: pgx/v5
+        emit_methods_with_db_argument: false
+        overrides:
+          - db_type: pg_catalog.int4
+            go_type:
+              type: int32
+              pointer: true
+            nullable: true
+          - db_type: uuid
+            go_type: github.com/google/uuid.UUID
+          - db_type: uuid
+            go_type:
+              import: github.com/google/uuid
+              type: UUID
+              pointer: true
+            nullable: true
+          - db_type: citext
+            go_type: string
+          - db_type: timestamptz
+            go_type: time.Time
+          - db_type: timestamptz
+            go_type:
+              type: time.Time
+              pointer: true
+            nullable: true
+          - db_type: text
+            go_type:
+              type: string
+              pointer: true
+            nullable: true

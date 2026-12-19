@@ -1,0 +1,188 @@
+SlaPolicy:
+  type: object
+  description: 'An SLA policy (spec 0034). A target in seconds is null when the policy has none; at least one is set.'
+  required: [id, name, description, first_response_seconds, next_response_seconds, resolution_seconds, business_hours, version, archived, created_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    description:
+      type: string
+    first_response_seconds:
+      type: integer
+      format: int32
+      nullable: true
+    next_response_seconds:
+      type: integer
+      format: int32
+      nullable: true
+    resolution_seconds:
+      type: integer
+      format: int32
+      nullable: true
+    business_hours:
+      type: boolean
+      description: 'Count only the business hours of the inbox.'
+    version:
+      type: integer
+      format: int32
+    archived:
+      type: boolean
+    created_at:
+      type: string
+      format: date-time
+
+SlaPolicyList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/SlaPolicy'
+
+SlaPolicyInput:
+  type: object
+  required: [name]
+  properties:
+    name:
+      type: string
+      maxLength: 80
+    description:
+      type: string
+      maxLength: 500
+    first_response_seconds:
+      type: integer
+      format: int32
+      nullable: true
+      minimum: 60
+      maximum: 2592000
+    next_response_seconds:
+      type: integer
+      format: int32
+      nullable: true
+      minimum: 60
+      maximum: 2592000
+    resolution_seconds:
+      type: integer
+      format: int32
+      nullable: true
+      minimum: 60
+      maximum: 2592000
+    business_hours:
+      type: boolean
+    version:
+      type: integer
+      format: int32
+      description: 'The version the client read; required to edit (409 version_conflict when it changed).'
+
+SlaTargetStatus:
+  type: object
+  description: 'A target of the running SLA: its status and, while it runs, its deadline. status is null when the policy has no such target or it has not started (next response before the contact waits).'
+  required: [status, due_at]
+  properties:
+    status:
+      type: string
+      nullable: true
+      enum: [running, paused, hit, missed]
+    due_at:
+      type: string
+      format: date-time
+      nullable: true
+
+ConversationSla:
+  type: object
+  description: 'The SLA a conversation runs now (spec 0034 §7).'
+  required: [policy_id, policy_name, started_at, first_response, next_response, resolution]
+  properties:
+    policy_id:
+      type: string
+      format: uuid
+    policy_name:
+      type: string
+    started_at:
+      type: string
+      format: date-time
+    first_response:
+      $ref: '#/SlaTargetStatus'
+    next_response:
+      $ref: '#/SlaTargetStatus'
+    resolution:
+      $ref: '#/SlaTargetStatus'
+
+ApplySlaInput:
+  type: object
+  required: [policy_id]
+  properties:
+    policy_id:
+      type: string
+      format: uuid
+
+SlaReportMiss:
+  type: object
+  required: [kind, missed_at, due_at, conversation_id, conversation_number, policy_id, policy_name, inbox_id, team_id, assignee_id, contact_name]
+  properties:
+    kind:
+      type: string
+      enum: [first_response, next_response, resolution]
+    missed_at:
+      type: string
+      format: date-time
+    due_at:
+      type: string
+      format: date-time
+    conversation_id:
+      type: string
+      format: uuid
+    conversation_number:
+      type: integer
+      format: int64
+    policy_id:
+      type: string
+      format: uuid
+    policy_name:
+      type: string
+    inbox_id:
+      type: string
+      format: uuid
+    team_id:
+      type: string
+      format: uuid
+      nullable: true
+    assignee_id:
+      type: string
+      format: uuid
+      nullable: true
+    contact_name:
+      type: string
+
+SlaReport:
+  type: object
+  description: 'The SLA tab of reports (spec 0034 §9). cycles started in the range; hit and missed count only the ones that ended resolved, so a cycle still running is in neither (§5.8). misses counts every missed target in the range; items lists the newest 500.'
+  required: [range, time_zone, cycles, conversations, hit, missed, misses, items]
+  properties:
+    range:
+      $ref: './reports.yaml#/ReportRange'
+    time_zone:
+      type: string
+    cycles:
+      type: integer
+      format: int64
+    conversations:
+      type: integer
+      format: int64
+    hit:
+      type: integer
+      format: int64
+    missed:
+      type: integer
+      format: int64
+    misses:
+      type: integer
+      format: int64
+    items:
+      type: array
+      items:
+        $ref: '#/SlaReportMiss'

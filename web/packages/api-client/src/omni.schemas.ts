@@ -2370,6 +2370,141 @@ export interface SearchOverview {
 }
 
 /**
+ * An SLA policy (spec 0034). A target in seconds is null when the policy has none; at least one is set.
+ */
+export interface SlaPolicy {
+  id: string;
+  name: string;
+  description: string;
+  /** @nullable */
+  first_response_seconds: number | null;
+  /** @nullable */
+  next_response_seconds: number | null;
+  /** @nullable */
+  resolution_seconds: number | null;
+  /** Count only the business hours of the inbox. */
+  business_hours: boolean;
+  version: number;
+  archived: boolean;
+  created_at: string;
+}
+
+export interface SlaPolicyList {
+  items: SlaPolicy[];
+}
+
+export interface SlaPolicyInput {
+  /** @maxLength 80 */
+  name: string;
+  /** @maxLength 500 */
+  description?: string;
+  /**
+     * @minimum 60
+     * @maximum 2592000
+     * @nullable
+     */
+  first_response_seconds?: number | null;
+  /**
+     * @minimum 60
+     * @maximum 2592000
+     * @nullable
+     */
+  next_response_seconds?: number | null;
+  /**
+     * @minimum 60
+     * @maximum 2592000
+     * @nullable
+     */
+  resolution_seconds?: number | null;
+  business_hours?: boolean;
+  /** The version the client read; required to edit (409 version_conflict when it changed). */
+  version?: number;
+}
+
+/**
+ * @nullable
+ */
+export type SlaTargetStatusStatus = typeof SlaTargetStatusStatus[keyof typeof SlaTargetStatusStatus] | null;
+
+
+export const SlaTargetStatusStatus = {
+  running: 'running',
+  paused: 'paused',
+  hit: 'hit',
+  missed: 'missed',
+} as const;
+
+/**
+ * A target of the running SLA: its status and, while it runs, its deadline. status is null when the policy has no such target or it has not started (next response before the contact waits).
+ */
+export interface SlaTargetStatus {
+  /** @nullable */
+  status: SlaTargetStatusStatus;
+  /** @nullable */
+  due_at: string | null;
+}
+
+/**
+ * The SLA a conversation runs now (spec 0034 §7).
+ */
+export interface ConversationSla {
+  policy_id: string;
+  policy_name: string;
+  started_at: string;
+  first_response: SlaTargetStatus;
+  next_response: SlaTargetStatus;
+  resolution: SlaTargetStatus;
+}
+
+export interface ApplySlaInput {
+  policy_id: string;
+}
+
+export type SlaReportMissKind = typeof SlaReportMissKind[keyof typeof SlaReportMissKind];
+
+
+export const SlaReportMissKind = {
+  first_response: 'first_response',
+  next_response: 'next_response',
+  resolution: 'resolution',
+} as const;
+
+export interface SlaReportMiss {
+  kind: SlaReportMissKind;
+  missed_at: string;
+  due_at: string;
+  conversation_id: string;
+  conversation_number: number;
+  policy_id: string;
+  policy_name: string;
+  inbox_id: string;
+  /** @nullable */
+  team_id: string | null;
+  /** @nullable */
+  assignee_id: string | null;
+  contact_name: string;
+}
+
+export interface ReportRange {
+  from: string;
+  to: string;
+}
+
+/**
+ * The SLA tab of reports (spec 0034 §9). cycles started in the range; hit and missed count only the ones that ended resolved, so a cycle still running is in neither (§5.8). misses counts every missed target in the range; items lists the newest 500.
+ */
+export interface SlaReport {
+  range: ReportRange;
+  time_zone: string;
+  cycles: number;
+  conversations: number;
+  hit: number;
+  missed: number;
+  misses: number;
+  items: SlaReportMiss[];
+}
+
+/**
  * The conversations now (spec 0033 §5.5). unattended is open without a human reply in its cycle or with the contact waiting.
  */
 export interface ReportLive {
@@ -2450,11 +2585,6 @@ export interface ReportCard {
   average: number | null;
   /** @nullable */
   median: number | null;
-}
-
-export interface ReportRange {
-  from: string;
-  to: string;
 }
 
 /**
@@ -3569,6 +3699,19 @@ export type GetReportsMeParams = {
   to: string;
   /** Times count only the business hours of each inbox. */
   business_hours?: boolean;
+};
+
+export type GetReportsSlaParams = {
+  from: string;
+  to: string;
+  policy_id?: string;
+  inbox_id?: string;
+  team_id?: string;
+  agent_id?: string;
+};
+
+export type ListSlaPoliciesParams = {
+  archived?: boolean;
 };
 
 export type ListAutomationRunsParams = {

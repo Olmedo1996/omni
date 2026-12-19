@@ -467,6 +467,18 @@ func (m *Module) ContactResolve(ctx context.Context, inbox, contact, conversatio
 // how many (the daily job calls it).
 func (m *Module) PurgeBulk(ctx context.Context) (int64, error) { return m.svc.PurgeBulk(ctx) }
 
+// SLALine is an SLA line of a conversation's history (spec 0034).
+type SLALine = app.SLALine
+
+// SLAEvent records an SLA line in the transaction of ctx and announces the conversation; a
+// missed target also notifies and lets rules react (spec 0034 §7).
+func (m *Module) SLAEvent(ctx context.Context, l SLALine) error { return m.svc.SLAEvent(ctx, l) }
+
+// CanSee reports whether the person of ctx may see the conversation, in the transaction of ctx.
+func (m *Module) CanSee(ctx context.Context, conversation uuid.UUID) (bool, error) {
+	return m.svc.CanSee(ctx, conversation)
+}
+
 // WakeSnoozed opens again the snoozed conversations of every company whose time came, at
 // most limit per company, and returns how many it opened. It is what the periodic job runs.
 func (m *Module) WakeSnoozed(ctx context.Context, limit int) (int, error) {

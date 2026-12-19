@@ -146,6 +146,10 @@ ALTER TABLE conversation_events ADD CONSTRAINT conversation_events_kind_check
     CHECK (kind IN ('created', 'reopened', 'resolved', 'claimed', 'assigned', 'transferred', 'unassigned', 'team_changed',
                     'macro_applied', 'auto_assigned', 'returned_to_queue', 'snoozed', 'automation_applied',
                     'sla_applied', 'sla_removed', 'sla_missed'));
+-- An sla_missed event names the policy in target_id and the target in reason.
+ALTER TABLE conversation_events DROP CONSTRAINT conversation_events_reason_check;
+ALTER TABLE conversation_events ADD CONSTRAINT conversation_events_reason_check
+    CHECK (reason IN ('owner_unavailable', 'access_lost', 'first_response', 'next_response', 'resolution'));
 ALTER TABLE notifications DROP CONSTRAINT notifications_reason_check;
 ALTER TABLE notifications ADD CONSTRAINT notifications_reason_check
     CHECK (reason IN ('assigned', 'new_message', 'new_conversation', 'mention', 'sla_missed'));
@@ -250,6 +254,9 @@ ALTER TABLE notifications DROP CONSTRAINT notifications_reason_check;
 ALTER TABLE notifications ADD CONSTRAINT notifications_reason_check
     CHECK (reason IN ('assigned', 'new_message', 'new_conversation', 'mention'));
 DELETE FROM conversation_events WHERE kind IN ('sla_applied', 'sla_removed', 'sla_missed');
+ALTER TABLE conversation_events DROP CONSTRAINT conversation_events_reason_check;
+ALTER TABLE conversation_events ADD CONSTRAINT conversation_events_reason_check
+    CHECK (reason IN ('owner_unavailable', 'access_lost'));
 ALTER TABLE conversation_events DROP CONSTRAINT conversation_events_kind_check;
 ALTER TABLE conversation_events ADD CONSTRAINT conversation_events_kind_check
     CHECK (kind IN ('created', 'reopened', 'resolved', 'claimed', 'assigned', 'transferred', 'unassigned', 'team_changed',

@@ -1,0 +1,95 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/Olmedo1996/omni/internal/modules/conversations/domain"
+)
+
+// Timeline kinds of spec 0034.
+const (
+	EventSLAApplied = "sla_applied"
+	EventSLARemoved = "sla_removed"
+	EventSLAMissed  = "sla_missed"
+)
+
+// TriggerSLAMissed is the event rules hear when a target of an SLA is missed (spec 0034 §15 P7).
+const TriggerSLAMissed = "sla_missed"
+
+// SLALine is an SLA line of a conversation's history (spec 0034 §7): the policy in TargetID,
+// the missed target in Reason. A person, a rule or, with neither, the system did it.
+type SLALine struct {
+	Conversation uuid.UUID
+	Kind         string
+	Policy       uuid.UUID
+	Reason       string
+	UserID       *uuid.UUID
+	RuleID       *uuid.UUID
+	RuleName     string
+	At           time.Time
+}
+
+// SLAEvent records an SLA line in the transaction of ctx and announces the conversation. A
+// missed target also notifies (spec 0030) and lets rules react (spec 0031).
+func (s *Service) SLAEvent(ctx context.Context, l SLALine) error {
+	switch l.Kind {
+	case EventSLAApplied, EventSLARemoved, EventSLAMissed:
+	default:
+		return errors.New("conversations: not an SLA line")
+	}
+	c, err := s.d.Repo.Get(ctx, l.Conversation)
+	if err != nil {
+		return err
+	}
+	policy := l.Policy
+	e := domain.Event{ID: s.d.IDs.New(), ConversationID: c.ID, Kind: l.Kind, ActorType: domain.ActorSystem,
+		TargetID: &policy, Reason: l.Reason, CreatedAt: l.At}
+	switch {
+	case l.UserID != nil:
+		e.ActorType, e.ActorID = domain.ActorUser, l.UserID
+	case l.RuleID != nil:
+		name := l.RuleName
+		e.ActorType, e.ActorID, e.ActorLabel = domain.ActorAutomation, l.RuleID, &name
+	}
+	if err := s.d.Repo.InsertEvent(ctx, e); err != nil {
+		return err
+	}
+	if l.Kind == EventSLAMissed {
+		if s.d.Notifier != nil {
+			if err := s.d.Notifier.Notify(ctx, NotifyEvent{Kind: EventSLAMissed, ConversationID: c.ID, EventID: e.ID,
+				ActorType: domain.ActorSystem, TargetID: &policy, At: l.At}); err != nil {
+				return err
+			}
+		}
+		if err := s.automate(ctx, AutomationEvent{Kind: TriggerSLAMissed, ConversationID: c.ID, EventID: e.ID, At: l.At}); err != nil {
+			return err
+		}
+	}
+	return s.announce(ctx, NoticeConversationUpdated, c, nil)
+}
+
+// CanSee reports whether the person of ctx may see the conversation, in the transaction of ctx.
+func (s *Service) CanSee(ctx context.Context, conversation uuid.UUID) (bool, error) {
+	a, err := s.d.Auth.Read(ctx)
+	if err != nil {
+		return false, err
+	}
+	c, err := s.d.Repo.Get(ctx, conversation)
+	if errors.Is(err, domain.ErrNotFound) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	switch err := s.visible(ctx, a, c); {
+	case errors.Is(err, domain.ErrNotFound):
+		return false, nil
+	case err != nil:
+		return false, err
+	}
+	return true, nil
+}

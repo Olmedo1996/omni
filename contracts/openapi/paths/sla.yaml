@@ -1,0 +1,265 @@
+slaPolicies:
+  get:
+    operationId: listSlaPolicies
+    summary: 'SLA policies'
+    description: 'The SLA policies of the company (spec 0034). Every member sees them, to understand the label of a conversation; archived ones only when asked.'
+    tags:
+    - sla
+    parameters:
+    - name: archived
+      in: query
+      required: false
+      schema:
+        type: boolean
+    responses:
+      '200':
+        description: 'The policies, by name.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/sla.yaml#/SlaPolicyList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+  post:
+    operationId: createSlaPolicy
+    summary: 'Create an SLA policy'
+    description: 'Permission sla.manage (administrators). At least one target, each between 1 minute and 30 days.'
+    tags:
+    - sla
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/sla.yaml#/SlaPolicyInput
+    responses:
+      '201':
+        description: 'The policy.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/sla.yaml#/SlaPolicy
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '409':
+        $ref: ../responses/errors.yaml#/Conflict
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+
+slaPolicy:
+  patch:
+    operationId: updateSlaPolicy
+    summary: 'Edit an SLA policy'
+    description: 'Permission sla.manage. version is the one the client read. The conversations that already have the policy keep the targets they were given (§15 P3).'
+    tags:
+    - sla
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/sla.yaml#/SlaPolicyInput
+    responses:
+      '200':
+        description: 'The policy.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/sla.yaml#/SlaPolicy
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/Conflict
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+
+slaPolicyArchive:
+  post:
+    operationId: archiveSlaPolicy
+    summary: 'Archive an SLA policy'
+    description: 'Permission sla.manage. It can no longer be applied; conversations that have it keep it until their cycle ends.'
+    tags:
+    - sla
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: 'The policy.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/sla.yaml#/SlaPolicy
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+
+slaPolicyRestore:
+  post:
+    operationId: restoreSlaPolicy
+    summary: 'Restore an archived SLA policy'
+    description: 'Permission sla.manage.'
+    tags:
+    - sla
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: 'The policy.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/sla.yaml#/SlaPolicy
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+
+conversationSla:
+  put:
+    operationId: applyConversationSla
+    summary: 'Apply an SLA to a conversation'
+    description: 'Permission sla.apply (administrators and supervisors who see the conversation). The clocks start now; a running SLA is replaced and its misses stay. 422 policy_archived or conversation_resolved.'
+    tags:
+    - sla
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/sla.yaml#/ApplySlaInput
+    responses:
+      '200':
+        description: 'The SLA the conversation runs now.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/sla.yaml#/ConversationSla
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+  delete:
+    operationId: removeConversationSla
+    summary: 'Remove the SLA of a conversation'
+    description: 'Permission sla.apply. 404 when it runs none. Its misses stay in the report.'
+    tags:
+    - sla
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204':
+        description: 'Removed.'
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+
+reportsSla:
+  get:
+    operationId: getReportsSla
+    summary: 'SLA report'
+    description: 'Cycles of SLA started in the range, hit and missed among those that ended, misses and their list, newest first (spec 0034 §9). Permission reports.read.'
+    tags:
+    - sla
+    parameters:
+    - name: from
+      in: query
+      required: true
+      schema:
+        type: string
+        format: date
+    - name: to
+      in: query
+      required: true
+      schema:
+        type: string
+        format: date
+    - name: policy_id
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+    - name: inbox_id
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+    - name: team_id
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+    - name: agent_id
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: 'The report.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/sla.yaml#/SlaReport
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests

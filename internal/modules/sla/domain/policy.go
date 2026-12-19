@@ -80,6 +80,7 @@ var (
 	ErrNameTaken       = errors.New("sla: name taken")
 	ErrVersionConflict = errors.New("sla: version conflict")
 	ErrArchived        = errors.New("sla: policy archived")
+	ErrResolved        = errors.New("sla: conversation resolved")
 )
 
 // Normalize trims and validates the fields a person writes (§5.2).
