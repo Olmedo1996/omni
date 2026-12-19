@@ -1,4 +1,5 @@
 import { useNavigate } from '@tanstack/react-router';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { AvailabilityDot, useAvailabilityChoice } from '@/modules/assignments';
@@ -15,7 +16,7 @@ import { useCurrentUser } from '../hooks/queries/use-current-user';
 import { formErrorMessage } from '../view-models/auth-error';
 
 /** The user menu, connected: app/ places it at the bottom of the sidebar. */
-export function UserMenuSlot() {
+export function UserMenuSlot({ extra }: { extra?: ReactNode } = {}) {
   const { t, i18n } = useTranslation();
   const translate = useTranslateMessage();
   const user = useCurrentUser();
@@ -67,6 +68,7 @@ export function UserMenuSlot() {
           onChange: (value) => setNextOnResolve(value === 'next'),
         },
       ]}
+      extra={extra}
       profileLabel={t('common.shell.profile')}
       logoutLabel={t('common.logout')}
       logoutPending={logout.isPending}

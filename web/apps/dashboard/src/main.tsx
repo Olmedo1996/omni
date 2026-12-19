@@ -7,6 +7,7 @@ import '@/shared/i18n';
 import { createContainer } from '@/shared/di/container';
 import { ContainerProvider } from '@/shared/di/container-context';
 import { watchTheme } from '@/shared/preferences/theme';
+import { startPwa } from '@/shared/pwa/pwa';
 
 import { connectLocale } from './app/connect-locale';
 import { createQueryClient } from './app/query-client';
@@ -30,6 +31,7 @@ const queryClient = createQueryClient({
 });
 connectLocale(queryClient);
 watchTheme();
+startPwa();
 const router = createAppRouter({ container, queryClient });
 
 const root = document.getElementById('root');

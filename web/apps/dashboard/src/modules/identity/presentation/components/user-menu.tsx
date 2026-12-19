@@ -40,6 +40,8 @@ export interface UserMenuProps<L extends string, T extends string> {
   onLogout: () => void;
   /** What could not be done (save the language, log out), shown under the button. */
   error?: string;
+  /** Entries the app adds before the profile, like "Install Omni" (spec 0030 §9.1). */
+  extra?: ReactNode;
 }
 
 function Choices<T extends string>({ label, value, options, onChange, disabled }: Choice<T>) {
@@ -94,6 +96,7 @@ export function UserMenu<L extends string, T extends string>(props: UserMenuProp
             {props.more?.map((choice) => (
               <Choices key={choice.label} {...choice} />
             ))}
+            {props.extra}
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
               <Link to="/settings/profile">
