@@ -61,6 +61,15 @@ import {
   getGetNotificationPreferencesResponseMock,
   getGetPushConfigResponseMock,
   getGetReadyzResponseMock,
+  getGetReportsAgentsResponseMock,
+  getGetReportsInboxesResponseMock,
+  getGetReportsLiveAgentsResponseMock,
+  getGetReportsLiveResponseMock,
+  getGetReportsLiveTeamsResponseMock,
+  getGetReportsMeResponseMock,
+  getGetReportsSeriesResponseMock,
+  getGetReportsSummaryResponseMock,
+  getGetReportsTeamsResponseMock,
   getGetSSOTenantLoginResponseMock,
   getGetSetupStatusResponseMock,
   getGetTeamResponseMock,
@@ -225,6 +234,12 @@ import type {
   ReconnectInboxRequest,
   ReorderAutomationsRequest,
   ReplaceCredentialsRequest,
+  ReportLive,
+  ReportLiveAgentList,
+  ReportLiveTeamList,
+  ReportSeries,
+  ReportSummary,
+  ReportTable,
   ResetPasswordRequest,
   SSODiscoverRequest,
   SSORedirect,
@@ -273,7 +288,7 @@ import type {
   WebhookTokenRotation
 } from './omni.schemas';
 
-export { getGetHealthzResponseMock, getGetReadyzResponseMock, getGetMeResponseMock, getUpdateMeResponseMock, getListSessionsResponseMock, getSignupResponseMock, getResendVerificationResponseMock, getLoginResponseMock, getForgotPasswordResponseMock, getCreateTenantResponseMock, getListMyTenantsResponseMock, getSetActiveTenantResponseMock, getGetTenantResponseMock, getUpdateTenantResponseMock, getListMembersResponseMock, getUpdateMemberResponseMock, getListInvitationsResponseMock, getCreateInvitationResponseMock, getPreviewInvitationResponseMock, getAcceptInvitationResponseMock, getGetSetupStatusResponseMock, getListProvidersResponseMock, getListInboxesResponseMock, getCreateInboxResponseMock, getGetInboxResponseMock, getUpdateInboxResponseMock, getListInboxMembersResponseMock, getAddInboxMembersResponseMock, getUpdateInboxMemberResponseMock, getReconnectInboxResponseMock, getReplaceInboxCredentialsResponseMock, getRegisterInboxWebhookResponseMock, getGetInboxHealthResponseMock, getRotateInboxWebhookTokenResponseMock, getListInboxTemplatesResponseMock, getListWebhookReceiptsResponseMock, getGetWebchatSettingsResponseMock, getUpdateWebchatSettingsResponseMock, getGetWebchatInstallResponseMock, getRotateWebchatSecretResponseMock, getListContactsResponseMock, getCreateContactResponseMock, getGetContactResponseMock, getUpdateContactResponseMock, getBlockContactResponseMock, getUnblockContactResponseMock, getRestoreContactResponseMock, getListContactNotesResponseMock, getCreateContactNoteResponseMock, getUpdateContactNoteResponseMock, getListContactHistoryResponseMock, getListConversationsResponseMock, getStartConversationResponseMock, getBulkConversationsResponseMock, getCountConversationsResponseMock, getGetConversationResponseMock, getResolveConversationResponseMock, getReopenConversationResponseMock, getListConversationTagsResponseMock, getSetConversationPriorityResponseMock, getSetConversationTagsResponseMock, getClaimConversationResponseMock, getAssignConversationResponseMock, getSetConversationTeamResponseMock, getListRepliesResponseMock, getCreateReplyResponseMock, getUpdateReplyResponseMock, getListMacrosResponseMock, getCreateMacroResponseMock, getGetMacroResponseMock, getUpdateMacroResponseMock, getPreviewMacroResponseMock, getApplyMacroResponseMock, getListTeamsResponseMock, getCreateTeamResponseMock, getGetTeamResponseMock, getUpdateTeamResponseMock, getListTeamMembersResponseMock, getAddTeamMembersResponseMock, getListConversationEventsResponseMock, getListConversationMessagesResponseMock, getSendConversationMessageResponseMock, getUploadConversationFileResponseMock, getGetAttachmentSettingsResponseMock, getGetAttachmentContentResponseMock, getListNotificationsResponseMock, getCountUnreadNotificationsResponseMock, getGetNotificationPreferencesResponseMock, getPutNotificationPreferencesResponseMock, getGetPushConfigResponseMock, getDiscoverSSOResponseMock, getGetSSOTenantLoginResponseMock, getGetAuthSettingsResponseMock, getUpdateAuthSettingsResponseMock, getListAuthProvidersResponseMock, getCreateAuthProviderResponseMock, getGetAuthProviderResponseMock, getUpdateAuthProviderResponseMock, getCheckAuthProviderResponseMock, getStartAuthProviderTestResponseMock, getListAuthDomainsResponseMock, getAddAuthDomainResponseMock, getVerifyAuthDomainResponseMock, getGetMyAvailabilityResponseMock, getSetMyAvailabilityResponseMock, getGetAssignmentQueueResponseMock, getListMySSOLinksResponseMock, getStartSSOLinkResponseMock, getSearchOverviewResponseMock, getSearchMessagesResponseMock, getSearchConversationsResponseMock, getSearchContactsResponseMock, getListAutomationsResponseMock, getCreateAutomationResponseMock, getTestAutomationResponseMock, getGetAutomationResponseMock, getUpdateAutomationResponseMock, getSetAutomationActiveResponseMock, getCloneAutomationResponseMock, getListAutomationRunsResponseMock, getGetInboxAutoRepliesResponseMock, getSaveInboxAutoRepliesResponseMock } from './omni.faker';
+export { getGetHealthzResponseMock, getGetReadyzResponseMock, getGetMeResponseMock, getUpdateMeResponseMock, getListSessionsResponseMock, getSignupResponseMock, getResendVerificationResponseMock, getLoginResponseMock, getForgotPasswordResponseMock, getCreateTenantResponseMock, getListMyTenantsResponseMock, getSetActiveTenantResponseMock, getGetTenantResponseMock, getUpdateTenantResponseMock, getListMembersResponseMock, getUpdateMemberResponseMock, getListInvitationsResponseMock, getCreateInvitationResponseMock, getPreviewInvitationResponseMock, getAcceptInvitationResponseMock, getGetSetupStatusResponseMock, getListProvidersResponseMock, getListInboxesResponseMock, getCreateInboxResponseMock, getGetInboxResponseMock, getUpdateInboxResponseMock, getListInboxMembersResponseMock, getAddInboxMembersResponseMock, getUpdateInboxMemberResponseMock, getReconnectInboxResponseMock, getReplaceInboxCredentialsResponseMock, getRegisterInboxWebhookResponseMock, getGetInboxHealthResponseMock, getRotateInboxWebhookTokenResponseMock, getListInboxTemplatesResponseMock, getListWebhookReceiptsResponseMock, getGetWebchatSettingsResponseMock, getUpdateWebchatSettingsResponseMock, getGetWebchatInstallResponseMock, getRotateWebchatSecretResponseMock, getListContactsResponseMock, getCreateContactResponseMock, getGetContactResponseMock, getUpdateContactResponseMock, getBlockContactResponseMock, getUnblockContactResponseMock, getRestoreContactResponseMock, getListContactNotesResponseMock, getCreateContactNoteResponseMock, getUpdateContactNoteResponseMock, getListContactHistoryResponseMock, getListConversationsResponseMock, getStartConversationResponseMock, getBulkConversationsResponseMock, getCountConversationsResponseMock, getGetConversationResponseMock, getResolveConversationResponseMock, getReopenConversationResponseMock, getListConversationTagsResponseMock, getSetConversationPriorityResponseMock, getSetConversationTagsResponseMock, getClaimConversationResponseMock, getAssignConversationResponseMock, getSetConversationTeamResponseMock, getListRepliesResponseMock, getCreateReplyResponseMock, getUpdateReplyResponseMock, getListMacrosResponseMock, getCreateMacroResponseMock, getGetMacroResponseMock, getUpdateMacroResponseMock, getPreviewMacroResponseMock, getApplyMacroResponseMock, getListTeamsResponseMock, getCreateTeamResponseMock, getGetTeamResponseMock, getUpdateTeamResponseMock, getListTeamMembersResponseMock, getAddTeamMembersResponseMock, getListConversationEventsResponseMock, getListConversationMessagesResponseMock, getSendConversationMessageResponseMock, getUploadConversationFileResponseMock, getGetAttachmentSettingsResponseMock, getGetAttachmentContentResponseMock, getListNotificationsResponseMock, getCountUnreadNotificationsResponseMock, getGetNotificationPreferencesResponseMock, getPutNotificationPreferencesResponseMock, getGetPushConfigResponseMock, getDiscoverSSOResponseMock, getGetSSOTenantLoginResponseMock, getGetAuthSettingsResponseMock, getUpdateAuthSettingsResponseMock, getListAuthProvidersResponseMock, getCreateAuthProviderResponseMock, getGetAuthProviderResponseMock, getUpdateAuthProviderResponseMock, getCheckAuthProviderResponseMock, getStartAuthProviderTestResponseMock, getListAuthDomainsResponseMock, getAddAuthDomainResponseMock, getVerifyAuthDomainResponseMock, getGetMyAvailabilityResponseMock, getSetMyAvailabilityResponseMock, getGetAssignmentQueueResponseMock, getListMySSOLinksResponseMock, getStartSSOLinkResponseMock, getSearchOverviewResponseMock, getSearchMessagesResponseMock, getSearchConversationsResponseMock, getSearchContactsResponseMock, getGetReportsLiveResponseMock, getGetReportsLiveAgentsResponseMock, getGetReportsLiveTeamsResponseMock, getGetReportsSummaryResponseMock, getGetReportsSeriesResponseMock, getGetReportsAgentsResponseMock, getGetReportsTeamsResponseMock, getGetReportsInboxesResponseMock, getGetReportsMeResponseMock, getListAutomationsResponseMock, getCreateAutomationResponseMock, getTestAutomationResponseMock, getGetAutomationResponseMock, getUpdateAutomationResponseMock, getSetAutomationActiveResponseMock, getCloneAutomationResponseMock, getListAutomationRunsResponseMock, getGetInboxAutoRepliesResponseMock, getSaveInboxAutoRepliesResponseMock } from './omni.faker';
 
 
 export const getGetHealthzMockHandler = (overrideResponse?: Health | ((info: Parameters<HttpResponseResolver>[0]) => Promise<Health> | Health), options?: RequestHandlerOptions) => {
@@ -1971,6 +1986,114 @@ export const getSearchContactsMockHandler = (overrideResponse?: SearchContactLis
   }, options)
 }
 
+export const getGetReportsLiveMockHandler = (overrideResponse?: ReportLive | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ReportLive> | ReportLive), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/reports/live', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetReportsLiveResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetReportsLiveAgentsMockHandler = (overrideResponse?: ReportLiveAgentList | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ReportLiveAgentList> | ReportLiveAgentList), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/reports/live/agents', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetReportsLiveAgentsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetReportsLiveTeamsMockHandler = (overrideResponse?: ReportLiveTeamList | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ReportLiveTeamList> | ReportLiveTeamList), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/reports/live/teams', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetReportsLiveTeamsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetReportsSummaryMockHandler = (overrideResponse?: ReportSummary | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ReportSummary> | ReportSummary), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/reports/summary', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetReportsSummaryResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetReportsSeriesMockHandler = (overrideResponse?: ReportSeries | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ReportSeries> | ReportSeries), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/reports/series', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetReportsSeriesResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetReportsAgentsMockHandler = (overrideResponse?: ReportTable | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ReportTable> | ReportTable), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/reports/agents', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetReportsAgentsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetReportsTeamsMockHandler = (overrideResponse?: ReportTable | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ReportTable> | ReportTable), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/reports/teams', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetReportsTeamsResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetReportsInboxesMockHandler = (overrideResponse?: ReportTable | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ReportTable> | ReportTable), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/reports/inboxes', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetReportsInboxesResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
+export const getGetReportsMeMockHandler = (overrideResponse?: ReportSummary | ((info: Parameters<HttpResponseResolver>[0]) => Promise<ReportSummary> | ReportSummary), options?: RequestHandlerOptions) => {
+  return http.get('*/api/v1/reports/me', async (info: Parameters<HttpResponseResolver>[0]) => {
+
+
+    return HttpResponse.json(overrideResponse !== undefined
+    ? (typeof overrideResponse === "function" ? await overrideResponse(info) : overrideResponse)
+    : getGetReportsMeResponseMock(),
+      { status: 200
+      })
+  }, options)
+}
+
 export const getListAutomationsMockHandler = (overrideResponse?: AutomationRuleList | ((info: Parameters<HttpResponseResolver>[0]) => Promise<AutomationRuleList> | AutomationRuleList), options?: RequestHandlerOptions) => {
   return http.get('*/api/v1/automations', async (info: Parameters<HttpResponseResolver>[0]) => {
 
@@ -2258,6 +2381,15 @@ export const getOmniAPIMock = () => [
   getSearchMessagesMockHandler(),
   getSearchConversationsMockHandler(),
   getSearchContactsMockHandler(),
+  getGetReportsLiveMockHandler(),
+  getGetReportsLiveAgentsMockHandler(),
+  getGetReportsLiveTeamsMockHandler(),
+  getGetReportsSummaryMockHandler(),
+  getGetReportsSeriesMockHandler(),
+  getGetReportsAgentsMockHandler(),
+  getGetReportsTeamsMockHandler(),
+  getGetReportsInboxesMockHandler(),
+  getGetReportsMeMockHandler(),
   getListAutomationsMockHandler(),
   getCreateAutomationMockHandler(),
   getReorderAutomationsMockHandler(),

@@ -1,0 +1,9 @@
+# oapi-codegen config: basic reports and live metrics (tag "reports"). Run `make gen`.
+package: http
+output: oapi.gen.go
+generate:
+  chi-server: true
+  strict-server: true
+  models: true
+output-options:
+  include-tags: [reports]

@@ -1,0 +1,493 @@
+reportsLive:
+  get:
+    operationId: getReportsLive
+    summary: 'Conversations now'
+    description: 'Open, unattended, unassigned, pending and snoozed conversations now, narrowed to a team or an inbox (spec 0033). Permission reports.read.'
+    tags:
+    - reports
+    parameters:
+    - name: team_id
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+    - name: inbox_id
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: 'The report.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/reports.yaml#/ReportLive
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        description: 'invalid_range or invalid_filter, with the field.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+
+reportsLiveAgents:
+  get:
+    operationId: getReportsLiveAgents
+    summary: 'Each member now'
+    description: 'Each member of the company, its presence and its open and unattended conversations now. Permission reports.read.'
+    tags:
+    - reports
+    parameters:
+    - name: team_id
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+    - name: inbox_id
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: 'The report.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/reports.yaml#/ReportLiveAgentList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        description: 'invalid_range or invalid_filter, with the field.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+
+reportsLiveTeams:
+  get:
+    operationId: getReportsLiveTeams
+    summary: 'Each team now'
+    description: 'Each team and its open, unattended and unassigned conversations now. Permission reports.read.'
+    tags:
+    - reports
+    parameters:
+    - name: inbox_id
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: 'The report.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/reports.yaml#/ReportLiveTeamList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        description: 'invalid_range or invalid_filter, with the field.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+
+reportsSummary:
+  get:
+    operationId: getReportsSummary
+    summary: 'Summary of a range'
+    description: 'The cards of a range of days of the company and of the range before it, from the daily aggregates; medians from the facts. Permission reports.read.'
+    tags:
+    - reports
+    parameters:
+    - name: from
+      in: query
+      required: true
+      description: 'First day, YYYY-MM-DD in the company time zone.'
+      schema:
+        type: string
+        format: date
+    - name: to
+      in: query
+      required: true
+      description: 'Last day, not after today; at most 366 days after from.'
+      schema:
+        type: string
+        format: date
+    - name: business_hours
+      in: query
+      required: false
+      description: 'Times count only the business hours of each inbox.'
+      schema:
+        type: boolean
+        default: false
+    - name: agent_id
+      in: query
+      required: false
+      description: 'At most one of agent_id, team_id and inbox_id.'
+      schema:
+        type: string
+        format: uuid
+    - name: team_id
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+    - name: inbox_id
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: 'The report.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/reports.yaml#/ReportSummary
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        description: 'invalid_range or invalid_filter, with the field.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+
+reportsSeries:
+  get:
+    operationId: getReportsSeries
+    summary: 'Series of a metric'
+    description: 'One metric of a range, by day, week or month. Permission reports.read.'
+    tags:
+    - reports
+    parameters:
+    - name: from
+      in: query
+      required: true
+      description: 'First day, YYYY-MM-DD in the company time zone.'
+      schema:
+        type: string
+        format: date
+    - name: to
+      in: query
+      required: true
+      description: 'Last day, not after today; at most 366 days after from.'
+      schema:
+        type: string
+        format: date
+    - name: business_hours
+      in: query
+      required: false
+      description: 'Times count only the business hours of each inbox.'
+      schema:
+        type: boolean
+        default: false
+    - name: agent_id
+      in: query
+      required: false
+      description: 'At most one of agent_id, team_id and inbox_id.'
+      schema:
+        type: string
+        format: uuid
+    - name: team_id
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+    - name: inbox_id
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+    - name: metric
+      in: query
+      required: true
+      schema:
+        $ref: ../schemas/reports.yaml#/ReportMetricName
+    - name: group_by
+      in: query
+      required: false
+      description: 'day (up to 92 days), week (from 14) or month (from 60); one that fits the range by default.'
+      schema:
+        type: string
+        enum: [day, week, month]
+    responses:
+      '200':
+        description: 'The report.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/reports.yaml#/ReportSeries
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        description: 'invalid_range or invalid_filter, with the field.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+
+reportsAgents:
+  get:
+    operationId: getReportsAgents
+    summary: 'Table per agent'
+    description: 'The cards of a range per agent with facts in it, the ones no longer in the company marked gone. Permission reports.read.'
+    tags:
+    - reports
+    parameters:
+    - name: from
+      in: query
+      required: true
+      description: 'First day, YYYY-MM-DD in the company time zone.'
+      schema:
+        type: string
+        format: date
+    - name: to
+      in: query
+      required: true
+      description: 'Last day, not after today; at most 366 days after from.'
+      schema:
+        type: string
+        format: date
+    - name: business_hours
+      in: query
+      required: false
+      description: 'Times count only the business hours of each inbox.'
+      schema:
+        type: boolean
+        default: false
+    responses:
+      '200':
+        description: 'The report.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/reports.yaml#/ReportTable
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        description: 'invalid_range or invalid_filter, with the field.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+
+reportsTeams:
+  get:
+    operationId: getReportsTeams
+    summary: 'Table per team'
+    description: 'The cards of a range per team. Permission reports.read.'
+    tags:
+    - reports
+    parameters:
+    - name: from
+      in: query
+      required: true
+      description: 'First day, YYYY-MM-DD in the company time zone.'
+      schema:
+        type: string
+        format: date
+    - name: to
+      in: query
+      required: true
+      description: 'Last day, not after today; at most 366 days after from.'
+      schema:
+        type: string
+        format: date
+    - name: business_hours
+      in: query
+      required: false
+      description: 'Times count only the business hours of each inbox.'
+      schema:
+        type: boolean
+        default: false
+    responses:
+      '200':
+        description: 'The report.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/reports.yaml#/ReportTable
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        description: 'invalid_range or invalid_filter, with the field.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+
+reportsInboxes:
+  get:
+    operationId: getReportsInboxes
+    summary: 'Table per inbox'
+    description: 'The cards of a range per inbox, archived ones marked gone. Permission reports.read.'
+    tags:
+    - reports
+    parameters:
+    - name: from
+      in: query
+      required: true
+      description: 'First day, YYYY-MM-DD in the company time zone.'
+      schema:
+        type: string
+        format: date
+    - name: to
+      in: query
+      required: true
+      description: 'Last day, not after today; at most 366 days after from.'
+      schema:
+        type: string
+        format: date
+    - name: business_hours
+      in: query
+      required: false
+      description: 'Times count only the business hours of each inbox.'
+      schema:
+        type: boolean
+        default: false
+    responses:
+      '200':
+        description: 'The report.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/reports.yaml#/ReportTable
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        description: 'invalid_range or invalid_filter, with the field.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+
+reportsMe:
+  get:
+    operationId: getReportsMe
+    summary: 'My metrics'
+    description: 'The summary of the person who asks, whatever their role (spec 0033 §3).'
+    tags:
+    - reports
+    parameters:
+    - name: from
+      in: query
+      required: true
+      description: 'First day, YYYY-MM-DD in the company time zone.'
+      schema:
+        type: string
+        format: date
+    - name: to
+      in: query
+      required: true
+      description: 'Last day, not after today; at most 366 days after from.'
+      schema:
+        type: string
+        format: date
+    - name: business_hours
+      in: query
+      required: false
+      description: 'Times count only the business hours of each inbox.'
+      schema:
+        type: boolean
+        default: false
+    responses:
+      '200':
+        description: 'The report.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/reports.yaml#/ReportSummary
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        description: 'invalid_range or invalid_filter, with the field.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable

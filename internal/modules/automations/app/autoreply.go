@@ -130,3 +130,14 @@ func (s *Service) inboxExists(ctx context.Context, inbox uuid.UUID) error {
 	}
 	return nil
 }
+
+// WorkingTime returns how to count the seconds of a span that fall in the business hours of
+// the inbox, in its time zone (spec 0033 §5.3), read in the transaction of ctx. An inbox
+// without hours is always open.
+func (s *Service) WorkingTime(ctx context.Context, inbox uuid.UUID) (func(from, to time.Time) float64, error) {
+	a, loc, err := s.schedule(ctx, inbox)
+	if err != nil {
+		return nil, err
+	}
+	return func(from, to time.Time) float64 { return a.Hours.WorkingSeconds(from, to, loc) }, nil
+}

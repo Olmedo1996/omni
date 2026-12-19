@@ -143,3 +143,45 @@ func TestSchedule(t *testing.T) {
 		t.Error("no schedule is not always open")
 	}
 }
+
+func TestWorkingSeconds(t *testing.T) {
+	loc, err := time.LoadLocation("America/Argentina/Buenos_Aires")
+	if err != nil {
+		t.Skip("no time zone data")
+	}
+	week := Schedule{{Mode: DayClosed}}
+	for range 5 {
+		week = append(week, Day{Mode: DayRange, Opens: "09:00", Closes: "18:00"})
+	}
+	week = append(week, Day{Mode: DayClosed})
+	at := func(y int, m time.Month, d, h, mi int) time.Time { return time.Date(y, m, d, h, mi, 0, 0, loc) }
+	cases := []struct {
+		name     string
+		from, to time.Time
+		want     float64
+	}{
+		{"inside one day", at(2026, 12, 18, 10, 0), at(2026, 12, 18, 10, 30), 30 * 60},
+		{"before opening", at(2026, 12, 18, 7, 0), at(2026, 12, 18, 9, 15), 15 * 60},
+		{"over the weekend", at(2026, 12, 18, 17, 0), at(2026, 12, 21, 10, 0), 2 * 3600},
+		{"all closed", at(2026, 12, 19, 10, 0), at(2026, 12, 20, 10, 0), 0},
+		{"backwards", at(2026, 12, 18, 11, 0), at(2026, 12, 18, 10, 0), 0},
+	}
+	for _, c := range cases {
+		if got := week.WorkingSeconds(c.from, c.to, loc); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+	if got := (Schedule{}).WorkingSeconds(at(2026, 12, 19, 10, 0), at(2026, 12, 19, 11, 0), loc); got != 3600 {
+		t.Errorf("always open: %v", got)
+	}
+	// A day of summer time in Madrid (2026-03-29 has 23 hours): all day open counts 23 h.
+	mad, err := time.LoadLocation("Europe/Madrid")
+	if err != nil {
+		t.Skip("no time zone data")
+	}
+	all := Schedule{{Mode: DayAllDay}, {Mode: DayAllDay}, {Mode: DayAllDay}, {Mode: DayAllDay}, {Mode: DayAllDay}, {Mode: DayAllDay}, {Mode: DayAllDay}}
+	d := time.Date(2026, 3, 29, 0, 0, 0, 0, mad)
+	if got := all.WorkingSeconds(d, time.Date(2026, 3, 30, 0, 0, 0, 0, mad), mad); got != 23*3600 {
+		t.Errorf("summer time day: %v", got)
+	}
+}

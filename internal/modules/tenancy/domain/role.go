@@ -78,6 +78,10 @@ const PermAuthSettingsManage Permission = "auth_settings.manage"
 // hours and automatic replies of inboxes. Admins only.
 const PermAutomationsManage Permission = "automations.manage"
 
+// PermReportsRead is the permission of spec 0033: the reports of the whole company.
+// Administrators and supervisors; every member sees their own metrics without it.
+const PermReportsRead Permission = "reports.read"
+
 var permissions = map[Role]map[Permission]bool{
 	RoleAdmin: {
 		PermTenantRead: true, PermMembersRead: true, PermTenantUpdate: true,
@@ -87,7 +91,7 @@ var permissions = map[Role]map[Permission]bool{
 		PermContactsDelete: true, PermContactsErase: true,
 		PermConversationsRead: true, PermConversationsWrite: true,
 		PermTeamsRead: true, PermTeamsManage: true,
-		PermAuthSettingsManage: true, PermAutomationsManage: true,
+		PermAuthSettingsManage: true, PermAutomationsManage: true, PermReportsRead: true,
 		PermRepliesRead: true, PermRepliesWriteOwn: true, PermRepliesManage: true,
 	},
 	RoleSupervisor: {
@@ -96,6 +100,7 @@ var permissions = map[Role]map[Permission]bool{
 		PermConversationsRead: true, PermConversationsWrite: true,
 		PermTeamsRead:   true,
 		PermRepliesRead: true, PermRepliesWriteOwn: true, PermRepliesManage: true,
+		PermReportsRead: true,
 	},
 	RoleAgent: {
 		PermTenantRead: true, PermMembersRead: true, PermInboxesRead: true,

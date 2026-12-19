@@ -264,6 +264,22 @@ linters:
           deny:
             - pkg: github.com/Olmedo1996/omni/internal/modules/search/adapters
               desc: los casos de uso dependen de puertos (app/ports.go), no de adaptadores
+        analytics-internals:
+          list-mode: lax
+          files: ["**/internal/modules/**", "!**/internal/modules/analytics/**"]
+          deny:
+            - pkg: github.com/Olmedo1996/omni/internal/modules/analytics/domain
+              desc: importa solo el paquete raíz del módulo (analytics)
+            - pkg: github.com/Olmedo1996/omni/internal/modules/analytics/app
+              desc: importa solo el paquete raíz del módulo (analytics)
+            - pkg: github.com/Olmedo1996/omni/internal/modules/analytics/adapters
+              desc: importa solo el paquete raíz del módulo (analytics)
+        analytics-app-no-adapters:
+          list-mode: lax
+          files: ["**/internal/modules/analytics/app/**"]
+          deny:
+            - pkg: github.com/Olmedo1996/omni/internal/modules/analytics/adapters
+              desc: los casos de uso dependen de puertos (app/ports.go), no de adaptadores
   exclusions:
     generated: strict
     paths:

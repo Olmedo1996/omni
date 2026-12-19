@@ -59,6 +59,15 @@ import type {
   EmailRequest,
   EraseContactRequest,
   ForbiddenResponse,
+  GetReportsAgentsParams,
+  GetReportsInboxesParams,
+  GetReportsLiveAgentsParams,
+  GetReportsLiveParams,
+  GetReportsLiveTeamsParams,
+  GetReportsMeParams,
+  GetReportsSeriesParams,
+  GetReportsSummaryParams,
+  GetReportsTeamsParams,
   Health,
   Inbox,
   InboxAutoReplies,
@@ -107,6 +116,12 @@ import type {
   ReconnectInboxRequest,
   ReorderAutomationsRequest,
   ReplaceCredentialsRequest,
+  ReportLive,
+  ReportLiveAgentList,
+  ReportLiveTeamList,
+  ReportSeries,
+  ReportSummary,
+  ReportTable,
   ResetPasswordRequest,
   SSODiscoverRequest,
   SSORedirect,
@@ -10295,6 +10310,690 @@ export const getSearchContactsUrl = (params: SearchContactsParams,) => {
 export const searchContacts = async (params: SearchContactsParams, options?: Parameters<typeof customFetch>[1]): Promise<searchContactsResponse> => {
 
   return customFetch<searchContactsResponse>(getSearchContactsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getReportsLiveResponse200 = {
+  data: ReportLive
+  status: 200
+}
+
+export type getReportsLiveResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getReportsLiveResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getReportsLiveResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getReportsLiveResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type getReportsLiveResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getReportsLiveResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getReportsLiveResponseSuccess = (getReportsLiveResponse200) & {
+  headers: Headers;
+};
+export type getReportsLiveResponseError = (getReportsLiveResponse401 | getReportsLiveResponse403 | getReportsLiveResponse409 | getReportsLiveResponse422 | getReportsLiveResponse429 | getReportsLiveResponse503) & {
+  headers: Headers;
+};
+
+export type getReportsLiveResponse = (getReportsLiveResponseSuccess | getReportsLiveResponseError)
+
+export const getGetReportsLiveUrl = (params?: GetReportsLiveParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/reports/live?${stringifiedParams}` : `/api/v1/reports/live`
+}
+
+/**
+ * Open, unattended, unassigned, pending and snoozed conversations now, narrowed to a team or an inbox (spec 0033). Permission reports.read.
+ * @summary Conversations now
+ */
+export const getReportsLive = async (params?: GetReportsLiveParams, options?: Parameters<typeof customFetch>[1]): Promise<getReportsLiveResponse> => {
+
+  return customFetch<getReportsLiveResponse>(getGetReportsLiveUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getReportsLiveAgentsResponse200 = {
+  data: ReportLiveAgentList
+  status: 200
+}
+
+export type getReportsLiveAgentsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getReportsLiveAgentsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getReportsLiveAgentsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getReportsLiveAgentsResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type getReportsLiveAgentsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getReportsLiveAgentsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getReportsLiveAgentsResponseSuccess = (getReportsLiveAgentsResponse200) & {
+  headers: Headers;
+};
+export type getReportsLiveAgentsResponseError = (getReportsLiveAgentsResponse401 | getReportsLiveAgentsResponse403 | getReportsLiveAgentsResponse409 | getReportsLiveAgentsResponse422 | getReportsLiveAgentsResponse429 | getReportsLiveAgentsResponse503) & {
+  headers: Headers;
+};
+
+export type getReportsLiveAgentsResponse = (getReportsLiveAgentsResponseSuccess | getReportsLiveAgentsResponseError)
+
+export const getGetReportsLiveAgentsUrl = (params?: GetReportsLiveAgentsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/reports/live/agents?${stringifiedParams}` : `/api/v1/reports/live/agents`
+}
+
+/**
+ * Each member of the company, its presence and its open and unattended conversations now. Permission reports.read.
+ * @summary Each member now
+ */
+export const getReportsLiveAgents = async (params?: GetReportsLiveAgentsParams, options?: Parameters<typeof customFetch>[1]): Promise<getReportsLiveAgentsResponse> => {
+
+  return customFetch<getReportsLiveAgentsResponse>(getGetReportsLiveAgentsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getReportsLiveTeamsResponse200 = {
+  data: ReportLiveTeamList
+  status: 200
+}
+
+export type getReportsLiveTeamsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getReportsLiveTeamsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getReportsLiveTeamsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getReportsLiveTeamsResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type getReportsLiveTeamsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getReportsLiveTeamsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getReportsLiveTeamsResponseSuccess = (getReportsLiveTeamsResponse200) & {
+  headers: Headers;
+};
+export type getReportsLiveTeamsResponseError = (getReportsLiveTeamsResponse401 | getReportsLiveTeamsResponse403 | getReportsLiveTeamsResponse409 | getReportsLiveTeamsResponse422 | getReportsLiveTeamsResponse429 | getReportsLiveTeamsResponse503) & {
+  headers: Headers;
+};
+
+export type getReportsLiveTeamsResponse = (getReportsLiveTeamsResponseSuccess | getReportsLiveTeamsResponseError)
+
+export const getGetReportsLiveTeamsUrl = (params?: GetReportsLiveTeamsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/reports/live/teams?${stringifiedParams}` : `/api/v1/reports/live/teams`
+}
+
+/**
+ * Each team and its open, unattended and unassigned conversations now. Permission reports.read.
+ * @summary Each team now
+ */
+export const getReportsLiveTeams = async (params?: GetReportsLiveTeamsParams, options?: Parameters<typeof customFetch>[1]): Promise<getReportsLiveTeamsResponse> => {
+
+  return customFetch<getReportsLiveTeamsResponse>(getGetReportsLiveTeamsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getReportsSummaryResponse200 = {
+  data: ReportSummary
+  status: 200
+}
+
+export type getReportsSummaryResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getReportsSummaryResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getReportsSummaryResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getReportsSummaryResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type getReportsSummaryResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getReportsSummaryResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getReportsSummaryResponseSuccess = (getReportsSummaryResponse200) & {
+  headers: Headers;
+};
+export type getReportsSummaryResponseError = (getReportsSummaryResponse401 | getReportsSummaryResponse403 | getReportsSummaryResponse409 | getReportsSummaryResponse422 | getReportsSummaryResponse429 | getReportsSummaryResponse503) & {
+  headers: Headers;
+};
+
+export type getReportsSummaryResponse = (getReportsSummaryResponseSuccess | getReportsSummaryResponseError)
+
+export const getGetReportsSummaryUrl = (params: GetReportsSummaryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/reports/summary?${stringifiedParams}` : `/api/v1/reports/summary`
+}
+
+/**
+ * The cards of a range of days of the company and of the range before it, from the daily aggregates; medians from the facts. Permission reports.read.
+ * @summary Summary of a range
+ */
+export const getReportsSummary = async (params: GetReportsSummaryParams, options?: Parameters<typeof customFetch>[1]): Promise<getReportsSummaryResponse> => {
+
+  return customFetch<getReportsSummaryResponse>(getGetReportsSummaryUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getReportsSeriesResponse200 = {
+  data: ReportSeries
+  status: 200
+}
+
+export type getReportsSeriesResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getReportsSeriesResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getReportsSeriesResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getReportsSeriesResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type getReportsSeriesResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getReportsSeriesResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getReportsSeriesResponseSuccess = (getReportsSeriesResponse200) & {
+  headers: Headers;
+};
+export type getReportsSeriesResponseError = (getReportsSeriesResponse401 | getReportsSeriesResponse403 | getReportsSeriesResponse409 | getReportsSeriesResponse422 | getReportsSeriesResponse429 | getReportsSeriesResponse503) & {
+  headers: Headers;
+};
+
+export type getReportsSeriesResponse = (getReportsSeriesResponseSuccess | getReportsSeriesResponseError)
+
+export const getGetReportsSeriesUrl = (params: GetReportsSeriesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/reports/series?${stringifiedParams}` : `/api/v1/reports/series`
+}
+
+/**
+ * One metric of a range, by day, week or month. Permission reports.read.
+ * @summary Series of a metric
+ */
+export const getReportsSeries = async (params: GetReportsSeriesParams, options?: Parameters<typeof customFetch>[1]): Promise<getReportsSeriesResponse> => {
+
+  return customFetch<getReportsSeriesResponse>(getGetReportsSeriesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getReportsAgentsResponse200 = {
+  data: ReportTable
+  status: 200
+}
+
+export type getReportsAgentsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getReportsAgentsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getReportsAgentsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getReportsAgentsResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type getReportsAgentsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getReportsAgentsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getReportsAgentsResponseSuccess = (getReportsAgentsResponse200) & {
+  headers: Headers;
+};
+export type getReportsAgentsResponseError = (getReportsAgentsResponse401 | getReportsAgentsResponse403 | getReportsAgentsResponse409 | getReportsAgentsResponse422 | getReportsAgentsResponse429 | getReportsAgentsResponse503) & {
+  headers: Headers;
+};
+
+export type getReportsAgentsResponse = (getReportsAgentsResponseSuccess | getReportsAgentsResponseError)
+
+export const getGetReportsAgentsUrl = (params: GetReportsAgentsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/reports/agents?${stringifiedParams}` : `/api/v1/reports/agents`
+}
+
+/**
+ * The cards of a range per agent with facts in it, the ones no longer in the company marked gone. Permission reports.read.
+ * @summary Table per agent
+ */
+export const getReportsAgents = async (params: GetReportsAgentsParams, options?: Parameters<typeof customFetch>[1]): Promise<getReportsAgentsResponse> => {
+
+  return customFetch<getReportsAgentsResponse>(getGetReportsAgentsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getReportsTeamsResponse200 = {
+  data: ReportTable
+  status: 200
+}
+
+export type getReportsTeamsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getReportsTeamsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getReportsTeamsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getReportsTeamsResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type getReportsTeamsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getReportsTeamsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getReportsTeamsResponseSuccess = (getReportsTeamsResponse200) & {
+  headers: Headers;
+};
+export type getReportsTeamsResponseError = (getReportsTeamsResponse401 | getReportsTeamsResponse403 | getReportsTeamsResponse409 | getReportsTeamsResponse422 | getReportsTeamsResponse429 | getReportsTeamsResponse503) & {
+  headers: Headers;
+};
+
+export type getReportsTeamsResponse = (getReportsTeamsResponseSuccess | getReportsTeamsResponseError)
+
+export const getGetReportsTeamsUrl = (params: GetReportsTeamsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/reports/teams?${stringifiedParams}` : `/api/v1/reports/teams`
+}
+
+/**
+ * The cards of a range per team. Permission reports.read.
+ * @summary Table per team
+ */
+export const getReportsTeams = async (params: GetReportsTeamsParams, options?: Parameters<typeof customFetch>[1]): Promise<getReportsTeamsResponse> => {
+
+  return customFetch<getReportsTeamsResponse>(getGetReportsTeamsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getReportsInboxesResponse200 = {
+  data: ReportTable
+  status: 200
+}
+
+export type getReportsInboxesResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getReportsInboxesResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getReportsInboxesResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getReportsInboxesResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type getReportsInboxesResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getReportsInboxesResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getReportsInboxesResponseSuccess = (getReportsInboxesResponse200) & {
+  headers: Headers;
+};
+export type getReportsInboxesResponseError = (getReportsInboxesResponse401 | getReportsInboxesResponse403 | getReportsInboxesResponse409 | getReportsInboxesResponse422 | getReportsInboxesResponse429 | getReportsInboxesResponse503) & {
+  headers: Headers;
+};
+
+export type getReportsInboxesResponse = (getReportsInboxesResponseSuccess | getReportsInboxesResponseError)
+
+export const getGetReportsInboxesUrl = (params: GetReportsInboxesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/reports/inboxes?${stringifiedParams}` : `/api/v1/reports/inboxes`
+}
+
+/**
+ * The cards of a range per inbox, archived ones marked gone. Permission reports.read.
+ * @summary Table per inbox
+ */
+export const getReportsInboxes = async (params: GetReportsInboxesParams, options?: Parameters<typeof customFetch>[1]): Promise<getReportsInboxesResponse> => {
+
+  return customFetch<getReportsInboxesResponse>(getGetReportsInboxesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getReportsMeResponse200 = {
+  data: ReportSummary
+  status: 200
+}
+
+export type getReportsMeResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getReportsMeResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getReportsMeResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getReportsMeResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type getReportsMeResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getReportsMeResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getReportsMeResponseSuccess = (getReportsMeResponse200) & {
+  headers: Headers;
+};
+export type getReportsMeResponseError = (getReportsMeResponse401 | getReportsMeResponse403 | getReportsMeResponse409 | getReportsMeResponse422 | getReportsMeResponse429 | getReportsMeResponse503) & {
+  headers: Headers;
+};
+
+export type getReportsMeResponse = (getReportsMeResponseSuccess | getReportsMeResponseError)
+
+export const getGetReportsMeUrl = (params: GetReportsMeParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/reports/me?${stringifiedParams}` : `/api/v1/reports/me`
+}
+
+/**
+ * The summary of the person who asks, whatever their role (spec 0033 §3).
+ * @summary My metrics
+ */
+export const getReportsMe = async (params: GetReportsMeParams, options?: Parameters<typeof customFetch>[1]): Promise<getReportsMeResponse> => {
+
+  return customFetch<getReportsMeResponse>(getGetReportsMeUrl(params),
   {
     ...options,
     method: 'GET'

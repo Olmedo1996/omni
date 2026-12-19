@@ -1,0 +1,189 @@
+ReportLive:
+  type: object
+  description: 'The conversations now (spec 0033 §5.5). unattended is open without a human reply in its cycle or with the contact waiting.'
+  required: [open, unattended, unassigned, pending, snoozed]
+  properties:
+    open:
+      type: integer
+      format: int64
+    unattended:
+      type: integer
+      format: int64
+    unassigned:
+      type: integer
+      format: int64
+    pending:
+      type: integer
+      format: int64
+    snoozed:
+      type: integer
+      format: int64
+ReportLiveAgent:
+  type: object
+  required: [user_id, name, presence, open, unattended]
+  properties:
+    user_id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    presence:
+      type: string
+      enum: [online, busy, offline]
+    open:
+      type: integer
+      format: int64
+    unattended:
+      type: integer
+      format: int64
+ReportLiveAgentList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/ReportLiveAgent'
+ReportLiveTeam:
+  type: object
+  required: [id, name, open, unattended, unassigned]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    open:
+      type: integer
+      format: int64
+    unattended:
+      type: integer
+      format: int64
+    unassigned:
+      type: integer
+      format: int64
+ReportLiveTeamList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/ReportLiveTeam'
+ReportMetricName:
+  type: string
+  enum: [conversations_created, conversations_resolved, conversations_reopened, messages_received, messages_sent,
+         first_response_time, resolution_time, customer_waiting_time]
+ReportCard:
+  type: object
+  description: 'One metric of a range. counted_by is the date it counts by (§5.2). For times, average and median are seconds (null without facts); for counts they are null.'
+  required: [metric, counted_by, time, count, average, median]
+  properties:
+    metric:
+      $ref: '#/ReportMetricName'
+    counted_by:
+      type: string
+      enum: [created, resolved, reopened, message, replied]
+    time:
+      type: boolean
+    count:
+      type: integer
+      format: int64
+    average:
+      type: number
+      format: double
+      nullable: true
+    median:
+      type: number
+      format: double
+      nullable: true
+ReportRange:
+  type: object
+  required: [from, to]
+  properties:
+    from:
+      type: string
+      format: date
+    to:
+      type: string
+      format: date
+ReportSummary:
+  type: object
+  description: 'The cards of a range and of the range of the same length before it. updated_at is when its days were last recomputed (null: not yet).'
+  required: [range, previous_range, time_zone, updated_at, current, previous]
+  properties:
+    range:
+      $ref: '#/ReportRange'
+    previous_range:
+      $ref: '#/ReportRange'
+    time_zone:
+      type: string
+    updated_at:
+      type: string
+      format: date-time
+      nullable: true
+    current:
+      type: array
+      items:
+        $ref: '#/ReportCard'
+    previous:
+      type: array
+      items:
+        $ref: '#/ReportCard'
+ReportPoint:
+  type: object
+  required: [start, count, average]
+  properties:
+    start:
+      type: string
+      format: date
+    count:
+      type: integer
+      format: int64
+    average:
+      type: number
+      format: double
+      nullable: true
+ReportSeries:
+  type: object
+  required: [range, metric, group_by, points]
+  properties:
+    range:
+      $ref: '#/ReportRange'
+    metric:
+      $ref: '#/ReportMetricName'
+    group_by:
+      type: string
+      enum: [day, week, month]
+    points:
+      type: array
+      items:
+        $ref: '#/ReportPoint'
+ReportRow:
+  type: object
+  description: 'One agent, team or inbox. gone: the agent left the company or the inbox was archived.'
+  required: [id, name, gone, cards]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    gone:
+      type: boolean
+    cards:
+      type: array
+      items:
+        $ref: '#/ReportCard'
+ReportTable:
+  type: object
+  required: [range, time_zone, rows]
+  properties:
+    range:
+      $ref: '#/ReportRange'
+    time_zone:
+      type: string
+    rows:
+      type: array
+      items:
+        $ref: '#/ReportRow'

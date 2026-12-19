@@ -2370,6 +2370,146 @@ export interface SearchOverview {
 }
 
 /**
+ * The conversations now (spec 0033 §5.5). unattended is open without a human reply in its cycle or with the contact waiting.
+ */
+export interface ReportLive {
+  open: number;
+  unattended: number;
+  unassigned: number;
+  pending: number;
+  snoozed: number;
+}
+
+export type ReportLiveAgentPresence = typeof ReportLiveAgentPresence[keyof typeof ReportLiveAgentPresence];
+
+
+export const ReportLiveAgentPresence = {
+  online: 'online',
+  busy: 'busy',
+  offline: 'offline',
+} as const;
+
+export interface ReportLiveAgent {
+  user_id: string;
+  name: string;
+  presence: ReportLiveAgentPresence;
+  open: number;
+  unattended: number;
+}
+
+export interface ReportLiveAgentList {
+  items: ReportLiveAgent[];
+}
+
+export interface ReportLiveTeam {
+  id: string;
+  name: string;
+  open: number;
+  unattended: number;
+  unassigned: number;
+}
+
+export interface ReportLiveTeamList {
+  items: ReportLiveTeam[];
+}
+
+export type ReportMetricName = typeof ReportMetricName[keyof typeof ReportMetricName];
+
+
+export const ReportMetricName = {
+  conversations_created: 'conversations_created',
+  conversations_resolved: 'conversations_resolved',
+  conversations_reopened: 'conversations_reopened',
+  messages_received: 'messages_received',
+  messages_sent: 'messages_sent',
+  first_response_time: 'first_response_time',
+  resolution_time: 'resolution_time',
+  customer_waiting_time: 'customer_waiting_time',
+} as const;
+
+export type ReportCardCountedBy = typeof ReportCardCountedBy[keyof typeof ReportCardCountedBy];
+
+
+export const ReportCardCountedBy = {
+  created: 'created',
+  resolved: 'resolved',
+  reopened: 'reopened',
+  message: 'message',
+  replied: 'replied',
+} as const;
+
+/**
+ * One metric of a range. counted_by is the date it counts by (§5.2). For times, average and median are seconds (null without facts); for counts they are null.
+ */
+export interface ReportCard {
+  metric: ReportMetricName;
+  counted_by: ReportCardCountedBy;
+  time: boolean;
+  count: number;
+  /** @nullable */
+  average: number | null;
+  /** @nullable */
+  median: number | null;
+}
+
+export interface ReportRange {
+  from: string;
+  to: string;
+}
+
+/**
+ * The cards of a range and of the range of the same length before it. updated_at is when its days were last recomputed (null: not yet).
+ */
+export interface ReportSummary {
+  range: ReportRange;
+  previous_range: ReportRange;
+  time_zone: string;
+  /** @nullable */
+  updated_at: string | null;
+  current: ReportCard[];
+  previous: ReportCard[];
+}
+
+export interface ReportPoint {
+  start: string;
+  count: number;
+  /** @nullable */
+  average: number | null;
+}
+
+export type ReportSeriesGroupBy = typeof ReportSeriesGroupBy[keyof typeof ReportSeriesGroupBy];
+
+
+export const ReportSeriesGroupBy = {
+  day: 'day',
+  week: 'week',
+  month: 'month',
+} as const;
+
+export interface ReportSeries {
+  range: ReportRange;
+  metric: ReportMetricName;
+  group_by: ReportSeriesGroupBy;
+  points: ReportPoint[];
+}
+
+/**
+ * One agent, team or inbox. gone: the agent left the company or the inbox was archived.
+ */
+export interface ReportRow {
+  id: string;
+  name: string;
+  gone: boolean;
+  cards: ReportCard[];
+}
+
+export interface ReportTable {
+  range: ReportRange;
+  time_zone: string;
+  rows: ReportRow[];
+}
+
+/**
  * What a rule reacts to (spec 0031 §5.1).
  */
 export type AutomationEvent = typeof AutomationEvent[keyof typeof AutomationEvent];
@@ -3341,6 +3481,94 @@ export type SearchContactsParams = {
    * @maximum 50
    */
   limit?: number;
+};
+
+export type GetReportsLiveParams = {
+  team_id?: string;
+  inbox_id?: string;
+};
+
+export type GetReportsLiveAgentsParams = {
+  team_id?: string;
+  inbox_id?: string;
+};
+
+export type GetReportsLiveTeamsParams = {
+  inbox_id?: string;
+};
+
+export type GetReportsSummaryParams = {
+  /** First day, YYYY-MM-DD in the company time zone. */
+  from: string;
+  /** Last day, not after today; at most 366 days after from. */
+  to: string;
+  /** Times count only the business hours of each inbox. */
+  business_hours?: boolean;
+  /** At most one of agent_id, team_id and inbox_id. */
+  agent_id?: string;
+  team_id?: string;
+  inbox_id?: string;
+};
+
+export type GetReportsSeriesParams = {
+  /** First day, YYYY-MM-DD in the company time zone. */
+  from: string;
+  /** Last day, not after today; at most 366 days after from. */
+  to: string;
+  /** Times count only the business hours of each inbox. */
+  business_hours?: boolean;
+  /** At most one of agent_id, team_id and inbox_id. */
+  agent_id?: string;
+  team_id?: string;
+  inbox_id?: string;
+  metric: ReportMetricName;
+  /** day (up to 92 days), week (from 14) or month (from 60); one that fits the range by default. */
+  group_by?: GetReportsSeriesGroupBy;
+};
+
+export type GetReportsSeriesGroupBy = typeof GetReportsSeriesGroupBy[keyof typeof GetReportsSeriesGroupBy];
+
+
+export const GetReportsSeriesGroupBy = {
+  day: 'day',
+  week: 'week',
+  month: 'month',
+} as const;
+
+export type GetReportsAgentsParams = {
+  /** First day, YYYY-MM-DD in the company time zone. */
+  from: string;
+  /** Last day, not after today; at most 366 days after from. */
+  to: string;
+  /** Times count only the business hours of each inbox. */
+  business_hours?: boolean;
+};
+
+export type GetReportsTeamsParams = {
+  /** First day, YYYY-MM-DD in the company time zone. */
+  from: string;
+  /** Last day, not after today; at most 366 days after from. */
+  to: string;
+  /** Times count only the business hours of each inbox. */
+  business_hours?: boolean;
+};
+
+export type GetReportsInboxesParams = {
+  /** First day, YYYY-MM-DD in the company time zone. */
+  from: string;
+  /** Last day, not after today; at most 366 days after from. */
+  to: string;
+  /** Times count only the business hours of each inbox. */
+  business_hours?: boolean;
+};
+
+export type GetReportsMeParams = {
+  /** First day, YYYY-MM-DD in the company time zone. */
+  from: string;
+  /** Last day, not after today; at most 366 days after from. */
+  to: string;
+  /** Times count only the business hours of each inbox. */
+  business_hours?: boolean;
 };
 
 export type ListAutomationRunsParams = {
