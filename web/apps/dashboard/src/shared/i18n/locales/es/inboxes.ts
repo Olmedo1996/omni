@@ -31,6 +31,7 @@ export const inboxes = {
     health: 'Salud',
     webhooks: 'Webhooks',
     assignment: 'Asignación',
+    autoReplies: 'Horario',
     archivedNotice: 'Esta bandeja está archivada: se conservan sus datos y no admite cambios.',
   },
   general: {

@@ -55,6 +55,21 @@ export function useThread(id: string) {
   return { ...q, messages };
 }
 
+/**
+ * The rules that acted on the conversation (spec 0031). Under the detail key, so the realtime
+ * events of the conversation read it again.
+ */
+export function useAutomationLines(id: string) {
+  const c = useContainer();
+  return useQuery({
+    queryKey: [...CONVERSATIONS_KEY, 'detail', id, 'automations'],
+    queryFn: () => c.conversations.automationLines(id),
+    enabled: id !== '',
+    retry: false,
+    staleTime: 30_000,
+  });
+}
+
 /** The most used tags, to suggest while tagging. Refreshed rarely: it is only a hint. */
 export function useTagSuggestions() {
   const c = useContainer();

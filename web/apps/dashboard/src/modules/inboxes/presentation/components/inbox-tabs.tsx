@@ -8,6 +8,7 @@ export type TabId =
   | 'connection'
   | 'health'
   | 'webhooks'
+  | 'autoReplies'
   | 'appearance'
   | 'prechat'
   | 'security'

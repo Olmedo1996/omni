@@ -24,6 +24,7 @@ const msg = (id: string, seq: number, over: Partial<Message> = {}): Message => (
   body: id,
   senderType: 'contact',
   senderId: null,
+  senderLabel: null,
   deliveryStatus: 'none',
   failureCode: null,
   createdAt: new Date(0),

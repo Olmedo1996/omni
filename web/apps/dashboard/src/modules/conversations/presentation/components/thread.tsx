@@ -16,10 +16,11 @@ import {
   SmileIcon,
   StickyNoteIcon,
   VideoIcon,
+  WorkflowIcon,
 } from 'lucide-react';
 import { lazy, type ReactNode, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Attachment, ContentType, Message } from '../../domain/conversation';
+import type { Attachment, AutomationLine, ContentType, Message } from '../../domain/conversation';
 import { splitMentions } from '../../domain/mentions';
 import { cx as cn } from '../view-models/classes';
 import { useDateText } from '../view-models/dates';
@@ -119,6 +120,43 @@ function Body({ m, people }: { m: Message; people?: ReadonlyMap<string, string> 
   );
 }
 
+/** A rule acted on the conversation (spec 0031): a centred line between the messages. */
+function Line({ line }: { line: AutomationLine }) {
+  const { t } = useTranslation();
+  const date = useDateText();
+  return (
+    <p className="flex items-center justify-center gap-1 px-4 pb-3 text-center text-xs text-muted-foreground">
+      <WorkflowIcon className="size-3" aria-hidden="true" />
+      {t('automations.thread.line', { name: line.rule })} ·{' '}
+      <time dateTime={line.at.toISOString()}>{date(line.at)}</time>
+    </p>
+  );
+}
+
+type Item = { kind: 'message'; m: Message } | { kind: 'line'; line: AutomationLine };
+
+/**
+ * The messages with the lines of rules between them, by time. A line older than the oldest
+ * message loaded waits until that page is loaded.
+ */
+export function interleave(messages: readonly Message[], lines: readonly AutomationLine[], hasOlder: boolean): Item[] {
+  const oldest = messages[0]?.createdAt.getTime() ?? 0;
+  const pending = lines
+    .filter((l) => !hasOlder || l.at.getTime() >= oldest)
+    .sort((a, b) => a.at.getTime() - b.at.getTime());
+  const out: Item[] = [];
+  let i = 0;
+  for (const m of messages) {
+    while (i < pending.length && (pending[i] as AutomationLine).at.getTime() < m.createdAt.getTime()) {
+      out.push({ kind: 'line', line: pending[i] as AutomationLine });
+      i++;
+    }
+    out.push({ kind: 'message', m });
+  }
+  for (; i < pending.length; i++) out.push({ kind: 'line', line: pending[i] as AutomationLine });
+  return out;
+}
+
 function Bubble({ m, files }: { m: Message; files: FileProps }) {
   const { t } = useTranslation();
   const date = useDateText();
@@ -129,7 +167,13 @@ function Bubble({ m, files }: { m: Message; files: FileProps }) {
       ? t('conversations.thread.contact')
       : m.senderType === 'system'
         ? t('conversations.thread.system')
-        : t('conversations.thread.you');
+        : m.senderType !== 'automation'
+          ? t('conversations.thread.you')
+          : m.senderLabel === 'greeting'
+            ? t('automations.thread.greeting')
+            : m.senderLabel === 'out_of_office'
+              ? t('automations.thread.out_of_office')
+              : (m.senderLabel ?? t('automations.thread.automatic'));
   return (
     <div className={cn('flex flex-col gap-1 px-4 pb-3', mine ? 'items-end' : 'items-start')}>
       <div
@@ -142,6 +186,12 @@ function Bubble({ m, files }: { m: Message; files: FileProps }) {
               : 'bg-muted',
         )}
       >
+        {m.senderType === 'automation' ? (
+          <span className="mb-1 flex items-center gap-1 text-xs font-medium opacity-80">
+            <WorkflowIcon className="size-3" aria-hidden="true" />
+            {t('automations.thread.automatic')}
+          </span>
+        ) : null}
         {note ? (
           <span className="mb-1 flex items-center gap-1 text-xs font-medium">
             <StickyNoteIcon className="size-3" aria-hidden="true" />
@@ -177,6 +227,7 @@ export function Thread({
   tilesUrl = '',
   settingsLink,
   people,
+  lines = [],
 }: {
   messages: readonly Message[];
   loading: boolean;
@@ -189,6 +240,8 @@ export function Thread({
   settingsLink?: ReactNode;
   /** Names of the company's people by id, for the mentions of notes (spec 0030). */
   people?: ReadonlyMap<string, string>;
+  /** The rules that acted on the conversation, shown between the messages (spec 0031). */
+  lines?: readonly AutomationLine[];
 }) {
   const { t } = useTranslation();
   const [viewing, setViewing] = useState<{ images: Attachment[]; index: number } | null>(null);
@@ -220,12 +273,12 @@ export function Thread({
       <VirtualList
         role="log"
         label={t('conversations.thread.messages')}
-        items={messages}
-        itemKey={(m) => m.id}
+        items={interleave(messages, lines, hasOlder)}
+        itemKey={(x) => (x.kind === 'message' ? x.m.id : `line-${x.line.id}`)}
         estimate={64}
         stickToEnd
         header={hasOlder ? <OlderButton disabled={loadingOlder} onClick={onOlder} /> : undefined}
-        render={(m) => <Bubble m={m} files={files} />}
+        render={(x) => (x.kind === 'message' ? <Bubble m={x.m} files={files} /> : <Line line={x.line} />)}
       />
       {viewing ? (
         <Suspense fallback={null}>

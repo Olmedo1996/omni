@@ -1,5 +1,6 @@
 import type { BulkRequest, BulkResult } from '../domain/bulk';
 import type {
+  AutomationLine,
   Conversation,
   ConversationCounts,
   ConversationFilter,
@@ -26,6 +27,8 @@ export interface ConversationsApiPort {
   get(id: string): Promise<Conversation>;
   /** The newest messages first page; `beforeSeq` asks for older ones. */
   messages(id: string, beforeSeq: number | null): Promise<MessagePage>;
+  /** The rules that acted on the conversation, oldest first (spec 0031). */
+  automationLines(id: string): Promise<AutomationLine[]>;
   send(id: string, message: OutgoingMessage): Promise<Message>;
   claim(id: string): Promise<Conversation>;
   /** `userId` null returns the conversation to the queue. */

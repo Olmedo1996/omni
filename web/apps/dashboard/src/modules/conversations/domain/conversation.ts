@@ -5,7 +5,7 @@ import type { WaitingReason } from '@/modules/assignments';
 export type ConversationStatus = 'open' | 'pending' | 'snoozed' | 'resolved';
 export type DeliveryStatus = 'none' | 'pending' | 'sent' | 'delivered' | 'read' | 'failed' | 'unknown';
 export type MessageKind = 'message' | 'note';
-export type SenderType = 'contact' | 'user' | 'system';
+export type SenderType = 'contact' | 'user' | 'system' | 'automation';
 export type Priority = 'none' | 'low' | 'medium' | 'high' | 'urgent';
 /** What a message carries (spec 0020); attachments are shown as a card, not downloaded yet. */
 export type ContentType =
@@ -155,6 +155,11 @@ export interface Message {
   body: string;
   senderType: SenderType;
   senderId: string | null;
+  /**
+   * Spec 0031. For an automation, the rule that wrote it (its name), or greeting / out_of_office
+   * for an automatic reply of the inbox; null otherwise.
+   */
+  senderLabel: string | null;
   deliveryStatus: DeliveryStatus;
   failureCode: string | null;
   createdAt: Date;
@@ -168,6 +173,13 @@ export interface Message {
   location: Location | null;
   /** The people a note mentions (spec 0030); empty otherwise. */
   mentionIds: string[];
+}
+
+/** A rule acting on the conversation (spec 0031): a line of the thread that names it. */
+export interface AutomationLine {
+  id: string;
+  rule: string;
+  at: Date;
 }
 
 /** The kind of a file (spec 0029): what decides how it is shown and whether an inbox accepts it. */

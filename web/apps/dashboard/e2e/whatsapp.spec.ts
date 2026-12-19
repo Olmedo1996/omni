@@ -683,3 +683,107 @@ test('an assigned agent sees the notice on the bell, reads it, and a medium turn
   await expect(page.getByText(agent.email)).toHaveCount(0);
   await agent.context.close();
 });
+
+// Spec 0031 runs here too: a rule and the greeting act on a message of the fake number.
+test('an admin creates a rule, tests and turns it on, and a message gets the greeting, the tag and the rule line', async ({
+  page,
+}) => {
+  const up = await page.request.get(`${META}/_fake/sent`).catch(() => null);
+  test.skip(!up?.ok(), 'the fake Meta is not running (make whatsapp-fake)');
+  await page.request.post(`${META}/_fake/token`, { data: { token: TOKEN, ok: true } });
+
+  const stamp = Date.now();
+  const name = `WhatsApp reglas ${stamp}`;
+  const contact = `Elena ${stamp}`;
+  const from = `549117${String(stamp).slice(-7)}`;
+  const rule = `Facturas ${stamp}`;
+  const tag = `fact-${String(stamp).slice(-6)}`;
+
+  await login(page);
+  await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
+  await useDemoCompany(page);
+
+  const create = async () => {
+    await page.goto('/settings/inboxes/new');
+    await page.getByRole('radio', { name: 'WhatsApp' }).check();
+    await page.getByRole('button', { name: 'Siguiente' }).click();
+    await page.getByLabel('Identificador del número de teléfono').fill('100000000000001');
+    await page.getByLabel('Identificador de la cuenta de WhatsApp Business').fill('200000000000001');
+    await page.getByLabel('Token de acceso').fill(TOKEN);
+    await page.getByLabel('Clave secreta de la app').fill(APP_SECRET);
+    await page.getByRole('button', { name: 'Siguiente' }).click();
+    await page.getByLabel('Nombre', { exact: true }).fill(name);
+    await page.getByRole('button', { name: 'Siguiente' }).click();
+    await page.getByRole('checkbox', { name: /dev@omni\.local/ }).check();
+    await page.getByRole('button', { name: 'Crear bandeja' }).click();
+  };
+  await create();
+  const taken = page.getByRole('link', { name: 'Ver la bandeja que la tiene' });
+  await expect(page.getByRole('heading', { name }).or(taken)).toBeVisible();
+  if (await taken.isVisible()) {
+    await taken.click();
+    await page.getByRole('button', { name: 'Archivar bandeja' }).click();
+    await page.getByRole('button', { name: 'Sí, archivar' }).click();
+    await expect(page.getByRole('heading', { name: 'Bandejas' })).toBeVisible();
+    await create();
+    await expect(page.getByRole('heading', { name })).toBeVisible();
+  }
+
+  // Business hours: always open, with a greeting (spec 0031 §5.7).
+  await page.getByRole('tab', { name: 'Horario' }).click();
+  await page.getByRole('checkbox', { name: 'Siempre abierta' }).check();
+  await page.getByLabel('Mensaje de bienvenida').fill('Hola {{contact.first_name}}, ya te leemos.');
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.getByText('Guardado.')).toBeVisible();
+  await page.getByRole('tab', { name: 'Conexión' }).click();
+  const webhook = await page.getByRole('textbox', { name: 'URL del webhook' }).inputValue();
+  expect((await page.request.post(`${META}/_fake/webhook`, { data: { url: webhook } })).ok()).toBe(true);
+
+  // The rule: the message mentions «factura» and comes to this inbox → a tag.
+  await page.goto('/settings/automations');
+  await page.getByRole('button', { name: 'Nueva regla' }).click();
+  const form = page.getByRole('dialog');
+  await form.getByLabel('Nombre', { exact: true }).fill(rule);
+  await form.getByRole('button', { name: 'Agregar condición' }).first().click();
+  await form.getByLabel('Valores').fill('factura');
+  await form.getByRole('button', { name: 'Agregar condición' }).first().click();
+  await form.getByRole('combobox', { name: 'Campo' }).nth(1).click();
+  await page.getByRole('option', { name: 'Bandeja' }).click();
+  await form.getByRole('checkbox', { name, exact: true }).check();
+  await form.getByLabel('Etiquetas').fill(tag);
+  await form.getByRole('button', { name: 'Probar' }).click();
+  await expect(form.getByText(/No se cambió nada|No se cumpliría/)).toBeVisible();
+  await form.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.getByText('Regla creada. Está desactivada: pruébala y actívala.')).toBeVisible();
+  await page.getByRole('checkbox', { name: `Activar ${rule}` }).check();
+  await expect(page.getByRole('checkbox', { name: `Activar ${rule}` })).toBeChecked();
+
+  const inbound = await page.request.post(`${META}/_fake/inbound`, {
+    data: { from, name: contact, text: 'Necesito mi FACTURA de marzo' },
+  });
+  expect(((await inbound.json()) as { omni_status: number }).omni_status).toBe(200);
+
+  await page.goto('/');
+  await page.getByRole('link').filter({ hasText: contact }).first().click();
+  const thread = page.getByRole('log');
+  await expect(thread.getByText('Hola Elena, ya te leemos.')).toBeVisible({ timeout: 15_000 });
+  await expect(thread.getByText('Bienvenida automática')).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Etiquetas de la conversación' }).getByText(tag)).toBeVisible({
+    timeout: 15_000,
+  });
+  await page.reload();
+  await expect(page.getByRole('log').getByText(`La regla «${rule}» actuó en esta conversación`)).toBeVisible({
+    timeout: 15_000,
+  });
+
+  // Leave the company as it was: no rule, and the fake number free.
+  await page.goto('/settings/automations');
+  await page.getByRole('button', { name: `Borrar ${rule}` }).click();
+  await page.getByRole('button', { name: 'Borrar', exact: true }).click();
+  await expect(page.getByText('Regla borrada.')).toBeVisible();
+  await page.goto('/settings/inboxes');
+  await page.getByRole('link', { name: `Abrir ${name}` }).click();
+  await page.getByRole('button', { name: 'Archivar bandeja' }).click();
+  await page.getByRole('button', { name: 'Sí, archivar' }).click();
+  await expect(page.getByRole('heading', { name: 'Bandejas' })).toBeVisible();
+});

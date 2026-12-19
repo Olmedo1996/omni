@@ -4,15 +4,18 @@
 // with the inbox, itself a lazy page. So do the automatic assignment texts (spec 0027), apart from
 // the availability, which the user menu shows everywhere, the web chat settings (spec 0028) and the
 // attachment and location texts (spec 0029), and the notices (spec 0030), which load with the
-// bell.
+// bell. Automations (spec 0031) load with their settings pages and the inbox, and since then
+// the inbox settings too: only their own pages use them.
 // The page imports `loadLazyTexts` from this file's module and calls it at module level, so
 // the texts are there before its first render, in both languages.
 import i18n from './index';
 
 import { assignment as enAssignment } from './locales/en/assignment';
 import { attachments as enAttachments } from './locales/en/attachments';
+import { automations as enAutomations } from './locales/en/automations';
 import { bulk as enBulk } from './locales/en/bulk';
 import { inboxHealth as enInboxHealth } from './locales/en/inbox-health';
+import { inboxes as enInboxes } from './locales/en/inboxes';
 import { notifications as enNotifications } from './locales/en/notifications';
 import { pwa as enPwa } from './locales/en/pwa';
 import { replies as enReplies } from './locales/en/replies';
@@ -20,8 +23,10 @@ import { ssoSettings as enSsoSettings } from './locales/en/sso-settings';
 import { webchat as enWebchat } from './locales/en/webchat';
 import { assignment as esAssignment } from './locales/es/assignment';
 import { attachments as esAttachments } from './locales/es/attachments';
+import { automations as esAutomations } from './locales/es/automations';
 import { bulk as esBulk } from './locales/es/bulk';
 import { inboxHealth as esInboxHealth } from './locales/es/inbox-health';
+import { inboxes as esInboxes } from './locales/es/inboxes';
 import { notifications as esNotifications } from './locales/es/notifications';
 import { pwa as esPwa } from './locales/es/pwa';
 import { replies as esReplies } from './locales/es/replies';
@@ -39,6 +44,8 @@ export const lazyTexts = {
     attachments: esAttachments,
     notifications: esNotifications,
     pwa: esPwa,
+    automations: esAutomations,
+    inboxes: esInboxes,
   },
   en: {
     ssoSettings: enSsoSettings,
@@ -50,6 +57,8 @@ export const lazyTexts = {
     attachments: enAttachments,
     notifications: enNotifications,
     pwa: enPwa,
+    automations: enAutomations,
+    inboxes: enInboxes,
   },
 };
 
