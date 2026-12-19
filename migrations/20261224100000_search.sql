@@ -20,11 +20,13 @@ LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT
 AS $$ SELECT public.unaccent('public.unaccent'::regdictionary, $1) $$;
 -- +goose StatementEnd
 
--- The one definition of the searchable text: the index and the queries both call it.
+-- The one definition of the searchable text: the index and the queries both call it. Every
+-- name inside is qualified: PostgreSQL 17+ builds indexes with a search_path of pg_catalog
+-- only, so an unqualified call would not be found there.
 -- +goose StatementBegin
 CREATE FUNCTION omni_search_vector(text) RETURNS tsvector
 LANGUAGE sql IMMUTABLE PARALLEL SAFE STRICT
-AS $$ SELECT to_tsvector('simple'::regconfig, omni_unaccent(lower($1))) $$;
+AS $$ SELECT pg_catalog.to_tsvector('simple'::regconfig, public.omni_unaccent(pg_catalog.lower($1))) $$;
 -- +goose StatementEnd
 
 CREATE INDEX messages_search ON messages USING gin (tenant_id, omni_search_vector(body));
