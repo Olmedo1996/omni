@@ -116,8 +116,11 @@ type evaluateWorker struct {
 
 func (w *evaluateWorker) Work(ctx context.Context, job *river.Job[EvaluateArgs]) error {
 	err := w.r.Evaluate(ctx, job.Args.trigger())
-	if errors.Is(err, domain.ErrNotFound) {
-		return river.JobCancel(err) // the conversation is gone
+	switch {
+	case errors.Is(err, domain.ErrJobTenantMismatch):
+		return river.JobCancel(err)
+	case errors.Is(err, domain.ErrNotFound):
+		return nil // the conversation is gone or not of this company: nothing to evaluate
 	}
 	return err
 }

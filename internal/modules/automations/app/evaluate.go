@@ -33,7 +33,10 @@ func (s *Service) Trigger(ctx context.Context, t Trigger) error {
 // in their order (spec 0031 §4). It is the job: a retry does nothing that was already done,
 // because each rule claims (rule, event) in the transaction of its actions.
 func (s *Service) Evaluate(ctx context.Context, t Trigger) error {
-	ctx = ptenancy.WithTenantID(ctx, t.TenantID)
+	// The company comes from the job's metadata (written by InsertTx), never from its args.
+	if got, ok := ptenancy.TenantID(ctx); !ok || got != t.TenantID {
+		return domain.ErrJobTenantMismatch
+	}
 	if t.Event == domain.EventMessageReceived && t.OriginRule == nil {
 		if err := s.autoReply(ctx, t); err != nil {
 			return err

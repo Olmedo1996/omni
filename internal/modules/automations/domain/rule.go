@@ -158,4 +158,6 @@ var (
 	ErrLimitReached    = errors.New("automations: limit reached")
 	ErrInvalidOrder    = errors.New("automations: invalid order")
 	ErrForbidden       = errors.New("automations: forbidden")
+	// ErrJobTenantMismatch: the company of a job's metadata is not the one of its args.
+	ErrJobTenantMismatch = errors.New("automations: job tenant does not match its args")
 )
