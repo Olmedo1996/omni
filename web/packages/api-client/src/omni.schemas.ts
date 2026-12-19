@@ -2654,6 +2654,7 @@ export const AutomationEvent = {
   conversation_assigned: 'conversation_assigned',
   conversation_resolved: 'conversation_resolved',
   conversation_reopened: 'conversation_reopened',
+  sla_missed: 'sla_missed',
 } as const;
 
 /**
@@ -2685,6 +2686,7 @@ export const AutomationConditionField = {
   contactphone: 'contact.phone',
   business_hours: 'business_hours',
   first_conversation: 'first_conversation',
+  sla_target: 'sla_target',
 } as const;
 
 export type AutomationConditionOp = typeof AutomationConditionOp[keyof typeof AutomationConditionOp];
@@ -2750,6 +2752,7 @@ export const AutomationActionType = {
   auto_assign: 'auto_assign',
   resolve: 'resolve',
   snooze: 'snooze',
+  apply_sla: 'apply_sla',
 } as const;
 
 export type AutomationActionPriority = typeof AutomationActionPriority[keyof typeof AutomationActionPriority];
@@ -2771,7 +2774,7 @@ export const AutomationActionUntil = {
 } as const;
 
 /**
- * One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze.
+ * One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze; policy_id for apply_sla (spec 0034).
  */
 export interface AutomationAction {
   type: AutomationActionType;
@@ -2793,6 +2796,7 @@ export interface AutomationAction {
      */
   hours?: number;
   until?: AutomationActionUntil;
+  policy_id?: string;
 }
 
 export interface AutomationRule {
@@ -2928,6 +2932,7 @@ export const AutomationActionResultReason = {
   too_many_tags: 'too_many_tags',
   invalid: 'invalid',
   no_opening: 'no_opening',
+  unknown_policy: 'unknown_policy',
 } as const;
 
 export interface AutomationActionResult {
@@ -3704,7 +3709,7 @@ export type GetReportsMeParams = {
   business_hours?: boolean;
 };
 
-export type GetReportsSlaParams = {
+export type GetReportsSLAParams = {
   from: string;
   to: string;
   policy_id?: string;
@@ -3713,7 +3718,7 @@ export type GetReportsSlaParams = {
   agent_id?: string;
 };
 
-export type ListSlaPoliciesParams = {
+export type ListSLAPoliciesParams = {
   archived?: boolean;
 };
 

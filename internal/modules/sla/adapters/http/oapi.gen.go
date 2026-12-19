@@ -292,8 +292,8 @@ type Unauthorized = Problem
 // (for example identity.email_taken).
 type ValidationFailed = Problem
 
-// GetReportsSlaParams defines parameters for GetReportsSla.
-type GetReportsSlaParams struct {
+// GetReportsSLAParams defines parameters for GetReportsSLA.
+type GetReportsSLAParams struct {
 	From     openapi_types.Date  `form:"from" json:"from"`
 	To       openapi_types.Date  `form:"to" json:"to"`
 	PolicyId *openapi_types.UUID `form:"policy_id,omitempty" json:"policy_id,omitempty"`
@@ -302,96 +302,96 @@ type GetReportsSlaParams struct {
 	AgentId  *openapi_types.UUID `form:"agent_id,omitempty" json:"agent_id,omitempty"`
 }
 
-// ListSlaPoliciesParams defines parameters for ListSlaPolicies.
-type ListSlaPoliciesParams struct {
+// ListSLAPoliciesParams defines parameters for ListSLAPolicies.
+type ListSLAPoliciesParams struct {
 	Archived *bool `form:"archived,omitempty" json:"archived,omitempty"`
 }
 
-// ApplyConversationSlaJSONRequestBody defines body for ApplyConversationSla for application/json ContentType.
-type ApplyConversationSlaJSONRequestBody = ApplySlaInput
+// ApplyConversationSLAJSONRequestBody defines body for ApplyConversationSLA for application/json ContentType.
+type ApplyConversationSLAJSONRequestBody = ApplySlaInput
 
-// CreateSlaPolicyJSONRequestBody defines body for CreateSlaPolicy for application/json ContentType.
-type CreateSlaPolicyJSONRequestBody = SlaPolicyInput
+// CreateSLAPolicyJSONRequestBody defines body for CreateSLAPolicy for application/json ContentType.
+type CreateSLAPolicyJSONRequestBody = SlaPolicyInput
 
-// UpdateSlaPolicyJSONRequestBody defines body for UpdateSlaPolicy for application/json ContentType.
-type UpdateSlaPolicyJSONRequestBody = SlaPolicyInput
+// UpdateSLAPolicyJSONRequestBody defines body for UpdateSLAPolicy for application/json ContentType.
+type UpdateSLAPolicyJSONRequestBody = SlaPolicyInput
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
-	// RemoveConversationSla Remove the SLA of a conversation
+	// RemoveConversationSLA Remove the SLA of a conversation
 	// (DELETE /api/v1/conversations/{id}/sla)
-	RemoveConversationSla(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
-	// ApplyConversationSla Apply an SLA to a conversation
+	RemoveConversationSLA(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ApplyConversationSLA Apply an SLA to a conversation
 	// (PUT /api/v1/conversations/{id}/sla)
-	ApplyConversationSla(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
-	// GetReportsSla SLA report
+	ApplyConversationSLA(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// GetReportsSLA SLA report
 	// (GET /api/v1/reports/sla)
-	GetReportsSla(w http.ResponseWriter, r *http.Request, params GetReportsSlaParams)
-	// ListSlaPolicies SLA policies
+	GetReportsSLA(w http.ResponseWriter, r *http.Request, params GetReportsSLAParams)
+	// ListSLAPolicies SLA policies
 	// (GET /api/v1/sla-policies)
-	ListSlaPolicies(w http.ResponseWriter, r *http.Request, params ListSlaPoliciesParams)
-	// CreateSlaPolicy Create an SLA policy
+	ListSLAPolicies(w http.ResponseWriter, r *http.Request, params ListSLAPoliciesParams)
+	// CreateSLAPolicy Create an SLA policy
 	// (POST /api/v1/sla-policies)
-	CreateSlaPolicy(w http.ResponseWriter, r *http.Request)
-	// UpdateSlaPolicy Edit an SLA policy
+	CreateSLAPolicy(w http.ResponseWriter, r *http.Request)
+	// UpdateSLAPolicy Edit an SLA policy
 	// (PATCH /api/v1/sla-policies/{id})
-	UpdateSlaPolicy(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
-	// ArchiveSlaPolicy Archive an SLA policy
+	UpdateSLAPolicy(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ArchiveSLAPolicy Archive an SLA policy
 	// (POST /api/v1/sla-policies/{id}/archive)
-	ArchiveSlaPolicy(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
-	// RestoreSlaPolicy Restore an archived SLA policy
+	ArchiveSLAPolicy(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// RestoreSLAPolicy Restore an archived SLA policy
 	// (POST /api/v1/sla-policies/{id}/restore)
-	RestoreSlaPolicy(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	RestoreSLAPolicy(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 type Unimplemented struct{}
 
-// RemoveConversationSla Remove the SLA of a conversation
+// RemoveConversationSLA Remove the SLA of a conversation
 // (DELETE /api/v1/conversations/{id}/sla)
-func (_ Unimplemented) RemoveConversationSla(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+func (_ Unimplemented) RemoveConversationSLA(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ApplyConversationSla Apply an SLA to a conversation
+// ApplyConversationSLA Apply an SLA to a conversation
 // (PUT /api/v1/conversations/{id}/sla)
-func (_ Unimplemented) ApplyConversationSla(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+func (_ Unimplemented) ApplyConversationSLA(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetReportsSla SLA report
+// GetReportsSLA SLA report
 // (GET /api/v1/reports/sla)
-func (_ Unimplemented) GetReportsSla(w http.ResponseWriter, r *http.Request, params GetReportsSlaParams) {
+func (_ Unimplemented) GetReportsSLA(w http.ResponseWriter, r *http.Request, params GetReportsSLAParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListSlaPolicies SLA policies
+// ListSLAPolicies SLA policies
 // (GET /api/v1/sla-policies)
-func (_ Unimplemented) ListSlaPolicies(w http.ResponseWriter, r *http.Request, params ListSlaPoliciesParams) {
+func (_ Unimplemented) ListSLAPolicies(w http.ResponseWriter, r *http.Request, params ListSLAPoliciesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// CreateSlaPolicy Create an SLA policy
+// CreateSLAPolicy Create an SLA policy
 // (POST /api/v1/sla-policies)
-func (_ Unimplemented) CreateSlaPolicy(w http.ResponseWriter, r *http.Request) {
+func (_ Unimplemented) CreateSLAPolicy(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// UpdateSlaPolicy Edit an SLA policy
+// UpdateSLAPolicy Edit an SLA policy
 // (PATCH /api/v1/sla-policies/{id})
-func (_ Unimplemented) UpdateSlaPolicy(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+func (_ Unimplemented) UpdateSLAPolicy(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ArchiveSlaPolicy Archive an SLA policy
+// ArchiveSLAPolicy Archive an SLA policy
 // (POST /api/v1/sla-policies/{id}/archive)
-func (_ Unimplemented) ArchiveSlaPolicy(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+func (_ Unimplemented) ArchiveSLAPolicy(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// RestoreSlaPolicy Restore an archived SLA policy
+// RestoreSLAPolicy Restore an archived SLA policy
 // (POST /api/v1/sla-policies/{id}/restore)
-func (_ Unimplemented) RestoreSlaPolicy(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+func (_ Unimplemented) RestoreSLAPolicy(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -404,8 +404,8 @@ type ServerInterfaceWrapper struct {
 
 type MiddlewareFunc func(http.Handler) http.Handler
 
-// RemoveConversationSla operation middleware
-func (siw *ServerInterfaceWrapper) RemoveConversationSla(w http.ResponseWriter, r *http.Request) {
+// RemoveConversationSLA operation middleware
+func (siw *ServerInterfaceWrapper) RemoveConversationSLA(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -420,7 +420,7 @@ func (siw *ServerInterfaceWrapper) RemoveConversationSla(w http.ResponseWriter, 
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RemoveConversationSla(w, r, id)
+		siw.Handler.RemoveConversationSLA(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -430,8 +430,8 @@ func (siw *ServerInterfaceWrapper) RemoveConversationSla(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
-// ApplyConversationSla operation middleware
-func (siw *ServerInterfaceWrapper) ApplyConversationSla(w http.ResponseWriter, r *http.Request) {
+// ApplyConversationSLA operation middleware
+func (siw *ServerInterfaceWrapper) ApplyConversationSLA(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -446,7 +446,7 @@ func (siw *ServerInterfaceWrapper) ApplyConversationSla(w http.ResponseWriter, r
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ApplyConversationSla(w, r, id)
+		siw.Handler.ApplyConversationSLA(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -456,14 +456,14 @@ func (siw *ServerInterfaceWrapper) ApplyConversationSla(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
-// GetReportsSla operation middleware
-func (siw *ServerInterfaceWrapper) GetReportsSla(w http.ResponseWriter, r *http.Request) {
+// GetReportsSLA operation middleware
+func (siw *ServerInterfaceWrapper) GetReportsSLA(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
 
 	// Parameter object where we will unmarshal all parameters from the context
-	var params GetReportsSlaParams
+	var params GetReportsSLAParams
 
 	// ------------- Required query parameter "from" -------------
 
@@ -544,7 +544,7 @@ func (siw *ServerInterfaceWrapper) GetReportsSla(w http.ResponseWriter, r *http.
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetReportsSla(w, r, params)
+		siw.Handler.GetReportsSLA(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -554,14 +554,14 @@ func (siw *ServerInterfaceWrapper) GetReportsSla(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
-// ListSlaPolicies operation middleware
-func (siw *ServerInterfaceWrapper) ListSlaPolicies(w http.ResponseWriter, r *http.Request) {
+// ListSLAPolicies operation middleware
+func (siw *ServerInterfaceWrapper) ListSLAPolicies(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
 
 	// Parameter object where we will unmarshal all parameters from the context
-	var params ListSlaPoliciesParams
+	var params ListSLAPoliciesParams
 
 	// ------------- Optional query parameter "archived" -------------
 
@@ -577,7 +577,7 @@ func (siw *ServerInterfaceWrapper) ListSlaPolicies(w http.ResponseWriter, r *htt
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListSlaPolicies(w, r, params)
+		siw.Handler.ListSLAPolicies(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -587,11 +587,11 @@ func (siw *ServerInterfaceWrapper) ListSlaPolicies(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
-// CreateSlaPolicy operation middleware
-func (siw *ServerInterfaceWrapper) CreateSlaPolicy(w http.ResponseWriter, r *http.Request) {
+// CreateSLAPolicy operation middleware
+func (siw *ServerInterfaceWrapper) CreateSLAPolicy(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateSlaPolicy(w, r)
+		siw.Handler.CreateSLAPolicy(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -601,8 +601,8 @@ func (siw *ServerInterfaceWrapper) CreateSlaPolicy(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
-// UpdateSlaPolicy operation middleware
-func (siw *ServerInterfaceWrapper) UpdateSlaPolicy(w http.ResponseWriter, r *http.Request) {
+// UpdateSLAPolicy operation middleware
+func (siw *ServerInterfaceWrapper) UpdateSLAPolicy(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -617,7 +617,7 @@ func (siw *ServerInterfaceWrapper) UpdateSlaPolicy(w http.ResponseWriter, r *htt
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateSlaPolicy(w, r, id)
+		siw.Handler.UpdateSLAPolicy(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -627,8 +627,8 @@ func (siw *ServerInterfaceWrapper) UpdateSlaPolicy(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
-// ArchiveSlaPolicy operation middleware
-func (siw *ServerInterfaceWrapper) ArchiveSlaPolicy(w http.ResponseWriter, r *http.Request) {
+// ArchiveSLAPolicy operation middleware
+func (siw *ServerInterfaceWrapper) ArchiveSLAPolicy(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -643,7 +643,7 @@ func (siw *ServerInterfaceWrapper) ArchiveSlaPolicy(w http.ResponseWriter, r *ht
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ArchiveSlaPolicy(w, r, id)
+		siw.Handler.ArchiveSLAPolicy(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -653,8 +653,8 @@ func (siw *ServerInterfaceWrapper) ArchiveSlaPolicy(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
-// RestoreSlaPolicy operation middleware
-func (siw *ServerInterfaceWrapper) RestoreSlaPolicy(w http.ResponseWriter, r *http.Request) {
+// RestoreSLAPolicy operation middleware
+func (siw *ServerInterfaceWrapper) RestoreSLAPolicy(w http.ResponseWriter, r *http.Request) {
 
 	var err error
 	_ = err
@@ -669,7 +669,7 @@ func (siw *ServerInterfaceWrapper) RestoreSlaPolicy(w http.ResponseWriter, r *ht
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RestoreSlaPolicy(w, r, id)
+		siw.Handler.RestoreSLAPolicy(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -794,28 +794,28 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	}
 
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/api/v1/reports/sla", wrapper.GetReportsSla)
+		r.Get(options.BaseURL+"/api/v1/reports/sla", wrapper.GetReportsSLA)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/api/v1/sla-policies", wrapper.ListSlaPolicies)
+		r.Get(options.BaseURL+"/api/v1/sla-policies", wrapper.ListSLAPolicies)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/api/v1/sla-policies", wrapper.CreateSlaPolicy)
+		r.Post(options.BaseURL+"/api/v1/sla-policies", wrapper.CreateSLAPolicy)
 	})
 	r.Group(func(r chi.Router) {
-		r.Patch(options.BaseURL+"/api/v1/sla-policies/{id}", wrapper.UpdateSlaPolicy)
+		r.Patch(options.BaseURL+"/api/v1/sla-policies/{id}", wrapper.UpdateSLAPolicy)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/api/v1/sla-policies/{id}/archive", wrapper.ArchiveSlaPolicy)
+		r.Post(options.BaseURL+"/api/v1/sla-policies/{id}/archive", wrapper.ArchiveSLAPolicy)
 	})
 	r.Group(func(r chi.Router) {
-		r.Post(options.BaseURL+"/api/v1/sla-policies/{id}/restore", wrapper.RestoreSlaPolicy)
+		r.Post(options.BaseURL+"/api/v1/sla-policies/{id}/restore", wrapper.RestoreSLAPolicy)
 	})
 	r.Group(func(r chi.Router) {
-		r.Delete(options.BaseURL+"/api/v1/conversations/{id}/sla", wrapper.RemoveConversationSla)
+		r.Delete(options.BaseURL+"/api/v1/conversations/{id}/sla", wrapper.RemoveConversationSLA)
 	})
 	r.Group(func(r chi.Router) {
-		r.Put(options.BaseURL+"/api/v1/conversations/{id}/sla", wrapper.ApplyConversationSla)
+		r.Put(options.BaseURL+"/api/v1/conversations/{id}/sla", wrapper.ApplyConversationSLA)
 	})
 
 	return r
@@ -844,27 +844,27 @@ type UnauthorizedApplicationProblemPlusJSONResponse Problem
 
 type ValidationFailedApplicationProblemPlusJSONResponse Problem
 
-type RemoveConversationSlaRequestObject struct {
+type RemoveConversationSLARequestObject struct {
 	Id openapi_types.UUID `json:"id"`
 }
 
-type RemoveConversationSlaResponseObject interface {
-	VisitRemoveConversationSlaResponse(w http.ResponseWriter) error
+type RemoveConversationSLAResponseObject interface {
+	VisitRemoveConversationSLAResponse(w http.ResponseWriter) error
 }
 
-type RemoveConversationSla204Response struct {
+type RemoveConversationSLA204Response struct {
 }
 
-func (response RemoveConversationSla204Response) VisitRemoveConversationSlaResponse(w http.ResponseWriter) error {
+func (response RemoveConversationSLA204Response) VisitRemoveConversationSLAResponse(w http.ResponseWriter) error {
 	w.WriteHeader(204)
 	return nil
 }
 
-type RemoveConversationSla401ApplicationProblemPlusJSONResponse struct {
+type RemoveConversationSLA401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response RemoveConversationSla401ApplicationProblemPlusJSONResponse) VisitRemoveConversationSlaResponse(w http.ResponseWriter) error {
+func (response RemoveConversationSLA401ApplicationProblemPlusJSONResponse) VisitRemoveConversationSLAResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
@@ -876,11 +876,11 @@ func (response RemoveConversationSla401ApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
-type RemoveConversationSla403ApplicationProblemPlusJSONResponse struct {
+type RemoveConversationSLA403ApplicationProblemPlusJSONResponse struct {
 	ForbiddenApplicationProblemPlusJSONResponse
 }
 
-func (response RemoveConversationSla403ApplicationProblemPlusJSONResponse) VisitRemoveConversationSlaResponse(w http.ResponseWriter) error {
+func (response RemoveConversationSLA403ApplicationProblemPlusJSONResponse) VisitRemoveConversationSLAResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
@@ -892,11 +892,11 @@ func (response RemoveConversationSla403ApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
-type RemoveConversationSla404ApplicationProblemPlusJSONResponse struct {
+type RemoveConversationSLA404ApplicationProblemPlusJSONResponse struct {
 	NotFoundApplicationProblemPlusJSONResponse
 }
 
-func (response RemoveConversationSla404ApplicationProblemPlusJSONResponse) VisitRemoveConversationSlaResponse(w http.ResponseWriter) error {
+func (response RemoveConversationSLA404ApplicationProblemPlusJSONResponse) VisitRemoveConversationSLAResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
@@ -908,18 +908,18 @@ func (response RemoveConversationSla404ApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
-type ApplyConversationSlaRequestObject struct {
+type ApplyConversationSLARequestObject struct {
 	Id   openapi_types.UUID `json:"id"`
-	Body *ApplyConversationSlaJSONRequestBody
+	Body *ApplyConversationSLAJSONRequestBody
 }
 
-type ApplyConversationSlaResponseObject interface {
-	VisitApplyConversationSlaResponse(w http.ResponseWriter) error
+type ApplyConversationSLAResponseObject interface {
+	VisitApplyConversationSLAResponse(w http.ResponseWriter) error
 }
 
-type ApplyConversationSla200JSONResponse ConversationSla
+type ApplyConversationSLA200JSONResponse ConversationSla
 
-func (response ApplyConversationSla200JSONResponse) VisitApplyConversationSlaResponse(w http.ResponseWriter) error {
+func (response ApplyConversationSLA200JSONResponse) VisitApplyConversationSLAResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -931,11 +931,11 @@ func (response ApplyConversationSla200JSONResponse) VisitApplyConversationSlaRes
 	return err
 }
 
-type ApplyConversationSla401ApplicationProblemPlusJSONResponse struct {
+type ApplyConversationSLA401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response ApplyConversationSla401ApplicationProblemPlusJSONResponse) VisitApplyConversationSlaResponse(w http.ResponseWriter) error {
+func (response ApplyConversationSLA401ApplicationProblemPlusJSONResponse) VisitApplyConversationSLAResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
@@ -947,11 +947,11 @@ func (response ApplyConversationSla401ApplicationProblemPlusJSONResponse) VisitA
 	return err
 }
 
-type ApplyConversationSla403ApplicationProblemPlusJSONResponse struct {
+type ApplyConversationSLA403ApplicationProblemPlusJSONResponse struct {
 	ForbiddenApplicationProblemPlusJSONResponse
 }
 
-func (response ApplyConversationSla403ApplicationProblemPlusJSONResponse) VisitApplyConversationSlaResponse(w http.ResponseWriter) error {
+func (response ApplyConversationSLA403ApplicationProblemPlusJSONResponse) VisitApplyConversationSLAResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
@@ -963,11 +963,11 @@ func (response ApplyConversationSla403ApplicationProblemPlusJSONResponse) VisitA
 	return err
 }
 
-type ApplyConversationSla404ApplicationProblemPlusJSONResponse struct {
+type ApplyConversationSLA404ApplicationProblemPlusJSONResponse struct {
 	NotFoundApplicationProblemPlusJSONResponse
 }
 
-func (response ApplyConversationSla404ApplicationProblemPlusJSONResponse) VisitApplyConversationSlaResponse(w http.ResponseWriter) error {
+func (response ApplyConversationSLA404ApplicationProblemPlusJSONResponse) VisitApplyConversationSLAResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
@@ -979,11 +979,11 @@ func (response ApplyConversationSla404ApplicationProblemPlusJSONResponse) VisitA
 	return err
 }
 
-type ApplyConversationSla422ApplicationProblemPlusJSONResponse struct {
+type ApplyConversationSLA422ApplicationProblemPlusJSONResponse struct {
 	ValidationFailedApplicationProblemPlusJSONResponse
 }
 
-func (response ApplyConversationSla422ApplicationProblemPlusJSONResponse) VisitApplyConversationSlaResponse(w http.ResponseWriter) error {
+func (response ApplyConversationSLA422ApplicationProblemPlusJSONResponse) VisitApplyConversationSLAResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
@@ -995,17 +995,17 @@ func (response ApplyConversationSla422ApplicationProblemPlusJSONResponse) VisitA
 	return err
 }
 
-type GetReportsSlaRequestObject struct {
-	Params GetReportsSlaParams
+type GetReportsSLARequestObject struct {
+	Params GetReportsSLAParams
 }
 
-type GetReportsSlaResponseObject interface {
-	VisitGetReportsSlaResponse(w http.ResponseWriter) error
+type GetReportsSLAResponseObject interface {
+	VisitGetReportsSLAResponse(w http.ResponseWriter) error
 }
 
-type GetReportsSla200JSONResponse SlaReport
+type GetReportsSLA200JSONResponse SlaReport
 
-func (response GetReportsSla200JSONResponse) VisitGetReportsSlaResponse(w http.ResponseWriter) error {
+func (response GetReportsSLA200JSONResponse) VisitGetReportsSLAResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -1017,11 +1017,11 @@ func (response GetReportsSla200JSONResponse) VisitGetReportsSlaResponse(w http.R
 	return err
 }
 
-type GetReportsSla401ApplicationProblemPlusJSONResponse struct {
+type GetReportsSLA401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response GetReportsSla401ApplicationProblemPlusJSONResponse) VisitGetReportsSlaResponse(w http.ResponseWriter) error {
+func (response GetReportsSLA401ApplicationProblemPlusJSONResponse) VisitGetReportsSLAResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
@@ -1033,11 +1033,11 @@ func (response GetReportsSla401ApplicationProblemPlusJSONResponse) VisitGetRepor
 	return err
 }
 
-type GetReportsSla403ApplicationProblemPlusJSONResponse struct {
+type GetReportsSLA403ApplicationProblemPlusJSONResponse struct {
 	TenantForbiddenApplicationProblemPlusJSONResponse
 }
 
-func (response GetReportsSla403ApplicationProblemPlusJSONResponse) VisitGetReportsSlaResponse(w http.ResponseWriter) error {
+func (response GetReportsSLA403ApplicationProblemPlusJSONResponse) VisitGetReportsSLAResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
@@ -1049,11 +1049,11 @@ func (response GetReportsSla403ApplicationProblemPlusJSONResponse) VisitGetRepor
 	return err
 }
 
-type GetReportsSla422ApplicationProblemPlusJSONResponse struct {
+type GetReportsSLA422ApplicationProblemPlusJSONResponse struct {
 	ValidationFailedApplicationProblemPlusJSONResponse
 }
 
-func (response GetReportsSla422ApplicationProblemPlusJSONResponse) VisitGetReportsSlaResponse(w http.ResponseWriter) error {
+func (response GetReportsSLA422ApplicationProblemPlusJSONResponse) VisitGetReportsSLAResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
@@ -1065,11 +1065,11 @@ func (response GetReportsSla422ApplicationProblemPlusJSONResponse) VisitGetRepor
 	return err
 }
 
-type GetReportsSla429ApplicationProblemPlusJSONResponse struct {
+type GetReportsSLA429ApplicationProblemPlusJSONResponse struct {
 	TooManyRequestsApplicationProblemPlusJSONResponse
 }
 
-func (response GetReportsSla429ApplicationProblemPlusJSONResponse) VisitGetReportsSlaResponse(w http.ResponseWriter) error {
+func (response GetReportsSLA429ApplicationProblemPlusJSONResponse) VisitGetReportsSLAResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -1090,17 +1090,17 @@ func (response GetReportsSla429ApplicationProblemPlusJSONResponse) VisitGetRepor
 	return err
 }
 
-type ListSlaPoliciesRequestObject struct {
-	Params ListSlaPoliciesParams
+type ListSLAPoliciesRequestObject struct {
+	Params ListSLAPoliciesParams
 }
 
-type ListSlaPoliciesResponseObject interface {
-	VisitListSlaPoliciesResponse(w http.ResponseWriter) error
+type ListSLAPoliciesResponseObject interface {
+	VisitListSLAPoliciesResponse(w http.ResponseWriter) error
 }
 
-type ListSlaPolicies200JSONResponse SlaPolicyList
+type ListSLAPolicies200JSONResponse SlaPolicyList
 
-func (response ListSlaPolicies200JSONResponse) VisitListSlaPoliciesResponse(w http.ResponseWriter) error {
+func (response ListSLAPolicies200JSONResponse) VisitListSLAPoliciesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -1112,11 +1112,11 @@ func (response ListSlaPolicies200JSONResponse) VisitListSlaPoliciesResponse(w ht
 	return err
 }
 
-type ListSlaPolicies401ApplicationProblemPlusJSONResponse struct {
+type ListSLAPolicies401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response ListSlaPolicies401ApplicationProblemPlusJSONResponse) VisitListSlaPoliciesResponse(w http.ResponseWriter) error {
+func (response ListSLAPolicies401ApplicationProblemPlusJSONResponse) VisitListSLAPoliciesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
@@ -1128,11 +1128,11 @@ func (response ListSlaPolicies401ApplicationProblemPlusJSONResponse) VisitListSl
 	return err
 }
 
-type ListSlaPolicies403ApplicationProblemPlusJSONResponse struct {
+type ListSLAPolicies403ApplicationProblemPlusJSONResponse struct {
 	TenantForbiddenApplicationProblemPlusJSONResponse
 }
 
-func (response ListSlaPolicies403ApplicationProblemPlusJSONResponse) VisitListSlaPoliciesResponse(w http.ResponseWriter) error {
+func (response ListSLAPolicies403ApplicationProblemPlusJSONResponse) VisitListSLAPoliciesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
@@ -1144,11 +1144,11 @@ func (response ListSlaPolicies403ApplicationProblemPlusJSONResponse) VisitListSl
 	return err
 }
 
-type ListSlaPolicies409ApplicationProblemPlusJSONResponse struct {
+type ListSLAPolicies409ApplicationProblemPlusJSONResponse struct {
 	ActiveTenantChangedApplicationProblemPlusJSONResponse
 }
 
-func (response ListSlaPolicies409ApplicationProblemPlusJSONResponse) VisitListSlaPoliciesResponse(w http.ResponseWriter) error {
+func (response ListSLAPolicies409ApplicationProblemPlusJSONResponse) VisitListSLAPoliciesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
@@ -1160,17 +1160,17 @@ func (response ListSlaPolicies409ApplicationProblemPlusJSONResponse) VisitListSl
 	return err
 }
 
-type CreateSlaPolicyRequestObject struct {
-	Body *CreateSlaPolicyJSONRequestBody
+type CreateSLAPolicyRequestObject struct {
+	Body *CreateSLAPolicyJSONRequestBody
 }
 
-type CreateSlaPolicyResponseObject interface {
-	VisitCreateSlaPolicyResponse(w http.ResponseWriter) error
+type CreateSLAPolicyResponseObject interface {
+	VisitCreateSLAPolicyResponse(w http.ResponseWriter) error
 }
 
-type CreateSlaPolicy201JSONResponse SlaPolicy
+type CreateSLAPolicy201JSONResponse SlaPolicy
 
-func (response CreateSlaPolicy201JSONResponse) VisitCreateSlaPolicyResponse(w http.ResponseWriter) error {
+func (response CreateSLAPolicy201JSONResponse) VisitCreateSLAPolicyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -1182,11 +1182,11 @@ func (response CreateSlaPolicy201JSONResponse) VisitCreateSlaPolicyResponse(w ht
 	return err
 }
 
-type CreateSlaPolicy401ApplicationProblemPlusJSONResponse struct {
+type CreateSLAPolicy401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response CreateSlaPolicy401ApplicationProblemPlusJSONResponse) VisitCreateSlaPolicyResponse(w http.ResponseWriter) error {
+func (response CreateSLAPolicy401ApplicationProblemPlusJSONResponse) VisitCreateSLAPolicyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
@@ -1198,11 +1198,11 @@ func (response CreateSlaPolicy401ApplicationProblemPlusJSONResponse) VisitCreate
 	return err
 }
 
-type CreateSlaPolicy403ApplicationProblemPlusJSONResponse struct {
+type CreateSLAPolicy403ApplicationProblemPlusJSONResponse struct {
 	ForbiddenApplicationProblemPlusJSONResponse
 }
 
-func (response CreateSlaPolicy403ApplicationProblemPlusJSONResponse) VisitCreateSlaPolicyResponse(w http.ResponseWriter) error {
+func (response CreateSLAPolicy403ApplicationProblemPlusJSONResponse) VisitCreateSLAPolicyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
@@ -1214,11 +1214,11 @@ func (response CreateSlaPolicy403ApplicationProblemPlusJSONResponse) VisitCreate
 	return err
 }
 
-type CreateSlaPolicy409ApplicationProblemPlusJSONResponse struct {
+type CreateSLAPolicy409ApplicationProblemPlusJSONResponse struct {
 	ConflictApplicationProblemPlusJSONResponse
 }
 
-func (response CreateSlaPolicy409ApplicationProblemPlusJSONResponse) VisitCreateSlaPolicyResponse(w http.ResponseWriter) error {
+func (response CreateSLAPolicy409ApplicationProblemPlusJSONResponse) VisitCreateSLAPolicyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
@@ -1230,11 +1230,11 @@ func (response CreateSlaPolicy409ApplicationProblemPlusJSONResponse) VisitCreate
 	return err
 }
 
-type CreateSlaPolicy422ApplicationProblemPlusJSONResponse struct {
+type CreateSLAPolicy422ApplicationProblemPlusJSONResponse struct {
 	ValidationFailedApplicationProblemPlusJSONResponse
 }
 
-func (response CreateSlaPolicy422ApplicationProblemPlusJSONResponse) VisitCreateSlaPolicyResponse(w http.ResponseWriter) error {
+func (response CreateSLAPolicy422ApplicationProblemPlusJSONResponse) VisitCreateSLAPolicyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
@@ -1246,18 +1246,18 @@ func (response CreateSlaPolicy422ApplicationProblemPlusJSONResponse) VisitCreate
 	return err
 }
 
-type UpdateSlaPolicyRequestObject struct {
+type UpdateSLAPolicyRequestObject struct {
 	Id   openapi_types.UUID `json:"id"`
-	Body *UpdateSlaPolicyJSONRequestBody
+	Body *UpdateSLAPolicyJSONRequestBody
 }
 
-type UpdateSlaPolicyResponseObject interface {
-	VisitUpdateSlaPolicyResponse(w http.ResponseWriter) error
+type UpdateSLAPolicyResponseObject interface {
+	VisitUpdateSLAPolicyResponse(w http.ResponseWriter) error
 }
 
-type UpdateSlaPolicy200JSONResponse SlaPolicy
+type UpdateSLAPolicy200JSONResponse SlaPolicy
 
-func (response UpdateSlaPolicy200JSONResponse) VisitUpdateSlaPolicyResponse(w http.ResponseWriter) error {
+func (response UpdateSLAPolicy200JSONResponse) VisitUpdateSLAPolicyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -1269,11 +1269,11 @@ func (response UpdateSlaPolicy200JSONResponse) VisitUpdateSlaPolicyResponse(w ht
 	return err
 }
 
-type UpdateSlaPolicy401ApplicationProblemPlusJSONResponse struct {
+type UpdateSLAPolicy401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response UpdateSlaPolicy401ApplicationProblemPlusJSONResponse) VisitUpdateSlaPolicyResponse(w http.ResponseWriter) error {
+func (response UpdateSLAPolicy401ApplicationProblemPlusJSONResponse) VisitUpdateSLAPolicyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
@@ -1285,11 +1285,11 @@ func (response UpdateSlaPolicy401ApplicationProblemPlusJSONResponse) VisitUpdate
 	return err
 }
 
-type UpdateSlaPolicy403ApplicationProblemPlusJSONResponse struct {
+type UpdateSLAPolicy403ApplicationProblemPlusJSONResponse struct {
 	ForbiddenApplicationProblemPlusJSONResponse
 }
 
-func (response UpdateSlaPolicy403ApplicationProblemPlusJSONResponse) VisitUpdateSlaPolicyResponse(w http.ResponseWriter) error {
+func (response UpdateSLAPolicy403ApplicationProblemPlusJSONResponse) VisitUpdateSLAPolicyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
@@ -1301,11 +1301,11 @@ func (response UpdateSlaPolicy403ApplicationProblemPlusJSONResponse) VisitUpdate
 	return err
 }
 
-type UpdateSlaPolicy404ApplicationProblemPlusJSONResponse struct {
+type UpdateSLAPolicy404ApplicationProblemPlusJSONResponse struct {
 	NotFoundApplicationProblemPlusJSONResponse
 }
 
-func (response UpdateSlaPolicy404ApplicationProblemPlusJSONResponse) VisitUpdateSlaPolicyResponse(w http.ResponseWriter) error {
+func (response UpdateSLAPolicy404ApplicationProblemPlusJSONResponse) VisitUpdateSLAPolicyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
@@ -1317,11 +1317,11 @@ func (response UpdateSlaPolicy404ApplicationProblemPlusJSONResponse) VisitUpdate
 	return err
 }
 
-type UpdateSlaPolicy409ApplicationProblemPlusJSONResponse struct {
+type UpdateSLAPolicy409ApplicationProblemPlusJSONResponse struct {
 	ConflictApplicationProblemPlusJSONResponse
 }
 
-func (response UpdateSlaPolicy409ApplicationProblemPlusJSONResponse) VisitUpdateSlaPolicyResponse(w http.ResponseWriter) error {
+func (response UpdateSLAPolicy409ApplicationProblemPlusJSONResponse) VisitUpdateSLAPolicyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
@@ -1333,11 +1333,11 @@ func (response UpdateSlaPolicy409ApplicationProblemPlusJSONResponse) VisitUpdate
 	return err
 }
 
-type UpdateSlaPolicy422ApplicationProblemPlusJSONResponse struct {
+type UpdateSLAPolicy422ApplicationProblemPlusJSONResponse struct {
 	ValidationFailedApplicationProblemPlusJSONResponse
 }
 
-func (response UpdateSlaPolicy422ApplicationProblemPlusJSONResponse) VisitUpdateSlaPolicyResponse(w http.ResponseWriter) error {
+func (response UpdateSLAPolicy422ApplicationProblemPlusJSONResponse) VisitUpdateSLAPolicyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
@@ -1349,17 +1349,17 @@ func (response UpdateSlaPolicy422ApplicationProblemPlusJSONResponse) VisitUpdate
 	return err
 }
 
-type ArchiveSlaPolicyRequestObject struct {
+type ArchiveSLAPolicyRequestObject struct {
 	Id openapi_types.UUID `json:"id"`
 }
 
-type ArchiveSlaPolicyResponseObject interface {
-	VisitArchiveSlaPolicyResponse(w http.ResponseWriter) error
+type ArchiveSLAPolicyResponseObject interface {
+	VisitArchiveSLAPolicyResponse(w http.ResponseWriter) error
 }
 
-type ArchiveSlaPolicy200JSONResponse SlaPolicy
+type ArchiveSLAPolicy200JSONResponse SlaPolicy
 
-func (response ArchiveSlaPolicy200JSONResponse) VisitArchiveSlaPolicyResponse(w http.ResponseWriter) error {
+func (response ArchiveSLAPolicy200JSONResponse) VisitArchiveSLAPolicyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -1371,11 +1371,11 @@ func (response ArchiveSlaPolicy200JSONResponse) VisitArchiveSlaPolicyResponse(w 
 	return err
 }
 
-type ArchiveSlaPolicy401ApplicationProblemPlusJSONResponse struct {
+type ArchiveSLAPolicy401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response ArchiveSlaPolicy401ApplicationProblemPlusJSONResponse) VisitArchiveSlaPolicyResponse(w http.ResponseWriter) error {
+func (response ArchiveSLAPolicy401ApplicationProblemPlusJSONResponse) VisitArchiveSLAPolicyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
@@ -1387,11 +1387,11 @@ func (response ArchiveSlaPolicy401ApplicationProblemPlusJSONResponse) VisitArchi
 	return err
 }
 
-type ArchiveSlaPolicy403ApplicationProblemPlusJSONResponse struct {
+type ArchiveSLAPolicy403ApplicationProblemPlusJSONResponse struct {
 	ForbiddenApplicationProblemPlusJSONResponse
 }
 
-func (response ArchiveSlaPolicy403ApplicationProblemPlusJSONResponse) VisitArchiveSlaPolicyResponse(w http.ResponseWriter) error {
+func (response ArchiveSLAPolicy403ApplicationProblemPlusJSONResponse) VisitArchiveSLAPolicyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
@@ -1403,11 +1403,11 @@ func (response ArchiveSlaPolicy403ApplicationProblemPlusJSONResponse) VisitArchi
 	return err
 }
 
-type ArchiveSlaPolicy404ApplicationProblemPlusJSONResponse struct {
+type ArchiveSLAPolicy404ApplicationProblemPlusJSONResponse struct {
 	NotFoundApplicationProblemPlusJSONResponse
 }
 
-func (response ArchiveSlaPolicy404ApplicationProblemPlusJSONResponse) VisitArchiveSlaPolicyResponse(w http.ResponseWriter) error {
+func (response ArchiveSLAPolicy404ApplicationProblemPlusJSONResponse) VisitArchiveSLAPolicyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
@@ -1419,17 +1419,17 @@ func (response ArchiveSlaPolicy404ApplicationProblemPlusJSONResponse) VisitArchi
 	return err
 }
 
-type RestoreSlaPolicyRequestObject struct {
+type RestoreSLAPolicyRequestObject struct {
 	Id openapi_types.UUID `json:"id"`
 }
 
-type RestoreSlaPolicyResponseObject interface {
-	VisitRestoreSlaPolicyResponse(w http.ResponseWriter) error
+type RestoreSLAPolicyResponseObject interface {
+	VisitRestoreSLAPolicyResponse(w http.ResponseWriter) error
 }
 
-type RestoreSlaPolicy200JSONResponse SlaPolicy
+type RestoreSLAPolicy200JSONResponse SlaPolicy
 
-func (response RestoreSlaPolicy200JSONResponse) VisitRestoreSlaPolicyResponse(w http.ResponseWriter) error {
+func (response RestoreSLAPolicy200JSONResponse) VisitRestoreSLAPolicyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
@@ -1441,11 +1441,11 @@ func (response RestoreSlaPolicy200JSONResponse) VisitRestoreSlaPolicyResponse(w 
 	return err
 }
 
-type RestoreSlaPolicy401ApplicationProblemPlusJSONResponse struct {
+type RestoreSLAPolicy401ApplicationProblemPlusJSONResponse struct {
 	UnauthorizedApplicationProblemPlusJSONResponse
 }
 
-func (response RestoreSlaPolicy401ApplicationProblemPlusJSONResponse) VisitRestoreSlaPolicyResponse(w http.ResponseWriter) error {
+func (response RestoreSLAPolicy401ApplicationProblemPlusJSONResponse) VisitRestoreSLAPolicyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
@@ -1457,11 +1457,11 @@ func (response RestoreSlaPolicy401ApplicationProblemPlusJSONResponse) VisitResto
 	return err
 }
 
-type RestoreSlaPolicy403ApplicationProblemPlusJSONResponse struct {
+type RestoreSLAPolicy403ApplicationProblemPlusJSONResponse struct {
 	ForbiddenApplicationProblemPlusJSONResponse
 }
 
-func (response RestoreSlaPolicy403ApplicationProblemPlusJSONResponse) VisitRestoreSlaPolicyResponse(w http.ResponseWriter) error {
+func (response RestoreSLAPolicy403ApplicationProblemPlusJSONResponse) VisitRestoreSLAPolicyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
@@ -1473,11 +1473,11 @@ func (response RestoreSlaPolicy403ApplicationProblemPlusJSONResponse) VisitResto
 	return err
 }
 
-type RestoreSlaPolicy404ApplicationProblemPlusJSONResponse struct {
+type RestoreSLAPolicy404ApplicationProblemPlusJSONResponse struct {
 	NotFoundApplicationProblemPlusJSONResponse
 }
 
-func (response RestoreSlaPolicy404ApplicationProblemPlusJSONResponse) VisitRestoreSlaPolicyResponse(w http.ResponseWriter) error {
+func (response RestoreSLAPolicy404ApplicationProblemPlusJSONResponse) VisitRestoreSLAPolicyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
@@ -1491,30 +1491,30 @@ func (response RestoreSlaPolicy404ApplicationProblemPlusJSONResponse) VisitResto
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
-	// RemoveConversationSla Remove the SLA of a conversation
+	// RemoveConversationSLA Remove the SLA of a conversation
 	// (DELETE /api/v1/conversations/{id}/sla)
-	RemoveConversationSla(ctx context.Context, request RemoveConversationSlaRequestObject) (RemoveConversationSlaResponseObject, error)
-	// ApplyConversationSla Apply an SLA to a conversation
+	RemoveConversationSLA(ctx context.Context, request RemoveConversationSLARequestObject) (RemoveConversationSLAResponseObject, error)
+	// ApplyConversationSLA Apply an SLA to a conversation
 	// (PUT /api/v1/conversations/{id}/sla)
-	ApplyConversationSla(ctx context.Context, request ApplyConversationSlaRequestObject) (ApplyConversationSlaResponseObject, error)
-	// GetReportsSla SLA report
+	ApplyConversationSLA(ctx context.Context, request ApplyConversationSLARequestObject) (ApplyConversationSLAResponseObject, error)
+	// GetReportsSLA SLA report
 	// (GET /api/v1/reports/sla)
-	GetReportsSla(ctx context.Context, request GetReportsSlaRequestObject) (GetReportsSlaResponseObject, error)
-	// ListSlaPolicies SLA policies
+	GetReportsSLA(ctx context.Context, request GetReportsSLARequestObject) (GetReportsSLAResponseObject, error)
+	// ListSLAPolicies SLA policies
 	// (GET /api/v1/sla-policies)
-	ListSlaPolicies(ctx context.Context, request ListSlaPoliciesRequestObject) (ListSlaPoliciesResponseObject, error)
-	// CreateSlaPolicy Create an SLA policy
+	ListSLAPolicies(ctx context.Context, request ListSLAPoliciesRequestObject) (ListSLAPoliciesResponseObject, error)
+	// CreateSLAPolicy Create an SLA policy
 	// (POST /api/v1/sla-policies)
-	CreateSlaPolicy(ctx context.Context, request CreateSlaPolicyRequestObject) (CreateSlaPolicyResponseObject, error)
-	// UpdateSlaPolicy Edit an SLA policy
+	CreateSLAPolicy(ctx context.Context, request CreateSLAPolicyRequestObject) (CreateSLAPolicyResponseObject, error)
+	// UpdateSLAPolicy Edit an SLA policy
 	// (PATCH /api/v1/sla-policies/{id})
-	UpdateSlaPolicy(ctx context.Context, request UpdateSlaPolicyRequestObject) (UpdateSlaPolicyResponseObject, error)
-	// ArchiveSlaPolicy Archive an SLA policy
+	UpdateSLAPolicy(ctx context.Context, request UpdateSLAPolicyRequestObject) (UpdateSLAPolicyResponseObject, error)
+	// ArchiveSLAPolicy Archive an SLA policy
 	// (POST /api/v1/sla-policies/{id}/archive)
-	ArchiveSlaPolicy(ctx context.Context, request ArchiveSlaPolicyRequestObject) (ArchiveSlaPolicyResponseObject, error)
-	// RestoreSlaPolicy Restore an archived SLA policy
+	ArchiveSLAPolicy(ctx context.Context, request ArchiveSLAPolicyRequestObject) (ArchiveSLAPolicyResponseObject, error)
+	// RestoreSLAPolicy Restore an archived SLA policy
 	// (POST /api/v1/sla-policies/{id}/restore)
-	RestoreSlaPolicy(ctx context.Context, request RestoreSlaPolicyRequestObject) (RestoreSlaPolicyResponseObject, error)
+	RestoreSLAPolicy(ctx context.Context, request RestoreSLAPolicyRequestObject) (RestoreSLAPolicyResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -1559,25 +1559,25 @@ type strictHandler struct {
 	options     StrictHTTPServerOptions
 }
 
-// RemoveConversationSla operation middleware
-func (sh *strictHandler) RemoveConversationSla(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
-	var request RemoveConversationSlaRequestObject
+// RemoveConversationSLA operation middleware
+func (sh *strictHandler) RemoveConversationSLA(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request RemoveConversationSLARequestObject
 
 	request.Id = id
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.RemoveConversationSla(ctx, request.(RemoveConversationSlaRequestObject))
+		return sh.ssi.RemoveConversationSLA(ctx, request.(RemoveConversationSLARequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "RemoveConversationSla")
+		handler = middleware(handler, "RemoveConversationSLA")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(RemoveConversationSlaResponseObject); ok {
-		if err := validResponse.VisitRemoveConversationSlaResponse(w); err != nil {
+	} else if validResponse, ok := response.(RemoveConversationSLAResponseObject); ok {
+		if err := validResponse.VisitRemoveConversationSLAResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1585,13 +1585,13 @@ func (sh *strictHandler) RemoveConversationSla(w http.ResponseWriter, r *http.Re
 	}
 }
 
-// ApplyConversationSla operation middleware
-func (sh *strictHandler) ApplyConversationSla(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
-	var request ApplyConversationSlaRequestObject
+// ApplyConversationSLA operation middleware
+func (sh *strictHandler) ApplyConversationSLA(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request ApplyConversationSLARequestObject
 
 	request.Id = id
 
-	var body ApplyConversationSlaJSONRequestBody
+	var body ApplyConversationSLAJSONRequestBody
 	if err := runtime.BindJSONBody(r, &body); err != nil {
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
 		return
@@ -1599,18 +1599,18 @@ func (sh *strictHandler) ApplyConversationSla(w http.ResponseWriter, r *http.Req
 	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ApplyConversationSla(ctx, request.(ApplyConversationSlaRequestObject))
+		return sh.ssi.ApplyConversationSLA(ctx, request.(ApplyConversationSLARequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ApplyConversationSla")
+		handler = middleware(handler, "ApplyConversationSLA")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ApplyConversationSlaResponseObject); ok {
-		if err := validResponse.VisitApplyConversationSlaResponse(w); err != nil {
+	} else if validResponse, ok := response.(ApplyConversationSLAResponseObject); ok {
+		if err := validResponse.VisitApplyConversationSLAResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1618,25 +1618,25 @@ func (sh *strictHandler) ApplyConversationSla(w http.ResponseWriter, r *http.Req
 	}
 }
 
-// GetReportsSla operation middleware
-func (sh *strictHandler) GetReportsSla(w http.ResponseWriter, r *http.Request, params GetReportsSlaParams) {
-	var request GetReportsSlaRequestObject
+// GetReportsSLA operation middleware
+func (sh *strictHandler) GetReportsSLA(w http.ResponseWriter, r *http.Request, params GetReportsSLAParams) {
+	var request GetReportsSLARequestObject
 
 	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.GetReportsSla(ctx, request.(GetReportsSlaRequestObject))
+		return sh.ssi.GetReportsSLA(ctx, request.(GetReportsSLARequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "GetReportsSla")
+		handler = middleware(handler, "GetReportsSLA")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(GetReportsSlaResponseObject); ok {
-		if err := validResponse.VisitGetReportsSlaResponse(w); err != nil {
+	} else if validResponse, ok := response.(GetReportsSLAResponseObject); ok {
+		if err := validResponse.VisitGetReportsSLAResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1644,25 +1644,25 @@ func (sh *strictHandler) GetReportsSla(w http.ResponseWriter, r *http.Request, p
 	}
 }
 
-// ListSlaPolicies operation middleware
-func (sh *strictHandler) ListSlaPolicies(w http.ResponseWriter, r *http.Request, params ListSlaPoliciesParams) {
-	var request ListSlaPoliciesRequestObject
+// ListSLAPolicies operation middleware
+func (sh *strictHandler) ListSLAPolicies(w http.ResponseWriter, r *http.Request, params ListSLAPoliciesParams) {
+	var request ListSLAPoliciesRequestObject
 
 	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ListSlaPolicies(ctx, request.(ListSlaPoliciesRequestObject))
+		return sh.ssi.ListSLAPolicies(ctx, request.(ListSLAPoliciesRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListSlaPolicies")
+		handler = middleware(handler, "ListSLAPolicies")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListSlaPoliciesResponseObject); ok {
-		if err := validResponse.VisitListSlaPoliciesResponse(w); err != nil {
+	} else if validResponse, ok := response.(ListSLAPoliciesResponseObject); ok {
+		if err := validResponse.VisitListSLAPoliciesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1670,11 +1670,11 @@ func (sh *strictHandler) ListSlaPolicies(w http.ResponseWriter, r *http.Request,
 	}
 }
 
-// CreateSlaPolicy operation middleware
-func (sh *strictHandler) CreateSlaPolicy(w http.ResponseWriter, r *http.Request) {
-	var request CreateSlaPolicyRequestObject
+// CreateSLAPolicy operation middleware
+func (sh *strictHandler) CreateSLAPolicy(w http.ResponseWriter, r *http.Request) {
+	var request CreateSLAPolicyRequestObject
 
-	var body CreateSlaPolicyJSONRequestBody
+	var body CreateSLAPolicyJSONRequestBody
 	if err := runtime.BindJSONBody(r, &body); err != nil {
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
 		return
@@ -1682,18 +1682,18 @@ func (sh *strictHandler) CreateSlaPolicy(w http.ResponseWriter, r *http.Request)
 	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.CreateSlaPolicy(ctx, request.(CreateSlaPolicyRequestObject))
+		return sh.ssi.CreateSLAPolicy(ctx, request.(CreateSLAPolicyRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "CreateSlaPolicy")
+		handler = middleware(handler, "CreateSLAPolicy")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(CreateSlaPolicyResponseObject); ok {
-		if err := validResponse.VisitCreateSlaPolicyResponse(w); err != nil {
+	} else if validResponse, ok := response.(CreateSLAPolicyResponseObject); ok {
+		if err := validResponse.VisitCreateSLAPolicyResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1701,13 +1701,13 @@ func (sh *strictHandler) CreateSlaPolicy(w http.ResponseWriter, r *http.Request)
 	}
 }
 
-// UpdateSlaPolicy operation middleware
-func (sh *strictHandler) UpdateSlaPolicy(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
-	var request UpdateSlaPolicyRequestObject
+// UpdateSLAPolicy operation middleware
+func (sh *strictHandler) UpdateSLAPolicy(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request UpdateSLAPolicyRequestObject
 
 	request.Id = id
 
-	var body UpdateSlaPolicyJSONRequestBody
+	var body UpdateSLAPolicyJSONRequestBody
 	if err := runtime.BindJSONBody(r, &body); err != nil {
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
 		return
@@ -1715,18 +1715,18 @@ func (sh *strictHandler) UpdateSlaPolicy(w http.ResponseWriter, r *http.Request,
 	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.UpdateSlaPolicy(ctx, request.(UpdateSlaPolicyRequestObject))
+		return sh.ssi.UpdateSLAPolicy(ctx, request.(UpdateSLAPolicyRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "UpdateSlaPolicy")
+		handler = middleware(handler, "UpdateSLAPolicy")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(UpdateSlaPolicyResponseObject); ok {
-		if err := validResponse.VisitUpdateSlaPolicyResponse(w); err != nil {
+	} else if validResponse, ok := response.(UpdateSLAPolicyResponseObject); ok {
+		if err := validResponse.VisitUpdateSLAPolicyResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1734,25 +1734,25 @@ func (sh *strictHandler) UpdateSlaPolicy(w http.ResponseWriter, r *http.Request,
 	}
 }
 
-// ArchiveSlaPolicy operation middleware
-func (sh *strictHandler) ArchiveSlaPolicy(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
-	var request ArchiveSlaPolicyRequestObject
+// ArchiveSLAPolicy operation middleware
+func (sh *strictHandler) ArchiveSLAPolicy(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request ArchiveSLAPolicyRequestObject
 
 	request.Id = id
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.ArchiveSlaPolicy(ctx, request.(ArchiveSlaPolicyRequestObject))
+		return sh.ssi.ArchiveSLAPolicy(ctx, request.(ArchiveSLAPolicyRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ArchiveSlaPolicy")
+		handler = middleware(handler, "ArchiveSLAPolicy")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ArchiveSlaPolicyResponseObject); ok {
-		if err := validResponse.VisitArchiveSlaPolicyResponse(w); err != nil {
+	} else if validResponse, ok := response.(ArchiveSLAPolicyResponseObject); ok {
+		if err := validResponse.VisitArchiveSLAPolicyResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -1760,25 +1760,25 @@ func (sh *strictHandler) ArchiveSlaPolicy(w http.ResponseWriter, r *http.Request
 	}
 }
 
-// RestoreSlaPolicy operation middleware
-func (sh *strictHandler) RestoreSlaPolicy(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
-	var request RestoreSlaPolicyRequestObject
+// RestoreSLAPolicy operation middleware
+func (sh *strictHandler) RestoreSLAPolicy(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request RestoreSLAPolicyRequestObject
 
 	request.Id = id
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
-		return sh.ssi.RestoreSlaPolicy(ctx, request.(RestoreSlaPolicyRequestObject))
+		return sh.ssi.RestoreSLAPolicy(ctx, request.(RestoreSLAPolicyRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "RestoreSlaPolicy")
+		handler = middleware(handler, "RestoreSLAPolicy")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(RestoreSlaPolicyResponseObject); ok {
-		if err := validResponse.VisitRestoreSlaPolicyResponse(w); err != nil {
+	} else if validResponse, ok := response.(RestoreSLAPolicyResponseObject); ok {
+		if err := validResponse.VisitRestoreSLAPolicyResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -124,8 +124,8 @@ func AppliedOut(a app.Applied) ConversationSla {
 	}
 }
 
-// ListSlaPolicies implements StrictServerInterface.
-func (s *Server) ListSlaPolicies(ctx context.Context, r ListSlaPoliciesRequestObject) (ListSlaPoliciesResponseObject, error) {
+// ListSLAPolicies implements StrictServerInterface.
+func (s *Server) ListSLAPolicies(ctx context.Context, r ListSLAPoliciesRequestObject) (ListSLAPoliciesResponseObject, error) {
 	archived := r.Params.Archived != nil && *r.Params.Archived
 	ps, err := s.uc.Policies(ctx, archived)
 	if err != nil {
@@ -135,11 +135,11 @@ func (s *Server) ListSlaPolicies(ctx context.Context, r ListSlaPoliciesRequestOb
 	for _, p := range ps {
 		out.Items = append(out.Items, policyOut(p))
 	}
-	return ListSlaPolicies200JSONResponse(out), nil
+	return ListSLAPolicies200JSONResponse(out), nil
 }
 
-// CreateSlaPolicy implements StrictServerInterface.
-func (s *Server) CreateSlaPolicy(ctx context.Context, r CreateSlaPolicyRequestObject) (CreateSlaPolicyResponseObject, error) {
+// CreateSLAPolicy implements StrictServerInterface.
+func (s *Server) CreateSLAPolicy(ctx context.Context, r CreateSLAPolicyRequestObject) (CreateSLAPolicyResponseObject, error) {
 	if r.Body == nil {
 		return nil, httpx.BadRequest("missing body")
 	}
@@ -147,11 +147,11 @@ func (s *Server) CreateSlaPolicy(ctx context.Context, r CreateSlaPolicyRequestOb
 	if err != nil {
 		return nil, ToHTTP(err)
 	}
-	return CreateSlaPolicy201JSONResponse(policyOut(p)), nil
+	return CreateSLAPolicy201JSONResponse(policyOut(p)), nil
 }
 
-// UpdateSlaPolicy implements StrictServerInterface.
-func (s *Server) UpdateSlaPolicy(ctx context.Context, r UpdateSlaPolicyRequestObject) (UpdateSlaPolicyResponseObject, error) {
+// UpdateSLAPolicy implements StrictServerInterface.
+func (s *Server) UpdateSLAPolicy(ctx context.Context, r UpdateSLAPolicyRequestObject) (UpdateSLAPolicyResponseObject, error) {
 	if r.Body == nil {
 		return nil, httpx.BadRequest("missing body")
 	}
@@ -164,29 +164,29 @@ func (s *Server) UpdateSlaPolicy(ctx context.Context, r UpdateSlaPolicyRequestOb
 	if err != nil {
 		return nil, ToHTTP(err)
 	}
-	return UpdateSlaPolicy200JSONResponse(policyOut(p)), nil
+	return UpdateSLAPolicy200JSONResponse(policyOut(p)), nil
 }
 
-// ArchiveSlaPolicy implements StrictServerInterface.
-func (s *Server) ArchiveSlaPolicy(ctx context.Context, r ArchiveSlaPolicyRequestObject) (ArchiveSlaPolicyResponseObject, error) {
+// ArchiveSLAPolicy implements StrictServerInterface.
+func (s *Server) ArchiveSLAPolicy(ctx context.Context, r ArchiveSLAPolicyRequestObject) (ArchiveSLAPolicyResponseObject, error) {
 	p, err := s.uc.ArchivePolicy(ctx, r.Id, false)
 	if err != nil {
 		return nil, ToHTTP(err)
 	}
-	return ArchiveSlaPolicy200JSONResponse(policyOut(p)), nil
+	return ArchiveSLAPolicy200JSONResponse(policyOut(p)), nil
 }
 
-// RestoreSlaPolicy implements StrictServerInterface.
-func (s *Server) RestoreSlaPolicy(ctx context.Context, r RestoreSlaPolicyRequestObject) (RestoreSlaPolicyResponseObject, error) {
+// RestoreSLAPolicy implements StrictServerInterface.
+func (s *Server) RestoreSLAPolicy(ctx context.Context, r RestoreSLAPolicyRequestObject) (RestoreSLAPolicyResponseObject, error) {
 	p, err := s.uc.ArchivePolicy(ctx, r.Id, true)
 	if err != nil {
 		return nil, ToHTTP(err)
 	}
-	return RestoreSlaPolicy200JSONResponse(policyOut(p)), nil
+	return RestoreSLAPolicy200JSONResponse(policyOut(p)), nil
 }
 
-// ApplyConversationSla implements StrictServerInterface.
-func (s *Server) ApplyConversationSla(ctx context.Context, r ApplyConversationSlaRequestObject) (ApplyConversationSlaResponseObject, error) {
+// ApplyConversationSLA implements StrictServerInterface.
+func (s *Server) ApplyConversationSLA(ctx context.Context, r ApplyConversationSLARequestObject) (ApplyConversationSLAResponseObject, error) {
 	if r.Body == nil {
 		return nil, httpx.BadRequest("missing body")
 	}
@@ -194,19 +194,19 @@ func (s *Server) ApplyConversationSla(ctx context.Context, r ApplyConversationSl
 	if err != nil {
 		return nil, ToHTTP(err)
 	}
-	return ApplyConversationSla200JSONResponse(AppliedOut(a)), nil
+	return ApplyConversationSLA200JSONResponse(AppliedOut(a)), nil
 }
 
-// RemoveConversationSla implements StrictServerInterface.
-func (s *Server) RemoveConversationSla(ctx context.Context, r RemoveConversationSlaRequestObject) (RemoveConversationSlaResponseObject, error) {
+// RemoveConversationSLA implements StrictServerInterface.
+func (s *Server) RemoveConversationSLA(ctx context.Context, r RemoveConversationSLARequestObject) (RemoveConversationSLAResponseObject, error) {
 	if err := s.uc.Remove(ctx, r.Id); err != nil {
 		return nil, ToHTTP(err)
 	}
-	return RemoveConversationSla204Response{}, nil
+	return RemoveConversationSLA204Response{}, nil
 }
 
-// GetReportsSla implements StrictServerInterface.
-func (s *Server) GetReportsSla(ctx context.Context, r GetReportsSlaRequestObject) (GetReportsSlaResponseObject, error) {
+// GetReportsSLA implements StrictServerInterface.
+func (s *Server) GetReportsSLA(ctx context.Context, r GetReportsSLARequestObject) (GetReportsSLAResponseObject, error) {
 	rep, err := s.uc.Report(ctx, app.ReportQuery{
 		From: r.Params.From.String(), To: r.Params.To.String(),
 		Policy: r.Params.PolicyId, Inbox: r.Params.InboxId, Team: r.Params.TeamId, Agent: r.Params.AgentId,
@@ -229,5 +229,5 @@ func (s *Server) GetReportsSla(ctx context.Context, r GetReportsSlaRequestObject
 			TeamId: m.TeamID, AssigneeId: m.AssigneeID, ContactName: m.ContactName,
 		})
 	}
-	return GetReportsSla200JSONResponse(out), nil
+	return GetReportsSLA200JSONResponse(out), nil
 }

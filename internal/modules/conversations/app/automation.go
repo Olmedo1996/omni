@@ -78,6 +78,8 @@ type AutomationEvent struct {
 	OriginRule *uuid.UUID
 	Depth      int
 	At         time.Time
+	// SLATarget is the missed target of an sla_missed event (spec 0034).
+	SLATarget string
 }
 
 // The events of spec 0031 §5.1.

@@ -40,24 +40,33 @@ func (s *Service) Apply(ctx context.Context, conversation, policy uuid.UUID) (Ap
 // ApplyByRule is the apply_sla action of a rule (spec 0031), in the transaction of ctx, whose
 // company is the rule's. A conversation that already runs the policy keeps its clocks, and a
 // resolved one gets nothing: a rule never fails because of either.
-func (s *Service) ApplyByRule(ctx context.Context, conversation, policy uuid.UUID, rule uuid.UUID, ruleName string) (bool, error) {
+func (s *Service) ApplyByRule(ctx context.Context, conversation, policy uuid.UUID, rule uuid.UUID, ruleName string) (bool, string, error) {
 	tenant, ok := ptenancy.TenantID(ctx)
 	if !ok {
-		return false, errors.New("sla: no company in the context")
+		return false, "", errors.New("sla: no company in the context")
 	}
 	cur, found, err := s.d.Repo.ActiveSLA(ctx, conversation)
 	if err != nil {
-		return false, err
+		return false, "", err
 	}
 	if found && cur.PolicyID == policy {
-		return false, nil
+		return false, "", nil
 	}
 	_, err = s.apply(ctx, tenant, conversation, policy, By{RuleID: &rule, RuleName: ruleName})
-	if errors.Is(err, domain.ErrResolved) {
-		return false, nil
+	switch {
+	case errors.Is(err, domain.ErrResolved):
+		return false, ProblemResolved, nil
+	case errors.Is(err, domain.ErrArchived), errors.Is(err, domain.ErrNotFound):
+		return false, ProblemUnknownPolicy, nil
 	}
-	return err == nil, err
+	return err == nil, "", err
 }
+
+// Why a rule could not apply a policy, as the history of the rule shows it.
+const (
+	ProblemResolved      = "conversation_resolved"
+	ProblemUnknownPolicy = "unknown_policy"
+)
 
 func (s *Service) apply(ctx context.Context, tenant, conversation, policy uuid.UUID, by By) (Applied, error) {
 	st, err := s.d.Repo.ConversationState(ctx, conversation) // takes the conversation's lock

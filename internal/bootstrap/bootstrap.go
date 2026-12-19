@@ -31,6 +31,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/realtime"
 	"github.com/Olmedo1996/omni/internal/modules/replies"
 	"github.com/Olmedo1996/omni/internal/modules/search"
+	"github.com/Olmedo1996/omni/internal/modules/sla"
 	"github.com/Olmedo1996/omni/internal/modules/sso"
 	"github.com/Olmedo1996/omni/internal/modules/teams"
 	"github.com/Olmedo1996/omni/internal/modules/tenancy"
@@ -129,6 +130,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		Contacts: con, Inboxes: inb, Integrations: integ, Conversations: conv,
 	})
 	conv.UseAutomator(aut.Automator())
+	slas := wireSLA(pool, logger, aut, conv)
 	wireAttachments(att, conv, integ, cfg)
 	asg := assignments.New(assignments.Deps{
 		Pool: pool, Logger: logger, Conversations: conv, Inboxes: inb, Teams: tms, Jobs: assignmentJobs(infra.Jobs),
@@ -196,7 +198,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		// simulator sends many from one address); the token, the signature, the limit per
 		// connection and a generous limit per IP (it caps token probing) protect them.
 		Public: []func(chi.Router){webhooks, widgetRoutes(cfg, wc, rt, att, limiter)},
-	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, aut.Mount, srch.Mount, rpt.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount, ntf.Mount,
+	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, aut.Mount, srch.Mount, rpt.Mount, slas.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount, ntf.Mount,
 		att.Routes(attachmentAccess{conversations: conv}, limiter, cfg.Storage.MapTilesURL)), nil
 }
 
@@ -408,6 +410,9 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	// Reports (spec 0033): the rollup recomputes the daily aggregates, with the business
 	// hours of each inbox.
 	analytics.New(analytics.Deps{Pool: pool, Logger: logger, Hours: aut}).AddWorkers(ws)
+	// SLA (spec 0034): the check of deadlines, which records misses, notifies and lets rules
+	// react; rules evaluated here apply policies too.
+	wireSLA(pool, logger, aut, conv).AddWorkers(ws)
 	chn := channels.New(channels.Deps{
 		Pool: pool, Logger: logger, Contacts: channelContacts{contacts: con},
 		Sink: conversationSink{conversations: conv, inboxes: inb, attachments: att},
@@ -417,7 +422,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	integ.AddWorkers(ws)
 	periodic := slices.Concat(identity.PeriodicJobs(), channels.PeriodicJobs(), sso.PeriodicJobs(), replies.PeriodicJobs(),
 		conversations.PeriodicJobs(), assignments.PeriodicJobs(), webchat.PeriodicJobs(), attachments.PeriodicJobs(),
-		notifications.PeriodicJobs(), automations.PeriodicJobs(), analytics.PeriodicJobs())
+		notifications.PeriodicJobs(), automations.PeriodicJobs(), analytics.PeriodicJobs(), sla.PeriodicJobs())
 	if cfg.HealthChecksEnabled {
 		periodic = slices.Concat(periodic, integrations.PeriodicJobs())
 	}

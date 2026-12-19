@@ -50,6 +50,8 @@ const (
 	FieldContactPhone    = "contact.phone"
 	FieldBusinessHours   = "business_hours"
 	FieldFirstForContact = "first_conversation"
+	// FieldSLATarget is the missed target of an SLA (spec 0034), only with sla_missed.
+	FieldSLATarget = "sla_target"
 )
 
 // The operators.
@@ -89,13 +91,15 @@ type opSpec struct {
 
 type fieldSpec struct {
 	ops         map[string]opSpec
-	messageOnly bool // only with message_received
+	messageOnly bool  // only with message_received
+	only        Event // only with this event, when set
 }
 
 var (
 	channels   = []string{"whatsapp", "telegram", "webchat", "simulator"}
 	statuses   = []string{"open", "pending", "snoozed", "resolved"}
 	priorities = []string{"none", "low", "medium", "high", "urgent"}
+	slaTargets = []string{"first_response", "next_response", "resolution"}
 	contactOps = map[string]opSpec{OpContains: {values: kindOne}, OpStartsWith: {values: kindOne}, OpPresent: {}, OpAbsent: {}}
 )
 
@@ -116,6 +120,7 @@ var fields = map[string]fieldSpec{
 	FieldContactPhone:    {ops: contactOps},
 	FieldBusinessHours:   {ops: map[string]opSpec{OpIs: {values: kindHours}}},
 	FieldFirstForContact: {ops: map[string]opSpec{OpIs: {values: kindBool}}},
+	FieldSLATarget:       {only: EventSLAMissed, ops: map[string]opSpec{OpIn: {values: kindEnum, enum: slaTargets}}},
 }
 
 // normalize validates the group at depth (0 = the root), counting conditions in total.
@@ -156,7 +161,7 @@ func (c Condition) normalize(event Event, path string) (Condition, error) {
 	if !ok {
 		return Condition{}, invalid(path+".field", "invalid")
 	}
-	if f.messageOnly && event != EventMessageReceived {
+	if (f.messageOnly && event != EventMessageReceived) || (f.only != "" && event != f.only) {
 		return Condition{}, invalid(path+".field", "not_for_event")
 	}
 	op, ok := f.ops[c.Op]
@@ -233,6 +238,8 @@ func invalid(field, code string) error {
 // they belong to the company.
 type References struct {
 	Inboxes, Users, Teams []uuid.UUID
+	// Policies are the SLA policies of apply_sla actions (spec 0034); missing also when archived.
+	Policies []uuid.UUID
 }
 
 // Refs collects the references of g.
@@ -302,6 +309,8 @@ type Facts struct {
 	MessageHasFiles bool
 	InsideHours     bool
 	FirstForContact bool
+	// SLATarget is the missed target of an sla_missed event, "" otherwise.
+	SLATarget string
 	// Missing holds the references that no longer exist in the company: a condition that
 	// names one never matches (§5.2).
 	Missing map[uuid.UUID]bool
@@ -380,6 +389,8 @@ func (c Condition) Matches(f Facts) bool {
 		return f.InsideHours == (c.Values[0] == "inside")
 	case FieldFirstForContact:
 		return f.FirstForContact == (c.Values[0] == "true")
+	case FieldSLATarget:
+		return f.SLATarget != "" && slices.Contains(c.Values, f.SLATarget)
 	}
 	return false
 }

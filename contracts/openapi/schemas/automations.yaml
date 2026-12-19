@@ -1,7 +1,7 @@
 AutomationEvent:
   type: string
   description: What a rule reacts to (spec 0031 §5.1).
-  enum: [conversation_created, message_received, conversation_assigned, conversation_resolved, conversation_reopened]
+  enum: [conversation_created, message_received, conversation_assigned, conversation_resolved, conversation_reopened, sla_missed]
 AutomationMatch:
   type: string
   description: all = every part must hold; any = one is enough.
@@ -17,7 +17,7 @@ AutomationCondition:
   properties:
     field:
       type: string
-      enum: [message.text, message.has_files, inbox, channel, status, priority, tags, assignee, team, contact.name, contact.email, contact.phone, business_hours, first_conversation]
+      enum: [message.text, message.has_files, inbox, channel, status, priority, tags, assignee, team, contact.name, contact.email, contact.phone, business_hours, first_conversation, sla_target]
     op:
       type: string
       enum: [contains_any, contains_none, starts_with, contains, is, in, not_in, has_any, has_none, none, present, absent]
@@ -55,14 +55,15 @@ AutomationConditions:
         $ref: "#/AutomationSubgroup"
 AutomationActionType:
   type: string
-  enum: [send_message, add_note, add_tags, remove_tags, set_priority, set_team, assign, unassign, auto_assign, resolve, snooze]
+  enum: [send_message, add_note, add_tags, remove_tags, set_priority, set_team, assign, unassign, auto_assign, resolve, snooze, apply_sla]
 AutomationAction:
   type: object
   description: >-
     One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for
     send_message and add_note (with the variables of canned replies); tags for add_tags and
     remove_tags; priority for set_priority; team_id for set_team (null = out of its team);
-    user_id for assign; hours (1 to 720) or until next_opening for snooze.
+    user_id for assign; hours (1 to 720) or until next_opening for snooze; policy_id for
+    apply_sla (spec 0034).
   required: [type]
   properties:
     type:
@@ -94,6 +95,9 @@ AutomationAction:
     until:
       type: string
       enum: [next_opening]
+    policy_id:
+      type: string
+      format: uuid
 AutomationRule:
   type: object
   required: [id, name, description, event, conditions, actions, position, stop_after_match, active, broken, version, updated_at]
@@ -265,7 +269,7 @@ AutomationActionResult:
     reason:
       type: string
       description: Why a skipped action could not be applied.
-      enum: [forbidden, not_assignable, unknown_team, conversation_resolved, reply_window_closed, contact_blocked, too_many_tags, invalid, no_opening]
+      enum: [forbidden, not_assignable, unknown_team, conversation_resolved, reply_window_closed, contact_blocked, too_many_tags, invalid, no_opening, unknown_policy]
 AutomationRun:
   type: object
   description: One evaluation of the rule for one event (kept 30 days).

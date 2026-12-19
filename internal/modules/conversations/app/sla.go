@@ -65,7 +65,7 @@ func (s *Service) SLAEvent(ctx context.Context, l SLALine) error {
 				return err
 			}
 		}
-		if err := s.automate(ctx, AutomationEvent{Kind: TriggerSLAMissed, ConversationID: c.ID, EventID: e.ID, At: l.At}); err != nil {
+		if err := s.automate(ctx, AutomationEvent{Kind: TriggerSLAMissed, ConversationID: c.ID, EventID: e.ID, At: l.At, SLATarget: l.Reason}); err != nil {
 			return err
 		}
 	}

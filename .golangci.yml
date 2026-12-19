@@ -280,6 +280,22 @@ linters:
           deny:
             - pkg: github.com/Olmedo1996/omni/internal/modules/analytics/adapters
               desc: los casos de uso dependen de puertos (app/ports.go), no de adaptadores
+        sla-internals:
+          list-mode: lax
+          files: ["**/internal/modules/**", "!**/internal/modules/sla/**"]
+          deny:
+            - pkg: github.com/Olmedo1996/omni/internal/modules/sla/domain
+              desc: importa solo el paquete raíz del módulo (sla)
+            - pkg: github.com/Olmedo1996/omni/internal/modules/sla/app
+              desc: importa solo el paquete raíz del módulo (sla)
+            - pkg: github.com/Olmedo1996/omni/internal/modules/sla/adapters
+              desc: importa solo el paquete raíz del módulo (sla)
+        sla-app-no-adapters:
+          list-mode: lax
+          files: ["**/internal/modules/sla/app/**"]
+          deny:
+            - pkg: github.com/Olmedo1996/omni/internal/modules/sla/adapters
+              desc: los casos de uso dependen de puertos (app/ports.go), no de adaptadores
   exclusions:
     generated: strict
     paths:

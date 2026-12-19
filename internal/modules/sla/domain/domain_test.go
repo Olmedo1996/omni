@@ -8,7 +8,7 @@ import (
 
 var t0 = time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC)
 
-func at(min int) time.Time       { return t0.Add(time.Duration(min) * time.Minute) }
+func at(m int) time.Time         { return t0.Add(time.Duration(m) * time.Minute) }
 func ptr(t time.Time) *time.Time { return &t }
 
 func TestNormalize(t *testing.T) {

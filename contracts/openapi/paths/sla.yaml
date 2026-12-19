@@ -1,6 +1,6 @@
 slaPolicies:
   get:
-    operationId: listSlaPolicies
+    operationId: listSLAPolicies
     summary: 'SLA policies'
     description: 'The SLA policies of the company (spec 0034). Every member sees them, to understand the label of a conversation; archived ones only when asked.'
     tags:
@@ -25,7 +25,7 @@ slaPolicies:
       '409':
         $ref: ../responses/errors.yaml#/ActiveTenantChanged
   post:
-    operationId: createSlaPolicy
+    operationId: createSLAPolicy
     summary: 'Create an SLA policy'
     description: 'Permission sla.manage (administrators). At least one target, each between 1 minute and 30 days.'
     tags:
@@ -54,7 +54,7 @@ slaPolicies:
 
 slaPolicy:
   patch:
-    operationId: updateSlaPolicy
+    operationId: updateSLAPolicy
     summary: 'Edit an SLA policy'
     description: 'Permission sla.manage. version is the one the client read. The conversations that already have the policy keep the targets they were given (§15 P3).'
     tags:
@@ -92,7 +92,7 @@ slaPolicy:
 
 slaPolicyArchive:
   post:
-    operationId: archiveSlaPolicy
+    operationId: archiveSLAPolicy
     summary: 'Archive an SLA policy'
     description: 'Permission sla.manage. It can no longer be applied; conversations that have it keep it until their cycle ends.'
     tags:
@@ -120,7 +120,7 @@ slaPolicyArchive:
 
 slaPolicyRestore:
   post:
-    operationId: restoreSlaPolicy
+    operationId: restoreSLAPolicy
     summary: 'Restore an archived SLA policy'
     description: 'Permission sla.manage.'
     tags:
@@ -148,7 +148,7 @@ slaPolicyRestore:
 
 conversationSla:
   put:
-    operationId: applyConversationSla
+    operationId: applyConversationSLA
     summary: 'Apply an SLA to a conversation'
     description: 'Permission sla.apply (administrators and supervisors who see the conversation). The clocks start now; a running SLA is replaced and its misses stay. 422 policy_archived or conversation_resolved.'
     tags:
@@ -182,7 +182,7 @@ conversationSla:
       '422':
         $ref: ../responses/errors.yaml#/ValidationFailed
   delete:
-    operationId: removeConversationSla
+    operationId: removeConversationSLA
     summary: 'Remove the SLA of a conversation'
     description: 'Permission sla.apply. 404 when it runs none. Its misses stay in the report.'
     tags:
@@ -206,7 +206,7 @@ conversationSla:
 
 reportsSla:
   get:
-    operationId: getReportsSla
+    operationId: getReportsSLA
     summary: 'SLA report'
     description: 'Cycles of SLA started in the range, hit and missed among those that ended, misses and their list, newest first (spec 0034 §9). Permission reports.read.'
     tags:

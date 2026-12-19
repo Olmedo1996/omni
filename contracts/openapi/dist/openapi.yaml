@@ -6211,7 +6211,7 @@ paths:
           $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/reports/sla:
     get:
-      operationId: getReportsSla
+      operationId: getReportsSLA
       summary: SLA report
       description: Cycles of SLA started in the range, hit and missed among those that ended, misses and their list, newest first (spec 0034 §9). Permission reports.read.
       tags:
@@ -6270,7 +6270,7 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
   /api/v1/sla-policies:
     get:
-      operationId: listSlaPolicies
+      operationId: listSLAPolicies
       summary: SLA policies
       description: The SLA policies of the company (spec 0034). Every member sees them, to understand the label of a conversation; archived ones only when asked.
       tags:
@@ -6295,7 +6295,7 @@ paths:
         '409':
           $ref: '#/components/responses/ActiveTenantChanged'
     post:
-      operationId: createSlaPolicy
+      operationId: createSLAPolicy
       summary: Create an SLA policy
       description: Permission sla.manage (administrators). At least one target, each between 1 minute and 30 days.
       tags:
@@ -6323,7 +6323,7 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
   /api/v1/sla-policies/{id}:
     patch:
-      operationId: updateSlaPolicy
+      operationId: updateSLAPolicy
       summary: Edit an SLA policy
       description: Permission sla.manage. version is the one the client read. The conversations that already have the policy keep the targets they were given (§15 P3).
       tags:
@@ -6360,7 +6360,7 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
   /api/v1/sla-policies/{id}/archive:
     post:
-      operationId: archiveSlaPolicy
+      operationId: archiveSLAPolicy
       summary: Archive an SLA policy
       description: Permission sla.manage. It can no longer be applied; conversations that have it keep it until their cycle ends.
       tags:
@@ -6387,7 +6387,7 @@ paths:
           $ref: '#/components/responses/NotFound'
   /api/v1/sla-policies/{id}/restore:
     post:
-      operationId: restoreSlaPolicy
+      operationId: restoreSLAPolicy
       summary: Restore an archived SLA policy
       description: Permission sla.manage.
       tags:
@@ -6414,7 +6414,7 @@ paths:
           $ref: '#/components/responses/NotFound'
   /api/v1/conversations/{id}/sla:
     put:
-      operationId: applyConversationSla
+      operationId: applyConversationSLA
       summary: Apply an SLA to a conversation
       description: Permission sla.apply (administrators and supervisors who see the conversation). The clocks start now; a running SLA is replaced and its misses stay. 422 policy_archived or conversation_resolved.
       tags:
@@ -6448,7 +6448,7 @@ paths:
         '422':
           $ref: '#/components/responses/ValidationFailed'
     delete:
-      operationId: removeConversationSla
+      operationId: removeConversationSLA
       summary: Remove the SLA of a conversation
       description: Permission sla.apply. 404 when it runs none. Its misses stay in the report.
       tags:
@@ -10663,6 +10663,7 @@ components:
         - conversation_assigned
         - conversation_resolved
         - conversation_reopened
+        - sla_missed
     AutomationMatch:
       type: string
       description: all = every part must hold; any = one is enough.
@@ -10693,6 +10694,7 @@ components:
             - contact.phone
             - business_hours
             - first_conversation
+            - sla_target
         op:
           type: string
           enum:
@@ -10758,9 +10760,10 @@ components:
         - auto_assign
         - resolve
         - snooze
+        - apply_sla
     AutomationAction:
       type: object
-      description: 'One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze.'
+      description: 'One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze; policy_id for apply_sla (spec 0034).'
       required:
         - type
       properties:
@@ -10799,6 +10802,9 @@ components:
           type: string
           enum:
             - next_opening
+        policy_id:
+          type: string
+          format: uuid
     AutomationRule:
       type: object
       required:
@@ -11018,6 +11024,7 @@ components:
             - too_many_tags
             - invalid
             - no_opening
+            - unknown_policy
     AutomationRun:
       type: object
       description: One evaluation of the rule for one event (kept 30 days).

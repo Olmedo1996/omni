@@ -94,7 +94,7 @@ func (p Policy) Normalize() (Policy, error) {
 	if utf8.RuneCountInString(p.Description) > MaxDescriptionLen || hasControl(strings.ReplaceAll(p.Description, "\n", " ")) {
 		errs = append(errs, FieldError{"description", "invalid"})
 	}
-	any := false
+	hasTarget := false
 	for _, t := range []struct {
 		field string
 		v     int32
@@ -102,12 +102,12 @@ func (p Policy) Normalize() (Policy, error) {
 		if t.v == 0 {
 			continue
 		}
-		any = true
+		hasTarget = true
 		if t.v < MinTarget || t.v > MaxTarget {
 			errs = append(errs, FieldError{t.field, "invalid"})
 		}
 	}
-	if !any {
+	if !hasTarget {
 		errs = append(errs, FieldError{"targets", "required"})
 	}
 	if len(errs) > 0 {

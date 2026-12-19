@@ -25,6 +25,8 @@ const (
 	ActionAutoAssign  ActionType = "auto_assign"
 	ActionResolve     ActionType = "resolve"
 	ActionSnooze      ActionType = "snooze"
+	// ActionApplySLA applies an SLA policy (spec 0034).
+	ActionApplySLA ActionType = "apply_sla"
 )
 
 // SnoozeNextOpening snoozes until the next opening of the inbox's business hours.
@@ -36,10 +38,11 @@ type Action struct {
 	Body     string     `json:"body,omitempty"`
 	Tags     []string   `json:"tags,omitempty"`
 	Priority string     `json:"priority,omitempty"`
-	TeamID   *uuid.UUID `json:"team_id,omitempty"` // set_team; nil = out of its team
-	UserID   *uuid.UUID `json:"user_id,omitempty"` // assign
-	Hours    int        `json:"hours,omitempty"`   // snooze, unless Until
-	Until    string     `json:"until,omitempty"`   // snooze: next_opening
+	TeamID   *uuid.UUID `json:"team_id,omitempty"`   // set_team; nil = out of its team
+	UserID   *uuid.UUID `json:"user_id,omitempty"`   // assign
+	Hours    int        `json:"hours,omitempty"`     // snooze, unless Until
+	Until    string     `json:"until,omitempty"`     // snooze: next_opening
+	PolicyID *uuid.UUID `json:"policy_id,omitempty"` // apply_sla
 }
 
 // NormalizeActions validates the actions and returns them normalised: 1 to MaxActions; at
@@ -63,7 +66,8 @@ func NormalizeActions(in []Action) ([]Action, error) {
 		out[i] = n
 	}
 	switch {
-	case counts[ActionSendMessage] > 1 || counts[ActionAddNote] > 1 || counts[ActionResolve] > 1 || counts[ActionSnooze] > 1:
+	case counts[ActionSendMessage] > 1 || counts[ActionAddNote] > 1 || counts[ActionResolve] > 1 || counts[ActionSnooze] > 1 ||
+		counts[ActionApplySLA] > 1:
 		return nil, invalid("actions", "repeated")
 	case counts[ActionResolve] > 0 && counts[ActionSnooze] > 0:
 		return nil, invalid("actions", "resolve_and_snooze")
@@ -114,6 +118,11 @@ func normalizeAction(a Action) (Action, string) {
 			return Action{}, "required"
 		}
 		return Action{Type: a.Type, UserID: a.UserID}, ""
+	case ActionApplySLA:
+		if a.PolicyID == nil || *a.PolicyID == uuid.Nil {
+			return Action{}, "required"
+		}
+		return Action{Type: a.Type, PolicyID: a.PolicyID}, ""
 	case ActionUnassign, ActionAutoAssign, ActionResolve:
 		return Action{Type: a.Type}, ""
 	case ActionSnooze:
@@ -137,6 +146,9 @@ func ActionRefs(actions []Action) References {
 		}
 		if a.TeamID != nil {
 			r.Teams = append(r.Teams, *a.TeamID)
+		}
+		if a.PolicyID != nil {
+			r.Policies = append(r.Policies, *a.PolicyID)
 		}
 	}
 	return r

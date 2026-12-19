@@ -227,3 +227,34 @@ func TestAddWorkingSeconds(t *testing.T) {
 		t.Error("never open has no instant")
 	}
 }
+
+func TestSLARules(t *testing.T) {
+	policy := uuid.New()
+	missed := Fields{Name: "SLA vencido", Event: EventSLAMissed,
+		Conditions: Group{Conditions: []Condition{{Field: FieldSLATarget, Op: OpIn, Values: []string{"first_response"}}}},
+		Actions:    []Action{{Type: ActionApplySLA, PolicyID: &policy}, {Type: ActionSetPriority, Priority: "urgent"}}}
+	n, err := missed.Normalize()
+	if err != nil {
+		t.Fatalf("valid SLA rule: %v", err)
+	}
+	if refs := ActionRefs(n.Actions); len(refs.Policies) != 1 || refs.Policies[0] != policy {
+		t.Fatalf("policy not referenced: %+v", refs)
+	}
+	for name, f := range map[string]Fields{
+		"sla target on another event": {Name: "x", Event: EventConversationCreated, Actions: missed.Actions,
+			Conditions: Group{Conditions: []Condition{{Field: FieldSLATarget, Op: OpIn, Values: []string{"resolution"}}}}},
+		"unknown target": {Name: "x", Event: EventSLAMissed, Actions: missed.Actions,
+			Conditions: Group{Conditions: []Condition{{Field: FieldSLATarget, Op: OpIn, Values: []string{"breakfast"}}}}},
+		"apply without policy": {Name: "x", Event: EventConversationCreated, Actions: []Action{{Type: ActionApplySLA}}},
+		"apply twice": {Name: "x", Event: EventConversationCreated,
+			Actions: []Action{{Type: ActionApplySLA, PolicyID: &policy}, {Type: ActionApplySLA, PolicyID: &policy}}},
+	} {
+		if _, err := f.Normalize(); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	c := n.Conditions
+	if !c.Matches(Facts{SLATarget: "first_response"}) || c.Matches(Facts{SLATarget: "resolution"}) || c.Matches(Facts{}) {
+		t.Error("sla_target does not match the missed target")
+	}
+}

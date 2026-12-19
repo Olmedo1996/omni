@@ -52,6 +52,7 @@ type referencesAdapter struct {
 	inboxes *inboxes.Module
 	teams   *teams.Module
 	tenancy *tenancy.Module
+	sla     *slaHolder
 }
 
 var _ app.References = referencesAdapter{}
@@ -73,6 +74,18 @@ func (a referencesAdapter) Missing(ctx context.Context, r domain.References) (ma
 		ok, err := a.teams.Exists(ctx, id)
 		if err != nil {
 			return nil, err
+		}
+		if !ok {
+			out[id] = true
+		}
+	}
+	for _, id := range r.Policies {
+		ok := false
+		if a.sla != nil && a.sla.s != nil {
+			var err error
+			if ok, err = a.sla.s.PolicyExists(ctx, id); err != nil {
+				return nil, err
+			}
 		}
 		if !ok {
 			out[id] = true
@@ -234,6 +247,6 @@ func (a automator) Trigger(ctx context.Context, e conversations.AutomationEvent)
 	}
 	return a.svc.Trigger(ctx, app.Trigger{
 		TenantID: tenant, Event: domain.Event(e.Kind), ConversationID: e.ConversationID, EventID: e.EventID,
-		MessageID: e.MessageID, OriginRule: e.OriginRule, Depth: e.Depth,
+		MessageID: e.MessageID, OriginRule: e.OriginRule, Depth: e.Depth, SLATarget: e.SLATarget,
 	})
 }

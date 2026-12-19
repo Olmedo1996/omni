@@ -145,6 +145,14 @@ type Trigger struct {
 	// OriginRule is the rule that caused it; nil when a person, a contact or the system did.
 	OriginRule *uuid.UUID
 	Depth      int
+	// SLATarget is the missed target of an sla_missed event (spec 0034).
+	SLATarget string `json:",omitempty"`
+}
+
+// SLA applies an SLA policy as a rule, in the transaction of ctx (spec 0034; the SLA module,
+// set late with UseSLA). problem is a skip reason when it could not be applied.
+type SLA interface {
+	ApplyByRule(ctx context.Context, conversation, policy, rule uuid.UUID, ruleName string) (applied bool, problem string, err error)
 }
 
 // Enqueuer queues the evaluation of an event in the transaction of ctx (River InsertTx).
@@ -229,13 +237,18 @@ type Deps struct {
 	Conversations Conversations
 	Texts         Texts
 	Enqueuer      Enqueuer
-	Clock         clock.Clock
-	IDs           id.Generator
-	Logger        *slog.Logger
+	// SLA is the SLA module, nil until UseSLA (then apply_sla is skipped).
+	SLA    SLA
+	Clock  clock.Clock
+	IDs    id.Generator
+	Logger *slog.Logger
 }
 
 // Service holds the use cases.
 type Service struct{ d Deps }
+
+// UseSLA connects the SLA module (spec 0034).
+func (s *Service) UseSLA(x SLA) { s.d.SLA = x }
 
 // NewService returns the use cases over d.
 func NewService(d Deps) *Service {

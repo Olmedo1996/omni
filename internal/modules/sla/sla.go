@@ -85,8 +85,8 @@ func PeriodicJobs() []*river.PeriodicJob { return []*river.PeriodicJob{sjobs.Che
 func (m *Module) Check(ctx context.Context) (int, error) { return m.svc.Check(ctx) }
 
 // ApplyByRule is the apply_sla action of an automation rule (spec 0031), in the transaction
-// of ctx. It reports whether it applied the policy.
-func (m *Module) ApplyByRule(ctx context.Context, conversation, policy, rule uuid.UUID, ruleName string) (bool, error) {
+// of ctx. It reports whether it applied the policy, or why it could not.
+func (m *Module) ApplyByRule(ctx context.Context, conversation, policy, rule uuid.UUID, ruleName string) (bool, string, error) {
 	return m.svc.ApplyByRule(ctx, conversation, policy, rule, ruleName)
 }
 
@@ -177,7 +177,9 @@ func (r reader) Running(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]con
 		return nil, err
 	}
 	out := make(map[uuid.UUID]conversations.SLASummary, len(cur))
-	t := func(x Target) conversations.SLATarget { return conversations.SLATarget{Status: x.Status, DueAt: x.DueAt} }
+	t := func(x Target) conversations.SLATarget {
+		return conversations.SLATarget{Status: x.Status, DueAt: x.DueAt}
+	}
 	for k, a := range cur {
 		out[k] = conversations.SLASummary{PolicyID: a.PolicyID, PolicyName: a.PolicyName, StartedAt: a.StartedAt,
 			FirstResponse: t(a.FirstResponse), NextResponse: t(a.NextResponse), Resolution: t(a.Resolution)}

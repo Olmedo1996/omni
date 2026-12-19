@@ -113,7 +113,7 @@ func fromActions(in []AutomationAction) []domain.Action {
 	for i, a := range in {
 		out[i] = domain.Action{
 			Type: domain.ActionType(a.Type), Body: deref(a.Body), Tags: deref(a.Tags), Priority: string(deref(a.Priority)),
-			TeamID: a.TeamId, UserID: a.UserId, Hours: deref(a.Hours), Until: string(deref(a.Until)),
+			TeamID: a.TeamId, UserID: a.UserId, Hours: deref(a.Hours), Until: string(deref(a.Until)), PolicyID: a.PolicyId,
 		}
 	}
 	return out
@@ -157,7 +157,7 @@ func toGroup(g domain.Group) AutomationConditions {
 func toActions(in []domain.Action) []AutomationAction {
 	out := make([]AutomationAction, len(in))
 	for i, a := range in {
-		o := AutomationAction{Type: AutomationActionType(a.Type), TeamId: a.TeamID, UserId: a.UserID}
+		o := AutomationAction{Type: AutomationActionType(a.Type), TeamId: a.TeamID, UserId: a.UserID, PolicyId: a.PolicyID}
 		if a.Body != "" {
 			o.Body = &a.Body
 		}
