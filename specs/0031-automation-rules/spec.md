@@ -1,6 +1,6 @@
 # 0031 · Reglas automáticas, bienvenida y horario de atención
 
-**Estado:** Draft · **Módulo dueño:** `automations` (nuevo), con cambios en `conversations`, `inboxes`, `replies` (acciones compartidas con las macros) y web · **Fecha:** 2026-12-19
+**Estado:** Approved · **Módulo dueño:** `automations` (nuevo), con cambios en `conversations`, `inboxes`, `replies` (acciones compartidas con las macros) y web · **Fecha:** 2026-12-19
 
 ## 1. Problema
 
@@ -249,9 +249,19 @@ Diseño como libredesk: una lista simple y un editor en una sola página, sin as
 
 ## 14. Clarificaciones
 
-(Vacío hasta que Diego responda §15.)
+- 2026-12-19 · Diego aprobó las 8 recomendaciones de §15 tal como están («Aprobar las 8»):
+  - P1 → eventos: conversación creada, mensaje recibido del cliente, asignada (persona o equipo), resuelta y reabierta. Los de tiempo, con SLA.
+  - P2 → condiciones en un grupo «todas» o «alguna» con un nivel de subgrupos.
+  - P3 → las acciones de las macros, más posponer y asignar automáticamente.
+  - P4 → nunca por lo que hizo la misma regla, corte a profundidad 3 y 5 veces por conversación y hora.
+  - P5 → orden explícito y «no seguir con otras reglas si esta actúa».
+  - P6 → botón Probar contra las últimas 100 conversaciones; reglas nuevas inactivas.
+  - P7 → línea en la conversación e historial de 30 días por regla.
+  - P8 → bienvenida, horario y fuera de horario como opciones de la bandeja, y el horario también como condición.
 
 ## 15. Preguntas abiertas
+
+Respondidas el 2026-12-19 (§14). Se dejan para referencia.
 
 > PREGUNTA P1: ¿Qué eventos incluimos? **Recomiendo:** conversación creada, mensaje recibido del cliente, conversación asignada (persona o equipo), resuelta y reabierta. Chatwoot tiene un «conversación actualizada» genérico que se dispara con cualquier cambio y confunde; preferimos eventos con nombre. Los de tiempo («sin respuesta en 30 minutos») van con SLA.
 
