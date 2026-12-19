@@ -1,6 +1,6 @@
 # 0034 · SLA básico
 
-**Estado:** Draft · **Módulo dueño:** `sla` (nuevo) · **Fecha:** 2026-12-19
+**Estado:** Approved · **Módulo dueño:** `sla` (nuevo) · **Fecha:** 2026-12-19
 
 ## 1. Problema
 
@@ -157,7 +157,7 @@ Fuente: `docs/research/chatwoot-sla.md`.
 
 ## 14. Clarificaciones
 
-(Vacío hasta las respuestas de Diego.)
+- P: ¿Las 8 recomendaciones de §15? → R: «Sí a las dos» (fusionar el arreglo de pospuestas y aprobar las 8) (Diego, 2026-12-19).
 
 ## 15. Preguntas abiertas
 
