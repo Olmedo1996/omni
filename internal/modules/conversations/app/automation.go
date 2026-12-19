@@ -265,9 +265,9 @@ func (s *Service) WakeSnoozed(ctx context.Context, limit int) (int, error) {
 	}
 	now := s.d.Clock.Now()
 	var tenants []uuid.UUID
-	err := g.WithoutTenant(ctx, "conversations: list companies with snoozed conversations due", func(ctx context.Context) error {
+	err := g.WithoutTenant(ctx, "conversations: list companies to wake snoozed conversations", func(ctx context.Context) error {
 		var err error
-		tenants, err = s.d.Repo.TenantsWithDueSnoozed(ctx, now)
+		tenants, err = s.d.Repo.TenantsToWake(ctx)
 		return err
 	})
 	if err != nil {

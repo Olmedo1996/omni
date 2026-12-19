@@ -938,23 +938,26 @@ func (q *Queries) Snooze(ctx context.Context, arg SnoozeParams) (Conversation, e
 	return i, err
 }
 
-const tenantsWithDueSnoozed = `-- name: TenantsWithDueSnoozed :many
-SELECT DISTINCT tenant_id FROM conversations WHERE status = 'snoozed' AND snoozed_until <= $1
+const tenantsToWake = `-- name: TenantsToWake :many
+SELECT id FROM tenants ORDER BY id
 `
 
-func (q *Queries) TenantsWithDueSnoozed(ctx context.Context, now *time.Time) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, tenantsWithDueSnoozed, now)
+// Runs without a company: tenants is a global table, while row level security hides the
+// conversations of every company there. Each company then looks for its due conversations in
+// its own transaction.
+func (q *Queries) TenantsToWake(ctx context.Context) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, tenantsToWake)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	var items []uuid.UUID
 	for rows.Next() {
-		var tenant_id uuid.UUID
-		if err := rows.Scan(&tenant_id); err != nil {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
-		items = append(items, tenant_id)
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
