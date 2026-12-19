@@ -65,8 +65,11 @@ WHERE tenant_id = @tenant_id AND status = 'snoozed' AND snoozed_until <= @now
 ORDER BY snoozed_until, id
 LIMIT @max;
 
--- name: TenantsWithDueSnoozed :many
-SELECT DISTINCT tenant_id FROM conversations WHERE status = 'snoozed' AND snoozed_until <= @now;
+-- name: TenantsToWake :many
+-- Runs without a company: tenants is a global table, while row level security hides the
+-- conversations of every company there. Each company then looks for its due conversations in
+-- its own transaction.
+SELECT id FROM tenants ORDER BY id;
 
 -- name: ListConversations :many
 -- Keyset pagination on (last_activity_at, id), newest first. @inbox_ids limits the inboxes

@@ -165,7 +165,7 @@ type Repository interface {
 	// Spec 0031. Snooze snoozes a locked conversation until a time.
 	Snooze(ctx context.Context, id uuid.UUID, until, now time.Time) (domain.Conversation, error)
 	DueSnoozed(ctx context.Context, now time.Time, limit int) ([]uuid.UUID, error)
-	TenantsWithDueSnoozed(ctx context.Context, now time.Time) ([]uuid.UUID, error)
+	TenantsToWake(ctx context.Context) ([]uuid.UUID, error)
 	// CountForContact is how many conversations the contact has in the company.
 	CountForContact(ctx context.Context, contact uuid.UUID) (int64, error)
 	// RecentIDs are the latest conversations of the company by activity.
