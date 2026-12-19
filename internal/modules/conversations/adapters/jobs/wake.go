@@ -20,7 +20,7 @@ func (WakeSnoozedArgs) Kind() string { return "conversations.wake_snoozed" }
 
 // Waker is the use case (*app.Service).
 type Waker interface {
-	WakeSnoozed(ctx context.Context, max int) (int, error)
+	WakeSnoozed(ctx context.Context, limit int) (int, error)
 }
 
 // wakeBatch bounds the conversations opened per company and run.

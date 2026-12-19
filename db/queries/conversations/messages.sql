@@ -106,3 +106,11 @@ SELECT * FROM messages
 WHERE tenant_id = @tenant_id AND conversation_id = @conversation_id AND sender_type = 'contact' AND kind = 'message'
 ORDER BY seq DESC
 LIMIT 1;
+
+-- name: LastTeamMessageAt :one
+-- Spec 0031: when somebody of the team last wrote to the contact (not notes).
+SELECT created_at FROM messages
+WHERE tenant_id = @tenant_id AND conversation_id = @conversation_id AND direction = 'outgoing' AND kind = 'message'
+  AND sender_type = 'user'
+ORDER BY seq DESC
+LIMIT 1;

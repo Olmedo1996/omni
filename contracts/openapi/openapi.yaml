@@ -61,6 +61,10 @@ tags:
     description: |
       The web widget of an inbox (spec 0028): its look, the form before the chat, the sites it
       may run on, the identity secret and the installation script.
+  - name: automations
+    description: |
+      Automation rules (spec 0031): when an event happens to a conversation and its conditions
+      hold, a rule acts on it. Also the business hours and automatic replies of each inbox.
   - name: sso
     description: |
       Single sign-on per company with OpenID Connect (spec 0022): providers (Google
@@ -287,6 +291,22 @@ paths:
     $ref: "./paths/sso.yaml#/mySSOLinks"
   /api/v1/me/sso-links/{provider_id}:
     $ref: "./paths/sso.yaml#/mySSOLink"
+  /api/v1/automations:
+    $ref: "./paths/automations.yaml#/automations"
+  /api/v1/automations/order:
+    $ref: "./paths/automations.yaml#/automationOrder"
+  /api/v1/automations/test:
+    $ref: "./paths/automations.yaml#/automationTest"
+  /api/v1/automations/{id}:
+    $ref: "./paths/automations.yaml#/automation"
+  /api/v1/automations/{id}/active:
+    $ref: "./paths/automations.yaml#/automationActive"
+  /api/v1/automations/{id}/clone:
+    $ref: "./paths/automations.yaml#/automationClone"
+  /api/v1/automations/{id}/runs:
+    $ref: "./paths/automations.yaml#/automationRuns"
+  /api/v1/inboxes/{id}/auto-replies:
+    $ref: "./paths/automations.yaml#/inboxAutoReplies"
 components:
   schemas:
     AttachmentKind:
@@ -593,6 +613,48 @@ components:
       $ref: "./schemas/conversations.yaml#/Message"
     MessageList:
       $ref: "./schemas/conversations.yaml#/MessageList"
+    AutomationEvent:
+      $ref: "./schemas/automations.yaml#/AutomationEvent"
+    AutomationMatch:
+      $ref: "./schemas/automations.yaml#/AutomationMatch"
+    AutomationCondition:
+      $ref: "./schemas/automations.yaml#/AutomationCondition"
+    AutomationSubgroup:
+      $ref: "./schemas/automations.yaml#/AutomationSubgroup"
+    AutomationConditions:
+      $ref: "./schemas/automations.yaml#/AutomationConditions"
+    AutomationActionType:
+      $ref: "./schemas/automations.yaml#/AutomationActionType"
+    AutomationAction:
+      $ref: "./schemas/automations.yaml#/AutomationAction"
+    AutomationRule:
+      $ref: "./schemas/automations.yaml#/AutomationRule"
+    AutomationRuleList:
+      $ref: "./schemas/automations.yaml#/AutomationRuleList"
+    AutomationRuleFields:
+      $ref: "./schemas/automations.yaml#/AutomationRuleFields"
+    UpdateAutomationRuleRequest:
+      $ref: "./schemas/automations.yaml#/UpdateAutomationRuleRequest"
+    SetAutomationActiveRequest:
+      $ref: "./schemas/automations.yaml#/SetAutomationActiveRequest"
+    CloneAutomationRequest:
+      $ref: "./schemas/automations.yaml#/CloneAutomationRequest"
+    ReorderAutomationsRequest:
+      $ref: "./schemas/automations.yaml#/ReorderAutomationsRequest"
+    AutomationTestMatch:
+      $ref: "./schemas/automations.yaml#/AutomationTestMatch"
+    AutomationTestResult:
+      $ref: "./schemas/automations.yaml#/AutomationTestResult"
+    AutomationActionResult:
+      $ref: "./schemas/automations.yaml#/AutomationActionResult"
+    AutomationRun:
+      $ref: "./schemas/automations.yaml#/AutomationRun"
+    AutomationRunList:
+      $ref: "./schemas/automations.yaml#/AutomationRunList"
+    BusinessDay:
+      $ref: "./schemas/automations.yaml#/BusinessDay"
+    InboxAutoReplies:
+      $ref: "./schemas/automations.yaml#/InboxAutoReplies"
   parameters:
     IfMatch:
       $ref: "./responses/errors.yaml#/IfMatchParameter"

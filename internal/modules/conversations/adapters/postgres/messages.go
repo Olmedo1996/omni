@@ -302,3 +302,20 @@ func (Messages) LastIncoming(ctx context.Context, conversation uuid.UUID) (domai
 	row, err := q.LastIncomingMessage(ctx, sqlcgen.LastIncomingMessageParams{TenantID: tenant, ConversationID: conversation})
 	return one(row, err, "last incoming message")
 }
+
+// LastTeamMessageAt implements app.MessageRepository.
+func (Messages) LastTeamMessageAt(ctx context.Context, conversation uuid.UUID) (*time.Time, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer cancel()
+	t, err := q.LastTeamMessageAt(ctx, sqlcgen.LastTeamMessageAtParams{TenantID: tenant, ConversationID: conversation})
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return nil, nil
+	case err != nil:
+		return nil, fmt.Errorf("conversations: last team message: %w", err)
+	}
+	return &t, nil
+}

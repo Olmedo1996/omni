@@ -44,8 +44,13 @@ type actorRef struct {
 // who is the actor of a change made by a: the person, or the rule.
 func (a Actor) who() actorRef {
 	if a.Rule != nil {
-		id, name := a.Rule.RuleID, a.Rule.RuleName
-		return actorRef{Type: domain.ActorAutomation, ID: &id, Label: &name}
+		name := a.Rule.RuleName
+		ref := actorRef{Type: domain.ActorAutomation, Label: &name}
+		if a.Rule.RuleID != uuid.Nil { // uuid.Nil: an automatic reply of the inbox, labelled by its kind
+			id := a.Rule.RuleID
+			ref.ID = &id
+		}
+		return ref
 	}
 	uid := a.UserID
 	return actorRef{Type: domain.ActorUser, ID: &uid}
@@ -131,6 +136,8 @@ type Facts struct {
 	MessageHasFiles bool
 	// FirstForContact: the contact has no other conversation in the company.
 	FirstForContact bool
+	// LastTeamMessageAt is when somebody of the team last wrote to the contact, or nil.
+	LastTeamMessageAt *time.Time
 }
 
 // FactsOf reads the facts of a conversation, in the transaction of ctx, without checking any
@@ -164,6 +171,9 @@ func (s *Service) FactsOf(ctx context.Context, id uuid.UUID, message *uuid.UUID)
 		return Facts{}, err
 	}
 	f.FirstForContact = n <= 1
+	if f.LastTeamMessageAt, err = s.d.Messages.LastTeamMessageAt(ctx, id); err != nil {
+		return Facts{}, err
+	}
 	return f, nil
 }
 
@@ -209,7 +219,7 @@ func (s *Service) ApplyAutomation(ctx context.Context, id uuid.UUID, steps []Ste
 			out[i] = StepResult{Applied: applied}
 			changed = changed || applied
 		}
-		if !changed {
+		if !changed || r.RuleID == uuid.Nil {
 			return nil
 		}
 		rule := r.RuleID
@@ -247,8 +257,8 @@ func (s *Service) snooze(ctx context.Context, a Actor, id uuid.UUID, until time.
 }
 
 // WakeSnoozed opens again, company by company, the snoozed conversations whose time came,
-// at most max per company each run (spec 0031 §5.3). It is a periodic job.
-func (s *Service) WakeSnoozed(ctx context.Context, max int) (int, error) {
+// at most limit per company each run (spec 0031 §5.3). It is a periodic job.
+func (s *Service) WakeSnoozed(ctx context.Context, limit int) (int, error) {
 	g, ok := s.d.Tx.(TxGlobal)
 	if !ok {
 		return 0, errors.New("conversations: the transaction runner cannot run without a company")
@@ -267,7 +277,7 @@ func (s *Service) WakeSnoozed(ctx context.Context, max int) (int, error) {
 	for _, t := range tenants {
 		tctx := ctxTenant(ctx, Actor{TenantID: t})
 		err := s.d.Tx.WithTenant(tctx, func(ctx context.Context) error {
-			ids, err := s.d.Repo.DueSnoozed(ctx, now, max)
+			ids, err := s.d.Repo.DueSnoozed(ctx, now, limit)
 			if err != nil {
 				return err
 			}

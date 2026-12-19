@@ -1,0 +1,9 @@
+# oapi-codegen config: automation rules and inbox automatic replies (tag "automations"). Run `make gen`.
+package: http
+output: oapi.gen.go
+generate:
+  chi-server: true
+  strict-server: true
+  models: true
+output-options:
+  include-tags: [automations]

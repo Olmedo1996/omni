@@ -15,6 +15,7 @@ import (
 
 	"github.com/Olmedo1996/omni/internal/modules/assignments"
 	"github.com/Olmedo1996/omni/internal/modules/attachments"
+	"github.com/Olmedo1996/omni/internal/modules/automations"
 	"github.com/Olmedo1996/omni/internal/modules/channels"
 	"github.com/Olmedo1996/omni/internal/modules/channels/simulator"
 	"github.com/Olmedo1996/omni/internal/modules/channels/telegram"
@@ -119,6 +120,11 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		Pool: pool, Logger: logger, Tenancy: ten, Identity: ident, Teams: tms, Contacts: con, Inboxes: inb, Conversations: conv,
 	})
 	conv.UseMacros(rep.BulkMacros())
+	aut := automations.New(automations.Deps{
+		Pool: pool, Logger: logger, Jobs: automationJobs(infra.Jobs), Tenancy: ten, Identity: ident, Teams: tms,
+		Contacts: con, Inboxes: inb, Integrations: integ, Conversations: conv,
+	})
+	conv.UseAutomator(aut.Automator())
 	wireAttachments(att, conv, integ, cfg)
 	asg := assignments.New(assignments.Deps{
 		Pool: pool, Logger: logger, Conversations: conv, Inboxes: inb, Teams: tms, Jobs: assignmentJobs(infra.Jobs),
@@ -186,7 +192,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		// simulator sends many from one address); the token, the signature, the limit per
 		// connection and a generous limit per IP (it caps token probing) protect them.
 		Public: []func(chi.Router){webhooks, widgetRoutes(cfg, wc, rt, att, limiter)},
-	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount, ntf.Mount,
+	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, aut.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount, ntf.Mount,
 		att.Routes(attachmentAccess{conversations: conv}, limiter, cfg.Storage.MapTilesURL)), nil
 }
 
@@ -353,7 +359,8 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	conv := conversations.New(conversations.Deps{
 		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb, integrations: integ}, Contacts: conversationContacts{contacts: con},
 		// Channels: the receipts processed here need each provider's download limit (spec 0029).
-		Teams: tms, Deliverer: dl, Publisher: conversationPublisher{}, Channels: conversationChannels{integrations: integ},
+		// Jobs: automation rules (spec 0031) send messages from here, queued for delivery.
+		Teams: tms, Jobs: conversationJobs(inserter), Deliverer: dl, Publisher: conversationPublisher{}, Channels: conversationChannels{integrations: integ},
 	})
 	conv.AddWorkers(ws)
 	// Attachments (spec 0029): the downloads of customers' files and the sweep of uploads
@@ -386,6 +393,14 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	}, notifications.NewMailer(sender), pusher).AddWorkers(ws)
 	newSSO(cfg, pool, logger, ident, ten, nil).AddWorkers(ws)
 	replies.New(replies.Deps{Pool: pool, Logger: logger}).AddWorkers(ws) // the purge needs only the database
+	// Automation rules (spec 0031): the evaluation of each event and the purge of the
+	// history; the changes of the conversations processed here queue evaluations too.
+	aut := automations.New(automations.Deps{
+		Pool: pool, Logger: logger, Jobs: inserter, Tenancy: ten, Identity: ident, Teams: tms,
+		Contacts: con, Inboxes: inb, Integrations: integ, Conversations: conv,
+	})
+	conv.UseAutomator(aut.Automator())
+	aut.AddWorkers(ws)
 	chn := channels.New(channels.Deps{
 		Pool: pool, Logger: logger, Contacts: channelContacts{contacts: con},
 		Sink: conversationSink{conversations: conv, inboxes: inb, attachments: att},
@@ -395,7 +410,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	integ.AddWorkers(ws)
 	periodic := slices.Concat(identity.PeriodicJobs(), channels.PeriodicJobs(), sso.PeriodicJobs(), replies.PeriodicJobs(),
 		conversations.PeriodicJobs(), assignments.PeriodicJobs(), webchat.PeriodicJobs(), attachments.PeriodicJobs(),
-		notifications.PeriodicJobs())
+		notifications.PeriodicJobs(), automations.PeriodicJobs())
 	if cfg.HealthChecksEnabled {
 		periodic = slices.Concat(periodic, integrations.PeriodicJobs())
 	}
@@ -472,6 +487,14 @@ func conversationJobs(c *jobs.Client) conversations.JobInserter {
 
 // assignmentJobs is jobsInserter for the assignments module (spec 0027).
 func assignmentJobs(c *jobs.Client) assignments.Inserter {
+	if c == nil {
+		return nil
+	}
+	return c
+}
+
+// automationJobs is jobsInserter for the automations module (spec 0031).
+func automationJobs(c *jobs.Client) automations.Inserter {
 	if c == nil {
 		return nil
 	}

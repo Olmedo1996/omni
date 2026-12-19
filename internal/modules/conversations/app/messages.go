@@ -26,6 +26,8 @@ type MessageRepository interface {
 	// LastIncoming is the latest message of the contact in the conversation, or
 	// domain.ErrNotFound (spec 0031).
 	LastIncoming(ctx context.Context, conversation uuid.UUID) (domain.Message, error)
+	// LastTeamMessageAt is when somebody of the team last wrote to the contact, or nil.
+	LastTeamMessageAt(ctx context.Context, conversation uuid.UUID) (*time.Time, error)
 	// List returns up to limit messages with seq < before (0 = from the latest), newest first.
 	List(ctx context.Context, conversation uuid.UUID, before int64, limit int) ([]domain.Message, error)
 	MarkDispatched(ctx context.Context, id, connection uuid.UUID, providerID string, now time.Time) error

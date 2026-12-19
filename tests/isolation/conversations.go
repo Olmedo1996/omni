@@ -83,6 +83,9 @@ func conversationsModule() Module {
 					return cvjobs.DeliverArgs{Tenant: argsTenant, Message: object.MessageID}
 				}},
 			{Kind: "conversations.purge_bulk_operations", Class: SystemJob},
+			// Global: it lists the companies with snoozed conversations due, then wakes them
+			// inside each one (spec 0031).
+			{Kind: "conversations.wake_snoozed", Class: SystemJob},
 		},
 	}
 }

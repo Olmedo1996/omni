@@ -1,0 +1,181 @@
+package domain
+
+import (
+	"fmt"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
+)
+
+// ActionType is a kind of action of a rule (§5.3): the actions of macros (spec 0024) plus
+// snooze and automatic assignment.
+type ActionType string
+
+// The actions.
+const (
+	ActionSendMessage ActionType = "send_message"
+	ActionAddNote     ActionType = "add_note"
+	ActionAddTags     ActionType = "add_tags"
+	ActionRemoveTags  ActionType = "remove_tags"
+	ActionSetPriority ActionType = "set_priority"
+	ActionSetTeam     ActionType = "set_team"
+	ActionAssign      ActionType = "assign"
+	ActionUnassign    ActionType = "unassign"
+	ActionAutoAssign  ActionType = "auto_assign"
+	ActionResolve     ActionType = "resolve"
+	ActionSnooze      ActionType = "snooze"
+)
+
+// SnoozeNextOpening snoozes until the next opening of the inbox's business hours.
+const SnoozeNextOpening = "next_opening"
+
+// Action is one step of a rule. Only the fields of its type are set.
+type Action struct {
+	Type     ActionType `json:"type"`
+	Body     string     `json:"body,omitempty"`
+	Tags     []string   `json:"tags,omitempty"`
+	Priority string     `json:"priority,omitempty"`
+	TeamID   *uuid.UUID `json:"team_id,omitempty"` // set_team; nil = out of its team
+	UserID   *uuid.UUID `json:"user_id,omitempty"` // assign
+	Hours    int        `json:"hours,omitempty"`   // snooze, unless Until
+	Until    string     `json:"until,omitempty"`   // snooze: next_opening
+}
+
+// NormalizeActions validates the actions and returns them normalised: 1 to MaxActions; at
+// most one send_message, one add_note and one snooze; resolve at most once and last, never
+// with snooze. The variables of a text are checked by the caller.
+func NormalizeActions(in []Action) ([]Action, error) {
+	if len(in) == 0 || len(in) > MaxActions {
+		return nil, invalid("actions", "count")
+	}
+	out := make([]Action, len(in))
+	counts := map[ActionType]int{}
+	for i, a := range in {
+		n, code := normalizeAction(a)
+		if code != "" {
+			return nil, invalid(fmt.Sprintf("actions[%d]", i), code)
+		}
+		counts[a.Type]++
+		if a.Type == ActionResolve && i != len(in)-1 {
+			return nil, invalid(fmt.Sprintf("actions[%d]", i), "resolve_last")
+		}
+		out[i] = n
+	}
+	switch {
+	case counts[ActionSendMessage] > 1 || counts[ActionAddNote] > 1 || counts[ActionResolve] > 1 || counts[ActionSnooze] > 1:
+		return nil, invalid("actions", "repeated")
+	case counts[ActionResolve] > 0 && counts[ActionSnooze] > 0:
+		return nil, invalid("actions", "resolve_and_snooze")
+	}
+	return out, nil
+}
+
+func normalizeAction(a Action) (Action, string) {
+	switch a.Type {
+	case ActionSendMessage, ActionAddNote:
+		body := strings.TrimRight(a.Body, " \t\r\n")
+		switch {
+		case strings.TrimSpace(body) == "":
+			return Action{}, "required"
+		case utf8.RuneCountInString(body) > MaxBodyLen || hasControl(body, true):
+			return Action{}, "invalid"
+		}
+		return Action{Type: a.Type, Body: body}, ""
+	case ActionAddTags, ActionRemoveTags:
+		var tags []string
+		seen := map[string]bool{}
+		for _, t := range a.Tags {
+			t = strings.ToLower(strings.TrimSpace(t))
+			if t == "" || seen[t] {
+				continue
+			}
+			if utf8.RuneCountInString(t) > MaxTagLen || hasControl(t, false) {
+				return Action{}, "invalid"
+			}
+			seen[t] = true
+			tags = append(tags, t)
+		}
+		if len(tags) == 0 || len(tags) > MaxTagsPerAction {
+			return Action{}, "invalid"
+		}
+		return Action{Type: a.Type, Tags: tags}, ""
+	case ActionSetPriority:
+		for _, p := range priorities {
+			if a.Priority == p {
+				return Action{Type: a.Type, Priority: p}, ""
+			}
+		}
+		return Action{}, "invalid"
+	case ActionSetTeam:
+		return Action{Type: a.Type, TeamID: a.TeamID}, ""
+	case ActionAssign:
+		if a.UserID == nil || *a.UserID == uuid.Nil {
+			return Action{}, "required"
+		}
+		return Action{Type: a.Type, UserID: a.UserID}, ""
+	case ActionUnassign, ActionAutoAssign, ActionResolve:
+		return Action{Type: a.Type}, ""
+	case ActionSnooze:
+		switch {
+		case a.Until == SnoozeNextOpening:
+			return Action{Type: a.Type, Until: SnoozeNextOpening}, ""
+		case a.Until == "" && a.Hours >= 1 && a.Hours <= MaxSnoozeHours:
+			return Action{Type: a.Type, Hours: a.Hours}, ""
+		}
+		return Action{}, "invalid"
+	}
+	return Action{}, "invalid"
+}
+
+// ActionRefs collects the people and teams the actions name.
+func ActionRefs(actions []Action) References {
+	var r References
+	for _, a := range actions {
+		if a.UserID != nil {
+			r.Users = append(r.Users, *a.UserID)
+		}
+		if a.TeamID != nil {
+			r.Teams = append(r.Teams, *a.TeamID)
+		}
+	}
+	return r
+}
+
+// Skip reasons of an action that could not be applied, as the history shows them (§4).
+const (
+	ReasonForbidden          = "forbidden"
+	ReasonNotAssignable      = "not_assignable"
+	ReasonUnknownTeam        = "unknown_team"
+	ReasonResolved           = "conversation_resolved"
+	ReasonReplyWindowClosed  = "reply_window_closed"
+	ReasonContactBlocked     = "contact_blocked"
+	ReasonTooManyTags        = "too_many_tags"
+	ReasonInvalid            = "invalid"
+	ReasonNoOpeningScheduled = "no_opening"
+)
+
+// Outcomes of a run (§8).
+const (
+	OutcomeActed        = "acted"
+	OutcomeNoMatch      = "no_match"
+	OutcomeSkippedLoop  = "skipped_loop"
+	OutcomeSkippedDepth = "skipped_depth"
+	OutcomeSkippedRate  = "skipped_rate"
+)
+
+// ActionResult is what one action did in a run: applied, already so (unchanged) or skipped
+// with its reason.
+type ActionResult struct {
+	Index  int        `json:"index"`
+	Type   ActionType `json:"type"`
+	Result string     `json:"result"` // applied, unchanged, skipped
+	Reason string     `json:"reason,omitempty"`
+}
+
+// Results of an action.
+const (
+	ResultApplied   = "applied"
+	ResultUnchanged = "unchanged"
+	ResultSkipped   = "skipped"
+)

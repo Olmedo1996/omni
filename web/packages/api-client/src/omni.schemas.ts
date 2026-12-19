@@ -2219,6 +2219,370 @@ export interface MessageList {
 }
 
 /**
+ * What a rule reacts to (spec 0031 §5.1).
+ */
+export type AutomationEvent = typeof AutomationEvent[keyof typeof AutomationEvent];
+
+
+export const AutomationEvent = {
+  conversation_created: 'conversation_created',
+  message_received: 'message_received',
+  conversation_assigned: 'conversation_assigned',
+  conversation_resolved: 'conversation_resolved',
+  conversation_reopened: 'conversation_reopened',
+} as const;
+
+/**
+ * all = every part must hold; any = one is enough.
+ */
+export type AutomationMatch = typeof AutomationMatch[keyof typeof AutomationMatch];
+
+
+export const AutomationMatch = {
+  all: 'all',
+  any: 'any',
+} as const;
+
+export type AutomationConditionField = typeof AutomationConditionField[keyof typeof AutomationConditionField];
+
+
+export const AutomationConditionField = {
+  messagetext: 'message.text',
+  messagehas_files: 'message.has_files',
+  inbox: 'inbox',
+  channel: 'channel',
+  status: 'status',
+  priority: 'priority',
+  tags: 'tags',
+  assignee: 'assignee',
+  team: 'team',
+  contactname: 'contact.name',
+  contactemail: 'contact.email',
+  contactphone: 'contact.phone',
+  business_hours: 'business_hours',
+  first_conversation: 'first_conversation',
+} as const;
+
+export type AutomationConditionOp = typeof AutomationConditionOp[keyof typeof AutomationConditionOp];
+
+
+export const AutomationConditionOp = {
+  contains_any: 'contains_any',
+  contains_none: 'contains_none',
+  starts_with: 'starts_with',
+  contains: 'contains',
+  is: 'is',
+  in: 'in',
+  not_in: 'not_in',
+  has_any: 'has_any',
+  has_none: 'has_none',
+  none: 'none',
+  present: 'present',
+  absent: 'absent',
+} as const;
+
+/**
+ * One typed test (spec 0031 §5.2). field and op come from a closed list; values are the texts, ids or choices the operator needs (none for none, present and absent). message.text and message.has_files only exist for message_received. Text is compared ignoring case and accents.
+ */
+export interface AutomationCondition {
+  field: AutomationConditionField;
+  op: AutomationConditionOp;
+  /**
+     * @maxItems 20
+     * @items.maxLength 100
+     */
+  values?: string[];
+}
+
+/**
+ * A group inside the root one; it has no groups of its own.
+ */
+export interface AutomationSubgroup {
+  match: AutomationMatch;
+  conditions: AutomationCondition[];
+}
+
+/**
+ * The root group, with at most one level of groups and 20 conditions in all. Empty matches every event.
+ */
+export interface AutomationConditions {
+  match: AutomationMatch;
+  conditions: AutomationCondition[];
+  groups?: AutomationSubgroup[];
+}
+
+export type AutomationActionType = typeof AutomationActionType[keyof typeof AutomationActionType];
+
+
+export const AutomationActionType = {
+  send_message: 'send_message',
+  add_note: 'add_note',
+  add_tags: 'add_tags',
+  remove_tags: 'remove_tags',
+  set_priority: 'set_priority',
+  set_team: 'set_team',
+  assign: 'assign',
+  unassign: 'unassign',
+  auto_assign: 'auto_assign',
+  resolve: 'resolve',
+  snooze: 'snooze',
+} as const;
+
+export type AutomationActionPriority = typeof AutomationActionPriority[keyof typeof AutomationActionPriority];
+
+
+export const AutomationActionPriority = {
+  none: 'none',
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+  urgent: 'urgent',
+} as const;
+
+export type AutomationActionUntil = typeof AutomationActionUntil[keyof typeof AutomationActionUntil];
+
+
+export const AutomationActionUntil = {
+  next_opening: 'next_opening',
+} as const;
+
+/**
+ * One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze.
+ */
+export interface AutomationAction {
+  type: AutomationActionType;
+  /** @maxLength 4096 */
+  body?: string;
+  /**
+     * @maxItems 10
+     * @items.maxLength 32
+     */
+  tags?: string[];
+  priority?: AutomationActionPriority;
+  /** @nullable */
+  team_id?: string | null;
+  /** @nullable */
+  user_id?: string | null;
+  /**
+     * @minimum 1
+     * @maximum 720
+     */
+  hours?: number;
+  until?: AutomationActionUntil;
+}
+
+export interface AutomationRule {
+  id: string;
+  /** @maxLength 80 */
+  name: string;
+  /** @maxLength 500 */
+  description: string;
+  event: AutomationEvent;
+  conditions: AutomationConditions;
+  actions: AutomationAction[];
+  /** Its place in the order of evaluation, from 1. */
+  position: number;
+  /** When it acts, later rules of the same event are not evaluated. */
+  stop_after_match: boolean;
+  active: boolean;
+  /** A condition or action names an inbox, person or team that no longer exists; that part never matches or is skipped. */
+  broken: boolean;
+  /** @nullable */
+  last_acted_at?: string | null;
+  version: number;
+  updated_at: string;
+}
+
+export interface AutomationRuleList {
+  items: AutomationRule[];
+}
+
+/**
+ * What a person writes of a rule. A new rule is saved inactive.
+ */
+export interface AutomationRuleFields {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  name: string;
+  /** @maxLength 500 */
+  description?: string;
+  event: AutomationEvent;
+  conditions: AutomationConditions;
+  /**
+     * @minItems 1
+     * @maxItems 10
+     */
+  actions: AutomationAction[];
+  stop_after_match?: boolean;
+}
+
+/**
+ * Replaces the fields of the rule at the version the person read.
+ */
+export interface UpdateAutomationRuleRequest {
+  version: number;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  name: string;
+  /** @maxLength 500 */
+  description?: string;
+  event: AutomationEvent;
+  conditions: AutomationConditions;
+  /**
+     * @minItems 1
+     * @maxItems 10
+     */
+  actions: AutomationAction[];
+  stop_after_match?: boolean;
+}
+
+export interface SetAutomationActiveRequest {
+  active: boolean;
+}
+
+/**
+ * The words put before the name of the copy, in the language of the person («Copia de»).
+ */
+export interface CloneAutomationRequest {
+  /**
+     * @minLength 1
+     * @maxLength 30
+     */
+  prefix: string;
+}
+
+/**
+ * Every rule of the company, once each, in the new order.
+ */
+export interface ReorderAutomationsRequest {
+  /** @maxItems 100 */
+  ids: string[];
+}
+
+export interface AutomationTestMatch {
+  conversation_id: string;
+  number: number;
+  contact_name: string;
+  actions: AutomationAction[];
+}
+
+/**
+ * Of the latest sample conversations, matched would match; items are the first 20. Nothing was changed.
+ */
+export interface AutomationTestResult {
+  sample: number;
+  matched: number;
+  items: AutomationTestMatch[];
+}
+
+export type AutomationActionResultResult = typeof AutomationActionResultResult[keyof typeof AutomationActionResultResult];
+
+
+export const AutomationActionResultResult = {
+  applied: 'applied',
+  unchanged: 'unchanged',
+  skipped: 'skipped',
+} as const;
+
+/**
+ * Why a skipped action could not be applied.
+ */
+export type AutomationActionResultReason = typeof AutomationActionResultReason[keyof typeof AutomationActionResultReason];
+
+
+export const AutomationActionResultReason = {
+  forbidden: 'forbidden',
+  not_assignable: 'not_assignable',
+  unknown_team: 'unknown_team',
+  conversation_resolved: 'conversation_resolved',
+  reply_window_closed: 'reply_window_closed',
+  contact_blocked: 'contact_blocked',
+  too_many_tags: 'too_many_tags',
+  invalid: 'invalid',
+  no_opening: 'no_opening',
+} as const;
+
+export interface AutomationActionResult {
+  /** @minimum 0 */
+  index: number;
+  type: AutomationActionType;
+  result: AutomationActionResultResult;
+  /** Why a skipped action could not be applied. */
+  reason?: AutomationActionResultReason;
+}
+
+export type AutomationRunOutcome = typeof AutomationRunOutcome[keyof typeof AutomationRunOutcome];
+
+
+export const AutomationRunOutcome = {
+  acted: 'acted',
+  no_match: 'no_match',
+  skipped_loop: 'skipped_loop',
+  skipped_depth: 'skipped_depth',
+  skipped_rate: 'skipped_rate',
+} as const;
+
+/**
+ * One evaluation of the rule for one event (kept 30 days).
+ */
+export interface AutomationRun {
+  id: string;
+  event: AutomationEvent;
+  conversation_id: string;
+  conversation_number: number;
+  rule_version: number;
+  depth: number;
+  outcome: AutomationRunOutcome;
+  actions: AutomationActionResult[];
+  created_at: string;
+}
+
+export interface AutomationRunList {
+  items: AutomationRun[];
+  /**
+     * Pass it as cursor for the next page; absent on the last one.
+     * @nullable
+     */
+  next_cursor?: string | null;
+}
+
+export type BusinessDayMode = typeof BusinessDayMode[keyof typeof BusinessDayMode];
+
+
+export const BusinessDayMode = {
+  closed: 'closed',
+  all_day: 'all_day',
+  range: 'range',
+} as const;
+
+export interface BusinessDay {
+  mode: BusinessDayMode;
+  /** @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]$ */
+  opens?: string;
+  /** @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]$ */
+  closes?: string;
+}
+
+/**
+ * The business hours of an inbox and its automatic replies (spec 0031 §5.7). hours is empty (always open) or seven days, Sunday first. An empty time_zone uses the company's. An empty message sends nothing. Version 0 = never saved.
+ */
+export interface InboxAutoReplies {
+  /** @maxLength 64 */
+  time_zone: string;
+  /** @maxItems 7 */
+  hours: BusinessDay[];
+  /** @maxLength 1000 */
+  greeting_message: string;
+  /** @maxLength 1000 */
+  out_of_office_message: string;
+  version: number;
+}
+
+/**
  * New credentials for the same account of an active connection. The webhook URL does not change.
  */
 export interface ReplaceCredentialsRequest {
@@ -2711,5 +3075,15 @@ export type SsoCallbackParams = {
   error?: string;
   /** @maxLength 4096 */
   error_description?: string;
+};
+
+export type ListAutomationRunsParams = {
+  /** @maxLength 200 */
+  cursor?: string;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
 };
 

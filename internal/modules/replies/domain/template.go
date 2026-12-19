@@ -104,3 +104,15 @@ func Render(text string, v Values) (out string, missing []string) {
 	})
 	return out, missing
 }
+
+// RenderBlank is Render for texts nobody reviews before they go (automation rules, spec
+// 0031): a variable without a value becomes empty instead of staying as written.
+func RenderBlank(text string, v Values) string {
+	return placeholder.ReplaceAllStringFunc(text, func(m string) string {
+		name := placeholder.FindStringSubmatch(m)[1]
+		if !known[name] {
+			return m
+		}
+		return v[name]
+	})
+}

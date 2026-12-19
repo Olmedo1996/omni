@@ -164,7 +164,7 @@ type Repository interface {
 	TagSuggestions(ctx context.Context, inboxes []uuid.UUID) ([]TagUse, error)
 	// Spec 0031. Snooze snoozes a locked conversation until a time.
 	Snooze(ctx context.Context, id uuid.UUID, until, now time.Time) (domain.Conversation, error)
-	DueSnoozed(ctx context.Context, now time.Time, max int) ([]uuid.UUID, error)
+	DueSnoozed(ctx context.Context, now time.Time, limit int) ([]uuid.UUID, error)
 	TenantsWithDueSnoozed(ctx context.Context, now time.Time) ([]uuid.UUID, error)
 	// CountForContact is how many conversations the contact has in the company.
 	CountForContact(ctx context.Context, contact uuid.UUID) (int64, error)
@@ -241,9 +241,9 @@ type Deps struct {
 	Notifier Notifier
 	// Automator is the automations module (spec 0031), set late with UseAutomator.
 	Automator Automator
-	Clock    clock.Clock
-	IDs      interface{ New() uuid.UUID }
-	Logger   *slog.Logger
+	Clock     clock.Clock
+	IDs       interface{ New() uuid.UUID }
+	Logger    *slog.Logger
 }
 
 // Service is the conversations use cases.

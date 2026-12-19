@@ -94,6 +94,10 @@ const (
 // PermAuthSettingsManage lets a role manage how people sign in to the company (spec 0022).
 const PermAuthSettingsManage = domain.PermAuthSettingsManage
 
+// PermAutomationsManage lets a role manage automation rules and the business hours and
+// automatic replies of inboxes (spec 0031).
+const PermAutomationsManage = domain.PermAutomationsManage
+
 // ParseRole validates a role name.
 func ParseRole(s string) (Role, error) { return domain.ParseRole(s) }
 
@@ -135,6 +139,11 @@ func (m *Module) MemberRoleTx(ctx context.Context, tenantID, userID uuid.UUID) (
 // TenantNameTx returns the name of the company.
 func (m *Module) TenantNameTx(ctx context.Context, tenantID uuid.UUID) (string, error) {
 	return m.svc.TenantNameTx(ctx, tenantID)
+}
+
+// TenantTimeZoneTx returns the time zone of the company, in the transaction of ctx.
+func (m *Module) TenantTimeZoneTx(ctx context.Context, tenantID uuid.UUID) (string, error) {
+	return m.svc.TenantTimeZoneTx(ctx, tenantID)
 }
 
 // Member is the validated membership of a request: active company, user and role.

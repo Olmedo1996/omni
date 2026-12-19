@@ -115,7 +115,9 @@ type (
 
 // WithAutomation returns a context in which the use cases act as the rule, with the rights
 // of an administrator of its company (spec 0031). Only the automations module uses it.
-func WithAutomation(ctx context.Context, r Automation) context.Context { return app.WithAutomation(ctx, r) }
+func WithAutomation(ctx context.Context, r Automation) context.Context {
+	return app.WithAutomation(ctx, r)
+}
 
 // The events automation rules hear (spec 0031 §5.1).
 const (

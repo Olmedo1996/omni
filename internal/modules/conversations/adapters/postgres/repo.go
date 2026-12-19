@@ -509,13 +509,13 @@ func (Repo) Snooze(ctx context.Context, id uuid.UUID, until, now time.Time) (dom
 }
 
 // DueSnoozed implements app.Repository.
-func (Repo) DueSnoozed(ctx context.Context, now time.Time, max int) ([]uuid.UUID, error) {
+func (Repo) DueSnoozed(ctx context.Context, now time.Time, limit int) ([]uuid.UUID, error) {
 	q, tenant, ctx, cancel, err := querier(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer cancel()
-	ids, err := q.DueSnoozed(ctx, sqlcgen.DueSnoozedParams{TenantID: tenant, Now: &now, Max: int32(min(max, 1000))}) //nolint:gosec // bounded above
+	ids, err := q.DueSnoozed(ctx, sqlcgen.DueSnoozedParams{TenantID: tenant, Now: &now, Max: int32(min(limit, 1000))}) //nolint:gosec // bounded above
 	if err != nil {
 		return nil, fmt.Errorf("conversations: due snoozed: %w", err)
 	}

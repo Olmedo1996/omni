@@ -312,6 +312,27 @@ func (q *Queries) LastIncomingMessage(ctx context.Context, arg LastIncomingMessa
 	return i, err
 }
 
+const lastTeamMessageAt = `-- name: LastTeamMessageAt :one
+SELECT created_at FROM messages
+WHERE tenant_id = $1 AND conversation_id = $2 AND direction = 'outgoing' AND kind = 'message'
+  AND sender_type = 'user'
+ORDER BY seq DESC
+LIMIT 1
+`
+
+type LastTeamMessageAtParams struct {
+	TenantID       uuid.UUID
+	ConversationID uuid.UUID
+}
+
+// Spec 0031: when somebody of the team last wrote to the contact (not notes).
+func (q *Queries) LastTeamMessageAt(ctx context.Context, arg LastTeamMessageAtParams) (time.Time, error) {
+	row := q.db.QueryRow(ctx, lastTeamMessageAt, arg.TenantID, arg.ConversationID)
+	var created_at time.Time
+	err := row.Scan(&created_at)
+	return created_at, err
+}
+
 const listMessages = `-- name: ListMessages :many
 SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label FROM messages
 WHERE tenant_id = $1 AND conversation_id = $2

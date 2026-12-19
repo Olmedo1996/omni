@@ -84,12 +84,12 @@ type Message struct {
 	SenderType         string // contact | user | system | automation
 	SenderID           *uuid.UUID
 	// SenderLabel is the name of the rule that sent it (spec 0031), nil otherwise.
-	SenderLabel *string
-	ClientMessageID    *string
-	ConnectionID       *uuid.UUID
-	ProviderMessageID  *string
-	Delivery           Delivery
-	FailureCode        *string
+	SenderLabel       *string
+	ClientMessageID   *string
+	ConnectionID      *uuid.UUID
+	ProviderMessageID *string
+	Delivery          Delivery
+	FailureCode       *string
 	// ContentType is what the message holds (ContentText unless a provider says otherwise).
 	ContentType string
 	// Template* are set on a message sent with a provider template; Body is the text

@@ -1,0 +1,456 @@
+automations:
+  get:
+    operationId: listAutomations
+    summary: Automation rules
+    description: The rules of the company in their order of evaluation. Permission automations.manage (admins).
+    tags:
+    - automations
+    responses:
+      '200':
+        description: The rules.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/automations.yaml#/AutomationRuleList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  post:
+    operationId: createAutomation
+    summary: Create an automation rule
+    description: Saved inactive, at the end of the order. Permission automations.manage (admins). Requires X-CSRF-Token.
+    tags:
+    - automations
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/automations.yaml#/AutomationRuleFields
+    responses:
+      '201':
+        description: The rule.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/automations.yaml#/AutomationRule
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        description: 'Codes: automation_name_taken. Also active_tenant_changed.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        description: 'Invalid rule (validation_failed, with the path of each field: unknown_variable, unknown_reference, …) or limit_reached (100 rules).'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+automation:
+  get:
+    operationId: getAutomation
+    summary: An automation rule
+    description: Permission automations.manage (admins).
+    tags:
+    - automations
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The rule.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/automations.yaml#/AutomationRule
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  put:
+    operationId: updateAutomation
+    summary: Change an automation rule
+    description: At the version the person read; it does not change whether it is active. Permission automations.manage (admins). Requires X-CSRF-Token.
+    tags:
+    - automations
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/automations.yaml#/UpdateAutomationRuleRequest
+    responses:
+      '200':
+        description: The rule.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/automations.yaml#/AutomationRule
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: 'Codes: automation_name_taken, version_conflict (reload it). Also active_tenant_changed.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        description: 'Invalid rule (validation_failed, with the path of each field).'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  delete:
+    operationId: deleteAutomation
+    summary: Delete an automation rule
+    description: Its history stays until the retention. Permission automations.manage (admins). Requires X-CSRF-Token.
+    tags:
+    - automations
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204':
+        description: Deleted.
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+automationActive:
+  patch:
+    operationId: setAutomationActive
+    summary: Turn an automation rule on or off
+    description: Permission automations.manage (admins). Requires X-CSRF-Token.
+    tags:
+    - automations
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/automations.yaml#/SetAutomationActiveRequest
+    responses:
+      '200':
+        description: The rule.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/automations.yaml#/AutomationRule
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+automationClone:
+  post:
+    operationId: cloneAutomation
+    summary: Copy an automation rule
+    description: The copy is inactive, at the end of the order. Permission automations.manage (admins). Requires X-CSRF-Token.
+    tags:
+    - automations
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/automations.yaml#/CloneAutomationRequest
+    responses:
+      '201':
+        description: The copy.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/automations.yaml#/AutomationRule
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '422':
+        description: 'limit_reached (100 rules).'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+automationOrder:
+  put:
+    operationId: reorderAutomations
+    summary: Order the automation rules
+    description: Permission automations.manage (admins). Requires X-CSRF-Token.
+    tags:
+    - automations
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/automations.yaml#/ReorderAutomationsRequest
+    responses:
+      '204':
+        description: Ordered.
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '422':
+        description: 'invalid_order: the list must name every rule of the company once.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+automationTest:
+  post:
+    operationId: testAutomation
+    summary: Test an automation rule
+    description: Evaluates the conditions, saved or not, against the latest 100 conversations without changing anything. Permission automations.manage (admins). Requires X-CSRF-Token.
+    tags:
+    - automations
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/automations.yaml#/AutomationRuleFields
+    responses:
+      '200':
+        description: What it would do.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/automations.yaml#/AutomationTestResult
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '422':
+        description: 'Invalid rule (validation_failed).'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+automationRuns:
+  get:
+    operationId: listAutomationRuns
+    summary: History of an automation rule
+    description: Its evaluations of the last 30 days, newest first. Permission automations.manage (admins).
+    tags:
+    - automations
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 200
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
+    responses:
+      '200':
+        description: A page of runs.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/automations.yaml#/AutomationRunList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '422':
+        description: 'invalid_cursor.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+inboxAutoReplies:
+  get:
+    operationId: getInboxAutoReplies
+    summary: Business hours and automatic replies of an inbox
+    description: Permission automations.manage (admins).
+    tags:
+    - automations
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The settings.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/automations.yaml#/InboxAutoReplies
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  put:
+    operationId: saveInboxAutoReplies
+    summary: Save the business hours and automatic replies of an inbox
+    description: At the version the person read (0 the first time). Permission automations.manage (admins). Requires X-CSRF-Token.
+    tags:
+    - automations
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/automations.yaml#/InboxAutoReplies
+    responses:
+      '200':
+        description: The settings.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/automations.yaml#/InboxAutoReplies
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: 'Codes: version_conflict (reload it). Also active_tenant_changed.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        description: 'Invalid settings (validation_failed).'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
