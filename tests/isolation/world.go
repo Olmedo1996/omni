@@ -82,11 +82,14 @@ type Company struct {
 	// NotificationSince (spec 0030).
 	NotificationID    uuid.UUID
 	NotificationSince time.Time
+	// AutomationID is an active rule that tags every message of a contact, with one run on
+	// ConversationID; InboxID has business hours and a greeting (spec 0031).
+	AutomationID uuid.UUID
 }
 
 // IDs are the ids that belong to the company only.
 func (c Company) IDs() []uuid.UUID {
-	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID, c.OffConnectionID, c.OffInboxID, c.ContactID, c.NoteID, c.BlockedContactID, c.DeletedContactID, c.ReceiptID, c.FailedReceiptID, c.MessageID, c.ConversationID, c.ResolvedConversationID, c.TeamID, c.ReplyID, c.MacroID, c.SSOProviderID, c.SSODraftProviderID, c.SSODomainID, c.SSOPendingDomainID, c.WebchatConnectionID, c.WebchatInboxID, c.VisitorID, c.AttachmentID, c.NotificationID}
+	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID, c.OffConnectionID, c.OffInboxID, c.ContactID, c.NoteID, c.BlockedContactID, c.DeletedContactID, c.ReceiptID, c.FailedReceiptID, c.MessageID, c.ConversationID, c.ResolvedConversationID, c.TeamID, c.ReplyID, c.MacroID, c.SSOProviderID, c.SSODraftProviderID, c.SSODomainID, c.SSOPendingDomainID, c.WebchatConnectionID, c.WebchatInboxID, c.VisitorID, c.AttachmentID, c.NotificationID, c.AutomationID}
 }
 
 // World is the environment of the attacks: A attacks, B is attacked. B is seeded once and

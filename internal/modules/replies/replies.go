@@ -19,6 +19,7 @@ import (
 	rjobs "github.com/Olmedo1996/omni/internal/modules/replies/adapters/jobs"
 	"github.com/Olmedo1996/omni/internal/modules/replies/adapters/postgres"
 	"github.com/Olmedo1996/omni/internal/modules/replies/app"
+	"github.com/Olmedo1996/omni/internal/modules/replies/domain"
 	"github.com/Olmedo1996/omni/internal/modules/teams"
 	"github.com/Olmedo1996/omni/internal/modules/tenancy"
 	"github.com/Olmedo1996/omni/internal/platform/clock"
@@ -88,3 +89,17 @@ func (m *Module) PurgeApplications(ctx context.Context) (int64, error) {
 
 // PeriodicJobs are the module's scheduled jobs: the daily purge of macro applications.
 func PeriodicJobs() []*river.PeriodicJob { return []*river.PeriodicJob{rjobs.PurgePeriodicJob()} }
+
+// Texts of automation rules use the variables of replies and macros (spec 0031).
+
+// CheckVariables returns the first name between {{ }} that is not a known variable, or "".
+func CheckVariables(text string) string { return domain.CheckVariables(text) }
+
+// UsedVariables returns the known variables a text uses, each once, in order.
+func UsedVariables(text string) []string { return domain.UsedVariables(text) }
+
+// RenderVariables replaces every known variable with its value; one without a value becomes
+// empty.
+func RenderVariables(text, contactName, contactEmail, contactPhone, agentName, inboxName, number string) string {
+	return domain.RenderBlank(text, domain.NewValues(contactName, contactEmail, contactPhone, agentName, inboxName, number))
+}

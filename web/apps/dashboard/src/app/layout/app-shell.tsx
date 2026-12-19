@@ -31,6 +31,7 @@ import {
   UsersIcon,
   UsersRoundIcon,
   WandSparklesIcon,
+  WorkflowIcon,
 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -54,6 +55,7 @@ interface Entry {
     | '/settings/teams'
     | '/settings/replies'
     | '/settings/macros'
+    | '/settings/automations'
     | '/settings/security/sign-in'
     | '/settings/notifications'
     | '/settings/profile';
@@ -101,6 +103,8 @@ function AppSidebar() {
         ...(company?.role === 'admin'
           ? [
               { to: '/settings/teams', label: t('common.shell.teams'), icon: UsersRoundIcon } as Entry,
+              // Only admins manage automation rules (spec 0031 §3).
+              { to: '/settings/automations', label: t('common.shell.automations'), icon: WorkflowIcon } as Entry,
               // Only admins choose how people sign in (spec 0022 §8).
               { to: '/settings/security/sign-in', label: t('common.shell.signIn'), icon: KeyRoundIcon } as Entry,
             ]

@@ -1,6 +1,7 @@
 import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
 import { createElement } from 'react';
 
+import { createAutomationsRoutes } from '@/modules/automations';
 import { createContactsRoutes } from '@/modules/contacts';
 import { createConversationsRoutes } from '@/modules/conversations';
 import { createIdentityRoutes } from '@/modules/identity';
@@ -47,6 +48,7 @@ export const routeTree = rootRoute.addChildren([
         ...createInboxesRoutes(tenancy.tenantLayout),
         ...createTeamsRoutes(tenancy.tenantLayout),
         ...createRepliesRoutes(tenancy.tenantLayout),
+        ...createAutomationsRoutes(tenancy.tenantLayout),
         ...sso.settings(tenancy.tenantLayout),
         ...createContactsRoutes(tenancy.tenantLayout),
         ...createNotificationsRoutes(tenancy.tenantLayout),

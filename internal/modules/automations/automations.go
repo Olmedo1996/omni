@@ -1,0 +1,100 @@
+// Package automations is the public API of the automation rules module (spec 0031): when an
+// event happens to a conversation and the conditions of a rule hold, the rule acts on it.
+// It also keeps the business hours and automatic replies of each inbox. Other modules
+// import only this package.
+package automations
+
+import (
+	"context"
+	"log/slog"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/rivertype"
+
+	autohttp "github.com/Olmedo1996/omni/internal/modules/automations/adapters/http"
+	ajobs "github.com/Olmedo1996/omni/internal/modules/automations/adapters/jobs"
+	"github.com/Olmedo1996/omni/internal/modules/automations/adapters/postgres"
+	"github.com/Olmedo1996/omni/internal/modules/automations/app"
+	"github.com/Olmedo1996/omni/internal/modules/contacts"
+	"github.com/Olmedo1996/omni/internal/modules/conversations"
+	"github.com/Olmedo1996/omni/internal/modules/identity"
+	"github.com/Olmedo1996/omni/internal/modules/inboxes"
+	"github.com/Olmedo1996/omni/internal/modules/integrations"
+	"github.com/Olmedo1996/omni/internal/modules/teams"
+	"github.com/Olmedo1996/omni/internal/modules/tenancy"
+	"github.com/Olmedo1996/omni/internal/platform/clock"
+	"github.com/Olmedo1996/omni/internal/platform/httpx"
+	"github.com/Olmedo1996/omni/internal/platform/id"
+	"github.com/Olmedo1996/omni/internal/platform/jobs"
+	"github.com/Olmedo1996/omni/internal/platform/tx"
+)
+
+// Inserter enqueues jobs in the transaction of the context (*jobs.Client).
+type Inserter interface {
+	InsertTx(ctx context.Context, args river.JobArgs, opts *river.InsertOpts) (*rivertype.JobInsertResult, error)
+}
+
+// Deps are what the module needs. Jobs is nil in a process that only runs the purge.
+type Deps struct {
+	Pool          *pgxpool.Pool
+	Logger        *slog.Logger
+	Jobs          Inserter
+	Tenancy       *tenancy.Module
+	Identity      *identity.Module
+	Teams         *teams.Module
+	Contacts      *contacts.Module
+	Inboxes       *inboxes.Module
+	Integrations  *integrations.Module
+	Conversations *conversations.Module
+	Clock         clock.Clock
+}
+
+// Module wires the use cases and adapters of automation.
+type Module struct {
+	svc    *app.Service
+	logger *slog.Logger
+}
+
+// New wires the module.
+func New(d Deps) *Module {
+	if d.Clock == nil {
+		d.Clock = clock.System{}
+	}
+	if d.Logger == nil {
+		d.Logger = slog.Default()
+	}
+	return &Module{logger: d.Logger, svc: app.NewService(app.Deps{
+		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{},
+		Tenants:       tenantsAdapter{d.Tenancy},
+		References:    referencesAdapter{inboxes: d.Inboxes, teams: d.Teams, tenancy: d.Tenancy},
+		Directory:     directoryAdapter{contacts: d.Contacts, inboxes: d.Inboxes, integrations: d.Integrations, identity: d.Identity},
+		Conversations: conversationsAdapter{d.Conversations},
+		Texts:         textsAdapter{},
+		Enqueuer:      ajobs.Enqueuer{Jobs: d.Jobs},
+		Clock:         d.Clock, IDs: id.Random{}, Logger: d.Logger,
+	})}
+}
+
+// Mount registers the automation HTTP routes on r, behind the API middlewares.
+func (m *Module) Mount(r chi.Router) {
+	r.Group(func(r chi.Router) {
+		r.Use(autohttp.BodyLimit)
+		autohttp.HandlerWithOptions(autohttp.NewStrictHandlerWithOptions(
+			autohttp.NewServer(m.svc), nil, autohttp.StrictHTTPServerOptions{
+				RequestErrorHandlerFunc:  httpx.RequestErrorHandler,
+				ResponseErrorHandlerFunc: httpx.ResponseErrorHandler(m.logger),
+			}), autohttp.ChiServerOptions{BaseRouter: r, ErrorHandlerFunc: httpx.RequestErrorHandler})
+	})
+}
+
+// Automator is what the conversations module tells about the changes rules react to
+// (conversations.UseAutomator).
+func (m *Module) Automator() conversations.Automator { return automator{m.svc} }
+
+// AddWorkers registers the evaluation of events and the daily purge of the history.
+func (m *Module) AddWorkers(ws *jobs.Workers) { ajobs.AddWorkers(ws, m.svc) }
+
+// PeriodicJobs are the module's scheduled jobs: the daily retention of the history.
+func PeriodicJobs() []*river.PeriodicJob { return []*river.PeriodicJob{ajobs.PurgePeriodicJob()} }

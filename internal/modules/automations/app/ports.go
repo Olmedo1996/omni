@@ -1,0 +1,248 @@
+// Package app holds the use cases of automation (spec 0031): managing rules, evaluating them
+// when something happens in a conversation, testing them, their history, and the business
+// hours and automatic replies of inboxes.
+package app
+
+import (
+	"context"
+	"log/slog"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/Olmedo1996/omni/internal/modules/automations/domain"
+	"github.com/Olmedo1996/omni/internal/platform/clock"
+	"github.com/Olmedo1996/omni/internal/platform/id"
+)
+
+// Actor is the administrator of a request.
+type Actor struct{ TenantID, UserID uuid.UUID }
+
+// Authorizer lets only administrators manage automation (§3).
+type Authorizer interface {
+	Authorize(ctx context.Context) (Actor, error)
+}
+
+// TxRunner opens the transaction of the company of ctx (*tx.Runner).
+type TxRunner interface {
+	WithTenant(ctx context.Context, fn func(ctx context.Context) error) error
+	WithoutTenant(ctx context.Context, reason string, fn func(ctx context.Context) error) error
+}
+
+// Tenants is what the module needs from tenancy, in the transaction of ctx.
+type Tenants interface {
+	// LockTenantTx takes the company row lock until the transaction ends.
+	LockTenantTx(ctx context.Context) error
+	// TimeZone is the time zone of the company.
+	TimeZone(ctx context.Context) (string, error)
+}
+
+// References tells, in the transaction of ctx, which inboxes, people and teams of r do not
+// exist in the company (people: are not members of it).
+type References interface {
+	Missing(ctx context.Context, r domain.References) (map[uuid.UUID]bool, error)
+}
+
+// Directory gives names and channels, in the transaction of ctx. A missing value is "".
+type Directory interface {
+	Contact(ctx context.Context, contact uuid.UUID) (name, email, phone string, err error)
+	InboxName(ctx context.Context, inbox uuid.UUID) (string, error)
+	// InboxChannel is the provider of the inbox's connection (whatsapp, telegram, webchat,
+	// simulator).
+	InboxChannel(ctx context.Context, inbox uuid.UUID) (string, error)
+	UserName(ctx context.Context, user uuid.UUID) (string, error)
+}
+
+// ConversationFacts is what the module reads of a conversation.
+type ConversationFacts struct {
+	ID, InboxID, ContactID uuid.UUID
+	Number                 int64
+	Status, Priority       string
+	Tags                   []string
+	AssigneeID, TeamID     *uuid.UUID
+	FirstReplyAt           *time.Time
+	// The message of the event (or the last one of the contact).
+	HasMessage      bool
+	MessageText     string
+	MessageHasFiles bool
+	FirstForContact bool
+	// LastTeamMessageAt is when somebody of the team last wrote to the contact.
+	LastTeamMessageAt *time.Time
+}
+
+// Run is a rule acting: what the conversations module records as the actor.
+type Run struct {
+	RuleID   uuid.UUID // uuid.Nil for an automatic reply of the inbox
+	RuleName string
+	Depth    int
+}
+
+// Step is one action ready to run.
+type Step struct {
+	Kind            string
+	Body            string
+	ClientMessageID string
+	Tags            []string
+	Priority        string
+	Team            uuid.UUID // uuid.Nil = out of its team
+	User            uuid.UUID
+	Until           time.Time
+}
+
+// The step kinds the conversations module runs.
+const (
+	StepSendMessage  = "send_message"
+	StepAddNote      = "add_note"
+	StepAddTags      = "add_tags"
+	StepRemoveTags   = "remove_tags"
+	StepSetPriority  = "set_priority"
+	StepSetTeam      = "set_team"
+	StepAssignUser   = "assign_user"
+	StepAssignNobody = "assign_nobody"
+	StepAutoAssign   = "auto_assign"
+	StepResolve      = "resolve"
+	StepSnooze       = "snooze"
+)
+
+// StepResult is what one step did, or the reason it could not be applied.
+type StepResult struct {
+	Applied bool
+	Problem string
+}
+
+// Conversations is the conversations module. Every method runs in the transaction of ctx,
+// which belongs to the company of the event.
+type Conversations interface {
+	// Facts reads a conversation; message nil takes the last message of the contact.
+	Facts(ctx context.Context, id uuid.UUID, message *uuid.UUID) (ConversationFacts, error)
+	RecentIDs(ctx context.Context, limit int) ([]uuid.UUID, error)
+	// Lock takes the row lock of the conversation.
+	Lock(ctx context.Context, id uuid.UUID) error
+	// Apply runs the steps as the rule (or automatic reply) of r; a step that cannot be
+	// applied comes back with its Problem and the others still run.
+	Apply(ctx context.Context, r Run, id uuid.UUID, steps []Step) ([]StepResult, error)
+}
+
+// Texts are the variables of replies and macros (spec 0024), shared by the texts of rules.
+type Texts interface {
+	CheckVariables(text string) string
+	UsedVariables(text string) []string
+	Render(text string, v Values) string
+}
+
+// Values are the values of the variables of one conversation.
+type Values struct {
+	ContactName, ContactEmail, ContactPhone, AgentName, InboxName, Number string
+}
+
+// Trigger is an event to evaluate (spec 0031 §4), as the job carries it.
+type Trigger struct {
+	TenantID       uuid.UUID
+	Event          domain.Event
+	ConversationID uuid.UUID
+	EventID        uuid.UUID
+	MessageID      *uuid.UUID
+	// OriginRule is the rule that caused it; nil when a person, a contact or the system did.
+	OriginRule *uuid.UUID
+	Depth      int
+}
+
+// Enqueuer queues the evaluation of an event in the transaction of ctx (River InsertTx).
+type Enqueuer interface {
+	EnqueueEvaluate(ctx context.Context, t Trigger) error
+}
+
+// RunRecord is one evaluation of a rule (§8).
+type RunRecord struct {
+	ID             uuid.UUID
+	RuleID         uuid.UUID
+	RuleName       string
+	RuleVersion    int32
+	Snapshot       []byte
+	EventID        uuid.UUID
+	Event          domain.Event
+	ConversationID uuid.UUID
+	Depth          int
+	Outcome        string
+	Details        []domain.ActionResult
+	CreatedAt      time.Time
+	// ConversationNumber is filled by the history.
+	ConversationNumber int64
+}
+
+// RunCursor is where a page of history starts.
+type RunCursor struct {
+	At time.Time
+	ID uuid.UUID
+}
+
+// Repository is the persistence of the module. Every method runs in the transaction of
+// ctx, which belongs to one company.
+type Repository interface {
+	ListRules(ctx context.Context) ([]domain.Rule, error)
+	// ActiveRules are the active rules of the event, in their order.
+	ActiveRules(ctx context.Context, event domain.Event) ([]domain.Rule, error)
+	// HasWork reports whether the event has an active rule or, withReplies, the company an
+	// inbox with an automatic reply.
+	HasWork(ctx context.Context, event domain.Event, withReplies bool) (bool, error)
+	GetRule(ctx context.Context, id uuid.UUID) (domain.Rule, error)
+	CountRules(ctx context.Context) (int, error)
+	NextPosition(ctx context.Context) (int, error)
+	// InsertRule returns domain.ErrNameTaken for a name already used.
+	InsertRule(ctx context.Context, r domain.Rule) (domain.Rule, error)
+	// UpdateRule replaces the fields at version (domain.ErrVersionConflict otherwise).
+	UpdateRule(ctx context.Context, id uuid.UUID, version int32, f domain.Fields, user uuid.UUID, now time.Time) (domain.Rule, error)
+	SetActive(ctx context.Context, id uuid.UUID, active bool, user uuid.UUID, now time.Time) (domain.Rule, error)
+	DeleteRule(ctx context.Context, id uuid.UUID) error
+	SetPositions(ctx context.Context, ids []uuid.UUID, now time.Time) error
+	// LastActed is when each rule last acted, for the list.
+	LastActed(ctx context.Context) (map[uuid.UUID]time.Time, error)
+
+	// RunOutcome is the outcome of the run of the rule for the event, or "" when none.
+	RunOutcome(ctx context.Context, rule, event uuid.UUID) (string, error)
+	// InsertRun returns false when the rule already ran for the event.
+	InsertRun(ctx context.Context, r RunRecord) (bool, error)
+	// ActedSince counts the runs that acted on the conversation since t.
+	ActedSince(ctx context.Context, rule, conversation uuid.UUID, t time.Time) (int, error)
+	ListRuns(ctx context.Context, rule uuid.UUID, after *RunCursor, limit int) ([]RunRecord, error)
+	PurgeRuns(ctx context.Context, before time.Time) (int64, error)
+	TenantIDs(ctx context.Context) ([]uuid.UUID, error)
+
+	// AutoReplies are the settings of the inbox; zero value without a row.
+	AutoReplies(ctx context.Context, inbox uuid.UUID) (domain.AutoReplies, error)
+	// SaveAutoReplies stores them at version (0 = a new row); domain.ErrVersionConflict
+	// when the stored row moved on.
+	SaveAutoReplies(ctx context.Context, inbox uuid.UUID, a domain.AutoReplies, user uuid.UUID, now time.Time) (domain.AutoReplies, error)
+	// ClaimAutoReply records that the reply of the kind goes out for the conversation on
+	// day; false when it already went.
+	ClaimAutoReply(ctx context.Context, conversation uuid.UUID, kind string, day time.Time) (bool, error)
+}
+
+// Deps are the ports every use case shares.
+type Deps struct {
+	Auth          Authorizer
+	Tx            TxRunner
+	Repo          Repository
+	Tenants       Tenants
+	References    References
+	Directory     Directory
+	Conversations Conversations
+	Texts         Texts
+	Enqueuer      Enqueuer
+	Clock         clock.Clock
+	IDs           id.Generator
+	Logger        *slog.Logger
+}
+
+// Service holds the use cases.
+type Service struct{ d Deps }
+
+// NewService returns the use cases over d.
+func NewService(d Deps) *Service {
+	if d.Logger == nil {
+		d.Logger = slog.Default()
+	}
+	return &Service{d: d}
+}
+
+func (s *Service) now() time.Time { return s.d.Clock.Now() }

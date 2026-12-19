@@ -1,0 +1,110 @@
+import { getGetMeMockHandler } from '@omni/api-client/msw';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
+import { setupServer } from 'msw/node';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+
+import { realtimeHandler } from '@/test/realtime-handler';
+import { renderApp } from '@/test/render-app';
+
+// Spec 0031 in the panel: the list of rules, turning one on, creating and testing one.
+
+const ME = {
+  id: '0193a6a4-0000-7000-8000-000000000002',
+  email: 'bruno@example.com',
+  display_name: 'Bruno Díaz',
+  locale: 'es' as const,
+  time_zone: 'UTC',
+  email_verified: true,
+};
+const ACME = '0193a6a4-0000-7000-8000-00000000ac00';
+const RULE = {
+  id: 'r1',
+  name: 'Facturas',
+  description: '',
+  event: 'message_received',
+  conditions: { match: 'all', conditions: [{ field: 'message.text', op: 'contains_any', values: ['factura'] }] },
+  actions: [{ type: 'add_tags', tags: ['facturacion'], team_id: null, user_id: null }],
+  position: 1,
+  stop_after_match: false,
+  active: false,
+  broken: false,
+  last_acted_at: null,
+  version: 1,
+  updated_at: '2026-12-19T10:00:00Z',
+};
+
+function base() {
+  return [
+    realtimeHandler,
+    getGetMeMockHandler(ME),
+    http.get('*/api/v1/me/tenants', () =>
+      HttpResponse.json({
+        items: [{ id: ACME, name: 'Acme', role: 'admin', last_used_at: null }],
+        active_tenant_id: ACME,
+      }),
+    ),
+    http.get('*/api/v1/automations', () => HttpResponse.json({ items: [RULE] })),
+    http.get('*/api/v1/inboxes', () => HttpResponse.json({ items: [] })),
+    http.get('*/api/v1/tenant/members', () => HttpResponse.json({ items: [] })),
+    http.get('*/api/v1/teams', () => HttpResponse.json({ items: [] })),
+    http.get('*/api/v1/notifications/unread-count', () => HttpResponse.json({ count: 0 })),
+  ];
+}
+
+const server = setupServer();
+beforeAll(() => server.listen());
+afterEach(() => server.resetHandlers());
+afterAll(() => server.close());
+
+describe('automations (spec 0031)', () => {
+  it('lists the rules and turns one on', async () => {
+    let active: unknown = null;
+    server.use(
+      ...base(),
+      http.patch('*/api/v1/automations/r1/active', async ({ request }) => {
+        active = await request.json();
+        return HttpResponse.json({ ...RULE, active: true });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/settings/automations');
+    expect(await screen.findByText('Facturas')).toBeInTheDocument();
+    expect(screen.getByText('Llega un mensaje del cliente')).toBeInTheDocument();
+    await user.click(screen.getByRole('checkbox', { name: 'Activar Facturas' }));
+    await waitFor(() => expect(active).toEqual({ active: true }));
+  });
+
+  it('tests a new rule without saving it, then saves it turned off', async () => {
+    let tested: Record<string, unknown> | null = null;
+    let created: Record<string, unknown> | null = null;
+    server.use(
+      ...base(),
+      http.post('*/api/v1/automations/test', async ({ request }) => {
+        tested = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({
+          sample: 40,
+          matched: 1,
+          items: [{ conversation_id: 'c1', number: 7, contact_name: 'Beto' }],
+        });
+      }),
+      http.post('*/api/v1/automations', async ({ request }) => {
+        created = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ ...RULE, id: 'r2', name: 'Bajas' }, { status: 201 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/settings/automations');
+    await user.click(await screen.findByRole('button', { name: 'Nueva regla' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Nombre'), 'Bajas');
+    await user.click(within(dialog).getByRole('button', { name: 'Probar' }));
+    expect(await within(dialog).findByText(/se cumpliría en 1/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Conversación #7/)).toBeInTheDocument();
+    expect(tested).toMatchObject({ name: 'Bajas', event: 'message_received' });
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(created).toMatchObject({ name: 'Bajas', actions: [{ type: 'add_tags', tags: [] }] }));
+    expect(await screen.findByText('Regla creada. Está desactivada: pruébala y actívala.')).toBeInTheDocument();
+  });
+});

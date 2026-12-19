@@ -17,6 +17,7 @@ export const common = {
     teams: 'Equipos',
     replies: 'Respuestas',
     macros: 'Macros',
+    automations: 'Automatizaciones',
     signIn: 'Inicio de sesión',
     contacts: 'Contactos',
     profile: 'Perfil',

@@ -155,3 +155,9 @@ func (s *Service) TenantNameTx(ctx context.Context, tenantID uuid.UUID) (string,
 	t, err := s.d.Tenants.Get(ctx, tenantID)
 	return t.Name, err
 }
+
+// TenantTimeZoneTx returns the time zone of the company, in the transaction of ctx (spec 0031).
+func (s *Service) TenantTimeZoneTx(ctx context.Context, tenantID uuid.UUID) (string, error) {
+	t, err := s.d.Tenants.Get(ctx, tenantID)
+	return t.TimeZone, err
+}

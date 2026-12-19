@@ -1,0 +1,279 @@
+// Automation rules (spec 0031): what a rule hears, the typed conditions it checks and the
+// actions it takes. Pure data and rules: no React, no HTTP.
+
+export const EVENTS = [
+  'conversation_created',
+  'message_received',
+  'conversation_assigned',
+  'conversation_resolved',
+  'conversation_reopened',
+] as const;
+export type AutomationEvent = (typeof EVENTS)[number];
+
+export type Match = 'all' | 'any';
+
+export const CONDITION_FIELDS = [
+  'message.text',
+  'message.has_files',
+  'inbox',
+  'channel',
+  'status',
+  'priority',
+  'tags',
+  'assignee',
+  'team',
+  'contact.name',
+  'contact.email',
+  'contact.phone',
+  'business_hours',
+  'first_conversation',
+] as const;
+export type ConditionField = (typeof CONDITION_FIELDS)[number];
+
+export const OPERATORS = [
+  'contains_any',
+  'contains_none',
+  'starts_with',
+  'contains',
+  'is',
+  'in',
+  'not_in',
+  'has_any',
+  'has_none',
+  'none',
+  'present',
+  'absent',
+] as const;
+export type Operator = (typeof OPERATORS)[number];
+
+/**
+ * What the values of an operator are. words: free texts (one or more); one: exactly one text;
+ * inboxes, people, teams: ids of the company; a list name: some of a closed list; bool and hours:
+ * one of two choices; none: no value.
+ */
+export type ValueKind =
+  | 'none'
+  | 'words'
+  | 'one'
+  | 'tags'
+  | 'inboxes'
+  | 'people'
+  | 'teams'
+  | 'channels'
+  | 'statuses'
+  | 'priorities'
+  | 'bool'
+  | 'hours';
+
+export const CHANNELS = ['whatsapp', 'telegram', 'webchat', 'simulator'] as const;
+export const STATUSES = ['open', 'pending', 'snoozed', 'resolved'] as const;
+export const PRIORITIES = ['none', 'low', 'medium', 'high', 'urgent'] as const;
+export type Priority = (typeof PRIORITIES)[number];
+
+const contact: Partial<Record<Operator, ValueKind>> = {
+  contains: 'one',
+  starts_with: 'one',
+  present: 'none',
+  absent: 'none',
+};
+
+/** The operators of each field and the kind of their values, as the backend checks them (§5.2). */
+export const FIELD_OPS: Record<ConditionField, Partial<Record<Operator, ValueKind>>> = {
+  'message.text': { contains_any: 'words', contains_none: 'words', starts_with: 'words' },
+  'message.has_files': { is: 'bool' },
+  inbox: { in: 'inboxes', not_in: 'inboxes' },
+  channel: { in: 'channels' },
+  status: { in: 'statuses' },
+  priority: { in: 'priorities' },
+  tags: { has_any: 'tags', has_none: 'tags' },
+  assignee: { in: 'people', none: 'none' },
+  team: { in: 'teams', none: 'none' },
+  'contact.name': contact,
+  'contact.email': contact,
+  'contact.phone': contact,
+  business_hours: { is: 'hours' },
+  first_conversation: { is: 'bool' },
+};
+
+/** The fields a rule of the event may test: the message only exists for message_received. */
+export function fieldsFor(event: AutomationEvent): ConditionField[] {
+  return CONDITION_FIELDS.filter((f) => event === 'message_received' || !f.startsWith('message.'));
+}
+
+export const opsOf = (field: ConditionField) => Object.keys(FIELD_OPS[field]) as Operator[];
+export const valueKind = (field: ConditionField, op: Operator): ValueKind => FIELD_OPS[field][op] ?? 'none';
+
+export interface Condition {
+  field: ConditionField;
+  op: Operator;
+  values: string[];
+}
+
+export interface Group {
+  match: Match;
+  conditions: Condition[];
+}
+
+export interface Conditions extends Group {
+  groups: Group[];
+}
+
+/** A new condition of the field, with its first operator and the default value of its kind. */
+export function blankCondition(field: ConditionField): Condition {
+  const op = opsOf(field)[0] as Operator;
+  const kind = valueKind(field, op);
+  return { field, op, values: kind === 'bool' ? ['true'] : kind === 'hours' ? ['outside'] : [] };
+}
+
+export const ACTION_TYPES = [
+  'send_message',
+  'add_note',
+  'add_tags',
+  'remove_tags',
+  'set_priority',
+  'set_team',
+  'assign',
+  'unassign',
+  'auto_assign',
+  'resolve',
+  'snooze',
+] as const;
+export type ActionType = (typeof ACTION_TYPES)[number];
+
+export interface Action {
+  type: ActionType;
+  body?: string;
+  tags?: string[];
+  priority?: Priority;
+  /** set_team: null takes it out of its team. */
+  teamId?: string | null;
+  userId?: string | null;
+  /** snooze: hours, unless until is next_opening. */
+  hours?: number;
+  until?: 'next_opening';
+}
+
+export const actionHasText = (t: ActionType) => t === 'send_message' || t === 'add_note';
+
+export function blankAction(type: ActionType): Action {
+  switch (type) {
+    case 'send_message':
+    case 'add_note':
+      return { type, body: '' };
+    case 'add_tags':
+    case 'remove_tags':
+      return { type, tags: [] };
+    case 'set_priority':
+      return { type, priority: 'high' };
+    case 'set_team':
+      return { type, teamId: null };
+    case 'assign':
+      return { type, userId: null };
+    case 'snooze':
+      return { type, hours: 24 };
+    default:
+      return { type };
+  }
+}
+
+export interface RuleFields {
+  name: string;
+  description: string;
+  event: AutomationEvent;
+  conditions: Conditions;
+  actions: Action[];
+  stopAfterMatch: boolean;
+}
+
+export interface Rule extends RuleFields {
+  id: string;
+  position: number;
+  active: boolean;
+  /** A condition or action names an inbox, person or team that no longer exists. */
+  broken: boolean;
+  lastActedAt: Date | null;
+  version: number;
+  updatedAt: Date;
+}
+
+export const OUTCOMES = ['acted', 'no_match', 'skipped_loop', 'skipped_depth', 'skipped_rate'] as const;
+export type Outcome = (typeof OUTCOMES)[number];
+
+export interface ActionResult {
+  index: number;
+  type: ActionType;
+  result: 'applied' | 'unchanged' | 'skipped';
+  reason: string | null;
+}
+
+export interface Run {
+  id: string;
+  event: AutomationEvent;
+  conversationId: string;
+  conversationNumber: number;
+  ruleVersion: number;
+  depth: number;
+  outcome: Outcome;
+  actions: ActionResult[];
+  createdAt: Date;
+}
+
+export interface RunsPage {
+  items: Run[];
+  next: string | null;
+}
+
+export interface TestResult {
+  sample: number;
+  matched: number;
+  items: { conversationId: string; number: number; contactName: string }[];
+}
+
+export type DayMode = 'closed' | 'all_day' | 'range';
+
+export interface Day {
+  mode: DayMode;
+  opens: string;
+  closes: string;
+}
+
+/** Business hours and automatic replies of an inbox (§5.7). hours is empty (always open) or seven days, Sunday first. */
+export interface AutoReplies {
+  timeZone: string;
+  hours: Day[];
+  greeting: string;
+  outOfOffice: string;
+  version: number;
+}
+
+/** Monday to Friday 9 to 18, the weekend closed: the starting point when hours are turned on. */
+export function defaultWeek(): Day[] {
+  return Array.from({ length: 7 }, (_, i) =>
+    i === 0 || i === 6 ? { mode: 'closed', opens: '', closes: '' } : { mode: 'range', opens: '09:00', closes: '18:00' },
+  );
+}
+
+export const LIMITS = { name: 80, description: 500, conditions: 20, actions: 10, body: 4096, tags: 10, reply: 1000 };
+
+/** How many conditions the rule has, groups included. */
+export const conditionCount = (c: Conditions) =>
+  c.conditions.length + c.groups.reduce((n, g) => n + g.conditions.length, 0);
+
+/** Tags written as «a, b, c», trimmed, lower case and without empties. */
+export const parseList = (s: string, max = 20) =>
+  s
+    .split(',')
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .slice(0, max);
+
+/** The variables a text of a rule may use, the same as canned replies (spec 0024 §5.3). */
+export const VARIABLES = [
+  'contact.name',
+  'contact.first_name',
+  'contact.email',
+  'contact.phone',
+  'agent.name',
+  'inbox.name',
+  'conversation.number',
+] as const;

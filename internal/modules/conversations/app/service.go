@@ -19,6 +19,9 @@ type Actor struct {
 	Admin            bool
 	// Manager: administrator or supervisor, who may always reassign.
 	Manager bool
+	// Rule is set when an automation rule acts (spec 0031): UserID is uuid.Nil, and what it
+	// does names the rule as its actor.
+	Rule *Automation
 }
 
 // Auth authorises a request for read or write (tenancy, adapted by the module).
@@ -159,6 +162,14 @@ type Repository interface {
 	// ReplaceTags makes the tags of a locked conversation exactly the given set.
 	ReplaceTags(ctx context.Context, id uuid.UUID, tags []string) error
 	TagSuggestions(ctx context.Context, inboxes []uuid.UUID) ([]TagUse, error)
+	// Spec 0031. Snooze snoozes a locked conversation until a time.
+	Snooze(ctx context.Context, id uuid.UUID, until, now time.Time) (domain.Conversation, error)
+	DueSnoozed(ctx context.Context, now time.Time, limit int) ([]uuid.UUID, error)
+	TenantsWithDueSnoozed(ctx context.Context, now time.Time) ([]uuid.UUID, error)
+	// CountForContact is how many conversations the contact has in the company.
+	CountForContact(ctx context.Context, contact uuid.UUID) (int64, error)
+	// RecentIDs are the latest conversations of the company by activity.
+	RecentIDs(ctx context.Context, limit int) ([]uuid.UUID, error)
 }
 
 // TagUse is a tag and how many conversations carry it.
@@ -228,9 +239,11 @@ type Deps struct {
 	// Notifier is the notifications module (spec 0030); set late with UseNotifier, nil
 	// until then (then nobody is notified and notes cannot mention).
 	Notifier Notifier
-	Clock    clock.Clock
-	IDs      interface{ New() uuid.UUID }
-	Logger   *slog.Logger
+	// Automator is the automations module (spec 0031), set late with UseAutomator.
+	Automator Automator
+	Clock     clock.Clock
+	IDs       interface{ New() uuid.UUID }
+	Logger    *slog.Logger
 }
 
 // Service is the conversations use cases.

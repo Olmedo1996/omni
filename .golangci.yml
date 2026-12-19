@@ -231,6 +231,23 @@ linters:
           deny:
             - pkg: github.com/Olmedo1996/omni/internal/modules/sso/adapters
               desc: los casos de uso dependen de puertos (app/ports.go), no de adaptadores
+        # ---- módulo automations ----
+        automations-internals:
+          list-mode: lax
+          files: ["**/internal/modules/**", "!**/internal/modules/automations/**"]
+          deny:
+            - pkg: github.com/Olmedo1996/omni/internal/modules/automations/domain
+              desc: importa solo el paquete raíz del módulo (automations)
+            - pkg: github.com/Olmedo1996/omni/internal/modules/automations/app
+              desc: importa solo el paquete raíz del módulo (automations)
+            - pkg: github.com/Olmedo1996/omni/internal/modules/automations/adapters
+              desc: importa solo el paquete raíz del módulo (automations)
+        automations-app-no-adapters:
+          list-mode: lax
+          files: ["**/internal/modules/automations/app/**"]
+          deny:
+            - pkg: github.com/Olmedo1996/omni/internal/modules/automations/adapters
+              desc: los casos de uso dependen de puertos (app/ports.go), no de adaptadores
   exclusions:
     generated: strict
     paths:

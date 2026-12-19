@@ -19,6 +19,12 @@ Conversation:
     status:
       type: string
       enum: [open, pending, snoozed, resolved]
+    snoozed_until:
+      type: string
+      format: date-time
+      nullable: true
+      x-omitempty: true
+      description: Spec 0031. Until when a snoozed conversation waits.
     assignee_id:
       type: string
       format: uuid
@@ -221,21 +227,27 @@ ConversationEvent:
       format: uuid
     kind:
       type: string
-      enum: [created, reopened, resolved, claimed, assigned, transferred, unassigned, team_changed, macro_applied, auto_assigned, returned_to_queue]
+      enum: [created, reopened, resolved, claimed, assigned, transferred, unassigned, team_changed, macro_applied, auto_assigned, returned_to_queue, snoozed, automation_applied]
     actor_type:
       type: string
-      enum: [contact, user, system]
+      enum: [contact, user, system, automation]
     actor_id:
       type: string
       format: uuid
       nullable: true
+      description: The person or the contact; for automation, the rule (spec 0031).
+    actor_label:
+      type: string
+      nullable: true
+      x-omitempty: true
+      description: Spec 0031. For automation, the name of the rule when it acted.
     target_id:
       type: string
       format: uuid
       nullable: true
       description: >-
         Who it was assigned or transferred to; for team_changed, the new team (null = taken out of its team); for macro_applied,
-        the macro; for auto_assigned, who received it; for returned_to_queue, the previous owner.
+        the macro; for auto_assigned, who received it; for returned_to_queue, the previous owner; for automation_applied, the rule.
     reason:
       type: string
       enum: [owner_unavailable, access_lost]
@@ -337,11 +349,17 @@ Message:
       type: string
     sender_type:
       type: string
-      enum: [contact, user, system]
+      enum: [contact, user, system, automation]
     sender_id:
       type: string
       format: uuid
       nullable: true
+      description: The person or the contact; for automation, the rule (spec 0031).
+    sender_label:
+      type: string
+      nullable: true
+      x-omitempty: true
+      description: Spec 0031. For automation, the name of the rule that sent it.
     client_message_id:
       type: string
       nullable: true

@@ -53,6 +53,8 @@ type Conversation struct {
 	// assignment has not handed it out ("" = unknown).
 	WaitingSince  *time.Time
 	WaitingReason string
+	// Spec 0031: until when a snoozed conversation waits; nil otherwise.
+	SnoozedUntil *time.Time
 }
 
 // Priority of a conversation, set by agents. It does not change the order of the list.
@@ -126,6 +128,8 @@ const (
 	ActorContact = "contact"
 	ActorUser    = "user"
 	ActorSystem  = "system"
+	// ActorAutomation is an automation rule (spec 0031): ActorID is the rule.
+	ActorAutomation = "automation"
 )
 
 // Event kinds of the timeline.
@@ -146,6 +150,9 @@ const (
 	// back in the queue by the system (TargetID is the previous owner).
 	EventAutoAssigned    = "auto_assigned"
 	EventReturnedToQueue = "returned_to_queue"
+	// Spec 0031: snoozed until a time, and an automation rule acted (TargetID is the rule).
+	EventSnoozed           = "snoozed"
+	EventAutomationApplied = "automation_applied"
 )
 
 // Reasons of EventReturnedToQueue (spec 0027).
@@ -175,6 +182,8 @@ type Event struct {
 	// conversations the person had when receiving it (auto_assigned).
 	Reason      string
 	ActiveCount *int
+	// ActorLabel is the name of the rule when ActorType is automation (spec 0031).
+	ActorLabel *string
 }
 
 // Errors of the use cases.
@@ -207,6 +216,8 @@ var (
 	ErrInvalidCursor = errors.New("conversations: invalid cursor")
 	// ErrInvalidPriority: not one of none, low, medium, high, urgent.
 	ErrInvalidPriority = errors.New("conversations: invalid priority")
+	// ErrInvalidSnooze: the time to snooze until is not in the future (spec 0031).
+	ErrInvalidSnooze = errors.New("conversations: invalid snooze")
 	// ErrInvalidTags: a tag is too long or has control characters, or there are too many.
 	ErrInvalidTags = errors.New("conversations: invalid tags")
 	// ErrUnknownTeam: the team does not exist for the company (another company's looks the same).

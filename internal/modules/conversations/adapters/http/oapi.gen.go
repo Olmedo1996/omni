@@ -189,14 +189,17 @@ func (e ConversationStatus) Valid() bool {
 
 // Defines values for ConversationEventActorType.
 const (
-	ConversationEventActorTypeContact ConversationEventActorType = "contact"
-	ConversationEventActorTypeSystem  ConversationEventActorType = "system"
-	ConversationEventActorTypeUser    ConversationEventActorType = "user"
+	ConversationEventActorTypeAutomation ConversationEventActorType = "automation"
+	ConversationEventActorTypeContact    ConversationEventActorType = "contact"
+	ConversationEventActorTypeSystem     ConversationEventActorType = "system"
+	ConversationEventActorTypeUser       ConversationEventActorType = "user"
 )
 
 // Valid indicates whether the value is a known member of the ConversationEventActorType enum.
 func (e ConversationEventActorType) Valid() bool {
 	switch e {
+	case ConversationEventActorTypeAutomation:
+		return true
 	case ConversationEventActorTypeContact:
 		return true
 	case ConversationEventActorTypeSystem:
@@ -210,17 +213,19 @@ func (e ConversationEventActorType) Valid() bool {
 
 // Defines values for ConversationEventKind.
 const (
-	ConversationEventKindAssigned        ConversationEventKind = "assigned"
-	ConversationEventKindAutoAssigned    ConversationEventKind = "auto_assigned"
-	ConversationEventKindClaimed         ConversationEventKind = "claimed"
-	ConversationEventKindCreated         ConversationEventKind = "created"
-	ConversationEventKindMacroApplied    ConversationEventKind = "macro_applied"
-	ConversationEventKindReopened        ConversationEventKind = "reopened"
-	ConversationEventKindResolved        ConversationEventKind = "resolved"
-	ConversationEventKindReturnedToQueue ConversationEventKind = "returned_to_queue"
-	ConversationEventKindTeamChanged     ConversationEventKind = "team_changed"
-	ConversationEventKindTransferred     ConversationEventKind = "transferred"
-	ConversationEventKindUnassigned      ConversationEventKind = "unassigned"
+	ConversationEventKindAssigned          ConversationEventKind = "assigned"
+	ConversationEventKindAutoAssigned      ConversationEventKind = "auto_assigned"
+	ConversationEventKindAutomationApplied ConversationEventKind = "automation_applied"
+	ConversationEventKindClaimed           ConversationEventKind = "claimed"
+	ConversationEventKindCreated           ConversationEventKind = "created"
+	ConversationEventKindMacroApplied      ConversationEventKind = "macro_applied"
+	ConversationEventKindReopened          ConversationEventKind = "reopened"
+	ConversationEventKindResolved          ConversationEventKind = "resolved"
+	ConversationEventKindReturnedToQueue   ConversationEventKind = "returned_to_queue"
+	ConversationEventKindSnoozed           ConversationEventKind = "snoozed"
+	ConversationEventKindTeamChanged       ConversationEventKind = "team_changed"
+	ConversationEventKindTransferred       ConversationEventKind = "transferred"
+	ConversationEventKindUnassigned        ConversationEventKind = "unassigned"
 )
 
 // Valid indicates whether the value is a known member of the ConversationEventKind enum.
@@ -229,6 +234,8 @@ func (e ConversationEventKind) Valid() bool {
 	case ConversationEventKindAssigned:
 		return true
 	case ConversationEventKindAutoAssigned:
+		return true
+	case ConversationEventKindAutomationApplied:
 		return true
 	case ConversationEventKindClaimed:
 		return true
@@ -241,6 +248,8 @@ func (e ConversationEventKind) Valid() bool {
 	case ConversationEventKindResolved:
 		return true
 	case ConversationEventKindReturnedToQueue:
+		return true
+	case ConversationEventKindSnoozed:
 		return true
 	case ConversationEventKindTeamChanged:
 		return true
@@ -411,14 +420,17 @@ func (e MessageKind) Valid() bool {
 
 // Defines values for MessageSenderType.
 const (
-	MessageSenderTypeContact MessageSenderType = "contact"
-	MessageSenderTypeSystem  MessageSenderType = "system"
-	MessageSenderTypeUser    MessageSenderType = "user"
+	MessageSenderTypeAutomation MessageSenderType = "automation"
+	MessageSenderTypeContact    MessageSenderType = "contact"
+	MessageSenderTypeSystem     MessageSenderType = "system"
+	MessageSenderTypeUser       MessageSenderType = "user"
 )
 
 // Valid indicates whether the value is a known member of the MessageSenderType enum.
 func (e MessageSenderType) Valid() bool {
 	switch e {
+	case MessageSenderTypeAutomation:
+		return true
 	case MessageSenderTypeContact:
 		return true
 	case MessageSenderTypeSystem:
@@ -715,9 +727,12 @@ type Conversation struct {
 	Priority ConversationPriority `json:"priority"`
 
 	// ReplyWindow Whether free text can be sent now (spec 0020). none: the channel has no window. open: until closes_at. closed: only a template can be sent. Only in GET /conversations/{id}.
-	ReplyWindow *ReplyWindow       `json:"reply_window,omitempty"`
-	ResolvedAt  *time.Time         `json:"resolved_at"`
-	Status      ConversationStatus `json:"status"`
+	ReplyWindow *ReplyWindow `json:"reply_window,omitempty"`
+	ResolvedAt  *time.Time   `json:"resolved_at"`
+
+	// SnoozedUntil Spec 0031. Until when a snoozed conversation waits.
+	SnoozedUntil *time.Time         `json:"snoozed_until,omitempty"`
+	Status       ConversationStatus `json:"status"`
 
 	// Tags Free-form tags (spec 0018), lowercase.
 	Tags []string `json:"tags"`
@@ -758,17 +773,22 @@ type ConversationCounts struct {
 // ConversationEvent defines model for ConversationEvent.
 type ConversationEvent struct {
 	// ActiveCount Spec 0027. For auto_assigned, how many open or pending conversations the person had when receiving it.
-	ActiveCount *int                       `json:"active_count,omitempty"`
-	ActorId     *openapi_types.UUID        `json:"actor_id"`
-	ActorType   ConversationEventActorType `json:"actor_type"`
-	CreatedAt   time.Time                  `json:"created_at"`
-	Id          openapi_types.UUID         `json:"id"`
-	Kind        ConversationEventKind      `json:"kind"`
+	ActiveCount *int `json:"active_count,omitempty"`
+
+	// ActorId The person or the contact; for automation, the rule (spec 0031).
+	ActorId *openapi_types.UUID `json:"actor_id"`
+
+	// ActorLabel Spec 0031. For automation, the name of the rule when it acted.
+	ActorLabel *string                    `json:"actor_label,omitempty"`
+	ActorType  ConversationEventActorType `json:"actor_type"`
+	CreatedAt  time.Time                  `json:"created_at"`
+	Id         openapi_types.UUID         `json:"id"`
+	Kind       ConversationEventKind      `json:"kind"`
 
 	// Reason Spec 0027. Why a returned_to_queue happened.
 	Reason *ConversationEventReason `json:"reason,omitempty"`
 
-	// TargetId Who it was assigned or transferred to; for team_changed, the new team (null = taken out of its team); for macro_applied, the macro; for auto_assigned, who received it; for returned_to_queue, the previous owner.
+	// TargetId Who it was assigned or transferred to; for team_changed, the new team (null = taken out of its team); for macro_applied, the macro; for auto_assigned, who received it; for returned_to_queue, the previous owner; for automation_applied, the rule.
 	TargetId *openapi_types.UUID `json:"target_id"`
 }
 
@@ -839,12 +859,17 @@ type Message struct {
 	Location *MessageLocation `json:"location,omitempty"`
 
 	// MentionIds The people a note mentions (spec 0030).
-	MentionIds       *[]openapi_types.UUID `json:"mention_ids,omitempty"`
-	SenderId         *openapi_types.UUID   `json:"sender_id"`
-	SenderType       MessageSenderType     `json:"sender_type"`
-	Seq              int64                 `json:"seq"`
-	TemplateLanguage *string               `json:"template_language,omitempty"`
-	TemplateName     *string               `json:"template_name,omitempty"`
+	MentionIds *[]openapi_types.UUID `json:"mention_ids,omitempty"`
+
+	// SenderId The person or the contact; for automation, the rule (spec 0031).
+	SenderId *openapi_types.UUID `json:"sender_id"`
+
+	// SenderLabel Spec 0031. For automation, the name of the rule that sent it.
+	SenderLabel      *string           `json:"sender_label,omitempty"`
+	SenderType       MessageSenderType `json:"sender_type"`
+	Seq              int64             `json:"seq"`
+	TemplateLanguage *string           `json:"template_language,omitempty"`
+	TemplateName     *string           `json:"template_name,omitempty"`
 }
 
 // MessageContentType What the message is. For files, body holds the caption, possibly empty (spec 0029).

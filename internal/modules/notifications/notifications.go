@@ -189,6 +189,10 @@ type notifier struct{ s *app.Service }
 var _ conversations.Notifier = notifier{}
 
 func (n notifier) Notify(ctx context.Context, e conversations.NotifyEvent) error {
+	// A rule (spec 0031) is not a person: its notices read as done by the system.
+	if e.ActorType == "automation" {
+		e.ActorType, e.ActorID = "system", nil
+	}
 	return n.s.Enqueue(ctx, domain.Event{
 		Kind: e.Kind, ConversationID: e.ConversationID, EventID: e.EventID, ActorType: e.ActorType,
 		ActorID: e.ActorID, TargetID: e.TargetID, Seq: e.Seq, Note: e.Note, Mentions: e.Mentions, At: e.At,

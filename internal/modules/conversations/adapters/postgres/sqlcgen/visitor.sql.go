@@ -14,7 +14,7 @@ import (
 
 const latestForPair = `-- name: LatestForPair :one
 
-SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason FROM conversations
+SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until FROM conversations
 WHERE tenant_id = $1 AND inbox_id = $2 AND contact_id = $3
 ORDER BY created_at DESC, id DESC
 LIMIT 1
@@ -54,12 +54,13 @@ func (q *Queries) LatestForPair(ctx context.Context, arg LatestForPairParams) (C
 		&i.TeamID,
 		&i.WaitingSince,
 		&i.WaitingReason,
+		&i.SnoozedUntil,
 	)
 	return i, err
 }
 
 const listContactMessages = `-- name: ListContactMessages :many
-SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids FROM messages
+SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label FROM messages
 WHERE tenant_id = $1 AND conversation_id = $2 AND kind = 'message'
   AND ($3::bigint = 0 OR seq < $3::bigint)
   AND seq > $4::bigint
@@ -120,6 +121,7 @@ func (q *Queries) ListContactMessages(ctx context.Context, arg ListContactMessag
 			&i.LocationName,
 			&i.LocationAddress,
 			&i.MentionIds,
+			&i.SenderLabel,
 		); err != nil {
 			return nil, err
 		}

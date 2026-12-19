@@ -78,6 +78,10 @@ const QueueEmail = "email"
 // on their own workers, so a slow push service does not hold the default queue.
 const QueueNotifications = "notifications"
 
+// QueueAutomations is the queue of automation rules (spec 0031): their own workers, so slow
+// rules do not hold the ingestion of messages.
+const QueueAutomations = "automations"
+
 // DefaultQueues are the queues every worker process works. Specs add their own queues.
 // A job kind chooses its queue and its MaxAttempts with InsertOpts() on its args.
 func DefaultQueues() map[string]river.QueueConfig {
@@ -85,6 +89,7 @@ func DefaultQueues() map[string]river.QueueConfig {
 		river.QueueDefault: {MaxWorkers: 10},
 		QueueEmail:         {MaxWorkers: 5},
 		QueueNotifications: {MaxWorkers: 5},
+		QueueAutomations:   {MaxWorkers: 5},
 	}
 }
 

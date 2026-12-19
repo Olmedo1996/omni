@@ -26,6 +26,11 @@ import type {
   AuthProviderList,
   AuthSettings,
   AuthSettingsInput,
+  AutomationRule,
+  AutomationRuleFields,
+  AutomationRuleList,
+  AutomationRunList,
+  AutomationTestResult,
   Availability,
   BlockContactRequest,
   BulkRequest,
@@ -33,6 +38,7 @@ import type {
   CannedReply,
   CannedReplyList,
   ChangePasswordRequest,
+  CloneAutomationRequest,
   Contact,
   ContactEventList,
   ContactList,
@@ -55,6 +61,7 @@ import type {
   ForbiddenResponse,
   Health,
   Inbox,
+  InboxAutoReplies,
   InboxHealth,
   InboxList,
   InboxMemberList,
@@ -63,6 +70,7 @@ import type {
   InvitationList,
   InvitationPreview,
   InvitationTokenRequest,
+  ListAutomationRunsParams,
   ListContactHistoryParams,
   ListContactNotesParams,
   ListContactsParams,
@@ -97,6 +105,7 @@ import type {
   PushSubscriptionRequest,
   PushUnsubscribeRequest,
   ReconnectInboxRequest,
+  ReorderAutomationsRequest,
   ReplaceCredentialsRequest,
   ResetPasswordRequest,
   SSODiscoverRequest,
@@ -106,6 +115,7 @@ import type {
   ServiceUnavailableResponse,
   SessionList,
   SetActiveTenantRequest,
+  SetAutomationActiveRequest,
   SetAvailabilityRequest,
   SetPriorityRequest,
   SetTagsRequest,
@@ -129,6 +139,7 @@ import type {
   UnauthorizedResponse,
   UnreadCount,
   UpdateAuthProviderRequest,
+  UpdateAutomationRuleRequest,
   UpdateContactRequest,
   UpdateInboxMemberRequest,
   UpdateInboxRequest,
@@ -9953,6 +9964,857 @@ export const startSSOLink = async (providerId: string, options?: Parameters<type
     method: 'POST'
 
 
+  }
+);}
+
+
+
+export type listAutomationsResponse200 = {
+  data: AutomationRuleList
+  status: 200
+}
+
+export type listAutomationsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listAutomationsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listAutomationsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listAutomationsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listAutomationsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listAutomationsResponseSuccess = (listAutomationsResponse200) & {
+  headers: Headers;
+};
+export type listAutomationsResponseError = (listAutomationsResponse401 | listAutomationsResponse403 | listAutomationsResponse409 | listAutomationsResponse429 | listAutomationsResponse503) & {
+  headers: Headers;
+};
+
+export type listAutomationsResponse = (listAutomationsResponseSuccess | listAutomationsResponseError)
+
+export const getListAutomationsUrl = () => {
+
+
+
+
+  return `/api/v1/automations`
+}
+
+/**
+ * The rules of the company in their order of evaluation. Permission automations.manage (admins).
+ * @summary Automation rules
+ */
+export const listAutomations = async ( options?: Parameters<typeof customFetch>[1]): Promise<listAutomationsResponse> => {
+
+  return customFetch<listAutomationsResponse>(getListAutomationsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createAutomationResponse201 = {
+  data: AutomationRule
+  status: 201
+}
+
+export type createAutomationResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type createAutomationResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type createAutomationResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type createAutomationResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type createAutomationResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type createAutomationResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type createAutomationResponseSuccess = (createAutomationResponse201) & {
+  headers: Headers;
+};
+export type createAutomationResponseError = (createAutomationResponse401 | createAutomationResponse403 | createAutomationResponse409 | createAutomationResponse422 | createAutomationResponse429 | createAutomationResponse503) & {
+  headers: Headers;
+};
+
+export type createAutomationResponse = (createAutomationResponseSuccess | createAutomationResponseError)
+
+export const getCreateAutomationUrl = () => {
+
+
+
+
+  return `/api/v1/automations`
+}
+
+/**
+ * Saved inactive, at the end of the order. Permission automations.manage (admins). Requires X-CSRF-Token.
+ * @summary Create an automation rule
+ */
+export const createAutomation = async (automationRuleFields: AutomationRuleFields, options?: Parameters<typeof customFetch>[1]): Promise<createAutomationResponse> => {
+
+  return customFetch<createAutomationResponse>(getCreateAutomationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(automationRuleFields)
+  }
+);}
+
+
+
+export type reorderAutomationsResponse204 = {
+  data: void
+  status: 204
+}
+
+export type reorderAutomationsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type reorderAutomationsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type reorderAutomationsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type reorderAutomationsResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type reorderAutomationsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type reorderAutomationsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type reorderAutomationsResponseSuccess = (reorderAutomationsResponse204) & {
+  headers: Headers;
+};
+export type reorderAutomationsResponseError = (reorderAutomationsResponse401 | reorderAutomationsResponse403 | reorderAutomationsResponse409 | reorderAutomationsResponse422 | reorderAutomationsResponse429 | reorderAutomationsResponse503) & {
+  headers: Headers;
+};
+
+export type reorderAutomationsResponse = (reorderAutomationsResponseSuccess | reorderAutomationsResponseError)
+
+export const getReorderAutomationsUrl = () => {
+
+
+
+
+  return `/api/v1/automations/order`
+}
+
+/**
+ * Permission automations.manage (admins). Requires X-CSRF-Token.
+ * @summary Order the automation rules
+ */
+export const reorderAutomations = async (reorderAutomationsRequest: ReorderAutomationsRequest, options?: Parameters<typeof customFetch>[1]): Promise<reorderAutomationsResponse> => {
+
+  return customFetch<reorderAutomationsResponse>(getReorderAutomationsUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(reorderAutomationsRequest)
+  }
+);}
+
+
+
+export type testAutomationResponse200 = {
+  data: AutomationTestResult
+  status: 200
+}
+
+export type testAutomationResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type testAutomationResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type testAutomationResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type testAutomationResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type testAutomationResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type testAutomationResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type testAutomationResponseSuccess = (testAutomationResponse200) & {
+  headers: Headers;
+};
+export type testAutomationResponseError = (testAutomationResponse401 | testAutomationResponse403 | testAutomationResponse409 | testAutomationResponse422 | testAutomationResponse429 | testAutomationResponse503) & {
+  headers: Headers;
+};
+
+export type testAutomationResponse = (testAutomationResponseSuccess | testAutomationResponseError)
+
+export const getTestAutomationUrl = () => {
+
+
+
+
+  return `/api/v1/automations/test`
+}
+
+/**
+ * Evaluates the conditions, saved or not, against the latest 100 conversations without changing anything. Permission automations.manage (admins). Requires X-CSRF-Token.
+ * @summary Test an automation rule
+ */
+export const testAutomation = async (automationRuleFields: AutomationRuleFields, options?: Parameters<typeof customFetch>[1]): Promise<testAutomationResponse> => {
+
+  return customFetch<testAutomationResponse>(getTestAutomationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(automationRuleFields)
+  }
+);}
+
+
+
+export type getAutomationResponse200 = {
+  data: AutomationRule
+  status: 200
+}
+
+export type getAutomationResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getAutomationResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getAutomationResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getAutomationResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getAutomationResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getAutomationResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getAutomationResponseSuccess = (getAutomationResponse200) & {
+  headers: Headers;
+};
+export type getAutomationResponseError = (getAutomationResponse401 | getAutomationResponse403 | getAutomationResponse404 | getAutomationResponse409 | getAutomationResponse429 | getAutomationResponse503) & {
+  headers: Headers;
+};
+
+export type getAutomationResponse = (getAutomationResponseSuccess | getAutomationResponseError)
+
+export const getGetAutomationUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/automations/${id}`
+}
+
+/**
+ * Permission automations.manage (admins).
+ * @summary An automation rule
+ */
+export const getAutomation = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<getAutomationResponse> => {
+
+  return customFetch<getAutomationResponse>(getGetAutomationUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type updateAutomationResponse200 = {
+  data: AutomationRule
+  status: 200
+}
+
+export type updateAutomationResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateAutomationResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type updateAutomationResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type updateAutomationResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type updateAutomationResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type updateAutomationResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type updateAutomationResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type updateAutomationResponseSuccess = (updateAutomationResponse200) & {
+  headers: Headers;
+};
+export type updateAutomationResponseError = (updateAutomationResponse401 | updateAutomationResponse403 | updateAutomationResponse404 | updateAutomationResponse409 | updateAutomationResponse422 | updateAutomationResponse429 | updateAutomationResponse503) & {
+  headers: Headers;
+};
+
+export type updateAutomationResponse = (updateAutomationResponseSuccess | updateAutomationResponseError)
+
+export const getUpdateAutomationUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/automations/${id}`
+}
+
+/**
+ * At the version the person read; it does not change whether it is active. Permission automations.manage (admins). Requires X-CSRF-Token.
+ * @summary Change an automation rule
+ */
+export const updateAutomation = async (id: string,
+    updateAutomationRuleRequest: UpdateAutomationRuleRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateAutomationResponse> => {
+
+  return customFetch<updateAutomationResponse>(getUpdateAutomationUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateAutomationRuleRequest)
+  }
+);}
+
+
+
+export type deleteAutomationResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteAutomationResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type deleteAutomationResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type deleteAutomationResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type deleteAutomationResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type deleteAutomationResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type deleteAutomationResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type deleteAutomationResponseSuccess = (deleteAutomationResponse204) & {
+  headers: Headers;
+};
+export type deleteAutomationResponseError = (deleteAutomationResponse401 | deleteAutomationResponse403 | deleteAutomationResponse404 | deleteAutomationResponse409 | deleteAutomationResponse429 | deleteAutomationResponse503) & {
+  headers: Headers;
+};
+
+export type deleteAutomationResponse = (deleteAutomationResponseSuccess | deleteAutomationResponseError)
+
+export const getDeleteAutomationUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/automations/${id}`
+}
+
+/**
+ * Its history stays until the retention. Permission automations.manage (admins). Requires X-CSRF-Token.
+ * @summary Delete an automation rule
+ */
+export const deleteAutomation = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<deleteAutomationResponse> => {
+
+  return customFetch<deleteAutomationResponse>(getDeleteAutomationUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type setAutomationActiveResponse200 = {
+  data: AutomationRule
+  status: 200
+}
+
+export type setAutomationActiveResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type setAutomationActiveResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type setAutomationActiveResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type setAutomationActiveResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type setAutomationActiveResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type setAutomationActiveResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type setAutomationActiveResponseSuccess = (setAutomationActiveResponse200) & {
+  headers: Headers;
+};
+export type setAutomationActiveResponseError = (setAutomationActiveResponse401 | setAutomationActiveResponse403 | setAutomationActiveResponse404 | setAutomationActiveResponse409 | setAutomationActiveResponse429 | setAutomationActiveResponse503) & {
+  headers: Headers;
+};
+
+export type setAutomationActiveResponse = (setAutomationActiveResponseSuccess | setAutomationActiveResponseError)
+
+export const getSetAutomationActiveUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/automations/${id}/active`
+}
+
+/**
+ * Permission automations.manage (admins). Requires X-CSRF-Token.
+ * @summary Turn an automation rule on or off
+ */
+export const setAutomationActive = async (id: string,
+    setAutomationActiveRequest: SetAutomationActiveRequest, options?: Parameters<typeof customFetch>[1]): Promise<setAutomationActiveResponse> => {
+
+  return customFetch<setAutomationActiveResponse>(getSetAutomationActiveUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(setAutomationActiveRequest)
+  }
+);}
+
+
+
+export type cloneAutomationResponse201 = {
+  data: AutomationRule
+  status: 201
+}
+
+export type cloneAutomationResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type cloneAutomationResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type cloneAutomationResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type cloneAutomationResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type cloneAutomationResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type cloneAutomationResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type cloneAutomationResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type cloneAutomationResponseSuccess = (cloneAutomationResponse201) & {
+  headers: Headers;
+};
+export type cloneAutomationResponseError = (cloneAutomationResponse401 | cloneAutomationResponse403 | cloneAutomationResponse404 | cloneAutomationResponse409 | cloneAutomationResponse422 | cloneAutomationResponse429 | cloneAutomationResponse503) & {
+  headers: Headers;
+};
+
+export type cloneAutomationResponse = (cloneAutomationResponseSuccess | cloneAutomationResponseError)
+
+export const getCloneAutomationUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/automations/${id}/clone`
+}
+
+/**
+ * The copy is inactive, at the end of the order. Permission automations.manage (admins). Requires X-CSRF-Token.
+ * @summary Copy an automation rule
+ */
+export const cloneAutomation = async (id: string,
+    cloneAutomationRequest: CloneAutomationRequest, options?: Parameters<typeof customFetch>[1]): Promise<cloneAutomationResponse> => {
+
+  return customFetch<cloneAutomationResponse>(getCloneAutomationUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(cloneAutomationRequest)
+  }
+);}
+
+
+
+export type listAutomationRunsResponse200 = {
+  data: AutomationRunList
+  status: 200
+}
+
+export type listAutomationRunsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listAutomationRunsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listAutomationRunsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listAutomationRunsResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type listAutomationRunsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listAutomationRunsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listAutomationRunsResponseSuccess = (listAutomationRunsResponse200) & {
+  headers: Headers;
+};
+export type listAutomationRunsResponseError = (listAutomationRunsResponse401 | listAutomationRunsResponse403 | listAutomationRunsResponse409 | listAutomationRunsResponse422 | listAutomationRunsResponse429 | listAutomationRunsResponse503) & {
+  headers: Headers;
+};
+
+export type listAutomationRunsResponse = (listAutomationRunsResponseSuccess | listAutomationRunsResponseError)
+
+export const getListAutomationRunsUrl = (id: string,
+    params?: ListAutomationRunsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/automations/${id}/runs?${stringifiedParams}` : `/api/v1/automations/${id}/runs`
+}
+
+/**
+ * Its evaluations of the last 30 days, newest first. Permission automations.manage (admins).
+ * @summary History of an automation rule
+ */
+export const listAutomationRuns = async (id: string,
+    params?: ListAutomationRunsParams, options?: Parameters<typeof customFetch>[1]): Promise<listAutomationRunsResponse> => {
+
+  return customFetch<listAutomationRunsResponse>(getListAutomationRunsUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getInboxAutoRepliesResponse200 = {
+  data: InboxAutoReplies
+  status: 200
+}
+
+export type getInboxAutoRepliesResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getInboxAutoRepliesResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getInboxAutoRepliesResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getInboxAutoRepliesResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getInboxAutoRepliesResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getInboxAutoRepliesResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getInboxAutoRepliesResponseSuccess = (getInboxAutoRepliesResponse200) & {
+  headers: Headers;
+};
+export type getInboxAutoRepliesResponseError = (getInboxAutoRepliesResponse401 | getInboxAutoRepliesResponse403 | getInboxAutoRepliesResponse404 | getInboxAutoRepliesResponse409 | getInboxAutoRepliesResponse429 | getInboxAutoRepliesResponse503) & {
+  headers: Headers;
+};
+
+export type getInboxAutoRepliesResponse = (getInboxAutoRepliesResponseSuccess | getInboxAutoRepliesResponseError)
+
+export const getGetInboxAutoRepliesUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/inboxes/${id}/auto-replies`
+}
+
+/**
+ * Permission automations.manage (admins).
+ * @summary Business hours and automatic replies of an inbox
+ */
+export const getInboxAutoReplies = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<getInboxAutoRepliesResponse> => {
+
+  return customFetch<getInboxAutoRepliesResponse>(getGetInboxAutoRepliesUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type saveInboxAutoRepliesResponse200 = {
+  data: InboxAutoReplies
+  status: 200
+}
+
+export type saveInboxAutoRepliesResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type saveInboxAutoRepliesResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type saveInboxAutoRepliesResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type saveInboxAutoRepliesResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type saveInboxAutoRepliesResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type saveInboxAutoRepliesResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type saveInboxAutoRepliesResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type saveInboxAutoRepliesResponseSuccess = (saveInboxAutoRepliesResponse200) & {
+  headers: Headers;
+};
+export type saveInboxAutoRepliesResponseError = (saveInboxAutoRepliesResponse401 | saveInboxAutoRepliesResponse403 | saveInboxAutoRepliesResponse404 | saveInboxAutoRepliesResponse409 | saveInboxAutoRepliesResponse422 | saveInboxAutoRepliesResponse429 | saveInboxAutoRepliesResponse503) & {
+  headers: Headers;
+};
+
+export type saveInboxAutoRepliesResponse = (saveInboxAutoRepliesResponseSuccess | saveInboxAutoRepliesResponseError)
+
+export const getSaveInboxAutoRepliesUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/inboxes/${id}/auto-replies`
+}
+
+/**
+ * At the version the person read (0 the first time). Permission automations.manage (admins). Requires X-CSRF-Token.
+ * @summary Save the business hours and automatic replies of an inbox
+ */
+export const saveInboxAutoReplies = async (id: string,
+    inboxAutoReplies: InboxAutoReplies, options?: Parameters<typeof customFetch>[1]): Promise<saveInboxAutoRepliesResponse> => {
+
+  return customFetch<saveInboxAutoRepliesResponse>(getSaveInboxAutoRepliesUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(inboxAutoReplies)
   }
 );}
 

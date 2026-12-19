@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useActiveTenant, useCompanyMembers } from '@/modules/tenancy';
 import { useContainer } from '@/shared/di/container-context';
+import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
 import { useTranslateMessage } from '@/shared/i18n/message';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
 
@@ -26,6 +27,8 @@ import { ProviderFields } from '../components/provider-fields';
 import { usePrivateAction } from '../hooks/private-action';
 import { INBOXES_KEY, useProviders } from '../hooks/queries';
 import { errorMessage, existingInboxId, fieldErrors } from '../view-models/messages';
+
+loadLazyTexts();
 
 const STEPS = ['channel', 'account', 'settings', 'members'] as const;
 type Step = (typeof STEPS)[number];

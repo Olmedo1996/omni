@@ -1,0 +1,136 @@
+// Package jobs adapts the automations jobs to River (spec 0031): the evaluation of one event
+// and the daily retention of the history.
+package jobs
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/rivertype"
+
+	"github.com/Olmedo1996/omni/internal/modules/automations/app"
+	"github.com/Olmedo1996/omni/internal/modules/automations/domain"
+	"github.com/Olmedo1996/omni/internal/platform/jobs"
+)
+
+// PurgeEvery is how often the retention runs.
+const PurgeEvery = 24 * time.Hour
+
+// waiting are the states in which a unique job blocks a duplicate.
+var waiting = []rivertype.JobState{
+	rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRunning,
+	rivertype.JobStateScheduled, rivertype.JobStateRetryable,
+}
+
+// EvaluateArgs is one event to evaluate. Ids only, never text.
+type EvaluateArgs struct {
+	Tenant         uuid.UUID  `json:"tenant_id" river:"unique"`
+	Event          string     `json:"event"`
+	ConversationID uuid.UUID  `json:"conversation_id"`
+	EventID        uuid.UUID  `json:"event_id" river:"unique"`
+	MessageID      *uuid.UUID `json:"message_id,omitempty"`
+	OriginRule     *uuid.UUID `json:"origin_rule,omitempty"`
+	Depth          int        `json:"depth,omitempty"`
+}
+
+var _ jobs.TenantArgs = EvaluateArgs{}
+
+// Kind is the job kind.
+func (EvaluateArgs) Kind() string { return "automations.evaluate" }
+
+// TenantID is the company of the event.
+func (a EvaluateArgs) TenantID() uuid.UUID { return a.Tenant }
+
+// InsertOpts allows one evaluation per event while one waits.
+func (EvaluateArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: jobs.QueueAutomations, MaxAttempts: 8,
+		UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: waiting}}
+}
+
+func (a EvaluateArgs) trigger() app.Trigger {
+	return app.Trigger{
+		TenantID: a.Tenant, Event: domain.Event(a.Event), ConversationID: a.ConversationID, EventID: a.EventID,
+		MessageID: a.MessageID, OriginRule: a.OriginRule, Depth: a.Depth,
+	}
+}
+
+// Inserter enqueues jobs in the transaction of the context (*jobs.Client).
+type Inserter interface {
+	InsertTx(ctx context.Context, args river.JobArgs, opts *river.InsertOpts) (*rivertype.JobInsertResult, error)
+}
+
+// Enqueuer implements app.Enqueuer.
+type Enqueuer struct{ Jobs Inserter }
+
+var _ app.Enqueuer = Enqueuer{}
+
+var errNoJobs = errors.New("automations: no jobs client")
+
+// EnqueueEvaluate inserts the evaluation of an event in the transaction of ctx.
+func (e Enqueuer) EnqueueEvaluate(ctx context.Context, t app.Trigger) error {
+	if e.Jobs == nil {
+		return errNoJobs
+	}
+	_, err := e.Jobs.InsertTx(ctx, EvaluateArgs{
+		Tenant: t.TenantID, Event: string(t.Event), ConversationID: t.ConversationID, EventID: t.EventID,
+		MessageID: t.MessageID, OriginRule: t.OriginRule, Depth: t.Depth,
+	}, nil)
+	return err
+}
+
+// Runner is what the workers need (*app.Service).
+type Runner interface {
+	Evaluate(ctx context.Context, t app.Trigger) error
+	Purge(ctx context.Context) (int64, error)
+}
+
+// PurgeArgs is the daily retention (global: it visits each company).
+type PurgeArgs struct{}
+
+// Kind is the job kind.
+func (PurgeArgs) Kind() string { return "automations.purge" }
+
+// InsertOpts keeps a failed retention from being retried: the next one comes tomorrow.
+func (PurgeArgs) InsertOpts() river.InsertOpts { return river.InsertOpts{MaxAttempts: 1} }
+
+// AddWorkers registers the workers of the module.
+func AddWorkers(ws *jobs.Workers, r Runner) {
+	jobs.AddWorker(ws, &evaluateWorker{r: r})
+	jobs.AddWorker(ws, &purgeWorker{r: r})
+}
+
+// PurgePeriodicJob runs the retention every PurgeEvery and once when the leader starts.
+func PurgePeriodicJob() *river.PeriodicJob {
+	return river.NewPeriodicJob(river.PeriodicInterval(PurgeEvery),
+		func() (river.JobArgs, *river.InsertOpts) { return PurgeArgs{}, nil },
+		&river.PeriodicJobOpts{RunOnStart: true})
+}
+
+type evaluateWorker struct {
+	river.WorkerDefaults[EvaluateArgs]
+	r Runner
+}
+
+func (w *evaluateWorker) Work(ctx context.Context, job *river.Job[EvaluateArgs]) error {
+	err := w.r.Evaluate(ctx, job.Args.trigger())
+	switch {
+	case errors.Is(err, domain.ErrJobTenantMismatch):
+		return river.JobCancel(err)
+	case errors.Is(err, domain.ErrNotFound):
+		return nil // the conversation is gone or not of this company: nothing to evaluate
+	}
+	return err
+}
+
+type purgeWorker struct {
+	river.WorkerDefaults[PurgeArgs]
+	r Runner
+}
+
+func (w *purgeWorker) Work(ctx context.Context, _ *river.Job[PurgeArgs]) error {
+	_, err := w.r.Purge(ctx)
+	return err
+}

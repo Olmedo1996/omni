@@ -121,10 +121,9 @@ func (s *Service) setOwner(ctx context.Context, a Actor, c domain.Conversation, 
 			return View{}, err
 		}
 	}
-	uid := a.UserID
-	if err := s.d.Repo.InsertEvent(ctx, domain.Event{
-		ID: s.d.IDs.New(), ConversationID: c.ID, Kind: kind, ActorType: domain.ActorUser, ActorID: &uid, TargetID: target, CreatedAt: now,
-	}); err != nil {
+	if err := s.d.Repo.InsertEvent(ctx, a.stamp(domain.Event{
+		ID: s.d.IDs.New(), ConversationID: c.ID, Kind: kind, TargetID: target, CreatedAt: now,
+	})); err != nil {
 		return View{}, err
 	}
 	if err := s.announce(ctx, NoticeConversationUpdated, c, nil); err != nil {

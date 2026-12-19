@@ -61,6 +61,11 @@ func (r notifyingRepo) InsertEvent(ctx context.Context, e domain.Event) error {
 	if err := r.Repository.InsertEvent(ctx, e); err != nil {
 		return err
 	}
+	if t := triggerOf(e.Kind); t != "" {
+		if err := r.s.automate(ctx, AutomationEvent{Kind: t, ConversationID: e.ConversationID, EventID: e.ID, At: e.CreatedAt}); err != nil {
+			return err
+		}
+	}
 	n := r.s.d.Notifier
 	if n == nil || !notified[e.Kind] {
 		return nil
@@ -82,8 +87,16 @@ func (r notifyingMessages) Insert(ctx context.Context, m domain.Message) (domain
 	if err != nil {
 		return out, err
 	}
+	if out.SenderType == domain.ActorContact && out.Kind == domain.KindMessage {
+		mid := out.ID
+		if err := r.s.automate(ctx, AutomationEvent{
+			Kind: TriggerMessageReceived, ConversationID: out.ConversationID, EventID: out.ID, MessageID: &mid, At: out.CreatedAt,
+		}); err != nil {
+			return out, err
+		}
+	}
 	n := r.s.d.Notifier
-	if n == nil || out.SenderType == domain.ActorSystem {
+	if n == nil || out.SenderType == domain.ActorSystem || out.SenderType == domain.ActorAutomation {
 		return out, nil
 	}
 	return out, n.Notify(ctx, NotifyEvent{

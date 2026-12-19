@@ -28,7 +28,7 @@ func toMessage(m sqlcgen.Message) domain.Message {
 		ClientMessageID: m.ClientMessageID, ConnectionID: m.ConnectionID, ProviderMessageID: m.ProviderMessageID,
 		Delivery: domain.Delivery(m.DeliveryStatus), FailureCode: m.FailureCode, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
 		ContentType: m.ContentType, TemplateName: m.TemplateName, TemplateLanguage: m.TemplateLanguage,
-		PricingCategory: m.PricingCategory, MentionIDs: m.MentionIds,
+		PricingCategory: m.PricingCategory, MentionIDs: m.MentionIds, SenderLabel: m.SenderLabel,
 	}
 	if m.Billable.Valid {
 		b := m.Billable.Bool
@@ -88,7 +88,7 @@ func (Messages) Insert(ctx context.Context, m domain.Message) (domain.Message, e
 		DeliveryStatus: string(m.Delivery), ContentType: content, TemplateName: m.TemplateName,
 		TemplateLanguage: m.TemplateLanguage, TemplateVariables: vars, Now: m.CreatedAt,
 		LocationLatitude: lat, LocationLongitude: lng, LocationName: name, LocationAddress: addr,
-		MentionIds: m.MentionIDs,
+		MentionIds: m.MentionIDs, SenderLabel: m.SenderLabel,
 	})
 	if err != nil {
 		return domain.Message{}, fmt.Errorf("conversations: insert message: %w", err)
@@ -290,4 +290,32 @@ func locationParams(l *domain.Location) (lat, lng pgtype.Float8, name, addr *str
 		addr = &l.Address
 	}
 	return lat, lng, name, addr
+}
+
+// LastIncoming implements app.MessageRepository.
+func (Messages) LastIncoming(ctx context.Context, conversation uuid.UUID) (domain.Message, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return domain.Message{}, err
+	}
+	defer cancel()
+	row, err := q.LastIncomingMessage(ctx, sqlcgen.LastIncomingMessageParams{TenantID: tenant, ConversationID: conversation})
+	return one(row, err, "last incoming message")
+}
+
+// LastTeamMessageAt implements app.MessageRepository.
+func (Messages) LastTeamMessageAt(ctx context.Context, conversation uuid.UUID) (*time.Time, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer cancel()
+	t, err := q.LastTeamMessageAt(ctx, sqlcgen.LastTeamMessageAtParams{TenantID: tenant, ConversationID: conversation})
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return nil, nil
+	case err != nil:
+		return nil, fmt.Errorf("conversations: last team message: %w", err)
+	}
+	return &t, nil
 }

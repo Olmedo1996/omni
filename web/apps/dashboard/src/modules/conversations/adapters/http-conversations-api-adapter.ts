@@ -19,6 +19,7 @@ import {
   setConversationTyping,
   uploadConversationFile,
 } from '@omni/api-client';
+import { customFetch } from '@omni/api-client/custom-fetch';
 import type { BulkAction as ApiBulkAction } from '@omni/api-client/schemas';
 
 import { isWaitingReason } from '@/modules/assignments';
@@ -29,6 +30,7 @@ import {
   ATTACHMENT_FAILURES,
   ATTACHMENT_KINDS,
   type Attachment,
+  type AutomationLine,
   CONTENT_TYPES,
   type Conversation,
   type ConversationCounts,
@@ -264,7 +266,10 @@ function toMessage(res: Res, m: unknown): Message {
     !str(m.created_at) ||
     (m.direction !== 'incoming' && m.direction !== 'outgoing') ||
     (m.kind !== 'message' && m.kind !== 'note') ||
-    (m.sender_type !== 'contact' && m.sender_type !== 'user' && m.sender_type !== 'system') ||
+    (m.sender_type !== 'contact' &&
+      m.sender_type !== 'user' &&
+      m.sender_type !== 'system' &&
+      m.sender_type !== 'automation') ||
     !str(m.delivery_status) ||
     !DELIVERY.includes(m.delivery_status as DeliveryStatus)
   ) {
@@ -279,6 +284,7 @@ function toMessage(res: Res, m: unknown): Message {
     body: m.body,
     senderType: m.sender_type,
     senderId: nullableStr(m.sender_id),
+    senderLabel: nullableStr(m.sender_label),
     deliveryStatus: m.delivery_status as DeliveryStatus,
     failureCode: nullableStr(m.failure_code),
     createdAt: new Date(m.created_at),
@@ -379,6 +385,19 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
     const d = res.data as unknown;
     if (!isRec(d) || !Array.isArray(d.items)) throw bad(res);
     return { items: d.items.map((m) => toMessage(res, m)), hasMore: d.has_more === true };
+  }
+
+  async automationLines(id: string): Promise<AutomationLine[]> {
+    // customFetch keeps this call out of the initial bundle (ADR-0023): see the automations adapter.
+    const res = await customFetch<Res>(`/api/v1/conversations/${id}/events`);
+    ensure(res, 200);
+    const d = res.data as unknown;
+    if (!isRec(d) || !Array.isArray(d.items)) throw bad(res);
+    return d.items.flatMap((e): AutomationLine[] =>
+      isRec(e) && e.kind === 'automation_applied' && str(e.id) && str(e.created_at)
+        ? [{ id: e.id, rule: str(e.actor_label) ? e.actor_label : '', at: new Date(e.created_at) }]
+        : [],
+    );
   }
 
   async send(id: string, message: OutgoingMessage): Promise<Message> {

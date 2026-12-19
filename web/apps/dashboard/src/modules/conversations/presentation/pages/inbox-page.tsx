@@ -41,7 +41,7 @@ import { ShortcutsHelp } from '../components/shortcuts-help';
 import { Thread } from '../components/thread';
 import { useMentionables, usePeopleNames } from '../hooks/mentionables';
 import { useMarkRead, useSendMessage, useUploadFile } from '../hooks/mutations';
-import { useConversation, useConversationList, useFileSettings, useThread } from '../hooks/queries';
+import { useAutomationLines, useConversation, useConversationList, useFileSettings, useThread } from '../hooks/queries';
 import { useRealtime } from '../hooks/realtime';
 import { useAgentTyping } from '../hooks/typing';
 import { BulkBar, type BulkCommand } from './bulk-bar';
@@ -124,6 +124,7 @@ function OpenConversation({
   const navigate = useNavigate();
   const conv = useConversation(id);
   const thread = useThread(id);
+  const automationLines = useAutomationLines(id).data;
   const send = useSendMessage(id);
   const fileSettings = useFileSettings().data;
   const people = usePeopleNames();
@@ -164,6 +165,7 @@ function OpenConversation({
         tilesUrl={fileSettings?.mapTilesUrl ?? ''}
         settingsLink={<FileKindsLink inboxId={c.inboxId} />}
         people={people}
+        lines={automationLines}
       />
       {c.channel?.typing ? <VisitorPresence c={c} /> : null}
       <ReplyingComposer
