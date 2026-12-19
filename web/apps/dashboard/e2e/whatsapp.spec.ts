@@ -755,7 +755,7 @@ test('an admin creates a rule, tests and turns it on, and a message gets the gre
   await expect(form.getByText(/No se cambió nada|No se cumpliría/)).toBeVisible();
   await form.getByRole('button', { name: 'Guardar' }).click();
   await expect(page.getByText('Regla creada. Está desactivada: pruébala y actívala.')).toBeVisible();
-  await page.getByRole('checkbox', { name: `Activar ${rule}` }).check();
+  await page.getByRole('checkbox', { name: `Activar ${rule}` }).click();
   await expect(page.getByRole('checkbox', { name: `Activar ${rule}` })).toBeChecked();
 
   const inbound = await page.request.post(`${META}/_fake/inbound`, {
