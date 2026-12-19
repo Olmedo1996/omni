@@ -748,7 +748,7 @@ test('an admin creates a rule, tests and turns it on, and a message gets the gre
   await form.getByLabel('Valores').fill('factura');
   await form.getByRole('button', { name: 'Agregar condición' }).first().click();
   await form.getByRole('combobox', { name: 'Campo' }).nth(1).click();
-  await page.getByRole('option', { name: 'Bandeja' }).click();
+  await page.getByRole('option', { name: 'Bandeja', exact: true }).click();
   await form.getByRole('checkbox', { name, exact: true }).check();
   await form.getByLabel('Etiquetas').fill(tag);
   await form.getByRole('button', { name: 'Probar' }).click();
