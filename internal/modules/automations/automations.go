@@ -7,8 +7,10 @@ package automations
 import (
 	"context"
 	"log/slog"
+	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
@@ -92,6 +94,12 @@ func (m *Module) Mount(r chi.Router) {
 // Automator is what the conversations module tells about the changes rules react to
 // (conversations.UseAutomator).
 func (m *Module) Automator() conversations.Automator { return automator{m.svc} }
+
+// WorkingTime returns how to count the seconds of a span that fall in the business hours of
+// the inbox (spec 0033), in the transaction of ctx. Reports use it.
+func (m *Module) WorkingTime(ctx context.Context, inbox uuid.UUID) (func(from, to time.Time) float64, error) {
+	return m.svc.WorkingTime(ctx, inbox)
+}
 
 // AddWorkers registers the evaluation of events and the daily purge of the history.
 func (m *Module) AddWorkers(ws *jobs.Workers) { ajobs.AddWorkers(ws, m.svc) }

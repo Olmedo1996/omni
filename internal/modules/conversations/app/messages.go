@@ -201,7 +201,7 @@ func (s *Service) Send(ctx context.Context, conversation uuid.UUID, in SendInput
 		}
 		created = true
 		if in.Kind == domain.KindMessage {
-			if err := s.d.Repo.SetLastMessage(ctx, conversation, domain.MessagePreview(body, m.ContentType), string(domain.DirectionOutgoing), true, now); err != nil {
+			if err := s.d.Repo.SetLastMessage(ctx, conversation, domain.MessagePreview(body, m.ContentType), string(domain.DirectionOutgoing), who.Type == domain.ActorUser, now); err != nil {
 				return err
 			}
 		}

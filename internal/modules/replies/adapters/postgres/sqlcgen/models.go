@@ -262,6 +262,9 @@ type Conversation struct {
 	WaitingSince         *time.Time
 	WaitingReason        *string
 	SnoozedUntil         *time.Time
+	CycleStartedAt       *time.Time
+	CycleRepliedAt       *time.Time
+	AwaitingReplySince   *time.Time
 }
 
 type ConversationCounter struct {
@@ -477,6 +480,39 @@ type PushSubscription struct {
 	UserAgent    string
 	CreatedAt    time.Time
 	LastUsedAt   *time.Time
+}
+
+type ReportDaily struct {
+	TenantID           uuid.UUID
+	Day                pgtype.Date
+	Dimension          string
+	DimensionID        uuid.UUID
+	Metric             string
+	Count              int64
+	SumSeconds         float64
+	SumBusinessSeconds float64
+}
+
+type ReportDay struct {
+	TenantID   uuid.UUID
+	Day        pgtype.Date
+	ComputedAt time.Time
+}
+
+type ReportEvent struct {
+	TenantID        uuid.UUID
+	Kind            string
+	SourceID        uuid.UUID
+	ConversationID  uuid.UUID
+	InboxID         uuid.UUID
+	TeamID          *uuid.UUID
+	AgentID         *uuid.UUID
+	StartedAt       *time.Time
+	OccurredAt      time.Time
+	Day             pgtype.Date
+	Seconds         pgtype.Float8
+	BusinessSeconds pgtype.Float8
+	Rolled          bool
 }
 
 type Session struct {

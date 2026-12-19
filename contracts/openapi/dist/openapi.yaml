@@ -69,6 +69,10 @@ tags:
     description: |
       Search of conversations, messages and contacts (spec 0032), bounded to the company and
       the inboxes the person may see, with a time limit per query.
+  - name: reports
+    description: |
+      Basic reports and live metrics (spec 0033): conversations now, the summary, series and
+      tables of a range of days from daily aggregates, and each person's own metrics.
   - name: sso
     description: |
       Single sign-on per company with OpenID Connect (spec 0022): providers (Google
@@ -5713,6 +5717,494 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /api/v1/reports/live:
+    get:
+      operationId: getReportsLive
+      summary: Conversations now
+      description: Open, unattended, unassigned, pending and snoozed conversations now, narrowed to a team or an inbox (spec 0033). Permission reports.read.
+      tags:
+        - reports
+      parameters:
+        - name: team_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: inbox_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportLive'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          description: invalid_range or invalid_filter, with the field.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/reports/live/agents:
+    get:
+      operationId: getReportsLiveAgents
+      summary: Each member now
+      description: Each member of the company, its presence and its open and unattended conversations now. Permission reports.read.
+      tags:
+        - reports
+      parameters:
+        - name: team_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: inbox_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportLiveAgentList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          description: invalid_range or invalid_filter, with the field.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/reports/live/teams:
+    get:
+      operationId: getReportsLiveTeams
+      summary: Each team now
+      description: Each team and its open, unattended and unassigned conversations now. Permission reports.read.
+      tags:
+        - reports
+      parameters:
+        - name: inbox_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportLiveTeamList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          description: invalid_range or invalid_filter, with the field.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/reports/summary:
+    get:
+      operationId: getReportsSummary
+      summary: Summary of a range
+      description: The cards of a range of days of the company and of the range before it, from the daily aggregates; medians from the facts. Permission reports.read.
+      tags:
+        - reports
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: First day, YYYY-MM-DD in the company time zone.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          description: Last day, not after today; at most 366 days after from.
+          schema:
+            type: string
+            format: date
+        - name: business_hours
+          in: query
+          required: false
+          description: Times count only the business hours of each inbox.
+          schema:
+            type: boolean
+            default: false
+        - name: agent_id
+          in: query
+          required: false
+          description: At most one of agent_id, team_id and inbox_id.
+          schema:
+            type: string
+            format: uuid
+        - name: team_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: inbox_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          description: invalid_range or invalid_filter, with the field.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/reports/series:
+    get:
+      operationId: getReportsSeries
+      summary: Series of a metric
+      description: One metric of a range, by day, week or month. Permission reports.read.
+      tags:
+        - reports
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: First day, YYYY-MM-DD in the company time zone.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          description: Last day, not after today; at most 366 days after from.
+          schema:
+            type: string
+            format: date
+        - name: business_hours
+          in: query
+          required: false
+          description: Times count only the business hours of each inbox.
+          schema:
+            type: boolean
+            default: false
+        - name: agent_id
+          in: query
+          required: false
+          description: At most one of agent_id, team_id and inbox_id.
+          schema:
+            type: string
+            format: uuid
+        - name: team_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: inbox_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: metric
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/ReportMetricName'
+        - name: group_by
+          in: query
+          required: false
+          description: day (up to 92 days), week (from 14) or month (from 60); one that fits the range by default.
+          schema:
+            type: string
+            enum:
+              - day
+              - week
+              - month
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportSeries'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          description: invalid_range or invalid_filter, with the field.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/reports/agents:
+    get:
+      operationId: getReportsAgents
+      summary: Table per agent
+      description: The cards of a range per agent with facts in it, the ones no longer in the company marked gone. Permission reports.read.
+      tags:
+        - reports
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: First day, YYYY-MM-DD in the company time zone.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          description: Last day, not after today; at most 366 days after from.
+          schema:
+            type: string
+            format: date
+        - name: business_hours
+          in: query
+          required: false
+          description: Times count only the business hours of each inbox.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportTable'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          description: invalid_range or invalid_filter, with the field.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/reports/teams:
+    get:
+      operationId: getReportsTeams
+      summary: Table per team
+      description: The cards of a range per team. Permission reports.read.
+      tags:
+        - reports
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: First day, YYYY-MM-DD in the company time zone.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          description: Last day, not after today; at most 366 days after from.
+          schema:
+            type: string
+            format: date
+        - name: business_hours
+          in: query
+          required: false
+          description: Times count only the business hours of each inbox.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportTable'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          description: invalid_range or invalid_filter, with the field.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/reports/inboxes:
+    get:
+      operationId: getReportsInboxes
+      summary: Table per inbox
+      description: The cards of a range per inbox, archived ones marked gone. Permission reports.read.
+      tags:
+        - reports
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: First day, YYYY-MM-DD in the company time zone.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          description: Last day, not after today; at most 366 days after from.
+          schema:
+            type: string
+            format: date
+        - name: business_hours
+          in: query
+          required: false
+          description: Times count only the business hours of each inbox.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportTable'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          description: invalid_range or invalid_filter, with the field.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/reports/me:
+    get:
+      operationId: getReportsMe
+      summary: My metrics
+      description: The summary of the person who asks, whatever their role (spec 0033 §3).
+      tags:
+        - reports
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: First day, YYYY-MM-DD in the company time zone.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          description: Last day, not after today; at most 366 days after from.
+          schema:
+            type: string
+            format: date
+        - name: business_hours
+          in: query
+          required: false
+          description: Times count only the business hours of each inbox.
+          schema:
+            type: boolean
+            default: false
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          description: invalid_range or invalid_filter, with the field.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/automations:
     get:
       operationId: listAutomations
@@ -9412,6 +9904,258 @@ components:
               nullable: true
             error:
               $ref: '#/components/schemas/SearchSectionError'
+    ReportLive:
+      type: object
+      description: The conversations now (spec 0033 §5.5). unattended is open without a human reply in its cycle or with the contact waiting.
+      required:
+        - open
+        - unattended
+        - unassigned
+        - pending
+        - snoozed
+      properties:
+        open:
+          type: integer
+          format: int64
+        unattended:
+          type: integer
+          format: int64
+        unassigned:
+          type: integer
+          format: int64
+        pending:
+          type: integer
+          format: int64
+        snoozed:
+          type: integer
+          format: int64
+    ReportLiveAgent:
+      type: object
+      required:
+        - user_id
+        - name
+        - presence
+        - open
+        - unattended
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        presence:
+          type: string
+          enum:
+            - online
+            - busy
+            - offline
+        open:
+          type: integer
+          format: int64
+        unattended:
+          type: integer
+          format: int64
+    ReportLiveAgentList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportLiveAgent'
+    ReportLiveTeam:
+      type: object
+      required:
+        - id
+        - name
+        - open
+        - unattended
+        - unassigned
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        open:
+          type: integer
+          format: int64
+        unattended:
+          type: integer
+          format: int64
+        unassigned:
+          type: integer
+          format: int64
+    ReportLiveTeamList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportLiveTeam'
+    ReportMetricName:
+      type: string
+      enum:
+        - conversations_created
+        - conversations_resolved
+        - conversations_reopened
+        - messages_received
+        - messages_sent
+        - first_response_time
+        - resolution_time
+        - customer_waiting_time
+    ReportCard:
+      type: object
+      description: One metric of a range. counted_by is the date it counts by (§5.2). For times, average and median are seconds (null without facts); for counts they are null.
+      required:
+        - metric
+        - counted_by
+        - time
+        - count
+        - average
+        - median
+      properties:
+        metric:
+          $ref: '#/components/schemas/ReportMetricName'
+        counted_by:
+          type: string
+          enum:
+            - created
+            - resolved
+            - reopened
+            - message
+            - replied
+        time:
+          type: boolean
+        count:
+          type: integer
+          format: int64
+        average:
+          type: number
+          format: double
+          nullable: true
+        median:
+          type: number
+          format: double
+          nullable: true
+    ReportRange:
+      type: object
+      required:
+        - from
+        - to
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+    ReportSummary:
+      type: object
+      description: 'The cards of a range and of the range of the same length before it. updated_at is when its days were last recomputed (null: not yet).'
+      required:
+        - range
+        - previous_range
+        - time_zone
+        - updated_at
+        - current
+        - previous
+      properties:
+        range:
+          $ref: '#/components/schemas/ReportRange'
+        previous_range:
+          $ref: '#/components/schemas/ReportRange'
+        time_zone:
+          type: string
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+        current:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportCard'
+        previous:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportCard'
+    ReportPoint:
+      type: object
+      required:
+        - start
+        - count
+        - average
+      properties:
+        start:
+          type: string
+          format: date
+        count:
+          type: integer
+          format: int64
+        average:
+          type: number
+          format: double
+          nullable: true
+    ReportSeries:
+      type: object
+      required:
+        - range
+        - metric
+        - group_by
+        - points
+      properties:
+        range:
+          $ref: '#/components/schemas/ReportRange'
+        metric:
+          $ref: '#/components/schemas/ReportMetricName'
+        group_by:
+          type: string
+          enum:
+            - day
+            - week
+            - month
+        points:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportPoint'
+    ReportRow:
+      type: object
+      description: 'One agent, team or inbox. gone: the agent left the company or the inbox was archived.'
+      required:
+        - id
+        - name
+        - gone
+        - cards
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        gone:
+          type: boolean
+        cards:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportCard'
+    ReportTable:
+      type: object
+      required:
+        - range
+        - time_zone
+        - rows
+      properties:
+        range:
+          $ref: '#/components/schemas/ReportRange'
+        time_zone:
+          type: string
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReportRow'
     AutomationEvent:
       type: string
       description: What a rule reacts to (spec 0031 §5.1).

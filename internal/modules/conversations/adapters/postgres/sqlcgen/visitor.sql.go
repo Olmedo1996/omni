@@ -14,7 +14,7 @@ import (
 
 const latestForPair = `-- name: LatestForPair :one
 
-SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until FROM conversations
+SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since FROM conversations
 WHERE tenant_id = $1 AND inbox_id = $2 AND contact_id = $3
 ORDER BY created_at DESC, id DESC
 LIMIT 1
@@ -55,6 +55,9 @@ func (q *Queries) LatestForPair(ctx context.Context, arg LatestForPairParams) (C
 		&i.WaitingSince,
 		&i.WaitingReason,
 		&i.SnoozedUntil,
+		&i.CycleStartedAt,
+		&i.CycleRepliedAt,
+		&i.AwaitingReplySince,
 	)
 	return i, err
 }

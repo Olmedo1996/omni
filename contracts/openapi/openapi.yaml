@@ -69,6 +69,10 @@ tags:
     description: |
       Search of conversations, messages and contacts (spec 0032), bounded to the company and
       the inboxes the person may see, with a time limit per query.
+  - name: reports
+    description: |
+      Basic reports and live metrics (spec 0033): conversations now, the summary, series and
+      tables of a range of days from daily aggregates, and each person's own metrics.
   - name: sso
     description: |
       Single sign-on per company with OpenID Connect (spec 0022): providers (Google
@@ -303,6 +307,24 @@ paths:
     $ref: "./paths/search.yaml#/searchConversations"
   /api/v1/search/contacts:
     $ref: "./paths/search.yaml#/searchContacts"
+  /api/v1/reports/live:
+    $ref: "./paths/reports.yaml#/reportsLive"
+  /api/v1/reports/live/agents:
+    $ref: "./paths/reports.yaml#/reportsLiveAgents"
+  /api/v1/reports/live/teams:
+    $ref: "./paths/reports.yaml#/reportsLiveTeams"
+  /api/v1/reports/summary:
+    $ref: "./paths/reports.yaml#/reportsSummary"
+  /api/v1/reports/series:
+    $ref: "./paths/reports.yaml#/reportsSeries"
+  /api/v1/reports/agents:
+    $ref: "./paths/reports.yaml#/reportsAgents"
+  /api/v1/reports/teams:
+    $ref: "./paths/reports.yaml#/reportsTeams"
+  /api/v1/reports/inboxes:
+    $ref: "./paths/reports.yaml#/reportsInboxes"
+  /api/v1/reports/me:
+    $ref: "./paths/reports.yaml#/reportsMe"
   /api/v1/automations:
     $ref: "./paths/automations.yaml#/automations"
   /api/v1/automations/order:
@@ -647,6 +669,32 @@ components:
       $ref: "./schemas/search.yaml#/SearchSectionError"
     SearchOverview:
       $ref: "./schemas/search.yaml#/SearchOverview"
+    ReportLive:
+      $ref: "./schemas/reports.yaml#/ReportLive"
+    ReportLiveAgent:
+      $ref: "./schemas/reports.yaml#/ReportLiveAgent"
+    ReportLiveAgentList:
+      $ref: "./schemas/reports.yaml#/ReportLiveAgentList"
+    ReportLiveTeam:
+      $ref: "./schemas/reports.yaml#/ReportLiveTeam"
+    ReportLiveTeamList:
+      $ref: "./schemas/reports.yaml#/ReportLiveTeamList"
+    ReportMetricName:
+      $ref: "./schemas/reports.yaml#/ReportMetricName"
+    ReportCard:
+      $ref: "./schemas/reports.yaml#/ReportCard"
+    ReportRange:
+      $ref: "./schemas/reports.yaml#/ReportRange"
+    ReportSummary:
+      $ref: "./schemas/reports.yaml#/ReportSummary"
+    ReportPoint:
+      $ref: "./schemas/reports.yaml#/ReportPoint"
+    ReportSeries:
+      $ref: "./schemas/reports.yaml#/ReportSeries"
+    ReportRow:
+      $ref: "./schemas/reports.yaml#/ReportRow"
+    ReportTable:
+      $ref: "./schemas/reports.yaml#/ReportTable"
     AutomationEvent:
       $ref: "./schemas/automations.yaml#/AutomationEvent"
     AutomationMatch:

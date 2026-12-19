@@ -145,3 +145,42 @@ func Today(t time.Time, loc *time.Location) time.Time {
 	t = t.In(loc)
 	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
 }
+
+// WorkingSeconds is how many seconds between from and to fall in the business hours, read in
+// loc (spec 0033 §5.3). An empty schedule is always open: the whole span counts. Days are
+// walked one at a time, so a change of the clock (summer time) counts the real seconds.
+func (s Schedule) WorkingSeconds(from, to time.Time, loc *time.Location) float64 {
+	if !to.After(from) {
+		return 0
+	}
+	if len(s) != 7 {
+		return to.Sub(from).Seconds()
+	}
+	from, to = from.In(loc), to.In(loc)
+	total := 0.0
+	for day := time.Date(from.Year(), from.Month(), from.Day(), 0, 0, 0, 0, loc); day.Before(to); day = time.Date(day.Year(), day.Month(), day.Day()+1, 0, 0, 0, 0, loc) {
+		d := s[int(day.Weekday())]
+		var open, closes time.Time
+		switch d.Mode {
+		case DayAllDay:
+			open, closes = day, time.Date(day.Year(), day.Month(), day.Day()+1, 0, 0, 0, 0, loc)
+		case DayRange:
+			o, _ := minutes(d.Opens)
+			c, _ := minutes(d.Closes)
+			open = time.Date(day.Year(), day.Month(), day.Day(), o/60, o%60, 0, 0, loc)
+			closes = time.Date(day.Year(), day.Month(), day.Day(), c/60, c%60, 0, 0, loc)
+		default:
+			continue
+		}
+		if open.Before(from) {
+			open = from
+		}
+		if closes.After(to) {
+			closes = to
+		}
+		if closes.After(open) {
+			total += closes.Sub(open).Seconds()
+		}
+	}
+	return total
+}
