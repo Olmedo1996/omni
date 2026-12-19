@@ -94,6 +94,7 @@ import type { WebchatApiPort } from '@/modules/inboxes/ports/webchat-api-port';
 import type { WebhooksApiPort } from '@/modules/inboxes/ports/webhooks-api-port';
 import type { NotificationsApiPort } from '@/modules/notifications/ports/notifications-api-port';
 import type { RepliesApiPort } from '@/modules/replies/ports/replies-api-port';
+import type { ReportsApiPort } from '@/modules/reports/ports/reports-api-port';
 import type { SearchApiPort } from '@/modules/search/ports/search-api-port';
 import { HttpSsoApiAdapter } from '@/modules/sso/adapters/http-sso-api-adapter';
 import { installSsoRequiredRedirect } from '@/modules/sso/adapters/sso-required';
@@ -182,6 +183,8 @@ export interface Container {
   automations: AutomationsApiPort;
   /** Search of conversations, messages and contacts (spec 0032): plain reads. */
   search: SearchApiPort;
+  /** Reports and live metrics (spec 0033): plain reads. */
+  reports: ReportsApiPort;
   /** Webhook diagnostics of an inbox (spec 0017); used directly, no use-case wrappers. */
   webhooks: WebhooksApiPort;
   /** The person's notices, preferences and browser pushes (spec 0030): plain calls. */
@@ -282,6 +285,7 @@ export interface ContainerPorts {
   assignmentsApi: AssignmentsApiPort;
   automationsApi: AutomationsApiPort;
   searchApi: SearchApiPort;
+  reportsApi: ReportsApiPort;
   notificationsApi: NotificationsApiPort;
   webhooksApi: WebhooksApiPort;
   webchatApi: WebchatApiPort;
@@ -337,6 +341,11 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
       lazyPort(() =>
         import('@/modules/search/adapters/http-search-api-adapter').then((m) => new m.HttpSearchApiAdapter()),
       ),
+    reportsApi:
+      overrides.reportsApi ??
+      lazyPort(() =>
+        import('@/modules/reports/adapters/http-reports-api-adapter').then((m) => new m.HttpReportsApiAdapter()),
+      ),
     notificationsApi:
       overrides.notificationsApi ??
       lazyPort(() =>
@@ -383,6 +392,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
     assignments: ports.assignmentsApi,
     automations: ports.automationsApi,
     search: ports.searchApi,
+    reports: ports.reportsApi,
     notifications: ports.notificationsApi,
     webhooks: ports.webhooksApi,
     webchat: ports.webchatApi,

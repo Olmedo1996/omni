@@ -18,9 +18,11 @@ import {
 import { TooltipProvider } from '@omni/ui/components/tooltip';
 import { Link, Outlet, useRouter } from '@tanstack/react-router';
 import {
+  BarChart3Icon,
   BellIcon,
   Building2Icon,
   ContactIcon,
+  GaugeIcon,
   HouseIcon,
   InboxIcon,
   KeyRoundIcon,
@@ -51,6 +53,8 @@ interface Entry {
     | '/welcome'
     | '/contacts'
     | '/search'
+    | '/reports'
+    | '/reports/me'
     | '/settings/general'
     | '/settings/members'
     | '/settings/inboxes'
@@ -140,6 +144,12 @@ function AppSidebar() {
                           // Search of the company (spec 0032); `/` opens it from anywhere.
                           { to: '/search', label: t('common.shell.search'), icon: SearchIcon } as Entry,
                           { to: '/contacts', label: t('common.shell.contacts'), icon: ContactIcon } as Entry,
+                          // The company's reports are for admins and supervisors; everyone has
+                          // their own numbers (spec 0033 §3).
+                          ...(company?.role === 'admin' || company?.role === 'supervisor'
+                            ? [{ to: '/reports', label: t('common.shell.reports'), icon: BarChart3Icon } as Entry]
+                            : []),
+                          { to: '/reports/me', label: t('common.shell.myMetrics'), icon: GaugeIcon } as Entry,
                         ]
                       : []),
                   ]}

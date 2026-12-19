@@ -19,6 +19,8 @@ export const common = {
     macros: 'Macros',
     automations: 'Automatizaciones',
     search: 'Buscar',
+    reports: 'Informes',
+    myMetrics: 'Mis métricas',
     signIn: 'Inicio de sesión',
     contacts: 'Contactos',
     profile: 'Perfil',

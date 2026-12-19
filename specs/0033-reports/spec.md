@@ -275,3 +275,17 @@ Cada una con mi recomendación:
 6. **P6 · CSV.** En el backlog estaba para después (An9). → Recomiendo incluirlo ya en las tablas y el resumen: es barato y se pide siempre.
 7. **P7 · Cómo se refresca lo en vivo.** → Recomiendo consultar cada 30 s mientras la pestaña está visible, como Chatwoot, sin tiempo real.
 8. **P8 · Datos existentes.** → Recomiendo un relleno único desde los eventos y mensajes ya guardados, para que los informes no empiecen vacíos al probar.
+
+## 16. Notas de implementación
+
+Decisiones tomadas al implementar, que cambian o precisan la spec:
+
+- **Hechos por triggers, no por `UseReporter`.** Los hechos de `report_events` los escriben triggers de PostgreSQL sobre `conversation_events` (creada, reabierta, resuelta) y `messages` (`kind = 'message'`), en la misma transacción y con `ON CONFLICT DO NOTHING`. Así ningún camino de escritura (bandeja, reglas, acciones masivas, canales) se olvida de llamar al puerto, y el relleno inicial es el mismo código.
+- **Segundos laborables al agregar.** `business_seconds` se calcula en el job `analytics.rollup` (cada 30 s), no al escribir el hecho, con el horario de la bandeja que expone `automations` (`WorkingTime`). Cambiar un horario no reescribe lo ya calculado, como dice la pista de la pantalla.
+- **Empresas desde `tenants`.** El job global lista las empresas desde la tabla `tenants` y trabaja cada una dentro de `WithTenant`: sin empresa, RLS no deja ver ninguna fila de `report_events` con el rol `omni_app`.
+- **Dos o más filtros leen los hechos.** `report_daily` guarda totales generales y por una dimensión; con dos filtros a la vez el resumen y la serie se calculan sobre `report_events` (más lento, dentro del mismo tiempo máximo de 5 s). Las medianas siempre se calculan sobre los hechos con `percentile_cont`.
+- **CSV en el navegador.** En lugar de `Accept: text/csv`, la pantalla arma el CSV con lo que ya mostró (tablas y serie), con las mismas protecciones contra fórmulas. Los tiempos van en segundos y el rango va en el nombre del archivo (`omni-agents-<desde>-<hasta>.csv`). Ahorra una segunda consulta y no cuenta para el límite.
+- **Ruta de la serie.** Es `GET /api/v1/reports/series` (no `/timeseries`), con `metric` y `group_by`.
+- **Dimensión de un mensaje.** Un hecho guarda la bandeja, el equipo y el agente que tenía la conversación al escribirse; si después cambia de equipo, lo ya contado no se mueve. En el relleno inicial no hay historia de equipos, así que los mensajes antiguos cuentan para el equipo actual de su conversación.
+- **Presencia.** Los agentes salen «en línea» u «ocupado» si mandaron latido en los últimos 90 s; si no, «desconectado».
+- **Guía de prueba local:** `docs/guides/reports/README.md`.
