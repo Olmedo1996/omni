@@ -82,6 +82,8 @@ type Inbox struct {
 	ID       uuid.UUID
 	Name     string
 	Archived bool
+	// FileKinds is what the inbox takes from customers (spec 0029 §5.14).
+	FileKinds []string
 }
 
 // Inboxes are what the widget needs of inboxes, in the transaction of ctx.
@@ -139,6 +141,26 @@ type Message struct {
 	SenderID  *uuid.UUID
 	Delivery  string
 	CreatedAt time.Time
+	// Attachments are the files of the message, in order (spec 0029).
+	Attachments []File
+}
+
+// File is a file of a message as the visitor sees it.
+type File struct {
+	ID                    uuid.UUID
+	Kind                  string
+	Filename, ContentType string
+	Size                  int64
+	// Status is pending, ready or failed; FailureReason says why a file failed.
+	Status, FailureReason string
+}
+
+// Incoming is a message the visitor writes.
+type Incoming struct {
+	Inbox, Contact, Connection, Visitor uuid.UUID
+	ProviderID, Body                    string
+	// Files are the visitor's uploads to send with it, in order.
+	Files []uuid.UUID
 }
 
 // Conversations are what the widget needs of conversations, in the transaction of ctx.
@@ -147,13 +169,25 @@ type Conversations interface {
 	// Latest is the newest conversation of the contact in the inbox; domain.ErrNotFound when none.
 	Latest(ctx context.Context, inbox, contact uuid.UUID) (Conversation, error)
 	// Record stores a message of the contact (idempotent per provider id); created is false
-	// on a replay.
-	Record(ctx context.Context, inbox, contact, connection uuid.UUID, providerID, body string) (Message, uuid.UUID, bool, error)
+	// on a replay. A file that is not a ready upload of the visitor is
+	// domain.ErrAttachmentNotAvailable.
+	Record(ctx context.Context, in Incoming) (Message, uuid.UUID, bool, error)
 	// Messages returns the newest page of messages with seq < before (0: no bound) and
 	// seq > after, oldest first; more is true when older ones remain.
 	Messages(ctx context.Context, inbox, contact, conversation uuid.UUID, before, after int64, limit int) ([]Message, bool, error)
 	Read(ctx context.Context, inbox, contact, conversation uuid.UUID, seq int64) error
 	Resolve(ctx context.Context, inbox, contact, conversation uuid.UUID, version int32) (Conversation, error)
+	// Visible says whether the message is one the contact sees in the inbox: a message, not
+	// a note, of one of its conversations there. domain.ErrNotFound otherwise.
+	Visible(ctx context.Context, inbox, contact, message uuid.UUID) error
+}
+
+// Files is what the widget needs to know of the attachments module (spec 0029).
+type Files interface {
+	// Enabled is false when no storage is configured.
+	Enabled() bool
+	// MaxBytes is the largest file.
+	MaxBytes() int64
 }
 
 // Typing tells the agents of an inbox that the visitor is writing or stopped.

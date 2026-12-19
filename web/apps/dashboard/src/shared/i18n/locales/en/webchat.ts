@@ -34,6 +34,8 @@ export const webchat = {
     emailCollect: 'Ask for an email after the first message',
     emailCollectHint: 'So you can reach the visitor by email if they close the page before you reply.',
     endConversation: 'The visitor can end the conversation',
+    allowAttachments: 'Let visitors attach files',
+    allowAttachmentsHint: 'Only the kinds this inbox accepts, in its general settings.',
     preview: 'Preview',
     previewStart: 'Start a conversation',
   },

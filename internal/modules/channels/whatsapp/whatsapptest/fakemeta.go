@@ -1,6 +1,6 @@
 // Package whatsapptest is a fake of Meta's WhatsApp Cloud API for tests and local trials
 // (spec 0020 §11): the Graph endpoints omni calls (number, numbers of the business account,
-// templates, messages) and the webhooks Meta sends, signed with the App Secret. It keeps
+// templates, messages, media) and the webhooks Meta sends, signed with the App Secret. It keeps
 // everything in memory and is safe for concurrent use. Never use it against real data.
 package whatsapptest
 
@@ -12,6 +12,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"strconv"
 	"strings"
@@ -49,6 +50,19 @@ type Sent struct {
 	Template  string
 	Language  string
 	Variables map[string]string
+	// MediaID, Caption and Filename of a media message (image, audio, video, document).
+	MediaID  string
+	Caption  string
+	Filename string
+}
+
+// Media is a file the fake holds: one a test put there for a contact to send, or one omni
+// uploaded.
+type Media struct {
+	ID       string
+	MimeType string
+	Filename string
+	Body     []byte
 }
 
 // Meta is the fake. Create it with New, serve it with httptest.NewServer(m) and point
@@ -63,6 +77,8 @@ type Meta struct {
 	hook      func(token, wamid string)
 	health    map[string]NumberHealth // by phone number id
 	expiry    map[string]time.Time    // access token expiry, by token (absent: never)
+	media     map[string]Media
+	uploads   []Media
 }
 
 // NumberHealth is what the fake says of a number's state and quality (spec 0023).
@@ -76,7 +92,7 @@ type NumberHealth struct {
 // New returns a fake that accepts the given tokens for the given numbers.
 func New(tokens []string, numbers ...Number) *Meta {
 	m := &Meta{numbers: map[string]Number{}, tokens: map[string]bool{}, health: map[string]NumberHealth{},
-		expiry: map[string]time.Time{}}
+		expiry: map[string]time.Time{}, media: map[string]Media{}}
 	for _, t := range tokens {
 		m.tokens[t] = true
 	}
@@ -141,9 +157,30 @@ func (m *Meta) SendAttempts() int {
 	return m.next
 }
 
-// ServeHTTP implements http.Handler: /{version}/{object}[/{edge}].
+// AddMedia stores a file under its id, as one a contact sent: GET /{version}/{id} gives
+// its URL and the URL gives its bytes, both with an accepted token.
+func (m *Meta) AddMedia(md Media) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.media[md.ID] = md
+}
+
+// Uploads returns a copy of the files omni uploaded, in order.
+func (m *Meta) Uploads() []Media {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]Media(nil), m.uploads...)
+}
+
+// ServeHTTP implements http.Handler: /{version}/{object}[/{edge}], and /files/{id} for the
+// bytes of a media file.
 func (m *Meta) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
+	if len(parts) == 2 && parts[0] == "files" && r.Method == http.MethodGet {
+		token, _ := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+		m.file(w, parts[1], token)
+		return
+	}
 	if len(parts) < 2 || !strings.HasPrefix(parts[0], "v") {
 		writeError(w, http.StatusNotFound, 100)
 		return
@@ -156,6 +193,10 @@ func (m *Meta) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case r.Method == http.MethodPost && edge == "messages":
 		m.send(w, r, object, token)
+	case r.Method == http.MethodPost && edge == "media":
+		m.upload(w, r, object, token)
+	case r.Method == http.MethodGet && edge == "" && m.hasMedia(object):
+		m.mediaInfo(w, r, object, token)
 	case r.Method == http.MethodGet && object == "debug_token" && edge == "":
 		m.debugToken(w, r, token)
 	case r.Method == http.MethodGet && edge == "":
@@ -167,6 +208,79 @@ func (m *Meta) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	default:
 		writeError(w, http.StatusBadRequest, 100)
 	}
+}
+
+func (m *Meta) hasMedia(id string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	_, ok := m.media[id]
+	return ok
+}
+
+func (m *Meta) mediaInfo(w http.ResponseWriter, r *http.Request, id, token string) {
+	if !m.tokenOK(token) {
+		writeError(w, http.StatusUnauthorized, 190)
+		return
+	}
+	m.mu.Lock()
+	md := m.media[id]
+	m.mu.Unlock()
+	writeJSON(w, map[string]any{"messaging_product": "whatsapp", "id": md.ID, "mime_type": md.MimeType,
+		"file_size": len(md.Body), "url": "http://" + r.Host + "/files/" + md.ID})
+}
+
+func (m *Meta) file(w http.ResponseWriter, id, token string) {
+	if !m.tokenOK(token) {
+		writeError(w, http.StatusUnauthorized, 190)
+		return
+	}
+	m.mu.Lock()
+	md, ok := m.media[id]
+	m.mu.Unlock()
+	if !ok {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Type", md.MimeType)
+	w.Header().Set("Content-Length", strconv.Itoa(len(md.Body)))
+	_, _ = w.Write(md.Body)
+}
+
+func (m *Meta) upload(w http.ResponseWriter, r *http.Request, phone, token string) {
+	if !m.tokenOK(token) {
+		writeError(w, http.StatusUnauthorized, 190)
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, 128<<20)
+	if err := r.ParseMultipartForm(32 << 20); err != nil || r.FormValue("messaging_product") != "whatsapp" { //nolint:gosec // bounded by MaxBytesReader above
+		writeError(w, http.StatusBadRequest, 100)
+		return
+	}
+	f, h, err := r.FormFile("file")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, 100)
+		return
+	}
+	defer func() { _ = f.Close() }()
+	body, err := io.ReadAll(f)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, 100)
+		return
+	}
+	m.mu.Lock()
+	_, known := m.numbers[phone]
+	m.next++
+	md := Media{ID: strconv.Itoa(900000 + m.next), MimeType: r.FormValue("type"), Filename: h.Filename, Body: body}
+	if known {
+		m.media[md.ID] = md
+		m.uploads = append(m.uploads, md)
+	}
+	m.mu.Unlock()
+	if !known {
+		writeError(w, http.StatusBadRequest, 100)
+		return
+	}
+	writeJSON(w, map[string]any{"id": md.ID})
 }
 
 func (m *Meta) tokenOK(token string) bool {
@@ -275,6 +389,12 @@ func (m *Meta) listTemplates(w http.ResponseWriter, r *http.Request, waba, token
 	writeJSON(w, map[string]any{"data": data})
 }
 
+type mediaBody struct {
+	ID       string `json:"id"`
+	Caption  string `json:"caption"`
+	Filename string `json:"filename"`
+}
+
 type sendBody struct {
 	To        string `json:"to"`
 	Recipient string `json:"recipient"`
@@ -282,6 +402,10 @@ type sendBody struct {
 	Text      struct {
 		Body string `json:"body"`
 	} `json:"text"`
+	Image    *mediaBody `json:"image"`
+	Audio    *mediaBody `json:"audio"`
+	Video    *mediaBody `json:"video"`
+	Document *mediaBody `json:"document"`
 	Template struct {
 		Name     string `json:"name"`
 		Language struct {
@@ -324,6 +448,11 @@ func (m *Meta) send(w http.ResponseWriter, r *http.Request, phone, token string)
 		Template: b.Template.Name, Language: b.Template.Language.Code}
 	if b.Recipient != "" {
 		s.To, s.ByBSUID = b.Recipient, true
+	}
+	for _, md := range []*mediaBody{b.Image, b.Audio, b.Video, b.Document} {
+		if md != nil {
+			s.MediaID, s.Caption, s.Filename = md.ID, md.Caption, md.Filename
+		}
 	}
 	for _, c := range b.Template.Components {
 		for i, p := range c.Parameters {
@@ -368,6 +497,14 @@ type Inbound struct {
 	Type    string // "text" by default; "unsupported", "image"…
 	At      time.Time
 	Caption string
+	// MediaID, MimeType and Filename of a media message (image, audio, video, document,
+	// sticker); MediaID defaults to "media-" + WAMID.
+	MediaID  string
+	MimeType string
+	Filename string
+	// Latitude, Longitude, Place and Address of a location message.
+	Latitude, Longitude float64
+	Place, Address      string
 }
 
 // Status is a delivery state of a message omni sent.
@@ -404,8 +541,31 @@ func Webhook(n Number, msgs []Inbound, statuses []Status) []byte {
 		switch typ {
 		case "text":
 			msg["text"] = map[string]any{"body": in.Text}
-		case "image":
-			msg["image"] = map[string]any{"id": "media-" + in.WAMID, "mime_type": "image/jpeg", "caption": in.Caption}
+		case "image", "audio", "video", "document", "sticker":
+			id, mt := in.MediaID, in.MimeType
+			if id == "" {
+				id = "media-" + in.WAMID
+			}
+			if mt == "" && typ == "image" {
+				mt = "image/jpeg"
+			}
+			md := map[string]any{"id": id, "mime_type": mt}
+			if in.Caption != "" {
+				md["caption"] = in.Caption
+			}
+			if in.Filename != "" {
+				md["filename"] = in.Filename
+			}
+			msg[typ] = md
+		case "location":
+			loc := map[string]any{"latitude": in.Latitude, "longitude": in.Longitude}
+			if in.Place != "" {
+				loc["name"] = in.Place
+			}
+			if in.Address != "" {
+				loc["address"] = in.Address
+			}
+			msg["location"] = loc
 		case "unsupported":
 			msg["errors"] = []map[string]any{{"code": 131051, "title": "Message type unknown"}}
 		}

@@ -66,6 +66,10 @@ type Operation struct {
 	// read only with some values of another property (the id of an action of one type).
 	BodyFor map[string]func(Company) map[string]any
 
+	// Upload, instead of Body, sends one file as multipart/form-data in the part named
+	// file: the name and the bytes of the example file.
+	Upload func(Company) (filename string, data []byte)
+
 	// Headers are extra request headers of the example request (for example If-Match).
 	Headers func(Company) map[string]string
 
@@ -125,5 +129,5 @@ type Module struct {
 
 // Modules are the registries of every module. A new module adds its file here.
 func Modules() []Module {
-	return []Module{platformModule(), identityModule(), tenancyModule(), inboxesModule(), teamsModule(), contactsModule(), channelsModule(), conversationsModule(), repliesModule(), assignmentsModule(), ssoModule(), webchatModule()}
+	return []Module{platformModule(), identityModule(), tenancyModule(), inboxesModule(), teamsModule(), contactsModule(), channelsModule(), conversationsModule(), repliesModule(), assignmentsModule(), ssoModule(), webchatModule(), attachmentsModule()}
 }

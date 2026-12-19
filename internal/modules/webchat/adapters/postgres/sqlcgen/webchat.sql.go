@@ -156,7 +156,7 @@ func (q *Queries) GetConversationState(ctx context.Context, arg GetConversationS
 
 const getWidget = `-- name: GetWidget :one
 
-SELECT tenant_id, connection_id, color, welcome_title, welcome_tagline, reply_time, position, locale, prechat_enabled, prechat_message, prechat_name, prechat_email, prechat_phone, email_collect, end_conversation, allowed_domains, hmac_required, version, created_at, updated_at FROM webchat_widgets WHERE tenant_id = $1 AND connection_id = $2
+SELECT tenant_id, connection_id, color, welcome_title, welcome_tagline, reply_time, position, locale, prechat_enabled, prechat_message, prechat_name, prechat_email, prechat_phone, email_collect, end_conversation, allowed_domains, hmac_required, version, created_at, updated_at, allow_attachments FROM webchat_widgets WHERE tenant_id = $1 AND connection_id = $2
 `
 
 type GetWidgetParams struct {
@@ -190,6 +190,7 @@ func (q *Queries) GetWidget(ctx context.Context, arg GetWidgetParams) (WebchatWi
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AllowAttachments,
 	)
 	return i, err
 }
@@ -336,11 +337,11 @@ const saveWidget = `-- name: SaveWidget :one
 INSERT INTO webchat_widgets (
     tenant_id, connection_id, color, welcome_title, welcome_tagline, reply_time, position, locale,
     prechat_enabled, prechat_message, prechat_name, prechat_email, prechat_phone,
-    email_collect, end_conversation, allowed_domains, hmac_required, created_at, updated_at
+    email_collect, end_conversation, allowed_domains, hmac_required, allow_attachments, created_at, updated_at
 ) VALUES (
     $1, $2, $3, $4, $5, $6, $7, $8,
     $9, $10, $11, $12, $13,
-    $14, $15, $16::text[], $17, $18::timestamptz, $18::timestamptz
+    $14, $15, $16::text[], $17, $18, $19::timestamptz, $19::timestamptz
 )
 ON CONFLICT (tenant_id, connection_id) DO UPDATE SET
     color = EXCLUDED.color, welcome_title = EXCLUDED.welcome_title, welcome_tagline = EXCLUDED.welcome_tagline,
@@ -349,31 +350,33 @@ ON CONFLICT (tenant_id, connection_id) DO UPDATE SET
     prechat_name = EXCLUDED.prechat_name, prechat_email = EXCLUDED.prechat_email, prechat_phone = EXCLUDED.prechat_phone,
     email_collect = EXCLUDED.email_collect, end_conversation = EXCLUDED.end_conversation,
     allowed_domains = EXCLUDED.allowed_domains, hmac_required = EXCLUDED.hmac_required,
+    allow_attachments = EXCLUDED.allow_attachments,
     version = webchat_widgets.version + 1, updated_at = EXCLUDED.updated_at
-WHERE webchat_widgets.version = $19
-RETURNING tenant_id, connection_id, color, welcome_title, welcome_tagline, reply_time, position, locale, prechat_enabled, prechat_message, prechat_name, prechat_email, prechat_phone, email_collect, end_conversation, allowed_domains, hmac_required, version, created_at, updated_at
+WHERE webchat_widgets.version = $20
+RETURNING tenant_id, connection_id, color, welcome_title, welcome_tagline, reply_time, position, locale, prechat_enabled, prechat_message, prechat_name, prechat_email, prechat_phone, email_collect, end_conversation, allowed_domains, hmac_required, version, created_at, updated_at, allow_attachments
 `
 
 type SaveWidgetParams struct {
-	TenantID        uuid.UUID
-	ConnectionID    uuid.UUID
-	Color           string
-	WelcomeTitle    string
-	WelcomeTagline  string
-	ReplyTime       string
-	Position        string
-	Locale          string
-	PrechatEnabled  bool
-	PrechatMessage  string
-	PrechatName     string
-	PrechatEmail    string
-	PrechatPhone    string
-	EmailCollect    bool
-	EndConversation bool
-	AllowedDomains  []string
-	HmacRequired    bool
-	Now             time.Time
-	Version         int32
+	TenantID         uuid.UUID
+	ConnectionID     uuid.UUID
+	Color            string
+	WelcomeTitle     string
+	WelcomeTagline   string
+	ReplyTime        string
+	Position         string
+	Locale           string
+	PrechatEnabled   bool
+	PrechatMessage   string
+	PrechatName      string
+	PrechatEmail     string
+	PrechatPhone     string
+	EmailCollect     bool
+	EndConversation  bool
+	AllowedDomains   []string
+	HmacRequired     bool
+	AllowAttachments bool
+	Now              time.Time
+	Version          int32
 }
 
 // Version 0 creates the row (the widget kept the defaults until now); any other version must
@@ -397,6 +400,7 @@ func (q *Queries) SaveWidget(ctx context.Context, arg SaveWidgetParams) (Webchat
 		arg.EndConversation,
 		arg.AllowedDomains,
 		arg.HmacRequired,
+		arg.AllowAttachments,
 		arg.Now,
 		arg.Version,
 	)
@@ -422,6 +426,7 @@ func (q *Queries) SaveWidget(ctx context.Context, arg SaveWidgetParams) (Webchat
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.AllowAttachments,
 	)
 	return i, err
 }

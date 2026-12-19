@@ -3,6 +3,7 @@ import {
   bulkConversations,
   claimConversation,
   countConversations,
+  getAttachmentSettings,
   getConversation,
   listConversationMessages,
   listConversations,
@@ -16,6 +17,7 @@ import {
   setConversationTags,
   setConversationTeam,
   setConversationTyping,
+  uploadConversationFile,
 } from '@omni/api-client';
 import type { BulkAction as ApiBulkAction } from '@omni/api-client/schemas';
 
@@ -24,13 +26,18 @@ import { ApiError, UnauthenticatedError } from '@/shared/http/api-error';
 
 import { BULK_REASONS, type BulkAction, type BulkItem, type BulkRequest, type BulkResult } from '../domain/bulk';
 import {
+  ATTACHMENT_FAILURES,
+  ATTACHMENT_KINDS,
+  type Attachment,
   CONTENT_TYPES,
   type Conversation,
   type ConversationCounts,
   type ConversationFilter,
   type ConversationPage,
   type DeliveryStatus,
+  type FileSettings,
   filterParams,
+  type Location,
   type Message,
   type MessagePage,
   type MessageTemplate,
@@ -42,9 +49,15 @@ import {
   type TeamScope,
   type TemplatePage,
   teamParams,
+  type UploadedFile,
 } from '../domain/conversation';
 import {
   AlreadyClaimedError,
+  AttachmentNotAvailableError,
+  AttachmentNotReadyError,
+  AttachmentNotSupportedError,
+  AttachmentTooLargeError,
+  AttachmentTypeNotAllowedError,
   BulkKeyReusedError,
   ChannelError,
   ForbiddenError,
@@ -57,6 +70,7 @@ import {
   NotFoundError,
   RateLimitedError,
   ReplyWindowClosedError,
+  StorageUnavailableError,
   TemplateNotFoundError,
   TemplateVariablesError,
   TooManyConversationsError,
@@ -100,6 +114,12 @@ const CODES: Record<string, () => Error> = {
   too_many_conversations: () => new TooManyConversationsError(),
   idempotency_key_reused: () => new BulkKeyReusedError(),
   macro_changed: () => new MacroChangedError(),
+  attachment_not_available: () => new AttachmentNotAvailableError(),
+  attachment_not_ready: () => new AttachmentNotReadyError(),
+  attachment_too_large: () => new AttachmentTooLargeError(),
+  attachment_type_not_allowed: () => new AttachmentTypeNotAllowedError(),
+  invalid_attachment: () => new AttachmentTypeNotAllowedError(),
+  storage_unavailable: () => new StorageUnavailableError(),
 };
 
 /** Translates a failed response (problem+json) into a domain error. */
@@ -108,6 +128,10 @@ export function toError(res: Res): Error {
   if (code === 'rate_limited') {
     const secs = Number.parseInt(res.headers.get('Retry-After') ?? '', 10);
     return new RateLimitedError(Number.isFinite(secs) && secs > 0 ? secs : 60);
+  }
+  if (code === 'attachment_not_supported_by_channel') {
+    const meta = isRec(res.data) && isRec(res.data.meta) ? res.data.meta : {};
+    return new AttachmentNotSupportedError(nullableStr(meta.attachment_id));
   }
   const known = code ? CODES[code] : undefined;
   if (known) return known();
@@ -201,6 +225,35 @@ function toTemplate(res: Res, t: unknown): MessageTemplate {
   return { name: t.name, language: t.language, category: t.category, body: t.body, variables: t.variables };
 }
 
+/** A file the backend describes; an unknown kind or reason from a newer backend is kept as a document. */
+function toAttachment(a: unknown): Attachment[] {
+  if (!isRec(a) || !str(a.id) || !str(a.filename) || !str(a.content_type) || !num(a.size)) return [];
+  const status = a.status === 'pending' || a.status === 'failed' ? a.status : 'ready';
+  return [
+    {
+      id: a.id,
+      kind: ATTACHMENT_KINDS.find((k) => k === a.kind) ?? 'document',
+      filename: a.filename,
+      contentType: a.content_type,
+      size: a.size,
+      status,
+      failureReason:
+        status === 'failed' ? (ATTACHMENT_FAILURES.find((r) => r === a.failure_reason) ?? 'unavailable') : null,
+    },
+  ];
+}
+
+function toLocation(l: unknown): Location | null {
+  if (!isRec(l) || !num(l.latitude) || !num(l.longitude)) return null;
+  if (Math.abs(l.latitude) > 90 || Math.abs(l.longitude) > 180) return null;
+  return {
+    latitude: l.latitude,
+    longitude: l.longitude,
+    name: str(l.name) && l.name.trim() ? l.name : null,
+    address: str(l.address) && l.address.trim() ? l.address : null,
+  };
+}
+
 function toMessage(res: Res, m: unknown): Message {
   if (
     !isRec(m) ||
@@ -234,6 +287,8 @@ function toMessage(res: Res, m: unknown): Message {
       CONTENT_TYPES.find((c) => c === m.content_type) ?? (m.content_type === undefined ? 'text' : 'unsupported'),
     templateName: nullableStr(m.template_name),
     templateLanguage: nullableStr(m.template_language),
+    attachments: Array.isArray(m.attachments) ? m.attachments.flatMap(toAttachment) : [],
+    location: toLocation(m.location),
   };
 }
 
@@ -341,7 +396,8 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
           }
         : {
             kind: message.kind,
-            body: message.body,
+            ...(message.body !== '' || !message.attachmentIds?.length ? { body: message.body } : {}),
+            ...(message.attachmentIds?.length ? { attachment_ids: message.attachmentIds } : {}),
             client_message_id: message.clientMessageId,
             last_seen_seq: message.lastSeenSeq,
           },
@@ -426,5 +482,22 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
   async setTyping(id: string, typing: boolean): Promise<void> {
     const res = await setConversationTyping(id, { typing });
     ensure(res, 204);
+  }
+
+  async fileSettings(): Promise<FileSettings> {
+    const res = await getAttachmentSettings();
+    ensure(res, 200);
+    const d = res.data as unknown;
+    if (!isRec(d) || typeof d.enabled !== 'boolean' || !num(d.max_bytes)) throw bad(res);
+    return { enabled: d.enabled, maxBytes: d.max_bytes, mapTilesUrl: str(d.map_tiles_url) ? d.map_tiles_url : '' };
+  }
+
+  async upload(conversationId: string, file: File): Promise<UploadedFile> {
+    const res = await uploadConversationFile(conversationId, { file });
+    ensure(res, 201);
+    const [a] = toAttachment({ ...(res.data as object), status: 'ready' });
+    if (!a) throw bad(res);
+    const { status: _s, failureReason: _f, ...uploaded } = a;
+    return uploaded;
   }
 }

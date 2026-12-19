@@ -387,6 +387,7 @@ input[aria-invalid="true"] {
 
 .composer {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   gap: 8px;
   padding: 10px 12px 12px;
@@ -394,6 +395,9 @@ input[aria-invalid="true"] {
 }
 
 .composer textarea {
+  flex: 1;
+  width: auto;
+  min-width: 0;
   resize: none;
   max-height: 120px;
   field-sizing: content;
@@ -415,4 +419,101 @@ input[aria-invalid="true"] {
 .send:disabled {
   opacity: 0.5;
   cursor: default;
+}
+
+/* Files (spec 0029) */
+.files {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 82%;
+  margin-bottom: 4px;
+}
+
+.mine .files {
+  align-items: flex-end;
+}
+
+.pic {
+  display: block;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--surface);
+}
+
+.pic img {
+  display: block;
+  max-width: 220px;
+  max-height: 220px;
+  object-fit: cover;
+}
+
+.pic-wait {
+  display: block;
+  width: 160px;
+  height: 120px;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 4px 4px 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+  font-size: 13px;
+}
+
+.chip.err {
+  border-color: var(--danger);
+}
+
+.chip-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chip-size {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.chip .icon {
+  width: 28px;
+  height: 28px;
+  background: transparent;
+  color: inherit;
+}
+
+.drafts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attach {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.attach:hover {
+  background: var(--surface);
 }

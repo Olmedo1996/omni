@@ -14,10 +14,13 @@ RETURNING last_seq;
 -- name: InsertMessage :one
 INSERT INTO messages (id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id,
                       client_message_id, connection_id, provider_message_id, delivery_status,
-                      content_type, template_name, template_language, template_variables, created_at, updated_at)
+                      content_type, template_name, template_language, template_variables,
+                      location_latitude, location_longitude, location_name, location_address, created_at, updated_at)
 VALUES (@id, @tenant_id, @conversation_id, @seq, @direction, @kind, @body, @sender_type, @sender_id,
         @client_message_id, @connection_id, @provider_message_id, @delivery_status,
-        @content_type, @template_name, @template_language, @template_variables, @now, @now)
+        @content_type, @template_name, @template_language, @template_variables,
+        sqlc.narg(location_latitude)::double precision, sqlc.narg(location_longitude)::double precision,
+        sqlc.narg(location_name)::text, sqlc.narg(location_address)::text, @now, @now)
 RETURNING *;
 
 -- name: MessageByClientID :one
@@ -84,6 +87,15 @@ WHERE tenant_id = @tenant_id AND id = @id AND delivery_status = 'pending';
 -- name: ReplaceUnsupported :one
 -- A provider resends, with the same id, a message it first delivered as unsupported (spec
 -- 0020 §5.3). Only an unsupported message is ever replaced.
-UPDATE messages SET body = @body, content_type = @content_type, updated_at = @now
+UPDATE messages SET body = @body, content_type = @content_type,
+    location_latitude = sqlc.narg(location_latitude)::double precision,
+    location_longitude = sqlc.narg(location_longitude)::double precision,
+    location_name = sqlc.narg(location_name)::text, location_address = sqlc.narg(location_address)::text,
+    updated_at = @now
 WHERE tenant_id = @tenant_id AND id = @id AND content_type = 'unsupported'
 RETURNING *;
+
+-- name: SetMessageContentType :exec
+-- An outgoing message takes the kind of its first file once the files are linked (spec 0029 §5.3).
+UPDATE messages SET content_type = @content_type, updated_at = @now
+WHERE tenant_id = @tenant_id AND id = @id;

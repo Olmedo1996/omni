@@ -32,6 +32,9 @@ type Client struct {
 	BaseURL string
 	Version string
 	HTTP    *http.Client
+	// Files moves file bodies (downloads and uploads), with a longer timeout than HTTP.
+	// Nil uses HTTP.
+	Files *http.Client
 }
 
 // NewClient returns a client with a bounded timeout.
@@ -42,13 +45,12 @@ func NewClient(baseURL, version string) *Client {
 	if version == "" {
 		version = DefaultVersion
 	}
+	transport := &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12}, Proxy: http.ProxyFromEnvironment}
 	return &Client{
 		BaseURL: strings.TrimRight(baseURL, "/"),
 		Version: version,
-		HTTP: &http.Client{
-			Timeout:   15 * time.Second,
-			Transport: &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12}, Proxy: http.ProxyFromEnvironment},
-		},
+		HTTP:    &http.Client{Timeout: 15 * time.Second, Transport: transport},
+		Files:   &http.Client{Timeout: fileTimeout, Transport: transport},
 	}
 }
 
@@ -125,29 +127,35 @@ type graphError struct {
 // call makes one request. path is relative to the version ("123/messages"). A nil body
 // sends no body. out, when not nil, receives the decoded answer.
 func (c *Client) call(ctx context.Context, method, path, token string, query url.Values, body, out any) error {
-	u := c.BaseURL + "/" + c.Version + "/" + path
-	if len(query) > 0 {
-		u += "?" + query.Encode()
-	}
 	var reader io.Reader
+	contentType := ""
 	if body != nil {
 		b, err := json.Marshal(body)
 		if err != nil {
 			return &Error{Class: ClassPermanent}
 		}
-		reader = bytes.NewReader(b)
+		reader, contentType = bytes.NewReader(b), "application/json"
+	}
+	return c.send(ctx, c.HTTP, method, path, token, query, contentType, reader, out)
+}
+
+// send makes one request with a body already encoded as contentType.
+func (c *Client) send(ctx context.Context, hc *http.Client, method, path, token string, query url.Values, contentType string, body io.Reader, out any) error {
+	u := c.BaseURL + "/" + c.Version + "/" + path
+	if len(query) > 0 {
+		u += "?" + query.Encode()
 	}
 	var written atomic.Bool // set by the transport's goroutine
 	trace := &httptrace.ClientTrace{WroteRequest: func(httptrace.WroteRequestInfo) { written.Store(true) }}
-	req, err := http.NewRequestWithContext(httptrace.WithClientTrace(ctx, trace), method, u, reader)
+	req, err := http.NewRequestWithContext(httptrace.WithClientTrace(ctx, trace), method, u, body)
 	if err != nil {
 		return &Error{Class: ClassPermanent}
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
-	if body != nil {
-		req.Header.Set("Content-Type", "application/json")
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
 	}
-	resp, err := c.HTTP.Do(req)
+	resp, err := hc.Do(req)
 	if err != nil {
 		// A request that reached Meta and timed out may have been acted on; only a send
 		// cares (the caller decides), so report it as unknown and let it choose.
@@ -187,4 +195,12 @@ func AsError(err error) (*Error, bool) {
 	var e *Error
 	ok := errors.As(err, &e)
 	return e, ok
+}
+
+// files returns the client that moves file bodies.
+func (c *Client) files() *http.Client {
+	if c.Files != nil {
+		return c.Files
+	}
+	return c.HTTP
 }

@@ -34,7 +34,7 @@ func webchatModule() Module {
 						"reply_time": "few_hours", "position": "left", "locale": "en", "prechat_enabled": true,
 						"prechat_message": "", "prechat_name": "required", "prechat_email": "required", "prechat_phone": "off",
 						"email_collect": false, "end_conversation": false, "allowed_domains": []string{"shop.example.com"},
-						"hmac_required": true,
+						"hmac_required": true, "allow_attachments": false,
 					}
 				}},
 			{ID: "getWebchatInstall", Class: Tenant, PathIDs: map[string]Ref{"id": inbox}},

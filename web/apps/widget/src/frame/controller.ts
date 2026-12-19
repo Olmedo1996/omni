@@ -2,7 +2,7 @@
 // State and call these methods. The page (the loader) talks to it with ToFrame messages.
 
 import type { PublicConfig, ToFrame, ToPage, User, VisitorState } from '../shared/protocol';
-import { type Api, ApiError, type ApiMessage, type ApiThread, type ContactFields } from './api';
+import { type Api, ApiError, type ApiFile, type ApiMessage, type ApiThread, type ContactFields } from './api';
 import { type Locale, type MessageKey, pickLocale } from './i18n';
 
 export type Screen = 'waiting' | 'home' | 'prechat' | 'chat';
@@ -14,9 +14,22 @@ export interface Message {
   body: string;
   senderName: string | null;
   createdAt: string;
+  /** Files of the message, in order (spec 0029). */
+  files: ApiFile[];
   /** Only on the visitor's messages not yet stored. */
   local?: 'sending' | 'failed';
 }
+
+/** A file the visitor attached to the message being written. */
+export interface Draft {
+  key: string;
+  name: string;
+  state: 'uploading' | 'ready' | 'failed';
+  file?: ApiFile;
+}
+
+/** Most files one message carries (spec 0029 §5). */
+export const MAX_FILES = 10;
 
 export interface State {
   screen: Screen;
@@ -35,6 +48,8 @@ export interface State {
   blocked: MessageKey | null;
   error: MessageKey | null;
   fieldErrors: Record<string, MessageKey>;
+  /** Files attached to the message being written. */
+  drafts: Draft[];
 }
 
 export interface Socket {
@@ -58,8 +73,25 @@ const AGENT_TYPING_FOR = 8000; // an agent's "typing" fades if no frame confirms
 const MAX_BACKOFF = 30_000;
 
 function fromApi(m: ApiMessage): Message {
-  return { id: m.id, seq: m.seq, from: m.from, body: m.body, senderName: m.sender_name, createdAt: m.created_at };
+  return {
+    id: m.id,
+    seq: m.seq,
+    from: m.from,
+    body: m.body,
+    senderName: m.sender_name,
+    createdAt: m.created_at,
+    files: Array.isArray(m.attachments) ? m.attachments : [],
+  };
 }
+
+const FILE_ERRORS: Record<string, MessageKey> = {
+  attachment_too_large: 'files.tooLarge',
+  attachment_kind_not_accepted: 'files.notAccepted',
+  attachment_type_not_allowed: 'files.notAccepted',
+  invalid_attachment: 'files.notAccepted',
+  attachments_disabled: 'files.disabled',
+  storage_unavailable: 'files.storage',
+};
 
 /** Required or optional fields of the form before the chat that the visitor has not filled. */
 export function missingPrechat(config: PublicConfig, visitor: VisitorState): ('name' | 'email' | 'phone')[] {
@@ -87,6 +119,7 @@ export class Controller {
   private refreshAgain = false;
   private known = new Set<string>();
   private unread = -1;
+  private urls = new Map<string, Promise<string>>();
 
   constructor(private readonly d: Deps) {
     this.api = d.api(() => ({ key: this.key, token: this.token, pageUrl: this.pageUrl }));
@@ -106,6 +139,7 @@ export class Controller {
       blocked: null,
       error: null,
       fieldErrors: {},
+      drafts: [],
     };
   }
 
@@ -163,7 +197,14 @@ export class Controller {
     this.closeSocket();
     this.known.clear();
     this.unread = -1;
+    for (const url of this.urls.values())
+      void url.then(
+        (u) => URL.revokeObjectURL(u),
+        () => undefined,
+      );
+    this.urls.clear();
     this.set({
+      drafts: [],
       config: m.config,
       visitor: m.visitor,
       locale,
@@ -218,7 +259,9 @@ export class Controller {
 
   async send(text: string) {
     const body = text.trim();
-    if (body === '' || this.state.blocked) return;
+    const drafts = this.state.drafts;
+    if ((body === '' && drafts.length === 0) || this.state.blocked) return;
+    if (drafts.some((d) => d.state !== 'ready')) return;
     if (body.length > 4000) {
       this.set({ error: 'error.tooLong' });
       return;
@@ -231,24 +274,74 @@ export class Controller {
       body,
       senderName: null,
       createdAt: new Date().toISOString(),
+      files: drafts.flatMap((d) => (d.file ? [d.file] : [])),
       local: 'sending',
     };
     this.known.add(id);
-    this.set({ messages: [...this.state.messages, local], error: null, screen: 'chat' });
+    this.set({ messages: [...this.state.messages, local], error: null, screen: 'chat', drafts: [] });
     this.stopTyping();
-    await this.deliver(id, body);
+    await this.deliver(id, body, local.files);
   }
 
   async retry(id: string) {
     const m = this.state.messages.find((x) => x.id === id && x.local === 'failed');
     if (!m) return;
     this.patchMessage(id, { local: 'sending' });
-    await this.deliver(id, m.body);
+    await this.deliver(id, m.body, m.files);
   }
 
-  private async deliver(id: string, body: string) {
+  /** Uploads files the visitor picked, dropped or pasted; each one shows while it uploads. */
+  attach(files: File[]) {
+    const config = this.state.config;
+    if (!config?.allow_attachments || files.length === 0) return;
+    const room = MAX_FILES - this.state.drafts.length;
+    const max = config.max_bytes ?? 0;
+    const fits = files.slice(0, Math.max(room, 0)).filter((f) => !max || f.size <= max);
+    const error: MessageKey | null =
+      files.length > room ? 'files.tooMany' : fits.length < Math.min(files.length, room) ? 'files.tooLarge' : null;
+    const added = fits.map((f) => ({ key: this.d.newId(), name: f.name, state: 'uploading' as const, raw: f }));
+    this.set({ drafts: [...this.state.drafts, ...added.map(({ raw: _r, ...d }) => d)], error });
+    for (const d of added) void this.upload(d.key, d.raw);
+  }
+
+  private async upload(key: string, raw: File) {
     try {
-      const sent = await this.api.send(id, body);
+      const file = await this.api.upload(raw);
+      this.patchDraft(key, { state: 'ready', file });
+    } catch (e) {
+      this.patchDraft(key, { state: 'failed' });
+      this.fail(e);
+    }
+  }
+
+  private patchDraft(key: string, patch: Partial<Draft>) {
+    this.set({ drafts: this.state.drafts.map((d) => (d.key === key ? { ...d, ...patch } : d)) });
+  }
+
+  removeDraft(key: string) {
+    this.set({ drafts: this.state.drafts.filter((d) => d.key !== key) });
+  }
+
+  /** A local address of a file of the conversation, read once with the visitor's token. */
+  fileUrl(id: string): Promise<string> {
+    let url = this.urls.get(id);
+    if (!url) {
+      url = this.api.content(id).then((b) => URL.createObjectURL(b));
+      url.catch(() => this.urls.delete(id));
+      this.urls.set(id, url);
+    }
+    return url;
+  }
+
+  private async deliver(id: string, body: string, files: ApiFile[]) {
+    try {
+      const sent = files.length
+        ? await this.api.send(
+            id,
+            body,
+            files.map((f) => f.id),
+          )
+        : await this.api.send(id, body);
       if (!sent.message || !sent.conversation_id) {
         // The contact is blocked: the message is kept but goes nowhere; nothing is shown.
         this.patchMessage(id, { local: undefined });
@@ -365,6 +458,11 @@ export class Controller {
   private fail(e: unknown) {
     if (!(e instanceof ApiError)) {
       this.set({ error: 'error.generic' });
+      return;
+    }
+    const file = FILE_ERRORS[e.code];
+    if (file) {
+      this.set({ error: file });
       return;
     }
     switch (e.code) {

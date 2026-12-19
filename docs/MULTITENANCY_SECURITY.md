@@ -100,7 +100,7 @@ The suite of spec 0005 lives in `tests/isolation`. It attacks, from an admin of 
 
 ### Adding something new
 - **Operation or job:** declare it in the registry file of its module (`tests/isolation/<module>.go`; a new module adds its file to `Modules()` in `registry.go`). An operation is `Tenant`, `User` or `Public`; a `User` or `Public` one says whether it receives a company and, if so, brings its own `Attack`; if it has other ids, `NotACompany` says why. An operation on the active company uses the `TenantForbidden` response for its 403 in the contract (or lives under `/api/v1/tenant`): that is how a wrong classification is caught. A job is `TenantJob` (with `Args`) or `SystemJob`. `make check` fails and names what is missing, without Docker.
-- **Example data:** `Body` is a valid request; `PathIDs` and `BodyIDs` say which object goes in each id.
+- **Example data:** `Body` is a valid request (`Upload` instead, for a multipart file upload); `PathIDs` and `BodyIDs` say which object goes in each id.
 - **Table with `tenant_id`:** seed rows in the module's `Seed`, or `make test-int` fails and names the table. Foreign keys between tenant tables include `tenant_id`.
 - **Table without `tenant_id`:** add it with its reason to `globalTables` in `internal/platform/tx/schema_integration_test.go`.
 - **Valkey:** keys are rate limit counters or start with `t:<tenant_id>:`.
@@ -119,7 +119,7 @@ Each spec that makes one of the pending cases possible adds it and updates this 
 | The active-account unique index sees other companies' rows under RLS (`ON CONFLICT DO NOTHING` detects them) | **Covered** | 0008 `integrations` |
 | Tenant A cannot fetch a Tenant B contact by guessed UUID | The general rule for ids will require it | 0007 `contacts` |
 | Tenant A cannot send a message to a Tenant B conversation | Same | 0012 `messaging` |
-| Tenant A cannot download a Tenant B attachment | No attachments yet | 0012 `messaging` |
+| Tenant A cannot upload to a Tenant B conversation, download a Tenant B file or send a Tenant B upload by guessed UUID (404, or 409 `attachment_not_available` for the send, identical to a missing id); a widget visitor opens only its own uploads and the files of its own conversation, never a note's; objects in the shared bucket are keyed `t/<tenant_id>/a/<id>` | **Covered** | 0029 `attachments` |
 | A worker cannot process a job with mismatched tenant and data | **Covered** | — |
 | Cross-tenant foreign key insertion fails | **Covered** (schema rule) | — |
 | Cache keys cannot collide across tenants | **Covered** | — |

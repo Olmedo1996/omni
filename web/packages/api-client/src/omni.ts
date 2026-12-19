@@ -18,6 +18,7 @@ import type {
   ApplyMacroRequest,
   AssignConversationRequest,
   AssignmentQueue,
+  AttachmentSettings,
   AuthDomain,
   AuthDomainList,
   AuthProvider,
@@ -130,6 +131,8 @@ import type {
   UpdateReplyRequest,
   UpdateTeamRequest,
   UpdateTenantRequest,
+  UploadConversationFileBody,
+  UploadedAttachment,
   ValidationFailedResponse,
   WebchatInstall,
   WebchatSettings,
@@ -7580,7 +7583,7 @@ export const getSendConversationMessageUrl = (id: string,) => {
 }
 
 /**
- * Permission conversations.write. Requires X-CSRF-Token. Idempotent per client_message_id: a retry returns the first message (200) instead of a duplicate (201). A message (kind message) is queued for delivery and starts as pending; a note is only stored. A resolved conversation is a 409 conversation_resolved (reopen it first); a blocked contact is a 409 contact_not_writable. On a channel with a reply window (spec 0020) free text with the window closed is a 422 reply_window_closed; a template (kind template) can always be sent: a template the account does not have approved is a 422 template_not_found and missing or extra variables a 422 template_variables. A channel without templates answers kind template with 422 capability_unsupported; the provider being unreachable while checking the template is a 503 provider_unavailable, credentials the provider rejected a 409 credentials_invalid and a disconnected inbox a 409 not_connected. Text longer than the channel allows is a 422 invalid_message.
+ * Permission conversations.write. Requires X-CSRF-Token. Idempotent per client_message_id: a retry returns the first message (200) instead of a duplicate (201). A message (kind message) is queued for delivery and starts as pending; a note is only stored. A resolved conversation is a 409 conversation_resolved (reopen it first); a blocked contact is a 409 contact_not_writable. On a channel with a reply window (spec 0020) free text with the window closed is a 422 reply_window_closed; a template (kind template) can always be sent: a template the account does not have approved is a 422 template_not_found and missing or extra variables a 422 template_variables. A channel without templates answers kind template with 422 capability_unsupported; the provider being unreachable while checking the template is a 503 provider_unavailable, credentials the provider rejected a 409 credentials_invalid and a disconnected inbox a 409 not_connected. Text longer than the channel allows is a 422 invalid_message. Files (spec 0029): attachment_ids that are not ready uploads of the person in this conversation, or already sent, are a 409 attachment_not_available and nothing is stored; a file the channel cannot send (for example an image over 5 MB on WhatsApp) is a 422 attachment_not_supported_by_channel whose meta.attachment_id names the file.
  * @summary Send a message or write an internal note
  */
 export const sendConversationMessage = async (id: string,
@@ -7592,6 +7595,241 @@ export const sendConversationMessage = async (id: string,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(sendMessageRequest)
+  }
+);}
+
+
+
+export type uploadConversationFileResponse201 = {
+  data: UploadedAttachment
+  status: 201
+}
+
+export type uploadConversationFileResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type uploadConversationFileResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type uploadConversationFileResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type uploadConversationFileResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type uploadConversationFileResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type uploadConversationFileResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type uploadConversationFileResponse415 = {
+  data: Problem
+  status: 415
+}
+
+export type uploadConversationFileResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type uploadConversationFileResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type uploadConversationFileResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type uploadConversationFileResponseSuccess = (uploadConversationFileResponse201) & {
+  headers: Headers;
+};
+export type uploadConversationFileResponseError = (uploadConversationFileResponse400 | uploadConversationFileResponse401 | uploadConversationFileResponse403 | uploadConversationFileResponse404 | uploadConversationFileResponse409 | uploadConversationFileResponse413 | uploadConversationFileResponse415 | uploadConversationFileResponse422 | uploadConversationFileResponse429 | uploadConversationFileResponse503) & {
+  headers: Headers;
+};
+
+export type uploadConversationFileResponse = (uploadConversationFileResponseSuccess | uploadConversationFileResponseError)
+
+export const getUploadConversationFileUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/uploads`
+}
+
+/**
+ * Permission conversations.write. Requires X-CSRF-Token. One file in the part named file. The file is checked by its first bytes, stored and kept without a message: send it with attachment_ids on POST /conversations/{id}/messages. An upload not sent within 24 hours is deleted. A file over the limit is a 413 attachment_too_large with meta.max_bytes; a type not allowed (HTML, SVG, executables and anything outside spec 0029 §5.3) a 415 attachment_type_not_allowed; an empty file a 422 invalid_attachment; storage not configured or not answering a 503 storage_unavailable.
+ * @summary Upload a file to send in a conversation
+ */
+export const uploadConversationFile = async (id: string,
+    uploadConversationFileBody: UploadConversationFileBody, options?: Parameters<typeof customFetch>[1]): Promise<uploadConversationFileResponse> => {
+    const formData = new FormData();
+formData.append(`file`, uploadConversationFileBody.file);
+
+  return customFetch<uploadConversationFileResponse>(getUploadConversationFileUrl(id),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+export type getAttachmentSettingsResponse200 = {
+  data: AttachmentSettings
+  status: 200
+}
+
+export type getAttachmentSettingsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getAttachmentSettingsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getAttachmentSettingsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getAttachmentSettingsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getAttachmentSettingsResponseSuccess = (getAttachmentSettingsResponse200) & {
+  headers: Headers;
+};
+export type getAttachmentSettingsResponseError = (getAttachmentSettingsResponse401 | getAttachmentSettingsResponse403 | getAttachmentSettingsResponse409 | getAttachmentSettingsResponse429) & {
+  headers: Headers;
+};
+
+export type getAttachmentSettingsResponse = (getAttachmentSettingsResponseSuccess | getAttachmentSettingsResponseError)
+
+export const getGetAttachmentSettingsUrl = () => {
+
+
+
+
+  return `/api/v1/attachments/settings`
+}
+
+/**
+ * Permission conversations.read. Whether files can be uploaded, the size limit of one file and the map tiles the dashboard draws locations with (spec 0029).
+ * @summary Limits of files and maps
+ */
+export const getAttachmentSettings = async ( options?: Parameters<typeof customFetch>[1]): Promise<getAttachmentSettingsResponse> => {
+
+  return customFetch<getAttachmentSettingsResponse>(getGetAttachmentSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getAttachmentContentResponse200 = {
+  data: Blob
+  status: 200
+}
+
+export type getAttachmentContentResponse206 = {
+  data: Blob
+  status: 206
+}
+
+export type getAttachmentContentResponse302 = {
+  data: void
+  status: 302
+}
+
+export type getAttachmentContentResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getAttachmentContentResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getAttachmentContentResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getAttachmentContentResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type getAttachmentContentResponse416 = {
+  data: void
+  status: 416
+}
+
+export type getAttachmentContentResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getAttachmentContentResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type getAttachmentContentResponseSuccess = (getAttachmentContentResponse200 | getAttachmentContentResponse206) & {
+  headers: Headers;
+};
+export type getAttachmentContentResponseError = (getAttachmentContentResponse302 | getAttachmentContentResponse401 | getAttachmentContentResponse403 | getAttachmentContentResponse404 | getAttachmentContentResponse409 | getAttachmentContentResponse416 | getAttachmentContentResponse429 | getAttachmentContentResponse503) & {
+  headers: Headers;
+};
+
+export type getAttachmentContentResponse = (getAttachmentContentResponseSuccess | getAttachmentContentResponseError)
+
+export const getGetAttachmentContentUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/attachments/${id}/content`
+}
+
+/**
+ * Permission conversations.read and access to the conversation of the file (otherwise 404). Serves the file with its detected type, X-Content-Type-Options nosniff and Content-Security-Policy sandbox; anything but images, audio and video comes as Content-Disposition attachment with the sanitized name. Honors Range (206). When S3_PUBLIC_ENDPOINT is set it redirects (302) to a link valid for 5 minutes. A file still downloading or that failed is a 409 attachment_not_ready.
+ * @summary Open or download a file
+ */
+export const getAttachmentContent = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<getAttachmentContentResponse> => {
+
+  return customFetch<getAttachmentContentResponse>(getGetAttachmentContentUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

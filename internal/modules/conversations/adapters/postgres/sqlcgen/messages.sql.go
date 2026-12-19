@@ -23,7 +23,7 @@ WHERE tenant_id = $4 AND connection_id = $5 AND provider_message_id = $6
       ELSE (CASE delivery_status WHEN 'pending' THEN 0 WHEN 'unknown' THEN 0 WHEN 'sent' THEN 1 WHEN 'delivered' THEN 2 WHEN 'read' THEN 3 ELSE 9 END)
          < (CASE $1::text WHEN 'sent' THEN 1 WHEN 'delivered' THEN 2 WHEN 'read' THEN 3 ELSE 9 END)
   END
-RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable
+RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address
 `
 
 type AdvanceDeliveryParams struct {
@@ -72,6 +72,10 @@ func (q *Queries) AdvanceDelivery(ctx context.Context, arg AdvanceDeliveryParams
 		&i.TemplateVariables,
 		&i.PricingCategory,
 		&i.Billable,
+		&i.LocationLatitude,
+		&i.LocationLongitude,
+		&i.LocationName,
+		&i.LocationAddress,
 	)
 	return i, err
 }
@@ -112,7 +116,7 @@ func (q *Queries) AllocateSeq(ctx context.Context, arg AllocateSeqParams) (int64
 }
 
 const getMessage = `-- name: GetMessage :one
-SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable FROM messages WHERE tenant_id = $1 AND id = $2
+SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address FROM messages WHERE tenant_id = $1 AND id = $2
 `
 
 type GetMessageParams struct {
@@ -146,6 +150,10 @@ func (q *Queries) GetMessage(ctx context.Context, arg GetMessageParams) (Message
 		&i.TemplateVariables,
 		&i.PricingCategory,
 		&i.Billable,
+		&i.LocationLatitude,
+		&i.LocationLongitude,
+		&i.LocationName,
+		&i.LocationAddress,
 	)
 	return i, err
 }
@@ -153,11 +161,14 @@ func (q *Queries) GetMessage(ctx context.Context, arg GetMessageParams) (Message
 const insertMessage = `-- name: InsertMessage :one
 INSERT INTO messages (id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id,
                       client_message_id, connection_id, provider_message_id, delivery_status,
-                      content_type, template_name, template_language, template_variables, created_at, updated_at)
+                      content_type, template_name, template_language, template_variables,
+                      location_latitude, location_longitude, location_name, location_address, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
         $10, $11, $12, $13,
-        $14, $15, $16, $17, $18, $18)
-RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable
+        $14, $15, $16, $17,
+        $18::double precision, $19::double precision,
+        $20::text, $21::text, $22, $22)
+RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address
 `
 
 type InsertMessageParams struct {
@@ -178,6 +189,10 @@ type InsertMessageParams struct {
 	TemplateName      *string
 	TemplateLanguage  *string
 	TemplateVariables []byte
+	LocationLatitude  pgtype.Float8
+	LocationLongitude pgtype.Float8
+	LocationName      *string
+	LocationAddress   *string
 	Now               time.Time
 }
 
@@ -200,6 +215,10 @@ func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) (M
 		arg.TemplateName,
 		arg.TemplateLanguage,
 		arg.TemplateVariables,
+		arg.LocationLatitude,
+		arg.LocationLongitude,
+		arg.LocationName,
+		arg.LocationAddress,
 		arg.Now,
 	)
 	var i Message
@@ -226,12 +245,16 @@ func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) (M
 		&i.TemplateVariables,
 		&i.PricingCategory,
 		&i.Billable,
+		&i.LocationLatitude,
+		&i.LocationLongitude,
+		&i.LocationName,
+		&i.LocationAddress,
 	)
 	return i, err
 }
 
 const listMessages = `-- name: ListMessages :many
-SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable FROM messages
+SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address FROM messages
 WHERE tenant_id = $1 AND conversation_id = $2
   AND ($3::bigint = 0 OR seq < $3::bigint)
 ORDER BY seq DESC
@@ -283,6 +306,10 @@ func (q *Queries) ListMessages(ctx context.Context, arg ListMessagesParams) ([]M
 			&i.TemplateVariables,
 			&i.PricingCategory,
 			&i.Billable,
+			&i.LocationLatitude,
+			&i.LocationLongitude,
+			&i.LocationName,
+			&i.LocationAddress,
 		); err != nil {
 			return nil, err
 		}
@@ -295,7 +322,7 @@ func (q *Queries) ListMessages(ctx context.Context, arg ListMessagesParams) ([]M
 }
 
 const lockMessage = `-- name: LockMessage :one
-SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable FROM messages WHERE tenant_id = $1 AND id = $2 FOR UPDATE
+SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address FROM messages WHERE tenant_id = $1 AND id = $2 FOR UPDATE
 `
 
 type LockMessageParams struct {
@@ -329,6 +356,10 @@ func (q *Queries) LockMessage(ctx context.Context, arg LockMessageParams) (Messa
 		&i.TemplateVariables,
 		&i.PricingCategory,
 		&i.Billable,
+		&i.LocationLatitude,
+		&i.LocationLongitude,
+		&i.LocationName,
+		&i.LocationAddress,
 	)
 	return i, err
 }
@@ -339,7 +370,7 @@ SET provider_message_id = $1, connection_id = $2,
     delivery_status = CASE WHEN delivery_status = 'pending' THEN 'sent' ELSE delivery_status END,
     updated_at = $3
 WHERE tenant_id = $4 AND id = $5
-RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable
+RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address
 `
 
 type MarkDispatchedParams struct {
@@ -383,6 +414,10 @@ func (q *Queries) MarkDispatched(ctx context.Context, arg MarkDispatchedParams) 
 		&i.TemplateVariables,
 		&i.PricingCategory,
 		&i.Billable,
+		&i.LocationLatitude,
+		&i.LocationLongitude,
+		&i.LocationName,
+		&i.LocationAddress,
 	)
 	return i, err
 }
@@ -428,7 +463,7 @@ func (q *Queries) MarkUnknown(ctx context.Context, arg MarkUnknownParams) error 
 }
 
 const messageByClientID = `-- name: MessageByClientID :one
-SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable FROM messages WHERE tenant_id = $1 AND conversation_id = $2 AND client_message_id = $3
+SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address FROM messages WHERE tenant_id = $1 AND conversation_id = $2 AND client_message_id = $3
 `
 
 type MessageByClientIDParams struct {
@@ -463,12 +498,16 @@ func (q *Queries) MessageByClientID(ctx context.Context, arg MessageByClientIDPa
 		&i.TemplateVariables,
 		&i.PricingCategory,
 		&i.Billable,
+		&i.LocationLatitude,
+		&i.LocationLongitude,
+		&i.LocationName,
+		&i.LocationAddress,
 	)
 	return i, err
 }
 
 const messageByProviderID = `-- name: MessageByProviderID :one
-SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable FROM messages WHERE tenant_id = $1 AND connection_id = $2 AND provider_message_id = $3
+SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address FROM messages WHERE tenant_id = $1 AND connection_id = $2 AND provider_message_id = $3
 `
 
 type MessageByProviderIDParams struct {
@@ -503,22 +542,34 @@ func (q *Queries) MessageByProviderID(ctx context.Context, arg MessageByProvider
 		&i.TemplateVariables,
 		&i.PricingCategory,
 		&i.Billable,
+		&i.LocationLatitude,
+		&i.LocationLongitude,
+		&i.LocationName,
+		&i.LocationAddress,
 	)
 	return i, err
 }
 
 const replaceUnsupported = `-- name: ReplaceUnsupported :one
-UPDATE messages SET body = $1, content_type = $2, updated_at = $3
-WHERE tenant_id = $4 AND id = $5 AND content_type = 'unsupported'
-RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable
+UPDATE messages SET body = $1, content_type = $2,
+    location_latitude = $3::double precision,
+    location_longitude = $4::double precision,
+    location_name = $5::text, location_address = $6::text,
+    updated_at = $7
+WHERE tenant_id = $8 AND id = $9 AND content_type = 'unsupported'
+RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address
 `
 
 type ReplaceUnsupportedParams struct {
-	Body        string
-	ContentType string
-	Now         time.Time
-	TenantID    uuid.UUID
-	ID          uuid.UUID
+	Body              string
+	ContentType       string
+	LocationLatitude  pgtype.Float8
+	LocationLongitude pgtype.Float8
+	LocationName      *string
+	LocationAddress   *string
+	Now               time.Time
+	TenantID          uuid.UUID
+	ID                uuid.UUID
 }
 
 // A provider resends, with the same id, a message it first delivered as unsupported (spec
@@ -527,6 +578,10 @@ func (q *Queries) ReplaceUnsupported(ctx context.Context, arg ReplaceUnsupported
 	row := q.db.QueryRow(ctx, replaceUnsupported,
 		arg.Body,
 		arg.ContentType,
+		arg.LocationLatitude,
+		arg.LocationLongitude,
+		arg.LocationName,
+		arg.LocationAddress,
 		arg.Now,
 		arg.TenantID,
 		arg.ID,
@@ -555,8 +610,35 @@ func (q *Queries) ReplaceUnsupported(ctx context.Context, arg ReplaceUnsupported
 		&i.TemplateVariables,
 		&i.PricingCategory,
 		&i.Billable,
+		&i.LocationLatitude,
+		&i.LocationLongitude,
+		&i.LocationName,
+		&i.LocationAddress,
 	)
 	return i, err
+}
+
+const setMessageContentType = `-- name: SetMessageContentType :exec
+UPDATE messages SET content_type = $1, updated_at = $2
+WHERE tenant_id = $3 AND id = $4
+`
+
+type SetMessageContentTypeParams struct {
+	ContentType string
+	Now         time.Time
+	TenantID    uuid.UUID
+	ID          uuid.UUID
+}
+
+// An outgoing message takes the kind of its first file once the files are linked (spec 0029 §5.3).
+func (q *Queries) SetMessageContentType(ctx context.Context, arg SetMessageContentTypeParams) error {
+	_, err := q.db.Exec(ctx, setMessageContentType,
+		arg.ContentType,
+		arg.Now,
+		arg.TenantID,
+		arg.ID,
+	)
+	return err
 }
 
 const setMessagePricing = `-- name: SetMessagePricing :execrows

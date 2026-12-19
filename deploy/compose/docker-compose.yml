@@ -37,6 +37,16 @@ x-omni-env: &omni-env
   SSO_ENABLED: ${SSO_ENABLED:-false}
   AUTH_HASH_CONCURRENCY: ${AUTH_HASH_CONCURRENCY:-4}
   OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+  # Adjuntos (spec 0029): el S3 de abajo, u otro compatible (AWS, R2, ...) cambiando estas cuatro.
+  S3_ENDPOINT: ${S3_ENDPOINT:-http://s3:9000}
+  S3_REGION: ${S3_REGION:-}
+  S3_ACCESS_KEY: ${S3_ACCESS_KEY:-omni}
+  S3_SECRET_KEY: ${S3_SECRET_KEY:?Falta S3_SECRET_KEY en .env}
+  S3_BUCKET: ${S3_BUCKET:-omni-attachments}
+  S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-}
+  S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-}   # https; descargas por URL firmada en vez de por la API
+  ATTACHMENTS_MAX_MB: ${ATTACHMENTS_MAX_MB:-25}
+  MAP_TILES_URL: ${MAP_TILES_URL:-https://tile.openstreetmap.org/{z}/{x}/{y}.png}
 
 services:
   postgres:
@@ -71,6 +81,39 @@ services:
       retries: 30
     logging: *logging
 
+  # Almacén S3 de los adjuntos (spec 0029). Sin puertos: solo api y worker lo usan.
+  s3:
+    image: rustfs/rustfs:1.0.6
+    restart: unless-stopped
+    command: ["/data"]
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:-omni}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:?Falta S3_SECRET_KEY en .env}
+    volumes: [s3data:/data]                 # los archivos: cópialo con los backups (ver la guía)
+    networks: [data]
+    logging: *logging
+
+  # Crea el bucket de adjuntos si no existe; luego termina.
+  s3-init:
+    image: amazon/aws-cli:2.42.1
+    restart: "no"
+    depends_on: [s3]
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-omni}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?Falta S3_SECRET_KEY en .env}
+      AWS_DEFAULT_REGION: us-east-1
+      BUCKET: ${S3_BUCKET:-omni-attachments}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for i in $$(seq 1 60); do
+          aws --endpoint-url http://s3:9000 s3 ls >/dev/null 2>&1 && break; sleep 1
+        done
+        aws --endpoint-url http://s3:9000 s3api head-bucket --bucket "$$BUCKET" 2>/dev/null \
+          || aws --endpoint-url http://s3:9000 s3 mb "s3://$$BUCKET"
+    networks: [data]
+    logging: *logging
+
   # Aplica las migraciones y asegura el usuario de aplicación de la BD; luego termina.
   migrate:
     image: ${OMNI_IMAGE:-ghcr.io/olmedo1996/omni}:${OMNI_VERSION:?Falta OMNI_VERSION en .env}
@@ -98,6 +141,7 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
       valkey: { condition: service_healthy }
+      s3-init: { condition: service_completed_successfully }
     networks: [data, edge]
     healthcheck:
       test: ["CMD", "/omni", "healthcheck"]
@@ -114,6 +158,7 @@ services:
     environment: *omni-env
     depends_on:
       migrate: { condition: service_completed_successfully }
+      s3-init: { condition: service_completed_successfully }
     networks: [data, edge]                  # edge: salida a WhatsApp, Telegram, SMTP y OIDC
     logging: *logging
 
@@ -166,7 +211,7 @@ services:
 
 networks:
   data:
-    internal: true                          # PostgreSQL y Valkey: sin salida ni puertos
+    internal: true                          # PostgreSQL, Valkey y S3: sin salida ni puertos
   edge:
     ipam:
       config:
@@ -175,5 +220,6 @@ networks:
 volumes:
   pgdata:
   valkeydata:
+  s3data:
   caddy_data:
   caddy_config:

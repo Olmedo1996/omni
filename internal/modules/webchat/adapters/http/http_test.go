@@ -33,6 +33,8 @@ func TestFramePolicy(t *testing.T) {
 	require.Contains(t, p, "frame-ancestors https://shop.example.com:*")
 	require.Contains(t, p, "connect-src 'self' wss://widget.example.com")
 	require.Contains(t, p, "script-src 'self'")
+	// Spec 0029: pictures of the conversation load with the visitor's token and show as blob URLs.
+	require.Contains(t, p, "img-src 'self' data: blob:")
 }
 
 func TestToHTTP(t *testing.T) {

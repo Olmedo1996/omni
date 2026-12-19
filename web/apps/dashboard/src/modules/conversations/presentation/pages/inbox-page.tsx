@@ -1,6 +1,6 @@
 import { AppColumns } from '@omni/ui/components/app-columns';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@omni/ui/components/empty';
-import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { MessageSquareIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -39,8 +39,8 @@ import { neighbor, shortcutFor } from '../../domain/shortcuts';
 import { Composer } from '../components/composer';
 import { ShortcutsHelp } from '../components/shortcuts-help';
 import { Thread } from '../components/thread';
-import { useMarkRead, useSendMessage } from '../hooks/mutations';
-import { useConversation, useConversationList, useThread } from '../hooks/queries';
+import { useMarkRead, useSendMessage, useUploadFile } from '../hooks/mutations';
+import { useConversation, useConversationList, useFileSettings, useThread } from '../hooks/queries';
 import { useRealtime } from '../hooks/realtime';
 import { useAgentTyping } from '../hooks/typing';
 import { BulkBar, type BulkCommand } from './bulk-bar';
@@ -76,6 +76,8 @@ function ReplyingComposer({
   const me = useCurrentUser().data;
   const unresolved = useUnresolvedLabels();
   const typing = useAgentTyping(c.id, c.channel?.typing === true);
+  const fileSettings = useFileSettings().data;
+  const upload = useUploadFile(c.id);
   const values = buildReplyValues({
     contactName: contact?.name,
     contactEmail: contact?.email,
@@ -99,6 +101,7 @@ function ReplyingComposer({
         return send(m);
       }}
       onTyping={typing.typing}
+      files={fileSettings?.enabled ? { maxBytes: fileSettings.maxBytes, upload } : undefined}
     />
   );
 }
@@ -119,6 +122,7 @@ function OpenConversation({
   const conv = useConversation(id);
   const thread = useThread(id);
   const send = useSendMessage(id);
+  const fileSettings = useFileSettings().data;
   const { mutate: markRead } = useMarkRead(id);
   const newest = thread.messages.at(-1)?.seq ?? 0;
   const unread = conv.data?.unread ?? false;
@@ -153,6 +157,8 @@ function OpenConversation({
         hasOlder={thread.hasNextPage}
         loadingOlder={thread.isFetchingNextPage}
         onOlder={() => void thread.fetchNextPage()}
+        tilesUrl={fileSettings?.mapTilesUrl ?? ''}
+        settingsLink={<FileKindsLink inboxId={c.inboxId} />}
       />
       {c.channel?.typing ? <VisitorPresence c={c} /> : null}
       <ReplyingComposer
@@ -163,6 +169,22 @@ function OpenConversation({
         send={(m) => send.mutateAsync(m)}
       />
     </>
+  );
+}
+
+/** For an admin of the inbox, the way to the kinds of file it accepts (spec 0029 §9). */
+function FileKindsLink({ inboxId }: { inboxId: string }) {
+  const { t } = useTranslation();
+  const inbox = useInbox(inboxId).data;
+  if (inbox?.myAccess !== 'admin') return null;
+  return (
+    <Link
+      to="/settings/inboxes/$inboxId"
+      params={{ inboxId }}
+      className="text-xs font-medium underline underline-offset-2"
+    >
+      {t('attachments.files.changeKinds')}
+    </Link>
   );
 }
 

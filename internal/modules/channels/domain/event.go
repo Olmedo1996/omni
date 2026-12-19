@@ -8,8 +8,10 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // HTTP headers of a signed webhook.
@@ -111,6 +113,57 @@ type InboundEvent struct {
 	// Pricing of a delivery state as the provider reports it (KindStatus only).
 	PricingCategory string `json:"pricing_category,omitempty"`
 	Billable        *bool  `json:"billable,omitempty"`
+	// Media are the files of the message, still at the provider (spec 0029); omni
+	// downloads them later, outside the webhook.
+	Media []InboundMedia `json:"media,omitempty"`
+	// Location is the place of a ContentLocation message, when its coordinates are valid.
+	Location *InboundLocation `json:"location,omitempty"`
+}
+
+// InboundMedia is a file of an inbound message, as the provider describes it.
+type InboundMedia struct {
+	// Ref is the provider's id of the file (Meta media id, Telegram file_id).
+	Ref      string `json:"ref"`
+	Filename string `json:"filename,omitempty"`
+	MimeType string `json:"mime_type,omitempty"`
+	Size     int64  `json:"size,omitempty"`
+	// Class is the provider's own class: image, audio, voice, video, document, sticker or
+	// animation.
+	Class string `json:"class,omitempty"`
+}
+
+// InboundLocation is a place a contact shared.
+type InboundLocation struct {
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
+	Name      string  `json:"name,omitempty"`
+	Address   string  `json:"address,omitempty"`
+}
+
+// Limits of the media and location of an event.
+const (
+	MaxMedia         = 10
+	MaxMediaRefLen   = 1024
+	MaxMediaNameLen  = 1024
+	MaxLocationField = 255
+)
+
+// NewLocation returns the place if its coordinates are in range (spec 0029 §4); name and
+// address are trimmed and cut to MaxLocationField characters. Out of range is nil: the
+// message keeps its text without a map.
+func NewLocation(lat, lng float64, name, address string) *InboundLocation {
+	if math.IsNaN(lat) || math.IsNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180 {
+		return nil
+	}
+	return &InboundLocation{Latitude: lat, Longitude: lng, Name: cut(name, MaxLocationField), Address: cut(address, MaxLocationField)}
+}
+
+func cut(s string, n int) string {
+	s = strings.TrimSpace(strings.ToValidUTF8(s, ""))
+	if utf8.RuneCountInString(s) > n {
+		s = strings.TrimSpace(string([]rune(s)[:n]))
+	}
+	return s
 }
 
 // Content types of an inbound message. Only text is fully supported; the rest are shown as
@@ -158,6 +211,16 @@ func (e InboundEvent) Validate() error {
 		return bad("content_type")
 	case len(e.FailureCode) > MaxCodeLen || len(e.PricingCategory) > MaxCodeLen:
 		return bad("status details")
+	case len(e.Media) > MaxMedia:
+		return bad("media")
+	case e.Location != nil && NewLocation(e.Location.Latitude, e.Location.Longitude, "", "") == nil:
+		return bad("location")
+	}
+	for _, m := range e.Media {
+		if m.Ref == "" || len(m.Ref) > MaxMediaRefLen || len(m.Filename) > MaxMediaNameLen || len(m.MimeType) > MaxCodeLen ||
+			len(m.Class) > MaxCodeLen || m.Size < 0 {
+			return bad("media")
+		}
 	}
 	switch e.Kind {
 	case KindMessage, KindEcho:

@@ -1,7 +1,7 @@
 import { Button } from '@omni/ui/components/button';
 import { FormError } from '@omni/ui/components/form-alert';
 import { Textarea } from '@omni/ui/components/textarea';
-import { ClockIcon, FileTextIcon, MessageSquareTextIcon } from 'lucide-react';
+import { ClockIcon, FileTextIcon, MessageSquareTextIcon, PaperclipIcon } from 'lucide-react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -10,12 +10,16 @@ import {
   type OutgoingMessage,
   type ReplyWindow,
   type TemplateToSend,
+  type UploadedFile,
   windowAt,
 } from '../../domain/conversation';
-import { NewMessagesError } from '../../domain/errors';
+import { AttachmentNotSupportedError, NewMessagesError } from '../../domain/errors';
 import { cx as cn } from '../view-models/classes';
 import { useDateText } from '../view-models/dates';
+import { addDrafts, canSend, type DraftFile, draftIds, markUnsupported, settleDraft } from '../view-models/drafts';
+import { useBytesText } from '../view-models/files';
 import { errorMessage } from '../view-models/messages';
+import { ComposerFiles } from './composer-files';
 
 /** Longest text the composer takes when the channel sets no limit (messages.body). */
 const MAX_BODY = 20000;
@@ -92,6 +96,13 @@ interface Slash {
   query: string;
 }
 
+/** How the composer uploads files (spec 0029); absent when the storage is off. */
+export interface ComposerFilesSlot {
+  /** Size limit of one file, in bytes. */
+  maxBytes: number;
+  upload: (file: File) => Promise<UploadedFile>;
+}
+
 function slashAt(text: string, caret: number): Slash | null {
   const start = text.lastIndexOf('\n', caret - 1) + 1;
   const m = /^\/([a-z0-9_-]*)$/i.exec(text.slice(start, caret));
@@ -109,6 +120,7 @@ export function Composer({
   openReplies,
   send,
   onTyping,
+  files: filesSlot,
 }: {
   lastSeenSeq: number;
   disabledHint: string | null;
@@ -125,6 +137,7 @@ export function Composer({
   send: (m: OutgoingMessage) => Promise<unknown>;
   /** Called as the person writes a reply, never a note: the contact may see them typing. */
   onTyping?: () => void;
+  files?: ComposerFilesSlot;
 }) {
   const { t } = useTranslation();
   const [kind, setKind] = useState<MessageKind>('message');
@@ -140,6 +153,13 @@ export function Composer({
   const [slash, setSlash] = useState<Slash | null>(null);
   const [inserted, setInserted] = useState<string[]>([]);
   const [confirming, setConfirming] = useState<string[]>([]);
+  const [files, setFiles] = useState<DraftFile[]>([]);
+  const filesNow = useRef<DraftFile[]>([]);
+  filesNow.current = files;
+  const [notice, setNotice] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const filePicker = useRef<HTMLInputElement>(null);
+  const bytes = useBytesText();
 
   // The palette's "Insert reply…": a `/` on a new line and the menu open.
   const asked = useRef(openReplies);
@@ -173,6 +193,40 @@ export function Composer({
     });
   }
 
+  /** Adds picked, dropped or pasted files and starts uploading each one. */
+  const addFiles = (list: readonly File[]) => {
+    if (!filesSlot || list.length === 0) return;
+    const byKey = new Map<string, File>(list.map((file) => [crypto.randomUUID(), file]));
+    const picked = [...byKey].map(([key, file]) => ({ key, name: file.name || 'archivo', size: file.size }));
+    const r = addDrafts(filesNow.current, picked, filesSlot.maxBytes);
+    filesNow.current = r.files;
+    setFiles(r.files);
+    setNotice(
+      [
+        r.tooLarge.length > 0
+          ? t('attachments.files.tooLarge', { names: r.tooLarge.join(', '), max: bytes(filesSlot.maxBytes) })
+          : '',
+        r.overCount > 0 ? t('attachments.files.tooMany', { count: r.overCount }) : '',
+      ]
+        .filter(Boolean)
+        .join(' ') || null,
+    );
+    setError(null);
+    for (const p of r.started) {
+      const file = byKey.get(p.key);
+      if (!file) continue;
+      filesSlot.upload(file).then(
+        (u) => setFiles((cur) => settleDraft(cur, p.key, u)),
+        (e: unknown) => setFiles((cur) => settleDraft(cur, p.key, { error: e })),
+      );
+    }
+  };
+
+  const removeFile = (key: string) => {
+    setFiles((cur) => cur.filter((f) => f.key !== key));
+    setNotice(null);
+  };
+
   const insert = (text: string, missing: string[]) => {
     if (!slash) return;
     const caret = area.current?.selectionStart ?? body.length;
@@ -189,8 +243,8 @@ export function Composer({
 
   const submit = async (anyway = false) => {
     const text = body.trim();
-    if (!text || busy || closed) return;
-    const left = unresolved?.(text) ?? [];
+    if (!canSend(text, files) || busy || closed) return;
+    const left = text ? (unresolved?.(text) ?? []) : [];
     if (left.length > 0 && !anyway) {
       setConfirming(left);
       return;
@@ -199,12 +253,22 @@ export function Composer({
     setBusy(true);
     setError(null);
     try {
-      await send({ kind, body: text, clientMessageId: draftId.current, lastSeenSeq });
+      const attachmentIds = draftIds(files);
+      await send({
+        kind,
+        body: text,
+        ...(attachmentIds.length > 0 ? { attachmentIds } : {}),
+        clientMessageId: draftId.current,
+        lastSeenSeq,
+      });
       setBody('');
+      setFiles([]);
+      setNotice(null);
       setInserted([]);
       draftId.current = crypto.randomUUID();
     } catch (e) {
       setError(e);
+      if (e instanceof AttachmentNotSupportedError) setFiles((cur) => markUnsupported(cur, e.attachmentId));
       // The text stays; only a rejected-by-content error needs a new idempotency key.
       if (e instanceof NewMessagesError) draftId.current = crypto.randomUUID();
     } finally {
@@ -225,12 +289,27 @@ export function Composer({
   return (
     <>
       <form
-        className="flex flex-col gap-2 border-t p-3"
+        className={cn('flex flex-col gap-2 border-t p-3', dragging && 'bg-muted/60 ring-2 ring-primary ring-inset')}
         onSubmit={(e) => {
           e.preventDefault();
           void submit();
         }}
+        onDragOver={(e) => {
+          if (!filesSlot || closed || !e.dataTransfer.types.includes('Files')) return;
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+        }}
+        onDrop={(e) => {
+          if (!filesSlot || closed) return;
+          e.preventDefault();
+          setDragging(false);
+          addFiles([...e.dataTransfer.files]);
+        }}
       >
+        {dragging ? <p className="sr-only">{t('conversations.composer.dropHere')}</p> : null}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <fieldset aria-label={t('conversations.composer.label')} className="m-0 min-w-0 flex gap-1">
             {(['message', 'note'] as const).map((k) => (
@@ -261,7 +340,8 @@ export function Composer({
             ) : null}
           </div>
         ) : (
-          <div className="relative">
+          <div className="relative flex flex-col gap-2">
+            <ComposerFiles files={files} onRemove={removeFile} />
             {menuOpen
               ? replyMenu({
                   query: slash.query,
@@ -290,6 +370,13 @@ export function Composer({
                 track(e.target.value, e.target.selectionStart);
               }}
               onSelect={(e) => track(e.currentTarget.value, e.currentTarget.selectionStart)}
+              onPaste={(e) => {
+                // A pasted screenshot becomes a file; text copied with a picture of itself stays text.
+                const pasted = [...e.clipboardData.files];
+                if (!filesSlot || pasted.length === 0 || e.clipboardData.getData('text/plain') !== '') return;
+                e.preventDefault();
+                addFiles(pasted);
+              }}
               onBlur={() => setSlash(null)}
               onKeyDown={(e) => {
                 const modified = e.ctrlKey || e.metaKey || e.altKey || e.shiftKey;
@@ -326,9 +413,39 @@ export function Composer({
             </div>
           </div>
         ) : null}
+        {notice ? (
+          <p role="status" className="text-xs text-amber-700 dark:text-amber-300">
+            {notice}
+          </p>
+        ) : null}
         {error ? <FormError message={errorMessage(t, error)} /> : null}
         {closed ? null : (
           <div className="flex items-center justify-end gap-2">
+            {filesSlot ? (
+              <>
+                <input
+                  ref={filePicker}
+                  type="file"
+                  multiple
+                  hidden
+                  tabIndex={-1}
+                  onChange={(e) => {
+                    addFiles([...(e.target.files ?? [])]);
+                    e.target.value = '';
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="mr-auto"
+                  aria-label={t('conversations.composer.attach')}
+                  title={t('conversations.composer.attach')}
+                  onClick={() => filePicker.current?.click()}
+                >
+                  <PaperclipIcon aria-hidden="true" />
+                </Button>
+              </>
+            ) : null}
             {replyMenu ? (
               <Button type="button" variant="ghost" onClick={startReply}>
                 <MessageSquareTextIcon aria-hidden="true" />
@@ -341,7 +458,7 @@ export function Composer({
                 {t('conversations.templates.open')}
               </Button>
             ) : null}
-            <Button type="submit" disabled={busy || body.trim() === ''}>
+            <Button type="submit" disabled={busy || !canSend(body, files)}>
               {busy ? t('conversations.composer.sending') : t('conversations.composer.send')}
             </Button>
           </div>

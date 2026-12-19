@@ -143,7 +143,7 @@ WebhookRegistration:
       description: When the last attempt ended.
 Inbox:
   type: object
-  required: [id, name, reply_policy, reopen_window_days, sender_name_style, version, archived, member_count, my_access, connection, created_at, auto_assign]
+  required: [id, name, reply_policy, reopen_window_days, sender_name_style, version, archived, member_count, my_access, connection, created_at, auto_assign, incoming_file_kinds]
   properties:
     id:
       type: string
@@ -197,6 +197,14 @@ Inbox:
       maximum: 100
       x-omitempty: true
       description: Spec 0027. Most open or pending conversations of this inbox one person receives automatically. Absent when there is no limit.
+    incoming_file_kinds:
+      type: array
+      items:
+        $ref: "#/FileKind"
+      description: Spec 0029. The kinds of file the inbox accepts from its customers; others are not downloaded.
+FileKind:
+  type: string
+  enum: [image, audio, video, document, archive]
 InboxList:
   type: object
   required: [items]
@@ -272,6 +280,12 @@ UpdateInboxRequest:
       minimum: 0
       maximum: 100
       description: Spec 0027. 1 to 100 sets the limit per person; 0 removes it.
+    incoming_file_kinds:
+      type: array
+      maxItems: 5
+      items:
+        type: string
+      description: Spec 0029. The whole list of kinds of file the inbox accepts from its customers (image, audio, video, document, archive). Another value is refused with 422.
 ReconnectInboxRequest:
   type: object
   description: New credentials for the same account.

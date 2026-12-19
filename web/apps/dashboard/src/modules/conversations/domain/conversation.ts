@@ -162,6 +162,75 @@ export interface Message {
   /** Set when contentType is template. */
   templateName: string | null;
   templateLanguage: string | null;
+  /** The files of the message, in order (spec 0029); empty for a text. */
+  attachments: Attachment[];
+  /** The place of a location message with valid coordinates (spec 0029). */
+  location: Location | null;
+}
+
+/** The kind of a file (spec 0029): what decides how it is shown and whether an inbox accepts it. */
+export type AttachmentKind = 'image' | 'audio' | 'video' | 'document' | 'archive';
+export const ATTACHMENT_KINDS: readonly AttachmentKind[] = ['image', 'audio', 'video', 'document', 'archive'];
+/** pending: an incoming file still downloading. Only a ready one can be opened. */
+export type AttachmentStatus = 'pending' | 'ready' | 'failed';
+export type AttachmentFailure = 'too_large' | 'type_not_allowed' | 'unavailable' | 'kind_not_accepted';
+export const ATTACHMENT_FAILURES: readonly AttachmentFailure[] = [
+  'too_large',
+  'type_not_allowed',
+  'unavailable',
+  'kind_not_accepted',
+];
+
+export interface Attachment {
+  id: string;
+  kind: AttachmentKind;
+  filename: string;
+  contentType: string;
+  /** Bytes; 0 while an incoming file is still downloading. */
+  size: number;
+  status: AttachmentStatus;
+  failureReason: AttachmentFailure | null;
+}
+
+export interface Location {
+  latitude: number;
+  longitude: number;
+  name: string | null;
+  address: string | null;
+}
+
+/** A file the person uploaded and has not sent yet. */
+export type UploadedFile = Omit<Attachment, 'status' | 'failureReason'>;
+
+/** What the company's storage allows (spec 0029). */
+export interface FileSettings {
+  /** Whether files can be uploaded at all (a bucket is configured). */
+  enabled: boolean;
+  /** Size limit of one file, in bytes. */
+  maxBytes: number;
+  /** Tile template ({z}/{x}/{y}) for location maps; empty when maps are off. */
+  mapTilesUrl: string;
+}
+
+/** Most files one message carries (spec 0029 §5). */
+export const MAX_FILES_PER_MESSAGE = 10;
+
+/**
+ * Where the bytes of a file are served. The browser sends the session cookie with it, so an <img>
+ * or <audio> can use it directly; documents come as a download.
+ */
+export function attachmentUrl(id: string): string {
+  return `/api/v1/attachments/${encodeURIComponent(id)}/content`;
+}
+
+/** Links to see a place on the two map sites (spec 0029 §9). */
+export function mapLinks(l: Location): { osm: string; google: string } {
+  const lat = l.latitude.toFixed(6);
+  const lon = l.longitude.toFixed(6);
+  return {
+    osm: `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=16/${lat}/${lon}`,
+    google: `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`,
+  };
 }
 
 export type ConversationFilter = 'mine' | 'unassigned' | 'open' | 'resolved';
@@ -191,6 +260,8 @@ export interface OutgoingMessage {
   body: string;
   /** Required when kind is template. */
   template?: TemplateToSend;
+  /** Uploads of the person in this conversation, in the order to send them (spec 0029). */
+  attachmentIds?: string[];
   /** Stable per draft: sending twice returns the same message (spec 0012). */
   clientMessageId: string;
   lastSeenSeq: number;

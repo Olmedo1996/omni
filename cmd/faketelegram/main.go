@@ -4,6 +4,8 @@
 // inbox with the token it prints (omni registers its webhook on its own), then:
 //
 //	curl -X POST localhost:9098/_fake/inbound -d '{"from":5550001,"name":"Beto","text":"Hola"}'
+//	curl -X POST localhost:9098/_fake/inbound -d '{"from":5550001,"file":"image","caption":"mirá"}'   # also document, audio, archive
+//	curl -X POST localhost:9098/_fake/inbound -d '{"from":5550001,"latitude":-34.6037,"longitude":-58.3816,"place":"Obelisco"}'
 //	curl localhost:9098/_fake/sent
 //	curl -X POST localhost:9098/_fake/token -d '{"ok":false}'   # the token is revoked
 //	curl -X POST localhost:9098/_fake/webhook -d '{"moved":true}'   # someone moved the webhook
@@ -25,9 +27,11 @@ import (
 	"os/signal"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"syscall"
 	"time"
 
+	"github.com/Olmedo1996/omni/internal/modules/channels/samplefiles"
 	"github.com/Olmedo1996/omni/internal/modules/channels/telegram/telegramtest"
 )
 
@@ -75,6 +79,7 @@ func main() {
 }
 
 type fake struct {
+	seq    atomic.Int64
 	tg     *telegramtest.Telegram
 	token  string
 	client *http.Client
@@ -89,21 +94,58 @@ func (f *fake) inbound(w http.ResponseWriter, r *http.Request) {
 		Username string `json:"username"`
 		Text     string `json:"text"`
 		Photo    bool   `json:"photo"`
+		Caption  string `json:"caption"`
+		// File sends a sample file: image, document, audio or archive.
+		File      string   `json:"file"`
+		Latitude  *float64 `json:"latitude"`
+		Longitude *float64 `json:"longitude"`
+		Place     string   `json:"place"`
+		Address   string   `json:"address"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&b); err != nil || b.From <= 0 || (b.Text == "" && !b.Photo) {
-		http.Error(w, `send {"from": 5550001, "name": "Beto", "text": "Hola"} or {"from": 5550001, "photo": true}`,
-			http.StatusBadRequest)
+	err := json.NewDecoder(r.Body).Decode(&b)
+	place := b.Latitude != nil && b.Longitude != nil
+	if err != nil || b.From <= 0 || (b.Text == "" && !b.Photo && b.File == "" && !place) {
+		http.Error(w, `send {"from": 5550001, "name": "Beto", "text": "Hola"}, {"from": 5550001, "file": "image"} or `+
+			`{"from": 5550001, "latitude": -34.6, "longitude": -58.38}`, http.StatusBadRequest)
 		return
+	}
+	if b.Photo {
+		b.File = samplefiles.Image
 	}
 	if b.Name == "" {
 		b.Name = "Contacto " + strconv.FormatInt(b.From, 10)
 	}
-	var extra map[string]any
-	if b.Photo {
-		extra = map[string]any{"photo": []map[string]any{
-			{"file_id": "fake-photo-small", "file_unique_id": "fake-photo-s", "width": 90, "height": 90},
-			{"file_id": "fake-photo", "file_unique_id": "fake-photo-l", "width": 800, "height": 800},
-		}}
+	extra := map[string]any{}
+	if b.Caption != "" {
+		extra["caption"] = b.Caption
+	}
+	if b.File != "" {
+		sample, ok := samplefiles.For(b.File)
+		if !ok {
+			http.Error(w, `file is one of image, document, audio, archive`, http.StatusBadRequest)
+			return
+		}
+		id := "fake-" + b.File + "-" + strconv.FormatInt(f.seq.Add(1), 10)
+		f.tg.AddFile(telegramtest.File{ID: id, Body: sample.Body, MimeType: sample.MimeType})
+		meta := map[string]any{"file_id": id, "file_unique_id": "u" + id, "file_size": len(sample.Body)}
+		switch b.File {
+		case samplefiles.Image:
+			meta["width"], meta["height"] = 64, 64
+			extra["photo"] = []map[string]any{meta}
+		case samplefiles.Audio:
+			meta["mime_type"], meta["duration"] = sample.MimeType, 1
+			extra["voice"] = meta
+		default:
+			meta["mime_type"], meta["file_name"] = sample.MimeType, sample.Filename
+			extra["document"] = meta
+		}
+	}
+	if place {
+		loc := map[string]any{"latitude": *b.Latitude, "longitude": *b.Longitude}
+		extra["location"] = loc
+		if b.Place != "" {
+			extra["venue"] = map[string]any{"location": loc, "title": b.Place, "address": b.Address}
+		}
 	}
 	first, last, _ := strings.Cut(b.Name, " ")
 	update := f.tg.Message(telegramtest.From{ID: b.From, FirstName: first, LastName: last, Username: b.Username}, b.Text, extra)

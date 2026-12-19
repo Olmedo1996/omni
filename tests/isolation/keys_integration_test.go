@@ -14,6 +14,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
+	"github.com/Olmedo1996/omni/internal/modules/attachments"
 	"github.com/Olmedo1996/omni/internal/modules/contacts"
 	"github.com/Olmedo1996/omni/internal/modules/identity"
 	"github.com/Olmedo1996/omni/internal/modules/inboxes"
@@ -97,6 +98,6 @@ func TestValkeyKeys(t *testing.T) {
 		}
 	}
 	expected := slices.Concat([]string{"ip"},
-		slices.Collect(maps.Keys(identity.RateLimits())), slices.Collect(maps.Keys(tenancy.RateLimits())), slices.Collect(maps.Keys(inboxes.RateLimits())), slices.Collect(maps.Keys(contacts.RateLimits())), slices.Collect(maps.Keys(sso.RateLimits())))
+		slices.Collect(maps.Keys(identity.RateLimits())), slices.Collect(maps.Keys(tenancy.RateLimits())), slices.Collect(maps.Keys(inboxes.RateLimits())), slices.Collect(maps.Keys(contacts.RateLimits())), slices.Collect(maps.Keys(sso.RateLimits())), slices.Collect(maps.Keys(attachments.RateLimits())))
 	require.ElementsMatch(t, expected, slices.Collect(maps.Keys(policies)))
 }

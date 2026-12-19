@@ -63,6 +63,8 @@ export const conversations = {
     members: 'Miembros',
   },
   composer: {
+    attach: 'Adjuntar archivos',
+    dropHere: 'Suelta los archivos para adjuntarlos',
     label: 'Escribe tu respuesta',
     placeholder: 'Escribe tu respuesta… (Ctrl+Enter para enviar)',
     notePlaceholder: 'Escribe una nota interna, solo la ve tu equipo…',
@@ -177,10 +179,16 @@ export const conversations = {
     unsupported: 'Mensaje no compatible',
     unsupportedHelp:
       'Omni todavía no puede mostrar este tipo de mensaje. Míralo en el teléfono del contacto o en WhatsApp.',
-    attachmentHelp: 'El archivo adjunto todavía no se descarga en Omni.',
     templateNamed: 'Plantilla {{name}}',
   },
   errors: {
+    attachmentNotAvailable: 'Uno de los archivos ya se envió o no es tuyo. Quítalo y súbelo de nuevo.',
+    attachmentNotReady: 'El archivo todavía no está listo.',
+    attachmentNotSupported:
+      'Este canal no puede enviar el archivo marcado en rojo (muy grande o de un tipo que no admite). Quítalo para enviar.',
+    attachmentTooLarge: 'El archivo supera el tamaño máximo.',
+    attachmentTypeNotAllowed: 'Este tipo de archivo no se puede subir.',
+    storageUnavailable: 'No se pudo guardar el archivo. Inténtalo de nuevo en unos minutos.',
     replyWindowClosed: 'Pasaron más de 24 horas desde el último mensaje del contacto. Envía una plantilla aprobada.',
     templateNotFound: 'Esa plantilla ya no está aprobada. Elige otra.',
     templateVariables: 'Completa todas las variables de la plantilla (hasta 1024 caracteres cada una).',

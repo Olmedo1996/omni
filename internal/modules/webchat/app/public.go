@@ -18,6 +18,11 @@ type PublicConfig struct {
 	Settings  domain.Settings
 	Online    bool
 	Agents    []Agent
+	// Attachments says whether the visitor may attach files now; MaxBytes is the largest
+	// and AcceptedKinds the kinds the inbox takes (spec 0029 §4).
+	Attachments   bool
+	MaxBytes      int64
+	AcceptedKinds []string
 }
 
 // VisitorState is what the widget needs to know of its visitor.
@@ -103,6 +108,10 @@ func (s *Service) OpenSession(ctx context.Context, in SessionInput) (Session, er
 // conversations now, with the names of up to MaxAgents of them.
 func (s *Service) publicConfig(ctx context.Context, sc *scope) (PublicConfig, error) {
 	cfg := PublicConfig{InboxName: sc.inbox.Name, Settings: sc.settings, Agents: []Agent{}}
+	if s.filesOn(sc) {
+		cfg.Attachments, cfg.MaxBytes = true, s.d.Files.MaxBytes()
+		cfg.AcceptedKinds = append([]string{}, sc.inbox.FileKinds...)
+	}
 	members, err := s.d.Inboxes.Members(ctx, sc.inbox.ID)
 	if err != nil {
 		return cfg, err
@@ -216,6 +225,9 @@ type SendInput struct {
 	ClientMessageID uuid.UUID
 	Body            string
 	Meta            domain.Meta
+	// Files are the visitor's uploads to send with the message (spec 0029); the text may
+	// then be empty.
+	Files []uuid.UUID
 }
 
 // Sent is the answer to a message. Ignored: the contact is blocked and the message was
@@ -231,7 +243,11 @@ type Sent struct {
 // Send stores a message of the visitor in its conversation, creating the contact and the
 // conversation if needed, in one transaction (spec 0028 §6).
 func (s *Service) Send(ctx context.Context, c Caller, in SendInput) (Sent, error) {
-	body, err := cleanText(in.Body)
+	clean := cleanText
+	if len(in.Files) > 0 {
+		clean = cleanOptional
+	}
+	body, err := clean(in.Body)
 	if err != nil {
 		return Sent{}, err
 	}
@@ -242,6 +258,9 @@ func (s *Service) Send(ctx context.Context, c Caller, in SendInput) (Sent, error
 	err = s.visit(ctx, c, func(ctx context.Context, sc *scope) error {
 		if err := sc.requireIdentity(); err != nil {
 			return err
+		}
+		if len(in.Files) > 0 && !s.filesOn(sc) {
+			return domain.ErrAttachmentsDisabled
 		}
 		contact, err := s.ensureContact(ctx, sc)
 		if err != nil {
@@ -255,8 +274,10 @@ func (s *Service) Send(ctx context.Context, c Caller, in SendInput) (Sent, error
 			out.Ignored = true
 			return nil
 		}
-		m, conv, created, err := s.d.Conversations.Record(ctx, sc.inbox.ID, contact.ID, sc.widget.ConnectionID,
-			domain.ProviderMessageID(sc.visitor.ID, in.ClientMessageID), body)
+		m, conv, created, err := s.d.Conversations.Record(ctx, Incoming{
+			Inbox: sc.inbox.ID, Contact: contact.ID, Connection: sc.widget.ConnectionID, Visitor: sc.visitor.ID,
+			ProviderID: domain.ProviderMessageID(sc.visitor.ID, in.ClientMessageID), Body: body, Files: in.Files,
+		})
 		if err != nil {
 			return err
 		}

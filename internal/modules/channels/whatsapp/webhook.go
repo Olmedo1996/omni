@@ -137,8 +137,26 @@ type value struct {
 }
 
 type media struct {
+	ID       string `json:"id"`
+	MimeType string `json:"mime_type"`
 	Caption  string `json:"caption"`
 	Filename string `json:"filename"`
+	Voice    bool   `json:"voice"`
+}
+
+// file is the media of a message as an inbound file, or nil without an id.
+func (m media) file(class string) []channels.InboundMedia {
+	if m.ID == "" {
+		return nil
+	}
+	if class == "audio" && m.Voice {
+		class = "voice"
+	}
+	mt, _, _ := strings.Cut(m.MimeType, ";")
+	return []channels.InboundMedia{{
+		Ref: clip(m.ID, channels.MaxIDLen), Filename: clip(m.Filename, 255),
+		MimeType: clip(strings.TrimSpace(mt), channels.MaxCodeLen), Class: class,
+	}}
 }
 
 type message struct {
@@ -294,17 +312,22 @@ func messageEvent(m message, account string, names, bsuids map[string]string) (c
 	case "text":
 		ev.ContentType, ev.Text = channels.ContentText, m.Text.Body
 	case "image":
-		ev.ContentType, ev.Text = channels.ContentImage, m.Image.Caption
+		ev.ContentType, ev.Text, ev.Media = channels.ContentImage, m.Image.Caption, m.Image.file("image")
 	case "video":
-		ev.ContentType, ev.Text = channels.ContentVideo, m.Video.Caption
+		ev.ContentType, ev.Text, ev.Media = channels.ContentVideo, m.Video.Caption, m.Video.file("video")
 	case "audio":
-		ev.ContentType = channels.ContentAudio
+		ev.ContentType, ev.Media = channels.ContentAudio, m.Audio.file("audio")
 	case "sticker":
-		ev.ContentType = channels.ContentSticker
+		ev.ContentType, ev.Media = channels.ContentSticker, m.Sticker.file("sticker")
 	case "document":
-		ev.ContentType, ev.Text = channels.ContentDocument, firstNonEmpty(m.Document.Caption, m.Document.Filename)
+		// The file card shows the name: the text is only the caption (spec 0029).
+		ev.ContentType, ev.Text, ev.Media = channels.ContentDocument, m.Document.Caption, m.Document.file("document")
 	case "location":
+		l := m.Location
 		ev.ContentType, ev.Text = channels.ContentLocation, location(m)
+		if l.Latitude != 0 || l.Longitude != 0 {
+			ev.Location = channels.NewLocation(l.Latitude, l.Longitude, l.Name, l.Address)
+		}
 	case "contacts":
 		var ns []string
 		for _, c := range m.Contacts {

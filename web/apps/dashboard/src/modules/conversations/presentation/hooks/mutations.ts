@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useCallback } from 'react';
 
 import { useContainer } from '@/shared/di/container-context';
 
@@ -120,4 +121,10 @@ export function useBulk() {
     mutationFn: (r: BulkRequest) => c.conversations.bulk(r),
     onSettled: () => void qc.invalidateQueries({ queryKey: CONVERSATIONS_KEY }),
   });
+}
+
+/** Uploads one file to send later in this conversation (spec 0029); each draft file calls it once. */
+export function useUploadFile(conversationId: string) {
+  const c = useContainer();
+  return useCallback((file: File) => c.conversations.upload(conversationId, file), [c, conversationId]);
 }

@@ -228,6 +228,15 @@ function AppearanceForm(props: FormProps) {
             checked={s.endConversation}
             onCheckedChange={(v) => d.change({ endConversation: v })}
           />
+          <div className="flex flex-col gap-1">
+            <CheckboxField
+              id="webchat-allow-attachments"
+              label={t('webchat.appearance.allowAttachments')}
+              checked={s.allowAttachments}
+              onCheckedChange={(v) => d.change({ allowAttachments: v })}
+            />
+            <p className="text-muted-foreground text-sm">{t('webchat.appearance.allowAttachmentsHint')}</p>
+          </div>
         </SaveBar>
       </SectionCard>
       <Preview settings={s} />

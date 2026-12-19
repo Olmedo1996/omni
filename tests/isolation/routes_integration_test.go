@@ -37,7 +37,8 @@ func TestServedRoutesAreTheContract(t *testing.T) {
 	// key of another, a foreign origin) are in internal/modules/webchat.
 	contract = append(contract, "OPTIONS /widget/v1/session", "POST /widget/v1/session", "GET /widget/v1/conversation",
 		"POST /widget/v1/messages", "PATCH /widget/v1/contact", "POST /widget/v1/identify", "POST /widget/v1/seen",
-		"POST /widget/v1/typing", "POST /widget/v1/conversation/resolve", "POST /widget/v1/session/revoke", "GET /widget/v1/ws")
+		"POST /widget/v1/typing", "POST /widget/v1/conversation/resolve", "POST /widget/v1/session/revoke", "GET /widget/v1/ws",
+		"POST /widget/v1/uploads", "GET /widget/v1/attachments/{id}/content")
 	for _, op := range realContract(t) {
 		contract = append(contract, op.Method+" "+op.Path)
 	}

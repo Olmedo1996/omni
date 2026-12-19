@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strconv"
 
+	"github.com/Olmedo1996/omni/internal/modules/attachments"
 	"github.com/Olmedo1996/omni/internal/modules/channels/whatsapp"
 	"github.com/Olmedo1996/omni/internal/modules/conversations"
 	"github.com/Olmedo1996/omni/internal/modules/integrations"
@@ -24,6 +25,7 @@ import (
 type whatsappDeliverer struct {
 	integrations *integrations.Module
 	graph        *whatsapp.Client
+	files        *attachments.Module // spec 0029; nil sends no files
 }
 
 var _ conversations.Deliverer = whatsappDeliverer{}
@@ -43,11 +45,14 @@ func (d whatsappDeliverer) Deliver(ctx context.Context, r conversations.Delivery
 		Graph: d.graph, PhoneNumberID: s.Connection.ExternalID, AccessToken: s.Credentials[whatsapp.FieldAccessToken],
 	}
 	var id string
-	if t := r.Template; t != nil {
+	switch t := r.Template; {
+	case t != nil:
 		id, err = sender.SendTemplate(ctx, r.ContactRef, whatsapp.TemplateSend{
 			Name: t.Name, Language: t.Language, Named: namedVariables(t.Variables), Variables: t.Variables,
 		})
-	} else {
+	case len(r.Files) > 0 && d.files != nil:
+		id, err = deliverFiles(ctx, d.files, r, whatsappFiles{sender: sender, to: r.ContactRef})
+	default:
 		id, err = sender.SendText(ctx, r.ContactRef, r.Body)
 	}
 	if err == nil {
@@ -64,6 +69,10 @@ func (d whatsappDeliverer) failure(ctx context.Context, r conversations.Delivery
 		return &conversations.PermanentError{Code: "invalid_text"}
 	case errors.Is(err, whatsapp.ErrBadTemplate):
 		return &conversations.PermanentError{Code: "invalid_template"}
+	case errors.Is(err, whatsapp.ErrBadMedia):
+		return &conversations.PermanentError{Code: "invalid_media"}
+	case errors.Is(err, conversations.ErrPermanentDelivery):
+		return err // already classified (a file that is no longer there)
 	}
 	e, ok := whatsapp.AsError(err)
 	if !ok {

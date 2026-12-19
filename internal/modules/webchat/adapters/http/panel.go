@@ -143,7 +143,8 @@ func toSettings(s domain.Settings) WebchatSettings {
 		Locale: WebchatSettingsLocale(s.Locale), PrechatEnabled: s.PrechatEnabled, PrechatMessage: s.PrechatMessage,
 		PrechatName: WebchatFieldMode(s.PrechatName), PrechatEmail: WebchatFieldMode(s.PrechatEmail),
 		PrechatPhone: WebchatFieldMode(s.PrechatPhone), EmailCollect: s.EmailCollect,
-		EndConversation: s.EndConversation, AllowedDomains: domains, HmacRequired: s.HMACRequired, Version: s.Version,
+		EndConversation: s.EndConversation, AllowedDomains: domains, HmacRequired: s.HMACRequired,
+		AllowAttachments: s.AllowAttachments, Version: s.Version,
 	}
 }
 
@@ -154,6 +155,7 @@ func fromSettings(w WebchatSettings) domain.Settings {
 		PrechatEnabled: w.PrechatEnabled, PrechatMessage: w.PrechatMessage,
 		PrechatName: domain.FieldMode(w.PrechatName), PrechatEmail: domain.FieldMode(w.PrechatEmail),
 		PrechatPhone: domain.FieldMode(w.PrechatPhone), EmailCollect: w.EmailCollect,
-		EndConversation: w.EndConversation, AllowedDomains: w.AllowedDomains, HMACRequired: w.HmacRequired, Version: w.Version,
+		EndConversation: w.EndConversation, AllowedDomains: w.AllowedDomains, HMACRequired: w.HmacRequired,
+		AllowAttachments: w.AllowAttachments, Version: w.Version,
 	}
 }

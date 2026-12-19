@@ -49,6 +49,10 @@ tags:
     description: |
       Automatic assignment (spec 0027): each person's availability and the queue of conversations
       waiting for an owner in an inbox.
+  - name: attachments
+    description: |
+      Files of conversations (spec 0029): uploads before sending, opening and downloading
+      them, and the limits the dashboard checks before uploading.
   - name: webchat
     description: |
       The web widget of an inbox (spec 0028): its look, the form before the chat, the sites it
@@ -225,6 +229,12 @@ paths:
     $ref: "./paths/conversations.yaml#/conversationEvents"
   /api/v1/conversations/{id}/messages:
     $ref: "./paths/conversations.yaml#/conversationMessages"
+  /api/v1/conversations/{id}/uploads:
+    $ref: "./paths/attachments.yaml#/conversationUploads"
+  /api/v1/attachments/settings:
+    $ref: "./paths/attachments.yaml#/attachmentSettings"
+  /api/v1/attachments/{id}/content:
+    $ref: "./paths/attachments.yaml#/attachmentContent"
   /api/v1/auth/sso/discover:
     $ref: "./paths/sso.yaml#/ssoDiscover"
   /api/v1/auth/sso/tenants/{tenant_id}:
@@ -259,6 +269,16 @@ paths:
     $ref: "./paths/sso.yaml#/mySSOLink"
 components:
   schemas:
+    AttachmentKind:
+      $ref: "./schemas/attachments.yaml#/AttachmentKind"
+    MessageAttachment:
+      $ref: "./schemas/attachments.yaml#/MessageAttachment"
+    MessageLocation:
+      $ref: "./schemas/attachments.yaml#/MessageLocation"
+    UploadedAttachment:
+      $ref: "./schemas/attachments.yaml#/UploadedAttachment"
+    AttachmentSettings:
+      $ref: "./schemas/attachments.yaml#/AttachmentSettings"
     SSOProviderKind:
       $ref: "./schemas/sso.yaml#/SSOProviderKind"
     SSOProviderStatus:

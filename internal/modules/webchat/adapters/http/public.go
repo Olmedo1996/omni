@@ -37,6 +37,7 @@ const (
 	PolicySessionIP = "widget_session_ip"
 	PolicyMessage   = "widget_message"
 	PolicyCall      = "widget_call"
+	PolicyUpload    = "widget_upload"
 )
 
 // Limits are the policies of the widget, for the keyed limiter.
@@ -45,6 +46,7 @@ func Limits() map[string]ratelimit.Limit {
 		PolicySessionIP: {Rate: 60, Period: time.Minute},
 		PolicyMessage:   {Rate: 30, Period: time.Minute},
 		PolicyCall:      {Rate: 300, Period: time.Minute},
+		PolicyUpload:    {Rate: 20, Period: time.Minute},
 	}
 }
 
@@ -53,9 +55,20 @@ type Limiter interface {
 	Allow(ctx context.Context, policy, value string) (allowed bool, retryAfter time.Duration)
 }
 
+// Files reads and serves the files of visitors (spec 0029): the attachments module. Its
+// errors are problems as they go to the visitor.
+type Files interface {
+	// Upload reads the file of the request and stores it as an upload of the visitor.
+	Upload(w http.ResponseWriter, r *http.Request, s app.UploadScope) (app.File, error)
+	// Serve writes the file to w if the scope's check lets the visitor see it.
+	Serve(w http.ResponseWriter, r *http.Request, s app.ReadScope, id uuid.UUID) error
+}
+
 // Server serves /widget/v1.
 type Server struct {
 	Svc *app.Service
+	// Files, when set, serves the uploads and downloads of visitors.
+	Files Files
 	// Origin is scheme://host of the widget: the only origin of the iframe calls.
 	Origin         string
 	Limiter        Limiter
@@ -80,6 +93,10 @@ func (s *Server) Mount(r chi.Router, ws http.Handler) {
 			r.Post("/typing", s.typing)
 			r.Post("/conversation/resolve", s.resolve)
 			r.Post("/session/revoke", s.revoke)
+			if s.Files != nil {
+				r.Post("/uploads", s.upload)
+				r.Get("/attachments/{id}/content", s.content)
+			}
 			if ws != nil {
 				r.Get("/ws", ws.ServeHTTP)
 			}
@@ -203,9 +220,10 @@ func (s *Server) conversation(w http.ResponseWriter, r *http.Request) {
 }
 
 type sendRequest struct {
-	ClientMessageID uuid.UUID `json:"client_message_id"`
-	Body            string    `json:"body"`
-	PageURL         string    `json:"page_url"`
+	ClientMessageID uuid.UUID   `json:"client_message_id"`
+	Body            string      `json:"body"`
+	PageURL         string      `json:"page_url"`
+	AttachmentIDs   []uuid.UUID `json:"attachment_ids"`
 }
 
 func (s *Server) send(w http.ResponseWriter, r *http.Request) {
@@ -219,7 +237,7 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := s.Svc.Send(ctx, c, app.SendInput{
-		ClientMessageID: in.ClientMessageID, Body: in.Body,
+		ClientMessageID: in.ClientMessageID, Body: in.Body, Files: in.AttachmentIDs,
 		Meta: domain.Meta{PageURL: in.PageURL, Browser: Browser(r.UserAgent())},
 	})
 	if err != nil {
@@ -236,6 +254,47 @@ func (s *Server) send(w http.ResponseWriter, r *http.Request) {
 		resp.Message, resp.ConversationID = &m, &out.ConversationID
 	}
 	s.json(w, http.StatusCreated, resp)
+}
+
+// upload stores a file the visitor attaches (spec 0029 §4); the message that carries it
+// comes after.
+func (s *Server) upload(w http.ResponseWriter, r *http.Request) {
+	c := s.caller(r)
+	if !s.allow(w, r, PolicyUpload, c.Token) {
+		return
+	}
+	sc, err := s.Svc.Uploader(r.Context(), c)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	f, err := s.Files.Upload(w, r, sc)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.json(w, http.StatusCreated, toFile(f))
+}
+
+// content serves a file of the visitor's conversation or one of its own uploads.
+func (s *Server) content(w http.ResponseWriter, r *http.Request) {
+	c := s.caller(r)
+	if !s.allow(w, r, PolicyCall, c.Token) {
+		return
+	}
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		s.fail(w, r, httpx.NewError(http.StatusNotFound, "not_found", ""))
+		return
+	}
+	sc, err := s.Svc.Reader(r.Context(), c)
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if err := s.Files.Serve(w, r, sc, id); err != nil {
+		s.fail(w, r, err)
+	}
 }
 
 type contactRequest struct {
@@ -404,6 +463,8 @@ const (
 	CodeEndDisabled      = "end_disabled"
 	CodeResolved         = "conversation_resolved"
 	CodeVersionConflict  = "version_conflict"
+	CodeAttachmentsOff   = "attachments_disabled"
+	CodeNotAvailable     = "attachment_not_available"
 	detailSessionInvalid = "The widget key or the visitor session is not valid. Open a new session."
 )
 
@@ -434,6 +495,10 @@ func ToHTTP(err error) error {
 		return httpx.NewError(http.StatusNotFound, CodeNotFound, "")
 	case errors.Is(err, domain.ErrConversationResolved):
 		return httpx.NewError(http.StatusConflict, CodeResolved, "")
+	case errors.Is(err, domain.ErrAttachmentsDisabled):
+		return httpx.NewError(http.StatusForbidden, CodeAttachmentsOff, "This widget does not take files.")
+	case errors.Is(err, domain.ErrAttachmentNotAvailable):
+		return httpx.NewError(http.StatusConflict, CodeNotAvailable, "A file of the message is not an upload of yours ready to send.")
 	case errors.Is(err, domain.ErrVersionConflict):
 		return httpx.NewError(http.StatusConflict, CodeVersionConflict, "The settings changed since you read them.")
 	}

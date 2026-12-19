@@ -146,3 +146,56 @@ export class MacroChangedError extends Error {
     this.name = 'MacroChangedError';
   }
 }
+
+/** A file is not a ready upload of the person here, or was already sent (409 attachment_not_available). */
+export class AttachmentNotAvailableError extends Error {
+  constructor() {
+    super('attachment not available');
+    this.name = 'AttachmentNotAvailableError';
+  }
+}
+
+/** The file is still downloading or failed (409 attachment_not_ready). */
+export class AttachmentNotReadyError extends Error {
+  constructor() {
+    super('attachment not ready');
+    this.name = 'AttachmentNotReadyError';
+  }
+}
+
+/**
+ * The channel cannot send one of the files, too large or of a type it does not take
+ * (422 attachment_not_supported_by_channel). `attachmentId` names it when the backend says which.
+ */
+export class AttachmentNotSupportedError extends Error {
+  readonly attachmentId: string | null;
+  constructor(attachmentId: string | null) {
+    super('attachment not supported by the channel');
+    this.name = 'AttachmentNotSupportedError';
+    this.attachmentId = attachmentId;
+  }
+}
+
+/** The file is over the size limit (413 attachment_too_large). */
+export class AttachmentTooLargeError extends Error {
+  constructor() {
+    super('attachment too large');
+    this.name = 'AttachmentTooLargeError';
+  }
+}
+
+/** The file's type is refused, for example a web page or a program (415 attachment_type_not_allowed). */
+export class AttachmentTypeNotAllowedError extends Error {
+  constructor() {
+    super('attachment type not allowed');
+    this.name = 'AttachmentTypeNotAllowedError';
+  }
+}
+
+/** The file storage did not answer (503 storage_unavailable). */
+export class StorageUnavailableError extends Error {
+  constructor() {
+    super('storage unavailable');
+    this.name = 'StorageUnavailableError';
+  }
+}

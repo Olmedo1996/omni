@@ -30,6 +30,8 @@ const msg = (id: string, seq: number, over: Partial<Message> = {}): Message => (
   contentType: 'text',
   templateName: null,
   templateLanguage: null,
+  attachments: [],
+  location: null,
   ...over,
 });
 

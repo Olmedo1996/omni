@@ -42,6 +42,7 @@ type wcSettings struct {
 	EndConv        bool     `json:"end_conversation"`
 	AllowedDomains []string `json:"allowed_domains"`
 	HMACRequired   bool     `json:"hmac_required"`
+	AllowFiles     bool     `json:"allow_attachments"`
 }
 
 type wcInstall struct {

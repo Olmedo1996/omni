@@ -79,18 +79,14 @@ type Message struct {
 	VideoNote *file  `json:"video_note,omitempty"`
 	Animation *file  `json:"animation,omitempty"`
 	Voice     *file  `json:"voice,omitempty"`
-	Audio     *audio `json:"audio,omitempty"`
+	Audio     *file  `json:"audio,omitempty"`
 	Document  *file  `json:"document,omitempty"`
-	Sticker   *struct {
-		Emoji string `json:"emoji"`
-	} `json:"sticker,omitempty"`
-	Location *struct {
-		Latitude  float64 `json:"latitude"`
-		Longitude float64 `json:"longitude"`
-	} `json:"location,omitempty"`
-	Venue *struct {
-		Title   string `json:"title"`
-		Address string `json:"address"`
+	Sticker   *file  `json:"sticker,omitempty"`
+	Location  *place `json:"location,omitempty"`
+	Venue     *struct {
+		Location place  `json:"location"`
+		Title    string `json:"title"`
+		Address  string `json:"address"`
 	} `json:"venue,omitempty"`
 	Contact *struct {
 		FirstName string `json:"first_name"`
@@ -98,16 +94,50 @@ type Message struct {
 	} `json:"contact,omitempty"`
 }
 
+// file is any Bot API file object omni reads: PhotoSize, Video, VideoNote, Animation,
+// Voice, Audio, Document and Sticker share these fields.
 type file struct {
 	FileID   string `json:"file_id"`
 	FileName string `json:"file_name,omitempty"`
+	MimeType string `json:"mime_type,omitempty"`
+	FileSize int64  `json:"file_size,omitempty"`
+	Width    int64  `json:"width,omitempty"`
+	Height   int64  `json:"height,omitempty"`
+	Emoji    string `json:"emoji,omitempty"`
 }
 
-type audio struct {
-	FileID    string `json:"file_id"`
-	FileName  string `json:"file_name,omitempty"`
-	Title     string `json:"title,omitempty"`
-	Performer string `json:"performer,omitempty"`
+type place struct {
+	Latitude  float64 `json:"latitude"`
+	Longitude float64 `json:"longitude"`
+}
+
+// media is a file as an inbound file of the given class, or nil without an id.
+func (f *file) media(class string) []channels.InboundMedia {
+	if f == nil || f.FileID == "" || len(f.FileID) > channels.MaxMediaRefLen {
+		return nil
+	}
+	mt, _, _ := strings.Cut(f.MimeType, ";")
+	size := f.FileSize
+	if size < 0 {
+		size = 0
+	}
+	return []channels.InboundMedia{{
+		Ref: f.FileID, Filename: clip(f.FileName, 255),
+		MimeType: clip(strings.TrimSpace(mt), channels.MaxCodeLen), Size: size, Class: class,
+	}}
+}
+
+// largest is the biggest size of a photo: Telegram sends several, the original last.
+func largest(sizes []file) *file {
+	var best *file
+	for i := range sizes {
+		f := &sizes[i]
+		if best == nil || f.Width*f.Height > best.Width*best.Height ||
+			(f.Width*f.Height == best.Width*best.Height && f.FileSize >= best.FileSize) {
+			best = f
+		}
+	}
+	return best
 }
 
 // Parse turns one update into events. Only "message" updates of private chats become an
@@ -149,7 +179,7 @@ func messageEvent(m Message) (channels.InboundEvent, bool) {
 		MessageID:   ref,
 		OccurredAt:  time.Unix(m.Date, 0).UTC(),
 	}
-	ev.ContentType, ev.Text = content(m)
+	content(&ev, m)
 	ev.Text = clip(ev.Text, MaxText)
 	if ev.Validate() != nil {
 		return channels.InboundEvent{}, false
@@ -167,42 +197,48 @@ func contactName(u User) string {
 	return ""
 }
 
-// content maps a message to a content type and its text (spec 0021 §5.3). Order matters:
-// an animation also carries a document.
-func content(m Message) (string, string) {
+// content fills the content type, the text, the files and the place of a message (spec
+// 0021 §5.3, spec 0029). Order matters: an animation also carries a document, and a venue
+// also carries a location. A file's text is only its caption: the file card shows the name.
+func content(ev *channels.InboundEvent, m Message) {
+	ev.Text = m.Caption
 	switch {
 	case m.Text != "":
-		return channels.ContentText, m.Text
+		ev.ContentType, ev.Text = channels.ContentText, m.Text
 	case len(m.Photo) > 0:
-		return channels.ContentImage, m.Caption
-	case m.Animation != nil, m.Video != nil, m.VideoNote != nil:
-		return channels.ContentVideo, m.Caption
-	case m.Voice != nil:
-		return channels.ContentAudio, m.Caption
-	case m.Audio != nil:
-		return channels.ContentAudio, firstNonEmpty(m.Caption, strings.TrimSpace(m.Audio.Performer+" "+m.Audio.Title), m.Audio.FileName)
-	case m.Document != nil:
-		return channels.ContentDocument, firstNonEmpty(m.Caption, m.Document.FileName)
-	case m.Sticker != nil:
-		return channels.ContentSticker, m.Sticker.Emoji
-	case m.Venue != nil:
-		return channels.ContentLocation, joinNonEmpty(", ", m.Venue.Title, m.Venue.Address)
-	case m.Location != nil:
-		return channels.ContentLocation, strconv.FormatFloat(m.Location.Latitude, 'f', 6, 64) + "," +
-			strconv.FormatFloat(m.Location.Longitude, 'f', 6, 64)
-	case m.Contact != nil:
-		return channels.ContentContacts, strings.TrimSpace(m.Contact.FirstName + " " + m.Contact.LastName)
-	}
-	return channels.ContentUnsupported, m.Caption
-}
-
-func firstNonEmpty(ss ...string) string {
-	for _, s := range ss {
-		if s = strings.TrimSpace(s); s != "" {
-			return s
+		ev.ContentType, ev.Media = channels.ContentImage, largest(m.Photo).media("image")
+		if ev.Media != nil && ev.Media[0].MimeType == "" {
+			ev.Media[0].MimeType = "image/jpeg" // Telegram re-encodes photos as JPEG
 		}
+	case m.Animation != nil:
+		ev.ContentType, ev.Media = channels.ContentVideo, m.Animation.media("animation")
+	case m.Video != nil:
+		ev.ContentType, ev.Media = channels.ContentVideo, m.Video.media("video")
+	case m.VideoNote != nil:
+		ev.ContentType, ev.Media = channels.ContentVideo, m.VideoNote.media("video_note")
+	case m.Voice != nil:
+		ev.ContentType, ev.Media = channels.ContentAudio, m.Voice.media("voice")
+	case m.Audio != nil:
+		ev.ContentType, ev.Media = channels.ContentAudio, m.Audio.media("audio")
+	case m.Document != nil:
+		ev.ContentType, ev.Media = channels.ContentDocument, m.Document.media("document")
+	case m.Sticker != nil:
+		// The emoji stays as the text: animated stickers have no picture a browser shows.
+		ev.ContentType, ev.Text, ev.Media = channels.ContentSticker, m.Sticker.Emoji, m.Sticker.media("sticker")
+	case m.Venue != nil:
+		v := m.Venue
+		ev.ContentType, ev.Text = channels.ContentLocation, joinNonEmpty(", ", v.Title, v.Address)
+		ev.Location = channels.NewLocation(v.Location.Latitude, v.Location.Longitude, v.Title, v.Address)
+	case m.Location != nil:
+		l := m.Location
+		ev.ContentType = channels.ContentLocation
+		ev.Text = strconv.FormatFloat(l.Latitude, 'f', 6, 64) + "," + strconv.FormatFloat(l.Longitude, 'f', 6, 64)
+		ev.Location = channels.NewLocation(l.Latitude, l.Longitude, "", "")
+	case m.Contact != nil:
+		ev.ContentType, ev.Text = channels.ContentContacts, strings.TrimSpace(m.Contact.FirstName+" "+m.Contact.LastName)
+	default:
+		ev.ContentType = channels.ContentUnsupported
 	}
-	return ""
 }
 
 func joinNonEmpty(sep string, ss ...string) string {

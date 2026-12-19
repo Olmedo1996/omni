@@ -56,6 +56,16 @@ type (
 	Visitors = app.Visitors
 	// VisitorInfo is a web widget visitor as the conversation panel shows it.
 	VisitorInfo = app.VisitorInfo
+	// Files is what conversations needs of the attachments module (spec 0029).
+	Files = app.Files
+	// File is a file of a message.
+	File = app.File
+	// IncomingFile is a file a contact sent, as the provider declares it.
+	IncomingFile = app.IncomingFile
+	// IncomingFiles is the files of a message that just arrived.
+	IncomingFiles = app.IncomingFiles
+	// Location is a place a contact shared.
+	Location = domain.Location
 	// TemplateRequest is an approved template an agent wants to send.
 	TemplateRequest = domain.TemplateRequest
 	// DeliveryRequest is what a provider needs to send one message.
@@ -131,6 +141,10 @@ var (
 	ErrDeliveryUnknown = domain.ErrDeliveryUnknown
 	// ErrUnknownProviderMessage: a state for a message not stored as sent (yet).
 	ErrUnknownProviderMessage = domain.ErrUnknownProviderMessage
+	// ErrAttachmentNotAvailable: a file given to a message is not a ready upload of the person.
+	ErrAttachmentNotAvailable = domain.ErrAttachmentNotAvailable
+	// ErrAttachmentNotSupported: the channel cannot send one of the files.
+	ErrAttachmentNotSupported = domain.ErrAttachmentNotSupported
 	// Errors Channels returns (spec 0020).
 	ErrTemplateNotFound      = domain.ErrTemplateNotFound
 	ErrTemplateVariables     = domain.ErrTemplateVariables
@@ -267,6 +281,23 @@ func (m *Module) UseAssigner(a Assigner) { m.svc.UseAssigner(a) }
 // conversation is connected. Bootstrap calls it once the webchat module exists.
 func (m *Module) UseVisitors(v Visitors) { m.svc.UseVisitors(v) }
 
+// MessageChanged announces, in the transaction of ctx, that a message changed outside this
+// module (spec 0029: a file of it was downloaded or failed).
+func (m *Module) MessageChanged(ctx context.Context, message uuid.UUID) error {
+	return m.svc.MessageChanged(ctx, message)
+}
+
+// Access confirms that the signed-in person may read the conversation (or, with write,
+// write in it) and returns their company and user; ErrNotFound when they may not see it.
+// It reuses the transaction of ctx when there is one of the same company.
+func (m *Module) Access(ctx context.Context, conversation uuid.UUID, write bool) (tenant, user uuid.UUID, err error) {
+	a, err := m.svc.Access(ctx, conversation, write)
+	return a.TenantID, a.UserID, err
+}
+
+// UseFiles connects the attachments module (spec 0029): messages then carry files.
+func (m *Module) UseFiles(f Files) { m.svc.UseFiles(f) }
+
 // The methods below serve automatic assignment (spec 0027). They run in the transaction of
 // ctx, which carries the company, and check no permission.
 
@@ -330,6 +361,12 @@ func (m *Module) ListWaiting(ctx context.Context, inbox uuid.UUID, limit int) ([
 // in the transaction of ctx, or ErrNotFound. The web widget calls it for its visitor.
 func (m *Module) LatestForContact(ctx context.Context, inbox, contact uuid.UUID) (Conversation, error) {
 	return m.svc.LatestForContact(ctx, inbox, contact)
+}
+
+// ContactSees says whether the contact may see the message in the inbox (a message, not a
+// note, of one of their conversations there), in the transaction of ctx; ErrNotFound otherwise.
+func (m *Module) ContactSees(ctx context.Context, inbox, contact, message uuid.UUID) error {
+	return m.svc.ContactSees(ctx, inbox, contact, message)
 }
 
 // ContactMessages returns the messages the contact may read (never notes) of their own

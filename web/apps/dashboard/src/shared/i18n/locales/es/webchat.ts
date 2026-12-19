@@ -32,6 +32,8 @@ export const webchat = {
     emailCollect: 'Pedir un email después del primer mensaje',
     emailCollectHint: 'Así puedes avisar al visitante por correo si cierra la página antes de tu respuesta.',
     endConversation: 'El visitante puede finalizar la conversación',
+    allowAttachments: 'Permitir que los visitantes adjunten archivos',
+    allowAttachmentsHint: 'Solo los tipos que acepta esta bandeja, en sus ajustes generales.',
     preview: 'Vista previa',
     previewStart: 'Empezar conversación',
   },

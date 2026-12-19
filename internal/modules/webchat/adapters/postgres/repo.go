@@ -58,7 +58,8 @@ func toSettings(w sqlcgen.WebchatWidget) domain.Settings {
 		Position: w.Position, Locale: w.Locale, PrechatEnabled: w.PrechatEnabled, PrechatMessage: w.PrechatMessage,
 		PrechatName: domain.FieldMode(w.PrechatName), PrechatEmail: domain.FieldMode(w.PrechatEmail),
 		PrechatPhone: domain.FieldMode(w.PrechatPhone), EmailCollect: w.EmailCollect, EndConversation: w.EndConversation,
-		AllowedDomains: append([]string{}, w.AllowedDomains...), HMACRequired: w.HmacRequired, Version: int(w.Version),
+		AllowedDomains: append([]string{}, w.AllowedDomains...), HMACRequired: w.HmacRequired, AllowAttachments: w.AllowAttachments,
+		Version: int(w.Version),
 	}
 }
 
@@ -90,7 +91,7 @@ func (Repo) SaveWidget(ctx context.Context, connection uuid.UUID, s domain.Setti
 			PrechatEnabled: s.PrechatEnabled, PrechatMessage: s.PrechatMessage, PrechatName: string(s.PrechatName),
 			PrechatEmail: string(s.PrechatEmail), PrechatPhone: string(s.PrechatPhone), EmailCollect: s.EmailCollect,
 			EndConversation: s.EndConversation, AllowedDomains: append([]string{}, s.AllowedDomains...),
-			HmacRequired: s.HMACRequired, Now: now, Version: int32(s.Version), //nolint:gosec // versions are small
+			HmacRequired: s.HMACRequired, AllowAttachments: s.AllowAttachments, Now: now, Version: int32(s.Version), //nolint:gosec // versions are small
 		})
 		return toSettings(w), err
 	})

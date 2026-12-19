@@ -58,6 +58,7 @@ import type {
   WebhookRegistration,
   WebhookRegistrationCode,
 } from '../domain/inbox';
+import { DEFAULT_FILE_KINDS, FILE_KINDS } from '../domain/inbox';
 import type { InboxesApiPort } from '../ports/inboxes-api-port';
 
 /** What every generated function resolves with (see packages/api-client/custom-fetch.ts). */
@@ -196,6 +197,9 @@ function toInbox(res: Res, i: unknown = res.data): Inbox {
     silenceAlertHours: typeof i.silence_alert_hours === 'number' ? i.silence_alert_hours : null,
     autoAssign: i.auto_assign === true,
     autoAssignMaxPerAgent: typeof i.auto_assign_max_per_agent === 'number' ? i.auto_assign_max_per_agent : null,
+    incomingFileKinds: Array.isArray(i.incoming_file_kinds)
+      ? FILE_KINDS.filter((k) => (i.incoming_file_kinds as unknown[]).includes(k))
+      : [...DEFAULT_FILE_KINDS],
   };
 }
 
@@ -291,6 +295,7 @@ export class HttpInboxesApiAdapter implements InboxesApiPort {
       silence_alert_hours: changes.silenceAlertHours,
       auto_assign: changes.autoAssign,
       auto_assign_max_per_agent: changes.autoAssignMaxPerAgent,
+      incoming_file_kinds: changes.incomingFileKinds,
     });
     ensureStatus(res, 200);
     return toInbox(res);

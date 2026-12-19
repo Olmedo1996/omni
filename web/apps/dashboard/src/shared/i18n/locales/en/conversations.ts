@@ -66,6 +66,8 @@ export const conversations = {
     members: 'Members',
   },
   composer: {
+    attach: 'Attach files',
+    dropHere: 'Drop the files to attach them',
     label: 'Write your reply',
     placeholder: 'Write your reply… (Ctrl+Enter to send)',
     notePlaceholder: 'Write an internal note, only your team sees it…',
@@ -179,10 +181,16 @@ export const conversations = {
     contacts: 'Shared contacts',
     unsupported: 'Unsupported message',
     unsupportedHelp: "Omni cannot show this kind of message yet. See it on the contact's phone or in WhatsApp.",
-    attachmentHelp: 'Omni does not download the attachment yet.',
     templateNamed: 'Template {{name}}',
   },
   errors: {
+    attachmentNotAvailable: 'One of the files was already sent or is not yours. Remove it and upload it again.',
+    attachmentNotReady: 'The file is not ready yet.',
+    attachmentNotSupported:
+      'This channel cannot send the file marked in red (too large or of a type it does not take). Remove it to send.',
+    attachmentTooLarge: 'The file is over the size limit.',
+    attachmentTypeNotAllowed: 'This kind of file cannot be uploaded.',
+    storageUnavailable: 'The file could not be saved. Try again in a few minutes.',
     replyWindowClosed: "More than 24 hours passed since the contact's last message. Send an approved template.",
     templateNotFound: 'That template is no longer approved. Choose another one.',
     templateVariables: 'Fill in every variable of the template (up to 1024 characters each).',

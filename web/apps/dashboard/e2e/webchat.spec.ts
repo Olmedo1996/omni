@@ -11,6 +11,13 @@ import { login, turnOffAutoAssign, uniqueEmail, useDemoCompany } from './helpers
 const SITE_PORT = 4599;
 const SITE = `http://127.0.0.1:${SITE_PORT}`;
 
+// A 1x1 picture and the smallest PDF the backend recognises as one, for spec 0029.
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  'base64',
+);
+const PDF = Buffer.from('%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n');
+
 /** Serves one page with the install code at SITE, until close(). */
 function serveSite(installCode: string): Promise<Server> {
   const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Tienda</title></head><body><h1>Tienda de prueba</h1>${installCode}</body></html>`;
@@ -29,7 +36,10 @@ async function widgetFrame(site: Page): Promise<Frame> {
   return frame;
 }
 
-test('an admin installs the web chat and talks with a visitor of the site', async ({ page, browser }) => {
+test('an admin installs the web chat, talks with a visitor of the site and they exchange files', async ({
+  page,
+  browser,
+}) => {
   const stamp = Date.now();
   const name = `Chat web ${stamp}`;
   const visitor = `Lucía ${stamp}`;
@@ -96,6 +106,27 @@ test('an admin installs the web chat and talks with a visitor of the site', asyn
     await page.getByRole('textbox', { name: 'Escribe tu respuesta' }).fill(`Sí, a todo el país ${stamp}`);
     await page.getByRole('button', { name: 'Enviar', exact: true }).click();
     await expect(visitorLog.getByText(`Sí, a todo el país ${stamp}`)).toBeVisible();
+
+    // Files both ways (spec 0029): the agent sends a picture without text and the visitor sees it.
+    const picture = `foto-${stamp}.png`;
+    await page.locator('input[type="file"]').setInputFiles({ name: picture, mimeType: 'image/png', buffer: PNG });
+    await expect(page.getByRole('button', { name: `Quitar ${picture}` })).toBeVisible();
+    await page.getByRole('button', { name: 'Enviar', exact: true }).click();
+    await expect(thread.getByRole('button', { name: `Ver ${picture} en grande` })).toBeVisible();
+    const seen = visitorLog.getByRole('img', { name: picture });
+    await expect(seen).toBeVisible();
+    await expect(seen).toHaveAttribute('src', /^blob:/);
+
+    // The visitor sends a PDF with the clip and the agent downloads it.
+    const pdf = `pedido-${stamp}.pdf`;
+    await frame.locator('input[type="file"]').setInputFiles({ name: pdf, mimeType: 'application/pdf', buffer: PDF });
+    await frame.getByRole('button', { name: 'Enviar' }).click();
+    await expect(visitorLog.getByRole('button', { name: `Descargar ${pdf}` })).toBeVisible();
+    const link = thread.getByRole('link', { name: `Descargar ${pdf}` });
+    await expect(link).toBeVisible();
+    const download = page.waitForEvent('download');
+    await link.click();
+    expect((await download).suggestedFilename()).toBe(pdf);
   } finally {
     await visitorContext.close();
     await new Promise((resolve) => server.close(resolve));

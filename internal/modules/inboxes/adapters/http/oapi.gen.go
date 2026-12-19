@@ -52,6 +52,33 @@ func (e ConnectionStatus) Valid() bool {
 	}
 }
 
+// Defines values for FileKind.
+const (
+	Archive  FileKind = "archive"
+	Audio    FileKind = "audio"
+	Document FileKind = "document"
+	Image    FileKind = "image"
+	Video    FileKind = "video"
+)
+
+// Valid indicates whether the value is a known member of the FileKind enum.
+func (e FileKind) Valid() bool {
+	switch e {
+	case Archive:
+		return true
+	case Audio:
+		return true
+	case Document:
+		return true
+	case Image:
+		return true
+	case Video:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthReasonCode.
 const (
 	CheckFailing       HealthReasonCode = "check_failing"
@@ -344,6 +371,9 @@ type FieldError struct {
 	Field string `json:"field"`
 }
 
+// FileKind defines model for FileKind.
+type FileKind string
+
 // HealthReason defines model for HealthReason.
 type HealthReason struct {
 	Code HealthReasonCode `json:"code"`
@@ -392,9 +422,12 @@ type Inbox struct {
 	// HealthState Health of the inbox's active connection (spec 0023): unknown (not checked yet), ok, warning (worth a look), problem (messages are probably not arriving or not being sent). Absent for a disconnected inbox. Everybody who sees the inbox sees it; the details are in GET /inboxes/{id}/health.
 	HealthState *HealthState       `json:"health_state,omitempty"`
 	Id          openapi_types.UUID `json:"id"`
-	MemberCount int                `json:"member_count"`
-	MyAccess    InboxMyAccess      `json:"my_access"`
-	Name        string             `json:"name"`
+
+	// IncomingFileKinds Spec 0029. The kinds of file the inbox accepts from its customers; others are not downloaded.
+	IncomingFileKinds []FileKind    `json:"incoming_file_kinds"`
+	MemberCount       int           `json:"member_count"`
+	MyAccess          InboxMyAccess `json:"my_access"`
+	Name              string        `json:"name"`
 
 	// ReopenWindowDays 0 means a message after resolving always opens a new conversation (ADR-0029).
 	ReopenWindowDays int `json:"reopen_window_days"`
@@ -618,8 +651,11 @@ type UpdateInboxRequest struct {
 	// AutoAssignMaxPerAgent Spec 0027. 1 to 100 sets the limit per person; 0 removes it.
 	AutoAssignMaxPerAgent *int    `json:"auto_assign_max_per_agent,omitempty"`
 	BusinessName          *string `json:"business_name"`
-	Name                  *string `json:"name,omitempty"`
-	ReopenWindowDays      *int    `json:"reopen_window_days,omitempty"`
+
+	// IncomingFileKinds Spec 0029. The whole list of kinds of file the inbox accepts from its customers (image, audio, video, document, archive). Another value is refused with 422.
+	IncomingFileKinds *[]string `json:"incoming_file_kinds,omitempty"`
+	Name              *string   `json:"name,omitempty"`
+	ReopenWindowDays  *int      `json:"reopen_window_days,omitempty"`
 
 	// ReplyPolicy Who may answer a conversation of the inbox (ADR-0030).
 	ReplyPolicy     *ReplyPolicy     `json:"reply_policy,omitempty"`

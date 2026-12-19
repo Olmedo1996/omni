@@ -3,8 +3,11 @@
 package isolation_test
 
 import (
+	"bytes"
 	"encoding/json"
+	"fmt"
 	"maps"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -37,6 +40,14 @@ type request struct {
 	query        url.Values
 	body         map[string]any
 	headers      map[string]string
+	// file, when set, makes the body multipart/form-data: the file in the part named file
+	// and each body property as a plain field.
+	file *upload
+}
+
+type upload struct {
+	name string
+	data []byte
 }
 
 // newRequest builds a valid request of company c: its ids in the parameters and the
@@ -52,6 +63,10 @@ func newRequest(co isolation.ContractOperation, op isolation.Operation, c isolat
 		if err != nil {
 			panic("isolation: example body: " + err.Error())
 		}
+	}
+	if op.Upload != nil {
+		name, data := op.Upload(c)
+		r.file = &upload{name: name, data: data}
 	}
 	if op.Headers != nil {
 		r.headers = op.Headers(c)
@@ -145,14 +160,27 @@ func (r request) send(t *testing.T, c *testkit.Client) *httptest.ResponseRecorde
 	if len(r.query) > 0 {
 		path += "?" + r.query.Encode()
 	}
+	c.Extra = r.headers
+	defer func() { c.Extra = nil }()
+	if r.file != nil {
+		var b bytes.Buffer
+		mw := multipart.NewWriter(&b)
+		for name, value := range r.body {
+			require.NoError(t, mw.WriteField(name, fmt.Sprint(value)))
+		}
+		fw, err := mw.CreateFormFile("file", r.file.name)
+		require.NoError(t, err)
+		_, err = fw.Write(r.file.data)
+		require.NoError(t, err)
+		require.NoError(t, mw.Close())
+		return c.DoRaw(r.method, path, &b, mw.FormDataContentType())
+	}
 	body := ""
 	if r.body != nil {
 		raw, err := json.Marshal(r.body)
 		require.NoError(t, err)
 		body = string(raw)
 	}
-	c.Extra = r.headers
-	defer func() { c.Extra = nil }()
 	return c.Do(r.method, path, body)
 }
 
@@ -280,7 +308,12 @@ func attackTenantOperation(t *testing.T, w *isolation.World, outsider *testkit.C
 	require.Empty(t, isolation.Leaks(smuggled, w.B))
 	if plain != nil && is2xx(smuggled.Code) {
 		// An empty list would hide that B was used and filtered by the database.
-		require.JSONEq(t, plain.Body.String(), smuggled.Body.String(), "smuggled tenant_id changes what A reads")
+		if json.Valid(plain.Body.Bytes()) {
+			require.JSONEq(t, plain.Body.String(), smuggled.Body.String(), "smuggled tenant_id changes what A reads")
+		} else {
+			// A file: the same bytes.
+			require.Equal(t, plain.Body.String(), smuggled.Body.String(), "smuggled tenant_id changes what A reads")
+		}
 	}
 	if is2xx(smuggled.Code) && co.Method != http.MethodGet && op.ReadOnly == "" {
 		require.NotEqual(t, aBefore, w.Snapshot(a), "the change happens in A")

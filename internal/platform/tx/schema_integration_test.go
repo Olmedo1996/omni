@@ -169,19 +169,20 @@ func TestSchema_TenantTablesHaveForcedRLS(t *testing.T) {
 // why its rows do not belong to one company (spec 0005 §5.4). A new table without
 // tenant_id fails until it is added here on purpose.
 var globalTables = map[string]string{
-	"users":              "a person can belong to several companies",
-	"auth_identities":    "how a person proves who they are, not a company's data",
-	"sessions":           "belong to a person; the active company is a mutable attribute",
-	"auth_tokens":        "one-use tokens of a person (verification, password reset)",
-	"tenants":            "the companies themselves: the id of the row is the tenant",
-	"installation":       "single row about the whole installation (first-admin setup)",
-	"sso_domain_routes":  "verified email domain to its company, read at sign-in before any company is known (spec 0022)",
-	"goose_db_version":   "applied migrations",
-	"river_job":          "job queue of the installation; the company travels in metadata and args",
-	"river_leader":       "River internals: leader election",
-	"river_migration":    "River internals: applied migrations",
-	"river_notification": "River internals: notifications between clients",
-	"river_queue":        "River internals: queue state",
+	"users":                "a person can belong to several companies",
+	"auth_identities":      "how a person proves who they are, not a company's data",
+	"sessions":             "belong to a person; the active company is a mutable attribute",
+	"auth_tokens":          "one-use tokens of a person (verification, password reset)",
+	"tenants":              "the companies themselves: the id of the row is the tenant",
+	"installation":         "single row about the whole installation (first-admin setup)",
+	"sso_domain_routes":    "verified email domain to its company, read at sign-in before any company is known (spec 0022)",
+	"attachment_deletions": "S3 keys of deleted files, swept without a company so a deleted company's files go too; the key names its company (spec 0029)",
+	"goose_db_version":     "applied migrations",
+	"river_job":            "job queue of the installation; the company travels in metadata and args",
+	"river_leader":         "River internals: leader election",
+	"river_migration":      "River internals: applied migrations",
+	"river_notification":   "River internals: notifications between clients",
+	"river_queue":          "River internals: queue state",
 }
 
 // tenantSchemaViolations lists:

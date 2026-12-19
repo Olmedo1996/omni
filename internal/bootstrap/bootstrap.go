@@ -14,6 +14,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"github.com/Olmedo1996/omni/internal/modules/assignments"
+	"github.com/Olmedo1996/omni/internal/modules/attachments"
 	"github.com/Olmedo1996/omni/internal/modules/channels"
 	"github.com/Olmedo1996/omni/internal/modules/channels/simulator"
 	"github.com/Olmedo1996/omni/internal/modules/channels/telegram"
@@ -103,7 +104,11 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	tms := teams.New(teams.Deps{Pool: pool, Logger: logger, Tenancy: ten, Identity: ident})
 	sign := newSSO(cfg, pool, logger, ident, ten, limiter)
 	ident.SetSignupGuard(sign.SignupNeedsSSO)
-	dl := deliverers(cfg, integ)
+	att, err := buildAttachments(cfg, pool, infra.Jobs, logger)
+	if err != nil {
+		return nil, err
+	}
+	dl := deliverers(cfg, integ, att)
 	conv := conversations.New(conversations.Deps{
 		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb, integrations: integ}, Contacts: conversationContacts{contacts: con},
 		Teams: tms, Jobs: conversationJobs(infra.Jobs), Deliverer: dl, Publisher: conversationPublisher{},
@@ -113,6 +118,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		Pool: pool, Logger: logger, Tenancy: ten, Identity: ident, Teams: tms, Contacts: con, Inboxes: inb, Conversations: conv,
 	})
 	conv.UseMacros(rep.BulkMacros())
+	wireAttachments(att, conv, integ, cfg)
 	asg := assignments.New(assignments.Deps{
 		Pool: pool, Logger: logger, Conversations: conv, Inboxes: inb, Teams: tms, Jobs: assignmentJobs(infra.Jobs),
 	})
@@ -120,7 +126,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	inb.UseAssignment(asg)
 	wc := webchat.New(webchat.Deps{
 		Pool: pool, Logger: logger, Integrations: integ, Inboxes: inb, Contacts: con, Conversations: conv,
-		Identity: ident, Assignments: asg,
+		Identity: ident, Assignments: asg, Files: att,
 	})
 	dl[webchat.Key] = wc.Deliverer()
 	conv.UseVisitors(wc.Visitors())
@@ -131,7 +137,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	go rt.Run(ctx) // ends with the process context
 	chn := channels.New(channels.Deps{
 		Pool: pool, Logger: logger, Jobs: jobsInserter(infra.Jobs), Resolver: channelResolver{integrations: integ},
-		Contacts: channelContacts{contacts: con}, Sink: conversationSink{conversations: conv, inboxes: inb}, Limiter: limiter,
+		Contacts: channelContacts{contacts: con}, Sink: conversationSink{conversations: conv, inboxes: inb, attachments: att}, Limiter: limiter,
 		Inboxes: channelInboxes{inboxes: inb},
 	})
 	integ.UseHealth(healthSignals{inboxes: inb, channels: chn}, healthAlerts{tenancy: ten})
@@ -171,8 +177,9 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		// Webhooks of providers: no session, no CSRF, no per-IP limit (a provider or the
 		// simulator sends many from one address); the token, the signature, the limit per
 		// connection and a generous limit per IP (it caps token probing) protect them.
-		Public: []func(chi.Router){webhooks, widgetRoutes(cfg, wc, rt, limiter)},
-	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount), nil
+		Public: []func(chi.Router){webhooks, widgetRoutes(cfg, wc, rt, att, limiter)},
+	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount,
+		att.Routes(attachmentAccess{conversations: conv}, limiter, cfg.Storage.MapTilesURL)), nil
 }
 
 // newSSO builds the company sign-in module (spec 0022). A nil keyring or limiter stays a
@@ -239,36 +246,37 @@ func graphClient(cfg config.Config) *whatsapp.Client {
 }
 
 // deliverers are the outbound adapters of the enabled providers, by provider key.
-func deliverers(cfg config.Config, integ *integrations.Module) providerDeliverer {
+func deliverers(cfg config.Config, integ *integrations.Module, att *attachments.Module) providerDeliverer {
 	d := providerDeliverer{}
 	if cfg.SimulatorEnabled {
 		d[simulator.Key] = simulatorDeliverer{}
 	}
 	if cfg.WhatsApp.Enabled {
-		d[whatsapp.Key] = whatsappDeliverer{integrations: integ, graph: graphClient(cfg)}
+		d[whatsapp.Key] = whatsappDeliverer{integrations: integ, graph: graphClient(cfg), files: att}
 	}
 	if cfg.Telegram.Enabled {
-		d[telegram.Key] = telegramDeliverer{integrations: integ, api: telegramClient(cfg)}
+		d[telegram.Key] = telegramDeliverer{integrations: integ, api: telegramClient(cfg), files: att}
 	}
 	return d
 }
 
 // widgetRoutes are the public routes of the web chat widget (spec 0028): its API, its
 // visitor socket and its files. Without WIDGET_PUBLIC_URL the widget is not served.
-func widgetRoutes(cfg config.Config, wc *webchat.Module, rt *realtime.Module, limiter *ratelimit.KeyedLimiter) func(chi.Router) {
+func widgetRoutes(cfg config.Config, wc *webchat.Module, rt *realtime.Module, att *attachments.Module, limiter *ratelimit.KeyedLimiter) func(chi.Router) {
 	origin := cfg.Widget.Origin()
 	if origin == "" {
 		return func(chi.Router) {}
 	}
 	return wc.Public(webchat.PublicDeps{
 		Origin: origin, AssetsDir: cfg.Widget.AssetsDir, Limiter: limiter, TrustedProxies: cfg.TrustedProxies,
+		Files: widgetFiles{attachments: att},
 	}, rt.VisitorHandler(wc.VisitorAuth(), origin))
 }
 
 // rateLimits are the policies of every module, for one keyed limiter.
 func rateLimits() map[string]ratelimit.Limit {
 	all := identity.RateLimits()
-	for _, m := range []map[string]ratelimit.Limit{tenancy.RateLimits(), inboxes.RateLimits(), contacts.RateLimits(), channels.RateLimits(), sso.RateLimits(), webchat.RateLimits()} {
+	for _, m := range []map[string]ratelimit.Limit{tenancy.RateLimits(), inboxes.RateLimits(), contacts.RateLimits(), channels.RateLimits(), sso.RateLimits(), webchat.RateLimits(), attachments.RateLimits()} {
 		for k, v := range m {
 			all[k] = v
 		}
@@ -329,12 +337,21 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 		Connections: contactConnections{integrations: integ, inboxes: inb}, CursorSecret: cfg.Auth.Secret,
 	})
 	tms := teams.New(teams.Deps{Pool: pool, Logger: logger, Tenancy: ten, Identity: ident})
-	dl := deliverers(cfg, integ)
+	att, err := buildAttachments(cfg, pool, inserter, logger)
+	if err != nil {
+		return jobs.Config{}, err
+	}
+	dl := deliverers(cfg, integ, att)
 	conv := conversations.New(conversations.Deps{
 		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb, integrations: integ}, Contacts: conversationContacts{contacts: con},
-		Teams: tms, Deliverer: dl, Publisher: conversationPublisher{},
+		// Channels: the receipts processed here need each provider's download limit (spec 0029).
+		Teams: tms, Deliverer: dl, Publisher: conversationPublisher{}, Channels: conversationChannels{integrations: integ},
 	})
 	conv.AddWorkers(ws)
+	// Attachments (spec 0029): the downloads of customers' files and the sweep of uploads
+	// never sent; incoming files are recorded by the receipts processed here.
+	wireAttachments(att, conv, integ, cfg)
+	att.AddWorkers(ws)
 	// Automatic assignment (spec 0027): the job, the sweep, and the triggers of the incoming
 	// messages and inbox changes processed here.
 	asg := assignments.New(assignments.Deps{
@@ -354,13 +371,13 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	replies.New(replies.Deps{Pool: pool, Logger: logger}).AddWorkers(ws) // the purge needs only the database
 	chn := channels.New(channels.Deps{
 		Pool: pool, Logger: logger, Contacts: channelContacts{contacts: con},
-		Sink: conversationSink{conversations: conv, inboxes: inb},
+		Sink: conversationSink{conversations: conv, inboxes: inb, attachments: att},
 	})
 	chn.AddWorkers(ws)
 	integ.UseHealth(healthSignals{inboxes: inb, channels: chn}, healthAlerts{tenancy: ten})
 	integ.AddWorkers(ws)
 	periodic := slices.Concat(identity.PeriodicJobs(), channels.PeriodicJobs(), sso.PeriodicJobs(), replies.PeriodicJobs(),
-		conversations.PeriodicJobs(), assignments.PeriodicJobs(), webchat.PeriodicJobs())
+		conversations.PeriodicJobs(), assignments.PeriodicJobs(), webchat.PeriodicJobs(), attachments.PeriodicJobs())
 	if cfg.HealthChecksEnabled {
 		periodic = slices.Concat(periodic, integrations.PeriodicJobs())
 	}

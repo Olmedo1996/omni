@@ -63,7 +63,10 @@ func (Provider) Key() string { return Key }
 // Capabilities implements integrations.Capable: no reply window, no templates; omni
 // registers the webhook itself.
 func (Provider) Capabilities() integrations.Capabilities {
-	return integrations.Capabilities{MaxTextLength: MaxTextLen, WebhookRegistration: true}
+	return integrations.Capabilities{
+		MaxTextLength: MaxTextLen, WebhookRegistration: true,
+		FileFits: func(_ string, size int64) bool { return Fits(size) }, MaxDownloadBytes: MaxDownloadBytes,
+	}
 }
 
 // Fields implements integrations.Provider.

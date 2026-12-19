@@ -2,6 +2,11 @@ import type { TFunction } from 'i18next';
 
 import {
   AlreadyClaimedError,
+  AttachmentNotAvailableError,
+  AttachmentNotReadyError,
+  AttachmentNotSupportedError,
+  AttachmentTooLargeError,
+  AttachmentTypeNotAllowedError,
   ChannelError,
   ForbiddenError,
   InvalidMessageError,
@@ -11,6 +16,7 @@ import {
   NotAssigneeError,
   RateLimitedError,
   ReplyWindowClosedError,
+  StorageUnavailableError,
   TemplateNotFoundError,
   TemplateVariablesError,
   UnknownTeamError,
@@ -31,6 +37,12 @@ export function errorMessage(t: TFunction, err: unknown): string {
   if (err instanceof TemplateNotFoundError) return t('conversations.errors.templateNotFound');
   if (err instanceof TemplateVariablesError) return t('conversations.errors.templateVariables');
   if (err instanceof InvalidMessageError) return t('conversations.errors.invalidMessage');
+  if (err instanceof AttachmentNotAvailableError) return t('conversations.errors.attachmentNotAvailable');
+  if (err instanceof AttachmentNotReadyError) return t('conversations.errors.attachmentNotReady');
+  if (err instanceof AttachmentNotSupportedError) return t('conversations.errors.attachmentNotSupported');
+  if (err instanceof AttachmentTooLargeError) return t('conversations.errors.attachmentTooLarge');
+  if (err instanceof AttachmentTypeNotAllowedError) return t('conversations.errors.attachmentTypeNotAllowed');
+  if (err instanceof StorageUnavailableError) return t('conversations.errors.storageUnavailable');
   if (err instanceof ChannelError) {
     switch (err.reason) {
       case 'credentials_invalid':

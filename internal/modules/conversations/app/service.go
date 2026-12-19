@@ -54,6 +54,11 @@ type ChannelCaps struct {
 	MaxTextLength int
 	// Typing: the contact sees the agent writing, and has a widget visitor (spec 0028).
 	Typing bool
+	// FileFits says whether the channel sends a file of this type and size (spec 0029);
+	// nil means any file the general limit allows.
+	FileFits func(contentType string, size int64) bool
+	// MaxDownloadBytes is the largest file omni can fetch from the provider (0: no limit of its own).
+	MaxDownloadBytes int64
 }
 
 // Channels is what conversations needs of the providers (integrations, adapted).
@@ -215,9 +220,12 @@ type Deps struct {
 	Channels Channels
 	// Visitors is the web widget (spec 0028); set late with UseVisitors, nil until then.
 	Visitors Visitors
-	Clock    clock.Clock
-	IDs      interface{ New() uuid.UUID }
-	Logger   *slog.Logger
+	// Files is the attachments module (spec 0029); set late with UseFiles, nil until then
+	// (then messages carry no files).
+	Files  Files
+	Clock  clock.Clock
+	IDs    interface{ New() uuid.UUID }
+	Logger *slog.Logger
 }
 
 // Service is the conversations use cases.

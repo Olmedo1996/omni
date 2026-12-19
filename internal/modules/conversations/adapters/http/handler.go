@@ -86,9 +86,16 @@ func ToHTTP(err error) error {
 		{domain.ErrNotConnected, http.StatusConflict, "not_connected", "The inbox is disconnected. An administrator must reconnect it."},
 		{domain.ErrCredentialsInvalid, http.StatusConflict, "credentials_invalid", "The channel rejected the credentials. An administrator must update them."},
 		{domain.ErrProviderUnavailable, http.StatusServiceUnavailable, "provider_unavailable", "The channel could not be reached. Try again."},
+		{domain.ErrAttachmentNotAvailable, http.StatusConflict, "attachment_not_available", "A file is not one of your uploads here, or was already sent. Upload it again."},
+		{domain.ErrAttachmentNotSupported, http.StatusUnprocessableEntity, "attachment_not_supported_by_channel", "This channel cannot send one of the files (too large or of a type it does not take)."},
 	} {
 		if errors.Is(err, m.err) {
-			return httpx.NewError(m.status, m.code, m.detail)
+			e := httpx.NewError(m.status, m.code, m.detail)
+			var unsupported *domain.AttachmentNotSupportedError
+			if errors.As(err, &unsupported) {
+				e.Meta = map[string]string{"attachment_id": unsupported.ID.String()}
+			}
+			return e
 		}
 	}
 	return httpx.ServiceUnavailable(err)
@@ -327,8 +334,33 @@ func toMessage(m domain.Message) Message {
 		Kind: MessageKind(m.Kind), Body: m.Body, SenderType: MessageSenderType(m.SenderType), SenderId: m.SenderID,
 		ClientMessageId: m.ClientMessageID, DeliveryStatus: MessageDeliveryStatus(m.Delivery), FailureCode: m.FailureCode,
 		CreatedAt: m.CreatedAt, ContentType: MessageContentType(content), TemplateName: m.TemplateName,
-		TemplateLanguage: m.TemplateLanguage,
+		TemplateLanguage: m.TemplateLanguage, Attachments: toAttachments(m.Attachments), Location: toLocation(m.Location),
 	}
+}
+
+func toAttachments(list []domain.Attachment) *[]MessageAttachment {
+	if len(list) == 0 {
+		return nil
+	}
+	out := make([]MessageAttachment, len(list))
+	for i, a := range list {
+		out[i] = MessageAttachment{
+			Id: a.ID, Kind: AttachmentKind(a.Kind), Filename: a.Filename, ContentType: a.ContentType, Size: a.Size,
+			Status: MessageAttachmentStatus(a.Status),
+		}
+		if a.FailureReason != "" {
+			r := MessageAttachmentFailureReason(a.FailureReason)
+			out[i].FailureReason = &r
+		}
+	}
+	return &out
+}
+
+func toLocation(l *domain.Location) *MessageLocation {
+	if l == nil {
+		return nil
+	}
+	return &MessageLocation{Latitude: l.Latitude, Longitude: l.Longitude, Name: nonEmpty(l.Name), Address: nonEmpty(l.Address)}
 }
 
 // ListConversationMessages implements GET /api/v1/conversations/{id}/messages.
@@ -360,6 +392,9 @@ func (s *Server) SendConversationMessage(ctx context.Context, req SendConversati
 	in := app.SendInput{
 		Kind: domain.MessageKind(req.Body.Kind), Body: deref(req.Body.Body), ClientMessageID: req.Body.ClientMessageId,
 		LastSeenSeq: req.Body.LastSeenSeq,
+	}
+	if req.Body.AttachmentIds != nil {
+		in.AttachmentIDs = *req.Body.AttachmentIds
 	}
 	if req.Body.Kind == SendMessageRequestKindTemplate {
 		// A template is a message whose text comes from the provider.

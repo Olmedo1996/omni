@@ -1,5 +1,6 @@
 // Package telegramtest is a fake of the Telegram Bot API for tests and local trials (spec
-// 0021 §11): the methods omni calls (getMe, setWebhook, getWebhookInfo, sendMessage) and
+// 0021 §11): the methods omni calls (getMe, setWebhook, getWebhookInfo, sendMessage,
+// getFile and the file downloads, sendPhoto and the other file sends) and
 // the updates Telegram posts to a registered webhook with its secret header. It keeps
 // everything in memory and is safe for concurrent use. Never use it against real data.
 package telegramtest
@@ -43,6 +44,22 @@ type Sent struct {
 	Text      string
 	ParseMode string
 	Preview   bool // link preview left enabled
+	// Method is the Bot API method (sendMessage, sendPhoto, sendDocument…).
+	Method string
+	// Caption, Filename, MimeType and File of a file send.
+	Caption  string
+	Filename string
+	MimeType string
+	File     []byte
+}
+
+// File is a file a customer sent, which getFile and the download hand out.
+type File struct {
+	ID       string
+	Body     []byte
+	MimeType string
+	// TooBig makes getFile refuse it as Telegram does for files over 20 MB.
+	TooBig bool
 }
 
 // From is the sender of an inbound message.
@@ -68,6 +85,7 @@ type Telegram struct {
 	refuse   bool                // setWebhook answers 400 (a URL Telegram cannot use)
 	hookErr  map[int64]HookError // what getWebhookInfo reports of delivery, by bot
 	fail5xx  int                 // next sendMessage calls answer 502
+	files    map[string]File
 }
 
 // New returns a fake that knows the given bots.
@@ -158,6 +176,10 @@ func (t *Telegram) SendAttempts() int {
 
 // ServeHTTP implements http.Handler for POST /bot<token>/<method>.
 func (t *Telegram) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if rest, ok := strings.CutPrefix(r.URL.Path, "/file/bot"); ok && r.Method == http.MethodGet {
+		t.download(w, rest)
+		return
+	}
 	rest, ok := strings.CutPrefix(r.URL.Path, "/bot")
 	token, method, ok2 := strings.Cut(rest, "/")
 	if !ok || !ok2 || r.Method != http.MethodPost {
@@ -174,6 +196,11 @@ func (t *Telegram) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if revoked {
 		writeError(w, http.StatusUnauthorized, "Unauthorized")
+		return
+	}
+	switch method {
+	case "sendPhoto", "sendVideo", "sendAudio", "sendVoice", "sendDocument":
+		t.sendFile(w, r, bot, method)
 		return
 	}
 	// Like Telegram, a method without parameters may come without a body.
@@ -200,9 +227,104 @@ func (t *Telegram) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeResult(w, info)
 	case "sendMessage":
 		t.send(w, bot, body)
+	case "getFile":
+		var id string
+		_ = json.Unmarshal(body["file_id"], &id)
+		t.getFile(w, id)
 	default:
 		writeError(w, http.StatusNotFound, "Not Found: method not found")
 	}
+}
+
+// AddFile stores a file a customer sent, for getFile and its download.
+func (t *Telegram) AddFile(f File) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.files == nil {
+		t.files = map[string]File{}
+	}
+	t.files[f.ID] = f
+}
+
+func (t *Telegram) getFile(w http.ResponseWriter, id string) {
+	t.mu.Lock()
+	f, ok := t.files[id]
+	t.mu.Unlock()
+	switch {
+	case !ok:
+		writeError(w, http.StatusBadRequest, "Bad Request: invalid file_id")
+	case f.TooBig:
+		writeError(w, http.StatusBadRequest, "Bad Request: file is too big")
+	default:
+		writeResult(w, map[string]any{"file_id": f.ID, "file_unique_id": "u" + f.ID, "file_size": len(f.Body),
+			"file_path": "documents/" + f.ID})
+	}
+}
+
+// download serves GET /file/bot<token>/<path>.
+func (t *Telegram) download(w http.ResponseWriter, rest string) {
+	token, path, _ := strings.Cut(rest, "/")
+	id, ok := strings.CutPrefix(path, "documents/")
+	t.mu.Lock()
+	_, known := t.bots[token]
+	revoked := t.revoked[token]
+	f, has := t.files[id]
+	t.mu.Unlock()
+	if !known || revoked || !ok || !has {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	w.Header().Set("Content-Length", strconv.Itoa(len(f.Body)))
+	w.Header().Set("Content-Type", "application/octet-stream")
+	_, _ = w.Write(f.Body)
+}
+
+var fileField = map[string]string{"sendPhoto": "photo", "sendVideo": "video", "sendAudio": "audio",
+	"sendVoice": "voice", "sendDocument": "document"}
+
+func (t *Telegram) sendFile(w http.ResponseWriter, r *http.Request, bot Bot, method string) {
+	r.Body = http.MaxBytesReader(w, r.Body, 64<<20)
+	if err := r.ParseMultipartForm(64 << 20); err != nil { //nolint:gosec // bounded by MaxBytesReader above
+		writeError(w, http.StatusBadRequest, "Bad Request: invalid form")
+		return
+	}
+	chat, err := strconv.ParseInt(r.FormValue("chat_id"), 10, 64)
+	f, h, ferr := r.FormFile(fileField[method])
+	if err != nil || ferr != nil {
+		writeError(w, http.StatusBadRequest, "Bad Request: there is no file in the request")
+		return
+	}
+	defer func() { _ = f.Close() }()
+	body, err := io.ReadAll(f)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "Bad Request: invalid file")
+		return
+	}
+	s := Sent{BotID: bot.ID, ChatID: chat, Method: method, Caption: r.FormValue("caption"), Filename: h.Filename,
+		MimeType: h.Header.Get("Content-Type"), File: body}
+	t.mu.Lock()
+	t.attempts++
+	if t.fail5xx > 0 {
+		t.fail5xx--
+		t.mu.Unlock()
+		writeError(w, http.StatusBadGateway, "Bad Gateway")
+		return
+	}
+	if blocked := t.blocked[chat]; blocked || chat <= 0 {
+		t.mu.Unlock()
+		if blocked {
+			writeError(w, http.StatusForbidden, "Forbidden: bot was blocked by the user")
+			return
+		}
+		writeError(w, http.StatusBadRequest, "Bad Request: chat not found")
+		return
+	}
+	t.nextMsg[chat]++
+	s.MessageID = t.nextMsg[chat]
+	t.sent = append(t.sent, s)
+	t.mu.Unlock()
+	writeResult(w, map[string]any{"message_id": s.MessageID, "date": time.Now().Unix(),
+		"chat": map[string]any{"id": chat, "type": "private"}})
 }
 
 func (t *Telegram) setWebhook(w http.ResponseWriter, bot Bot, body map[string]json.RawMessage) {
@@ -234,6 +356,7 @@ func (t *Telegram) send(w http.ResponseWriter, bot Bot, body map[string]json.Raw
 	_ = json.Unmarshal(body["link_preview_options"], &lp)
 	s.Preview = !lp.IsDisabled
 	s.BotID = bot.ID
+	s.Method = "sendMessage"
 
 	t.mu.Lock()
 	t.attempts++

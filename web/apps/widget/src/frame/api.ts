@@ -3,6 +3,17 @@
 
 import type { VisitorState } from '../shared/protocol';
 
+/** A file of a message, or one the visitor just uploaded (spec 0029). */
+export interface ApiFile {
+  id: string;
+  kind: string;
+  filename: string;
+  content_type: string;
+  size: number;
+  status?: string;
+  failure_reason?: string;
+}
+
 export interface ApiMessage {
   id: string;
   seq: number;
@@ -11,6 +22,7 @@ export interface ApiMessage {
   sender_name: string | null;
   status: string;
   created_at: string;
+  attachments?: ApiFile[];
 }
 
 export interface ApiThread {
@@ -44,7 +56,11 @@ export class ApiError extends Error {
 
 export interface Api {
   thread(before?: number): Promise<ApiThread>;
-  send(clientMessageId: string, body: string): Promise<ApiSent>;
+  send(clientMessageId: string, body: string, attachmentIds?: string[]): Promise<ApiSent>;
+  /** Stores a file before the message that carries it (spec 0029). */
+  upload(file: File): Promise<ApiFile>;
+  /** The bytes of a file: the token goes in a header, so an <img> cannot ask for it itself. */
+  content(id: string): Promise<Blob>;
   contact(fields: ContactFields, prechat: boolean): Promise<VisitorState>;
   identify(user: { identifier: string; identifierHash: string } & ContactFields): Promise<VisitorState>;
   seen(seq: number): Promise<void>;
@@ -54,27 +70,44 @@ export interface Api {
 }
 
 export function createApi(base: string, credentials: () => { key: string; token: string; pageUrl: string }): Api {
-  async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  async function raw(method: string, path: string, body?: BodyInit, type?: string): Promise<Response> {
     const { key, token } = credentials();
     const headers: Record<string, string> = { 'X-Omni-Widget': key, Authorization: `Bearer ${token}` };
-    if (body !== undefined) headers['Content-Type'] = 'application/json';
-    const res = await fetch(`${base}/widget/v1${path}`, {
-      method,
-      headers,
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    if (res.status === 204) return undefined as T;
+    if (type) headers['Content-Type'] = type;
+    const res = await fetch(`${base}/widget/v1${path}`, { method, headers, body });
+    if (!res.ok) await problem(res);
+    return res;
+  }
+  async function problem(res: Response): Promise<never> {
     const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-    if (!res.ok) {
-      const fields = Array.isArray(data.errors) ? (data.errors as { field: string; code: string }[]) : [];
-      throw new ApiError(res.status, typeof data.code === 'string' ? data.code : '', fields);
-    }
-    return data as T;
+    const fields = Array.isArray(data.errors) ? (data.errors as { field: string; code: string }[]) : [];
+    throw new ApiError(res.status, typeof data.code === 'string' ? data.code : '', fields);
+  }
+  async function call<T>(method: string, path: string, body?: unknown, form?: FormData): Promise<T> {
+    const res = await raw(
+      method,
+      path,
+      form ?? (body === undefined ? undefined : JSON.stringify(body)),
+      body === undefined ? undefined : 'application/json',
+    );
+    if (res.status === 204) return undefined as T;
+    return (await res.json().catch(() => ({}))) as T;
   }
   return {
     thread: (before) => call('GET', before ? `/conversation?before=${before}` : '/conversation'),
-    send: (id, body) =>
-      call('POST', '/messages', { client_message_id: id, body, page_url: credentials().pageUrl || undefined }),
+    send: (id, body, attachmentIds) =>
+      call('POST', '/messages', {
+        client_message_id: id,
+        body,
+        page_url: credentials().pageUrl || undefined,
+        attachment_ids: attachmentIds?.length ? attachmentIds : undefined,
+      }),
+    upload: (file) => {
+      const form = new FormData();
+      form.append('file', file, file.name);
+      return call('POST', '/uploads', undefined, form);
+    },
+    content: async (id) => (await raw('GET', `/attachments/${encodeURIComponent(id)}/content`)).blob(),
     contact: (fields, prechat) => call('PATCH', '/contact', { ...fields, prechat }),
     identify: (u) =>
       call('POST', '/identify', {

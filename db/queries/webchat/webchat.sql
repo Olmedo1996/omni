@@ -10,11 +10,11 @@ SELECT * FROM webchat_widgets WHERE tenant_id = @tenant_id AND connection_id = @
 INSERT INTO webchat_widgets (
     tenant_id, connection_id, color, welcome_title, welcome_tagline, reply_time, position, locale,
     prechat_enabled, prechat_message, prechat_name, prechat_email, prechat_phone,
-    email_collect, end_conversation, allowed_domains, hmac_required, created_at, updated_at
+    email_collect, end_conversation, allowed_domains, hmac_required, allow_attachments, created_at, updated_at
 ) VALUES (
     @tenant_id, @connection_id, @color, @welcome_title, @welcome_tagline, @reply_time, @position, @locale,
     @prechat_enabled, @prechat_message, @prechat_name, @prechat_email, @prechat_phone,
-    @email_collect, @end_conversation, @allowed_domains::text[], @hmac_required, @now::timestamptz, @now::timestamptz
+    @email_collect, @end_conversation, @allowed_domains::text[], @hmac_required, @allow_attachments, @now::timestamptz, @now::timestamptz
 )
 ON CONFLICT (tenant_id, connection_id) DO UPDATE SET
     color = EXCLUDED.color, welcome_title = EXCLUDED.welcome_title, welcome_tagline = EXCLUDED.welcome_tagline,
@@ -23,6 +23,7 @@ ON CONFLICT (tenant_id, connection_id) DO UPDATE SET
     prechat_name = EXCLUDED.prechat_name, prechat_email = EXCLUDED.prechat_email, prechat_phone = EXCLUDED.prechat_phone,
     email_collect = EXCLUDED.email_collect, end_conversation = EXCLUDED.end_conversation,
     allowed_domains = EXCLUDED.allowed_domains, hmac_required = EXCLUDED.hmac_required,
+    allow_attachments = EXCLUDED.allow_attachments,
     version = webchat_widgets.version + 1, updated_at = EXCLUDED.updated_at
 WHERE webchat_widgets.version = @version
 RETURNING *;

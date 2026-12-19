@@ -21,9 +21,14 @@ import (
 )
 
 // Configure is the configuration of the world: company sign-in (spec 0022) against a fake
-// provider on a local http server, with .test domains verified without DNS.
+// provider on a local http server, with .test domains verified without DNS, and file
+// storage (spec 0029) in an in-memory bucket.
 func Configure(c *config.Config) {
 	c.SSO = config.SSO{Enabled: true, AllowPrivateNetwork: true, DevelopmentRules: true}
+	c.Storage = config.Storage{
+		Endpoint: bucketURL(), Bucket: bucketName, AccessKey: "test", SecretKey: "test", ForcePathStyle: true,
+		MaxBytes: config.DefaultAttachmentsMaxMB << 20, MapTilesURL: config.DefaultMapTilesURL,
+	}
 }
 
 var (

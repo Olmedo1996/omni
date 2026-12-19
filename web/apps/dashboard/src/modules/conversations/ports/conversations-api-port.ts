@@ -4,6 +4,7 @@ import type {
   ConversationCounts,
   ConversationFilter,
   ConversationPage,
+  FileSettings,
   Message,
   MessagePage,
   OutgoingMessage,
@@ -11,6 +12,7 @@ import type {
   TagUse,
   TeamScope,
   TemplatePage,
+  UploadedFile,
 } from '../domain/conversation';
 
 /**
@@ -43,4 +45,8 @@ export interface ConversationsApiPort {
   templates(inboxId: string, cursor: string | null): Promise<TemplatePage>;
   /** One action on up to 100 conversations, each with its own outcome (spec 0026). */
   bulk(request: BulkRequest): Promise<BulkResult>;
+  /** What the storage allows: whether uploads work, the size limit, the map tiles (spec 0029). */
+  fileSettings(): Promise<FileSettings>;
+  /** Uploads one file for this conversation; it is sent later with the message. */
+  upload(conversationId: string, file: File): Promise<UploadedFile>;
 }

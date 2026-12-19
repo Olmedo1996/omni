@@ -17,11 +17,17 @@ import {
   StickyNoteIcon,
   VideoIcon,
 } from 'lucide-react';
+import { lazy, type ReactNode, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { ContentType, Message } from '../../domain/conversation';
+import type { Attachment, ContentType, Message } from '../../domain/conversation';
 import { cx as cn } from '../view-models/classes';
 import { useDateText } from '../view-models/dates';
+import { LocationCard } from './location-card';
+import { MessageFiles } from './message-files';
 import { VirtualList } from './virtual-list';
+
+// The viewer is only needed once someone opens an image (spec 0029 §9).
+const ImageViewer = lazy(() => import('./image-viewer'));
 
 /** Failures with a reason the agent can act on (spec 0021); the rest say only that it failed. */
 const FAILURE_REASONS = ['blocked', 'chat_not_found'] as const;
@@ -64,8 +70,8 @@ const CONTENT_ICONS: Partial<Record<ContentType, LucideIcon>> = {
 };
 
 /**
- * What a message carries when it is not plain text (spec 0020): a label with its kind. Attachments
- * are not downloaded yet, so the card says where to see them.
+ * What a message carries when it is not plain text (spec 0020): a label with its kind, for what
+ * Omni does not draw itself (stickers, contacts, a template, or a file the backend did not list).
  */
 function ContentLabel({ m }: { m: Message }) {
   const { t } = useTranslation();
@@ -83,9 +89,13 @@ function ContentLabel({ m }: { m: Message }) {
   );
 }
 
-const ATTACHMENTS: readonly ContentType[] = ['image', 'audio', 'video', 'document', 'sticker'];
+interface FileProps {
+  tilesUrl: string;
+  settingsLink?: ReactNode;
+  onOpenImage: (images: Attachment[], index: number) => void;
+}
 
-function Bubble({ m }: { m: Message }) {
+function Bubble({ m, files }: { m: Message; files: FileProps }) {
   const { t } = useTranslation();
   const date = useDateText();
   const mine = m.direction === 'outgoing';
@@ -114,13 +124,16 @@ function Bubble({ m }: { m: Message }) {
             {t('conversations.thread.note')}
           </span>
         ) : null}
-        <ContentLabel m={m} />
-        {m.body}
+        {m.attachments.length === 0 && !m.location ? <ContentLabel m={m} /> : null}
+        <MessageFiles files={m.attachments} onOpenImage={files.onOpenImage} settingsLink={files.settingsLink} />
+        {m.location ? (
+          <LocationCard location={m.location} tilesUrl={files.tilesUrl} />
+        ) : (
+          // The body of a location is only its name and address as text: the card already shows them.
+          m.body
+        )}
         {m.contentType === 'unsupported' ? (
           <span className="block text-xs opacity-80">{t('conversations.content.unsupportedHelp')}</span>
-        ) : null}
-        {ATTACHMENTS.includes(m.contentType) ? (
-          <span className="block text-xs opacity-80">{t('conversations.content.attachmentHelp')}</span>
         ) : null}
       </div>
       <span className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -137,14 +150,22 @@ export function Thread({
   hasOlder,
   loadingOlder,
   onOlder,
+  tilesUrl = '',
+  settingsLink,
 }: {
   messages: readonly Message[];
   loading: boolean;
   hasOlder: boolean;
   loadingOlder: boolean;
   onOlder: () => void;
+  /** Tile template for location maps; empty shows locations without a map. */
+  tilesUrl?: string;
+  /** Link to the inbox settings, shown with a file the inbox did not accept; only for admins. */
+  settingsLink?: ReactNode;
 }) {
   const { t } = useTranslation();
+  const [viewing, setViewing] = useState<{ images: Attachment[]; index: number } | null>(null);
+  const files: FileProps = { tilesUrl, settingsLink, onOpenImage: (images, index) => setViewing({ images, index }) };
   if (loading) {
     return (
       <div className="flex flex-1 flex-col gap-3 p-4" aria-busy="true">
@@ -163,16 +184,28 @@ export function Thread({
     );
   }
   return (
-    <VirtualList
-      role="log"
-      label={t('conversations.thread.messages')}
-      items={messages}
-      itemKey={(m) => m.id}
-      estimate={64}
-      stickToEnd
-      header={hasOlder ? <OlderButton disabled={loadingOlder} onClick={onOlder} /> : undefined}
-      render={(m) => <Bubble m={m} />}
-    />
+    <>
+      <VirtualList
+        role="log"
+        label={t('conversations.thread.messages')}
+        items={messages}
+        itemKey={(m) => m.id}
+        estimate={64}
+        stickToEnd
+        header={hasOlder ? <OlderButton disabled={loadingOlder} onClick={onOlder} /> : undefined}
+        render={(m) => <Bubble m={m} files={files} />}
+      />
+      {viewing ? (
+        <Suspense fallback={null}>
+          <ImageViewer
+            images={viewing.images}
+            index={viewing.index}
+            onIndex={(index) => setViewing({ ...viewing, index })}
+            onClose={() => setViewing(null)}
+          />
+        </Suspense>
+      ) : null}
+    </>
   );
 }
 

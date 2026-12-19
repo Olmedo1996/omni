@@ -22,7 +22,10 @@
               {"from": "5491100000002", "id": "wamid.B1", "timestamp": "1765700005", "type": "interactive", "interactive": {"type": "button_reply", "button_reply": {"id": "b1", "title": "Sí, confirmo"}}},
               {"from": "5491100000002", "id": "wamid.R1", "timestamp": "1765700006", "type": "reaction", "reaction": {"message_id": "wamid.X", "emoji": "x"}},
               {"from": "5491100000002", "id": "wamid.U1", "timestamp": "1765700007", "type": "poll"},
-              {"from": "5491100000002", "id": "wamid.A1", "timestamp": "1765700008", "type": "audio", "audio": {"id": "m3"}}
+              {"from": "5491100000002", "id": "wamid.A1", "timestamp": "1765700008", "type": "audio", "audio": {"id": "m3"}},
+              {"from": "5491100000002", "id": "wamid.V1", "timestamp": "1765700009", "type": "audio", "audio": {"id": "m4", "mime_type": "audio/ogg; codecs=opus", "voice": true}},
+              {"from": "5491100000002", "id": "wamid.P1", "timestamp": "1765700010", "type": "location", "location": {"latitude": -34.6037, "longitude": -58.3816, "name": "Obelisco", "address": "Av. 9 de Julio"}},
+              {"from": "5491100000002", "id": "wamid.Q1", "timestamp": "1765700011", "type": "location", "location": {"latitude": 123, "longitude": 4}}
             ]
           }
         },

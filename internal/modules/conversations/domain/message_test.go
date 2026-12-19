@@ -56,3 +56,42 @@ func TestPermanentErrorIsPermanent(t *testing.T) {
 		t.Error("a coded permanent failure must be ErrPermanentDelivery")
 	}
 }
+
+func TestFileContentMapsKinds(t *testing.T) {
+	cases := map[string]string{
+		domain.ContentImage: domain.ContentImage,
+		domain.ContentAudio: domain.ContentAudio,
+		domain.ContentVideo: domain.ContentVideo,
+		"archive":           domain.ContentDocument,
+		"":                  domain.ContentDocument,
+	}
+	for kind, want := range cases {
+		if got := domain.FileContent(kind); got != want {
+			t.Errorf("FileContent(%q) = %q, want %q", kind, got, want)
+		}
+	}
+}
+
+func TestMessagePreviewFallsBackToContent(t *testing.T) {
+	if got := domain.MessagePreview("hola", domain.ContentImage); got != "hola" {
+		t.Errorf("text preview = %q", got)
+	}
+	if got := domain.MessagePreview("  ", domain.ContentImage); got != domain.ContentImage {
+		t.Errorf("file preview = %q", got)
+	}
+}
+
+func TestValidateContentAllowsEmptyTextWithFiles(t *testing.T) {
+	if err := domain.ValidateContent("", 1); err != nil {
+		t.Errorf("empty text with a file: %v", err)
+	}
+	if err := domain.ValidateContent("", 0); !errors.Is(err, domain.ErrInvalidMessage) {
+		t.Errorf("empty text without files: %v", err)
+	}
+	if err := domain.ValidateContent("hola", domain.MaxFiles+1); !errors.Is(err, domain.ErrInvalidMessage) {
+		t.Errorf("too many files: %v", err)
+	}
+	if err := domain.ValidateContent(strings.Repeat("a", domain.MaxBodyLen+1), 1); !errors.Is(err, domain.ErrInvalidMessage) {
+		t.Errorf("long text with files: %v", err)
+	}
+}

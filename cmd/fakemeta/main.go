@@ -5,6 +5,9 @@
 //
 //	curl -X POST localhost:9099/_fake/webhook -d '{"url":"<webhook URL of the inbox>"}'
 //	curl -X POST localhost:9099/_fake/inbound -d '{"from":"5491155550000","name":"Beto","text":"Hola"}'
+//	curl -X POST localhost:9099/_fake/inbound -d '{"from":"5491155550000","file":"image","caption":"la factura"}'
+//	curl -X POST localhost:9099/_fake/inbound -d '{"from":"5491155550000","file":"document"}'   # also audio, archive
+//	curl -X POST localhost:9099/_fake/inbound -d '{"from":"5491155550000","latitude":-34.6037,"longitude":-58.3816,"place":"Obelisco","address":"Av. 9 de Julio"}'
 //	curl localhost:9099/_fake/sent
 //	curl -X POST localhost:9099/_fake/token -d '{"ok":false}'   # the token "expires"
 //	curl -X POST localhost:9099/_fake/health -d '{"quality":"RED"}'          # quality drops
@@ -31,6 +34,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Olmedo1996/omni/internal/modules/channels/samplefiles"
 	"github.com/Olmedo1996/omni/internal/modules/channels/whatsapp/whatsapptest"
 )
 
@@ -171,15 +175,40 @@ func (f *fake) inbound(w http.ResponseWriter, r *http.Request) {
 		Text    string `json:"text"`
 		Type    string `json:"type"`
 		Caption string `json:"caption"`
+		// File sends a sample file: image, document, audio or archive.
+		File      string   `json:"file"`
+		Latitude  *float64 `json:"latitude"`
+		Longitude *float64 `json:"longitude"`
+		Place     string   `json:"place"`
+		Address   string   `json:"address"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&b); err != nil || b.From == "" {
 		http.Error(w, `send {"from": "5491155550000", "name": "Beto", "text": "Hola"}`, http.StatusBadRequest)
 		return
 	}
-	wamid := "wamid.IN" + strconv.FormatInt(f.seq.Add(1), 10) + "." + strconv.FormatInt(time.Now().UnixNano(), 36)
-	body := whatsapptest.Webhook(f.number, []whatsapptest.Inbound{{
-		WAMID: wamid, From: b.From, Name: b.Name, Text: b.Text, Type: b.Type, Caption: b.Caption, At: time.Now(),
-	}}, nil)
+	n := f.seq.Add(1)
+	wamid := "wamid.IN" + strconv.FormatInt(n, 10) + "." + strconv.FormatInt(time.Now().UnixNano(), 36)
+	in := whatsapptest.Inbound{WAMID: wamid, From: b.From, Name: b.Name, Text: b.Text, Type: b.Type, Caption: b.Caption, At: time.Now()}
+	if b.File != "" {
+		sample, ok := samplefiles.For(b.File)
+		if !ok {
+			http.Error(w, `file is one of image, document, audio, archive`, http.StatusBadRequest)
+			return
+		}
+		in.MediaID = strconv.FormatInt(700000+n, 10)
+		in.MimeType = sample.MimeType
+		switch b.File {
+		case samplefiles.Image, samplefiles.Audio:
+			in.Type = b.File
+		default:
+			in.Type, in.Filename = "document", sample.Filename
+		}
+		f.meta.AddMedia(whatsapptest.Media{ID: in.MediaID, MimeType: sample.MimeType, Filename: sample.Filename, Body: sample.Body})
+	}
+	if b.Latitude != nil && b.Longitude != nil {
+		in.Type, in.Latitude, in.Longitude, in.Place, in.Address = "location", *b.Latitude, *b.Longitude, b.Place, b.Address
+	}
+	body := whatsapptest.Webhook(f.number, []whatsapptest.Inbound{in}, nil)
 	status, err := f.post(r.Context(), body)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadGateway)

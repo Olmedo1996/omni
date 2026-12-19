@@ -42,6 +42,8 @@ export MIGRATION_DATABASE_URL="${MIGRATION_DATABASE_URL:-postgres://omni:omni@lo
 export DATABASE_URL="${DATABASE_URL:-postgres://omni_api:omni_api@localhost:5432/omni?sslmode=disable}"
 export WHATSAPP_ENABLED=true
 export WHATSAPP_GRAPH_BASE_URL=http://127.0.0.1:9099
+# Mosaicos del mapa (spec 0029): Playwright los sirve en el navegador; nunca se pide a OpenStreetMap.
+export MAP_TILES_URL='https://tiles.e2e.test/{z}/{x}/{y}.png'
 
 if [ "${E2E_INFRA:-compose}" = "compose" ]; then
   docker compose up -d --wait postgres valkey mailpit

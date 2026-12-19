@@ -26,10 +26,27 @@ var Sign = domain.Sign
 // Verify checks a signature, a timestamp and a body. See domain.Verify.
 var Verify = domain.Verify
 
+// NewLocation returns the place if its coordinates are in range, nil otherwise.
+var NewLocation = domain.NewLocation
+
+// Files of customers (spec 0029).
+type (
+	// Download is a customer's file being read from a provider.
+	Download = domain.Download
+	// MediaTooLargeError means the provider says the file is over its limit.
+	MediaTooLargeError = domain.MediaTooLargeError
+	// OutboundFile is a file to send to a customer.
+	OutboundFile = domain.OutboundFile
+)
+
 // Normalised inbound events.
 type (
 	// InboundEvent is the provider-neutral form of one webhook event.
 	InboundEvent = domain.InboundEvent
+	// InboundMedia is a file of an inbound message, still at the provider.
+	InboundMedia = domain.InboundMedia
+	// InboundLocation is a place a contact shared.
+	InboundLocation = domain.InboundLocation
 	// Kind is what happened at the provider.
 	Kind = domain.Kind
 )
@@ -48,6 +65,10 @@ const (
 
 	MaxIDLen   = domain.MaxIDLen
 	MaxCodeLen = domain.MaxCodeLen
+	MaxMedia   = domain.MaxMedia
+
+	MaxLocationField = domain.MaxLocationField
+	MaxMediaRefLen   = domain.MaxMediaRefLen
 
 	ContentText        = domain.ContentText
 	ContentImage       = domain.ContentImage
@@ -63,5 +84,7 @@ const (
 // ErrUnauthorized and ErrMalformed are what an Adapter returns for a webhook it refuses.
 var (
 	ErrUnauthorized = domain.ErrUnauthorized
-	ErrMalformed    = domain.ErrMalformed
+	// ErrMediaGone means the provider has no such file.
+	ErrMediaGone = domain.ErrMediaGone
+	ErrMalformed = domain.ErrMalformed
 )

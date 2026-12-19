@@ -28,6 +28,9 @@ const maxResponseBytes = 1 << 20
 type Client struct {
 	BaseURL string
 	HTTP    *http.Client
+	// Files moves file bodies (downloads and uploads), with a longer timeout than HTTP.
+	// Nil uses HTTP.
+	Files *http.Client
 }
 
 // NewClient returns a client with a bounded timeout. An empty baseURL is the real Bot API.
@@ -35,12 +38,11 @@ func NewClient(baseURL string) *Client {
 	if baseURL == "" {
 		baseURL = DefaultBaseURL
 	}
+	transport := &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12}, Proxy: http.ProxyFromEnvironment}
 	return &Client{
 		BaseURL: strings.TrimRight(baseURL, "/"),
-		HTTP: &http.Client{
-			Timeout:   15 * time.Second,
-			Transport: &http.Transport{TLSClientConfig: &tls.Config{MinVersion: tls.VersionTLS12}, Proxy: http.ProxyFromEnvironment},
-		},
+		HTTP:    &http.Client{Timeout: 15 * time.Second, Transport: transport},
+		Files:   &http.Client{Timeout: fileTimeout, Transport: transport},
 	}
 }
 
@@ -67,6 +69,8 @@ const (
 	FailureChatNotFound = "chat_not_found"
 	FailureBadRequest   = "bad_request"
 	FailureRejected     = "rejected"
+	// FailureTooBig: Telegram refuses a file over its limit (20 MB down, 50 MB up).
+	FailureTooBig = "file_too_big"
 )
 
 // Error is a failed Bot API call.
@@ -139,15 +143,20 @@ func (c *Client) call(ctx context.Context, token, method string, body, out any, 
 	if err != nil {
 		return &Error{Class: ClassPermanent, Code: FailureBadRequest}
 	}
+	return c.send(ctx, c.HTTP, token, method, "application/json", bytes.NewReader(b), out, sideEffect)
+}
+
+// send makes one POST to method with a body already encoded as contentType.
+func (c *Client) send(ctx context.Context, hc *http.Client, token, method, contentType string, body io.Reader, out any, sideEffect bool) error {
 	var written atomic.Bool // set by the transport's goroutine
 	trace := &httptrace.ClientTrace{WroteRequest: func(httptrace.WroteRequestInfo) { written.Store(true) }}
 	req, err := http.NewRequestWithContext(httptrace.WithClientTrace(ctx, trace), http.MethodPost,
-		c.BaseURL+"/bot"+token+"/"+method, bytes.NewReader(b))
+		c.BaseURL+"/bot"+token+"/"+method, body)
 	if err != nil {
 		return &Error{Class: ClassPermanent, Code: FailureBadRequest}
 	}
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := c.HTTP.Do(req) // err holds the URL, hence the token: dropped here
+	req.Header.Set("Content-Type", contentType)
+	resp, err := hc.Do(req) // err holds the URL, hence the token: dropped here
 	if err != nil {
 		if written.Load() && sideEffect {
 			return &Error{Class: ClassUnknown}
@@ -162,6 +171,9 @@ func (c *Client) call(ctx context.Context, token, method string, body, out any, 
 	}
 	if resp.StatusCode >= 300 {
 		e := classify(resp.StatusCode, env)
+		if e.Class == ClassPermanent && strings.Contains(strings.ToLower(env.Description), "file is too big") {
+			e.Code = FailureTooBig
+		}
 		observeAPIError(ctx, e)
 		return e
 	}
@@ -180,6 +192,14 @@ func (c *Client) call(ctx context.Context, token, method string, body, out any, 
 		}
 	}
 	return nil
+}
+
+// files returns the client that moves file bodies.
+func (c *Client) files() *http.Client {
+	if c.Files != nil {
+		return c.Files
+	}
+	return c.HTTP
 }
 
 // User is the part of a Bot API User omni reads.

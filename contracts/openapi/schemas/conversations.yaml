@@ -264,11 +264,19 @@ SendMessageRequest:
     kind:
       type: string
       enum: [message, note, template]
-      description: message and note need body; template needs template and sends an approved template, also with the reply window closed.
+      description: message and note need body or attachment_ids; template needs template and sends an approved template, also with the reply window closed.
     body:
       type: string
-      minLength: 1
       maxLength: 20000
+      description: The text; may be left out when the message carries files (it then goes as the caption of the first file that takes one).
+    attachment_ids:
+      type: array
+      maxItems: 10
+      uniqueItems: true
+      description: Uploads of the person in this conversation (POST /conversations/{id}/uploads), in the order to send them. Not with kind template.
+      items:
+        type: string
+        format: uuid
     template:
       $ref: '#/TemplateToSend'
     client_message_id:
@@ -338,7 +346,19 @@ Message:
     content_type:
       type: string
       enum: [text, image, audio, video, document, sticker, location, contacts, unsupported, template]
-      description: What the message is. For media, body holds the caption or the file name (spec 0020).
+      description: What the message is. For files, body holds the caption, possibly empty (spec 0029).
+    attachments:
+      type: array
+      x-omitempty: true
+      description: The files of the message, in order (spec 0029).
+      items:
+        $ref: attachments.yaml#/MessageAttachment
+    location:
+      allOf:
+      - $ref: attachments.yaml#/MessageLocation
+      nullable: true
+      x-omitempty: true
+      description: The place of a location message with valid coordinates.
     template_name:
       type: string
       x-omitempty: true

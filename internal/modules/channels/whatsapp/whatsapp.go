@@ -65,7 +65,9 @@ const ReplyWindow = 24 * time.Hour
 
 // Capabilities implements integrations.Capable.
 func (Provider) Capabilities() integrations.Capabilities {
-	return integrations.Capabilities{ReplyWindow: ReplyWindow, Templates: true, WebhookVerification: true, MaxTextLength: MaxTextLen}
+	return integrations.Capabilities{
+		ReplyWindow: ReplyWindow, Templates: true, WebhookVerification: true, MaxTextLength: MaxTextLen, FileFits: Fits,
+	}
 }
 
 // Fields implements integrations.Provider.
