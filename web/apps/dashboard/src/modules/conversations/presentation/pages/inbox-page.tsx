@@ -128,6 +128,7 @@ function OpenConversation({
   const send = useSendMessage(id);
   const fileSettings = useFileSettings().data;
   const people = usePeopleNames();
+  const focusId = (useSearch({ strict: false }) as { msg?: string }).msg;
   const { mutate: markRead } = useMarkRead(id);
   const newest = thread.messages.at(-1)?.seq ?? 0;
   const unread = conv.data?.unread ?? false;
@@ -166,6 +167,7 @@ function OpenConversation({
         settingsLink={<FileKindsLink inboxId={c.inboxId} />}
         people={people}
         lines={automationLines}
+        focusId={focusId}
       />
       {c.channel?.typing ? <VisitorPresence c={c} /> : null}
       <ReplyingComposer

@@ -1,0 +1,204 @@
+SearchConversationStatus:
+  type: string
+  enum: [open, pending, snoozed, resolved]
+SearchRange:
+  type: object
+  description: A part of the snippet to highlight, [start, end) in UTF-16 code units (JavaScript string indexes).
+  required: [start, end]
+  properties:
+    start:
+      type: integer
+      minimum: 0
+    end:
+      type: integer
+      minimum: 0
+SearchSnippet:
+  type: object
+  description: Plain text, never HTML. cut_start and cut_end say that text was left out before or after.
+  required: [text, cut_start, cut_end, ranges]
+  properties:
+    text:
+      type: string
+    cut_start:
+      type: boolean
+    cut_end:
+      type: boolean
+    ranges:
+      type: array
+      items:
+        $ref: '#/SearchRange'
+SearchMessage:
+  type: object
+  required: [id, conversation_id, conversation_number, seq, inbox_id, conversation_status, contact_id, contact_name,
+             kind, sender_type, sender_id, sender_label, created_at, snippet, attachment_name]
+  properties:
+    id:
+      type: string
+      format: uuid
+    conversation_id:
+      type: string
+      format: uuid
+    conversation_number:
+      type: integer
+      format: int64
+    seq:
+      type: integer
+      format: int64
+    inbox_id:
+      type: string
+      format: uuid
+    conversation_status:
+      $ref: '#/SearchConversationStatus'
+    contact_id:
+      type: string
+      format: uuid
+    contact_name:
+      type: string
+      description: Empty when the contact has no name.
+    kind:
+      type: string
+      enum: [message, note]
+    sender_type:
+      type: string
+      enum: [contact, user, automation]
+    sender_id:
+      type: string
+      format: uuid
+      nullable: true
+    sender_label:
+      type: string
+      description: The rule or automatic reply that wrote it, when sender_type is automation.
+    created_at:
+      type: string
+      format: date-time
+    snippet:
+      $ref: '#/SearchSnippet'
+    attachment_name:
+      type: string
+      description: The name of the file that matched; empty when the text matched.
+SearchConversation:
+  type: object
+  required: [id, number, inbox_id, status, contact_id, contact_name, assignee_id, last_activity_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    number:
+      type: integer
+      format: int64
+    inbox_id:
+      type: string
+      format: uuid
+    status:
+      $ref: '#/SearchConversationStatus'
+    contact_id:
+      type: string
+      format: uuid
+    contact_name:
+      type: string
+    assignee_id:
+      type: string
+      format: uuid
+      nullable: true
+    last_activity_at:
+      type: string
+      format: date-time
+SearchContact:
+  type: object
+  required: [id, name, email, phone, blocked, conversations]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    email:
+      type: string
+    phone:
+      type: string
+    blocked:
+      type: boolean
+    conversations:
+      type: integer
+      format: int64
+      description: Conversations of the contact in the inboxes the person may see.
+SearchMessageList:
+  type: object
+  required: [items, next_cursor]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/SearchMessage'
+    next_cursor:
+      type: string
+      nullable: true
+SearchConversationList:
+  type: object
+  required: [items, next_cursor]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/SearchConversation'
+    next_cursor:
+      type: string
+      nullable: true
+SearchContactList:
+  type: object
+  required: [items, next_cursor]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/SearchContact'
+    next_cursor:
+      type: string
+      nullable: true
+SearchSectionError:
+  type: string
+  description: Why a section of the overview did not come; the other sections still do.
+  enum: [search_timeout, forbidden, unavailable]
+SearchOverview:
+  type: object
+  description: Each kind asked for, with its first results or the error that kept it from coming. A kind not asked for is absent.
+  properties:
+    conversations:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/SearchConversation'
+        next_cursor:
+          type: string
+          nullable: true
+        error:
+          $ref: '#/SearchSectionError'
+    messages:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/SearchMessage'
+        next_cursor:
+          type: string
+          nullable: true
+        error:
+          $ref: '#/SearchSectionError'
+    contacts:
+      type: object
+      required: [items, next_cursor]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/SearchContact'
+        next_cursor:
+          type: string
+          nullable: true
+        error:
+          $ref: '#/SearchSectionError'

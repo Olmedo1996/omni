@@ -80,6 +80,12 @@ export function InboxCommands({
     { id: 'next', label: t('conversations.palette.next'), hint: 'j', run: () => onMove(1) },
     { id: 'previous', label: t('conversations.palette.previous'), hint: 'k', run: () => onMove(-1) },
     { id: 'contacts', label: t('conversations.palette.goContacts'), run: () => void navigate({ to: '/contacts' }) },
+    {
+      id: 'search',
+      label: t('conversations.palette.goSearch'),
+      hint: '/',
+      run: () => void navigate({ to: '/search' }),
+    },
     ...availability,
     { id: 'help', label: t('conversations.palette.help'), hint: '?', run: onHelp },
   ];

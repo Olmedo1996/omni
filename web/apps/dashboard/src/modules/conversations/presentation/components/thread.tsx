@@ -157,7 +157,7 @@ export function interleave(messages: readonly Message[], lines: readonly Automat
   return out;
 }
 
-function Bubble({ m, files }: { m: Message; files: FileProps }) {
+function Bubble({ m, files, focused = false }: { m: Message; files: FileProps; focused?: boolean }) {
   const { t } = useTranslation();
   const date = useDateText();
   const mine = m.direction === 'outgoing';
@@ -184,7 +184,9 @@ function Bubble({ m, files }: { m: Message; files: FileProps }) {
             : mine
               ? 'bg-primary text-primary-foreground'
               : 'bg-muted',
+          focused && 'ring-2 ring-yellow-400 ring-offset-2 ring-offset-background',
         )}
+        data-focused={focused || undefined}
       >
         {m.senderType === 'automation' ? (
           <span className="mb-1 flex items-center gap-1 text-xs font-medium opacity-80">
@@ -228,6 +230,7 @@ export function Thread({
   settingsLink,
   people,
   lines = [],
+  focusId,
 }: {
   messages: readonly Message[];
   loading: boolean;
@@ -242,6 +245,8 @@ export function Thread({
   people?: ReadonlyMap<string, string>;
   /** The rules that acted on the conversation, shown between the messages (spec 0031). */
   lines?: readonly AutomationLine[];
+  /** A message to bring into view and mark for a moment, from a search result (spec 0032). */
+  focusId?: string;
 }) {
   const { t } = useTranslation();
   const [viewing, setViewing] = useState<{ images: Attachment[]; index: number } | null>(null);
@@ -277,8 +282,11 @@ export function Thread({
         itemKey={(x) => (x.kind === 'message' ? x.m.id : `line-${x.line.id}`)}
         estimate={64}
         stickToEnd
+        focusKey={focusId}
         header={hasOlder ? <OlderButton disabled={loadingOlder} onClick={onOlder} /> : undefined}
-        render={(x) => (x.kind === 'message' ? <Bubble m={x.m} files={files} /> : <Line line={x.line} />)}
+        render={(x) =>
+          x.kind === 'message' ? <Bubble m={x.m} files={files} focused={x.m.id === focusId} /> : <Line line={x.line} />
+        }
       />
       {viewing ? (
         <Suspense fallback={null}>

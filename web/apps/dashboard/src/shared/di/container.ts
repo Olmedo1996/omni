@@ -94,6 +94,7 @@ import type { WebchatApiPort } from '@/modules/inboxes/ports/webchat-api-port';
 import type { WebhooksApiPort } from '@/modules/inboxes/ports/webhooks-api-port';
 import type { NotificationsApiPort } from '@/modules/notifications/ports/notifications-api-port';
 import type { RepliesApiPort } from '@/modules/replies/ports/replies-api-port';
+import type { SearchApiPort } from '@/modules/search/ports/search-api-port';
 import { HttpSsoApiAdapter } from '@/modules/sso/adapters/http-sso-api-adapter';
 import { installSsoRequiredRedirect } from '@/modules/sso/adapters/sso-required';
 import type { SsoApiPort } from '@/modules/sso/ports/sso-api-port';
@@ -179,6 +180,8 @@ export interface Container {
   assignments: AssignmentsApiPort;
   /** Automation rules and the automatic replies of inboxes (spec 0031): plain calls, admins only. */
   automations: AutomationsApiPort;
+  /** Search of conversations, messages and contacts (spec 0032): plain reads. */
+  search: SearchApiPort;
   /** Webhook diagnostics of an inbox (spec 0017); used directly, no use-case wrappers. */
   webhooks: WebhooksApiPort;
   /** The person's notices, preferences and browser pushes (spec 0030): plain calls. */
@@ -278,6 +281,7 @@ export interface ContainerPorts {
   repliesApi: RepliesApiPort;
   assignmentsApi: AssignmentsApiPort;
   automationsApi: AutomationsApiPort;
+  searchApi: SearchApiPort;
   notificationsApi: NotificationsApiPort;
   webhooksApi: WebhooksApiPort;
   webchatApi: WebchatApiPort;
@@ -328,6 +332,11 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
           (m) => new m.HttpAutomationsApiAdapter(),
         ),
       ),
+    searchApi:
+      overrides.searchApi ??
+      lazyPort(() =>
+        import('@/modules/search/adapters/http-search-api-adapter').then((m) => new m.HttpSearchApiAdapter()),
+      ),
     notificationsApi:
       overrides.notificationsApi ??
       lazyPort(() =>
@@ -373,6 +382,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
     replies: ports.repliesApi,
     assignments: ports.assignmentsApi,
     automations: ports.automationsApi,
+    search: ports.searchApi,
     notifications: ports.notificationsApi,
     webhooks: ports.webhooksApi,
     webchat: ports.webchatApi,

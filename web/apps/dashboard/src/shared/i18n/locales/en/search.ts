@@ -1,0 +1,53 @@
+import type { Translation } from '../../translation';
+import type { search as es } from '../es/search';
+
+export const search = {
+  title: 'Search',
+  placeholder: 'Search messages, conversations or contacts',
+  boxLabel: 'Search text',
+  clear: 'Clear search',
+  hint: 'Type at least 2 letters, or a conversation number like #1532.',
+  tabs: { all: 'All', conversations: 'Conversations', messages: 'Messages', contacts: 'Contacts' },
+  more: 'Show more',
+  seeAll: 'See all',
+  loading: 'Searching…',
+  empty: 'Nothing matches that search.',
+  emptyFiltered: 'Nothing matches these filters.',
+  clearFilters: 'Clear filters',
+  timeout: 'The search took too long. Try more words or a date filter.',
+  error: 'The search failed. Try again.',
+  rateLimited: 'You searched many times in a row. Wait a moment.',
+  retry: 'Retry',
+  recent: {
+    title: 'Recent searches',
+    clear: 'Clear recent',
+    none: 'Your searches will show here.',
+  },
+  filters: {
+    label: 'Filters',
+    date: 'Dates',
+    ranges: { '7d': 'Last 7 days', '30d': 'Last 30 days', '90d': 'Last 90 days', any: 'Any date' },
+    inbox: 'Inbox',
+    anyInbox: 'All inboxes',
+    from: 'Sender',
+    senders: { contact: 'Customer', agent: 'Agent', automation: 'Rule or automatic reply', note: 'Internal note' },
+    anySender: 'Anyone',
+    status: 'Status',
+    statuses: { open: 'Open', pending: 'Pending', snoozed: 'Snoozed', resolved: 'Resolved' },
+  },
+  message: {
+    contact: 'Customer',
+    agent: 'Agent',
+    note: 'Internal note',
+    automation: 'Automatic',
+    file: 'File: {{name}}',
+    in: 'Conversation #{{number}} · {{contact}}',
+  },
+  conversation: { number: '#{{number}}', noName: 'No name', unassigned: 'Unassigned' },
+  contact: {
+    noName: 'No name',
+    blocked: 'Blocked',
+    conversations_one: '{{count}} conversation',
+    conversations_other: '{{count}} conversations',
+  },
+} satisfies Translation<typeof es>;

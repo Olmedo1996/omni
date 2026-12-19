@@ -787,3 +787,89 @@ test('an admin creates a rule, tests and turns it on, and a message gets the gre
   await page.getByRole('button', { name: 'Sí, archivar' }).click();
   await expect(page.getByRole('heading', { name: 'Bandejas' })).toBeVisible();
 });
+
+test('an agent finds a message with /, opens it marked in its conversation, and finds the conversation by number', async ({
+  page,
+}) => {
+  const up = await page.request.get(`${META}/_fake/sent`).catch(() => null);
+  test.skip(!up?.ok(), 'the fake Meta is not running (make whatsapp-fake)');
+  await page.request.post(`${META}/_fake/token`, { data: { token: TOKEN, ok: true } });
+
+  const stamp = Date.now();
+  const name = `WhatsApp búsqueda ${stamp}`;
+  const contact = `Rocío ${stamp}`;
+  const from = `549118${String(stamp).slice(-7)}`;
+  const code = String(stamp).slice(-7);
+
+  await login(page);
+  await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
+  await useDemoCompany(page);
+
+  const create = async () => {
+    await page.goto('/settings/inboxes/new');
+    await page.getByRole('radio', { name: 'WhatsApp' }).check();
+    await page.getByRole('button', { name: 'Siguiente' }).click();
+    await page.getByLabel('Identificador del número de teléfono').fill('100000000000001');
+    await page.getByLabel('Identificador de la cuenta de WhatsApp Business').fill('200000000000001');
+    await page.getByLabel('Token de acceso').fill(TOKEN);
+    await page.getByLabel('Clave secreta de la app').fill(APP_SECRET);
+    await page.getByRole('button', { name: 'Siguiente' }).click();
+    await page.getByLabel('Nombre', { exact: true }).fill(name);
+    await page.getByRole('button', { name: 'Siguiente' }).click();
+    await page.getByRole('checkbox', { name: /dev@omni\.local/ }).check();
+    await page.getByRole('button', { name: 'Crear bandeja' }).click();
+  };
+  await create();
+  const taken = page.getByRole('link', { name: 'Ver la bandeja que la tiene' });
+  await expect(page.getByRole('heading', { name }).or(taken)).toBeVisible();
+  if (await taken.isVisible()) {
+    await taken.click();
+    await page.getByRole('button', { name: 'Archivar bandeja' }).click();
+    await page.getByRole('button', { name: 'Sí, archivar' }).click();
+    await expect(page.getByRole('heading', { name: 'Bandejas' })).toBeVisible();
+    await create();
+    await expect(page.getByRole('heading', { name })).toBeVisible();
+  }
+  // A new inbox opens on its settings tab; the webhook URL is on Connection.
+  await page.getByRole('tab', { name: 'Conexión' }).click();
+  const webhook = await page.getByRole('textbox', { name: 'URL del webhook' }).inputValue();
+  expect((await page.request.post(`${META}/_fake/webhook`, { data: { url: webhook } })).ok()).toBe(true);
+
+  const inbound = await page.request.post(`${META}/_fake/inbound`, {
+    data: { from, name: contact, text: `Hola, mi pedido es el ${code} y la Facturación no llegó` },
+  });
+  expect(((await inbound.json()) as { omni_status: number }).omni_status).toBe(200);
+
+  // `/` from the inbox opens the search; words in any order, without accents.
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
+  await page.keyboard.press('/');
+  await expect(page).toHaveURL(/\/search/);
+  await page.getByRole('searchbox', { name: 'Texto de búsqueda' }).fill(`${code} facturacion`);
+  const messages = page.getByRole('region', { name: 'Mensajes' });
+  await expect(messages.locator('mark', { hasText: code })).toBeVisible({ timeout: 15_000 });
+  const result = messages.getByRole('link').filter({ hasText: contact });
+  const number = ((await result.textContent()) ?? '').match(/Conversación #(\d+)/)?.[1];
+  expect(number).toBeTruthy();
+
+  // Opening it shows the message marked in its conversation.
+  await result.click();
+  await expect(page).toHaveURL(/\/c\//);
+  await expect(page.locator('[data-focused]')).toContainText(code);
+
+  // The conversation by its number, first in its tab.
+  await page.goto(`/search?tab=conversations&q=%23${number}`);
+  await expect(
+    page
+      .getByRole('link')
+      .filter({ hasText: `#${number}` })
+      .first(),
+  ).toContainText(contact);
+
+  // Leave the fake number free.
+  await page.goto('/settings/inboxes');
+  await page.getByRole('link', { name: `Abrir ${name}` }).click();
+  await page.getByRole('button', { name: 'Archivar bandeja' }).click();
+  await page.getByRole('button', { name: 'Sí, archivar' }).click();
+  await expect(page.getByRole('heading', { name: 'Bandejas' })).toBeVisible();
+});

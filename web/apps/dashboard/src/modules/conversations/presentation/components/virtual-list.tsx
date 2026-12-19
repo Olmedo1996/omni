@@ -17,6 +17,7 @@ export function VirtualList<T>({
   stickToEnd = false,
   header,
   footer,
+  focusKey,
 }: {
   items: readonly T[];
   itemKey: (item: T) => string;
@@ -27,6 +28,8 @@ export function VirtualList<T>({
   stickToEnd?: boolean;
   header?: ReactNode;
   footer?: ReactNode;
+  /** The key of an item to bring to the middle of the view once it is in the list. */
+  focusKey?: string;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
@@ -38,9 +41,17 @@ export function VirtualList<T>({
     getItemKey: (i) => itemKey(items[i] as T),
   });
   const last = items.length - 1;
+  const focused = useRef<string | undefined>(undefined);
+  const focusIndex = focusKey === undefined ? -1 : items.findIndex((x) => itemKey(x) === focusKey);
   useEffect(() => {
+    if (focusIndex >= 0 && focused.current !== focusKey) {
+      focused.current = focusKey;
+      atEnd.current = false;
+      v.scrollToIndex(focusIndex, { align: 'center' });
+      return;
+    }
     if (stickToEnd && atEnd.current && last >= 0) v.scrollToIndex(last, { align: 'end' });
-  }, [stickToEnd, last, v]);
+  }, [stickToEnd, last, v, focusIndex, focusKey]);
 
   const props = {
     ref: scroller,

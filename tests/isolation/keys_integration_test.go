@@ -18,6 +18,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/contacts"
 	"github.com/Olmedo1996/omni/internal/modules/identity"
 	"github.com/Olmedo1996/omni/internal/modules/inboxes"
+	"github.com/Olmedo1996/omni/internal/modules/search"
 	"github.com/Olmedo1996/omni/internal/modules/sso"
 	"github.com/Olmedo1996/omni/internal/modules/tenancy"
 	"github.com/Olmedo1996/omni/internal/platform/id"
@@ -98,6 +99,6 @@ func TestValkeyKeys(t *testing.T) {
 		}
 	}
 	expected := slices.Concat([]string{"ip"},
-		slices.Collect(maps.Keys(identity.RateLimits())), slices.Collect(maps.Keys(tenancy.RateLimits())), slices.Collect(maps.Keys(inboxes.RateLimits())), slices.Collect(maps.Keys(contacts.RateLimits())), slices.Collect(maps.Keys(sso.RateLimits())), slices.Collect(maps.Keys(attachments.RateLimits())))
+		slices.Collect(maps.Keys(identity.RateLimits())), slices.Collect(maps.Keys(tenancy.RateLimits())), slices.Collect(maps.Keys(inboxes.RateLimits())), slices.Collect(maps.Keys(contacts.RateLimits())), slices.Collect(maps.Keys(sso.RateLimits())), slices.Collect(maps.Keys(attachments.RateLimits())), slices.Collect(maps.Keys(search.RateLimits())))
 	require.ElementsMatch(t, expected, slices.Collect(maps.Keys(policies)))
 }

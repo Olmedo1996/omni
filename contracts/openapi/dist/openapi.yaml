@@ -65,6 +65,10 @@ tags:
     description: |
       Automation rules (spec 0031): when an event happens to a conversation and its conditions
       hold, a rule acts on it. Also the business hours and automatic replies of each inbox.
+  - name: search
+    description: |
+      Search of conversations, messages and contacts (spec 0032), bounded to the company and
+      the inboxes the person may see, with a time limit per query.
   - name: sso
     description: |
       Single sign-on per company with OpenID Connect (spec 0022): providers (Google
@@ -5387,6 +5391,328 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/search:
+    get:
+      operationId: searchOverview
+      summary: Search everything
+      description: The first results of each kind at once (spec 0032). Each kind comes with its results or the error that kept it from coming, so one that runs out of time does not hide the others. Conversations and messages only from inboxes the person may see; contacts need contacts.read. Permission conversations.read.
+      tags:
+        - search
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: 'The text. Cut to 200 characters. At least 2, or a conversation number (1532 or #1532).'
+          schema:
+            type: string
+            maxLength: 500
+        - name: types
+          in: query
+          required: false
+          description: Kinds to search; all three by default.
+          style: form
+          explode: true
+          schema:
+            type: array
+            maxItems: 3
+            items:
+              type: string
+              enum:
+                - conversations
+                - messages
+                - contacts
+        - name: limit
+          in: query
+          required: false
+          description: Results of each kind.
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 5
+            default: 5
+      responses:
+        '200':
+          description: The results.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchOverview'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          description: query_too_short (fewer than 2 characters and not a number), invalid_cursor or invalid_filter.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/search/messages:
+    get:
+      operationId: searchMessages
+      summary: Search messages
+      description: Messages and internal notes whose text or file name has every word, in any order, without accents or case; the last word as a prefix and quoted words together. Newest first. Only inboxes the person may see. Permission conversations.read.
+      tags:
+        - search
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: 'The text. Cut to 200 characters. At least 2, or a conversation number (1532 or #1532).'
+          schema:
+            type: string
+            maxLength: 500
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 500
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - name: since
+          in: query
+          required: false
+          description: From this moment (included).
+          schema:
+            type: string
+            format: date-time
+        - name: until
+          in: query
+          required: false
+          description: Before this moment.
+          schema:
+            type: string
+            format: date-time
+        - name: inbox_ids
+          in: query
+          required: false
+          description: Only these inboxes; one the person may not see is ignored.
+          style: form
+          explode: true
+          schema:
+            type: array
+            maxItems: 50
+            items:
+              type: string
+              format: uuid
+        - name: from
+          in: query
+          required: false
+          description: 'Who wrote the message: the contact, an agent (not notes), a rule or automatic reply, or an internal note.'
+          schema:
+            type: string
+            enum:
+              - contact
+              - agent
+              - automation
+              - note
+        - name: agent_id
+          in: query
+          required: false
+          description: Only messages and notes written by this agent.
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          required: false
+          description: Only conversations in these states.
+          style: form
+          explode: true
+          schema:
+            type: array
+            maxItems: 4
+            items:
+              $ref: '#/components/schemas/SearchConversationStatus'
+      responses:
+        '200':
+          description: The results.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchMessageList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          description: query_too_short (fewer than 2 characters and not a number), invalid_cursor or invalid_filter.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          description: 'search_timeout: the search took longer than the limit; also service_unavailable.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/search/conversations:
+    get:
+      operationId: searchConversations
+      summary: Search conversations
+      description: The conversation with that number first, then conversations whose contact matches by name, email, phone or channel identifier, newest activity first. Only inboxes the person may see. Permission conversations.read.
+      tags:
+        - search
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: 'The text. Cut to 200 characters. At least 2, or a conversation number (1532 or #1532).'
+          schema:
+            type: string
+            maxLength: 500
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 500
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+        - name: since
+          in: query
+          required: false
+          description: From this moment (included).
+          schema:
+            type: string
+            format: date-time
+        - name: until
+          in: query
+          required: false
+          description: Before this moment.
+          schema:
+            type: string
+            format: date-time
+        - name: inbox_ids
+          in: query
+          required: false
+          description: Only these inboxes; one the person may not see is ignored.
+          style: form
+          explode: true
+          schema:
+            type: array
+            maxItems: 50
+            items:
+              type: string
+              format: uuid
+        - name: status
+          in: query
+          required: false
+          description: Only conversations in these states.
+          style: form
+          explode: true
+          schema:
+            type: array
+            maxItems: 4
+            items:
+              $ref: '#/components/schemas/SearchConversationStatus'
+      responses:
+        '200':
+          description: The results.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchConversationList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          description: query_too_short (fewer than 2 characters and not a number), invalid_cursor or invalid_filter.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          description: 'search_timeout: the search took longer than the limit; also service_unavailable.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/search/contacts:
+    get:
+      operationId: searchContacts
+      summary: Search contacts
+      description: Contacts by name (without accents), email, phone digits or channel identifier; an exact email or phone first. Deleted contacts are left out. Permission contacts.read.
+      tags:
+        - search
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: 'The text. Cut to 200 characters. At least 2, or a conversation number (1532 or #1532).'
+          schema:
+            type: string
+            maxLength: 500
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 500
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        '200':
+          description: The results.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SearchContactList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          description: query_too_short (fewer than 2 characters and not a number), invalid_cursor or invalid_filter.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          description: 'search_timeout: the search took longer than the limit; also service_unavailable.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/v1/automations:
     get:
       operationId: listAutomations
@@ -8824,6 +9150,268 @@ components:
             $ref: '#/components/schemas/Message'
         has_more:
           type: boolean
+    SearchConversationStatus:
+      type: string
+      enum:
+        - open
+        - pending
+        - snoozed
+        - resolved
+    SearchRange:
+      type: object
+      description: A part of the snippet to highlight, [start, end) in UTF-16 code units (JavaScript string indexes).
+      required:
+        - start
+        - end
+      properties:
+        start:
+          type: integer
+          minimum: 0
+        end:
+          type: integer
+          minimum: 0
+    SearchSnippet:
+      type: object
+      description: Plain text, never HTML. cut_start and cut_end say that text was left out before or after.
+      required:
+        - text
+        - cut_start
+        - cut_end
+        - ranges
+      properties:
+        text:
+          type: string
+        cut_start:
+          type: boolean
+        cut_end:
+          type: boolean
+        ranges:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchRange'
+    SearchMessage:
+      type: object
+      required:
+        - id
+        - conversation_id
+        - conversation_number
+        - seq
+        - inbox_id
+        - conversation_status
+        - contact_id
+        - contact_name
+        - kind
+        - sender_type
+        - sender_id
+        - sender_label
+        - created_at
+        - snippet
+        - attachment_name
+      properties:
+        id:
+          type: string
+          format: uuid
+        conversation_id:
+          type: string
+          format: uuid
+        conversation_number:
+          type: integer
+          format: int64
+        seq:
+          type: integer
+          format: int64
+        inbox_id:
+          type: string
+          format: uuid
+        conversation_status:
+          $ref: '#/components/schemas/SearchConversationStatus'
+        contact_id:
+          type: string
+          format: uuid
+        contact_name:
+          type: string
+          description: Empty when the contact has no name.
+        kind:
+          type: string
+          enum:
+            - message
+            - note
+        sender_type:
+          type: string
+          enum:
+            - contact
+            - user
+            - automation
+        sender_id:
+          type: string
+          format: uuid
+          nullable: true
+        sender_label:
+          type: string
+          description: The rule or automatic reply that wrote it, when sender_type is automation.
+        created_at:
+          type: string
+          format: date-time
+        snippet:
+          $ref: '#/components/schemas/SearchSnippet'
+        attachment_name:
+          type: string
+          description: The name of the file that matched; empty when the text matched.
+    SearchConversation:
+      type: object
+      required:
+        - id
+        - number
+        - inbox_id
+        - status
+        - contact_id
+        - contact_name
+        - assignee_id
+        - last_activity_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int64
+        inbox_id:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/SearchConversationStatus'
+        contact_id:
+          type: string
+          format: uuid
+        contact_name:
+          type: string
+        assignee_id:
+          type: string
+          format: uuid
+          nullable: true
+        last_activity_at:
+          type: string
+          format: date-time
+    SearchContact:
+      type: object
+      required:
+        - id
+        - name
+        - email
+        - phone
+        - blocked
+        - conversations
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        blocked:
+          type: boolean
+        conversations:
+          type: integer
+          format: int64
+          description: Conversations of the contact in the inboxes the person may see.
+    SearchMessageList:
+      type: object
+      required:
+        - items
+        - next_cursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchMessage'
+        next_cursor:
+          type: string
+          nullable: true
+    SearchConversationList:
+      type: object
+      required:
+        - items
+        - next_cursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchConversation'
+        next_cursor:
+          type: string
+          nullable: true
+    SearchContactList:
+      type: object
+      required:
+        - items
+        - next_cursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SearchContact'
+        next_cursor:
+          type: string
+          nullable: true
+    SearchSectionError:
+      type: string
+      description: Why a section of the overview did not come; the other sections still do.
+      enum:
+        - search_timeout
+        - forbidden
+        - unavailable
+    SearchOverview:
+      type: object
+      description: Each kind asked for, with its first results or the error that kept it from coming. A kind not asked for is absent.
+      properties:
+        conversations:
+          type: object
+          required:
+            - items
+            - next_cursor
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/SearchConversation'
+            next_cursor:
+              type: string
+              nullable: true
+            error:
+              $ref: '#/components/schemas/SearchSectionError'
+        messages:
+          type: object
+          required:
+            - items
+            - next_cursor
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/SearchMessage'
+            next_cursor:
+              type: string
+              nullable: true
+            error:
+              $ref: '#/components/schemas/SearchSectionError'
+        contacts:
+          type: object
+          required:
+            - items
+            - next_cursor
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/SearchContact'
+            next_cursor:
+              type: string
+              nullable: true
+            error:
+              $ref: '#/components/schemas/SearchSectionError'
     AutomationEvent:
       type: string
       description: What a rule reacts to (spec 0031 §5.1).
