@@ -55,4 +55,8 @@ func seedReports(e *testkit.Env, c *Company) {
 	e.Exec(`INSERT INTO report_daily (tenant_id, day, dimension, dimension_id, metric, count)
 		VALUES ($1, current_date, 'all', '00000000-0000-0000-0000-000000000000', 'conversation_created', 1)
 		ON CONFLICT DO NOTHING`, c.ID)
+	// The worker's periodic rollup would otherwise take the seeded facts at any moment and
+	// change the company while a test compares its rows before and after a job. Marked as
+	// rolled, they leave the rollup nothing to do.
+	e.Exec(`UPDATE report_events SET rolled = true WHERE tenant_id = $1`, c.ID)
 }
