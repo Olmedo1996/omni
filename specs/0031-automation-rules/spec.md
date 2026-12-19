@@ -278,3 +278,16 @@ Respondidas el 2026-12-19 (§14). Se dejan para referencia.
 > PREGUNTA P7: ¿Qué registro mostramos? **Recomiendo:** una línea en la conversación con la regla y lo que hizo (visible para todos), y un historial por regla de 30 días para los admins con el resultado de cada evaluación y el motivo de lo que se saltó. Es la queja más repetida de Chatwoot: «no sé por qué pasó esto».
 
 > PREGUNTA P8: ¿Bienvenida, horario y fuera de horario van como reglas o como opciones de la bandeja? **Recomiendo:** como opciones de la bandeja (como Chatwoot), porque es lo primero que configura cualquiera y no debería necesitar entender reglas; y «dentro / fuera de horario» también como condición de las reglas. El horario lo reutiliza después el SLA.
+
+## 16. Notas de implementación
+
+Diferencias con lo escrito arriba, decididas al implementar (2026-12-19):
+
+- **Origen y profundidad viajan con el job**, no en una columna `automation_depth` de los eventos: el job `automations.evaluate` lleva `origin_rule` y `depth`, y el módulo de conversaciones los toma del contexto de la regla que actúa. Así no se toca cada tabla que emite eventos.
+- **El horario y las respuestas viven en el módulo `automations`** (tabla `inbox_auto_replies`, más `auto_reply_sends` para «una vez por conversación» y «una vez por día»), no como columnas de `inboxes`. El SLA podrá leer el horario de ahí.
+- **Nombre de la regla en las líneas**: `conversation_events.actor_label` y `messages.sender_label` guardan el nombre de la regla cuando actuó, para que la línea se lea aunque la regla cambie de nombre o se borre. Las respuestas automáticas usan `greeting` y `out_of_office` como etiqueta y no generan línea «regla aplicada».
+- **La línea dice qué regla actuó**; el detalle de cada acción (hecho, ya estaba así, no se pudo y por qué) está en el historial de la regla. Mostrar todos los eventos de la conversación sigue pendiente (spec 0024 §16).
+- **Posponer** se implementó en conversaciones (`snoozed_until`, evento `snoozed`) con un trabajo periódico que despierta las conversaciones cada minuto; un mensaje del cliente también la reabre.
+- **Sin trabajo cuando no hay nada que evaluar**: el evento solo encola `automations.evaluate` si la empresa tiene una regla activa de ese evento o, para mensajes, una bandeja con respuesta automática.
+- **Errores**: 409 `automation_name_taken` y 422 `validation_failed` con la ruta del campo (`conditions.groups[0].conditions[1].values`, `actions[0].body` con `unknown_variable`, `unknown_reference`) en lugar de `name_taken` e `invalid_rule`.
+- **Web**: el adaptador de automatizaciones llama a la API con `customFetch` y no con las funciones generadas, para no sumar a la carga inicial (ADR-0023). Los textos de las bandejas pasaron a cargarse con sus páginas (bajó la carga inicial de 250 a 244 KB).
