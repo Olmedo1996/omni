@@ -111,6 +111,14 @@ import type {
   SSODiscoverRequest,
   SSORedirect,
   SSOTenantLogin,
+  SearchContactList,
+  SearchContactsParams,
+  SearchConversationList,
+  SearchConversationsParams,
+  SearchMessageList,
+  SearchMessagesParams,
+  SearchOverview,
+  SearchOverviewParams,
   SendMessageRequest,
   ServiceUnavailableResponse,
   SessionList,
@@ -9962,6 +9970,334 @@ export const startSSOLink = async (providerId: string, options?: Parameters<type
   {
     ...options,
     method: 'POST'
+
+
+  }
+);}
+
+
+
+export type searchOverviewResponse200 = {
+  data: SearchOverview
+  status: 200
+}
+
+export type searchOverviewResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type searchOverviewResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type searchOverviewResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type searchOverviewResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type searchOverviewResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type searchOverviewResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type searchOverviewResponseSuccess = (searchOverviewResponse200) & {
+  headers: Headers;
+};
+export type searchOverviewResponseError = (searchOverviewResponse401 | searchOverviewResponse403 | searchOverviewResponse409 | searchOverviewResponse422 | searchOverviewResponse429 | searchOverviewResponse503) & {
+  headers: Headers;
+};
+
+export type searchOverviewResponse = (searchOverviewResponseSuccess | searchOverviewResponseError)
+
+export const getSearchOverviewUrl = (params: SearchOverviewParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["types"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/search?${stringifiedParams}` : `/api/v1/search`
+}
+
+/**
+ * The first results of each kind at once (spec 0032). Each kind comes with its results or the error that kept it from coming, so one that runs out of time does not hide the others. Conversations and messages only from inboxes the person may see; contacts need contacts.read. Permission conversations.read.
+ * @summary Search everything
+ */
+export const searchOverview = async (params: SearchOverviewParams, options?: Parameters<typeof customFetch>[1]): Promise<searchOverviewResponse> => {
+
+  return customFetch<searchOverviewResponse>(getSearchOverviewUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type searchMessagesResponse200 = {
+  data: SearchMessageList
+  status: 200
+}
+
+export type searchMessagesResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type searchMessagesResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type searchMessagesResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type searchMessagesResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type searchMessagesResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type searchMessagesResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type searchMessagesResponseSuccess = (searchMessagesResponse200) & {
+  headers: Headers;
+};
+export type searchMessagesResponseError = (searchMessagesResponse401 | searchMessagesResponse403 | searchMessagesResponse409 | searchMessagesResponse422 | searchMessagesResponse429 | searchMessagesResponse503) & {
+  headers: Headers;
+};
+
+export type searchMessagesResponse = (searchMessagesResponseSuccess | searchMessagesResponseError)
+
+export const getSearchMessagesUrl = (params: SearchMessagesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["inbox_ids","status"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/search/messages?${stringifiedParams}` : `/api/v1/search/messages`
+}
+
+/**
+ * Messages and internal notes whose text or file name has every word, in any order, without accents or case; the last word as a prefix and quoted words together. Newest first. Only inboxes the person may see. Permission conversations.read.
+ * @summary Search messages
+ */
+export const searchMessages = async (params: SearchMessagesParams, options?: Parameters<typeof customFetch>[1]): Promise<searchMessagesResponse> => {
+
+  return customFetch<searchMessagesResponse>(getSearchMessagesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type searchConversationsResponse200 = {
+  data: SearchConversationList
+  status: 200
+}
+
+export type searchConversationsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type searchConversationsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type searchConversationsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type searchConversationsResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type searchConversationsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type searchConversationsResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type searchConversationsResponseSuccess = (searchConversationsResponse200) & {
+  headers: Headers;
+};
+export type searchConversationsResponseError = (searchConversationsResponse401 | searchConversationsResponse403 | searchConversationsResponse409 | searchConversationsResponse422 | searchConversationsResponse429 | searchConversationsResponse503) & {
+  headers: Headers;
+};
+
+export type searchConversationsResponse = (searchConversationsResponseSuccess | searchConversationsResponseError)
+
+export const getSearchConversationsUrl = (params: SearchConversationsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["inbox_ids","status"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/search/conversations?${stringifiedParams}` : `/api/v1/search/conversations`
+}
+
+/**
+ * The conversation with that number first, then conversations whose contact matches by name, email, phone or channel identifier, newest activity first. Only inboxes the person may see. Permission conversations.read.
+ * @summary Search conversations
+ */
+export const searchConversations = async (params: SearchConversationsParams, options?: Parameters<typeof customFetch>[1]): Promise<searchConversationsResponse> => {
+
+  return customFetch<searchConversationsResponse>(getSearchConversationsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type searchContactsResponse200 = {
+  data: SearchContactList
+  status: 200
+}
+
+export type searchContactsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type searchContactsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type searchContactsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type searchContactsResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type searchContactsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type searchContactsResponse503 = {
+  data: Problem
+  status: 503
+}
+
+export type searchContactsResponseSuccess = (searchContactsResponse200) & {
+  headers: Headers;
+};
+export type searchContactsResponseError = (searchContactsResponse401 | searchContactsResponse403 | searchContactsResponse409 | searchContactsResponse422 | searchContactsResponse429 | searchContactsResponse503) & {
+  headers: Headers;
+};
+
+export type searchContactsResponse = (searchContactsResponseSuccess | searchContactsResponseError)
+
+export const getSearchContactsUrl = (params: SearchContactsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/search/contacts?${stringifiedParams}` : `/api/v1/search/contacts`
+}
+
+/**
+ * Contacts by name (without accents), email, phone digits or channel identifier; an exact email or phone first. Deleted contacts are left out. Permission contacts.read.
+ * @summary Search contacts
+ */
+export const searchContacts = async (params: SearchContactsParams, options?: Parameters<typeof customFetch>[1]): Promise<searchContactsResponse> => {
+
+  return customFetch<searchContactsResponse>(getSearchContactsUrl(params),
+  {
+    ...options,
+    method: 'GET'
 
 
   }

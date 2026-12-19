@@ -2218,6 +2218,157 @@ export interface MessageList {
   has_more: boolean;
 }
 
+export type SearchConversationStatus = typeof SearchConversationStatus[keyof typeof SearchConversationStatus];
+
+
+export const SearchConversationStatus = {
+  open: 'open',
+  pending: 'pending',
+  snoozed: 'snoozed',
+  resolved: 'resolved',
+} as const;
+
+/**
+ * A part of the snippet to highlight, [start, end) in UTF-16 code units (JavaScript string indexes).
+ */
+export interface SearchRange {
+  /** @minimum 0 */
+  start: number;
+  /** @minimum 0 */
+  end: number;
+}
+
+/**
+ * Plain text, never HTML. cut_start and cut_end say that text was left out before or after.
+ */
+export interface SearchSnippet {
+  text: string;
+  cut_start: boolean;
+  cut_end: boolean;
+  ranges: SearchRange[];
+}
+
+export type SearchMessageKind = typeof SearchMessageKind[keyof typeof SearchMessageKind];
+
+
+export const SearchMessageKind = {
+  message: 'message',
+  note: 'note',
+} as const;
+
+export type SearchMessageSenderType = typeof SearchMessageSenderType[keyof typeof SearchMessageSenderType];
+
+
+export const SearchMessageSenderType = {
+  contact: 'contact',
+  user: 'user',
+  automation: 'automation',
+} as const;
+
+export interface SearchMessage {
+  id: string;
+  conversation_id: string;
+  conversation_number: number;
+  seq: number;
+  inbox_id: string;
+  conversation_status: SearchConversationStatus;
+  contact_id: string;
+  /** Empty when the contact has no name. */
+  contact_name: string;
+  kind: SearchMessageKind;
+  sender_type: SearchMessageSenderType;
+  /** @nullable */
+  sender_id: string | null;
+  /** The rule or automatic reply that wrote it, when sender_type is automation. */
+  sender_label: string;
+  created_at: string;
+  snippet: SearchSnippet;
+  /** The name of the file that matched; empty when the text matched. */
+  attachment_name: string;
+}
+
+export interface SearchConversation {
+  id: string;
+  number: number;
+  inbox_id: string;
+  status: SearchConversationStatus;
+  contact_id: string;
+  contact_name: string;
+  /** @nullable */
+  assignee_id: string | null;
+  last_activity_at: string;
+}
+
+export interface SearchContact {
+  id: string;
+  name: string;
+  email: string;
+  phone: string;
+  blocked: boolean;
+  /** Conversations of the contact in the inboxes the person may see. */
+  conversations: number;
+}
+
+export interface SearchMessageList {
+  items: SearchMessage[];
+  /** @nullable */
+  next_cursor: string | null;
+}
+
+export interface SearchConversationList {
+  items: SearchConversation[];
+  /** @nullable */
+  next_cursor: string | null;
+}
+
+export interface SearchContactList {
+  items: SearchContact[];
+  /** @nullable */
+  next_cursor: string | null;
+}
+
+/**
+ * Why a section of the overview did not come; the other sections still do.
+ */
+export type SearchSectionError = typeof SearchSectionError[keyof typeof SearchSectionError];
+
+
+export const SearchSectionError = {
+  search_timeout: 'search_timeout',
+  forbidden: 'forbidden',
+  unavailable: 'unavailable',
+} as const;
+
+export type SearchOverviewConversations = {
+  items: SearchConversation[];
+  /** @nullable */
+  next_cursor: string | null;
+  error?: SearchSectionError;
+};
+
+export type SearchOverviewMessages = {
+  items: SearchMessage[];
+  /** @nullable */
+  next_cursor: string | null;
+  error?: SearchSectionError;
+};
+
+export type SearchOverviewContacts = {
+  items: SearchContact[];
+  /** @nullable */
+  next_cursor: string | null;
+  error?: SearchSectionError;
+};
+
+/**
+ * Each kind asked for, with its first results or the error that kept it from coming. A kind not asked for is absent.
+ */
+export interface SearchOverview {
+  conversations?: SearchOverviewConversations;
+  messages?: SearchOverviewMessages;
+  contacts?: SearchOverviewContacts;
+}
+
 /**
  * What a rule reacts to (spec 0031 §5.1).
  */
@@ -3075,6 +3226,121 @@ export type SsoCallbackParams = {
   error?: string;
   /** @maxLength 4096 */
   error_description?: string;
+};
+
+export type SearchOverviewParams = {
+  /**
+   * The text. Cut to 200 characters. At least 2, or a conversation number (1532 or #1532).
+   * @maxLength 500
+   */
+  q: string;
+  /**
+   * Kinds to search; all three by default.
+   * @maxItems 3
+   */
+  types?: SearchOverviewTypesItem[];
+  /**
+   * Results of each kind.
+   * @minimum 1
+   * @maximum 5
+   */
+  limit?: number;
+};
+
+export type SearchOverviewTypesItem = typeof SearchOverviewTypesItem[keyof typeof SearchOverviewTypesItem];
+
+
+export const SearchOverviewTypesItem = {
+  conversations: 'conversations',
+  messages: 'messages',
+  contacts: 'contacts',
+} as const;
+
+export type SearchMessagesParams = {
+  /**
+   * The text. Cut to 200 characters. At least 2, or a conversation number (1532 or #1532).
+   * @maxLength 500
+   */
+  q: string;
+  /** @maxLength 500 */
+  cursor?: string;
+  /**
+   * @minimum 1
+   * @maximum 50
+   */
+  limit?: number;
+  /** From this moment (included). */
+  since?: string;
+  /** Before this moment. */
+  until?: string;
+  /**
+   * Only these inboxes; one the person may not see is ignored.
+   * @maxItems 50
+   */
+  inbox_ids?: string[];
+  /** Who wrote the message: the contact, an agent (not notes), a rule or automatic reply, or an internal note. */
+  from?: SearchMessagesFrom;
+  /** Only messages and notes written by this agent. */
+  agent_id?: string;
+  /**
+   * Only conversations in these states.
+   * @maxItems 4
+   */
+  status?: SearchConversationStatus[];
+};
+
+export type SearchMessagesFrom = typeof SearchMessagesFrom[keyof typeof SearchMessagesFrom];
+
+
+export const SearchMessagesFrom = {
+  contact: 'contact',
+  agent: 'agent',
+  automation: 'automation',
+  note: 'note',
+} as const;
+
+export type SearchConversationsParams = {
+  /**
+   * The text. Cut to 200 characters. At least 2, or a conversation number (1532 or #1532).
+   * @maxLength 500
+   */
+  q: string;
+  /** @maxLength 500 */
+  cursor?: string;
+  /**
+   * @minimum 1
+   * @maximum 50
+   */
+  limit?: number;
+  /** From this moment (included). */
+  since?: string;
+  /** Before this moment. */
+  until?: string;
+  /**
+   * Only these inboxes; one the person may not see is ignored.
+   * @maxItems 50
+   */
+  inbox_ids?: string[];
+  /**
+   * Only conversations in these states.
+   * @maxItems 4
+   */
+  status?: SearchConversationStatus[];
+};
+
+export type SearchContactsParams = {
+  /**
+   * The text. Cut to 200 characters. At least 2, or a conversation number (1532 or #1532).
+   * @maxLength 500
+   */
+  q: string;
+  /** @maxLength 500 */
+  cursor?: string;
+  /**
+   * @minimum 1
+   * @maximum 50
+   */
+  limit?: number;
 };
 
 export type ListAutomationRunsParams = {

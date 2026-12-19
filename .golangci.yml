@@ -248,6 +248,22 @@ linters:
           deny:
             - pkg: github.com/Olmedo1996/omni/internal/modules/automations/adapters
               desc: los casos de uso dependen de puertos (app/ports.go), no de adaptadores
+        search-internals:
+          list-mode: lax
+          files: ["**/internal/modules/**", "!**/internal/modules/search/**"]
+          deny:
+            - pkg: github.com/Olmedo1996/omni/internal/modules/search/domain
+              desc: importa solo el paquete raíz del módulo (search)
+            - pkg: github.com/Olmedo1996/omni/internal/modules/search/app
+              desc: importa solo el paquete raíz del módulo (search)
+            - pkg: github.com/Olmedo1996/omni/internal/modules/search/adapters
+              desc: importa solo el paquete raíz del módulo (search)
+        search-app-no-adapters:
+          list-mode: lax
+          files: ["**/internal/modules/search/app/**"]
+          deny:
+            - pkg: github.com/Olmedo1996/omni/internal/modules/search/adapters
+              desc: los casos de uso dependen de puertos (app/ports.go), no de adaptadores
   exclusions:
     generated: strict
     paths:

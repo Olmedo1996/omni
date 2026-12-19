@@ -1,0 +1,315 @@
+search:
+  get:
+    operationId: searchOverview
+    summary: 'Search everything'
+    description: 'The first results of each kind at once (spec 0032). Each kind comes with its results or the error that kept it from coming, so one that runs out of time does not hide the others. Conversations and messages only from inboxes the person may see; contacts need contacts.read. Permission conversations.read.'
+    tags:
+    - search
+    parameters:
+    - name: q
+      in: query
+      required: true
+      description: 'The text. Cut to 200 characters. At least 2, or a conversation number (1532 or #1532).'
+      schema:
+        type: string
+        maxLength: 500
+    - name: types
+      in: query
+      required: false
+      description: 'Kinds to search; all three by default.'
+      style: form
+      explode: true
+      schema:
+        type: array
+        maxItems: 3
+        items:
+          type: string
+          enum: [conversations, messages, contacts]
+    - name: limit
+      in: query
+      required: false
+      description: 'Results of each kind.'
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 5
+        default: 5
+    responses:
+      '200':
+        description: 'The results.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/search.yaml#/SearchOverview
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        description: 'query_too_short (fewer than 2 characters and not a number), invalid_cursor or invalid_filter.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+searchMessages:
+  get:
+    operationId: searchMessages
+    summary: 'Search messages'
+    description: 'Messages and internal notes whose text or file name has every word, in any order, without accents or case; the last word as a prefix and quoted words together. Newest first. Only inboxes the person may see. Permission conversations.read.'
+    tags:
+    - search
+    parameters:
+    - name: q
+      in: query
+      required: true
+      description: 'The text. Cut to 200 characters. At least 2, or a conversation number (1532 or #1532).'
+      schema:
+        type: string
+        maxLength: 500
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 500
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+    - name: since
+      in: query
+      required: false
+      description: 'From this moment (included).'
+      schema:
+        type: string
+        format: date-time
+    - name: until
+      in: query
+      required: false
+      description: 'Before this moment.'
+      schema:
+        type: string
+        format: date-time
+    - name: inbox_ids
+      in: query
+      required: false
+      description: 'Only these inboxes; one the person may not see is ignored.'
+      style: form
+      explode: true
+      schema:
+        type: array
+        maxItems: 50
+        items:
+          type: string
+          format: uuid
+    - name: from
+      in: query
+      required: false
+      description: 'Who wrote the message: the contact, an agent (not notes), a rule or automatic reply, or an internal note.'
+      schema:
+        type: string
+        enum: [contact, agent, automation, note]
+    - name: agent_id
+      in: query
+      required: false
+      description: 'Only messages and notes written by this agent.'
+      schema:
+        type: string
+        format: uuid
+    - name: status
+      in: query
+      required: false
+      description: 'Only conversations in these states.'
+      style: form
+      explode: true
+      schema:
+        type: array
+        maxItems: 4
+        items:
+          $ref: ../schemas/search.yaml#/SearchConversationStatus
+    responses:
+      '200':
+        description: 'The results.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/search.yaml#/SearchMessageList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        description: 'query_too_short (fewer than 2 characters and not a number), invalid_cursor or invalid_filter.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        description: 'search_timeout: the search took longer than the limit; also service_unavailable.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+searchConversations:
+  get:
+    operationId: searchConversations
+    summary: 'Search conversations'
+    description: 'The conversation with that number first, then conversations whose contact matches by name, email, phone or channel identifier, newest activity first. Only inboxes the person may see. Permission conversations.read.'
+    tags:
+    - search
+    parameters:
+    - name: q
+      in: query
+      required: true
+      description: 'The text. Cut to 200 characters. At least 2, or a conversation number (1532 or #1532).'
+      schema:
+        type: string
+        maxLength: 500
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 500
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+    - name: since
+      in: query
+      required: false
+      description: 'From this moment (included).'
+      schema:
+        type: string
+        format: date-time
+    - name: until
+      in: query
+      required: false
+      description: 'Before this moment.'
+      schema:
+        type: string
+        format: date-time
+    - name: inbox_ids
+      in: query
+      required: false
+      description: 'Only these inboxes; one the person may not see is ignored.'
+      style: form
+      explode: true
+      schema:
+        type: array
+        maxItems: 50
+        items:
+          type: string
+          format: uuid
+    - name: status
+      in: query
+      required: false
+      description: 'Only conversations in these states.'
+      style: form
+      explode: true
+      schema:
+        type: array
+        maxItems: 4
+        items:
+          $ref: ../schemas/search.yaml#/SearchConversationStatus
+    responses:
+      '200':
+        description: 'The results.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/search.yaml#/SearchConversationList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        description: 'query_too_short (fewer than 2 characters and not a number), invalid_cursor or invalid_filter.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        description: 'search_timeout: the search took longer than the limit; also service_unavailable.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+searchContacts:
+  get:
+    operationId: searchContacts
+    summary: 'Search contacts'
+    description: 'Contacts by name (without accents), email, phone digits or channel identifier; an exact email or phone first. Deleted contacts are left out. Permission contacts.read.'
+    tags:
+    - search
+    parameters:
+    - name: q
+      in: query
+      required: true
+      description: 'The text. Cut to 200 characters. At least 2, or a conversation number (1532 or #1532).'
+      schema:
+        type: string
+        maxLength: 500
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 500
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+    responses:
+      '200':
+        description: 'The results.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/search.yaml#/SearchContactList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        description: 'query_too_short (fewer than 2 characters and not a number), invalid_cursor or invalid_filter.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        description: 'search_timeout: the search took longer than the limit; also service_unavailable.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem

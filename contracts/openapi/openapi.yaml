@@ -65,6 +65,10 @@ tags:
     description: |
       Automation rules (spec 0031): when an event happens to a conversation and its conditions
       hold, a rule acts on it. Also the business hours and automatic replies of each inbox.
+  - name: search
+    description: |
+      Search of conversations, messages and contacts (spec 0032), bounded to the company and
+      the inboxes the person may see, with a time limit per query.
   - name: sso
     description: |
       Single sign-on per company with OpenID Connect (spec 0022): providers (Google
@@ -291,6 +295,14 @@ paths:
     $ref: "./paths/sso.yaml#/mySSOLinks"
   /api/v1/me/sso-links/{provider_id}:
     $ref: "./paths/sso.yaml#/mySSOLink"
+  /api/v1/search:
+    $ref: "./paths/search.yaml#/search"
+  /api/v1/search/messages:
+    $ref: "./paths/search.yaml#/searchMessages"
+  /api/v1/search/conversations:
+    $ref: "./paths/search.yaml#/searchConversations"
+  /api/v1/search/contacts:
+    $ref: "./paths/search.yaml#/searchContacts"
   /api/v1/automations:
     $ref: "./paths/automations.yaml#/automations"
   /api/v1/automations/order:
@@ -613,6 +625,28 @@ components:
       $ref: "./schemas/conversations.yaml#/Message"
     MessageList:
       $ref: "./schemas/conversations.yaml#/MessageList"
+    SearchConversationStatus:
+      $ref: "./schemas/search.yaml#/SearchConversationStatus"
+    SearchRange:
+      $ref: "./schemas/search.yaml#/SearchRange"
+    SearchSnippet:
+      $ref: "./schemas/search.yaml#/SearchSnippet"
+    SearchMessage:
+      $ref: "./schemas/search.yaml#/SearchMessage"
+    SearchConversation:
+      $ref: "./schemas/search.yaml#/SearchConversation"
+    SearchContact:
+      $ref: "./schemas/search.yaml#/SearchContact"
+    SearchMessageList:
+      $ref: "./schemas/search.yaml#/SearchMessageList"
+    SearchConversationList:
+      $ref: "./schemas/search.yaml#/SearchConversationList"
+    SearchContactList:
+      $ref: "./schemas/search.yaml#/SearchContactList"
+    SearchSectionError:
+      $ref: "./schemas/search.yaml#/SearchSectionError"
+    SearchOverview:
+      $ref: "./schemas/search.yaml#/SearchOverview"
     AutomationEvent:
       $ref: "./schemas/automations.yaml#/AutomationEvent"
     AutomationMatch:
