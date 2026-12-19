@@ -185,3 +185,45 @@ func TestWorkingSeconds(t *testing.T) {
 		t.Errorf("summer time day: %v", got)
 	}
 }
+
+func TestAddWorkingSeconds(t *testing.T) {
+	loc, err := time.LoadLocation("America/Argentina/Buenos_Aires")
+	if err != nil {
+		t.Skip("no time zone data")
+	}
+	week := Schedule{{Mode: DayClosed}}
+	for range 5 {
+		week = append(week, Day{Mode: DayRange, Opens: "09:00", Closes: "18:00"})
+	}
+	week = append(week, Day{Mode: DayClosed})
+	at := func(y int, m time.Month, d, h, mi int) time.Time { return time.Date(y, m, d, h, mi, 0, 0, loc) }
+	cases := []struct {
+		name string
+		from time.Time
+		secs float64
+		want time.Time
+	}{
+		{"inside one day", at(2026, 12, 18, 10, 0), 15 * 60, at(2026, 12, 18, 10, 15)},
+		{"before opening", at(2026, 12, 18, 7, 0), 15 * 60, at(2026, 12, 18, 9, 15)},
+		{"over the weekend", at(2026, 12, 18, 17, 30), 3600, at(2026, 12, 21, 9, 30)},
+		{"from a closed day", at(2026, 12, 19, 10, 0), 60, at(2026, 12, 21, 9, 1)},
+		{"exactly the closing", at(2026, 12, 18, 17, 0), 3600, at(2026, 12, 18, 18, 0)},
+	}
+	for _, c := range cases {
+		got, ok := week.AddWorkingSeconds(c.from, c.secs, loc)
+		if !ok || !got.Equal(c.want) {
+			t.Errorf("%s: %v %v, want %v", c.name, got, ok, c.want)
+		}
+		// The inverse of WorkingSeconds.
+		if back := week.WorkingSeconds(c.from, got, loc); back != c.secs {
+			t.Errorf("%s: back %v, want %v", c.name, back, c.secs)
+		}
+	}
+	if got, _ := (Schedule{}).AddWorkingSeconds(at(2026, 12, 19, 10, 0), 3600, loc); !got.Equal(at(2026, 12, 19, 11, 0)) {
+		t.Errorf("always open: %v", got)
+	}
+	closed := Schedule{{Mode: DayClosed}, {Mode: DayClosed}, {Mode: DayClosed}, {Mode: DayClosed}, {Mode: DayClosed}, {Mode: DayClosed}, {Mode: DayClosed}}
+	if _, ok := closed.AddWorkingSeconds(at(2026, 12, 19, 10, 0), 60, loc); ok {
+		t.Error("never open has no instant")
+	}
+}
