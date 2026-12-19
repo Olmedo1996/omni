@@ -467,6 +467,12 @@ func (m *Module) ContactResolve(ctx context.Context, inbox, contact, conversatio
 // how many (the daily job calls it).
 func (m *Module) PurgeBulk(ctx context.Context) (int64, error) { return m.svc.PurgeBulk(ctx) }
 
+// WakeSnoozed opens again the snoozed conversations of every company whose time came, at
+// most limit per company, and returns how many it opened. It is what the periodic job runs.
+func (m *Module) WakeSnoozed(ctx context.Context, limit int) (int, error) {
+	return m.svc.WakeSnoozed(ctx, limit)
+}
+
 // Mount registers the HTTP routes on r, behind the API middlewares.
 func (m *Module) Mount(r chi.Router) {
 	r.Group(func(r chi.Router) {

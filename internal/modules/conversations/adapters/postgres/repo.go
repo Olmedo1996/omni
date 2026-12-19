@@ -522,17 +522,18 @@ func (Repo) DueSnoozed(ctx context.Context, now time.Time, limit int) ([]uuid.UU
 	return ids, nil
 }
 
-// TenantsWithDueSnoozed implements app.Repository. It runs without a company (RLS off).
-func (Repo) TenantsWithDueSnoozed(ctx context.Context, now time.Time) ([]uuid.UUID, error) {
+// TenantsToWake implements app.Repository. It runs without a company and lists every
+// company: row level security would hide their conversations here.
+func (Repo) TenantsToWake(ctx context.Context) ([]uuid.UUID, error) {
 	t, err := tx.From(ctx)
 	if err != nil {
 		return nil, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, QueryTimeout)
 	defer cancel()
-	ids, err := sqlcgen.New(t).TenantsWithDueSnoozed(ctx, &now)
+	ids, err := sqlcgen.New(t).TenantsToWake(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("conversations: companies with due snoozed: %w", err)
+		return nil, fmt.Errorf("conversations: companies to wake: %w", err)
 	}
 	return ids, nil
 }
