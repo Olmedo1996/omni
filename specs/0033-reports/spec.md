@@ -1,6 +1,6 @@
 # 0033 · Informes básicos y métricas en vivo
 
-**Estado:** Draft · **Módulo dueño:** `analytics` (nuevo), con un gancho en `conversations` y web · **Fecha:** 2026-12-19
+**Estado:** Approved · **Módulo dueño:** `analytics` (nuevo), con un gancho en `conversations` y web · **Fecha:** 2026-12-19
 
 ## 1. Problema
 
@@ -261,7 +261,7 @@ Todas aceptan `from`, `to` (fechas `YYYY-MM-DD` en la zona de la empresa) e `inb
 
 ## 14. Clarificaciones
 
-(Se rellenan con las respuestas de Diego.)
+- P: ¿Las 8 recomendaciones de §15? → R: «Apruebo las 8» (Diego, 2026-12-19). Se implementan tal como están escritas.
 
 ## 15. Preguntas abiertas
 
