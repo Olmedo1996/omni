@@ -146,7 +146,7 @@ type Trigger struct {
 	OriginRule *uuid.UUID
 	Depth      int
 	// SLATarget is the missed target of an sla_missed event (spec 0034).
-	SLATarget string `json:",omitempty"`
+	SLATarget string
 }
 
 // SLA applies an SLA policy as a rule, in the transaction of ctx (spec 0034; the SLA module,
