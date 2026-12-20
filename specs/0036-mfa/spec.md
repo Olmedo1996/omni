@@ -1,6 +1,6 @@
 # 0036 · Inicio de sesión en dos pasos (MFA)
 
-**Estado:** Approved · **Módulo dueño:** `identity` (la exigencia por empresa, en `sso`) · **Fecha:** 2026-12-20
+**Estado:** Implemented · **Módulo dueño:** `identity` (la exigencia por empresa, en `sso`) · **Fecha:** 2026-12-20
 
 ## 1. Problema
 
@@ -163,13 +163,13 @@ Chatwoot lo tiene (`docs/research/chatwoot-mfa.md`), pero su segundo paso es un 
 
 ## 12. Criterios de aceptación
 
-- [ ] Dada una persona con MFA activo, cuando pone bien su contraseña, entonces no recibe cookies de sesión hasta poner un código válido.
-- [ ] Dado un código ya usado, cuando se envía otra vez, entonces se rechaza.
-- [ ] Dado un desafío con 5 fallos, cuando se envía un código correcto, entonces se rechaza y pide la contraseña otra vez.
-- [ ] Dado un código de respaldo usado, cuando se vuelve a usar, entonces se rechaza; y la persona recibe un correo de aviso.
-- [ ] Dada una empresa que exige MFA, cuando un miembro sin MFA entra, entonces solo puede configurarlo o cerrar sesión.
-- [ ] Dado quien entra por SSO, cuando la empresa exige MFA, entonces entra sin segundo paso.
-- [ ] Dada una persona en una empresa que lo exige, cuando intenta desactivar su MFA, entonces recibe `409 mfa_required_by_tenant`.
+- [x] Dada una persona con MFA activo, cuando pone bien su contraseña, entonces no recibe cookies de sesión hasta poner un código válido.
+- [x] Dado un código ya usado, cuando se envía otra vez, entonces se rechaza.
+- [x] Dado un desafío con 5 fallos, cuando se envía un código correcto, entonces se rechaza y pide la contraseña otra vez.
+- [x] Dado un código de respaldo usado, cuando se vuelve a usar, entonces se rechaza; y la persona recibe un correo de aviso.
+- [x] Dada una empresa que exige MFA, cuando un miembro sin MFA entra, entonces solo puede configurarlo o cerrar sesión.
+- [x] Dado quien entra por SSO, cuando la empresa exige MFA, entonces entra sin segundo paso.
+- [x] Dada una persona en una empresa que lo exige, cuando intenta desactivar su MFA, entonces recibe `409 mfa_required_by_tenant`.
 
 ## 13. Rollout
 
@@ -191,3 +191,20 @@ Chatwoot lo tiene (`docs/research/chatwoot-mfa.md`), pero su segundo paso es un 
 6. **Perdió el teléfono y los códigos.** ¿Cómo se recupera? *Recomiendo* dos caminos: un admin puede restablecer el MFA de un miembro **solo si esa persona no pertenece a otra empresa** (si no, afectaría cuentas que no administra), y el operador de una instalación propia tiene el comando `omni mfa reset --email …`. Ambos cierran sus sesiones, le avisan por correo y quedan en auditoría. No hay recuperación por correo: anularía el segundo factor.
 7. **Sesiones y avisos.** ¿Activar, desactivar o restablecer el MFA cierra las otras sesiones de la persona, y le avisamos por correo de cada cambio y de cada código de respaldo usado? *Recomiendo que sí*: si alguien entró con su contraseña, así lo saca y la persona se entera.
 8. **Recordar este dispositivo.** ¿Lo dejamos para después? *Recomiendo que sí*: en Chatwoot es de pago (`enterprise/`), y suma una cookie de larga vida que hay que poder ver y revocar. El código solo se pide al iniciar sesión, no en cada visita.
+
+## 16. Notas de implementación
+
+Decisiones tomadas al implementar, dentro de lo aprobado:
+
+- **Respuesta del login.** Con la contraseña correcta y MFA activo (o exigido por una empresa), `POST /auth/login` responde `202 {challenge, mode}` con `mode` `verify` o `enroll`, sin cookies. `POST /auth/login/mfa` termina el inicio de sesión y `POST /auth/login/mfa/enroll` devuelve el QR cuando hay que configurarlo.
+- **Desactivar es un POST.** `POST /me/mfa/disable` en lugar de `DELETE /me/mfa`, porque lleva la contraseña y un código en el cuerpo.
+- **Admin por SSO.** Un admin que entró con el proveedor de la empresa también puede exigir MFA (su segundo paso lo pone el proveedor); el resto necesita el suyo propio (`409 mfa_required_for_admin`). La pantalla muestra cuántos miembros todavía no lo tienen.
+- **Sin bloqueo entre módulos.** Activar la exigencia y que un miembro desactive su MFA a la vez no se ordenan con un lock común: en ese caso raro el miembro queda sin MFA y el guard lo manda a configurarlo en la siguiente petición, así que la empresa no queda desprotegida.
+- **Restablecimiento por admin.** Se comprueba la pertenencia en la transacción de la empresa y el restablecimiento corre en su propia transacción global, porque los avisos por correo son jobs globales que no se pueden encolar dentro de una transacción de empresa.
+- **Recifrado.** Los secretos TOTP están cifrados con el keyring de credenciales; el job diario de limpieza de identity los recifra con la clave nueva cuando se rota `SECRETS_ENCRYPTION_KEYS`.
+- **Pocos códigos.** El aviso de que quedan 3 códigos de respaldo o menos se muestra en la tarjeta del perfil, no al entrar.
+
+Queda para después:
+
+- «Recordar este dispositivo» (P8).
+- Passkeys, en su propia spec.

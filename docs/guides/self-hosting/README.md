@@ -185,6 +185,7 @@ Usa `deploy/compose/.env.local` y el proyecto `omni-prod-local`, así no toca tu
 | `Pool overlaps with other one on this address space` | La red `edge` (`172.31.250.0/24`) choca con otra red del servidor. Cambia `EDGE_SUBNET` en `.env`. |
 | `Falta S3_SECRET_KEY en .env` tras un `git pull` | Tu `.env` es anterior a los adjuntos. `./scripts/upgrade.sh <versión>` la genera; o añade a mano `S3_SECRET_KEY=` con un valor de `openssl rand -hex 32`. |
 | Subir un archivo dice que el almacenamiento no está disponible | `docker compose ps -a s3 s3-init`: `s3` debe estar en marcha y `s3-init` terminado sin error (`docker compose logs s3-init`). Con tu propio S3, revisa `S3_ENDPOINT`, las claves y que el bucket exista. |
+| Alguien perdió el teléfono y los códigos de la verificación en dos pasos | Un admin de su empresa la restablece en **Miembros**. Si pertenece a varias empresas o no hay admin que pueda: `docker compose run --rm cli mfa reset --email persona@empresa.com` (cierra sus sesiones y le avisa por correo). |
 | Las credenciales de un canal dejaron de funcionar tras restaurar | El `.env` no es el de la instalación que hizo la copia: `SECRETS_ENCRYPTION_KEYS` tiene que ser el mismo. |
 
 Cada servicio guarda como máximo 50 MB de logs (5 archivos de 10 MB). `docker compose logs -f api worker` los muestra en vivo; los logs nunca incluyen el contenido de los mensajes, tokens ni secretos.
