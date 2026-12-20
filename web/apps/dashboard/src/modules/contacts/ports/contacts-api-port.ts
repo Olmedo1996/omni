@@ -1,4 +1,5 @@
 import type { Contact, ContactFields, ContactPage, ContactQuery, HistoryPage, Note, NotePage } from '../domain/contact';
+import type { ContactMerge, MergeInput, MergePreview, UndoMergeResult } from '../domain/merge';
 
 /**
  * What the contacts use cases need from the backend, one method per endpoint (spec 0007 §8).
@@ -19,4 +20,8 @@ export interface ContactsApiPort {
   editNote(id: string, noteId: string, body: string): Promise<Note>;
   deleteNote(id: string, noteId: string): Promise<void>;
   listHistory(id: string, cursor: string | null): Promise<HistoryPage>;
+  previewMerge(keptId: string, otherId: string): Promise<MergePreview>;
+  merge(keptId: string, input: MergeInput): Promise<Contact>;
+  listMerges(keptId: string): Promise<ContactMerge[]>;
+  undoMerge(keptId: string, mergeId: string): Promise<UndoMergeResult>;
 }

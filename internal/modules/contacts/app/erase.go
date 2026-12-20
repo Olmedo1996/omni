@@ -48,6 +48,10 @@ func (s *Service) Erase(ctx context.Context, id uuid.UUID, confirm bool) error {
 		if err := s.d.Repo.DeleteIdentities(ctx, id); err != nil {
 			return err
 		}
+		// The undo data of its merges holds its personal data (spec 0037 §5.8).
+		if err := s.d.Repo.ForgetMergeUndo(ctx, id); err != nil {
+			return err
+		}
 		return s.d.Repo.InsertEvent(ctx, NewEvent{ID: s.d.IDs.New(), ContactID: id, Event: res.Event, ActorID: &a.UserID, Now: now})
 	})
 	if err == nil {

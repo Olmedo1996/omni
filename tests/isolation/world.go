@@ -54,6 +54,9 @@ type Company struct {
 	// BlockedContactID and DeletedContactID are contacts in those states, so unblocking and
 	// restoring change something.
 	BlockedContactID, DeletedContactID uuid.UUID
+	// MergeableContactID can be merged into ContactID; MergedContactID was merged into
+	// ContactID by MergeID, which can still be undone (spec 0037).
+	MergeableContactID, MergedContactID, MergeID uuid.UUID
 	// ReceiptID is a pending webhook receipt of ConnectionID (spec 0010).
 	ReceiptID uuid.UUID
 	// FailedReceiptID is a failed receipt of ConnectionID, the one an administrator may replay (spec 0017).

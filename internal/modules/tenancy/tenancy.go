@@ -82,6 +82,7 @@ const (
 	PermContactsBlock  = domain.PermContactsBlock
 	PermContactsDelete = domain.PermContactsDelete
 	PermContactsErase  = domain.PermContactsErase
+	PermContactsMerge  = domain.PermContactsMerge
 )
 
 // Permissions of spec 0024 §3 (canned replies and macros).

@@ -626,3 +626,191 @@ history:
         $ref: ../responses/errors.yaml#/TooManyRequests
       '503':
         $ref: ../responses/errors.yaml#/ServiceUnavailable
+mergePreview:
+  get:
+    operationId: previewContactMerge
+    summary: Preview merging another contact into this one
+    description: >-
+      Permission contacts.merge (spec 0037). Both contacts with what would move, the proposed
+      value of each field and the inboxes where both have an active conversation.
+    tags:
+    - contacts
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: other
+      in: query
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The preview.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/contacts.yaml#/MergePreview
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: >-
+          Codes: contact_merged, contact_deleted, contact_erased. Also active_tenant_changed when X-Omni-Tenant names another company than the session's active one.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        description: "Code: same_contact."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+mergeContacts:
+  post:
+    operationId: mergeContacts
+    summary: Merge another contact into this one
+    description: >-
+      Permission contacts.merge. Requires X-CSRF-Token (spec 0037). This contact keeps the
+      picked fields and takes the conversations, identities, notes and widget sessions of the
+      other, which stays deleted and pointing here. Repeating the same merge answers the same.
+    tags:
+    - contacts
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/contacts.yaml#/MergeInput
+    responses:
+      '200':
+        description: The contact that was kept.
+        headers:
+          ETag:
+            description: The version of the contact, like "3".
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/contacts.yaml#/Contact
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: >-
+          Codes: version_conflict, contact_merged, contact_deleted, contact_erased, merge_open_conversation (meta.inbox_ids). Also active_tenant_changed when X-Omni-Tenant names another company than the session's active one.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        description: "Codes: same_contact, validation_failed."
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+contactMerges:
+  get:
+    operationId: listContactMerges
+    summary: The merges into this contact that can still be undone
+    description: Permission contacts.read (spec 0037). Newest first.
+    tags:
+    - contacts
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The merges.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/contacts.yaml#/ContactMergeList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+undoMerge:
+  post:
+    operationId: undoContactMerge
+    summary: Undo a merge into this contact
+    description: >-
+      Permission contacts.merge. Requires X-CSRF-Token (spec 0037). Within 7 days of the merge:
+      the merged contact comes back with its fields, identities, notes, widget sessions and
+      conversations.
+    tags:
+    - contacts
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: merge_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: Both contacts after the undo.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/contacts.yaml#/UndoMergeResult
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: >-
+          Codes: merge_not_undoable. Also active_tenant_changed when X-Omni-Tenant names another company than the session's active one.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable

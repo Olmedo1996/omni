@@ -19,6 +19,10 @@ export function fakeContactsApi(overrides: Partial<ContactsApiPort> = {}): Conta
     'editNote',
     'deleteNote',
     'listHistory',
+    'previewMerge',
+    'merge',
+    'listMerges',
+    'undoMerge',
   ];
   return Object.fromEntries(names.map((n) => [n, overrides[n] ?? notFaked(n)])) as unknown as ContactsApiPort;
 }

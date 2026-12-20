@@ -317,6 +317,62 @@ func (q *Queries) MarkVisitorsOnline(ctx context.Context, arg MarkVisitorsOnline
 	return err
 }
 
+const moveVisitorsByIDs = `-- name: MoveVisitorsByIDs :exec
+UPDATE widget_visitors SET contact_id = $1
+WHERE tenant_id = $2 AND contact_id = $3 AND id = ANY($4::uuid[])
+`
+
+type MoveVisitorsByIDsParams struct {
+	ToID     *uuid.UUID
+	TenantID uuid.UUID
+	FromID   *uuid.UUID
+	Ids      []uuid.UUID
+}
+
+func (q *Queries) MoveVisitorsByIDs(ctx context.Context, arg MoveVisitorsByIDsParams) error {
+	_, err := q.db.Exec(ctx, moveVisitorsByIDs,
+		arg.ToID,
+		arg.TenantID,
+		arg.FromID,
+		arg.Ids,
+	)
+	return err
+}
+
+const moveVisitorsOfContact = `-- name: MoveVisitorsOfContact :many
+
+UPDATE widget_visitors SET contact_id = $1
+WHERE tenant_id = $2 AND contact_id = $3
+RETURNING id
+`
+
+type MoveVisitorsOfContactParams struct {
+	ToID     *uuid.UUID
+	TenantID uuid.UUID
+	FromID   *uuid.UUID
+}
+
+// Spec 0037: merging two contacts moves the visitor sessions of the merged one.
+func (q *Queries) MoveVisitorsOfContact(ctx context.Context, arg MoveVisitorsOfContactParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, moveVisitorsOfContact, arg.ToID, arg.TenantID, arg.FromID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const revokeVisitor = `-- name: RevokeVisitor :exec
 UPDATE widget_visitors SET revoked_at = $1::timestamptz
 WHERE tenant_id = $2 AND id = $3 AND revoked_at IS NULL

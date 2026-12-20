@@ -148,6 +148,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	})
 	dl[webchat.Key] = wc.Deliverer()
 	conv.UseVisitors(wc.Visitors())
+	con.UseMergeParts(contactMergeConversations{conversations: conv, inboxes: inb}, contactMergeVisitors{webchat: wc})
 	pusher, err := notificationPusher(cfg)
 	if err != nil {
 		return nil, err
@@ -418,6 +419,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	}, notifications.NewMailer(sender), pusher).AddWorkers(ws)
 	newSSO(cfg, pool, logger, ident, ten, nil).AddWorkers(ws)
 	replies.New(replies.Deps{Pool: pool, Logger: logger}).AddWorkers(ws) // the purge needs only the database
+	con.AddWorkers(ws)                                                   // spec 0037: the daily purge of merge undo data
 	// Automation rules (spec 0031): the evaluation of each event and the purge of the
 	// history; the changes of the conversations processed here queue evaluations too.
 	aut := automations.New(automations.Deps{
@@ -443,7 +445,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	chn.AddWorkers(ws)
 	integ.UseHealth(healthSignals{inboxes: inb, channels: chn}, healthAlerts{tenancy: ten})
 	integ.AddWorkers(ws)
-	periodic := slices.Concat(identity.PeriodicJobs(), channels.PeriodicJobs(), sso.PeriodicJobs(), replies.PeriodicJobs(),
+	periodic := slices.Concat(identity.PeriodicJobs(), channels.PeriodicJobs(), sso.PeriodicJobs(), replies.PeriodicJobs(), contacts.PeriodicJobs(),
 		conversations.PeriodicJobs(), assignments.PeriodicJobs(), webchat.PeriodicJobs(), attachments.PeriodicJobs(),
 		notifications.PeriodicJobs(), automations.PeriodicJobs(), analytics.PeriodicJobs(), sla.PeriodicJobs())
 	if cfg.HealthChecksEnabled {

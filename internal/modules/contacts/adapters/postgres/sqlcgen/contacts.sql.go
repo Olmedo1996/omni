@@ -18,7 +18,7 @@ UPDATE contacts
 SET blocked_at = $1::timestamptz, blocked_by = $2, block_reason = $3,
     version = version + 1, updated_at = $1::timestamptz
 WHERE tenant_id = $4 AND id = $5 AND blocked_at IS NULL AND deleted_at IS NULL
-RETURNING id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at
+RETURNING id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at, merged_into_id, merged_at
 `
 
 type BlockContactParams struct {
@@ -55,6 +55,8 @@ func (q *Queries) BlockContact(ctx context.Context, arg BlockContactParams) (Con
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.MergedIntoID,
+		&i.MergedAt,
 	)
 	return i, err
 }
@@ -66,7 +68,7 @@ SET name = NULL, email = NULL, phone = NULL,
     deleted_at = COALESCE(deleted_at, $1::timestamptz), deleted_by = COALESCE(deleted_by, $2),
     erased_at = $1::timestamptz, version = version + 1, updated_at = $1::timestamptz
 WHERE tenant_id = $3 AND id = $4 AND erased_at IS NULL
-RETURNING id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at
+RETURNING id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at, merged_into_id, merged_at
 `
 
 type EraseContactParams struct {
@@ -103,12 +105,14 @@ func (q *Queries) EraseContact(ctx context.Context, arg EraseContactParams) (Con
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.MergedIntoID,
+		&i.MergedAt,
 	)
 	return i, err
 }
 
 const findContactByEmail = `-- name: FindContactByEmail :one
-SELECT id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at FROM contacts WHERE tenant_id = $1 AND email = $2
+SELECT id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at, merged_into_id, merged_at FROM contacts WHERE tenant_id = $1 AND email = $2
 `
 
 type FindContactByEmailParams struct {
@@ -135,12 +139,14 @@ func (q *Queries) FindContactByEmail(ctx context.Context, arg FindContactByEmail
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.MergedIntoID,
+		&i.MergedAt,
 	)
 	return i, err
 }
 
 const findContactByEmailForUpdate = `-- name: FindContactByEmailForUpdate :one
-SELECT id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at FROM contacts WHERE tenant_id = $1 AND email = $2 FOR NO KEY UPDATE
+SELECT id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at, merged_into_id, merged_at FROM contacts WHERE tenant_id = $1 AND email = $2 FOR NO KEY UPDATE
 `
 
 type FindContactByEmailForUpdateParams struct {
@@ -167,12 +173,14 @@ func (q *Queries) FindContactByEmailForUpdate(ctx context.Context, arg FindConta
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.MergedIntoID,
+		&i.MergedAt,
 	)
 	return i, err
 }
 
 const findContactByPhone = `-- name: FindContactByPhone :one
-SELECT id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at FROM contacts WHERE tenant_id = $1 AND phone = $2
+SELECT id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at, merged_into_id, merged_at FROM contacts WHERE tenant_id = $1 AND phone = $2
 `
 
 type FindContactByPhoneParams struct {
@@ -199,12 +207,14 @@ func (q *Queries) FindContactByPhone(ctx context.Context, arg FindContactByPhone
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.MergedIntoID,
+		&i.MergedAt,
 	)
 	return i, err
 }
 
 const findContactByPhoneForUpdate = `-- name: FindContactByPhoneForUpdate :one
-SELECT id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at FROM contacts WHERE tenant_id = $1 AND phone = $2 FOR NO KEY UPDATE
+SELECT id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at, merged_into_id, merged_at FROM contacts WHERE tenant_id = $1 AND phone = $2 FOR NO KEY UPDATE
 `
 
 type FindContactByPhoneForUpdateParams struct {
@@ -232,12 +242,14 @@ func (q *Queries) FindContactByPhoneForUpdate(ctx context.Context, arg FindConta
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.MergedIntoID,
+		&i.MergedAt,
 	)
 	return i, err
 }
 
 const getContact = `-- name: GetContact :one
-SELECT id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at FROM contacts WHERE tenant_id = $1 AND id = $2
+SELECT id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at, merged_into_id, merged_at FROM contacts WHERE tenant_id = $1 AND id = $2
 `
 
 type GetContactParams struct {
@@ -264,12 +276,14 @@ func (q *Queries) GetContact(ctx context.Context, arg GetContactParams) (Contact
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.MergedIntoID,
+		&i.MergedAt,
 	)
 	return i, err
 }
 
 const getContactForShare = `-- name: GetContactForShare :one
-SELECT id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at FROM contacts WHERE tenant_id = $1 AND id = $2 FOR SHARE
+SELECT id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at, merged_into_id, merged_at FROM contacts WHERE tenant_id = $1 AND id = $2 FOR SHARE
 `
 
 type GetContactForShareParams struct {
@@ -297,12 +311,14 @@ func (q *Queries) GetContactForShare(ctx context.Context, arg GetContactForShare
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.MergedIntoID,
+		&i.MergedAt,
 	)
 	return i, err
 }
 
 const getContactForUpdate = `-- name: GetContactForUpdate :one
-SELECT id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at FROM contacts WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE
+SELECT id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at, merged_into_id, merged_at FROM contacts WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE
 `
 
 type GetContactForUpdateParams struct {
@@ -331,6 +347,8 @@ func (q *Queries) GetContactForUpdate(ctx context.Context, arg GetContactForUpda
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.MergedIntoID,
+		&i.MergedAt,
 	)
 	return i, err
 }
@@ -340,7 +358,7 @@ const insertContact = `-- name: InsertContact :one
 INSERT INTO contacts (id, tenant_id, name, email, phone, created_by, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz, $7::timestamptz)
 ON CONFLICT DO NOTHING
-RETURNING id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at
+RETURNING id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at, merged_into_id, merged_at
 `
 
 type InsertContactParams struct {
@@ -385,14 +403,17 @@ func (q *Queries) InsertContact(ctx context.Context, arg InsertContactParams) (C
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.MergedIntoID,
+		&i.MergedAt,
 	)
 	return i, err
 }
 
 const listContactsByCreated = `-- name: ListContactsByCreated :many
-SELECT id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at FROM contacts
+SELECT id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at, merged_into_id, merged_at FROM contacts
 WHERE tenant_id = $1
   AND (deleted_at IS NOT NULL) = $2::bool
+  AND merged_into_id IS NULL -- spec 0037: a merged contact is reached through the one it joined
   AND ($3::bool IS NULL OR (blocked_at IS NOT NULL) = $3::bool)
   AND ($4::text IS NULL
        OR lower(name) LIKE $4::text
@@ -450,6 +471,8 @@ func (q *Queries) ListContactsByCreated(ctx context.Context, arg ListContactsByC
 			&i.CreatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.MergedIntoID,
+			&i.MergedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -462,9 +485,10 @@ func (q *Queries) ListContactsByCreated(ctx context.Context, arg ListContactsByC
 }
 
 const listContactsByName = `-- name: ListContactsByName :many
-SELECT contacts.id, contacts.tenant_id, contacts.name, contacts.email, contacts.phone, contacts.version, contacts.blocked_at, contacts.blocked_by, contacts.block_reason, contacts.deleted_at, contacts.deleted_by, contacts.erased_at, contacts.created_by, contacts.created_at, contacts.updated_at, COALESCE(lower(name), '')::text AS sort_key FROM contacts
+SELECT contacts.id, contacts.tenant_id, contacts.name, contacts.email, contacts.phone, contacts.version, contacts.blocked_at, contacts.blocked_by, contacts.block_reason, contacts.deleted_at, contacts.deleted_by, contacts.erased_at, contacts.created_by, contacts.created_at, contacts.updated_at, contacts.merged_into_id, contacts.merged_at, COALESCE(lower(name), '')::text AS sort_key FROM contacts
 WHERE tenant_id = $1
   AND (deleted_at IS NOT NULL) = $2::bool
+  AND merged_into_id IS NULL -- spec 0037: a merged contact is reached through the one it joined
   AND ($3::bool IS NULL OR (blocked_at IS NOT NULL) = $3::bool)
   AND ($4::text IS NULL
        OR lower(name) LIKE $4::text
@@ -542,6 +566,8 @@ func (q *Queries) ListContactsByName(ctx context.Context, arg ListContactsByName
 			&i.Contact.CreatedBy,
 			&i.Contact.CreatedAt,
 			&i.Contact.UpdatedAt,
+			&i.Contact.MergedIntoID,
+			&i.Contact.MergedAt,
 			&i.SortKey,
 		); err != nil {
 			return nil, err
@@ -558,7 +584,8 @@ const restoreContact = `-- name: RestoreContact :one
 UPDATE contacts
 SET deleted_at = NULL, deleted_by = NULL, version = version + 1, updated_at = $1::timestamptz
 WHERE tenant_id = $2 AND id = $3 AND deleted_at IS NOT NULL AND erased_at IS NULL
-RETURNING id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at
+  AND merged_into_id IS NULL
+RETURNING id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at, merged_into_id, merged_at
 `
 
 type RestoreContactParams struct {
@@ -587,6 +614,8 @@ func (q *Queries) RestoreContact(ctx context.Context, arg RestoreContactParams) 
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.MergedIntoID,
+		&i.MergedAt,
 	)
 	return i, err
 }
@@ -595,8 +624,8 @@ const restoreContactByMessage = `-- name: RestoreContactByMessage :one
 UPDATE contacts
 SET deleted_at = NULL, deleted_by = NULL, version = version + 1, updated_at = $1::timestamptz
 WHERE tenant_id = $2 AND id = $3
-  AND deleted_at IS NOT NULL AND blocked_at IS NULL AND erased_at IS NULL
-RETURNING id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at
+  AND deleted_at IS NOT NULL AND blocked_at IS NULL AND erased_at IS NULL AND merged_into_id IS NULL
+RETURNING id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at, merged_into_id, merged_at
 `
 
 type RestoreContactByMessageParams struct {
@@ -625,6 +654,8 @@ func (q *Queries) RestoreContactByMessage(ctx context.Context, arg RestoreContac
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.MergedIntoID,
+		&i.MergedAt,
 	)
 	return i, err
 }
@@ -656,7 +687,7 @@ const softDeleteContact = `-- name: SoftDeleteContact :one
 UPDATE contacts
 SET deleted_at = $1::timestamptz, deleted_by = $2, version = version + 1, updated_at = $1::timestamptz
 WHERE tenant_id = $3 AND id = $4 AND deleted_at IS NULL
-RETURNING id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at
+RETURNING id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at, merged_into_id, merged_at
 `
 
 type SoftDeleteContactParams struct {
@@ -691,6 +722,8 @@ func (q *Queries) SoftDeleteContact(ctx context.Context, arg SoftDeleteContactPa
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.MergedIntoID,
+		&i.MergedAt,
 	)
 	return i, err
 }
@@ -700,7 +733,7 @@ UPDATE contacts
 SET blocked_at = NULL, blocked_by = NULL, block_reason = NULL,
     version = version + 1, updated_at = $1::timestamptz
 WHERE tenant_id = $2 AND id = $3 AND blocked_at IS NOT NULL AND deleted_at IS NULL
-RETURNING id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at
+RETURNING id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at, merged_into_id, merged_at
 `
 
 type UnblockContactParams struct {
@@ -728,6 +761,8 @@ func (q *Queries) UnblockContact(ctx context.Context, arg UnblockContactParams) 
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.MergedIntoID,
+		&i.MergedAt,
 	)
 	return i, err
 }
@@ -736,7 +771,7 @@ const updateContact = `-- name: UpdateContact :one
 UPDATE contacts
 SET name = $1, email = $2, phone = $3, version = version + 1, updated_at = $4::timestamptz
 WHERE tenant_id = $5 AND id = $6 AND version = $7 AND deleted_at IS NULL
-RETURNING id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at
+RETURNING id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at, merged_into_id, merged_at
 `
 
 type UpdateContactParams struct {
@@ -778,6 +813,8 @@ func (q *Queries) UpdateContact(ctx context.Context, arg UpdateContactParams) (C
 		&i.CreatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.MergedIntoID,
+		&i.MergedAt,
 	)
 	return i, err
 }

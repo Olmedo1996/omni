@@ -26,3 +26,30 @@ WHERE tenant_id = @tenant_id AND conversation_id = @conversation_id
   AND direction = 'outgoing' AND kind = 'message'
   AND seq <= @up_to::bigint AND delivery_status IN ('pending', 'sent', 'delivered')
 RETURNING id, seq;
+
+-- Spec 0037: merging two contacts moves their conversations. The caller holds the lock of
+-- both contact rows.
+
+-- name: ActiveInboxConflicts :many
+-- The inboxes where both contacts have an active conversation (only one is allowed there).
+SELECT DISTINCT a.inbox_id FROM conversations a
+JOIN conversations b ON b.tenant_id = a.tenant_id AND b.inbox_id = a.inbox_id
+  AND b.contact_id = @b_id AND b.status IN ('open', 'pending', 'snoozed')
+WHERE a.tenant_id = @tenant_id AND a.contact_id = @a_id AND a.status IN ('open', 'pending', 'snoozed')
+ORDER BY a.inbox_id;
+
+-- name: MoveContactConversations :many
+UPDATE conversations SET contact_id = @to_id, updated_at = @now
+WHERE tenant_id = @tenant_id AND contact_id = @from_id
+RETURNING *;
+
+-- name: MoveContactConversationsByIDs :many
+UPDATE conversations SET contact_id = @to_id, updated_at = @now
+WHERE tenant_id = @tenant_id AND contact_id = @from_id AND id = ANY(@ids::uuid[])
+RETURNING *;
+
+-- name: MoveContactConversationsStartedSince :many
+UPDATE conversations SET contact_id = @to_id, updated_at = @now
+WHERE tenant_id = @tenant_id AND contact_id = @from_id AND inbox_id = ANY(@inbox_ids::uuid[])
+  AND created_at >= @since::timestamptz
+RETURNING *;

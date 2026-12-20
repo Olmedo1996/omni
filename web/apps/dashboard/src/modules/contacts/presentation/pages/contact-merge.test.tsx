@@ -1,0 +1,217 @@
+import { getGetMeMockHandler } from '@omni/api-client/msw';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
+import { setupServer } from 'msw/node';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+
+import { renderApp } from '@/test/render-app';
+
+const ME = {
+  id: '0193a6a4-0000-7000-8000-000000000001',
+  email: 'ana@example.com',
+  display_name: 'Ana',
+  locale: 'es' as const,
+  time_zone: 'UTC',
+  email_verified: true,
+};
+const ACME = '0193a6a4-0000-7000-8000-00000000ac00';
+
+const contact = (over: Record<string, unknown> = {}) => ({
+  id: 'c1',
+  name: 'Ana López',
+  email: 'ana@example.com',
+  phone: null,
+  blocked: false,
+  deleted: false,
+  erased: false,
+  version: 3,
+  identities: [],
+  created_at: '2026-12-01T10:00:00Z',
+  updated_at: '2026-12-01T10:00:00Z',
+  ...over,
+});
+const OTHER = contact({
+  id: 'c2',
+  name: 'Ana L.',
+  email: null,
+  phone: '+34600111222',
+  version: 1,
+  identities: [
+    {
+      id: 'i1',
+      connection_id: 'k1',
+      provider: 'whatsapp',
+      connection_label: 'Ventas',
+      external_id: '34600111222',
+      created_at: '2026-12-01T10:00:00Z',
+    },
+  ],
+});
+const PREVIEW = {
+  kept: { contact: contact(), conversations: 2, notes: 0 },
+  other: { contact: OTHER, conversations: 1, notes: 1 },
+  suggested_kept_id: 'c1',
+  picks: { name: 'kept', email: 'kept', phone: 'other' },
+  conflict_inboxes: [],
+};
+const empty = { items: [], next_cursor: null };
+
+function as(role: 'admin' | 'supervisor' | 'agent') {
+  return [
+    getGetMeMockHandler(ME),
+    http.get('*/api/v1/me/tenants', () =>
+      HttpResponse.json({ items: [{ id: ACME, name: 'Acme', role, last_used_at: null }], active_tenant_id: ACME }),
+    ),
+    http.get('*/api/v1/contacts/:id/notes', () => HttpResponse.json(empty)),
+    http.get('*/api/v1/contacts/:id/history', () => HttpResponse.json(empty)),
+    http.get('*/api/v1/contacts/:id/merges', () => HttpResponse.json({ items: [] })),
+  ];
+}
+
+const server = setupServer();
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
+afterEach(() => server.resetHandlers());
+afterAll(() => server.close());
+
+describe('merging contacts (spec 0037)', () => {
+  it('finds the other contact, shows the picks and merges with the chosen values', async () => {
+    let sent: unknown;
+    server.use(
+      ...as('supervisor'),
+      http.get('*/api/v1/contacts/c1', () => HttpResponse.json(contact())),
+      http.get('*/api/v1/contacts', () => HttpResponse.json({ items: [contact(), OTHER], next_cursor: null })),
+      http.get('*/api/v1/contacts/c1/merge-preview', ({ request }) => {
+        expect(new URL(request.url).searchParams.get('other')).toBe('c2');
+        return HttpResponse.json(PREVIEW);
+      }),
+      http.post('*/api/v1/contacts/c1/merge', async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json(contact({ version: 4, name: 'Ana L.' }));
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/contacts/c1');
+    await user.click(await screen.findByRole('button', { name: 'Unir con otro contacto' }));
+    const panel = await screen.findByRole('dialog');
+    await user.type(within(panel).getByLabelText('Buscar el otro contacto'), 'an');
+    const rows = await within(panel).findAllByRole('button', { name: 'Elegir' });
+    expect(rows).toHaveLength(1); // the contact itself is not offered
+    await user.click(rows[0] as HTMLElement);
+
+    expect(await within(panel).findByText('Conversaciones: 1')).toBeInTheDocument();
+    expect(within(panel).getByText('Canales: whatsapp')).toBeInTheDocument();
+    expect(within(panel).getByText('Notas: 1')).toBeInTheDocument();
+    // The proposal: the kept value, the other's phone because the kept one is empty.
+    expect(within(panel).getByRole('radio', { name: 'Valor de Teléfono: +34600111222' })).toBeChecked();
+    await user.click(within(panel).getByRole('radio', { name: 'Valor de Nombre: Ana L.' }));
+    await user.click(within(panel).getByRole('button', { name: 'Unir contactos' }));
+    await waitFor(() =>
+      expect(sent).toEqual({
+        other_id: 'c2',
+        kept_version: 3,
+        other_version: 1,
+        picks: { name: 'other', email: 'kept', phone: 'other' },
+      }),
+    );
+  });
+
+  it('blocks the merge while both have an open conversation in the same inbox', async () => {
+    server.use(
+      ...as('admin'),
+      http.get('*/api/v1/contacts/c1', () => HttpResponse.json(contact())),
+      http.get('*/api/v1/contacts', () => HttpResponse.json({ items: [OTHER], next_cursor: null })),
+      http.get('*/api/v1/contacts/c1/merge-preview', () =>
+        HttpResponse.json({ ...PREVIEW, conflict_inboxes: [{ id: 'b1', name: 'Ventas' }] }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp('/contacts/c1');
+    await user.click(await screen.findByRole('button', { name: 'Unir con otro contacto' }));
+    const panel = await screen.findByRole('dialog');
+    await user.type(within(panel).getByLabelText('Buscar el otro contacto'), 'an');
+    await user.click(await within(panel).findByRole('button', { name: 'Elegir' }));
+    expect(await within(panel).findByRole('alert')).toHaveTextContent('Ventas');
+    expect(within(panel).getByRole('button', { name: 'Unir contactos' })).toBeDisabled();
+  });
+
+  it('agents do not see the merge', async () => {
+    server.use(
+      ...as('agent'),
+      http.get('*/api/v1/contacts/c1', () => HttpResponse.json(contact())),
+    );
+    renderApp('/contacts/c1');
+    await screen.findByRole('heading', { name: 'Ana López' });
+    expect(screen.queryByRole('button', { name: 'Unir con otro contacto' })).not.toBeInTheDocument();
+  });
+
+  it('a merged contact leads to the one that stayed, which says so', async () => {
+    server.use(
+      ...as('agent'),
+      http.get('*/api/v1/contacts/c2', () =>
+        HttpResponse.json({
+          ...OTHER,
+          deleted: true,
+          phone: null,
+          merged_into_id: 'c1',
+          merged_at: '2026-12-10T10:00:00Z',
+        }),
+      ),
+      http.get('*/api/v1/contacts/c1', () => HttpResponse.json(contact())),
+    );
+    renderApp('/contacts/c2');
+    expect(await screen.findByRole('heading', { name: 'Ana López' })).toBeInTheDocument();
+    expect(screen.getByText(/Ana L\. se unió con este contacto el/)).toBeInTheDocument();
+  });
+
+  it('the history offers undo while the merge can be undone', async () => {
+    let undone = false;
+    // The specific handlers go first: the first one that matches answers.
+    server.use(
+      http.get('*/api/v1/contacts/c1', () => HttpResponse.json(contact())),
+      http.get('*/api/v1/contacts/c1/history', () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: 'e1',
+              kind: 'merged',
+              fields: ['phone'],
+              actor: { user_id: ME.id, display_name: 'Ana' },
+              created_at: '2026-12-10T10:00:00Z',
+              other_contact: { id: 'c2', name: 'Ana L.' },
+              merge_id: 'm1',
+            },
+          ],
+          next_cursor: null,
+        }),
+      ),
+      http.get('*/api/v1/contacts/c1/merges', () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: 'm1',
+              merged_id: 'c2',
+              merged_name: 'Ana L.',
+              actor: { user_id: ME.id, display_name: 'Ana' },
+              created_at: '2026-12-10T10:00:00Z',
+              undo_until: '2026-12-17T10:00:00Z',
+            },
+          ],
+        }),
+      ),
+      http.post('*/api/v1/contacts/c1/merges/m1/undo', () => {
+        undone = true;
+        return HttpResponse.json({ kept: contact(), restored: OTHER, cleared_fields: ['phone'] });
+      }),
+      ...as('admin'),
+    );
+    const user = userEvent.setup();
+    renderApp('/contacts/c1');
+    expect(await screen.findByText(/Se unió con Ana L\./)).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Deshacer' }));
+    await user.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Deshacer' }));
+    await waitFor(() => expect(undone).toBe(true));
+    expect(await screen.findByText(/Unión deshecha/)).toBeInTheDocument();
+    expect(screen.getByText(/Volvieron vacíos.*Teléfono/)).toBeInTheDocument();
+  });
+});

@@ -5,12 +5,16 @@ import { ApiError, UnauthenticatedError } from '@/shared/http/api-error';
 import {
   ContactDeletedError,
   ContactErasedError,
+  ContactMergedError,
   DuplicateContactError,
   DuplicateDeletedContactError,
   ForbiddenError,
   InvalidCursorError,
+  MergeNotUndoableError,
+  MergeOpenConversationError,
   NotFoundError,
   type RateLimitedError,
+  SameContactError,
   ValidationError,
   VersionConflictError,
 } from '../domain/errors';
@@ -31,6 +35,10 @@ describe('toError', () => {
     ['contact_deleted', 409, ContactDeletedError],
     ['contact_erased', 409, ContactErasedError],
     ['invalid_cursor', 422, InvalidCursorError],
+    ['contact_merged', 409, ContactMergedError],
+    ['same_contact', 422, SameContactError],
+    ['merge_open_conversation', 409, MergeOpenConversationError],
+    ['merge_not_undoable', 409, MergeNotUndoableError],
   ])('translates %s', (code, status, cls) => {
     expect(toError(res(status, { code }))).toBeInstanceOf(cls);
   });

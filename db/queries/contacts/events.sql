@@ -2,8 +2,8 @@
 -- fields holds field names, never values.
 
 -- name: InsertEvent :exec
-INSERT INTO contact_events (id, tenant_id, contact_id, kind, fields, actor_user_id, created_at)
-VALUES (@id, @tenant_id, @contact_id, @kind, @fields, @actor_user_id, @now::timestamptz);
+INSERT INTO contact_events (id, tenant_id, contact_id, kind, fields, actor_user_id, other_contact_id, merge_id, created_at)
+VALUES (@id, @tenant_id, @contact_id, @kind, @fields, @actor_user_id, sqlc.narg('other_contact_id'), sqlc.narg('merge_id'), @now::timestamptz);
 
 -- name: ListEvents :many
 SELECT * FROM contact_events

@@ -127,3 +127,14 @@ INSERT INTO webchat_conversations (tenant_id, conversation_id, seen_seq)
 VALUES (@tenant_id, @conversation_id, @seq)
 ON CONFLICT (tenant_id, conversation_id) DO UPDATE SET seen_seq = GREATEST(webchat_conversations.seen_seq, EXCLUDED.seen_seq)
 RETURNING seen_seq;
+
+-- Spec 0037: merging two contacts moves the visitor sessions of the merged one.
+
+-- name: MoveVisitorsOfContact :many
+UPDATE widget_visitors SET contact_id = @to_id
+WHERE tenant_id = @tenant_id AND contact_id = @from_id
+RETURNING id;
+
+-- name: MoveVisitorsByIDs :exec
+UPDATE widget_visitors SET contact_id = @to_id
+WHERE tenant_id = @tenant_id AND contact_id = @from_id AND id = ANY(@ids::uuid[]);

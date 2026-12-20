@@ -103,6 +103,7 @@ func toContact(c sqlcgen.Contact) domain.Contact {
 		ID: c.ID, TenantID: c.TenantID, Name: c.Name, Email: c.Email, Phone: c.Phone,
 		Version: int(c.Version), BlockedAt: c.BlockedAt, BlockedBy: c.BlockedBy, BlockReason: c.BlockReason,
 		DeletedAt: c.DeletedAt, DeletedBy: c.DeletedBy, ErasedAt: c.ErasedAt,
+		MergedIntoID: c.MergedIntoID, MergedAt: c.MergedAt,
 		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
 	}
 }
@@ -449,6 +450,7 @@ func (Repo) InsertEvent(ctx context.Context, n app.NewEvent) error {
 	_, err := run(ctx, "insert event", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (struct{}, error) {
 		return struct{}{}, q.InsertEvent(ctx, sqlcgen.InsertEventParams{
 			ID: n.ID, TenantID: tenant, ContactID: n.ContactID, Kind: string(n.Kind), Fields: n.Fields, ActorUserID: n.ActorID, Now: n.Now,
+			OtherContactID: n.OtherContactID, MergeID: n.MergeID,
 		})
 	})
 	return err
@@ -467,6 +469,7 @@ func (Repo) ListEvents(ctx context.Context, contactID uuid.UUID, after *app.Page
 	for i, r := range rows {
 		out[i] = domain.HistoryEntry{
 			ID: r.ID, ContactID: r.ContactID, Kind: domain.EventKind(r.Kind), Fields: r.Fields, ActorID: r.ActorUserID, CreatedAt: r.CreatedAt,
+			OtherContactID: r.OtherContactID, MergeID: r.MergeID,
 		}
 	}
 	return out, err

@@ -40,7 +40,24 @@ var (
 	// ErrConflictUnresolved means ResolveByIdentity lost a race twice and could not read
 	// the winner. It should not happen; the caller retries the message.
 	ErrConflictUnresolved = errors.New("contacts: could not resolve a conflict")
+	// ErrContactMerged means the contact was merged into another one (409 contact_merged):
+	// only undoing the merge brings it back (spec 0037).
+	ErrContactMerged = errors.New("contacts: contact was merged")
+	// ErrSameContact is a merge of a contact with itself (422 same_contact).
+	ErrSameContact = errors.New("contacts: cannot merge a contact with itself")
+	// ErrMergeNotUndoable is an undo of a merge that is older than 7 days, was already
+	// undone, or whose contacts changed state since (409 merge_not_undoable).
+	ErrMergeNotUndoable = errors.New("contacts: merge cannot be undone")
 )
+
+// OpenConversationError means both contacts have an active conversation in the same inbox,
+// and a contact may have only one there (409 merge_open_conversation). InboxIDs are those
+// inboxes.
+type OpenConversationError struct{ InboxIDs []uuid.UUID }
+
+func (e *OpenConversationError) Error() string {
+	return "contacts: both contacts have an active conversation in the same inbox"
+}
 
 // DuplicateError says another contact already has the email or phone. ExistingID is the
 // contact, set only when it is not deleted (a deleted one is not visible to the caller).
@@ -64,6 +81,7 @@ const (
 	CodeInvalidEmail      = "invalid_email"
 	CodeInvalidPhone      = "invalid_phone"
 	CodeInvalidCharacters = "invalid_characters"
+	CodeInvalid           = "invalid"
 )
 
 // FieldError is one invalid field. It is an error so the normalising functions can

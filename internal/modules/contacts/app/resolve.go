@@ -204,7 +204,9 @@ func (s *Service) useIdentity(ctx context.Context, ident domain.Identity, h hint
 	if err != nil {
 		return ResolveResult{}, false, err
 	}
-	if c.IsErased() {
+	// Erased, or merged into another contact while we waited (spec 0037 §6): the identity
+	// is gone or now points to the kept contact, so read it again.
+	if c.IsErased() || c.IsMerged() {
 		return ResolveResult{}, true, nil
 	}
 	res, err := s.finish(ctx, c, h, result)

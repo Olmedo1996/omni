@@ -23,6 +23,8 @@ const (
 	EventRestored          EventKind = "restored"
 	EventRestoredByMessage EventKind = "restored_by_message"
 	EventErased            EventKind = "erased"
+	EventMerged            EventKind = "merged"   // spec 0037, on both contacts
+	EventUnmerged          EventKind = "unmerged" // spec 0037, on both contacts
 )
 
 // Event is what a change writes to the history. Fields names the fields that changed
@@ -44,8 +46,12 @@ type Contact struct {
 	DeletedAt          *time.Time
 	DeletedBy          *uuid.UUID
 	ErasedAt           *time.Time
-	CreatedAt          time.Time
-	UpdatedAt          time.Time
+	// MergedIntoID is the contact this one was merged into (spec 0037); it is then deleted
+	// and without email or phone.
+	MergedIntoID *uuid.UUID
+	MergedAt     *time.Time
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
 }
 
 // IsBlocked reports whether the contact's messages are discarded.
@@ -56,6 +62,9 @@ func (c Contact) IsDeleted() bool { return c.DeletedAt != nil }
 
 // IsErased reports whether the personal data was removed (irreversible).
 func (c Contact) IsErased() bool { return c.ErasedAt != nil }
+
+// IsMerged reports whether the contact was merged into another one (spec 0037).
+func (c Contact) IsMerged() bool { return c.MergedIntoID != nil }
 
 // Result is the outcome of a transition. When Changed is false nothing happened (the
 // contact was already in that state): there is nothing to write, no new version and no
@@ -155,6 +164,9 @@ func (c Contact) Restore(now time.Time) (Result, error) {
 	if c.IsErased() {
 		return Result{}, ErrContactErased
 	}
+	if c.IsMerged() {
+		return Result{}, ErrContactMerged
+	}
 	if !c.IsDeleted() {
 		return unchanged(c), nil
 	}
@@ -166,7 +178,7 @@ func (c Contact) Restore(now time.Time) (Result, error) {
 // unless it is blocked (it stays deleted and the message is discarded) or erased (it
 // has no identities, so it is never found). Anything else changes nothing.
 func (c Contact) RestoreByMessage(now time.Time) (Result, error) {
-	if !c.IsDeleted() || c.IsBlocked() || c.IsErased() {
+	if !c.IsDeleted() || c.IsBlocked() || c.IsErased() || c.IsMerged() {
 		return unchanged(c), nil
 	}
 	c.DeletedAt, c.DeletedBy = nil, nil

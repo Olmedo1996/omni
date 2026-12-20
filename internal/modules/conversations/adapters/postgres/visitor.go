@@ -71,3 +71,61 @@ func (Contact) MarkOutgoingRead(ctx context.Context, conversation uuid.UUID, upT
 	}
 	return out, nil
 }
+
+// ActiveInboxConflicts implements app.ContactRepository (spec 0037).
+func (Contact) ActiveInboxConflicts(ctx context.Context, a, b uuid.UUID) ([]uuid.UUID, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer cancel()
+	ids, err := q.ActiveInboxConflicts(ctx, sqlcgen.ActiveInboxConflictsParams{TenantID: tenant, AID: a, BID: b})
+	if err != nil {
+		return nil, fmt.Errorf("conversations: active inbox conflicts: %w", err)
+	}
+	return ids, nil
+}
+
+// MoveContact implements app.ContactRepository (spec 0037): ids nil moves every conversation
+// of from; otherwise only those of ids that are still on from.
+func (Contact) MoveContact(ctx context.Context, from, to uuid.UUID, ids []uuid.UUID, now time.Time) ([]domain.Conversation, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer cancel()
+	var rows []sqlcgen.Conversation
+	if ids == nil {
+		rows, err = q.MoveContactConversations(ctx, sqlcgen.MoveContactConversationsParams{TenantID: tenant, FromID: from, ToID: to, Now: now})
+	} else {
+		rows, err = q.MoveContactConversationsByIDs(ctx, sqlcgen.MoveContactConversationsByIDsParams{TenantID: tenant, FromID: from, ToID: to, Ids: ids, Now: now})
+	}
+	if err != nil {
+		return nil, fmt.Errorf("conversations: move contact: %w", err)
+	}
+	return toDomains(rows), nil
+}
+
+// MoveContactStartedSince implements app.ContactRepository (spec 0037).
+func (Contact) MoveContactStartedSince(ctx context.Context, from, to uuid.UUID, inboxes []uuid.UUID, since, now time.Time) ([]domain.Conversation, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer cancel()
+	rows, err := q.MoveContactConversationsStartedSince(ctx, sqlcgen.MoveContactConversationsStartedSinceParams{
+		TenantID: tenant, FromID: from, ToID: to, InboxIds: inboxes, Since: since, Now: now,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("conversations: move contact since: %w", err)
+	}
+	return toDomains(rows), nil
+}
+
+func toDomains(rows []sqlcgen.Conversation) []domain.Conversation {
+	out := make([]domain.Conversation, len(rows))
+	for i, r := range rows {
+		out[i] = toDomain(r)
+	}
+	return out
+}

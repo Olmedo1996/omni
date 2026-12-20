@@ -75,6 +75,7 @@ RETURNING *;
 UPDATE contacts
 SET deleted_at = NULL, deleted_by = NULL, version = version + 1, updated_at = @now::timestamptz
 WHERE tenant_id = @tenant_id AND id = @id AND deleted_at IS NOT NULL AND erased_at IS NULL
+  AND merged_into_id IS NULL
 RETURNING *;
 
 -- name: RestoreContactByMessage :one
@@ -82,7 +83,7 @@ RETURNING *;
 UPDATE contacts
 SET deleted_at = NULL, deleted_by = NULL, version = version + 1, updated_at = @now::timestamptz
 WHERE tenant_id = @tenant_id AND id = @id
-  AND deleted_at IS NOT NULL AND blocked_at IS NULL AND erased_at IS NULL
+  AND deleted_at IS NOT NULL AND blocked_at IS NULL AND erased_at IS NULL AND merged_into_id IS NULL
 RETURNING *;
 
 -- name: EraseContact :one
@@ -107,6 +108,7 @@ RETURNING *;
 SELECT sqlc.embed(contacts), COALESCE(lower(name), '')::text AS sort_key FROM contacts
 WHERE tenant_id = @tenant_id
   AND (deleted_at IS NOT NULL) = @deleted::bool
+  AND merged_into_id IS NULL -- spec 0037: a merged contact is reached through the one it joined
   AND (sqlc.narg('blocked')::bool IS NULL OR (blocked_at IS NOT NULL) = sqlc.narg('blocked')::bool)
   AND (sqlc.narg('q_pattern')::text IS NULL
        OR lower(name) LIKE sqlc.narg('q_pattern')::text
@@ -127,6 +129,7 @@ LIMIT @row_limit;
 SELECT * FROM contacts
 WHERE tenant_id = @tenant_id
   AND (deleted_at IS NOT NULL) = @deleted::bool
+  AND merged_into_id IS NULL -- spec 0037: a merged contact is reached through the one it joined
   AND (sqlc.narg('blocked')::bool IS NULL OR (blocked_at IS NOT NULL) = sqlc.narg('blocked')::bool)
   AND (sqlc.narg('q_pattern')::text IS NULL
        OR lower(name) LIKE sqlc.narg('q_pattern')::text

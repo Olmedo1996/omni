@@ -58,7 +58,9 @@ func (s *Service) view(ctx context.Context, c domain.Contact) (ContactView, erro
 
 // visible applies "a deleted contact does not exist" to whoever cannot see deleted ones.
 func visible(a Actor, c domain.Contact) error {
-	if c.IsDeleted() && !a.CanSeeDeleted {
+	// A merged contact is shown to everyone: its page leads to the contact it joined
+	// (spec 0037 §5.4).
+	if c.IsDeleted() && !c.IsMerged() && !a.CanSeeDeleted {
 		return domain.ErrNotFound
 	}
 	return nil

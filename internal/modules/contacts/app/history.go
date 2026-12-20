@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 
 	"github.com/google/uuid"
 
@@ -12,6 +13,8 @@ import (
 type EventView struct {
 	domain.HistoryEntry
 	ActorName string
+	// OtherName is the name of the other contact of a merge (spec 0037), when it has one.
+	OtherName *string
 }
 
 // EventPage is a page of history and the cursor of the next one ("" on the last).
@@ -59,11 +62,28 @@ func (s *Service) History(ctx context.Context, contactID uuid.UUID, cursor strin
 		if err != nil {
 			return err
 		}
+		others := map[uuid.UUID]*string{}
+		for _, e := range events {
+			if e.OtherContactID == nil {
+				continue
+			}
+			if _, ok := others[*e.OtherContactID]; ok {
+				continue
+			}
+			o, err := s.d.Repo.GetContact(ctx, *e.OtherContactID, LockNone)
+			if err != nil && !errors.Is(err, domain.ErrNotFound) {
+				return err
+			}
+			others[*e.OtherContactID] = o.Name
+		}
 		page.Items = make([]EventView, len(events))
 		for i, e := range events {
 			v := EventView{HistoryEntry: e}
 			if e.ActorID != nil {
 				v.ActorName = names[*e.ActorID]
+			}
+			if e.OtherContactID != nil {
+				v.OtherName = others[*e.OtherContactID]
 			}
 			page.Items[i] = v
 		}
