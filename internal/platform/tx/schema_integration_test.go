@@ -81,8 +81,10 @@ ORDER BY 1`, userScoped)
 }
 
 // userScopedTables may have, besides the tenant policy, a read-only policy per user
-// (ADR-0037): memberships, to list "my companies" without an active company.
-var userScopedTables = []string{"memberships"}
+// (ADR-0037): memberships, to list "my companies" without an active company;
+// tenant_auth_settings, so the login asks whether any company of the person requires
+// two-step sign-in before any company is active (spec 0036).
+var userScopedTables = []string{"memberships", "tenant_auth_settings"}
 
 // Acceptance criterion 2: every migration of every later spec must keep this test green.
 // A new table with tenant_id but without forced RLS fails here, naming the table.
@@ -169,20 +171,23 @@ func TestSchema_TenantTablesHaveForcedRLS(t *testing.T) {
 // why its rows do not belong to one company (spec 0005 §5.4). A new table without
 // tenant_id fails until it is added here on purpose.
 var globalTables = map[string]string{
-	"users":                "a person can belong to several companies",
-	"auth_identities":      "how a person proves who they are, not a company's data",
-	"sessions":             "belong to a person; the active company is a mutable attribute",
-	"auth_tokens":          "one-use tokens of a person (verification, password reset)",
-	"tenants":              "the companies themselves: the id of the row is the tenant",
-	"installation":         "single row about the whole installation (first-admin setup)",
-	"sso_domain_routes":    "verified email domain to its company, read at sign-in before any company is known (spec 0022)",
-	"attachment_deletions": "S3 keys of deleted files, swept without a company so a deleted company's files go too; the key names its company (spec 0029)",
-	"goose_db_version":     "applied migrations",
-	"river_job":            "job queue of the installation; the company travels in metadata and args",
-	"river_leader":         "River internals: leader election",
-	"river_migration":      "River internals: applied migrations",
-	"river_notification":   "River internals: notifications between clients",
-	"river_queue":          "River internals: queue state",
+	"users":                 "a person can belong to several companies",
+	"auth_identities":       "how a person proves who they are, not a company's data",
+	"sessions":              "belong to a person; the active company is a mutable attribute",
+	"auth_tokens":           "one-use tokens of a person (verification, password reset)",
+	"tenants":               "the companies themselves: the id of the row is the tenant",
+	"installation":          "single row about the whole installation (first-admin setup)",
+	"user_mfa":              "a person's two-step sign-in, one for all their companies (spec 0036)",
+	"user_mfa_backup_codes": "backup codes of a person's two-step sign-in (spec 0036)",
+	"mfa_challenges":        "second step of a login, before any company is active (spec 0036)",
+	"sso_domain_routes":     "verified email domain to its company, read at sign-in before any company is known (spec 0022)",
+	"attachment_deletions":  "S3 keys of deleted files, swept without a company so a deleted company's files go too; the key names its company (spec 0029)",
+	"goose_db_version":      "applied migrations",
+	"river_job":             "job queue of the installation; the company travels in metadata and args",
+	"river_leader":          "River internals: leader election",
+	"river_migration":       "River internals: applied migrations",
+	"river_notification":    "River internals: notifications between clients",
+	"river_queue":           "River internals: queue state",
 }
 
 // tenantSchemaViolations lists:
