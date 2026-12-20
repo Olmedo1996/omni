@@ -3,6 +3,7 @@ package config_test
 import (
 	"log/slog"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -282,4 +283,22 @@ func TestLoad_AppDBUser(t *testing.T) {
 	cfg, err = config.LoadFrom(config.RoleAPI, env(map[string]string{"DATABASE_URL": "postgres://app@db/omni", "APP_DB_PASSWORD": "short"}))
 	require.NoError(t, err, "only the migrate role reads it")
 	require.Empty(t, cfg.AppDBPassword)
+}
+
+// Spec 0035: email is on by default, read every minute, public servers only.
+func TestLoad_Email(t *testing.T) {
+	cfg, err := config.LoadFrom(config.RoleAPI, env(map[string]string{"APP_ENV": "development", "DATABASE_URL": "postgres://x"}))
+	require.NoError(t, err)
+	require.Equal(t, config.Email{Enabled: true, PollInterval: time.Minute}, cfg.Email)
+
+	cfg, err = config.LoadFrom(config.RoleAPI, env(map[string]string{
+		"APP_ENV": "development", "DATABASE_URL": "postgres://x", "EMAIL_ENABLED": "false", "EMAIL_POLL_INTERVAL": "30s", "EMAIL_ALLOW_PRIVATE_NETWORK": "true",
+	}))
+	require.NoError(t, err)
+	require.Equal(t, config.Email{PollInterval: 30 * time.Second, AllowPrivateNetwork: true}, cfg.Email)
+
+	for _, kv := range [][2]string{{"EMAIL_ENABLED", "maybe"}, {"EMAIL_POLL_INTERVAL", "5s"}, {"EMAIL_POLL_INTERVAL", "2h"}, {"EMAIL_POLL_INTERVAL", "soon"}} {
+		_, err := config.LoadFrom(config.RoleAPI, env(map[string]string{"APP_ENV": "development", "DATABASE_URL": "postgres://x", kv[0]: kv[1]}))
+		require.ErrorContains(t, err, kv[0])
+	}
 }

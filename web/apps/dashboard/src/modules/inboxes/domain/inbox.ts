@@ -85,6 +85,8 @@ export interface ProviderCapabilities {
   maxTextLength: number;
   /** omni registers its webhook URL at the provider itself (spec 0021): nothing to paste. */
   webhookRegistration: boolean;
+  /** A mailbox read by IMAP and answered by SMTP (spec 0035): no webhook, a server form. */
+  email?: boolean;
 }
 
 export interface Provider {

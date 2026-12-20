@@ -63,6 +63,9 @@ func (s *Service) decide(ctx context.Context, r Receipt) (status, outcome string
 	}
 	in := ResolveInput{ConnectionID: r.ConnectionID, ExternalID: r.Event.ContactRef, ProfileName: r.Event.ContactName,
 		MatchPhone: r.Event.ContactPhone}
+	if r.Event.Email != nil {
+		in.MatchEmail = r.Event.Email.From
+	}
 	if r.Kind == domain.KindMessage {
 		in.InboundAt = r.Event.OccurredAt
 	}

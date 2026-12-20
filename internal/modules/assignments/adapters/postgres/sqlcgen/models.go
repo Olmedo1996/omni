@@ -328,6 +328,20 @@ type ConversationTag struct {
 	Tag            string
 }
 
+type EmailMailbox struct {
+	ConnectionID  uuid.UUID
+	TenantID      uuid.UUID
+	UidValidity   pgtype.Int8
+	NextUid       pgtype.Int8
+	NextPollAt    time.Time
+	LastPolledAt  *time.Time
+	LastMessageAt *time.Time
+	LoginFailures int32
+	LastError     pgtype.Text
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
 type Inbox struct {
 	ID                    uuid.UUID
 	TenantID              uuid.UUID
@@ -450,6 +464,27 @@ type Message struct {
 	LocationAddress   pgtype.Text
 	MentionIds        []uuid.UUID
 	SenderLabel       pgtype.Text
+}
+
+type MessageEmail struct {
+	MessageID       uuid.UUID
+	TenantID        uuid.UUID
+	Subject         string
+	FromAddress     string
+	FromName        string
+	ToAddresses     []string
+	CcAddresses     []string
+	BccAddresses    []string
+	HeaderMessageID pgtype.Text
+	InReplyTo       pgtype.Text
+	ReferenceIds    []string
+	SentAt          *time.Time
+	AutoReply       bool
+	Bounce          bool
+	QuotePrevious   bool
+	Html            pgtype.Text
+	HasRemoteImages bool
+	CreatedAt       time.Time
 }
 
 type Notification struct {

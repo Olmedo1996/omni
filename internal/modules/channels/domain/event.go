@@ -118,6 +118,46 @@ type InboundEvent struct {
 	Media []InboundMedia `json:"media,omitempty"`
 	// Location is the place of a ContentLocation message, when its coordinates are valid.
 	Location *InboundLocation `json:"location,omitempty"`
+	// Email is what a mail carries beyond its text (spec 0035), nil for other channels.
+	Email *InboundEmail `json:"email,omitempty"`
+}
+
+// InboundEmail is the part of an email omni keeps besides its text and files. Every value
+// comes from the sender and is untrusted; HTML is already sanitized.
+type InboundEmail struct {
+	Subject         string     `json:"subject,omitempty"`
+	From            string     `json:"from"`
+	FromName        string     `json:"from_name,omitempty"`
+	To              []string   `json:"to,omitempty"`
+	Cc              []string   `json:"cc,omitempty"`
+	HeaderMessageID string     `json:"header_message_id,omitempty"`
+	InReplyTo       string     `json:"in_reply_to,omitempty"`
+	References      []string   `json:"references,omitempty"`
+	SentAt          *time.Time `json:"sent_at,omitempty"`
+	AutoReply       bool       `json:"auto_reply,omitempty"`
+	Bounce          bool       `json:"bounce,omitempty"`
+	HTML            string     `json:"html,omitempty"`
+	HasRemoteImages bool       `json:"has_remote_images,omitempty"`
+}
+
+// Limits of an InboundEmail (they match message_emails).
+const (
+	MaxEmailHeader     = 998
+	MaxEmailRecipients = 50
+	MaxEmailReferences = 100
+	MaxEmailHTML       = 1 << 20
+)
+
+func (e *InboundEmail) validate() error {
+	switch {
+	case len([]rune(e.Subject)) > MaxEmailHeader || len(e.From) > 320 || len([]rune(e.FromName)) > 255:
+		return fmt.Errorf("channels: invalid event: email header")
+	case len(e.To) > MaxEmailRecipients || len(e.Cc) > MaxEmailRecipients || len(e.References) > MaxEmailReferences:
+		return fmt.Errorf("channels: invalid event: email recipients")
+	case len(e.HeaderMessageID) > MaxEmailHeader || len(e.InReplyTo) > MaxEmailHeader || len(e.HTML) > MaxEmailHTML:
+		return fmt.Errorf("channels: invalid event: email size")
+	}
+	return nil
 }
 
 // InboundMedia is a file of an inbound message, as the provider describes it.
@@ -215,6 +255,11 @@ func (e InboundEvent) Validate() error {
 		return bad("media")
 	case e.Location != nil && NewLocation(e.Location.Latitude, e.Location.Longitude, "", "") == nil:
 		return bad("location")
+	}
+	if e.Email != nil {
+		if err := e.Email.validate(); err != nil {
+			return err
+		}
 	}
 	for _, m := range e.Media {
 		if m.Ref == "" || len(m.Ref) > MaxMediaRefLen || len(m.Filename) > MaxMediaNameLen || len(m.MimeType) > MaxCodeLen ||

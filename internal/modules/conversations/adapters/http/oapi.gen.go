@@ -726,6 +726,9 @@ type BulkSummary struct {
 
 // ChannelFeatures What the channel of the conversation can send (spec 0020), so the composer offers only that. Only in GET /conversations/{id}.
 type ChannelFeatures struct {
+	// Email Spec 0035. A mailbox: a reply takes the email options (CC, BCC, subject, quote) and messages carry their mail side. Absent on other channels.
+	Email *bool `json:"email,omitempty"`
+
 	// MaxTextLength Most characters of a free text message on this channel; absent when the channel sets none.
 	MaxTextLength *int `json:"max_text_length,omitempty"`
 
@@ -874,6 +877,20 @@ type ConversationSla struct {
 	StartedAt  time.Time       `json:"started_at"`
 }
 
+// EmailReplyOptions Spec 0035. Only for a reply (kind message) in an email inbox; anything else is a 422 email_fields_not_allowed.
+type EmailReplyOptions struct {
+	Bcc *[]string `json:"bcc,omitempty"`
+
+	// Cc Left out, the CC of the contact's last mail.
+	Cc *[]string `json:"cc,omitempty"`
+
+	// QuotePrevious Left out, true (when there is a previous mail).
+	QuotePrevious *bool `json:"quote_previous,omitempty"`
+
+	// Subject Left out, "Re:" and the subject of the contact's last mail.
+	Subject *string `json:"subject,omitempty"`
+}
+
 // FieldError defines model for FieldError.
 type FieldError struct {
 	// Code Stable snake_case code of the field error.
@@ -908,9 +925,12 @@ type Message struct {
 	CreatedAt      time.Time             `json:"created_at"`
 	DeliveryStatus MessageDeliveryStatus `json:"delivery_status"`
 	Direction      MessageDirection      `json:"direction"`
-	FailureCode    *string               `json:"failure_code"`
-	Id             openapi_types.UUID    `json:"id"`
-	Kind           MessageKind           `json:"kind"`
+
+	// Email Spec 0035. The mail side of a message of an email inbox.
+	Email       *MessageEmail      `json:"email,omitempty"`
+	FailureCode *string            `json:"failure_code"`
+	Id          openapi_types.UUID `json:"id"`
+	Kind        MessageKind        `json:"kind"`
 
 	// Location The place of a location message with valid coordinates.
 	Location *MessageLocation `json:"location,omitempty"`
@@ -967,6 +987,41 @@ type MessageAttachmentFailureReason string
 
 // MessageAttachmentStatus pending is an incoming file being downloaded; only ready can be opened or sent.
 type MessageAttachmentStatus string
+
+// MessageEmail The mail side of a message of an email inbox (spec 0035). For an incoming mail the values come from the sender; for a reply, from the agent. The HTML is read with GET /conversations/{id}/messages/{messageId}/email.
+type MessageEmail struct {
+	// AutoReply An automatic answer (out of office, acknowledgement); it triggered no automation rule.
+	AutoReply bool `json:"auto_reply"`
+
+	// Bcc Only on replies.
+	Bcc *[]string `json:"bcc,omitempty"`
+
+	// Bounce A delivery failure report.
+	Bounce bool     `json:"bounce"`
+	Cc     []string `json:"cc"`
+
+	// From The sender's address ("" for a reply, which goes from the mailbox).
+	From     string  `json:"from"`
+	FromName *string `json:"from_name,omitempty"`
+	HasHtml  bool    `json:"has_html"`
+
+	// HasRemoteImages The HTML loads images from the internet; the screen blocks them until the agent asks.
+	HasRemoteImages bool `json:"has_remote_images"`
+
+	// QuotePrevious On a reply, whether it quotes the previous mail.
+	QuotePrevious bool       `json:"quote_previous"`
+	SentAt        *time.Time `json:"sent_at,omitempty"`
+	Subject       string     `json:"subject"`
+	To            []string   `json:"to"`
+}
+
+// MessageEmailBody defines model for MessageEmailBody.
+type MessageEmailBody struct {
+	HasRemoteImages bool `json:"has_remote_images"`
+
+	// Html The sanitized HTML. Show it in a sandboxed iframe, never in the page.
+	Html string `json:"html"`
+}
 
 // MessageList defines model for MessageList.
 type MessageList struct {
@@ -1053,6 +1108,9 @@ type SendMessageRequest struct {
 
 	// ClientMessageId Idempotency key chosen by the composer; the same one returns the same message.
 	ClientMessageId string `json:"client_message_id"`
+
+	// Email Spec 0035. Only for a reply (kind message) in an email inbox; anything else is a 422 email_fields_not_allowed.
+	Email *EmailReplyOptions `json:"email,omitempty"`
 
 	// Kind message and note need body or attachment_ids; template needs template and sends an approved template, also with the reply window closed.
 	Kind SendMessageRequestKind `json:"kind"`
@@ -1352,6 +1410,9 @@ type ServerInterface interface {
 	// SendConversationMessage Send a message or write an internal note
 	// (POST /api/v1/conversations/{id}/messages)
 	SendConversationMessage(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// GetConversationMessageEmail The HTML of a mail
+	// (GET /api/v1/conversations/{id}/messages/{message_id}/email)
+	GetConversationMessageEmail(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, messageId openapi_types.UUID)
 	// SetConversationPriority Set the priority of a conversation
 	// (PUT /api/v1/conversations/{id}/priority)
 	SetConversationPriority(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params SetConversationPriorityParams)
@@ -1441,6 +1502,12 @@ func (_ Unimplemented) ListConversationMessages(w http.ResponseWriter, r *http.R
 // SendConversationMessage Send a message or write an internal note
 // (POST /api/v1/conversations/{id}/messages)
 func (_ Unimplemented) SendConversationMessage(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetConversationMessageEmail The HTML of a mail
+// (GET /api/v1/conversations/{id}/messages/{message_id}/email)
+func (_ Unimplemented) GetConversationMessageEmail(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, messageId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1897,6 +1964,41 @@ func (siw *ServerInterfaceWrapper) SendConversationMessage(w http.ResponseWriter
 	handler.ServeHTTP(w, r)
 }
 
+// GetConversationMessageEmail operation middleware
+func (siw *ServerInterfaceWrapper) GetConversationMessageEmail(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "message_id" -------------
+	var messageId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "message_id", chi.URLParam(r, "message_id"), &messageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "message_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetConversationMessageEmail(w, r, id, messageId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SetConversationPriority operation middleware
 func (siw *ServerInterfaceWrapper) SetConversationPriority(w http.ResponseWriter, r *http.Request) {
 
@@ -2342,6 +2444,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/conversations/{id}/messages", wrapper.SendConversationMessage)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/conversations/{id}/messages/{message_id}/email", wrapper.GetConversationMessageEmail)
 	})
 
 	return r
@@ -3917,6 +4022,134 @@ func (response SendConversationMessage503ApplicationProblemPlusJSONResponse) Vis
 	return err
 }
 
+type GetConversationMessageEmailRequestObject struct {
+	Id        openapi_types.UUID `json:"id"`
+	MessageId openapi_types.UUID `json:"message_id"`
+}
+
+type GetConversationMessageEmailResponseObject interface {
+	VisitGetConversationMessageEmailResponse(w http.ResponseWriter) error
+}
+
+type GetConversationMessageEmail200JSONResponse MessageEmailBody
+
+func (response GetConversationMessageEmail200JSONResponse) VisitGetConversationMessageEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetConversationMessageEmail401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetConversationMessageEmail401ApplicationProblemPlusJSONResponse) VisitGetConversationMessageEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetConversationMessageEmail403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetConversationMessageEmail403ApplicationProblemPlusJSONResponse) VisitGetConversationMessageEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetConversationMessageEmail404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetConversationMessageEmail404ApplicationProblemPlusJSONResponse) VisitGetConversationMessageEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetConversationMessageEmail409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response GetConversationMessageEmail409ApplicationProblemPlusJSONResponse) VisitGetConversationMessageEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetConversationMessageEmail429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetConversationMessageEmail429ApplicationProblemPlusJSONResponse) VisitGetConversationMessageEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetConversationMessageEmail503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response GetConversationMessageEmail503ApplicationProblemPlusJSONResponse) VisitGetConversationMessageEmailResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SetConversationPriorityRequestObject struct {
 	Id     openapi_types.UUID `json:"id"`
 	Params SetConversationPriorityParams
@@ -5036,6 +5269,9 @@ type StrictServerInterface interface {
 	// SendConversationMessage Send a message or write an internal note
 	// (POST /api/v1/conversations/{id}/messages)
 	SendConversationMessage(ctx context.Context, request SendConversationMessageRequestObject) (SendConversationMessageResponseObject, error)
+	// GetConversationMessageEmail The HTML of a mail
+	// (GET /api/v1/conversations/{id}/messages/{message_id}/email)
+	GetConversationMessageEmail(ctx context.Context, request GetConversationMessageEmailRequestObject) (GetConversationMessageEmailResponseObject, error)
 	// SetConversationPriority Set the priority of a conversation
 	// (PUT /api/v1/conversations/{id}/priority)
 	SetConversationPriority(ctx context.Context, request SetConversationPriorityRequestObject) (SetConversationPriorityResponseObject, error)
@@ -5402,6 +5638,33 @@ func (sh *strictHandler) SendConversationMessage(w http.ResponseWriter, r *http.
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SendConversationMessageResponseObject); ok {
 		if err := validResponse.VisitSendConversationMessageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetConversationMessageEmail operation middleware
+func (sh *strictHandler) GetConversationMessageEmail(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, messageId openapi_types.UUID) {
+	var request GetConversationMessageEmailRequestObject
+
+	request.Id = id
+	request.MessageId = messageId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetConversationMessageEmail(ctx, request.(GetConversationMessageEmailRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetConversationMessageEmail")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetConversationMessageEmailResponseObject); ok {
+		if err := validResponse.VisitGetConversationMessageEmailResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

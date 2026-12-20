@@ -97,6 +97,9 @@ type (
 		ExternalID   string
 		ProfileName  string
 		MatchPhone   string
+		// MatchEmail is the sender's address of an email (spec 0035): it finds a contact
+		// created by hand with that email.
+		MatchEmail string
 		// InboundAt is when the contact wrote (zero for delivery states). The contact
 		// module keeps the latest one per identity: it opens the reply window (spec 0020).
 		InboundAt time.Time
@@ -155,6 +158,8 @@ type Deps struct {
 type Service struct {
 	d        Deps
 	adapters map[string]Adapter
+	pullers  map[string]Puller
+	pull     *PullDeps
 }
 
 // NewService returns the service. Register adapters before serving.
@@ -165,7 +170,7 @@ func NewService(d Deps) *Service {
 	if d.Logger == nil {
 		d.Logger = slog.Default()
 	}
-	return &Service{d: d, adapters: map[string]Adapter{}}
+	return &Service{d: d, adapters: map[string]Adapter{}, pullers: map[string]Puller{}}
 }
 
 // RegisterAdapter adds the adapter of a provider. A duplicate key is an error.

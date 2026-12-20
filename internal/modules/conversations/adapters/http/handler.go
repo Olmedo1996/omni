@@ -32,6 +32,7 @@ type UseCases interface {
 	Claim(ctx context.Context, id uuid.UUID) (app.View, error)
 	Assign(ctx context.Context, id, assignee uuid.UUID, version int32) (app.View, error)
 	Send(ctx context.Context, conversation uuid.UUID, in app.SendInput) (domain.Message, bool, error)
+	EmailHTML(ctx context.Context, conversation, message uuid.UUID) (string, bool, error)
 	Messages(ctx context.Context, conversation uuid.UUID, before int64, limit int) ([]domain.Message, bool, error)
 	SetPriority(ctx context.Context, id uuid.UUID, p domain.Priority, version int32) (app.View, error)
 	SetTags(ctx context.Context, id uuid.UUID, tags []string) (app.View, error)
@@ -89,6 +90,7 @@ func ToHTTP(err error) error {
 		{domain.ErrAttachmentNotAvailable, http.StatusConflict, "attachment_not_available", "A file is not one of your uploads here, or was already sent. Upload it again."},
 		{domain.ErrAttachmentNotSupported, http.StatusUnprocessableEntity, "attachment_not_supported_by_channel", "This channel cannot send one of the files (too large or of a type it does not take)."},
 		{domain.ErrInvalidMention, http.StatusUnprocessableEntity, "invalid_mention", "A note may mention at most 10 people who can see the conversation; other messages mention nobody."},
+		{domain.ErrEmailFieldsNotAllowed, http.StatusUnprocessableEntity, "email_fields_not_allowed", "CC, BCC and subject are only for replies in an email inbox."},
 	} {
 		if errors.Is(err, m.err) {
 			e := httpx.NewError(m.status, m.code, m.detail)
@@ -161,6 +163,10 @@ func toConversation(v app.View) Conversation {
 		if c.Typing {
 			typing := true
 			out.Channel.Typing = &typing
+		}
+		if c.Email {
+			email := true
+			out.Channel.Email = &email
 		}
 	}
 	if w := v.Visitor; w != nil {
@@ -355,8 +361,31 @@ func toMessage(m domain.Message) Message {
 		ClientMessageId: m.ClientMessageID, DeliveryStatus: MessageDeliveryStatus(m.Delivery), FailureCode: m.FailureCode,
 		CreatedAt: m.CreatedAt, ContentType: MessageContentType(content), TemplateName: m.TemplateName,
 		TemplateLanguage: m.TemplateLanguage, Attachments: toAttachments(m.Attachments), Location: toLocation(m.Location),
-		MentionIds: toMentions(m.MentionIDs), SenderLabel: m.SenderLabel,
+		MentionIds: toMentions(m.MentionIDs), SenderLabel: m.SenderLabel, Email: toMessageEmail(m.Email),
 	}
+}
+
+func toMessageEmail(e *domain.MessageEmail) *MessageEmail {
+	if e == nil {
+		return nil
+	}
+	list := func(s []string) []string {
+		if s == nil {
+			return []string{}
+		}
+		return s
+	}
+	out := &MessageEmail{
+		Subject: e.Subject, From: e.FromAddress, To: list(e.To), Cc: list(e.Cc), SentAt: e.SentAt,
+		AutoReply: e.AutoReply, Bounce: e.Bounce, HasHtml: e.HasHTML, HasRemoteImages: e.HasRemoteImages, QuotePrevious: e.QuotePrevious,
+	}
+	if e.FromName != "" {
+		out.FromName = &e.FromName
+	}
+	if len(e.Bcc) > 0 {
+		out.Bcc = &e.Bcc
+	}
+	return out
 }
 
 func toMentions(ids []uuid.UUID) *[]uuid.UUID {
@@ -427,6 +456,15 @@ func (s *Server) SendConversationMessage(ctx context.Context, req SendConversati
 	if req.Body.MentionIds != nil {
 		in.MentionIDs = *req.Body.MentionIds
 	}
+	if e := req.Body.Email; e != nil {
+		in.Email = &app.EmailInput{Subject: e.Subject, QuotePrevious: e.QuotePrevious}
+		if e.Cc != nil {
+			in.Email.Cc = append([]string{}, *e.Cc...)
+		}
+		if e.Bcc != nil {
+			in.Email.Bcc = append([]string{}, *e.Bcc...)
+		}
+	}
 	if req.Body.Kind == SendMessageRequestKindTemplate {
 		// A template is a message whose text comes from the provider.
 		t := req.Body.Template
@@ -447,6 +485,15 @@ func (s *Server) SendConversationMessage(ctx context.Context, req SendConversati
 		return SendConversationMessage201JSONResponse(toMessage(m)), nil
 	}
 	return SendConversationMessage200JSONResponse(toMessage(m)), nil
+}
+
+// GetConversationMessageEmail implements GET /api/v1/conversations/{id}/messages/{message_id}/email.
+func (s *Server) GetConversationMessageEmail(ctx context.Context, req GetConversationMessageEmailRequestObject) (GetConversationMessageEmailResponseObject, error) {
+	html, remote, err := s.uc.EmailHTML(ctx, req.Id, req.MessageId)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return GetConversationMessageEmail200JSONResponse{Html: html, HasRemoteImages: remote}, nil
 }
 
 // ClaimConversation implements POST /api/v1/conversations/{id}/claim.

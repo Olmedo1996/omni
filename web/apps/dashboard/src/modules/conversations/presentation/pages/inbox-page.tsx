@@ -2,7 +2,7 @@ import { AppColumns } from '@omni/ui/components/app-columns';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@omni/ui/components/empty';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { MessageSquareIcon } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useContact } from '@/modules/contacts';
@@ -28,6 +28,8 @@ import {
 import {
   type Conversation,
   type ConversationFilter,
+  type EmailDefaults,
+  emailDefaults,
   lastContactSeq,
   type OutgoingMessage,
   parseTeamScope,
@@ -55,6 +57,9 @@ import { VisitorPresence } from './visitor-presence';
 // The canned replies and macros texts (spec 0024) load with the inbox, not with the app.
 loadLazyTexts();
 
+// The original of a mail loads only when the agent opens it (spec 0035).
+const EmailOriginal = lazy(() => import('./email-original').then((m) => ({ default: m.EmailOriginal })));
+
 /**
  * The composer of the open conversation, with the `/` menu of canned replies: the variables are
  * filled with what the app already knows of the contact, the inbox and who writes (spec 0024 §4).
@@ -65,9 +70,11 @@ function ReplyingComposer({
   hint,
   openReplies,
   send,
+  emailDefaults,
 }: {
   c: Conversation;
   lastSeenSeq: number;
+  emailDefaults: EmailDefaults | null;
   hint: string | null;
   openReplies: number;
   send: (m: OutgoingMessage) => Promise<unknown>;
@@ -105,6 +112,7 @@ function ReplyingComposer({
       onTyping={typing.typing}
       files={fileSettings?.enabled ? { maxBytes: fileSettings.maxBytes, upload } : undefined}
       mentionables={mentionables}
+      emailDefaults={emailDefaults}
     />
   );
 }
@@ -166,6 +174,11 @@ function OpenConversation({
         tilesUrl={fileSettings?.mapTilesUrl ?? ''}
         settingsLink={<FileKindsLink inboxId={c.inboxId} />}
         people={people}
+        emailOriginal={(m) => (
+          <Suspense fallback={null}>
+            <EmailOriginal conversationId={m.conversationId} messageId={m.id} from={m.email?.from ?? ''} />
+          </Suspense>
+        )}
         lines={automationLines}
         focusId={focusId}
       />
@@ -173,6 +186,7 @@ function OpenConversation({
       <ReplyingComposer
         c={c}
         lastSeenSeq={lastContactSeq(thread.messages)}
+        emailDefaults={c.channel?.email ? emailDefaults(thread.messages) : null}
         hint={hint}
         openReplies={openReplies}
         send={(m) => send.mutateAsync(m)}

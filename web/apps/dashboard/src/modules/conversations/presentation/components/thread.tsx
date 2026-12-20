@@ -11,6 +11,7 @@ import {
   HelpCircleIcon,
   ImageIcon,
   type LucideIcon,
+  MailIcon,
   MapPinIcon,
   MicIcon,
   SmileIcon,
@@ -30,6 +31,58 @@ import { VirtualList } from './virtual-list';
 
 // The viewer is only needed once someone opens an image (spec 0029 §9).
 const ImageViewer = lazy(() => import('./image-viewer'));
+
+/** Subject, sender and copies of a mail, above its text (spec 0035). */
+function EmailHeader({ m }: { m: Message }) {
+  const { t } = useTranslation();
+  const e = m.email;
+  if (!e) return null;
+  const sender = e.fromName ? `${e.fromName} <${e.from}>` : e.from;
+  return (
+    <div className="mb-2 flex flex-col gap-0.5 border-b border-current/15 pb-2 text-xs" data-testid="email-header">
+      <span className="flex items-center gap-1 text-sm font-semibold">
+        <MailIcon className="size-3.5 shrink-0" aria-hidden="true" />
+        {e.subject || t('email.noSubject')}
+      </span>
+      {e.from ? (
+        <span className="opacity-80">
+          {t('email.from')}: {sender}
+        </span>
+      ) : null}
+      {e.cc.length > 0 ? (
+        <span className="opacity-80">
+          {t('email.cc')}: {e.cc.join(', ')}
+        </span>
+      ) : null}
+      {e.bcc.length > 0 ? (
+        <span className="opacity-80">
+          {t('email.bcc')}: {e.bcc.join(', ')}
+        </span>
+      ) : null}
+      {e.autoReply ? (
+        <span className="font-medium" title={t('email.autoReplyHelp')}>
+          {t('email.autoReply')}
+        </span>
+      ) : null}
+      {e.bounce ? <span className="font-medium">{t('email.bounce')}</span> : null}
+    </div>
+  );
+}
+
+/** "Show original mail" and the frame the page draws, for a mail with HTML. */
+function EmailOriginalToggle({ m, render }: { m: Message; render?: (m: Message) => ReactNode }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  if (!m.email?.hasHtml || !render) return null;
+  return (
+    <div className="mt-1">
+      <button type="button" className="text-xs underline opacity-80" onClick={() => setOpen((o) => !o)}>
+        {open ? t('email.hideOriginal') : t('email.showOriginal')}
+      </button>
+      {open ? render(m) : null}
+    </div>
+  );
+}
 
 /** Failures with a reason the agent can act on (spec 0021); the rest say only that it failed. */
 const FAILURE_REASONS = ['blocked', 'chat_not_found'] as const;
@@ -97,6 +150,8 @@ interface FileProps {
   tilesUrl: string;
   settingsLink?: ReactNode;
   onOpenImage: (images: Attachment[], index: number) => void;
+  /** Draws the original of a mail (spec 0035); the page owns its data. */
+  emailOriginal?: (m: Message) => ReactNode;
 }
 
 /** The text of a message; a note shows the people it mentions highlighted. */
@@ -200,6 +255,7 @@ function Bubble({ m, files, focused = false }: { m: Message; files: FileProps; f
             {t('conversations.thread.note')}
           </span>
         ) : null}
+        <EmailHeader m={m} />
         {m.attachments.length === 0 && !m.location ? <ContentLabel m={m} /> : null}
         <MessageFiles files={m.attachments} onOpenImage={files.onOpenImage} settingsLink={files.settingsLink} />
         {m.location ? (
@@ -211,6 +267,7 @@ function Bubble({ m, files, focused = false }: { m: Message; files: FileProps; f
         {m.contentType === 'unsupported' ? (
           <span className="block text-xs opacity-80">{t('conversations.content.unsupportedHelp')}</span>
         ) : null}
+        <EmailOriginalToggle m={m} render={files.emailOriginal} />
       </div>
       <span className="flex items-center gap-2 text-xs text-muted-foreground">
         {who} · <time dateTime={m.createdAt.toISOString()}>{date(m.createdAt)}</time>
@@ -231,6 +288,7 @@ export function Thread({
   people,
   lines = [],
   focusId,
+  emailOriginal,
 }: {
   messages: readonly Message[];
   loading: boolean;
@@ -247,6 +305,8 @@ export function Thread({
   lines?: readonly AutomationLine[];
   /** A message to bring into view and mark for a moment, from a search result (spec 0032). */
   focusId?: string;
+  /** Draws the original of a mail with HTML (spec 0035); without it, only the text shows. */
+  emailOriginal?: (m: Message) => ReactNode;
 }) {
   const { t } = useTranslation();
   const [viewing, setViewing] = useState<{ images: Attachment[]; index: number } | null>(null);
@@ -255,6 +315,7 @@ export function Thread({
     tilesUrl,
     settingsLink,
     onOpenImage: (images, index) => setViewing({ images, index }),
+    emailOriginal,
   };
   if (loading) {
     return (

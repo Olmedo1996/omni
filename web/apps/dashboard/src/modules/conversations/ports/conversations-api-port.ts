@@ -5,6 +5,7 @@ import type {
   ConversationCounts,
   ConversationFilter,
   ConversationPage,
+  EmailBody,
   FileSettings,
   Message,
   MessagePage,
@@ -29,6 +30,8 @@ export interface ConversationsApiPort {
   messages(id: string, beforeSeq: number | null): Promise<MessagePage>;
   /** The rules that acted on the conversation, oldest first (spec 0031). */
   automationLines(id: string): Promise<AutomationLine[]>;
+  /** The sanitized HTML of a mail of the conversation (spec 0035). */
+  messageEmail(id: string, messageId: string): Promise<EmailBody>;
   send(id: string, message: OutgoingMessage): Promise<Message>;
   claim(id: string): Promise<Conversation>;
   /** `userId` null returns the conversation to the queue. */

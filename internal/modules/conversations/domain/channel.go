@@ -96,4 +96,7 @@ var (
 	ErrNotConnected = errors.New("conversations: the inbox is disconnected")
 	// ErrCredentialsInvalid: the provider rejected the credentials of the channel.
 	ErrCredentialsInvalid = errors.New("conversations: the channel credentials were rejected")
+	// ErrEmailFieldsNotAllowed: CC, BCC or a subject were sent for a message that is not a
+	// reply in an email inbox (spec 0035).
+	ErrEmailFieldsNotAllowed = errors.New("conversations: email fields are only for replies in an email inbox")
 )

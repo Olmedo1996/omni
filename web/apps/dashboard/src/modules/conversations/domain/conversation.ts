@@ -160,6 +160,8 @@ export interface ChannelFeatures {
   typing: boolean;
   /** Most characters of a free text message; null when the channel sets none. */
   maxTextLength: number | null;
+  /** A mailbox (spec 0035): the composer adds CC, BCC, subject and quoting. */
+  email?: boolean;
 }
 
 /** The window as it stands at `now`: an open one closes on its own at closesAt. */
@@ -241,6 +243,48 @@ export interface Message {
   location: Location | null;
   /** The people a note mentions (spec 0030); empty otherwise. */
   mentionIds: string[];
+  /** The mail side of a message of an email inbox (spec 0035); null or absent otherwise. */
+  email?: MessageEmail | null;
+}
+
+/** Subject, addresses and flags of a mail (spec 0035). Its HTML is read apart. */
+export interface MessageEmail {
+  subject: string;
+  /** The sender's address; empty for a reply, which goes from the mailbox. */
+  from: string;
+  fromName: string;
+  to: string[];
+  cc: string[];
+  /** Only on replies. */
+  bcc: string[];
+  autoReply: boolean;
+  bounce: boolean;
+  hasHtml: boolean;
+  hasRemoteImages: boolean;
+  /** On a reply: it quotes the previous mail. */
+  quotePrevious: boolean;
+}
+
+/** The sanitized HTML of a mail, shown only inside a sandboxed frame. */
+export interface EmailBody {
+  html: string;
+  hasRemoteImages: boolean;
+}
+
+/** What an agent sets on a reply in an email inbox; absent fields take the defaults. */
+export interface EmailReplyOptions {
+  cc?: string[];
+  bcc?: string[];
+  subject?: string;
+  quotePrevious?: boolean;
+}
+
+/** Most addresses in CC or BCC (spec 0035). */
+export const MAX_EMAIL_RECIPIENTS = 50;
+
+/** Whether s looks like one bare address (what the composer accepts as a CC or BCC chip). */
+export function isEmailAddress(s: string): boolean {
+  return s.length <= 254 && /^[^\s<>,;"()@]+@[^\s<>,;"()@]+\.[^\s<>,;"()@]+$/.test(s);
 }
 
 /** A rule acting on the conversation (spec 0031): a line of the thread that names it. */
@@ -346,6 +390,8 @@ export interface OutgoingMessage {
   attachmentIds?: string[];
   /** People a note mentions (spec 0030), at most ten; only with kind note. */
   mentionIds?: string[];
+  /** CC, BCC, subject and quoting of a reply in an email inbox (spec 0035). */
+  email?: EmailReplyOptions;
   /** Stable per draft: sending twice returns the same message (spec 0012). */
   clientMessageId: string;
   lastSeenSeq: number;
@@ -415,4 +461,29 @@ export function teamParams(scope: TeamScope | null): { team?: 'mine' | 'none'; t
 export interface TagUse {
   tag: string;
   uses: number;
+}
+
+/** What the composer of an email inbox starts with: who it goes to, the subject and the CC. */
+export interface EmailDefaults {
+  to: string;
+  subject: string;
+  cc: string[];
+}
+
+/** "Re: subject" unless it already says so (Re, AW, RV, SV), as the server does. */
+export function replySubject(subject: string): string {
+  const s = subject.trim();
+  if (s === '' || /^\s*(re|aw|rv|sv)\s*:/i.test(s)) return s;
+  return `Re: ${s}`;
+}
+
+/** The defaults of a reply: the contact's latest mail of the thread, if any. */
+export function emailDefaults(messages: readonly Message[]): EmailDefaults | null {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i] as Message;
+    if (m.direction === 'incoming' && m.email) {
+      return { to: m.email.from, subject: replySubject(m.email.subject), cc: m.email.cc };
+    }
+  }
+  return null;
 }

@@ -333,7 +333,7 @@ function ConnectionTab({ id }: { id: string }) {
           return true;
         }}
       />
-      {canRotate ? (
+      {canRotate && !provider?.capabilities.email ? (
         <RotateWebhookSection
           registers={provider?.capabilities.webhookRegistration ?? false}
           previousValidUntil={health.data?.previousTokenValidUntil ?? null}

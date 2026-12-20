@@ -579,6 +579,9 @@ type Provider struct {
 
 // ProviderCapabilities What the channel supports (spec 0020). The interface adapts to these, never to the provider key.
 type ProviderCapabilities struct {
+	// Email Messages are mails (spec 0035): replies carry a subject, CC, BCC and the thread headers.
+	Email *bool `json:"email,omitempty"`
+
 	// MaxTextLength Most characters of a text message; 0 means only the general limit.
 	MaxTextLength int `json:"max_text_length"`
 

@@ -58,11 +58,12 @@ Las URLs de webhook que muestra Omni al conectar un canal ya usan tu dominio (`h
 
 - **WhatsApp Cloud API:** [guía de WhatsApp](../channels/WHATSAPP_CLOUD_API.md), desde el paso 1 (el paso 0 es solo para desarrollo).
 - **Telegram:** [guía de Telegram](../channels/TELEGRAM.md). Deja `TELEGRAM_API_BASE_URL` sin definir.
+- **Correo (Gmail, Outlook, tu propio servidor):** [guía de correo](../email/README.md), desde el paso 1. Si tu servidor de correo está en tu red interna, pon `EMAIL_ALLOW_PRIVATE_NETWORK=true`.
 - **SSO (Google, Microsoft, Keycloak, Active Directory):** [guía de SSO](../sso/README.md).
 - **Chat web para tu sitio:** [guía del chat web](../webchat/README.md). El código para pegar ya usa `https://<WIDGET_DOMAIN>`.
 - **Archivos, imágenes y ubicaciones:** [guía de adjuntos](../attachments/README.md). Se guardan en el servicio `s3` incluido (volumen `s3data`), o en tu propio S3 si cambias las variables `S3_*`.
 
-Para apagar un canal en toda la instalación, pon `TELEGRAM_ENABLED`, `WHATSAPP_ENABLED` o `SSO_ENABLED` en `false` en `.env` y ejecuta `docker compose up -d`.
+Para apagar un canal en toda la instalación, pon `TELEGRAM_ENABLED`, `WHATSAPP_ENABLED`, `EMAIL_ENABLED` o `SSO_ENABLED` en `false` en `.env` y ejecuta `docker compose up -d`.
 
 ## 5. Copias de seguridad
 
@@ -216,6 +217,7 @@ Todas van en `deploy/compose/.env`. Las marcadas con * son obligatorias; `init-e
 | `SMTP_HOST`*, `SMTP_PORT`, `SMTP_TLS`, `SMTP_USERNAME`, `SMTP_PASSWORD` | Servidor de correo saliente | puerto `587`, `starttls` |
 | `SMTP_FROM`* | Remitente, por ejemplo `Omni <no-reply@tuempresa.com>` | |
 | `TELEGRAM_ENABLED`, `WHATSAPP_ENABLED`, `SSO_ENABLED` | Canales y SSO disponibles en la instalación | `false` (el `.env` de `init-env.sh` los enciende) |
+| `EMAIL_ENABLED`, `EMAIL_POLL_INTERVAL`, `EMAIL_ALLOW_PRIVATE_NETWORK` | Canal de correo, cada cuánto se lee cada buzón y si se aceptan servidores en tu red interna | `true`, `60s`, `false` |
 | `SIGNUP_ENABLED`, `TENANT_CREATION_ENABLED` | Registro abierto y creación de empresas por cualquiera | `false` |
 | `POSTGRES_USER`, `POSTGRES_DB`, `APP_DB_USER` | Nombres de la base de datos y sus usuarios | `omni`, `omni`, `omni_api` |
 | `BACKUP_KEEP` | Copias que conserva `backup.sh` | `7` |

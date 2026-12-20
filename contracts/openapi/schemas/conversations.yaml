@@ -135,6 +135,12 @@ ChannelFeatures:
         Spec 0028. The contact sees when the agent writes (POST /conversations/{id}/typing) and the inbox hears
         the contact writing through conversation.typing events. Absent on other channels.
       x-omitempty: true
+    email:
+      type: boolean
+      description: >-
+        Spec 0035. A mailbox: a reply takes the email options (CC, BCC, subject, quote) and messages carry their mail
+        side. Absent on other channels.
+      x-omitempty: true
 ReplyWindow:
   type: object
   description: >-
@@ -311,6 +317,8 @@ SendMessageRequest:
       format: int64
       minimum: 0
       description: Last contact message the composer had on screen; if the contact wrote after it the answer is 409 new_messages.
+    email:
+      $ref: '#/EmailReplyOptions'
 TemplateToSend:
   type: object
   required: [name, language]
@@ -400,9 +408,96 @@ Message:
     template_language:
       type: string
       x-omitempty: true
+    email:
+      allOf:
+      - $ref: '#/MessageEmail'
+      nullable: true
+      x-omitempty: true
+      description: Spec 0035. The mail side of a message of an email inbox.
     created_at:
       type: string
       format: date-time
+MessageEmail:
+  type: object
+  description: >-
+    The mail side of a message of an email inbox (spec 0035). For an incoming mail the values come from the sender; for a
+    reply, from the agent. The HTML is read with GET /conversations/{id}/messages/{messageId}/email.
+  required: [subject, from, to, cc, auto_reply, bounce, has_html, has_remote_images, quote_previous]
+  properties:
+    subject:
+      type: string
+    from:
+      type: string
+      description: The sender's address ("" for a reply, which goes from the mailbox).
+    from_name:
+      type: string
+      x-omitempty: true
+    to:
+      type: array
+      items:
+        type: string
+    cc:
+      type: array
+      items:
+        type: string
+    bcc:
+      type: array
+      x-omitempty: true
+      description: Only on replies.
+      items:
+        type: string
+    sent_at:
+      type: string
+      format: date-time
+      nullable: true
+      x-omitempty: true
+    auto_reply:
+      type: boolean
+      description: An automatic answer (out of office, acknowledgement); it triggered no automation rule.
+    bounce:
+      type: boolean
+      description: A delivery failure report.
+    has_html:
+      type: boolean
+    has_remote_images:
+      type: boolean
+      description: The HTML loads images from the internet; the screen blocks them until the agent asks.
+    quote_previous:
+      type: boolean
+      description: On a reply, whether it quotes the previous mail.
+MessageEmailBody:
+  type: object
+  required: [html, has_remote_images]
+  properties:
+    html:
+      type: string
+      description: The sanitized HTML. Show it in a sandboxed iframe, never in the page.
+    has_remote_images:
+      type: boolean
+EmailReplyOptions:
+  type: object
+  description: Spec 0035. Only for a reply (kind message) in an email inbox; anything else is a 422 email_fields_not_allowed.
+  properties:
+    cc:
+      type: array
+      maxItems: 50
+      description: Left out, the CC of the contact's last mail.
+      items:
+        type: string
+        maxLength: 254
+    bcc:
+      type: array
+      maxItems: 50
+      items:
+        type: string
+        maxLength: 254
+    subject:
+      type: string
+      maxLength: 998
+      description: Left out, "Re:" and the subject of the contact's last mail.
+    quote_previous:
+      type: boolean
+      description: Left out, true (when there is a previous mail).
 MessageList:
   type: object
   required: [items, has_more]

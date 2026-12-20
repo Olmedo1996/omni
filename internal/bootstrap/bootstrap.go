@@ -18,6 +18,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/attachments"
 	"github.com/Olmedo1996/omni/internal/modules/automations"
 	"github.com/Olmedo1996/omni/internal/modules/channels"
+	"github.com/Olmedo1996/omni/internal/modules/channels/email"
 	"github.com/Olmedo1996/omni/internal/modules/channels/simulator"
 	"github.com/Olmedo1996/omni/internal/modules/channels/telegram"
 	"github.com/Olmedo1996/omni/internal/modules/channels/whatsapp"
@@ -115,7 +116,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	}
 	dl := deliverers(cfg, integ, att)
 	conv := conversations.New(conversations.Deps{
-		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb, integrations: integ}, Contacts: conversationContacts{contacts: con},
+		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb, integrations: integ, identity: ident}, Contacts: conversationContacts{contacts: con},
 		Teams: tms, Jobs: conversationJobs(infra.Jobs), Deliverer: dl, Publisher: conversationPublisher{},
 		Channels: conversationChannels{integrations: integ},
 	})
@@ -247,6 +248,11 @@ func buildIntegrations(cfg config.Config, pool *pgxpool.Pool, infra Infra, logge
 			return nil, fmt.Errorf("bootstrap: %w", err)
 		}
 	}
+	if cfg.Email.Enabled {
+		if err := m.Register(email.Provider{Net: emailNetwork(cfg)}); err != nil {
+			return nil, fmt.Errorf("bootstrap: %w", err)
+		}
+	}
 	// The web widget calls no provider (spec 0028), so it is always on.
 	if err := m.Register(webchat.Provider{}); err != nil {
 		return nil, fmt.Errorf("bootstrap: %w", err)
@@ -276,6 +282,9 @@ func deliverers(cfg config.Config, integ *integrations.Module, att *attachments.
 	}
 	if cfg.Telegram.Enabled {
 		d[telegram.Key] = telegramDeliverer{integrations: integ, api: telegramClient(cfg), files: att}
+	}
+	if cfg.Email.Enabled {
+		d[email.Key] = emailDeliverer{integrations: integ, net: emailNetwork(cfg), files: att}
 	}
 	return d
 }
@@ -363,7 +372,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	}
 	dl := deliverers(cfg, integ, att)
 	conv := conversations.New(conversations.Deps{
-		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb, integrations: integ}, Contacts: conversationContacts{contacts: con},
+		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb, integrations: integ, identity: ident}, Contacts: conversationContacts{contacts: con},
 		// Channels: the receipts processed here need each provider's download limit (spec 0029).
 		// Jobs: automation rules (spec 0031) send messages from here, queued for delivery.
 		Teams: tms, Jobs: conversationJobs(inserter), Deliverer: dl, Publisher: conversationPublisher{}, Channels: conversationChannels{integrations: integ},
@@ -413,10 +422,14 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	// SLA (spec 0034): the check of deadlines, which records misses, notifies and lets rules
 	// react; rules evaluated here apply policies too.
 	wireSLA(pool, logger, aut, conv).AddWorkers(ws)
+	// Jobs: the pull of a mailbox (spec 0035) stores receipts and queues their processing.
 	chn := channels.New(channels.Deps{
-		Pool: pool, Logger: logger, Contacts: channelContacts{contacts: con},
+		Pool: pool, Logger: logger, Contacts: channelContacts{contacts: con}, Jobs: jobsInserter(inserter),
 		Sink: conversationSink{conversations: conv, inboxes: inb, attachments: att},
 	})
+	if err := wirePull(cfg, chn, integ, jobsInserter(inserter)); err != nil {
+		return jobs.Config{}, fmt.Errorf("bootstrap: %w", err)
+	}
 	chn.AddWorkers(ws)
 	integ.UseHealth(healthSignals{inboxes: inb, channels: chn}, healthAlerts{tenancy: ten})
 	integ.AddWorkers(ws)
@@ -425,6 +438,9 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 		notifications.PeriodicJobs(), automations.PeriodicJobs(), analytics.PeriodicJobs(), sla.PeriodicJobs())
 	if cfg.HealthChecksEnabled {
 		periodic = slices.Concat(periodic, integrations.PeriodicJobs())
+	}
+	if cfg.Email.Enabled {
+		periodic = append(periodic, channels.PullPeriodicJob(cfg.Email.PollInterval))
 	}
 	return jobs.Config{Logger: logger, Workers: ws, Queues: jobs.DefaultQueues(), PeriodicJobs: periodic}, nil
 }

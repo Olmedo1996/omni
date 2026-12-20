@@ -263,6 +263,104 @@ func (q *Queries) InsertMessage(ctx context.Context, arg InsertMessageParams) (M
 	return i, err
 }
 
+const insertMessageEmail = `-- name: InsertMessageEmail :exec
+INSERT INTO message_emails (message_id, tenant_id, subject, from_address, from_name, to_addresses, cc_addresses, bcc_addresses,
+    header_message_id, in_reply_to, reference_ids, sent_at, auto_reply, bounce, quote_previous, html, has_remote_images)
+VALUES ($1, $2, $3, $4, $5, $6::text[], $7::text[], $8::text[],
+    $9, $10, $11::text[], $12, $13, $14, $15,
+    $16, $17)
+ON CONFLICT (message_id) DO NOTHING
+`
+
+type InsertMessageEmailParams struct {
+	MessageID       uuid.UUID
+	TenantID        uuid.UUID
+	Subject         string
+	FromAddress     string
+	FromName        string
+	ToAddresses     []string
+	CcAddresses     []string
+	BccAddresses    []string
+	HeaderMessageID *string
+	InReplyTo       *string
+	ReferenceIds    []string
+	SentAt          *time.Time
+	AutoReply       bool
+	Bounce          bool
+	QuotePrevious   bool
+	Html            *string
+	HasRemoteImages bool
+}
+
+// The mail side of a message of an email inbox (spec 0035).
+func (q *Queries) InsertMessageEmail(ctx context.Context, arg InsertMessageEmailParams) error {
+	_, err := q.db.Exec(ctx, insertMessageEmail,
+		arg.MessageID,
+		arg.TenantID,
+		arg.Subject,
+		arg.FromAddress,
+		arg.FromName,
+		arg.ToAddresses,
+		arg.CcAddresses,
+		arg.BccAddresses,
+		arg.HeaderMessageID,
+		arg.InReplyTo,
+		arg.ReferenceIds,
+		arg.SentAt,
+		arg.AutoReply,
+		arg.Bounce,
+		arg.QuotePrevious,
+		arg.Html,
+		arg.HasRemoteImages,
+	)
+	return err
+}
+
+const lastIncomingEmail = `-- name: LastIncomingEmail :one
+SELECT e.message_id, e.subject, e.from_address, e.from_name, e.cc_addresses, e.header_message_id, e.reference_ids,
+    m.body, m.created_at
+FROM message_emails e
+JOIN messages m ON m.tenant_id = e.tenant_id AND m.id = e.message_id
+WHERE e.tenant_id = $1 AND m.conversation_id = $2 AND m.direction = 'incoming'
+ORDER BY m.seq DESC
+LIMIT 1
+`
+
+type LastIncomingEmailParams struct {
+	TenantID       uuid.UUID
+	ConversationID uuid.UUID
+}
+
+type LastIncomingEmailRow struct {
+	MessageID       uuid.UUID
+	Subject         string
+	FromAddress     string
+	FromName        string
+	CcAddresses     []string
+	HeaderMessageID *string
+	ReferenceIds    []string
+	Body            string
+	CreatedAt       time.Time
+}
+
+// The contact's latest mail of a conversation: what a reply answers.
+func (q *Queries) LastIncomingEmail(ctx context.Context, arg LastIncomingEmailParams) (LastIncomingEmailRow, error) {
+	row := q.db.QueryRow(ctx, lastIncomingEmail, arg.TenantID, arg.ConversationID)
+	var i LastIncomingEmailRow
+	err := row.Scan(
+		&i.MessageID,
+		&i.Subject,
+		&i.FromAddress,
+		&i.FromName,
+		&i.CcAddresses,
+		&i.HeaderMessageID,
+		&i.ReferenceIds,
+		&i.Body,
+		&i.CreatedAt,
+	)
+	return i, err
+}
+
 const lastIncomingMessage = `-- name: LastIncomingMessage :one
 SELECT id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label FROM messages
 WHERE tenant_id = $1 AND conversation_id = $2 AND sender_type = 'contact' AND kind = 'message'
@@ -638,6 +736,100 @@ func (q *Queries) MessageByProviderID(ctx context.Context, arg MessageByProvider
 		&i.SenderLabel,
 	)
 	return i, err
+}
+
+const messageEmailHTML = `-- name: MessageEmailHTML :one
+SELECT m.conversation_id, e.html, e.has_remote_images
+FROM message_emails e
+JOIN messages m ON m.tenant_id = e.tenant_id AND m.id = e.message_id
+WHERE e.tenant_id = $1 AND e.message_id = $2
+`
+
+type MessageEmailHTMLParams struct {
+	TenantID  uuid.UUID
+	MessageID uuid.UUID
+}
+
+type MessageEmailHTMLRow struct {
+	ConversationID  uuid.UUID
+	Html            *string
+	HasRemoteImages bool
+}
+
+func (q *Queries) MessageEmailHTML(ctx context.Context, arg MessageEmailHTMLParams) (MessageEmailHTMLRow, error) {
+	row := q.db.QueryRow(ctx, messageEmailHTML, arg.TenantID, arg.MessageID)
+	var i MessageEmailHTMLRow
+	err := row.Scan(&i.ConversationID, &i.Html, &i.HasRemoteImages)
+	return i, err
+}
+
+const messageEmails = `-- name: MessageEmails :many
+SELECT message_id, subject, from_address, from_name, to_addresses, cc_addresses, bcc_addresses, header_message_id, in_reply_to,
+    reference_ids, sent_at, auto_reply, bounce, quote_previous, (html IS NOT NULL)::boolean AS has_html, has_remote_images
+FROM message_emails
+WHERE tenant_id = $1 AND message_id = ANY($2::uuid[])
+`
+
+type MessageEmailsParams struct {
+	TenantID uuid.UUID
+	Ids      []uuid.UUID
+}
+
+type MessageEmailsRow struct {
+	MessageID       uuid.UUID
+	Subject         string
+	FromAddress     string
+	FromName        string
+	ToAddresses     []string
+	CcAddresses     []string
+	BccAddresses    []string
+	HeaderMessageID *string
+	InReplyTo       *string
+	ReferenceIds    []string
+	SentAt          *time.Time
+	AutoReply       bool
+	Bounce          bool
+	QuotePrevious   bool
+	HasHtml         bool
+	HasRemoteImages bool
+}
+
+// Without the HTML: a list never carries it.
+func (q *Queries) MessageEmails(ctx context.Context, arg MessageEmailsParams) ([]MessageEmailsRow, error) {
+	rows, err := q.db.Query(ctx, messageEmails, arg.TenantID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MessageEmailsRow
+	for rows.Next() {
+		var i MessageEmailsRow
+		if err := rows.Scan(
+			&i.MessageID,
+			&i.Subject,
+			&i.FromAddress,
+			&i.FromName,
+			&i.ToAddresses,
+			&i.CcAddresses,
+			&i.BccAddresses,
+			&i.HeaderMessageID,
+			&i.InReplyTo,
+			&i.ReferenceIds,
+			&i.SentAt,
+			&i.AutoReply,
+			&i.Bounce,
+			&i.QuotePrevious,
+			&i.HasHtml,
+			&i.HasRemoteImages,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const replaceUnsupported = `-- name: ReplaceUnsupported :one

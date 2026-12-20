@@ -62,6 +62,8 @@ type ChannelCaps struct {
 	FileFits func(contentType string, size int64) bool
 	// MaxDownloadBytes is the largest file omni can fetch from the provider (0: no limit of its own).
 	MaxDownloadBytes int64
+	// Email: replies carry a subject, CC, BCC and the thread headers (spec 0035).
+	Email bool
 }
 
 // Channels is what conversations needs of the providers (integrations, adapted).

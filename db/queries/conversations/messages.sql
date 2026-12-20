@@ -114,3 +114,35 @@ WHERE tenant_id = @tenant_id AND conversation_id = @conversation_id AND directio
   AND sender_type = 'user'
 ORDER BY seq DESC
 LIMIT 1;
+
+-- name: InsertMessageEmail :exec
+-- The mail side of a message of an email inbox (spec 0035).
+INSERT INTO message_emails (message_id, tenant_id, subject, from_address, from_name, to_addresses, cc_addresses, bcc_addresses,
+    header_message_id, in_reply_to, reference_ids, sent_at, auto_reply, bounce, quote_previous, html, has_remote_images)
+VALUES (@message_id, @tenant_id, @subject, @from_address, @from_name, @to_addresses::text[], @cc_addresses::text[], @bcc_addresses::text[],
+    sqlc.narg(header_message_id), sqlc.narg(in_reply_to), @reference_ids::text[], sqlc.narg(sent_at), @auto_reply, @bounce, @quote_previous,
+    sqlc.narg(html), @has_remote_images)
+ON CONFLICT (message_id) DO NOTHING;
+
+-- name: MessageEmails :many
+-- Without the HTML: a list never carries it.
+SELECT message_id, subject, from_address, from_name, to_addresses, cc_addresses, bcc_addresses, header_message_id, in_reply_to,
+    reference_ids, sent_at, auto_reply, bounce, quote_previous, (html IS NOT NULL)::boolean AS has_html, has_remote_images
+FROM message_emails
+WHERE tenant_id = @tenant_id AND message_id = ANY(@ids::uuid[]);
+
+-- name: MessageEmailHTML :one
+SELECT m.conversation_id, e.html, e.has_remote_images
+FROM message_emails e
+JOIN messages m ON m.tenant_id = e.tenant_id AND m.id = e.message_id
+WHERE e.tenant_id = @tenant_id AND e.message_id = @message_id;
+
+-- name: LastIncomingEmail :one
+-- The contact's latest mail of a conversation: what a reply answers.
+SELECT e.message_id, e.subject, e.from_address, e.from_name, e.cc_addresses, e.header_message_id, e.reference_ids,
+    m.body, m.created_at
+FROM message_emails e
+JOIN messages m ON m.tenant_id = e.tenant_id AND m.id = e.message_id
+WHERE e.tenant_id = @tenant_id AND m.conversation_id = @conversation_id AND m.direction = 'incoming'
+ORDER BY m.seq DESC
+LIMIT 1;

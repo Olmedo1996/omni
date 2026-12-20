@@ -4,14 +4,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/attachments"
 	"github.com/Olmedo1996/omni/internal/modules/channels"
+	"github.com/Olmedo1996/omni/internal/modules/channels/email"
 	"github.com/Olmedo1996/omni/internal/modules/contacts"
 	"github.com/Olmedo1996/omni/internal/modules/conversations"
+	"github.com/Olmedo1996/omni/internal/modules/identity"
 	"github.com/Olmedo1996/omni/internal/modules/inboxes"
 	"github.com/Olmedo1996/omni/internal/modules/integrations"
 	"github.com/Olmedo1996/omni/internal/modules/realtime"
@@ -65,7 +68,7 @@ var _ channels.Contacts = channelContacts{}
 func (c channelContacts) ResolveByIdentity(ctx context.Context, in channels.ResolveInput) (channels.Resolved, error) {
 	res, err := c.contacts.ResolveByIdentity(ctx, contacts.ResolveInput{
 		ConnectionID: in.ConnectionID, ExternalID: in.ExternalID, ProfileName: in.ProfileName,
-		MatchPhone: in.MatchPhone, InboundAt: in.InboundAt,
+		MatchPhone: in.MatchPhone, MatchEmail: in.MatchEmail, InboundAt: in.InboundAt,
 	})
 	if err != nil {
 		return channels.Resolved{}, err
@@ -78,9 +81,43 @@ func (c channelContacts) ResolveByIdentity(ctx context.Context, in channels.Reso
 type conversationInboxes struct {
 	inboxes      *inboxes.Module
 	integrations *integrations.Module
+	identity     *identity.Module // spec 0035: the agent's name on an email reply; nil names none
 }
 
-var _ conversations.Inboxes = conversationInboxes{}
+var (
+	_ conversations.Inboxes      = conversationInboxes{}
+	_ conversations.EmailSenders = conversationInboxes{}
+)
+
+// EmailSender is the From name of an email reply (spec 0035 §5): "Ana de Empresa" in the
+// friendly style, the business name (or the inbox name) in the professional one or for an
+// automation. The quote line follows the agent's language.
+func (c conversationInboxes) EmailSender(ctx context.Context, inbox uuid.UUID, agent *uuid.UUID) (conversations.EmailSender, error) {
+	in, err := c.inboxes.Get(ctx, inbox)
+	if err != nil {
+		return conversations.EmailSender{}, err
+	}
+	company := in.Name
+	if in.BusinessName != nil && strings.TrimSpace(*in.BusinessName) != "" {
+		company = *in.BusinessName
+	}
+	name, locale := "", "es"
+	if agent != nil && c.identity != nil {
+		users, err := c.identity.UsersByIDsTx(ctx, []uuid.UUID{*agent})
+		if err != nil {
+			return conversations.EmailSender{}, err
+		}
+		if u, ok := users[*agent]; ok {
+			name = u.DisplayName
+			if u.Locale != "" {
+				locale = u.Locale
+			}
+		}
+	}
+	return conversations.EmailSender{
+		Name: email.SenderName(in.SenderNameStyle == inboxes.StyleFriendly, name, company, locale), Locale: locale,
+	}, nil
+}
 
 func (c conversationInboxes) ReopenWindowDays(ctx context.Context, inbox uuid.UUID) (int, error) {
 	p, err := c.inboxes.Policy(ctx, inbox)
@@ -182,6 +219,13 @@ func (s conversationSink) Accept(ctx context.Context, a channels.Accepted) error
 		}
 		if l := a.Event.Location; l != nil {
 			in.Location = &conversations.Location{Latitude: l.Latitude, Longitude: l.Longitude, Name: l.Name, Address: l.Address}
+		}
+		if e := a.Event.Email; e != nil {
+			in.Email = &conversations.MessageEmail{
+				Subject: e.Subject, FromAddress: e.From, FromName: e.FromName, To: e.To, Cc: e.Cc,
+				HeaderMessageID: e.HeaderMessageID, InReplyTo: e.InReplyTo, References: e.References, SentAt: e.SentAt,
+				AutoReply: e.AutoReply, Bounce: e.Bounce, HTML: e.HTML, HasHTML: e.HTML != "", HasRemoteImages: e.HasRemoteImages,
+			}
 		}
 		_, _, err = s.conversations.RecordIncoming(ctx, in)
 		if errors.Is(err, conversations.ErrInvalidMessage) {

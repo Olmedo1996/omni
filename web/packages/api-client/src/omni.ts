@@ -105,6 +105,7 @@ import type {
   Member,
   MemberList,
   Message,
+  MessageEmailBody,
   MessageList,
   MessageTemplatePage,
   MySSOLinkList,
@@ -7633,7 +7634,7 @@ export const getSendConversationMessageUrl = (id: string,) => {
 }
 
 /**
- * Permission conversations.write. Requires X-CSRF-Token. Idempotent per client_message_id: a retry returns the first message (200) instead of a duplicate (201). A message (kind message) is queued for delivery and starts as pending; a note is only stored. A resolved conversation is a 409 conversation_resolved (reopen it first); a blocked contact is a 409 contact_not_writable. On a channel with a reply window (spec 0020) free text with the window closed is a 422 reply_window_closed; a template (kind template) can always be sent: a template the account does not have approved is a 422 template_not_found and missing or extra variables a 422 template_variables. A channel without templates answers kind template with 422 capability_unsupported; the provider being unreachable while checking the template is a 503 provider_unavailable, credentials the provider rejected a 409 credentials_invalid and a disconnected inbox a 409 not_connected. Text longer than the channel allows is a 422 invalid_message. Files (spec 0029): attachment_ids that are not ready uploads of the person in this conversation, or already sent, are a 409 attachment_not_available and nothing is stored; a file the channel cannot send (for example an image over 5 MB on WhatsApp) is a 422 attachment_not_supported_by_channel whose meta.attachment_id names the file. Mentions (spec 0030): mention_ids on anything but a note, more than 10, or of someone who cannot see the conversation are a 422 invalid_mention.
+ * Permission conversations.write. Requires X-CSRF-Token. Idempotent per client_message_id: a retry returns the first message (200) instead of a duplicate (201). A message (kind message) is queued for delivery and starts as pending; a note is only stored. A resolved conversation is a 409 conversation_resolved (reopen it first); a blocked contact is a 409 contact_not_writable. On a channel with a reply window (spec 0020) free text with the window closed is a 422 reply_window_closed; a template (kind template) can always be sent: a template the account does not have approved is a 422 template_not_found and missing or extra variables a 422 template_variables. A channel without templates answers kind template with 422 capability_unsupported; the provider being unreachable while checking the template is a 503 provider_unavailable, credentials the provider rejected a 409 credentials_invalid and a disconnected inbox a 409 not_connected. Text longer than the channel allows is a 422 invalid_message. Files (spec 0029): attachment_ids that are not ready uploads of the person in this conversation, or already sent, are a 409 attachment_not_available and nothing is stored; a file the channel cannot send (for example an image over 5 MB on WhatsApp) is a 422 attachment_not_supported_by_channel whose meta.attachment_id names the file. Mentions (spec 0030): mention_ids on anything but a note, more than 10, or of someone who cannot see the conversation are a 422 invalid_mention. Email (spec 0035): the email object on anything but a reply in an email inbox is a 422 email_fields_not_allowed; an invalid CC or BCC address is a 422 invalid_message.
  * @summary Send a message or write an internal note
  */
 export const sendConversationMessage = async (id: string,
@@ -7645,6 +7646,77 @@ export const sendConversationMessage = async (id: string,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(sendMessageRequest)
+  }
+);}
+
+
+
+export type getConversationMessageEmailResponse200 = {
+  data: MessageEmailBody
+  status: 200
+}
+
+export type getConversationMessageEmailResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getConversationMessageEmailResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getConversationMessageEmailResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getConversationMessageEmailResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getConversationMessageEmailResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getConversationMessageEmailResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getConversationMessageEmailResponseSuccess = (getConversationMessageEmailResponse200) & {
+  headers: Headers;
+};
+export type getConversationMessageEmailResponseError = (getConversationMessageEmailResponse401 | getConversationMessageEmailResponse403 | getConversationMessageEmailResponse404 | getConversationMessageEmailResponse409 | getConversationMessageEmailResponse429 | getConversationMessageEmailResponse503) & {
+  headers: Headers;
+};
+
+export type getConversationMessageEmailResponse = (getConversationMessageEmailResponseSuccess | getConversationMessageEmailResponseError)
+
+export const getGetConversationMessageEmailUrl = (id: string,
+    messageId: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/messages/${messageId}/email`
+}
+
+/**
+ * Spec 0035. Permission conversations.read. The sanitized HTML of a message of an email inbox, apart from the list so a page of messages stays light. Show it only inside a sandboxed iframe. 404 when the message has no HTML or the conversation is not visible.
+ * @summary The HTML of a mail
+ */
+export const getConversationMessageEmail = async (id: string,
+    messageId: string, options?: Parameters<typeof customFetch>[1]): Promise<getConversationMessageEmailResponse> => {
+
+  return customFetch<getConversationMessageEmailResponse>(getGetConversationMessageEmailUrl(id,messageId),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

@@ -16,6 +16,7 @@ import (
 
 	"github.com/Olmedo1996/omni/internal/modules/attachments"
 	"github.com/Olmedo1996/omni/internal/modules/channels"
+	"github.com/Olmedo1996/omni/internal/modules/channels/email"
 	"github.com/Olmedo1996/omni/internal/modules/channels/telegram"
 	"github.com/Olmedo1996/omni/internal/modules/channels/whatsapp"
 	"github.com/Olmedo1996/omni/internal/modules/conversations"
@@ -49,7 +50,7 @@ func buildAttachments(cfg config.Config, pool *pgxpool.Pool, inserter *jobs.Clie
 func wireAttachments(att *attachments.Module, conv *conversations.Module, integ *integrations.Module, cfg config.Config) {
 	att.UseNotifier(attachmentNotifier{conversations: conv})
 	att.UseFetcher(attachmentFetcher{
-		integrations: integ, maxBytes: att.MaxBytes(), graph: graphClient(cfg), telegram: telegramClient(cfg),
+		integrations: integ, maxBytes: att.MaxBytes(), graph: graphClient(cfg), telegram: telegramClient(cfg), email: emailNetwork(cfg),
 	})
 	conv.UseFiles(conversationFiles{attachments: att})
 }
@@ -151,6 +152,7 @@ type attachmentFetcher struct {
 	maxBytes     int64
 	graph        *whatsapp.Client
 	telegram     *telegram.Client
+	email        email.Network
 }
 
 var _ attachments.Fetcher = attachmentFetcher{}
@@ -169,6 +171,8 @@ func (f attachmentFetcher) Fetch(ctx context.Context, connection uuid.UUID, ref 
 		dl, err = f.graph.Download(ctx, s.Credentials[whatsapp.FieldAccessToken], ref, f.maxBytes)
 	case telegram.Key:
 		dl, err = f.telegram.Download(ctx, s.Credentials[telegram.FieldBotToken], ref, f.maxBytes)
+	case email.Key:
+		dl, err = f.email.Download(ctx, email.FromAccount(s.Connection.Config, s.Credentials).IMAP, ref, f.maxBytes)
 	default:
 		return attachments.Media{}, attachments.ErrMediaGone // a provider without files
 	}
