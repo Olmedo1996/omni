@@ -1,6 +1,6 @@
 # 0036 · Inicio de sesión en dos pasos (MFA)
 
-**Estado:** Draft · **Módulo dueño:** `identity` (la exigencia por empresa, en `sso`) · **Fecha:** 2026-12-20
+**Estado:** Approved · **Módulo dueño:** `identity` (la exigencia por empresa, en `sso`) · **Fecha:** 2026-12-20
 
 ## 1. Problema
 
@@ -179,7 +179,7 @@ Chatwoot lo tiene (`docs/research/chatwoot-mfa.md`), pero su segundo paso es un 
 
 ## 14. Clarificaciones
 
-(Se completa con las respuestas de Diego.)
+- P1–P8 (§15) → R: Diego aprobó las 8 recomendaciones tal como están (2026-12-20): app autenticadora y 10 códigos de respaldo; TOTP en Go sin librería y QR dibujado en el servidor con ADR; la exigencia bloquea al momento y solo la activa un admin con MFA; SSO fuera del segundo paso; desafío en la base de datos; restablecimiento por admin solo para quien no está en otra empresa, más el comando del operador; cerrar las otras sesiones y avisar por correo; «recordar este dispositivo» para después.
 
 ## 15. Preguntas abiertas
 
