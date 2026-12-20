@@ -88,6 +88,8 @@ Conversation:
       $ref: '#/WaitingReason'
     visitor:
       $ref: '#/WidgetVisitor'
+    sla:
+      $ref: './sla.yaml#/ConversationSla'
 WidgetVisitor:
   type: object
   description: >-

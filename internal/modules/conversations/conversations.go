@@ -111,6 +111,12 @@ type (
 	Automation = app.Automation
 	// Facts is what the conditions of a rule read about a conversation.
 	Facts = app.Facts
+	// SLAReader is the SLA module (spec 0034), which shows the running SLA of conversations.
+	SLAReader = app.SLAReader
+	// SLASummary is the SLA a conversation runs now.
+	SLASummary = app.SLASummary
+	// SLATarget is one target of it.
+	SLATarget = app.SLATarget
 )
 
 // WithAutomation returns a context in which the use cases act as the rule, with the rights
@@ -126,6 +132,7 @@ const (
 	TriggerConversationAssigned = app.TriggerConversationAssigned
 	TriggerConversationResolved = app.TriggerConversationResolved
 	TriggerConversationReopened = app.TriggerConversationReopened
+	TriggerSLAMissed            = app.TriggerSLAMissed
 )
 
 // NoticeConversationTyping is the Notice of an agent writing (spec 0028).
@@ -324,6 +331,9 @@ func (m *Module) UseNotifier(n Notifier) { m.svc.UseNotifier(n) }
 // UseAutomator connects the automations module (spec 0031), which imports this one.
 func (m *Module) UseAutomator(a Automator) { m.svc.UseAutomator(a) }
 
+// UseSLA connects the SLA module (spec 0034), which imports this one.
+func (m *Module) UseSLA(r SLAReader) { m.svc.UseSLA(r) }
+
 // FactsOf reads what the conditions of a rule need about a conversation, in the transaction
 // of ctx, without checking any permission (spec 0031). message nil takes the last message of
 // the contact.
@@ -466,6 +476,18 @@ func (m *Module) ContactResolve(ctx context.Context, inbox, contact, conversatio
 // PurgeBulk deletes the bulk operations older than 30 days of every company and returns
 // how many (the daily job calls it).
 func (m *Module) PurgeBulk(ctx context.Context) (int64, error) { return m.svc.PurgeBulk(ctx) }
+
+// SLALine is an SLA line of a conversation's history (spec 0034).
+type SLALine = app.SLALine
+
+// SLAEvent records an SLA line in the transaction of ctx and announces the conversation; a
+// missed target also notifies and lets rules react (spec 0034 §7).
+func (m *Module) SLAEvent(ctx context.Context, l SLALine) error { return m.svc.SLAEvent(ctx, l) }
+
+// CanSee reports whether the person of ctx may see the conversation, in the transaction of ctx.
+func (m *Module) CanSee(ctx context.Context, conversation uuid.UUID) (bool, error) {
+	return m.svc.CanSee(ctx, conversation)
+}
 
 // WakeSnoozed opens again the snoozed conversations of every company whose time came, at
 // most limit per company, and returns how many it opened. It is what the periodic job runs.

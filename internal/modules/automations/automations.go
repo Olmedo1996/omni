@@ -53,11 +53,24 @@ type Deps struct {
 	Clock         clock.Clock
 }
 
+// SLA is the SLA module (spec 0034), which imports this one: set late with UseSLA.
+type SLA interface {
+	// ApplyByRule applies a policy as a rule, in the transaction of ctx; problem says why it
+	// could not.
+	ApplyByRule(ctx context.Context, conversation, policy, rule uuid.UUID, ruleName string) (applied bool, problem string, err error)
+	// PolicyExists reports whether the policy exists in the company and is not archived.
+	PolicyExists(ctx context.Context, policy uuid.UUID) (bool, error)
+}
+
 // Module wires the use cases and adapters of automation.
 type Module struct {
 	svc    *app.Service
 	logger *slog.Logger
+	sla    *slaHolder
 }
+
+// slaHolder carries the SLA module once it exists.
+type slaHolder struct{ s SLA }
 
 // New wires the module.
 func New(d Deps) *Module {
@@ -67,10 +80,11 @@ func New(d Deps) *Module {
 	if d.Logger == nil {
 		d.Logger = slog.Default()
 	}
-	return &Module{logger: d.Logger, svc: app.NewService(app.Deps{
+	holder := &slaHolder{}
+	return &Module{logger: d.Logger, sla: holder, svc: app.NewService(app.Deps{
 		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{},
 		Tenants:       tenantsAdapter{d.Tenancy},
-		References:    referencesAdapter{inboxes: d.Inboxes, teams: d.Teams, tenancy: d.Tenancy},
+		References:    referencesAdapter{inboxes: d.Inboxes, teams: d.Teams, tenancy: d.Tenancy, sla: holder},
 		Directory:     directoryAdapter{contacts: d.Contacts, inboxes: d.Inboxes, integrations: d.Integrations, identity: d.Identity},
 		Conversations: conversationsAdapter{d.Conversations},
 		Texts:         textsAdapter{},
@@ -95,10 +109,22 @@ func (m *Module) Mount(r chi.Router) {
 // (conversations.UseAutomator).
 func (m *Module) Automator() conversations.Automator { return automator{m.svc} }
 
+// UseSLA connects the SLA module (spec 0034): the apply_sla action and its policy checks.
+func (m *Module) UseSLA(s SLA) {
+	m.sla.s = s
+	m.svc.UseSLA(s)
+}
+
 // WorkingTime returns how to count the seconds of a span that fall in the business hours of
 // the inbox (spec 0033), in the transaction of ctx. Reports use it.
 func (m *Module) WorkingTime(ctx context.Context, inbox uuid.UUID) (func(from, to time.Time) float64, error) {
 	return m.svc.WorkingTime(ctx, inbox)
+}
+
+// BusinessClock returns the clock of the inbox's business hours, in the transaction of ctx
+// (spec 0034).
+func (m *Module) BusinessClock(ctx context.Context, inbox uuid.UUID) (func(from time.Time, seconds float64) (time.Time, bool), func(from, to time.Time) float64, error) {
+	return m.svc.BusinessClock(ctx, inbox)
 }
 
 // AddWorkers registers the evaluation of events and the daily purge of the history.

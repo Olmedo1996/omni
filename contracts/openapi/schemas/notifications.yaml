@@ -1,6 +1,6 @@
 NotificationReason:
   type: string
-  enum: [assigned, new_message, new_conversation, mention]
+  enum: [assigned, new_message, new_conversation, mention, sla_missed]
   description: Why the person has the notice (spec 0030 §5.1).
 NotificationActor:
   type: object
@@ -82,7 +82,7 @@ NotificationPreferences:
   properties:
     types:
       type: object
-      required: [assigned, new_message, new_conversation, mention]
+      required: [assigned, new_message, new_conversation, mention, sla_missed]
       additionalProperties: false
       properties:
         assigned:
@@ -92,6 +92,8 @@ NotificationPreferences:
         new_conversation:
           $ref: '#/NotificationMedia'
         mention:
+          $ref: '#/NotificationMedia'
+        sla_missed:
           $ref: '#/NotificationMedia'
     sound:
       type: object

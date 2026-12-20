@@ -5,8 +5,8 @@
 // the availability, which the user menu shows everywhere, the web chat settings (spec 0028) and the
 // attachment and location texts (spec 0029), and the notices (spec 0030), which load with the
 // bell. Automations (spec 0031) load with their settings pages and the inbox, and since then
-// the inbox settings too: only their own pages use them. So do search (spec 0032) and reports
-// (spec 0033).
+// the inbox settings too: only their own pages use them. So do search (spec 0032), reports
+// (spec 0033) and SLA (spec 0034).
 // The page imports `loadLazyTexts` from this file's module and calls it at module level, so
 // the texts are there before its first render, in both languages.
 import i18n from './index';
@@ -22,6 +22,7 @@ import { pwa as enPwa } from './locales/en/pwa';
 import { replies as enReplies } from './locales/en/replies';
 import { reports as enReports } from './locales/en/reports';
 import { search as enSearch } from './locales/en/search';
+import { sla as enSla } from './locales/en/sla';
 import { ssoSettings as enSsoSettings } from './locales/en/sso-settings';
 import { webchat as enWebchat } from './locales/en/webchat';
 import { assignment as esAssignment } from './locales/es/assignment';
@@ -35,6 +36,7 @@ import { pwa as esPwa } from './locales/es/pwa';
 import { replies as esReplies } from './locales/es/replies';
 import { reports as esReports } from './locales/es/reports';
 import { search as esSearch } from './locales/es/search';
+import { sla as esSla } from './locales/es/sla';
 import { ssoSettings as esSsoSettings } from './locales/es/sso-settings';
 import { webchat as esWebchat } from './locales/es/webchat';
 
@@ -53,6 +55,7 @@ export const lazyTexts = {
     inboxes: esInboxes,
     search: esSearch,
     reports: esReports,
+    sla: esSla,
   },
   en: {
     ssoSettings: enSsoSettings,
@@ -68,6 +71,7 @@ export const lazyTexts = {
     inboxes: enInboxes,
     search: enSearch,
     reports: enReports,
+    sla: enSla,
   },
 };
 

@@ -315,6 +315,11 @@ func (s *Service) checkRefs(ctx context.Context, f domain.Fields) error {
 	if err != nil {
 		return err
 	}
+	for _, id := range r.Policies {
+		if missing[id] {
+			return &domain.ValidationError{Fields: []domain.FieldError{{Field: "actions", Code: "unknown_policy"}}}
+		}
+	}
 	if len(missing) > 0 {
 		return &domain.ValidationError{Fields: []domain.FieldError{{Field: "conditions", Code: "unknown_reference"}}}
 	}
@@ -327,7 +332,7 @@ func (s *Service) missing(ctx context.Context, rules ...domain.Rule) (map[uuid.U
 	for _, rule := range rules {
 		r = mergeRefs(r, mergeRefs(rule.Conditions.Refs(), domain.ActionRefs(rule.Actions)))
 	}
-	if len(r.Inboxes)+len(r.Users)+len(r.Teams) == 0 {
+	if len(r.Inboxes)+len(r.Users)+len(r.Teams)+len(r.Policies) == 0 {
 		return nil, nil
 	}
 	return s.d.References.Missing(ctx, r)
@@ -341,7 +346,8 @@ func broken(r domain.Rule, missing map[uuid.UUID]bool) bool {
 		return true
 	}
 	refs := domain.ActionRefs(r.Actions)
-	return slices.ContainsFunc(append(refs.Users, refs.Teams...), func(id uuid.UUID) bool { return missing[id] })
+	ids := append(append(refs.Users, refs.Teams...), refs.Policies...)
+	return slices.ContainsFunc(ids, func(id uuid.UUID) bool { return missing[id] })
 }
 
 func mergeRefs(a, b domain.References) domain.References {
@@ -353,7 +359,8 @@ func mergeRefs(a, b domain.References) domain.References {
 		}
 		return into
 	}
-	return domain.References{Inboxes: add(a.Inboxes, b.Inboxes), Users: add(a.Users, b.Users), Teams: add(a.Teams, b.Teams)}
+	return domain.References{Inboxes: add(a.Inboxes, b.Inboxes), Users: add(a.Users, b.Users), Teams: add(a.Teams, b.Teams),
+		Policies: add(a.Policies, b.Policies)}
 }
 
 // audit logs a change of a rule (§10): ids, never texts.

@@ -185,3 +185,76 @@ func TestWorkingSeconds(t *testing.T) {
 		t.Errorf("summer time day: %v", got)
 	}
 }
+
+func TestAddWorkingSeconds(t *testing.T) {
+	loc, err := time.LoadLocation("America/Argentina/Buenos_Aires")
+	if err != nil {
+		t.Skip("no time zone data")
+	}
+	week := Schedule{{Mode: DayClosed}}
+	for range 5 {
+		week = append(week, Day{Mode: DayRange, Opens: "09:00", Closes: "18:00"})
+	}
+	week = append(week, Day{Mode: DayClosed})
+	at := func(y int, m time.Month, d, h, mi int) time.Time { return time.Date(y, m, d, h, mi, 0, 0, loc) }
+	cases := []struct {
+		name string
+		from time.Time
+		secs float64
+		want time.Time
+	}{
+		{"inside one day", at(2026, 12, 18, 10, 0), 15 * 60, at(2026, 12, 18, 10, 15)},
+		{"before opening", at(2026, 12, 18, 7, 0), 15 * 60, at(2026, 12, 18, 9, 15)},
+		{"over the weekend", at(2026, 12, 18, 17, 30), 3600, at(2026, 12, 21, 9, 30)},
+		{"from a closed day", at(2026, 12, 19, 10, 0), 60, at(2026, 12, 21, 9, 1)},
+		{"exactly the closing", at(2026, 12, 18, 17, 0), 3600, at(2026, 12, 18, 18, 0)},
+	}
+	for _, c := range cases {
+		got, ok := week.AddWorkingSeconds(c.from, c.secs, loc)
+		if !ok || !got.Equal(c.want) {
+			t.Errorf("%s: %v %v, want %v", c.name, got, ok, c.want)
+		}
+		// The inverse of WorkingSeconds.
+		if back := week.WorkingSeconds(c.from, got, loc); back != c.secs {
+			t.Errorf("%s: back %v, want %v", c.name, back, c.secs)
+		}
+	}
+	if got, _ := (Schedule{}).AddWorkingSeconds(at(2026, 12, 19, 10, 0), 3600, loc); !got.Equal(at(2026, 12, 19, 11, 0)) {
+		t.Errorf("always open: %v", got)
+	}
+	closed := Schedule{{Mode: DayClosed}, {Mode: DayClosed}, {Mode: DayClosed}, {Mode: DayClosed}, {Mode: DayClosed}, {Mode: DayClosed}, {Mode: DayClosed}}
+	if _, ok := closed.AddWorkingSeconds(at(2026, 12, 19, 10, 0), 60, loc); ok {
+		t.Error("never open has no instant")
+	}
+}
+
+func TestSLARules(t *testing.T) {
+	policy := uuid.New()
+	missed := Fields{Name: "SLA vencido", Event: EventSLAMissed,
+		Conditions: Group{Conditions: []Condition{{Field: FieldSLATarget, Op: OpIn, Values: []string{"first_response"}}}},
+		Actions:    []Action{{Type: ActionApplySLA, PolicyID: &policy}, {Type: ActionSetPriority, Priority: "urgent"}}}
+	n, err := missed.Normalize()
+	if err != nil {
+		t.Fatalf("valid SLA rule: %v", err)
+	}
+	if refs := ActionRefs(n.Actions); len(refs.Policies) != 1 || refs.Policies[0] != policy {
+		t.Fatalf("policy not referenced: %+v", refs)
+	}
+	for name, f := range map[string]Fields{
+		"sla target on another event": {Name: "x", Event: EventConversationCreated, Actions: missed.Actions,
+			Conditions: Group{Conditions: []Condition{{Field: FieldSLATarget, Op: OpIn, Values: []string{"resolution"}}}}},
+		"unknown target": {Name: "x", Event: EventSLAMissed, Actions: missed.Actions,
+			Conditions: Group{Conditions: []Condition{{Field: FieldSLATarget, Op: OpIn, Values: []string{"breakfast"}}}}},
+		"apply without policy": {Name: "x", Event: EventConversationCreated, Actions: []Action{{Type: ActionApplySLA}}},
+		"apply twice": {Name: "x", Event: EventConversationCreated,
+			Actions: []Action{{Type: ActionApplySLA, PolicyID: &policy}, {Type: ActionApplySLA, PolicyID: &policy}}},
+	} {
+		if _, err := f.Normalize(); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	c := n.Conditions
+	if !c.Matches(Facts{SLATarget: "first_response"}) || c.Matches(Facts{SLATarget: "resolution"}) || c.Matches(Facts{}) {
+		t.Error("sla_target does not match the missed target")
+	}
+}

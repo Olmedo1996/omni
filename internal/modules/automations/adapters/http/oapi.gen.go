@@ -68,6 +68,7 @@ const (
 	AutomationActionResultReasonNotAssignable        AutomationActionResultReason = "not_assignable"
 	AutomationActionResultReasonReplyWindowClosed    AutomationActionResultReason = "reply_window_closed"
 	AutomationActionResultReasonTooManyTags          AutomationActionResultReason = "too_many_tags"
+	AutomationActionResultReasonUnknownPolicy        AutomationActionResultReason = "unknown_policy"
 	AutomationActionResultReasonUnknownTeam          AutomationActionResultReason = "unknown_team"
 )
 
@@ -89,6 +90,8 @@ func (e AutomationActionResultReason) Valid() bool {
 	case AutomationActionResultReasonReplyWindowClosed:
 		return true
 	case AutomationActionResultReasonTooManyTags:
+		return true
+	case AutomationActionResultReasonUnknownPolicy:
 		return true
 	case AutomationActionResultReasonUnknownTeam:
 		return true
@@ -122,6 +125,7 @@ func (e AutomationActionResultResult) Valid() bool {
 const (
 	AddNote     AutomationActionType = "add_note"
 	AddTags     AutomationActionType = "add_tags"
+	ApplySla    AutomationActionType = "apply_sla"
 	Assign      AutomationActionType = "assign"
 	AutoAssign  AutomationActionType = "auto_assign"
 	RemoveTags  AutomationActionType = "remove_tags"
@@ -139,6 +143,8 @@ func (e AutomationActionType) Valid() bool {
 	case AddNote:
 		return true
 	case AddTags:
+		return true
+	case ApplySla:
 		return true
 	case Assign:
 		return true
@@ -176,6 +182,7 @@ const (
 	MessageHasFiles   AutomationConditionField = "message.has_files"
 	MessageText       AutomationConditionField = "message.text"
 	Priority          AutomationConditionField = "priority"
+	SlaTarget         AutomationConditionField = "sla_target"
 	Status            AutomationConditionField = "status"
 	Tags              AutomationConditionField = "tags"
 	Team              AutomationConditionField = "team"
@@ -205,6 +212,8 @@ func (e AutomationConditionField) Valid() bool {
 	case MessageText:
 		return true
 	case Priority:
+		return true
+	case SlaTarget:
 		return true
 	case Status:
 		return true
@@ -272,6 +281,7 @@ const (
 	AutomationEventConversationReopened AutomationEvent = "conversation_reopened"
 	AutomationEventConversationResolved AutomationEvent = "conversation_resolved"
 	AutomationEventMessageReceived      AutomationEvent = "message_received"
+	AutomationEventSlaMissed            AutomationEvent = "sla_missed"
 )
 
 // Valid indicates whether the value is a known member of the AutomationEvent enum.
@@ -286,6 +296,8 @@ func (e AutomationEvent) Valid() bool {
 	case AutomationEventConversationResolved:
 		return true
 	case AutomationEventMessageReceived:
+		return true
+	case AutomationEventSlaMissed:
 		return true
 	default:
 		return false
@@ -358,10 +370,11 @@ func (e BusinessDayMode) Valid() bool {
 	}
 }
 
-// AutomationAction One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze.
+// AutomationAction One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze; policy_id for apply_sla (spec 0034).
 type AutomationAction struct {
 	Body     *string                   `json:"body,omitempty"`
 	Hours    *int                      `json:"hours,omitempty"`
+	PolicyId *openapi_types.UUID       `json:"policy_id,omitempty"`
 	Priority *AutomationActionPriority `json:"priority,omitempty"`
 	Tags     *[]string                 `json:"tags,omitempty"`
 	TeamId   *openapi_types.UUID       `json:"team_id"`

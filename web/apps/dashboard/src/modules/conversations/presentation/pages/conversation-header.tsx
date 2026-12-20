@@ -14,12 +14,15 @@ import { ArrowLeftIcon, CheckIcon, ChevronDownIcon, RotateCcwIcon, UserCheckIcon
 import { useTranslation } from 'react-i18next';
 
 import { useCurrentUser } from '@/modules/identity';
+import { ConversationSlaMenu } from '@/modules/sla';
 import { useTeamMembers, useTeams } from '@/modules/teams';
-import { useCompanyMembers } from '@/modules/tenancy';
+import { useActiveTenant, useCompanyMembers } from '@/modules/tenancy';
 
-import type { Conversation } from '../../domain/conversation';
+import { type Conversation, slaUrgency } from '../../domain/conversation';
+import { SlaChip } from '../components/sla-chip';
 import { useAssign, useClaim, useSetResolved } from '../hooks/mutations';
 import { errorMessage } from '../view-models/messages';
+import { useMinuteClock } from '../view-models/sla';
 import { ContactName } from './conversation-list';
 
 /** Who owns it and what the agent can do with it; every failure shows its message right here. */
@@ -59,6 +62,9 @@ export function ConversationHeader({
         : (members.find((m) => m.userId === c.assigneeId)?.displayName ?? '');
   const resolved = c.status === 'resolved';
   const busy = claim.isPending || assign.isPending || resolve.isPending;
+  const role = useActiveTenant().data?.role;
+  const now = useMinuteClock();
+  const urgency = resolved ? null : slaUrgency(c.sla, now);
 
   return (
     <header className="flex flex-col gap-2 border-b p-3">
@@ -76,6 +82,7 @@ export function ConversationHeader({
         <h2 className="min-w-0 flex-1 truncate text-base font-semibold">
           <ContactName id={c.contactId} />
         </h2>
+        {urgency ? <SlaChip urgency={urgency} now={now} /> : null}
         <Badge variant={resolved ? 'outline' : 'secondary'}>{t(`conversations.status.${c.status}`)}</Badge>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -83,6 +90,12 @@ export function ConversationHeader({
           {t('conversations.actions.owner')}: {owner ?? t('conversations.actions.nobody')}
         </span>
         <span className="flex-1" />
+        <ConversationSlaMenu
+          conversationId={c.id}
+          sla={c.sla}
+          canApply={role === 'admin' || role === 'supervisor'}
+          resolved={resolved}
+        />
         {c.assigneeId === null && !resolved ? (
           <Button type="button" size="sm" disabled={busy} onClick={() => claim.mutate()}>
             <UserCheckIcon aria-hidden="true" />

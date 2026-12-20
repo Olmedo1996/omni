@@ -40,6 +40,11 @@ func what(locale string, r domain.Reason, count int32) string {
 			return "is new and has no owner"
 		}
 		return "es nueva y no tiene responsable"
+	case domain.ReasonSLAMissed:
+		if en {
+			return "missed a target of its SLA"
+		}
+		return "incumplió un objetivo de su SLA"
 	default:
 		switch {
 		case en && count > 1:

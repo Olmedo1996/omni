@@ -18,6 +18,7 @@ export const common = {
     replies: 'Respuestas',
     macros: 'Macros',
     automations: 'Automatizaciones',
+    sla: 'SLA',
     search: 'Buscar',
     reports: 'Informes',
     myMetrics: 'Mis métricas',

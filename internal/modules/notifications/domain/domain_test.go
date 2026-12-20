@@ -41,6 +41,10 @@ func TestTargets(t *testing.T) {
 		{"system message: nobody", domain.Event{Kind: domain.EventMessage, ActorType: "system"}, owned, nil, nil},
 		{"note: only the mentioned, never the author", domain.Event{Kind: domain.EventMessage, ActorType: "user", ActorID: &ana, Note: true,
 			Mentions: []uuid.UUID{cris, ana, cris}}, blocked, nil, []domain.Target{{cris, domain.ReasonMention}}},
+		{"missed SLA with owner: only the owner", domain.Event{Kind: domain.EventSLAMissed, ActorType: "system"}, owned,
+			[]uuid.UUID{ana}, []domain.Target{{bob, domain.ReasonSLAMissed}}},
+		{"missed SLA without owner: the leads of the inbox", domain.Event{Kind: domain.EventSLAMissed, ActorType: "system"}, conv,
+			[]uuid.UUID{ana, cris}, []domain.Target{{ana, domain.ReasonSLAMissed}, {cris, domain.ReasonSLAMissed}}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -57,6 +61,7 @@ func TestPreferencesAndReason(t *testing.T) {
 	assert.False(t, domain.DefaultPreferences()[domain.ReasonNewConversation].Any())
 
 	assert.True(t, domain.KeepsReason(domain.ReasonAssigned, domain.ReasonNewMessage, true))
+	assert.True(t, domain.KeepsReason(domain.ReasonSLAMissed, domain.ReasonNewMessage, true))
 	assert.False(t, domain.KeepsReason(domain.ReasonAssigned, domain.ReasonNewMessage, false))
 	assert.False(t, domain.KeepsReason(domain.ReasonNewMessage, domain.ReasonMention, true))
 	assert.True(t, domain.ValidSoundMode("all"))

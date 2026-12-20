@@ -122,6 +122,8 @@ type Directory interface {
 	// Access is what the person sees in the company; member is false when they left it.
 	Access(ctx context.Context, user uuid.UUID) (a Access, member bool, err error)
 	InboxMembers(ctx context.Context, inbox uuid.UUID) ([]uuid.UUID, error)
+	// InboxLeads are the supervisors and administrators who are members of the inbox (spec 0034).
+	InboxLeads(ctx context.Context, inbox uuid.UUID) ([]uuid.UUID, error)
 	Recipient(ctx context.Context, user uuid.UUID) (Recipient, error)
 	ContactName(ctx context.Context, contact uuid.UUID) (string, error)
 	InboxName(ctx context.Context, inbox uuid.UUID) (string, error)

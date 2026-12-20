@@ -3,7 +3,7 @@
 export const reports = {
   title: 'Informes',
   me: { title: 'Mis métricas', subtitle: 'Tus números en el rango elegido.', link: 'Mis métricas' },
-  tabs: { summary: 'Resumen', agents: 'Agentes', teams: 'Equipos', inboxes: 'Bandejas' },
+  tabs: { summary: 'Resumen', agents: 'Agentes', teams: 'Equipos', inboxes: 'Bandejas', sla: 'SLA' },
   range: {
     label: 'Rango',
     preset_7: 'Últimos 7 días',

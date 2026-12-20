@@ -16,6 +16,7 @@ import {
   opsOf,
   PRIORITIES,
   parseList,
+  SLA_TARGETS,
   STATUSES,
   type ValueKind,
   valueKind,
@@ -31,6 +32,8 @@ export interface Choices {
   inboxes: readonly Option[];
   people: readonly Option[];
   teams: readonly Option[];
+  /** Active SLA policies (spec 0034), for the apply_sla action. */
+  policies: readonly Option[];
 }
 
 export interface Keyed<T> {
@@ -59,6 +62,8 @@ function useOptions(kind: ValueKind, choices: Choices): readonly Option[] | null
       return STATUSES.map((s) => ({ value: s, label: t(`automations.statuses.${s}`) }));
     case 'priorities':
       return PRIORITIES.map((p) => ({ value: p, label: t(`automations.priorities.${p}`) }));
+    case 'slaTargets':
+      return SLA_TARGETS.map((k) => ({ value: k, label: t(`automations.slaTargets.${k}`) }));
     default:
       return null;
   }

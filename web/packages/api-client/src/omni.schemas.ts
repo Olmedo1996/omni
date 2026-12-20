@@ -103,6 +103,7 @@ export const NotificationReason = {
   new_message: 'new_message',
   new_conversation: 'new_conversation',
   mention: 'mention',
+  sla_missed: 'sla_missed',
 } as const;
 
 export type NotificationActorType = typeof NotificationActorType[keyof typeof NotificationActorType];
@@ -148,6 +149,7 @@ export type NotificationPreferencesTypes = {
   new_message: NotificationMedia;
   new_conversation: NotificationMedia;
   mention: NotificationMedia;
+  sla_missed: NotificationMedia;
 };
 
 /**
@@ -1402,6 +1404,41 @@ export interface WidgetVisitor {
 }
 
 /**
+ * @nullable
+ */
+export type SlaTargetStatusStatus = typeof SlaTargetStatusStatus[keyof typeof SlaTargetStatusStatus] | null;
+
+
+export const SlaTargetStatusStatus = {
+  running: 'running',
+  paused: 'paused',
+  hit: 'hit',
+  missed: 'missed',
+} as const;
+
+/**
+ * A target of the running SLA: its status and, while it runs, its deadline. status is null when the policy has no such target or it has not started (next response before the contact waits).
+ */
+export interface SlaTargetStatus {
+  /** @nullable */
+  status: SlaTargetStatusStatus;
+  /** @nullable */
+  due_at: string | null;
+}
+
+/**
+ * The SLA a conversation runs now (spec 0034 §7).
+ */
+export interface ConversationSla {
+  policy_id: string;
+  policy_name: string;
+  started_at: string;
+  first_response: SlaTargetStatus;
+  next_response: SlaTargetStatus;
+  resolution: SlaTargetStatus;
+}
+
+/**
  * A conversation between a contact and a company through one inbox (spec 0011).
  */
 export interface Conversation {
@@ -1451,6 +1488,7 @@ export interface Conversation {
   waiting_since?: string;
   waiting_reason?: WaitingReason;
   visitor?: WidgetVisitor;
+  sla?: ConversationSla;
 }
 
 export interface ConversationList {
@@ -2370,6 +2408,106 @@ export interface SearchOverview {
 }
 
 /**
+ * An SLA policy (spec 0034). A target in seconds is null when the policy has none; at least one is set.
+ */
+export interface SlaPolicy {
+  id: string;
+  name: string;
+  description: string;
+  /** @nullable */
+  first_response_seconds: number | null;
+  /** @nullable */
+  next_response_seconds: number | null;
+  /** @nullable */
+  resolution_seconds: number | null;
+  /** Count only the business hours of the inbox. */
+  business_hours: boolean;
+  version: number;
+  archived: boolean;
+  created_at: string;
+}
+
+export interface SlaPolicyList {
+  items: SlaPolicy[];
+}
+
+export interface SlaPolicyInput {
+  /** @maxLength 80 */
+  name: string;
+  /** @maxLength 500 */
+  description?: string;
+  /**
+     * @minimum 60
+     * @maximum 2592000
+     * @nullable
+     */
+  first_response_seconds?: number | null;
+  /**
+     * @minimum 60
+     * @maximum 2592000
+     * @nullable
+     */
+  next_response_seconds?: number | null;
+  /**
+     * @minimum 60
+     * @maximum 2592000
+     * @nullable
+     */
+  resolution_seconds?: number | null;
+  business_hours?: boolean;
+  /** The version the client read; required to edit (409 version_conflict when it changed). */
+  version?: number;
+}
+
+export interface ApplySlaInput {
+  policy_id: string;
+}
+
+export type SlaReportMissKind = typeof SlaReportMissKind[keyof typeof SlaReportMissKind];
+
+
+export const SlaReportMissKind = {
+  first_response: 'first_response',
+  next_response: 'next_response',
+  resolution: 'resolution',
+} as const;
+
+export interface SlaReportMiss {
+  kind: SlaReportMissKind;
+  missed_at: string;
+  due_at: string;
+  conversation_id: string;
+  conversation_number: number;
+  policy_id: string;
+  policy_name: string;
+  inbox_id: string;
+  /** @nullable */
+  team_id: string | null;
+  /** @nullable */
+  assignee_id: string | null;
+  contact_name: string;
+}
+
+export interface ReportRange {
+  from: string;
+  to: string;
+}
+
+/**
+ * The SLA tab of reports (spec 0034 §9). cycles started in the range; hit and missed count only the ones that ended resolved, so a cycle still running is in neither (§5.8). misses counts every missed target in the range; items lists the newest 500.
+ */
+export interface SlaReport {
+  range: ReportRange;
+  time_zone: string;
+  cycles: number;
+  conversations: number;
+  hit: number;
+  missed: number;
+  misses: number;
+  items: SlaReportMiss[];
+}
+
+/**
  * The conversations now (spec 0033 §5.5). unattended is open without a human reply in its cycle or with the contact waiting.
  */
 export interface ReportLive {
@@ -2452,11 +2590,6 @@ export interface ReportCard {
   median: number | null;
 }
 
-export interface ReportRange {
-  from: string;
-  to: string;
-}
-
 /**
  * The cards of a range and of the range of the same length before it. updated_at is when its days were last recomputed (null: not yet).
  */
@@ -2521,6 +2654,7 @@ export const AutomationEvent = {
   conversation_assigned: 'conversation_assigned',
   conversation_resolved: 'conversation_resolved',
   conversation_reopened: 'conversation_reopened',
+  sla_missed: 'sla_missed',
 } as const;
 
 /**
@@ -2552,6 +2686,7 @@ export const AutomationConditionField = {
   contactphone: 'contact.phone',
   business_hours: 'business_hours',
   first_conversation: 'first_conversation',
+  sla_target: 'sla_target',
 } as const;
 
 export type AutomationConditionOp = typeof AutomationConditionOp[keyof typeof AutomationConditionOp];
@@ -2617,6 +2752,7 @@ export const AutomationActionType = {
   auto_assign: 'auto_assign',
   resolve: 'resolve',
   snooze: 'snooze',
+  apply_sla: 'apply_sla',
 } as const;
 
 export type AutomationActionPriority = typeof AutomationActionPriority[keyof typeof AutomationActionPriority];
@@ -2638,7 +2774,7 @@ export const AutomationActionUntil = {
 } as const;
 
 /**
- * One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze.
+ * One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze; policy_id for apply_sla (spec 0034).
  */
 export interface AutomationAction {
   type: AutomationActionType;
@@ -2660,6 +2796,7 @@ export interface AutomationAction {
      */
   hours?: number;
   until?: AutomationActionUntil;
+  policy_id?: string;
 }
 
 export interface AutomationRule {
@@ -2795,6 +2932,7 @@ export const AutomationActionResultReason = {
   too_many_tags: 'too_many_tags',
   invalid: 'invalid',
   no_opening: 'no_opening',
+  unknown_policy: 'unknown_policy',
 } as const;
 
 export interface AutomationActionResult {
@@ -3272,6 +3410,8 @@ export type ListConversationsParams = {
   team_id?: string;
   /** mine = the teams of the person who asks; none = without a team. Ignored with team_id. */
   team?: ListConversationsTeam;
+  /** Spec 0034. at_risk = only the conversations whose SLA has a target missed or due within 15 minutes that still waits on the company. */
+  sla?: ListConversationsSla;
   /** @maxLength 256 */
   cursor?: string;
   /**
@@ -3305,6 +3445,13 @@ export type ListConversationsTeam = typeof ListConversationsTeam[keyof typeof Li
 export const ListConversationsTeam = {
   mine: 'mine',
   none: 'none',
+} as const;
+
+export type ListConversationsSla = typeof ListConversationsSla[keyof typeof ListConversationsSla];
+
+
+export const ListConversationsSla = {
+  at_risk: 'at_risk',
 } as const;
 
 export type ListRepliesParams = {
@@ -3569,6 +3716,19 @@ export type GetReportsMeParams = {
   to: string;
   /** Times count only the business hours of each inbox. */
   business_hours?: boolean;
+};
+
+export type GetReportsSLAParams = {
+  from: string;
+  to: string;
+  policy_id?: string;
+  inbox_id?: string;
+  team_id?: string;
+  agent_id?: string;
+};
+
+export type ListSLAPoliciesParams = {
+  archived?: boolean;
 };
 
 export type ListAutomationRunsParams = {

@@ -33,5 +33,7 @@ export function reasonMessage(n: Notice, inboxName: string | undefined, actorNam
       return actorName
         ? { key: 'notifications.row.mention', values: { name: actorName } }
         : { key: 'notifications.row.mentionSomeone' };
+    case 'sla_missed':
+      return { key: 'notifications.row.slaMissed' };
   }
 }

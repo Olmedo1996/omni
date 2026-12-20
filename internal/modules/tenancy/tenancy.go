@@ -101,6 +101,12 @@ const PermAutomationsManage = domain.PermAutomationsManage
 // PermReportsRead lets a role read the reports of the whole company (spec 0033).
 const PermReportsRead = domain.PermReportsRead
 
+// PermSLAManage lets a role manage SLA policies (spec 0034).
+const PermSLAManage = domain.PermSLAManage
+
+// PermSLAApply lets a role apply or remove the SLA of a conversation by hand (spec 0034).
+const PermSLAApply = domain.PermSLAApply
+
 // ParseRole validates a role name.
 func ParseRole(s string) (Role, error) { return domain.ParseRole(s) }
 

@@ -260,6 +260,9 @@ func (Repo) List(ctx context.Context, inboxes []uuid.UUID, f app.ListFilter, aft
 	case f.Teams != nil:
 		p.TeamFilter, p.TeamIds = "teams", f.Teams
 	}
+	if f.OnlyIDs != nil {
+		p.OnlyIdsSet, p.OnlyIds = true, f.OnlyIDs
+	}
 	if after != nil {
 		p.HasCursor, p.CursorAt, p.CursorID = true, after.At, after.ID
 	}

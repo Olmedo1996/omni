@@ -184,3 +184,57 @@ func (s Schedule) WorkingSeconds(from, to time.Time, loc *time.Location) float64
 	}
 	return total
 }
+
+// AddWorkingSeconds is the instant at which seconds of business hours have passed since from,
+// read in loc (spec 0034 §5.4): the inverse of WorkingSeconds. An empty schedule is always
+// open, so it is from plus the seconds. ok is false when the schedule is never open (every day
+// closed), and there is no such instant.
+func (s Schedule) AddWorkingSeconds(from time.Time, seconds float64, loc *time.Location) (time.Time, bool) {
+	if seconds <= 0 {
+		return from, true
+	}
+	if len(s) != 7 {
+		return from.Add(time.Duration(seconds * float64(time.Second))), true
+	}
+	if !s.everOpen() {
+		return time.Time{}, false
+	}
+	from = from.In(loc)
+	left := seconds
+	for day := time.Date(from.Year(), from.Month(), from.Day(), 0, 0, 0, 0, loc); ; day = time.Date(day.Year(), day.Month(), day.Day()+1, 0, 0, 0, 0, loc) {
+		d := s[int(day.Weekday())]
+		var open, closes time.Time
+		switch d.Mode {
+		case DayAllDay:
+			open, closes = day, time.Date(day.Year(), day.Month(), day.Day()+1, 0, 0, 0, 0, loc)
+		case DayRange:
+			o, _ := minutes(d.Opens)
+			c, _ := minutes(d.Closes)
+			open = time.Date(day.Year(), day.Month(), day.Day(), o/60, o%60, 0, 0, loc)
+			closes = time.Date(day.Year(), day.Month(), day.Day(), c/60, c%60, 0, 0, loc)
+		default:
+			continue
+		}
+		if open.Before(from) {
+			open = from
+		}
+		if !closes.After(open) {
+			continue
+		}
+		span := closes.Sub(open).Seconds()
+		if span >= left {
+			return open.Add(time.Duration(left * float64(time.Second))), true
+		}
+		left -= span
+	}
+}
+
+// everOpen reports whether some day of the week has hours.
+func (s Schedule) everOpen() bool {
+	for _, d := range s {
+		if d.Mode == DayAllDay || d.Mode == DayRange {
+			return true
+		}
+	}
+	return false
+}

@@ -134,8 +134,13 @@ func (s *Service) Fanout(ctx context.Context, tenant uuid.UUID, e domain.Event) 
 			return err
 		}
 		var members []uuid.UUID
-		if e.Kind == domain.EventCreated && c.AssigneeID == nil {
+		switch {
+		case e.Kind == domain.EventCreated && c.AssigneeID == nil:
 			if members, err = s.d.Directory.InboxMembers(ctx, c.InboxID); err != nil {
+				return err
+			}
+		case e.Kind == domain.EventSLAMissed && c.AssigneeID == nil:
+			if members, err = s.d.Directory.InboxLeads(ctx, c.InboxID); err != nil {
 				return err
 			}
 		}

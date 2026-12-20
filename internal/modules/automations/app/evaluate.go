@@ -136,6 +136,7 @@ func (s *Service) decide(ctx context.Context, t Trigger, r domain.Rule, rec *Run
 	if err != nil {
 		return err
 	}
+	f.SLATarget = t.SLATarget
 	if !r.Conditions.Matches(f) {
 		rec.Outcome = domain.OutcomeNoMatch
 		return nil
@@ -219,6 +220,14 @@ func (s *Service) act(ctx context.Context, t Trigger, r domain.Rule, cf Conversa
 			}
 		case domain.ActionAssign:
 			st.User = *a.UserID
+		case domain.ActionApplySLA:
+			res, err := s.applySLA(ctx, t, r, *a.PolicyID)
+			if err != nil {
+				return nil, err
+			}
+			results[i].Result, results[i].Reason = res.Result, res.Reason
+			actionsApplied.Add(ctx, 1, metricAttrs(string(a.Type), res.Result))
+			continue
 		case domain.ActionSnooze:
 			until, ok, err := s.snoozeUntil(ctx, a, cf.InboxID)
 			if err != nil {
@@ -252,6 +261,24 @@ func (s *Service) act(ctx context.Context, t Trigger, r domain.Rule, cf Conversa
 		}
 	}
 	return results, nil
+}
+
+// applySLA applies a policy as the rule (spec 0034); it runs before the steps, so a resolve
+// at the end of the rule closes the SLA it just applied.
+func (s *Service) applySLA(ctx context.Context, t Trigger, r domain.Rule, policy uuid.UUID) (domain.ActionResult, error) {
+	if s.d.SLA == nil {
+		return domain.ActionResult{Result: domain.ResultSkipped, Reason: domain.ReasonInvalid}, nil
+	}
+	applied, problem, err := s.d.SLA.ApplyByRule(ctx, t.ConversationID, policy, r.ID, r.Name)
+	switch {
+	case err != nil:
+		return domain.ActionResult{}, err
+	case problem != "":
+		return domain.ActionResult{Result: domain.ResultSkipped, Reason: problem}, nil
+	case applied:
+		return domain.ActionResult{Result: domain.ResultApplied}, nil
+	}
+	return domain.ActionResult{Result: domain.ResultUnchanged}, nil
 }
 
 func stepKind(a domain.Action) string {

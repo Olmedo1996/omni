@@ -141,3 +141,17 @@ func (s *Service) WorkingTime(ctx context.Context, inbox uuid.UUID) (func(from, 
 	}
 	return func(from, to time.Time) float64 { return a.Hours.WorkingSeconds(from, to, loc) }, nil
 }
+
+// BusinessClock returns the clock of the business hours of the inbox, in its time zone, read
+// in the transaction of ctx (spec 0034 §5.4): when a number of business seconds have passed,
+// and how many passed between two instants. An inbox without hours is always open.
+func (s *Service) BusinessClock(ctx context.Context, inbox uuid.UUID) (func(from time.Time, seconds float64) (time.Time, bool), func(from, to time.Time) float64, error) {
+	a, loc, err := s.schedule(ctx, inbox)
+	if err != nil {
+		return nil, nil, err
+	}
+	return func(from time.Time, seconds float64) (time.Time, bool) {
+			return a.Hours.AddWorkingSeconds(from, seconds, loc)
+		},
+		func(from, to time.Time) float64 { return a.Hours.WorkingSeconds(from, to, loc) }, nil
+}

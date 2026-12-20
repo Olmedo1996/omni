@@ -294,6 +294,34 @@ type ConversationRead struct {
 	UpdatedAt      time.Time
 }
 
+type ConversationSla struct {
+	ID                   uuid.UUID
+	TenantID             uuid.UUID
+	ConversationID       uuid.UUID
+	PolicyID             uuid.UUID
+	PolicyName           string
+	FirstResponseSeconds pgtype.Int4
+	NextResponseSeconds  pgtype.Int4
+	ResolutionSeconds    pgtype.Int4
+	BusinessHours        bool
+	InboxID              uuid.UUID
+	StartedAt            time.Time
+	AppliedByType        string
+	AppliedByID          *uuid.UUID
+	EndedAt              *time.Time
+	EndReason            pgtype.Text
+	FirstResponseDueAt   *time.Time
+	FirstResponseStatus  pgtype.Text
+	NextResponseDueAt    *time.Time
+	NextResponseStatus   pgtype.Text
+	ResolutionDueAt      *time.Time
+	ResolutionStatus     pgtype.Text
+	Outcome              pgtype.Text
+	Dirty                bool
+	NextCheckAt          *time.Time
+	EvaluatedAt          *time.Time
+}
+
 type ConversationTag struct {
 	TenantID       uuid.UUID
 	ConversationID uuid.UUID
@@ -528,6 +556,51 @@ type Session struct {
 	ActiveTenantID *uuid.UUID
 	AuthTenantID   *uuid.UUID
 	AuthProviderID *uuid.UUID
+}
+
+type SlaMiss struct {
+	TenantID          uuid.UUID
+	ConversationSlaID uuid.UUID
+	Kind              string
+	WaitStartedAt     time.Time
+	ConversationID    uuid.UUID
+	PolicyID          uuid.UUID
+	InboxID           uuid.UUID
+	TeamID            *uuid.UUID
+	AssigneeID        *uuid.UUID
+	DueAt             time.Time
+	MissedAt          time.Time
+	RecordedAt        time.Time
+}
+
+type SlaPause struct {
+	TenantID          uuid.UUID
+	ConversationSlaID uuid.UUID
+	StartedAt         time.Time
+	EndedAt           *time.Time
+}
+
+type SlaPolicy struct {
+	ID                   uuid.UUID
+	TenantID             uuid.UUID
+	Name                 string
+	Description          string
+	FirstResponseSeconds pgtype.Int4
+	NextResponseSeconds  pgtype.Int4
+	ResolutionSeconds    pgtype.Int4
+	BusinessHours        bool
+	Version              int32
+	ArchivedAt           *time.Time
+	CreatedBy            *uuid.UUID
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
+}
+
+type SlaWait struct {
+	TenantID          uuid.UUID
+	ConversationSlaID uuid.UUID
+	StartedAt         time.Time
+	EndedAt           *time.Time
 }
 
 type SsoDomainRoute struct {

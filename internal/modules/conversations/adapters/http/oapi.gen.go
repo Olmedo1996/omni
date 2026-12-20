@@ -529,6 +529,30 @@ func (e SendMessageRequestKind) Valid() bool {
 	}
 }
 
+// Defines values for SlaTargetStatusStatus.
+const (
+	Hit     SlaTargetStatusStatus = "hit"
+	Missed  SlaTargetStatusStatus = "missed"
+	Paused  SlaTargetStatusStatus = "paused"
+	Running SlaTargetStatusStatus = "running"
+)
+
+// Valid indicates whether the value is a known member of the SlaTargetStatusStatus enum.
+func (e SlaTargetStatusStatus) Valid() bool {
+	switch e {
+	case Hit:
+		return true
+	case Missed:
+		return true
+	case Paused:
+		return true
+	case Running:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WaitingReason.
 const (
 	AllAtLimit        WaitingReason = "all_at_limit"
@@ -610,6 +634,21 @@ func (e ListConversationsParamsTeam) Valid() bool {
 	case ListConversationsParamsTeamMine:
 		return true
 	case ListConversationsParamsTeamNone:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListConversationsParamsSla.
+const (
+	AtRisk ListConversationsParamsSla = "at_risk"
+)
+
+// Valid indicates whether the value is a known member of the ListConversationsParamsSla enum.
+func (e ListConversationsParamsSla) Valid() bool {
+	switch e {
+	case AtRisk:
 		return true
 	default:
 		return false
@@ -730,6 +769,9 @@ type Conversation struct {
 	ReplyWindow *ReplyWindow `json:"reply_window,omitempty"`
 	ResolvedAt  *time.Time   `json:"resolved_at"`
 
+	// Sla The SLA a conversation runs now (spec 0034 §7).
+	Sla *ConversationSla `json:"sla,omitempty"`
+
 	// SnoozedUntil Spec 0031. Until when a snoozed conversation waits.
 	SnoozedUntil *time.Time         `json:"snoozed_until,omitempty"`
 	Status       ConversationStatus `json:"status"`
@@ -816,6 +858,21 @@ type ConversationList struct {
 
 // ConversationPriority defines model for ConversationPriority.
 type ConversationPriority string
+
+// ConversationSla The SLA a conversation runs now (spec 0034 §7).
+type ConversationSla struct {
+	// FirstResponse A target of the running SLA: its status and, while it runs, its deadline. status is null when the policy has no such target or it has not started (next response before the contact waits).
+	FirstResponse SlaTargetStatus `json:"first_response"`
+
+	// NextResponse A target of the running SLA: its status and, while it runs, its deadline. status is null when the policy has no such target or it has not started (next response before the contact waits).
+	NextResponse SlaTargetStatus    `json:"next_response"`
+	PolicyId     openapi_types.UUID `json:"policy_id"`
+	PolicyName   string             `json:"policy_name"`
+
+	// Resolution A target of the running SLA: its status and, while it runs, its deadline. status is null when the policy has no such target or it has not started (next response before the contact waits).
+	Resolution SlaTargetStatus `json:"resolution"`
+	StartedAt  time.Time       `json:"started_at"`
+}
 
 // FieldError defines model for FieldError.
 type FieldError struct {
@@ -1027,6 +1084,15 @@ type SetTeamRequest struct {
 	TeamId *openapi_types.UUID `json:"team_id"`
 }
 
+// SlaTargetStatus A target of the running SLA: its status and, while it runs, its deadline. status is null when the policy has no such target or it has not started (next response before the contact waits).
+type SlaTargetStatus struct {
+	DueAt  *time.Time             `json:"due_at"`
+	Status *SlaTargetStatusStatus `json:"status"`
+}
+
+// SlaTargetStatusStatus defines model for SlaTargetStatus.Status.
+type SlaTargetStatusStatus string
+
 // StartConversationRequest defines model for StartConversationRequest.
 type StartConversationRequest struct {
 	ContactId openapi_types.UUID `json:"contact_id"`
@@ -1153,9 +1219,12 @@ type ListConversationsParams struct {
 	TeamId *openapi_types.UUID `form:"team_id,omitempty" json:"team_id,omitempty"`
 
 	// Team mine = the teams of the person who asks; none = without a team. Ignored with team_id.
-	Team   *ListConversationsParamsTeam `form:"team,omitempty" json:"team,omitempty"`
-	Cursor *string                      `form:"cursor,omitempty" json:"cursor,omitempty"`
-	Limit  *int                         `form:"limit,omitempty" json:"limit,omitempty"`
+	Team *ListConversationsParamsTeam `form:"team,omitempty" json:"team,omitempty"`
+
+	// Sla Spec 0034. at_risk = only the conversations whose SLA has a target missed or due within 15 minutes that still waits on the company.
+	Sla    *ListConversationsParamsSla `form:"sla,omitempty" json:"sla,omitempty"`
+	Cursor *string                     `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int                        `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListConversationsParamsStatus defines parameters for ListConversations.
@@ -1166,6 +1235,9 @@ type ListConversationsParamsAssignee string
 
 // ListConversationsParamsTeam defines parameters for ListConversations.
 type ListConversationsParamsTeam string
+
+// ListConversationsParamsSla defines parameters for ListConversations.
+type ListConversationsParamsSla string
 
 // AssignConversationParams defines parameters for AssignConversation.
 type AssignConversationParams struct {
@@ -1506,6 +1578,19 @@ func (siw *ServerInterfaceWrapper) ListConversations(w http.ResponseWriter, r *h
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "team"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "team", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sla" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sla", r.URL.Query(), &params.Sla, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sla"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sla", Err: err})
 		}
 		return
 	}

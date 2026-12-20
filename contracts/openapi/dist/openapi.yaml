@@ -73,6 +73,10 @@ tags:
     description: |
       Basic reports and live metrics (spec 0033): conversations now, the summary, series and
       tables of a range of days from daily aggregates, and each person's own metrics.
+  - name: sla
+    description: |
+      SLA (spec 0034): policies with first response, next response and resolution targets,
+      applying one to a conversation by hand or by a rule, and the SLA report.
   - name: sso
     description: |
       Single sign-on per company with OpenID Connect (spec 0022): providers (Google
@@ -2603,6 +2607,14 @@ paths:
             enum:
               - mine
               - none
+        - name: sla
+          in: query
+          required: false
+          description: Spec 0034. at_risk = only the conversations whose SLA has a target missed or due within 15 minutes that still waits on the company.
+          schema:
+            type: string
+            enum:
+              - at_risk
         - name: cursor
           in: query
           required: false
@@ -6205,6 +6217,266 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/reports/sla:
+    get:
+      operationId: getReportsSLA
+      summary: SLA report
+      description: Cycles of SLA started in the range, hit and missed among those that ended, misses and their list, newest first (spec 0034 §9). Permission reports.read.
+      tags:
+        - sla
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: policy_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: inbox_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: team_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: agent_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlaReport'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/sla-policies:
+    get:
+      operationId: listSLAPolicies
+      summary: SLA policies
+      description: The SLA policies of the company (spec 0034). Every member sees them, to understand the label of a conversation; archived ones only when asked.
+      tags:
+        - sla
+      parameters:
+        - name: archived
+          in: query
+          required: false
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: The policies, by name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlaPolicyList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+    post:
+      operationId: createSLAPolicy
+      summary: Create an SLA policy
+      description: Permission sla.manage (administrators). At least one target, each between 1 minute and 30 days.
+      tags:
+        - sla
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SlaPolicyInput'
+      responses:
+        '201':
+          description: The policy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlaPolicy'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /api/v1/sla-policies/{id}:
+    patch:
+      operationId: updateSLAPolicy
+      summary: Edit an SLA policy
+      description: Permission sla.manage. version is the one the client read. The conversations that already have the policy keep the targets they were given (§15 P3).
+      tags:
+        - sla
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SlaPolicyInput'
+      responses:
+        '200':
+          description: The policy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlaPolicy'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /api/v1/sla-policies/{id}/archive:
+    post:
+      operationId: archiveSLAPolicy
+      summary: Archive an SLA policy
+      description: Permission sla.manage. It can no longer be applied; conversations that have it keep it until their cycle ends.
+      tags:
+        - sla
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The policy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlaPolicy'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/sla-policies/{id}/restore:
+    post:
+      operationId: restoreSLAPolicy
+      summary: Restore an archived SLA policy
+      description: Permission sla.manage.
+      tags:
+        - sla
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The policy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlaPolicy'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/conversations/{id}/sla:
+    put:
+      operationId: applyConversationSLA
+      summary: Apply an SLA to a conversation
+      description: Permission sla.apply (administrators and supervisors who see the conversation). The clocks start now; a running SLA is replaced and its misses stay. 422 policy_archived or conversation_resolved.
+      tags:
+        - sla
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplySlaInput'
+      responses:
+        '200':
+          description: The SLA the conversation runs now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConversationSla'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    delete:
+      operationId: removeConversationSLA
+      summary: Remove the SLA of a conversation
+      description: Permission sla.apply. 404 when it runs none. Its misses stay in the report.
+      tags:
+        - sla
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Removed.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/v1/automations:
     get:
       operationId: listAutomations
@@ -6778,6 +7050,7 @@ components:
         - new_message
         - new_conversation
         - mention
+        - sla_missed
       description: Why the person has the notice (spec 0030 §5.1).
     Notification:
       type: object
@@ -6834,6 +7107,7 @@ components:
             - new_message
             - new_conversation
             - mention
+            - sla_missed
           additionalProperties: false
           properties:
             assigned:
@@ -6843,6 +7117,8 @@ components:
             new_conversation:
               $ref: '#/components/schemas/NotificationMedia'
             mention:
+              $ref: '#/components/schemas/NotificationMedia'
+            sla_missed:
               $ref: '#/components/schemas/NotificationMedia'
         sound:
           type: object
@@ -8630,6 +8906,8 @@ components:
           $ref: '#/components/schemas/WaitingReason'
         visitor:
           $ref: '#/components/schemas/WidgetVisitor'
+        sla:
+          $ref: '#/components/schemas/ConversationSla'
     ConversationList:
       type: object
       required:
@@ -9904,6 +10182,234 @@ components:
               nullable: true
             error:
               $ref: '#/components/schemas/SearchSectionError'
+    SlaPolicy:
+      type: object
+      description: An SLA policy (spec 0034). A target in seconds is null when the policy has none; at least one is set.
+      required:
+        - id
+        - name
+        - description
+        - first_response_seconds
+        - next_response_seconds
+        - resolution_seconds
+        - business_hours
+        - version
+        - archived
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        first_response_seconds:
+          type: integer
+          format: int32
+          nullable: true
+        next_response_seconds:
+          type: integer
+          format: int32
+          nullable: true
+        resolution_seconds:
+          type: integer
+          format: int32
+          nullable: true
+        business_hours:
+          type: boolean
+          description: Count only the business hours of the inbox.
+        version:
+          type: integer
+          format: int32
+        archived:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+    SlaPolicyList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SlaPolicy'
+    SlaPolicyInput:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          maxLength: 80
+        description:
+          type: string
+          maxLength: 500
+        first_response_seconds:
+          type: integer
+          format: int32
+          nullable: true
+          minimum: 60
+          maximum: 2592000
+        next_response_seconds:
+          type: integer
+          format: int32
+          nullable: true
+          minimum: 60
+          maximum: 2592000
+        resolution_seconds:
+          type: integer
+          format: int32
+          nullable: true
+          minimum: 60
+          maximum: 2592000
+        business_hours:
+          type: boolean
+        version:
+          type: integer
+          format: int32
+          description: The version the client read; required to edit (409 version_conflict when it changed).
+    SlaTargetStatus:
+      type: object
+      description: 'A target of the running SLA: its status and, while it runs, its deadline. status is null when the policy has no such target or it has not started (next response before the contact waits).'
+      required:
+        - status
+        - due_at
+      properties:
+        status:
+          type: string
+          nullable: true
+          enum:
+            - running
+            - paused
+            - hit
+            - missed
+        due_at:
+          type: string
+          format: date-time
+          nullable: true
+    ConversationSla:
+      type: object
+      description: The SLA a conversation runs now (spec 0034 §7).
+      required:
+        - policy_id
+        - policy_name
+        - started_at
+        - first_response
+        - next_response
+        - resolution
+      properties:
+        policy_id:
+          type: string
+          format: uuid
+        policy_name:
+          type: string
+        started_at:
+          type: string
+          format: date-time
+        first_response:
+          $ref: '#/components/schemas/SlaTargetStatus'
+        next_response:
+          $ref: '#/components/schemas/SlaTargetStatus'
+        resolution:
+          $ref: '#/components/schemas/SlaTargetStatus'
+    ApplySlaInput:
+      type: object
+      required:
+        - policy_id
+      properties:
+        policy_id:
+          type: string
+          format: uuid
+    SlaReportMiss:
+      type: object
+      required:
+        - kind
+        - missed_at
+        - due_at
+        - conversation_id
+        - conversation_number
+        - policy_id
+        - policy_name
+        - inbox_id
+        - team_id
+        - assignee_id
+        - contact_name
+      properties:
+        kind:
+          type: string
+          enum:
+            - first_response
+            - next_response
+            - resolution
+        missed_at:
+          type: string
+          format: date-time
+        due_at:
+          type: string
+          format: date-time
+        conversation_id:
+          type: string
+          format: uuid
+        conversation_number:
+          type: integer
+          format: int64
+        policy_id:
+          type: string
+          format: uuid
+        policy_name:
+          type: string
+        inbox_id:
+          type: string
+          format: uuid
+        team_id:
+          type: string
+          format: uuid
+          nullable: true
+        assignee_id:
+          type: string
+          format: uuid
+          nullable: true
+        contact_name:
+          type: string
+    SlaReport:
+      type: object
+      description: The SLA tab of reports (spec 0034 §9). cycles started in the range; hit and missed count only the ones that ended resolved, so a cycle still running is in neither (§5.8). misses counts every missed target in the range; items lists the newest 500.
+      required:
+        - range
+        - time_zone
+        - cycles
+        - conversations
+        - hit
+        - missed
+        - misses
+        - items
+      properties:
+        range:
+          $ref: '#/components/schemas/ReportRange'
+        time_zone:
+          type: string
+        cycles:
+          type: integer
+          format: int64
+        conversations:
+          type: integer
+          format: int64
+        hit:
+          type: integer
+          format: int64
+        missed:
+          type: integer
+          format: int64
+        misses:
+          type: integer
+          format: int64
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SlaReportMiss'
     ReportLive:
       type: object
       description: The conversations now (spec 0033 §5.5). unattended is open without a human reply in its cycle or with the contact waiting.
@@ -10165,6 +10671,7 @@ components:
         - conversation_assigned
         - conversation_resolved
         - conversation_reopened
+        - sla_missed
     AutomationMatch:
       type: string
       description: all = every part must hold; any = one is enough.
@@ -10195,6 +10702,7 @@ components:
             - contact.phone
             - business_hours
             - first_conversation
+            - sla_target
         op:
           type: string
           enum:
@@ -10260,9 +10768,10 @@ components:
         - auto_assign
         - resolve
         - snooze
+        - apply_sla
     AutomationAction:
       type: object
-      description: 'One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze.'
+      description: 'One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze; policy_id for apply_sla (spec 0034).'
       required:
         - type
       properties:
@@ -10301,6 +10810,9 @@ components:
           type: string
           enum:
             - next_opening
+        policy_id:
+          type: string
+          format: uuid
     AutomationRule:
       type: object
       required:
@@ -10520,6 +11032,7 @@ components:
             - too_many_tags
             - invalid
             - no_opening
+            - unknown_policy
     AutomationRun:
       type: object
       description: One evaluation of the rule for one event (kept 30 days).

@@ -29,7 +29,7 @@ func conversationsModule() Module {
 		Operations: []Operation{
 			{ID: "listConversations", Class: Tenant,
 				PathIDs:    map[string]Ref{"inbox_id": inbox, "contact_id": contact, "team_id": team},
-				Plain:      map[string]string{"status": "open", "assignee": "me", "team": "mine", "cursor": "", "limit": "10"},
+				Plain:      map[string]string{"status": "open", "assignee": "me", "team": "mine", "sla": "at_risk", "cursor": "", "limit": "10"},
 				Rejections: map[string]Rejection{"inbox_id": emptyList, "contact_id": emptyList, "team_id": emptyList}},
 			{ID: "countConversations", Class: Tenant},
 			{ID: "listConversationTags", Class: Tenant},

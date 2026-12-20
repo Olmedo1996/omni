@@ -73,6 +73,10 @@ tags:
     description: |
       Basic reports and live metrics (spec 0033): conversations now, the summary, series and
       tables of a range of days from daily aggregates, and each person's own metrics.
+  - name: sla
+    description: |
+      SLA (spec 0034): policies with first response, next response and resolution targets,
+      applying one to a conversation by hand or by a rule, and the SLA report.
   - name: sso
     description: |
       Single sign-on per company with OpenID Connect (spec 0022): providers (Google
@@ -325,6 +329,18 @@ paths:
     $ref: "./paths/reports.yaml#/reportsInboxes"
   /api/v1/reports/me:
     $ref: "./paths/reports.yaml#/reportsMe"
+  /api/v1/reports/sla:
+    $ref: "./paths/sla.yaml#/reportsSla"
+  /api/v1/sla-policies:
+    $ref: "./paths/sla.yaml#/slaPolicies"
+  /api/v1/sla-policies/{id}:
+    $ref: "./paths/sla.yaml#/slaPolicy"
+  /api/v1/sla-policies/{id}/archive:
+    $ref: "./paths/sla.yaml#/slaPolicyArchive"
+  /api/v1/sla-policies/{id}/restore:
+    $ref: "./paths/sla.yaml#/slaPolicyRestore"
+  /api/v1/conversations/{id}/sla:
+    $ref: "./paths/sla.yaml#/conversationSla"
   /api/v1/automations:
     $ref: "./paths/automations.yaml#/automations"
   /api/v1/automations/order:
@@ -669,6 +685,22 @@ components:
       $ref: "./schemas/search.yaml#/SearchSectionError"
     SearchOverview:
       $ref: "./schemas/search.yaml#/SearchOverview"
+    SlaPolicy:
+      $ref: "./schemas/sla.yaml#/SlaPolicy"
+    SlaPolicyList:
+      $ref: "./schemas/sla.yaml#/SlaPolicyList"
+    SlaPolicyInput:
+      $ref: "./schemas/sla.yaml#/SlaPolicyInput"
+    SlaTargetStatus:
+      $ref: "./schemas/sla.yaml#/SlaTargetStatus"
+    ConversationSla:
+      $ref: "./schemas/sla.yaml#/ConversationSla"
+    ApplySlaInput:
+      $ref: "./schemas/sla.yaml#/ApplySlaInput"
+    SlaReportMiss:
+      $ref: "./schemas/sla.yaml#/SlaReportMiss"
+    SlaReport:
+      $ref: "./schemas/sla.yaml#/SlaReport"
     ReportLive:
       $ref: "./schemas/reports.yaml#/ReportLive"
     ReportLiveAgent:

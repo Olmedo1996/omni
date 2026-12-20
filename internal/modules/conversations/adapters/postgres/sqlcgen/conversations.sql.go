@@ -347,9 +347,11 @@ WHERE tenant_id = $1
   AND ($8::text = ''
        OR ($8::text = 'none' AND team_id IS NULL)
        OR ($8::text = 'teams' AND team_id = ANY($9::uuid[])))
-  AND ($10::boolean = false OR (last_activity_at, id) < ($11::timestamptz, $12::uuid))
+  -- Spec 0034: only these conversations (the ones whose SLA is at risk) when @only_ids_set.
+  AND ($10::boolean = false OR id = ANY($11::uuid[]))
+  AND ($12::boolean = false OR (last_activity_at, id) < ($13::timestamptz, $14::uuid))
 ORDER BY last_activity_at DESC, id DESC
-LIMIT $13
+LIMIT $15
 `
 
 type ListConversationsParams struct {
@@ -362,6 +364,8 @@ type ListConversationsParams struct {
 	FilterContact  uuid.UUID
 	TeamFilter     string
 	TeamIds        []uuid.UUID
+	OnlyIdsSet     bool
+	OnlyIds        []uuid.UUID
 	HasCursor      bool
 	CursorAt       time.Time
 	CursorID       uuid.UUID
@@ -381,6 +385,8 @@ func (q *Queries) ListConversations(ctx context.Context, arg ListConversationsPa
 		arg.FilterContact,
 		arg.TeamFilter,
 		arg.TeamIds,
+		arg.OnlyIdsSet,
+		arg.OnlyIds,
 		arg.HasCursor,
 		arg.CursorAt,
 		arg.CursorID,

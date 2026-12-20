@@ -154,6 +154,16 @@ export function ActionRow({
           options={choices.people}
         />
       ) : null}
+      {action.type === 'apply_sla' ? (
+        <SelectField
+          id={`${id}-policy`}
+          label={t('automations.form.policy')}
+          value={action.policyId ?? ''}
+          placeholder={t('automations.form.pick')}
+          onValueChange={(v) => onChange({ ...action, policyId: v })}
+          options={choices.policies}
+        />
+      ) : null}
       {action.type === 'snooze' ? (
         <div className="grid gap-3 sm:grid-cols-2">
           <SelectField

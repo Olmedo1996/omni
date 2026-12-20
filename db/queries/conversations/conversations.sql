@@ -88,6 +88,8 @@ WHERE tenant_id = @tenant_id
   AND (@team_filter::text = ''
        OR (@team_filter::text = 'none' AND team_id IS NULL)
        OR (@team_filter::text = 'teams' AND team_id = ANY(@team_ids::uuid[])))
+  -- Spec 0034: only these conversations (the ones whose SLA is at risk) when @only_ids_set.
+  AND (@only_ids_set::boolean = false OR id = ANY(@only_ids::uuid[]))
   AND (@has_cursor::boolean = false OR (last_activity_at, id) < (@cursor_at::timestamptz, @cursor_id::uuid))
 ORDER BY last_activity_at DESC, id DESC
 LIMIT @page_size;

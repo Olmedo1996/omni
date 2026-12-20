@@ -39,6 +39,7 @@ const PREFS = {
     new_message: media(true, false, true),
     new_conversation: media(false, false, false),
     mention: media(true, true, true),
+    sla_missed: media(true, true, true),
   },
   sound: { mode: 'mine', always: false },
 };

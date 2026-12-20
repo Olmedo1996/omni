@@ -30,6 +30,8 @@ type View struct {
 	Channel *ChannelCaps
 	// Visitor is set only by Get, for a web widget conversation (spec 0028).
 	Visitor *VisitorInfo
+	// SLA is the SLA the conversation runs now (spec 0034), nil when none.
+	SLA *SLASummary
 }
 
 // Page is a page of conversations; NextCursor is empty on the last one.
@@ -81,9 +83,16 @@ func (s *Service) views(ctx context.Context, a Actor, list []domain.Conversation
 	if err != nil {
 		return nil, err
 	}
+	slas, err := s.slaOf(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]View, len(list))
 	for i, c := range list {
 		out[i] = View{Conversation: c, Unread: c.LastIncomingSeq > seen[c.ID], Tags: tags[c.ID]}
+		if x, ok := slas[c.ID]; ok {
+			out[i].SLA = &x
+		}
 	}
 	return out, nil
 }
@@ -133,6 +142,15 @@ func (s *Service) List(ctx context.Context, f ListFilter) (Page, error) {
 		if f.MyTeams {
 			if f.Teams, err = s.myTeams(ctx, a.UserID); err != nil {
 				return err
+			}
+		}
+		f.OnlyIDs = nil
+		if f.SLAAtRisk {
+			f.OnlyIDs = []uuid.UUID{}
+			if s.d.SLA != nil {
+				if f.OnlyIDs, err = s.d.SLA.AtRisk(ctx); err != nil {
+					return err
+				}
 			}
 		}
 		list, err := s.d.Repo.List(ctx, inboxes, f, after, limit+1)

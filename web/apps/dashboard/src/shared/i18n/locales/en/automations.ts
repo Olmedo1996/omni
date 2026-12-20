@@ -62,6 +62,7 @@ export const automations = {
     team: 'Team',
     teamNone: 'No team',
     user: 'Person',
+    policy: 'SLA policy',
     snoozeFor: 'Snooze',
     hours: 'Hours',
     nextOpening: 'Until the inbox opens',
@@ -79,6 +80,7 @@ export const automations = {
     conversation_assigned: 'The person or team assigned changes',
     conversation_resolved: 'A conversation is resolved',
     conversation_reopened: 'A conversation is reopened',
+    sla_missed: 'An SLA target is missed',
   },
   fields: {
     'message.text': 'Message text',
@@ -95,6 +97,7 @@ export const automations = {
     'contact.phone': 'Contact phone',
     business_hours: 'Inbox business hours',
     first_conversation: 'First conversation of the contact',
+    sla_target: 'Missed SLA target',
   },
   ops: {
     contains_any: 'contains any of',
@@ -125,7 +128,9 @@ export const automations = {
     auto_assign: 'Assign automatically',
     resolve: 'Resolve',
     snooze: 'Snooze',
+    apply_sla: 'Apply SLA',
   },
+  slaTargets: { first_response: 'First response', next_response: 'Next response', resolution: 'Resolution' },
   test: {
     run: 'Test',
     running: 'Testing…',
@@ -159,6 +164,7 @@ export const automations = {
       too_many_tags: 'too many tags',
       invalid: 'invalid value',
       no_opening: 'the inbox has no opening hours',
+      unknown_policy: 'the SLA policy does not exist or is archived',
     },
     loadError: 'The history could not be loaded.',
   },
@@ -171,6 +177,7 @@ export const automations = {
     invalidOrder: 'The list changed. Reload the page.',
     unknownVariable: 'The text uses a variable that does not exist.',
     unknownReference: 'It names an inbox, person or team that does not exist.',
+    unknownPolicy: 'The SLA policy does not exist or is archived.',
     invalidRule: 'Check the rule: a condition or action is incomplete.',
   },
   replies: {

@@ -166,6 +166,21 @@ func toConversation(v app.View) Conversation {
 	if w := v.Visitor; w != nil {
 		out.Visitor = &WidgetVisitor{Online: w.Online, PageUrl: nonEmpty(w.PageURL), Browser: nonEmpty(w.Browser)}
 	}
+	if x := v.SLA; x != nil {
+		out.Sla = &ConversationSla{PolicyId: x.PolicyID, PolicyName: x.PolicyName, StartedAt: x.StartedAt,
+			FirstResponse: slaTarget(x.FirstResponse), NextResponse: slaTarget(x.NextResponse), Resolution: slaTarget(x.Resolution)}
+	}
+	return out
+}
+
+// slaTarget maps a target of the running SLA; an empty status (no such target, or not
+// started) is null.
+func slaTarget(t app.SLATarget) SlaTargetStatus {
+	out := SlaTargetStatus{DueAt: t.DueAt}
+	if t.Status != "" {
+		st := SlaTargetStatusStatus(t.Status)
+		out.Status = &st
+	}
 	return out
 }
 
@@ -201,6 +216,9 @@ func (s *Server) ListConversations(ctx context.Context, req ListConversationsReq
 		f.MyTeams = true
 	case p.Team != nil && *p.Team == ListConversationsParamsTeamNone:
 		f.NoTeam = true
+	}
+	if p.Sla != nil && *p.Sla == AtRisk {
+		f.SLAAtRisk = true
 	}
 	if p.Limit != nil {
 		f.Limit = *p.Limit

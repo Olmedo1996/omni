@@ -7,6 +7,8 @@ export const EVENTS = [
   'conversation_assigned',
   'conversation_resolved',
   'conversation_reopened',
+  // Spec 0034: a target of an SLA was missed.
+  'sla_missed',
 ] as const;
 export type AutomationEvent = (typeof EVENTS)[number];
 
@@ -27,6 +29,7 @@ export const CONDITION_FIELDS = [
   'contact.phone',
   'business_hours',
   'first_conversation',
+  'sla_target',
 ] as const;
 export type ConditionField = (typeof CONDITION_FIELDS)[number];
 
@@ -63,12 +66,14 @@ export type ValueKind =
   | 'statuses'
   | 'priorities'
   | 'bool'
-  | 'hours';
+  | 'hours'
+  | 'slaTargets';
 
 export const CHANNELS = ['whatsapp', 'telegram', 'webchat', 'simulator'] as const;
 export const STATUSES = ['open', 'pending', 'snoozed', 'resolved'] as const;
 export const PRIORITIES = ['none', 'low', 'medium', 'high', 'urgent'] as const;
 export type Priority = (typeof PRIORITIES)[number];
+export const SLA_TARGETS = ['first_response', 'next_response', 'resolution'] as const;
 
 const contact: Partial<Record<Operator, ValueKind>> = {
   contains: 'one',
@@ -93,11 +98,18 @@ export const FIELD_OPS: Record<ConditionField, Partial<Record<Operator, ValueKin
   'contact.phone': contact,
   business_hours: { is: 'hours' },
   first_conversation: { is: 'bool' },
+  sla_target: { in: 'slaTargets' },
 };
 
-/** The fields a rule of the event may test: the message only exists for message_received. */
+/**
+ * The fields a rule of the event may test: the message only exists for message_received, and the
+ * missed target only for sla_missed (spec 0034).
+ */
 export function fieldsFor(event: AutomationEvent): ConditionField[] {
-  return CONDITION_FIELDS.filter((f) => event === 'message_received' || !f.startsWith('message.'));
+  return CONDITION_FIELDS.filter(
+    (f) =>
+      (event === 'message_received' || !f.startsWith('message.')) && (event === 'sla_missed' || f !== 'sla_target'),
+  );
 }
 
 export const opsOf = (field: ConditionField) => Object.keys(FIELD_OPS[field]) as Operator[];
@@ -137,6 +149,8 @@ export const ACTION_TYPES = [
   'auto_assign',
   'resolve',
   'snooze',
+  // Spec 0034: applies an SLA policy.
+  'apply_sla',
 ] as const;
 export type ActionType = (typeof ACTION_TYPES)[number];
 
@@ -151,6 +165,8 @@ export interface Action {
   /** snooze: hours, unless until is next_opening. */
   hours?: number;
   until?: 'next_opening';
+  /** apply_sla: the policy. */
+  policyId?: string | null;
 }
 
 export const actionHasText = (t: ActionType) => t === 'send_message' || t === 'add_note';
@@ -171,6 +187,8 @@ export function blankAction(type: ActionType): Action {
       return { type, userId: null };
     case 'snooze':
       return { type, hours: 24 };
+    case 'apply_sla':
+      return { type, policyId: null };
     default:
       return { type };
   }
