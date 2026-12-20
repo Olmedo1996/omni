@@ -217,6 +217,9 @@ func (s *Server) ListConversations(ctx context.Context, req ListConversationsReq
 	case p.Team != nil && *p.Team == ListConversationsParamsTeamNone:
 		f.NoTeam = true
 	}
+	if p.Sla != nil && *p.Sla == AtRisk {
+		f.SLAAtRisk = true
+	}
 	if p.Limit != nil {
 		f.Limit = *p.Limit
 	}

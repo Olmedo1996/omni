@@ -171,6 +171,8 @@ func (m *Module) Reader() conversations.SLAReader { return reader{m} }
 
 type reader struct{ m *Module }
 
+func (r reader) AtRisk(ctx context.Context) ([]uuid.UUID, error) { return r.m.svc.AtRisk(ctx) }
+
 func (r reader) Running(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]conversations.SLASummary, error) {
 	cur, err := r.m.Current(ctx, ids)
 	if err != nil {

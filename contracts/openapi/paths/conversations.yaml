@@ -46,6 +46,15 @@ conversations:
       schema:
         type: string
         enum: [mine, none]
+    - name: sla
+      in: query
+      required: false
+      description: >-
+        Spec 0034. at_risk = only the conversations whose SLA has a target missed or due within
+        15 minutes that still waits on the company.
+      schema:
+        type: string
+        enum: [at_risk]
     - name: cursor
       in: query
       required: false

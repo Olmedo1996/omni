@@ -3410,6 +3410,8 @@ export type ListConversationsParams = {
   team_id?: string;
   /** mine = the teams of the person who asks; none = without a team. Ignored with team_id. */
   team?: ListConversationsTeam;
+  /** Spec 0034. at_risk = only the conversations whose SLA has a target missed or due within 15 minutes that still waits on the company. */
+  sla?: ListConversationsSla;
   /** @maxLength 256 */
   cursor?: string;
   /**
@@ -3443,6 +3445,13 @@ export type ListConversationsTeam = typeof ListConversationsTeam[keyof typeof Li
 export const ListConversationsTeam = {
   mine: 'mine',
   none: 'none',
+} as const;
+
+export type ListConversationsSla = typeof ListConversationsSla[keyof typeof ListConversationsSla];
+
+
+export const ListConversationsSla = {
+  at_risk: 'at_risk',
 } as const;
 
 export type ListRepliesParams = {

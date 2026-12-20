@@ -442,6 +442,20 @@ func (Repo) CurrentOf(ctx context.Context, conversations []uuid.UUID) (map[uuid.
 	return out, nil
 }
 
+// AtRisk implements app.Repository.
+func (Repo) AtRisk(ctx context.Context, soon time.Time, limit int) ([]uuid.UUID, error) {
+	ctx, cancel, db, err := q(ctx)
+	defer cancel()
+	if err != nil {
+		return nil, err
+	}
+	ids, err := db.AtRisk(ctx, sqlcgen.AtRiskParams{Soon: &soon, RowLimit: int32(limit)}) //nolint:gosec // a small constant
+	if err != nil {
+		return nil, wrap("at risk", err)
+	}
+	return ids, nil
+}
+
 // ReportTotals implements app.Repository.
 func (Repo) ReportTotals(ctx context.Context, f app.ReportFilter) (app.ReportTotals, error) {
 	ctx, cancel, db, err := q(ctx)

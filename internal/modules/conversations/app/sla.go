@@ -114,6 +114,8 @@ type SLASummary struct {
 // conversation that has one, read in the transaction of ctx.
 type SLAReader interface {
 	Running(ctx context.Context, conversations []uuid.UUID) (map[uuid.UUID]SLASummary, error)
+	// AtRisk lists the conversations whose SLA is at risk now (never nil).
+	AtRisk(ctx context.Context) ([]uuid.UUID, error)
 }
 
 // UseSLA connects the SLA module, which imports this one.

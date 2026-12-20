@@ -95,6 +95,26 @@ func TestSLA_RuleAppliesAndAMissIsRecordedOnce(t *testing.T) {
 	})
 	got = testkit.Decode[convSLA](t, w.admin.Do(http.MethodGet, "/api/v1/conversations/"+conv, ""), http.StatusOK)
 	assert.Equal(t, "missed", status(got.SLA.FirstResponse.Status))
+	type page struct {
+		Items []struct {
+			ID string `json:"id"`
+		} `json:"items"`
+	}
+	other := w.write("c2", "otra consulta") // due in a minute: within the 15 minutes of «at risk»
+	w.wait("second conversation has its SLA", func() bool {
+		return w.e.Count(`SELECT count(*) FROM conversation_slas WHERE conversation_id = $1`, other) == 1
+	})
+	checkNow(t, w)
+	ids := func() []string {
+		var out []string
+		for _, it := range testkit.Decode[page](t, w.admin.Do(http.MethodGet, "/api/v1/conversations?sla=at_risk", ""), http.StatusOK).Items {
+			out = append(out, it.ID)
+		}
+		return out
+	}
+	assert.ElementsMatch(t, []string{conv, other}, ids(), "overdue and due within 15 minutes")
+	reply(t, w.admin, conv, "message", "perdón la demora", "late")
+	assert.Equal(t, []string{other}, ids(), "answered, the first no longer waits on the company")
 
 	// Resolving ends the cycle, missed.
 	resolveConversation(t, w.admin, conv)

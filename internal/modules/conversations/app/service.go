@@ -118,6 +118,10 @@ type ListFilter struct {
 	Teams   []uuid.UUID
 	NoTeam  bool
 	MyTeams bool
+	// SLAAtRisk limits to the conversations whose SLA is at risk (spec 0034).
+	SLAAtRisk bool
+	// OnlyIDs, when not nil, limits to these conversations (set by List from SLAAtRisk).
+	OnlyIDs []uuid.UUID
 	Cursor  string
 	Limit   int
 }

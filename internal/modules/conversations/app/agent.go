@@ -144,6 +144,15 @@ func (s *Service) List(ctx context.Context, f ListFilter) (Page, error) {
 				return err
 			}
 		}
+		f.OnlyIDs = nil
+		if f.SLAAtRisk {
+			f.OnlyIDs = []uuid.UUID{}
+			if s.d.SLA != nil {
+				if f.OnlyIDs, err = s.d.SLA.AtRisk(ctx); err != nil {
+					return err
+				}
+			}
+		}
 		list, err := s.d.Repo.List(ctx, inboxes, f, after, limit+1)
 		if err != nil {
 			return err

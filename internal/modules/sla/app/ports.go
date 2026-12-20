@@ -180,6 +180,9 @@ type Repository interface {
 	SaveEvaluation(ctx context.Context, e Evaluation) error
 	InsertMiss(ctx context.Context, tenant uuid.UUID, m MissRow) (bool, error)
 	CurrentOf(ctx context.Context, conversations []uuid.UUID) (map[uuid.UUID]Applied, error)
+	// AtRisk lists the conversations whose running SLA has a target missed or due before
+	// soon that still waits on the company, at most limit.
+	AtRisk(ctx context.Context, soon time.Time, limit int) ([]uuid.UUID, error)
 
 	ReportTotals(ctx context.Context, f ReportFilter) (ReportTotals, error)
 	ReportMisses(ctx context.Context, f ReportFilter, limit int) ([]ReportMiss, error)

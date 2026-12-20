@@ -1,6 +1,8 @@
 package app
 
 import (
+	"time"
+
 	"context"
 	"errors"
 
@@ -191,6 +193,21 @@ func (s *Service) timeline(ctx context.Context, e TimelineEvent) error {
 		return nil
 	}
 	return s.d.Timeline.SLAEvent(ctx, e)
+}
+
+// AtRiskWithin is how soon a running target counts as at risk (§9).
+const AtRiskWithin = 15 * time.Minute
+
+// AtRiskLimit bounds the conversations of the at-risk view.
+const AtRiskLimit = 500
+
+// AtRisk lists the conversations whose SLA is at risk now (§9), in the transaction of ctx.
+func (s *Service) AtRisk(ctx context.Context) ([]uuid.UUID, error) {
+	ids, err := s.d.Repo.AtRisk(ctx, s.d.Clock.Now().Add(AtRiskWithin), AtRiskLimit)
+	if ids == nil && err == nil {
+		ids = []uuid.UUID{}
+	}
+	return ids, err
 }
 
 // Current is the running SLA of each conversation, for the list and the conversation (§9).

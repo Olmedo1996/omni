@@ -49,6 +49,45 @@ func (q *Queries) ActiveSLA(ctx context.Context, conversationID uuid.UUID) (Conv
 	return i, err
 }
 
+const atRisk = `-- name: AtRisk :many
+SELECT s.conversation_id
+FROM conversation_slas s
+JOIN conversations c ON c.tenant_id = s.tenant_id AND c.id = s.conversation_id
+WHERE s.ended_at IS NULL
+  AND ((s.first_response_status IN ('running', 'missed') AND s.first_response_due_at <= $1 AND c.cycle_replied_at IS NULL)
+    OR (s.next_response_status IN ('running', 'missed') AND s.next_response_due_at <= $1 AND c.awaiting_reply_since IS NOT NULL)
+    OR (s.resolution_status IN ('running', 'missed') AND s.resolution_due_at <= $1))
+ORDER BY s.conversation_id
+LIMIT $2
+`
+
+type AtRiskParams struct {
+	Soon     *time.Time
+	RowLimit int32
+}
+
+// Spec 0034 §9: the conversations whose running SLA has a target missed or due before @soon
+// that still waits on the company (no first reply yet, the contact waiting, or not resolved).
+func (q *Queries) AtRisk(ctx context.Context, arg AtRiskParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, atRisk, arg.Soon, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var conversation_id uuid.UUID
+		if err := rows.Scan(&conversation_id); err != nil {
+			return nil, err
+		}
+		items = append(items, conversation_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const closePauses = `-- name: ClosePauses :exec
 UPDATE sla_pauses SET ended_at = $1 WHERE conversation_sla_id = $2 AND ended_at IS NULL
 `

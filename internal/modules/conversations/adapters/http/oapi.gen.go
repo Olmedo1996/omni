@@ -640,6 +640,21 @@ func (e ListConversationsParamsTeam) Valid() bool {
 	}
 }
 
+// Defines values for ListConversationsParamsSla.
+const (
+	AtRisk ListConversationsParamsSla = "at_risk"
+)
+
+// Valid indicates whether the value is a known member of the ListConversationsParamsSla enum.
+func (e ListConversationsParamsSla) Valid() bool {
+	switch e {
+	case AtRisk:
+		return true
+	default:
+		return false
+	}
+}
+
 // AssignConversationRequest defines model for AssignConversationRequest.
 type AssignConversationRequest struct {
 	UserId *openapi_types.UUID `json:"user_id"`
@@ -1204,9 +1219,12 @@ type ListConversationsParams struct {
 	TeamId *openapi_types.UUID `form:"team_id,omitempty" json:"team_id,omitempty"`
 
 	// Team mine = the teams of the person who asks; none = without a team. Ignored with team_id.
-	Team   *ListConversationsParamsTeam `form:"team,omitempty" json:"team,omitempty"`
-	Cursor *string                      `form:"cursor,omitempty" json:"cursor,omitempty"`
-	Limit  *int                         `form:"limit,omitempty" json:"limit,omitempty"`
+	Team *ListConversationsParamsTeam `form:"team,omitempty" json:"team,omitempty"`
+
+	// Sla Spec 0034. at_risk = only the conversations whose SLA has a target missed or due within 15 minutes that still waits on the company.
+	Sla    *ListConversationsParamsSla `form:"sla,omitempty" json:"sla,omitempty"`
+	Cursor *string                     `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int                        `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListConversationsParamsStatus defines parameters for ListConversations.
@@ -1217,6 +1235,9 @@ type ListConversationsParamsAssignee string
 
 // ListConversationsParamsTeam defines parameters for ListConversations.
 type ListConversationsParamsTeam string
+
+// ListConversationsParamsSla defines parameters for ListConversations.
+type ListConversationsParamsSla string
 
 // AssignConversationParams defines parameters for AssignConversation.
 type AssignConversationParams struct {
@@ -1557,6 +1578,19 @@ func (siw *ServerInterfaceWrapper) ListConversations(w http.ResponseWriter, r *h
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "team"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "team", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sla" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sla", r.URL.Query(), &params.Sla, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sla"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sla", Err: err})
 		}
 		return
 	}
