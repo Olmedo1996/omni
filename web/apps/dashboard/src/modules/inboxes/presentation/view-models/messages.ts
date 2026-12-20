@@ -21,6 +21,7 @@ import {
   InboxLimitReachedError,
   InboxNameTakenError,
   InvalidMemberError,
+  MailboxRejectedError,
   NoActiveTenantError,
   NotConnectedError,
   NotFoundError,
@@ -64,6 +65,7 @@ const MESSAGES: [new (...args: never[]) => Error, PlainMessageKey][] = [
 
 /** Message for an error not tied to a field. */
 export function errorMessage(err: unknown): Message {
+  if (err instanceof MailboxRejectedError) return { key: `inboxes.errors.mailbox.${err.reason}` };
   if (err instanceof RateLimitedError) return rateLimitedMessage(err.retryAfterSeconds);
   if (err instanceof CheckTooSoonError) {
     return { key: 'inboxHealth.checkTooSoon', values: { count: err.retryAfterSeconds } };

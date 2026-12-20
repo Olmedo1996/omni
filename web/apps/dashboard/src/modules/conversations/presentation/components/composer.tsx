@@ -2,10 +2,12 @@ import { Button } from '@omni/ui/components/button';
 import { FormError } from '@omni/ui/components/form-alert';
 import { Textarea } from '@omni/ui/components/textarea';
 import { ClockIcon, FileTextIcon, MessageSquareTextIcon, PaperclipIcon } from 'lucide-react';
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { lazy, type ReactNode, Suspense, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   type ChannelFeatures,
+  type EmailDefaults,
+  type EmailReplyOptions,
   type MessageKind,
   type OutgoingMessage,
   type ReplyWindow,
@@ -22,6 +24,9 @@ import { useBytesText } from '../view-models/files';
 import { errorMessage } from '../view-models/messages';
 import { ComposerFiles } from './composer-files';
 import { MentionMenu } from './mention-menu';
+
+// CC, BCC and subject load only in an email inbox (spec 0035).
+const EmailReplyFields = lazy(() => import('./email-reply-fields').then((m) => ({ default: m.EmailReplyFields })));
 
 /** Longest text the composer takes when the channel sets no limit (messages.body). */
 const MAX_BODY = 20000;
@@ -124,6 +129,7 @@ export function Composer({
   onTyping,
   files: filesSlot,
   mentionables,
+  emailDefaults,
 }: {
   lastSeenSeq: number;
   disabledHint: string | null;
@@ -143,6 +149,8 @@ export function Composer({
   files?: ComposerFilesSlot;
   /** Who a note can mention (spec 0030): `@` opens the list. Without it, `@` is plain text. */
   mentionables?: readonly Mentionable[];
+  /** In an email inbox (channel.email): To, subject and CC of the contact's last mail (spec 0035). */
+  emailDefaults?: EmailDefaults | null;
 }) {
   const { t } = useTranslation();
   const [kind, setKind] = useState<MessageKind>('message');
@@ -169,6 +177,7 @@ export function Composer({
   const [mentionActive, setMentionActive] = useState(0);
   const [picked, setPicked] = useState<Mentionable[]>([]);
   const mentionListId = useId();
+  const [mail, setMail] = useState<EmailReplyOptions | null>(null);
 
   // The palette's "Insert reply…": a `/` on a new line and the menu open.
   const asked = useRef(openReplies);
@@ -187,6 +196,7 @@ export function Composer({
   const maxLength = kind === 'message' && channel?.maxTextLength ? channel.maxTextLength : MAX_BODY;
 
   const menuOpen = replyMenu !== undefined && slash !== null && !closed;
+  const mailing = channel?.email === true && kind === 'message';
 
   const mentionOpen = kind === 'note' && mentionables !== undefined && mention !== null;
   const mentionMatches = mentionOpen ? filterMentionables(mentionables, mention.query) : [];
@@ -314,10 +324,12 @@ export function Composer({
         body: text,
         ...(attachmentIds.length > 0 ? { attachmentIds } : {}),
         ...(mentioned.length > 0 ? { mentionIds: mentioned } : {}),
+        ...(mailing && mail ? { email: mail } : {}),
         clientMessageId: draftId.current,
         lastSeenSeq,
       });
       setBody('');
+      setMail(null);
       setFiles([]);
       setNotice(null);
       setInserted([]);
@@ -401,6 +413,11 @@ export function Composer({
           </div>
         ) : (
           <div className="relative flex flex-col gap-2">
+            {mailing ? (
+              <Suspense fallback={null}>
+                <EmailReplyFields defaults={emailDefaults ?? null} value={mail} onChange={setMail} disabled={busy} />
+              </Suspense>
+            ) : null}
             <ComposerFiles files={files} onRemove={removeFile} />
             {menuOpen
               ? replyMenu({

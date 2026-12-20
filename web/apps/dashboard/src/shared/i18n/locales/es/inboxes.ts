@@ -182,6 +182,23 @@ export const inboxes = {
       },
       hints: { bot_token: 'Te lo da @BotFather al crear el bot con /newbot.' },
     },
+    email: {
+      name: 'Correo',
+      fields: {
+        address: 'Dirección de correo',
+        imap_host: 'Servidor de entrada (IMAP)',
+        imap_port: 'Puerto IMAP',
+        imap_security: 'Seguridad IMAP',
+        imap_username: 'Usuario IMAP',
+        imap_password: 'Contraseña',
+        smtp_host: 'Servidor de salida (SMTP)',
+        smtp_port: 'Puerto SMTP',
+        smtp_security: 'Seguridad SMTP',
+        smtp_username: 'Usuario SMTP',
+        smtp_password: 'Contraseña SMTP',
+        import_days: 'Correo a importar al conectar',
+      },
+    },
     webchat: {
       name: 'Chat web',
       fields: { website_url: 'Dirección del sitio' },
@@ -189,6 +206,33 @@ export const inboxes = {
         website_url: 'Por ejemplo https://tienda.ejemplo.com. El código para pegar aparece al crear la bandeja.',
       },
     },
+  },
+  email: {
+    preset: 'Proveedor de correo',
+    presets: {
+      gmail: 'Gmail o Google Workspace',
+      outlook: 'Outlook o Microsoft 365',
+      yahoo: 'Yahoo',
+      icloud: 'iCloud',
+      other: 'Otro servidor',
+    },
+    addressHint: 'El buzón que leen tus clientes, por ejemplo soporte@tuempresa.com.',
+    passwordHints: {
+      gmail:
+        'Usa una contraseña de aplicación: actívala en tu cuenta de Google, en Seguridad, con la verificación en dos pasos encendida.',
+      outlook:
+        'Microsoft solo acepta contraseñas si el administrador dejó IMAP y SMTP con autenticación básica; si no, este método no funcionará.',
+      yahoo: 'Usa una contraseña de aplicación: créala en la seguridad de tu cuenta de Yahoo.',
+      icloud: 'Usa una contraseña específica para apps: créala en la cuenta de Apple, en Inicio de sesión y seguridad.',
+      other: 'La contraseña del buzón, o la contraseña de aplicación si tu proveedor la pide.',
+    },
+    importDays: { '0': 'Solo el correo que llegue desde ahora', '7': 'También el de los últimos 7 días' },
+    servers: 'Servidores',
+    serversHint: 'El proveedor elegido ya los completó. Cámbialos solo si tu proveedor indica otros.',
+    usernameHint: 'Vacío: la dirección de correo.',
+    smtpUsernameHint: 'Vacío: el usuario IMAP.',
+    smtpPasswordHint: 'Vacía: la misma contraseña de arriba.',
+    security: { tls: 'SSL/TLS', starttls: 'STARTTLS', none: 'Sin cifrar (solo pruebas)' },
   },
   errors: {
     forbidden: 'Tu rol no permite hacer esto.',
@@ -214,6 +258,13 @@ export const inboxes = {
     notConnected: 'La bandeja está desconectada. Reconéctala en lugar de cambiar el token.',
     capabilityUnsupported: 'Este canal no lo permite.',
     staleConnection: 'Alguien cambió la conexión a la vez. Recarga e inténtalo de nuevo.',
+    mailbox: {
+      imapLogin: 'El servidor de entrada (IMAP) rechazó el usuario o la contraseña.',
+      smtpLogin: 'El servidor de salida (SMTP) rechazó el usuario o la contraseña.',
+      unreachable: 'No se pudo conectar con el servidor de correo. Revisa el servidor y el puerto.',
+      privateNetwork: 'El servidor de correo está en una red privada. La instalación no lo permite.',
+      insecure: 'El servidor de correo necesita SSL/TLS o STARTTLS.',
+    },
   },
   webhooks: {
     title: 'Diagnóstico de webhooks',

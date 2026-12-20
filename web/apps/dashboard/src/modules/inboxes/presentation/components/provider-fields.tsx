@@ -6,6 +6,7 @@ import { useTranslateMessage } from '@/shared/i18n/message';
 
 import type { Provider } from '../../domain/inbox';
 import { useProviderText } from '../view-models/provider-text';
+import { EmailFields } from './email-fields';
 
 export interface ProviderFieldsProps {
   provider: Provider;
@@ -23,7 +24,13 @@ export interface ProviderFieldsProps {
  * The fields a channel asks for, generated from `GET /providers`. `secret` ones are password
  * inputs that the browser must not fill or remember. Fields omni makes itself are not shown.
  */
-export function ProviderFields({ provider, values, onChange, errors, idPrefix, disabled }: ProviderFieldsProps) {
+export function ProviderFields(props: ProviderFieldsProps) {
+  // The mailbox form has presets and choices a generated list cannot give (spec 0035).
+  if (props.provider.capabilities.email) return <EmailFields {...props} />;
+  return <GeneratedFields {...props} />;
+}
+
+function GeneratedFields({ provider, values, onChange, errors, idPrefix, disabled }: ProviderFieldsProps) {
   const { t } = useTranslation();
   const translate = useTranslateMessage();
   const text = useProviderText();

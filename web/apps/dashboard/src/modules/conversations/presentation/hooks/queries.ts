@@ -107,3 +107,15 @@ export function useFileSettings() {
     retry: false,
   });
 }
+
+/** The sanitized HTML of a mail (spec 0035), read only when the agent opens the original. */
+export function useMessageEmail(conversationId: string, messageId: string, enabled: boolean) {
+  const c = useContainer();
+  return useQuery({
+    queryKey: [...CONVERSATIONS_KEY, 'detail', conversationId, 'email', messageId],
+    queryFn: () => c.conversations.messageEmail(conversationId, messageId),
+    enabled: enabled && conversationId !== '' && messageId !== '',
+    retry: false,
+    staleTime: Number.POSITIVE_INFINITY, // a stored mail never changes
+  });
+}

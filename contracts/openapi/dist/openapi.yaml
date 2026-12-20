@@ -11449,6 +11449,10 @@ components:
           type: boolean
           description: Spec 0028. The contact sees when the agent writes (POST /conversations/{id}/typing) and the inbox hears the contact writing through conversation.typing events. Absent on other channels.
           x-omitempty: true
+        email:
+          type: boolean
+          description: 'Spec 0035. A mailbox: a reply takes the email options (CC, BCC, subject, quote) and messages carry their mail side. Absent on other channels.'
+          x-omitempty: true
     WidgetVisitor:
       type: object
       description: Spec 0028. The web widget visitor of the conversation's contact. Only in GET /conversations/{id}, and only for web widget conversations whose contact has used the widget.

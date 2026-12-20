@@ -33,6 +33,7 @@ import {
   InboxLimitReachedError,
   InboxNameTakenError,
   InvalidMemberError,
+  MailboxRejectedError,
   NoActiveTenantError,
   NotConnectedError,
   NotFoundError,
@@ -98,6 +99,11 @@ const CODES: Record<string, () => Error> = {
   not_connected: () => new NotConnectedError(),
   capability_unsupported: () => new CapabilityUnsupportedError(),
   stale_connection: () => new StaleConnectionError(),
+  email_imap_login_failed: () => new MailboxRejectedError('imapLogin'),
+  email_smtp_login_failed: () => new MailboxRejectedError('smtpLogin'),
+  email_server_unreachable: () => new MailboxRejectedError('unreachable'),
+  email_private_network: () => new MailboxRejectedError('privateNetwork'),
+  email_insecure_connection: () => new MailboxRejectedError('insecure'),
 };
 
 /** Translates a failed response (problem+json) into a domain error. */
@@ -242,6 +248,7 @@ export class HttpInboxesApiAdapter implements InboxesApiPort {
           webhookVerification: caps.webhook_verification === true,
           maxTextLength: int(caps.max_text_length),
           webhookRegistration: caps.webhook_registration === true,
+          email: caps.email === true,
         },
         fields: (p.fields as unknown[]).map((f) => {
           if (!isRec(f) || !str(f.key)) throw bad(res);

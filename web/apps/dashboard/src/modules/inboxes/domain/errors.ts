@@ -109,6 +109,14 @@ export class CredentialsMissingPermissionError extends InboxesError {
     super('CredentialsMissingPermissionError', 'credentials missing permission');
   }
 }
+/** Why a mail server refused a mailbox (spec 0035). */
+export type MailboxRejection = 'imapLogin' | 'smtpLogin' | 'unreachable' | 'privateNetwork' | 'insecure';
+/** A mail server refused the mailbox: which one and why, so the admin knows what to fix. */
+export class MailboxRejectedError extends InboxesError {
+  constructor(readonly reason: MailboxRejection) {
+    super('MailboxRejectedError', `mailbox rejected: ${reason}`);
+  }
+}
 /** The inbox is disconnected: it is reconnected, not given a new token. */
 export class NotConnectedError extends InboxesError {
   constructor() {

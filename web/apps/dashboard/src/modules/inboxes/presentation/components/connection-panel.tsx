@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { formatDateTime } from '@/shared/i18n/format';
 import { type Message, useTranslateMessage } from '@/shared/i18n/message';
 
+import { EMAIL_INTERNAL_CONFIG } from '../../domain/email';
 import type { Inbox, Provider } from '../../domain/inbox';
 import { useProviderText } from '../view-models/provider-text';
 import { CopyField } from './copy-field';
@@ -52,7 +53,9 @@ export function ConnectionPanel(props: ConnectionPanelProps) {
   // What the channel reported about the account (a WhatsApp number's display number and name):
   // config entries that are not fields the admin typed.
   const typed = new Set(provider?.fields.map((f) => f.key));
-  const reported = provider ? Object.entries(c.config ?? {}).filter(([k, v]) => !typed.has(k) && v !== '') : [];
+  const reported = provider
+    ? Object.entries(c.config ?? {}).filter(([k, v]) => !typed.has(k) && v !== '' && !EMAIL_INTERNAL_CONFIG.includes(k))
+    : [];
   const secrets = provider?.fields.filter((f) => f.kind === 'secret' && !f.generated) ?? [];
   const registers = provider?.capabilities.webhookRegistration === true;
   return (
@@ -110,7 +113,7 @@ export function ConnectionPanel(props: ConnectionPanelProps) {
         {!canManage ? <p className="text-muted-foreground">{t('inboxes.connection.adminOnly')}</p> : null}
       </SectionCard>
 
-      {canManage && live && c.status === 'active' ? (
+      {canManage && live && c.status === 'active' && !provider?.capabilities.email ? (
         <SectionCard title={t('inboxes.connection.webhook')}>
           <WebhookUrl url={c.webhookUrl} registered={registers} />
           {registers ? <Registration {...props} /> : null}

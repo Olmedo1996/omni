@@ -164,6 +164,10 @@ func toConversation(v app.View) Conversation {
 			typing := true
 			out.Channel.Typing = &typing
 		}
+		if c.Email {
+			email := true
+			out.Channel.Email = &email
+		}
 	}
 	if w := v.Visitor; w != nil {
 		out.Visitor = &WidgetVisitor{Online: w.Online, PageUrl: nonEmpty(w.PageURL), Browser: nonEmpty(w.Browser)}

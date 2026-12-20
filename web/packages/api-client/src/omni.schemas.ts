@@ -1377,6 +1377,8 @@ export interface ChannelFeatures {
   max_text_length?: number;
   /** Spec 0028. The contact sees when the agent writes (POST /conversations/{id}/typing) and the inbox hears the contact writing through conversation.typing events. Absent on other channels. */
   typing?: boolean;
+  /** Spec 0035. A mailbox: a reply takes the email options (CC, BCC, subject, quote) and messages carry their mail side. Absent on other channels. */
+  email?: boolean;
 }
 
 /**

@@ -38,10 +38,12 @@ import {
   type ConversationPage,
   type ConversationSla,
   type DeliveryStatus,
+  type EmailBody,
   type FileSettings,
   filterParams,
   type Location,
   type Message,
+  type MessageEmail,
   type MessagePage,
   type MessageTemplate,
   type OutgoingMessage,
@@ -193,6 +195,7 @@ function toConversation(res: Res, c: unknown): Conversation {
           channel: {
             templates: c.channel.templates === true,
             typing: c.channel.typing === true,
+            email: c.channel.email === true,
             maxTextLength: num(c.channel.max_text_length) ? c.channel.max_text_length : null,
           },
         }
@@ -321,6 +324,25 @@ function toMessage(res: Res, m: unknown): Message {
     attachments: Array.isArray(m.attachments) ? m.attachments.flatMap(toAttachment) : [],
     location: toLocation(m.location),
     mentionIds: Array.isArray(m.mention_ids) ? m.mention_ids.filter(str) : [],
+    email: toMessageEmail(m.email),
+  };
+}
+
+function toMessageEmail(e: unknown): MessageEmail | null {
+  if (!isRec(e)) return null;
+  const list = (v: unknown) => (Array.isArray(v) ? v.filter(str) : []);
+  return {
+    subject: str(e.subject) ? e.subject : '',
+    from: str(e.from) ? e.from : '',
+    fromName: str(e.from_name) ? e.from_name : '',
+    to: list(e.to),
+    cc: list(e.cc),
+    bcc: list(e.bcc),
+    autoReply: e.auto_reply === true,
+    bounce: e.bounce === true,
+    hasHtml: e.has_html === true,
+    hasRemoteImages: e.has_remote_images === true,
+    quotePrevious: e.quote_previous === true,
   };
 }
 
@@ -425,6 +447,15 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
     );
   }
 
+  async messageEmail(id: string, messageId: string): Promise<EmailBody> {
+    // customFetch keeps this call out of the initial bundle (ADR-0023).
+    const res = await customFetch<Res>(`/api/v1/conversations/${id}/messages/${messageId}/email`);
+    ensure(res, 200);
+    const d = res.data as unknown;
+    if (!isRec(d) || !str(d.html)) throw bad(res);
+    return { html: d.html, hasRemoteImages: d.has_remote_images === true };
+  }
+
   async send(id: string, message: OutgoingMessage): Promise<Message> {
     const res = await sendConversationMessage(
       id,
@@ -444,6 +475,18 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
             ...(message.body !== '' || !message.attachmentIds?.length ? { body: message.body } : {}),
             ...(message.attachmentIds?.length ? { attachment_ids: message.attachmentIds } : {}),
             ...(message.mentionIds?.length ? { mention_ids: message.mentionIds } : {}),
+            ...(message.email
+              ? {
+                  email: {
+                    ...(message.email.cc ? { cc: message.email.cc } : {}),
+                    ...(message.email.bcc ? { bcc: message.email.bcc } : {}),
+                    ...(message.email.subject !== undefined ? { subject: message.email.subject } : {}),
+                    ...(message.email.quotePrevious !== undefined
+                      ? { quote_previous: message.email.quotePrevious }
+                      : {}),
+                  },
+                }
+              : {}),
             client_message_id: message.clientMessageId,
             last_seen_seq: message.lastSeenSeq,
           },

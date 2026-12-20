@@ -726,6 +726,9 @@ type BulkSummary struct {
 
 // ChannelFeatures What the channel of the conversation can send (spec 0020), so the composer offers only that. Only in GET /conversations/{id}.
 type ChannelFeatures struct {
+	// Email Spec 0035. A mailbox: a reply takes the email options (CC, BCC, subject, quote) and messages carry their mail side. Absent on other channels.
+	Email *bool `json:"email,omitempty"`
+
 	// MaxTextLength Most characters of a free text message on this channel; absent when the channel sets none.
 	MaxTextLength *int `json:"max_text_length,omitempty"`
 
