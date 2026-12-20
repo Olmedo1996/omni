@@ -487,6 +487,18 @@ type MessageEmail struct {
 	CreatedAt       time.Time
 }
 
+type MfaChallenge struct {
+	TokenHash           []byte
+	UserID              uuid.UUID
+	Mode                string
+	PasswordFingerprint []byte
+	Attempts            int16
+	UserAgent           pgtype.Text
+	Ip                  *netip.Addr
+	CreatedAt           time.Time
+	ExpiresAt           time.Time
+}
+
 type Notification struct {
 	ID             uuid.UUID
 	TenantID       uuid.UUID
@@ -728,6 +740,7 @@ type TenantAuthSetting struct {
 	RequireGroup         bool
 	Version              int32
 	UpdatedAt            time.Time
+	MfaRequired          bool
 }
 
 type User struct {
@@ -739,6 +752,24 @@ type User struct {
 	EmailVerifiedAt *time.Time
 	Locale          string
 	TimeZone        string
+}
+
+type UserMfa struct {
+	UserID           uuid.UUID
+	SecretCiphertext []byte
+	SecretKeyID      int16
+	EnabledAt        *time.Time
+	LastUsedStep     int64
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}
+
+type UserMfaBackupCode struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	CodeHash  []byte
+	UsedAt    *time.Time
+	CreatedAt time.Time
 }
 
 type WebchatConversation struct {
