@@ -38,6 +38,8 @@ func tenancyModule() Module {
 			{ID: "updateMember", Class: Tenant, PathIDs: map[string]Ref{"user_id": member},
 				Body: body(map[string]any{"role": "supervisor"})},
 			{ID: "removeMember", Class: Tenant, PathIDs: map[string]Ref{"user_id": member}},
+			{ID: "resetMemberMFA", Class: Tenant, PathIDs: map[string]Ref{"user_id": member},
+				ReadOnly: "it changes only the person's own global rows (two-step sign-in, sessions), never a company's (spec 0036)"},
 			{ID: "leaveTenant", Class: Tenant},
 			{ID: "listInvitations", Class: Tenant},
 			{ID: "createInvitation", Class: Tenant,

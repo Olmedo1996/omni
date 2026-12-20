@@ -52,6 +52,23 @@ export class SsoRequiredError extends Error {
   }
 }
 
+/**
+ * The password was right and the login needs a second step (spec 0036): the code of the
+ * authenticator app (`verify`), or setting the app up first because a company requires it
+ * (`enroll`). Not a failure: the login page shows the second step.
+ */
+export class MfaRequiredError extends Error {
+  readonly challenge: string;
+  readonly mode: 'verify' | 'enroll';
+
+  constructor(challenge: string, mode: 'verify' | 'enroll') {
+    super('second step required');
+    this.name = 'MfaRequiredError';
+    this.challenge = challenge;
+    this.mode = mode;
+  }
+}
+
 /** The session ended (expired, revoked or logged out elsewhere) in the middle of use. */
 export { UnauthenticatedError } from '@/shared/http/api-error';
 

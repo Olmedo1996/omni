@@ -485,6 +485,25 @@ type SettingsView struct {
 	// provider: turning on "SSO only" needs it.
 	SessionIsSSO bool
 	RedirectURL  string
+	// Spec 0036: members without two-step sign-in, and whether the admin's own session may
+	// require it (it is on, or the session came from a provider).
+	MembersWithoutMFA int
+	CanRequireMFA     bool
+}
+
+// mfaView fills the two-step fields of a view, in the company's transaction.
+func (s *Service) mfaView(ctx context.Context, a Actor, out *SettingsView) error {
+	ids, err := s.d.Tenancy.MemberIDsTx(ctx, a.TenantID)
+	if err != nil {
+		return err
+	}
+	on, err := s.d.Identity.MFAEnabledAmongTx(ctx, ids)
+	if err != nil {
+		return err
+	}
+	out.MembersWithoutMFA = len(ids) - len(on)
+	out.CanRequireMFA = a.Session.OIDC || a.Session.MFAEnabled
+	return nil
 }
 
 // GetSettings returns the company's sign-in settings.
@@ -503,8 +522,10 @@ func (s *Service) GetSettings(ctx context.Context) (SettingsView, error) {
 		if out.ActiveProviders, err = s.d.Repo.CountActiveTestedProviders(ctx, a.TenantID); err != nil {
 			return err
 		}
-		out.VerifiedDomains, err = s.d.Repo.CountVerifiedDomains(ctx, a.TenantID)
-		return err
+		if out.VerifiedDomains, err = s.d.Repo.CountVerifiedDomains(ctx, a.TenantID); err != nil {
+			return err
+		}
+		return s.mfaView(ctx, a, &out)
 	})
 	out.SessionIsSSO = a.Session.OIDC && a.Session.TenantID == a.TenantID.String()
 	out.RedirectURL = s.RedirectURL()
@@ -539,6 +560,11 @@ func (s *Service) UpdateSettings(ctx context.Context, in domain.Settings) (Setti
 		if out.VerifiedDomains, err = s.d.Repo.CountVerifiedDomains(ctx, a.TenantID); err != nil {
 			return err
 		}
+		// Spec 0036: requiring two-step sign-in needs it on (or a session of the company's
+		// provider, which asks its own), so whoever turns it on is never locked out.
+		if in.MFARequired && !cur.MFARequired && !a.Session.OIDC && !a.Session.MFAEnabled {
+			return domain.ErrMFARequiredForAdmin
+		}
 		if in.Restricted() {
 			if out.ActiveProviders == 0 || out.VerifiedDomains == 0 {
 				return domain.ErrWouldLockOut
@@ -556,14 +582,15 @@ func (s *Service) UpdateSettings(ctx context.Context, in domain.Settings) (Setti
 		}
 		in.Version = v
 		out.Settings = in
-		return nil
+		return s.mfaView(ctx, a, &out)
 	})
 	if err != nil {
 		return SettingsView{}, err
 	}
 	s.forget(a.TenantID)
 	s.event(ctx, "tenant.auth_settings_changed", "ok", uid("tenant_id", a.TenantID), uid("actor_user_id", a.UserID),
-		slog.Bool("sso_only", in.SSOOnly), slog.Bool("password_login_enabled", in.PasswordLoginEnabled))
+		slog.Bool("sso_only", in.SSOOnly), slog.Bool("password_login_enabled", in.PasswordLoginEnabled),
+		slog.Bool("mfa_required", in.MFARequired))
 	out.SessionIsSSO = a.Session.OIDC && a.Session.TenantID == a.TenantID.String()
 	out.RedirectURL = s.RedirectURL()
 	return out, nil

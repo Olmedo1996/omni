@@ -12,12 +12,20 @@
 // - A 403 sso_required (spec 0022: the company signs its people in with its own provider and
 //   this session was not opened by it) is handed to the handler the app installs, with the
 //   meta.start_url of the problem, so whichever module asked, the browser goes to sign in.
+// - A 403 mfa_enrollment_required (spec 0036: the company requires two-step sign-in and this
+//   person has none) is handed to its handler, so the browser goes to set it up.
 
 const CSRF_COOKIES = ['__Host-omni_csrf', 'omni_csrf'];
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 let expectedTenant: string | null = null;
 let onSsoRequired: ((startUrl: string) => void) | null = null;
+let onMfaEnrollmentRequired: (() => void) | null = null;
+
+/** Sets (or clears, with null) what to do with a 403 mfa_enrollment_required. */
+export function setMfaEnrollmentRequiredHandler(handler: (() => void) | null): void {
+  onMfaEnrollmentRequired = handler;
+}
 
 /** Sets (or clears, with null) what to do with the start_url of a 403 sso_required. */
 export function setSsoRequiredHandler(handler: ((startUrl: string) => void) | null): void {
@@ -58,6 +66,9 @@ export async function customFetch<T>(url: string, options: RequestInit = {}): Pr
     typeof data.meta?.start_url === 'string'
   ) {
     onSsoRequired(data.meta.start_url);
+  }
+  if (res.status === 403 && onMfaEnrollmentRequired && data?.code === 'mfa_enrollment_required') {
+    onMfaEnrollmentRequired();
   }
   return { data, status: res.status, headers: res.headers } as T;
 }

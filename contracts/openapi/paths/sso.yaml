@@ -211,7 +211,7 @@ authSettings:
             schema:
               $ref: ../schemas/problem.yaml#/Problem
       '409':
-        description: 'Codes: version_conflict, would_lock_out (no active tested provider or verified domain), sso_session_required (your session was not opened by this company''s provider). Also active_tenant_changed
+        description: 'Codes: version_conflict, would_lock_out (no active tested provider or verified domain), sso_session_required (your session was not opened by this company''s provider), mfa_required_for_admin (turn on two-step sign-in for yourself before requiring it). Also active_tenant_changed
           when X-Omni-Tenant names another company than the session''s active one.'
         content:
           application/problem+json:

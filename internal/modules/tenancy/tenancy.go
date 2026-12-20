@@ -189,6 +189,12 @@ func MemberFrom(ctx context.Context) (Member, bool) { return app.MemberFrom(ctx)
 // network call and before locking rows of your own.
 func (m *Module) LockTenantTx(ctx context.Context) error { return m.svc.LockTenantTx(ctx) }
 
+// MemberIDsTx returns the user ids of the company's members (the sso module counts who lacks
+// two-step sign-in, spec 0036).
+func (m *Module) MemberIDsTx(ctx context.Context, tenantID uuid.UUID) ([]uuid.UUID, error) {
+	return m.svc.MemberIDsTx(ctx, tenantID)
+}
+
 // RolesByUsersTx returns the role of each of ids that is a member of the company of ctx;
 // people who are not members are absent from the map.
 func (m *Module) RolesByUsersTx(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Role, error) {

@@ -19,7 +19,12 @@ func (CleanupArgs) Kind() string { return "identity.cleanup_auth" }
 // Cleaner is the cleanup use case (*app.Service).
 type Cleaner interface {
 	Cleanup(ctx context.Context) (sessions, tokens int64, err error)
+	// ReencryptMFASecrets re-seals two-step secrets sealed with an old key (spec 0036 §8).
+	ReencryptMFASecrets(ctx context.Context, limit int32) (int, error)
 }
+
+// reencryptBatch bounds the secrets re-sealed per run; the next day goes on.
+const reencryptBatch = 1000
 
 type cleanupWorker struct {
 	river.WorkerDefaults[CleanupArgs]
@@ -32,7 +37,12 @@ func (w *cleanupWorker) Work(ctx context.Context, _ *river.Job[CleanupArgs]) err
 	if err != nil {
 		return err
 	}
-	w.logger.InfoContext(ctx, "auth cleanup", slog.Int64("sessions_deleted", sessions), slog.Int64("tokens_deleted", tokens))
+	resealed, err := w.c.ReencryptMFASecrets(ctx, reencryptBatch)
+	if err != nil {
+		return err
+	}
+	w.logger.InfoContext(ctx, "auth cleanup", slog.Int64("sessions_deleted", sessions), slog.Int64("tokens_deleted", tokens),
+		slog.Int("mfa_secrets_resealed", resealed))
 	return nil
 }
 

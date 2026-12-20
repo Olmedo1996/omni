@@ -138,6 +138,45 @@ describe('/settings/members', () => {
     await waitFor(() => expect(screen.queryByText('eva@example.com')).not.toBeInTheDocument());
   });
 
+  it('admins see who has two-step sign-in and reset it after confirming (spec 0036)', async () => {
+    let reset = 0;
+    let other = false;
+    server.use(
+      ...as('admin'),
+      http.get('*/api/v1/tenant/members', () =>
+        HttpResponse.json({
+          items: [
+            { ...ANA, mfa_enabled: false },
+            { ...EVA, mfa_enabled: reset === 0 },
+          ],
+        }),
+      ),
+      getListInvitationsMockHandler({ items: [] }),
+      http.post(`*/api/v1/tenant/members/${EVA.user_id}/mfa/reset`, () => {
+        if (other) return problem(409, 'mfa_other_companies');
+        reset++;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderApp('/settings/members');
+    const user = userEvent.setup();
+    expect(await screen.findByRole('columnheader', { name: '2 pasos' })).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Restablecer 2 pasos' }));
+    expect(
+      screen.getByRole('alertdialog', { name: '¿Restablecer la verificación en dos pasos de Eva?' }),
+    ).toBeInTheDocument();
+    other = true;
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Restablecer 2 pasos' }));
+    expect(await screen.findByText(/Pertenece a otras empresas/)).toBeInTheDocument();
+
+    other = false;
+    await user.click(screen.getByRole('button', { name: 'Restablecer 2 pasos' }));
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Restablecer 2 pasos' }));
+    expect(await screen.findByText('Verificación en dos pasos restablecida.')).toBeInTheDocument();
+    expect(reset).toBe(1);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Restablecer 2 pasos' })).not.toBeInTheDocument());
+  });
+
   it('agents only see the list and can leave after confirming', async () => {
     let left = false;
     server.use(

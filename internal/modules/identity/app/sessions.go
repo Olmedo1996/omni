@@ -22,6 +22,9 @@ type Authenticated struct {
 	AuthMethod      string
 	AuthTenantID    uuid.UUID
 	AuthenticatedAt time.Time
+	// MFAEnabled says whether the person has two-step sign-in on: the sso module denies a
+	// company that requires it to a password session without it (spec 0036).
+	MFAEnabled bool
 }
 
 // Authenticate resolves a session token (spec 0003 §4 "Petición autenticada"): one
@@ -41,6 +44,7 @@ func (s *Service) Authenticate(ctx context.Context, token string) (Authenticated
 		a = Authenticated{
 			UserID: sess.UserID, SessionID: sess.ID, ActiveTenantID: sess.ActiveTenantID,
 			AuthMethod: sess.AuthMethod, AuthTenantID: sess.AuthTenantID, AuthenticatedAt: sess.CreatedAt,
+			MFAEnabled: sess.MFAEnabled,
 		}
 		if now.Sub(sess.LastSeenAt) >= domain.SessionTouchEvery {
 			return s.d.Sessions.Touch(ctx, sess.ID, now)

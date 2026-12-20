@@ -76,7 +76,11 @@ func linkPurpose(kind EmailKind) (domain.TokenPurpose, bool) {
 
 // link is the dashboard page of the email: APP_PUBLIC_URL + path (+ ?token=).
 func (s *Service) link(kind EmailKind, token string) string {
-	path := map[EmailKind]string{EmailVerification: "/verify-email", EmailPasswordReset: "/reset-password", EmailFinishSignup: "/reset-password", EmailAccountExists: "/login"}[kind]
+	path := map[EmailKind]string{
+		EmailVerification: "/verify-email", EmailPasswordReset: "/reset-password", EmailFinishSignup: "/reset-password",
+		EmailAccountExists: "/login", EmailMFAEnabled: "/settings/profile", EmailMFADisabled: "/settings/profile",
+		EmailMFAReset: "/settings/profile", EmailMFABackupCodeUsed: "/settings/profile",
+	}[kind]
 	if token == "" {
 		return s.d.PublicURL + path
 	}

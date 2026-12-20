@@ -5,6 +5,7 @@ package identity_test
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"io"
 	"log/slog"
 	"strings"
@@ -19,8 +20,10 @@ import (
 	identityjobs "github.com/Olmedo1996/omni/internal/modules/identity/adapters/jobs"
 	identitymail "github.com/Olmedo1996/omni/internal/modules/identity/adapters/mail"
 	"github.com/Olmedo1996/omni/internal/modules/identity/adapters/postgres"
+	"github.com/Olmedo1996/omni/internal/modules/identity/adapters/qr"
 	"github.com/Olmedo1996/omni/internal/modules/identity/app"
 	"github.com/Olmedo1996/omni/internal/modules/identity/domain"
+	"github.com/Olmedo1996/omni/internal/platform/credcrypt"
 	"github.com/Olmedo1996/omni/internal/platform/id"
 	"github.com/Olmedo1996/omni/internal/platform/jobs"
 	"github.com/Olmedo1996/omni/internal/platform/mail/mailtest"
@@ -92,6 +95,7 @@ func newEnv(t *testing.T, mutate ...func(*app.Deps)) *env {
 		Enqueuer: identityjobs.Enqueuer{Jobs: client}, Mailer: identitymail.Mailer{Sender: e.mail},
 		DummyHash: sync.OnceValue(func() string { return crypto.HashWith("dummy-password", crypto.DefaultParams) }), SignupEnabled: true,
 		PublicURL: "https://app.example.com", DevUserPassword: "omni-dev-password", LogKey: []byte("log-key"),
+		MFA: postgres.MFA{}, Keyring: testKeyring(t), QR: qr.SVG,
 	}
 	for _, m := range mutate {
 		m(&e.deps)
@@ -175,4 +179,18 @@ func (e *env) userByEmail(email string) (domain.User, error) {
 		return err
 	})
 	return u, err
+}
+
+// testKeyring seals the two-step secrets with a fixed test key.
+func testKeyring(t *testing.T) *credcrypt.Keyring {
+	t.Helper()
+	k, err := credcrypt.NewKeyring("1:" + base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{7}, 32)))
+	require.NoError(t, err)
+	return k
+}
+
+// credcryptWithTwoKeys has the test key as 1 and a new current key 2.
+func credcryptWithTwoKeys() (*credcrypt.Keyring, error) {
+	return credcrypt.NewKeyring("2:" + base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{9}, 32)) +
+		",1:" + base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{7}, 32)))
 }

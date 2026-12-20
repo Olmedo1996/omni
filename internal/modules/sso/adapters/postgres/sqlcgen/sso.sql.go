@@ -239,7 +239,7 @@ func (q *Queries) GetProvider(ctx context.Context, arg GetProviderParams) (GetPr
 const getSettings = `-- name: GetSettings :one
 
 SELECT password_login_enabled, sso_only, sso_applies_to_admins, sso_session_max_hours, auto_provision,
-       default_role, role_mapping, require_group, version
+       default_role, role_mapping, require_group, mfa_required, version
 FROM tenant_auth_settings
 WHERE tenant_id = $1
 `
@@ -253,6 +253,7 @@ type GetSettingsRow struct {
 	DefaultRole          string
 	RoleMapping          []byte
 	RequireGroup         bool
+	MfaRequired          bool
 	Version              int32
 }
 
@@ -269,6 +270,7 @@ func (q *Queries) GetSettings(ctx context.Context, tenantID uuid.UUID) (GetSetti
 		&i.DefaultRole,
 		&i.RoleMapping,
 		&i.RequireGroup,
+		&i.MfaRequired,
 		&i.Version,
 	)
 	return i, err
@@ -464,6 +466,35 @@ func (q *Queries) ListDomains(ctx context.Context, tenantID uuid.UUID) ([]Tenant
 	return items, nil
 }
 
+const listMFARequiringTenants = `-- name: ListMFARequiringTenants :many
+SELECT s.tenant_id FROM tenant_auth_settings s
+WHERE s.mfa_required
+  AND s.tenant_id IN (SELECT m.tenant_id FROM memberships m WHERE m.user_id = $1)
+ORDER BY s.tenant_id
+`
+
+// Spec 0036, inside tx.ForUser: the auth_settings_read_own policy shows only the settings of
+// the person's own companies; the subquery says the same thing explicitly.
+func (q *Queries) ListMFARequiringTenants(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listMFARequiringTenants, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var tenant_id uuid.UUID
+		if err := rows.Scan(&tenant_id); err != nil {
+			return nil, err
+		}
+		items = append(items, tenant_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listProviders = `-- name: ListProviders :many
 SELECT id, tenant_id, kind, display_name, issuer, client_id, client_secret_enc, client_secret_key_id,
        secret_updated_at, scopes, groups_claim, hosted_domain, status, tested_at, version, created_at, updated_at
@@ -610,7 +641,7 @@ const lockSettings = `-- name: LockSettings :one
 INSERT INTO tenant_auth_settings (tenant_id) VALUES ($1)
 ON CONFLICT (tenant_id) DO UPDATE SET tenant_id = EXCLUDED.tenant_id
 RETURNING password_login_enabled, sso_only, sso_applies_to_admins, sso_session_max_hours, auto_provision,
-          default_role, role_mapping, require_group, version
+          default_role, role_mapping, require_group, mfa_required, version
 `
 
 type LockSettingsRow struct {
@@ -622,6 +653,7 @@ type LockSettingsRow struct {
 	DefaultRole          string
 	RoleMapping          []byte
 	RequireGroup         bool
+	MfaRequired          bool
 	Version              int32
 }
 
@@ -639,6 +671,7 @@ func (q *Queries) LockSettings(ctx context.Context, tenantID uuid.UUID) (LockSet
 		&i.DefaultRole,
 		&i.RoleMapping,
 		&i.RequireGroup,
+		&i.MfaRequired,
 		&i.Version,
 	)
 	return i, err
@@ -767,8 +800,8 @@ UPDATE tenant_auth_settings
 SET password_login_enabled = $1, sso_only = $2,
     sso_applies_to_admins = $3, sso_session_max_hours = $4,
     auto_provision = $5, default_role = $6, role_mapping = $7,
-    require_group = $8, version = version + 1, updated_at = $9::timestamptz
-WHERE tenant_id = $10 AND version = $11
+    require_group = $8, mfa_required = $9, version = version + 1, updated_at = $10::timestamptz
+WHERE tenant_id = $11 AND version = $12
 RETURNING version
 `
 
@@ -781,6 +814,7 @@ type UpdateSettingsParams struct {
 	DefaultRole          string
 	RoleMapping          []byte
 	RequireGroup         bool
+	MfaRequired          bool
 	Now                  time.Time
 	TenantID             uuid.UUID
 	Version              int32
@@ -796,6 +830,7 @@ func (q *Queries) UpdateSettings(ctx context.Context, arg UpdateSettingsParams) 
 		arg.DefaultRole,
 		arg.RoleMapping,
 		arg.RequireGroup,
+		arg.MfaRequired,
 		arg.Now,
 		arg.TenantID,
 		arg.Version,

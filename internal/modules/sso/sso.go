@@ -111,6 +111,12 @@ func (m *Module) SignupNeedsSSO(ctx context.Context, email string) (bool, error)
 	return m.svc.SignupNeedsSSO(ctx, email)
 }
 
+// MFARequiredBy returns the companies of a person that require two-step sign-in (spec
+// 0036). identity.SetMFAPolicy takes it.
+func (m *Module) MFARequiredBy(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+	return m.svc.MFARequiredBy(ctx, userID)
+}
+
 // Middleware denies every action on the active company when the company requires its
 // provider and the session was not opened by it (403 sso_required with meta.start_url).
 // Mount it after tenancy's middleware. Requests that do not act on the company still
@@ -120,7 +126,24 @@ func (m *Module) Middleware() func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			mem, ok := tenancy.MemberFrom(r.Context())
 			p, signedIn := auth.PrincipalFrom(r.Context())
-			if !ok || !signedIn || !m.deps.Enabled {
+			if !ok || !signedIn {
+				next.ServeHTTP(w, r)
+				return
+			}
+			// Spec 0036: a company that requires two-step sign-in denies its actions to a password
+			// session of someone without it; the person can still reach their profile to set it up.
+			needs, err := m.svc.NeedsMFA(r.Context(), mem.TenantID, sessionOf(p))
+			if err != nil {
+				httpx.WriteError(w, r, m.deps.Logger, httpx.ServiceUnavailable(err))
+				return
+			}
+			if needs {
+				e := httpx.NewError(http.StatusForbidden, "mfa_enrollment_required", "Your company requires two-step sign-in. Set it up in your profile.")
+				r = r.WithContext(tenancy.WithAccessDenied(r.Context(), e))
+				next.ServeHTTP(w, r)
+				return
+			}
+			if !m.deps.Enabled {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -140,7 +163,7 @@ func (m *Module) Middleware() func(http.Handler) http.Handler {
 }
 
 func sessionOf(p auth.Principal) domain.Session {
-	s := domain.Session{OIDC: p.AuthMethod == identity.AuthOIDC, AuthenticatedAt: p.AuthenticatedAt}
+	s := domain.Session{OIDC: p.AuthMethod == identity.AuthOIDC, AuthenticatedAt: p.AuthenticatedAt, MFAEnabled: p.MFAEnabled}
 	if p.AuthTenantID != uuid.Nil {
 		s.TenantID = p.AuthTenantID.String()
 	}

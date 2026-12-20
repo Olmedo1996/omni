@@ -22,3 +22,5 @@ b6e319c1c040a89e1eddd19b7237a30e59c572e7:internal/modules/tenancy/helpers_integr
 123b222a57053a4eed7602378f9fde0724031cf0:internal/platform/config/auth_test.go:generic-api-key:18
 # Clave de cifrado de prueba (base64 de "0123456789abcdef..." ) en un test de `omni config` (no es un secreto real; spec 0025).
 e233fb493be0eea12c05fc7dd322074c88db7da7:cmd/omni/ops_test.go:generic-api-key:43
+# Clave de prueba del RFC 6238 ("12345678901234567890" en base32) en un test de TOTP (no es un secreto real; spec 0036).
+9f2569b43c248b0f3d4a10f95569f4c74e0f4403:internal/modules/identity/domain/mfa_test.go:generic-api-key:79

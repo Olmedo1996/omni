@@ -90,6 +90,8 @@ type ActiveSession struct {
 	AuthMethod   string
 	AuthTenantID uuid.UUID
 	CreatedAt    time.Time
+	// MFAEnabled says whether the person has two-step sign-in on (spec 0036).
+	MFAEnabled bool
 }
 
 // Sessions is the sessions repository. Every method runs in the transaction of ctx.

@@ -154,6 +154,13 @@ login:
       '200':
         description: 'Logged in: the user, with the session and CSRF cookies.'
         content: *id001
+      '202':
+        description: 'Right password, second step needed (spec 0036): no cookies yet. Send the code to
+          loginMFA with the challenge.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/auth.yaml#/LoginChallenge
       '401':
         description: Wrong email or password (code invalid_credentials). Same body and timing whether
           or not the account exists.
@@ -331,6 +338,255 @@ revokeOtherSessions:
         $ref: ../responses/errors.yaml#/Unauthorized
       '403':
         $ref: ../responses/errors.yaml#/Forbidden
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+loginMFA:
+  post:
+    operationId: loginMFA
+    summary: Second step of a login
+    description: Finishes a login with the code of the authenticator app or a backup code, and sets the
+      session cookies like login. In mode enroll the code confirms the app just set up and the backup
+      codes come back once (spec 0036).
+    tags:
+    - identity
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/auth.yaml#/LoginMFARequest
+    responses:
+      '200':
+        description: Logged in.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/auth.yaml#/LoginMFAResult
+      '401':
+        description: Wrong code (code invalid_mfa_code), or the challenge is unknown, used, expired, out
+          of tries or of a password that changed (code mfa_challenge_expired), so sign in again.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+loginMFAEnroll:
+  post:
+    operationId: loginMFAEnroll
+    summary: Set the app up during a login
+    description: For a challenge in mode enroll, makes a new secret and returns its QR code, without
+      spending a try. The code then goes to loginMFA.
+    tags:
+    - identity
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/auth.yaml#/LoginMFAEnrollRequest
+    responses:
+      '200':
+        description: What the authenticator app needs.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/auth.yaml#/MFASetup
+      '401':
+        description: The challenge is unknown, expired or not in mode enroll (code mfa_challenge_expired).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+mfa:
+  get:
+    operationId: getMFA
+    summary: Two-step sign-in status
+    tags:
+    - identity
+    responses:
+      '200':
+        description: The status of the current user.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/auth.yaml#/MFAStatus
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  post:
+    operationId: startMFA
+    summary: Start setting two-step sign-in up
+    description: Checks the password and makes a new pending secret (replacing a pending one). Requires
+      X-CSRF-Token.
+    tags:
+    - identity
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/auth.yaml#/MFAStartRequest
+    responses:
+      '200':
+        description: What the authenticator app needs.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/auth.yaml#/MFASetup
+      '401':
+        description: Not signed in, or wrong password (code invalid_credentials).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '409':
+        description: Two-step sign-in is already on (code mfa_already_enabled).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+disableMFA:
+  post:
+    operationId: disableMFA
+    summary: Turn two-step sign-in off
+    description: Needs the password and a code of the app or a backup code; closes the other sessions.
+      Requires X-CSRF-Token.
+    tags:
+    - identity
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/auth.yaml#/MFADisableRequest
+    responses:
+      '204': *id003
+      '401':
+        description: Not signed in, wrong password (code invalid_credentials) or wrong code (code
+          invalid_mfa_code).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '409':
+        description: Two-step sign-in is off (code mfa_not_enabled), or a company of the person requires
+          it (code mfa_required_by_tenant).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+verifyMFA:
+  post:
+    operationId: verifyMFA
+    summary: Confirm the setup with a code
+    description: Turns two-step sign-in on with a code of the app, closes the other sessions and returns
+      the backup codes once. Requires X-CSRF-Token.
+    tags:
+    - identity
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/auth.yaml#/MFACodeRequest
+    responses:
+      '200':
+        description: Two-step sign-in is on.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/auth.yaml#/BackupCodes
+      '401':
+        description: Not signed in, or wrong code (code invalid_mfa_code).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '409':
+        description: No setup pending (code mfa_not_pending) or already on (code mfa_already_enabled).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+regenerateBackupCodes:
+  post:
+    operationId: regenerateBackupCodes
+    summary: New backup codes
+    description: Replaces the backup codes after a code of the app; the old ones stop working. Requires
+      X-CSRF-Token.
+    tags:
+    - identity
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/auth.yaml#/MFACodeRequest
+    responses:
+      '200':
+        description: The new codes, shown once.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/auth.yaml#/BackupCodes
+      '401':
+        description: Not signed in, or wrong code (code invalid_mfa_code).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '409':
+        description: Two-step sign-in is off (code mfa_not_enabled).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
       '429':
         $ref: ../responses/errors.yaml#/TooManyRequests
       '503':

@@ -29,6 +29,9 @@ type Principal struct {
 	AuthMethod      string
 	AuthTenantID    uuid.UUID
 	AuthenticatedAt time.Time
+	// MFAEnabled says whether the person has two-step sign-in on (spec 0036): a company
+	// that requires it denies a password session of someone without it.
+	MFAEnabled bool
 }
 
 // Authenticator finds the principal of a request. ok=false means "not authenticated";

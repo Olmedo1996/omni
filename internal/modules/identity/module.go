@@ -20,6 +20,7 @@ import (
 	identityjobs "github.com/Olmedo1996/omni/internal/modules/identity/adapters/jobs"
 	identitymail "github.com/Olmedo1996/omni/internal/modules/identity/adapters/mail"
 	"github.com/Olmedo1996/omni/internal/modules/identity/adapters/postgres"
+	"github.com/Olmedo1996/omni/internal/modules/identity/adapters/qr"
 	"github.com/Olmedo1996/omni/internal/modules/identity/app"
 	"github.com/Olmedo1996/omni/internal/platform/auth"
 	"github.com/Olmedo1996/omni/internal/platform/clock"
@@ -56,7 +57,13 @@ type Deps struct {
 	Mail mail.Sender
 	// Clock defaults to the system clock.
 	Clock clock.Clock
+	// Keyring seals the secrets of two-step sign-in (spec 0036). May be nil: setting it up
+	// then answers 503.
+	Keyring Keyring
 }
+
+// Keyring seals the TOTP secrets (*credcrypt.Keyring).
+type Keyring = app.Keyring
 
 // Module wires the identity use cases and adapters.
 type Module struct {
@@ -102,7 +109,12 @@ func New(d Deps) *Module {
 		PublicURL:       strings.TrimSuffix(d.Auth.PublicOrigin(), "/"),
 		DevUserPassword: d.Auth.DevUserPassword,
 		LogKey:          d.LogKey,
+		MFA:             postgres.MFA{},
+		QR:              qr.SVG,
 	})
+	if d.Keyring != nil {
+		svc.SetKeyring(d.Keyring)
+	}
 	return &Module{svc: svc, cookies: identityhttp.Cookies{Secure: d.Auth.SecureCookies(), Secret: d.Auth.Secret}, deps: d}
 }
 

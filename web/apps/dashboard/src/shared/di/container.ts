@@ -37,6 +37,7 @@ import {
 import type { ContactsApiPort } from '@/modules/contacts/ports/contacts-api-port';
 import type { ConversationsApiPort } from '@/modules/conversations/ports/conversations-api-port';
 import { HttpIdentityApiAdapter } from '@/modules/identity/adapters/http-identity-api-adapter';
+import { installMfaRequiredRedirect } from '@/modules/identity/adapters/mfa-required';
 import { type ChangePassword, createChangePassword } from '@/modules/identity/application/use-cases/change-password';
 import { createForgotPassword, type ForgotPassword } from '@/modules/identity/application/use-cases/forgot-password';
 import { createGetCurrentUser, type GetCurrentUser } from '@/modules/identity/application/use-cases/get-current-user';
@@ -59,6 +60,7 @@ import { createSignup, type Signup } from '@/modules/identity/application/use-ca
 import { createUpdateProfile, type UpdateProfile } from '@/modules/identity/application/use-cases/update-profile';
 import { createVerifyEmail, type VerifyEmail } from '@/modules/identity/application/use-cases/verify-email';
 import type { IdentityApiPort } from '@/modules/identity/ports/identity-api-port';
+import type { MfaApiPort } from '@/modules/identity/ports/mfa-api-port';
 import {
   type AddInboxMembers,
   type ArchiveInbox,
@@ -131,6 +133,7 @@ import {
   createListMembers,
   createRemoveMember,
   createResendInvitation,
+  createResetMemberMfa,
   createRevokeInvitation,
   createUpdateTenant,
   type GetTenant,
@@ -140,6 +143,7 @@ import {
   type ListMembers,
   type RemoveMember,
   type ResendInvitation,
+  type ResetMemberMfa,
   type RevokeInvitation,
   type UpdateTenant,
 } from '@/modules/tenancy/application/use-cases/company';
@@ -176,6 +180,8 @@ import { lazyPort } from './lazy-port';
 export interface Container {
   /** The inbox calls the port directly: each one is a single request with no rule of its own. */
   conversations: ConversationsApiPort;
+  /** Two-step sign-in (spec 0036): plain calls, loaded with the pages that use them. */
+  mfa: MfaApiPort;
   /** Canned replies and macros (spec 0024): plain calls, no use cases of their own. */
   replies: RepliesApiPort;
   /** Availability and the queue of automatic assignment (spec 0027): plain calls. */
@@ -262,6 +268,7 @@ export interface Container {
     listMembers: ListMembers;
     changeRole: ChangeRole;
     removeMember: RemoveMember;
+    resetMemberMfa: ResetMemberMfa;
     leaveTenant: LeaveTenant;
     listInvitations: ListInvitations;
     invite: Invite;
@@ -293,6 +300,7 @@ export interface ContainerPorts {
   notificationsApi: NotificationsApiPort;
   webhooksApi: WebhooksApiPort;
   webchatApi: WebchatApiPort;
+  mfaApi: MfaApiPort;
   teamsApi: TeamsApiPort;
   ssoApi: SsoApiPort;
   invitationTokens: InvitationTokenStore;
@@ -375,11 +383,16 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
       lazyPort(() =>
         import('@/modules/teams/adapters/http-teams-api-adapter').then((m) => new m.HttpTeamsApiAdapter()),
       ),
+    mfaApi:
+      overrides.mfaApi ??
+      lazyPort(() => import('@/modules/identity/adapters/http-mfa-api-adapter').then((m) => new m.HttpMfaApiAdapter())),
     ssoApi: overrides.ssoApi ?? new HttpSsoApiAdapter(),
     invitationTokens: overrides.invitationTokens ?? new SessionStorageTokenStore(),
   };
   // With the real HTTP adapters, a 403 sso_required sends the browser to the company's sign-in.
   if (!overrides.ssoApi) installSsoRequiredRedirect();
+  // A 403 mfa_enrollment_required sends the person to set two-step sign-in up (spec 0036).
+  if (!overrides.identityApi) installMfaRequiredRedirect();
   // tenancy reaches the session through this port, built from identity's use cases, so neither
   // module imports the other (spec 0004 plan §7).
   const getCurrentUser = createGetCurrentUser(ports.identityApi);
@@ -395,6 +408,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
   const tokens = ports.invitationTokens;
   return {
     conversations: ports.conversationsApi,
+    mfa: ports.mfaApi,
     replies: ports.repliesApi,
     assignments: ports.assignmentsApi,
     automations: ports.automationsApi,
@@ -472,6 +486,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
       listMembers: createListMembers(api),
       changeRole: createChangeRole(api),
       removeMember: createRemoveMember(api),
+      resetMemberMfa: createResetMemberMfa(api),
       leaveTenant: createLeaveTenant(api),
       listInvitations: createListInvitations(api),
       invite: createInvite(api),

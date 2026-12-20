@@ -115,6 +115,9 @@ Member:
     joined_at:
       type: string
       format: date-time
+    mfa_enabled:
+      type: boolean
+      description: Whether they have two-step sign-in on (spec 0036). Only present for admins.
 MemberList:
   type: object
   required: [items]

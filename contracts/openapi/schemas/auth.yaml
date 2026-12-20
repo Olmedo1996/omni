@@ -100,3 +100,105 @@ SessionList:
       type: array
       items:
         $ref: "#/Session"
+LoginChallenge:
+  type: object
+  description: The password was right and the login needs a second step (spec 0036). No session yet.
+  required: [challenge, mode]
+  properties:
+    challenge:
+      type: string
+      description: Single-use token of the second step; valid 5 minutes and 5 tries.
+    mode:
+      type: string
+      enum: [verify, enroll]
+      description: verify asks a code of the app; enroll sets the app up first because a company of the
+        person requires two-step sign-in.
+LoginMFARequest:
+  type: object
+  required: [challenge]
+  properties:
+    challenge:
+      type: string
+    code:
+      type: string
+      description: The 6 digit code of the authenticator app.
+    backup_code:
+      type: string
+      description: A backup code instead of code (mode verify only).
+LoginMFAEnrollRequest:
+  type: object
+  required: [challenge]
+  properties:
+    challenge:
+      type: string
+LoginMFAResult:
+  type: object
+  description: 'Logged in: the user, and the backup codes when the step set the app up (shown once).'
+  required: [user]
+  properties:
+    user:
+      $ref: ./me.yaml#/Me
+    backup_codes:
+      type: array
+      items:
+        type: string
+MFAStatus:
+  type: object
+  required: [enabled, pending, backup_codes_left, required_by]
+  properties:
+    enabled:
+      type: boolean
+    pending:
+      type: boolean
+      description: A setup was started and no code confirmed it yet.
+    backup_codes_left:
+      type: integer
+    required_by:
+      type: array
+      description: Ids of the person's companies that require two-step sign-in.
+      items:
+        type: string
+        format: uuid
+MFASetup:
+  type: object
+  required: [otpauth_url, secret, qr_svg]
+  properties:
+    otpauth_url:
+      type: string
+      description: The otpauth:// link the QR code carries.
+    secret:
+      type: string
+      description: The secret to type by hand, in groups of four.
+    qr_svg:
+      type: string
+      description: The QR code as an SVG document (show it as an image, never as HTML).
+MFAStartRequest:
+  type: object
+  required: [password]
+  properties:
+    password:
+      type: string
+MFACodeRequest:
+  type: object
+  required: [code]
+  properties:
+    code:
+      type: string
+MFADisableRequest:
+  type: object
+  required: [password]
+  properties:
+    password:
+      type: string
+    code:
+      type: string
+    backup_code:
+      type: string
+BackupCodes:
+  type: object
+  required: [backup_codes]
+  properties:
+    backup_codes:
+      type: array
+      items:
+        type: string

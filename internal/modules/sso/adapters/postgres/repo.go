@@ -268,6 +268,7 @@ type settingsRow struct {
 	DefaultRole          string
 	RoleMapping          []byte
 	RequireGroup         bool
+	MfaRequired          bool
 	Version              int32
 }
 
@@ -275,7 +276,7 @@ func toSettings(r settingsRow) (domain.Settings, error) {
 	s := domain.Settings{
 		PasswordLoginEnabled: r.PasswordLoginEnabled, SSOOnly: r.SsoOnly, SSOAppliesToAdmins: r.SsoAppliesToAdmins,
 		SessionMaxHours: int(r.SsoSessionMaxHours), AutoProvision: r.AutoProvision, DefaultRole: r.DefaultRole,
-		RequireGroup: r.RequireGroup, Version: r.Version, RoleMapping: []domain.MappingRule{},
+		RequireGroup: r.RequireGroup, MFARequired: r.MfaRequired, Version: r.Version, RoleMapping: []domain.MappingRule{},
 	}
 	if len(r.RoleMapping) > 0 {
 		if err := json.Unmarshal(r.RoleMapping, &s.RoleMapping); err != nil {
@@ -321,7 +322,7 @@ func (Repo) UpdateSettings(ctx context.Context, tenantID uuid.UUID, s domain.Set
 			PasswordLoginEnabled: s.PasswordLoginEnabled, SsoOnly: s.SSOOnly, SsoAppliesToAdmins: s.SSOAppliesToAdmins,
 			SsoSessionMaxHours: int16(s.SessionMaxHours), //nolint:gosec // validated to 1..72 by domain.Settings
 			AutoProvision:      s.AutoProvision, DefaultRole: s.DefaultRole,
-			RoleMapping: mapping, RequireGroup: s.RequireGroup, Now: now, TenantID: tenantID, Version: s.Version,
+			RoleMapping: mapping, RequireGroup: s.RequireGroup, MfaRequired: s.MFARequired, Now: now, TenantID: tenantID, Version: s.Version,
 		})
 	})
 	switch {
@@ -406,4 +407,12 @@ func (Repo) TenantIDs(ctx context.Context) ([]uuid.UUID, error) {
 func isUnique(err error) bool {
 	var pgErr *pgconn.PgError
 	return errors.As(err, &pgErr) && pgErr.Code == "23505"
+}
+
+// MFARequiringTenants returns the person's companies that require two-step sign-in (spec
+// 0036). Inside tx.ForUser of userID.
+func (Repo) MFARequiringTenants(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+	return run(ctx, "list mfa requiring tenants", nil, func(ctx context.Context, q *sqlcgen.Queries) ([]uuid.UUID, error) {
+		return q.ListMFARequiringTenants(ctx, userID)
+	})
 }

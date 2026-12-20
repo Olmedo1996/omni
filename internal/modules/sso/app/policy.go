@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/sso/domain"
+	"github.com/Olmedo1996/omni/internal/platform/auth"
 	ptenancy "github.com/Olmedo1996/omni/internal/platform/tenancy"
 )
 
@@ -25,6 +26,34 @@ func (s *Service) Allows(ctx context.Context, tenantID uuid.UUID, role string, s
 		count(ctx, deniedTotal)
 	}
 	return ok, nil
+}
+
+// NeedsMFA reports whether a session must set two-step sign-in up before acting on its
+// active company (spec 0036). Unlike Allows it applies with SSO turned off: requiring two-step
+// sign-in does not depend on single sign-on.
+func (s *Service) NeedsMFA(ctx context.Context, tenantID uuid.UUID, sess domain.Session) (bool, error) {
+	if sess.OIDC || sess.MFAEnabled {
+		return false, nil // nothing to check: skip the read
+	}
+	st, err := s.settingsCached(ctx, tenantID)
+	if err != nil {
+		return false, err
+	}
+	return st.NeedsMFA(sess), nil
+}
+
+// MFARequiredBy returns the companies of userID that require two-step sign-in. It reads
+// them in tx.ForUser with userID as the principal (ADR-0037), so only their own companies
+// are visible. identity calls it at login, after the password was checked, and in the
+// profile with the session's own user.
+func (s *Service) MFARequiredBy(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+	ctx = auth.WithPrincipal(ctx, auth.Principal{UserID: userID})
+	var out []uuid.UUID
+	err := s.d.Tx.ForUser(ctx, "sso.mfa_required_by", func(ctx context.Context) (err error) {
+		out, err = s.d.Repo.MFARequiringTenants(ctx, userID)
+		return err
+	})
+	return out, err
 }
 
 func (s *Service) settingsCached(ctx context.Context, tenantID uuid.UUID) (domain.Settings, error) {

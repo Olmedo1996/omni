@@ -92,6 +92,18 @@ func (r loginOK) VisitLoginResponse(w http.ResponseWriter) error {
 	return writeJSON(w, http.StatusOK, r.me)
 }
 
+type loginMFAOK struct {
+	body    LoginMFAResult
+	cookies Cookies
+	token   string
+	session uuid.UUID
+}
+
+func (r loginMFAOK) VisitLoginMFAResponse(w http.ResponseWriter) error {
+	r.cookies.set(w, r.token, r.session)
+	return writeJSON(w, http.StatusOK, r.body)
+}
+
 type logoutOK struct{ cookies Cookies }
 
 func (r logoutOK) VisitLogoutResponse(w http.ResponseWriter) error {

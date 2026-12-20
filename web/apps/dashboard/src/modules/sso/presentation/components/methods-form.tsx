@@ -162,6 +162,26 @@ export function MethodsForm({ settings, busy, saved, error, onSubmit }: MethodsF
           onCheckedChange={(v) => set('requireGroup', v)}
         />
       ) : null}
+      <fieldset className="flex flex-col gap-2">
+        <legend className="text-sm font-medium">{t('mfa.settings.title')}</legend>
+        <CheckboxField
+          id="sso-mfa-required"
+          label={t('mfa.settings.require')}
+          checked={f.mfaRequired}
+          // Turning it off is always possible; turning it on needs the admin's own second step.
+          disabled={!f.mfaRequired && !settings.canRequireMfa}
+          onCheckedChange={(v) => set('mfaRequired', v)}
+        />
+        <p className="text-sm text-muted-foreground">{t('mfa.settings.requireHelp')}</p>
+        {!f.mfaRequired && !settings.canRequireMfa ? (
+          <p className="text-sm text-muted-foreground">{t('mfa.settings.needsYours')}</p>
+        ) : null}
+        {settings.membersWithoutMfa > 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {t('mfa.settings.missing', { count: settings.membersWithoutMfa })}
+          </p>
+        ) : null}
+      </fieldset>
       <FormError message={translate(error)} />
       {saved ? <FormStatus>{t('ssoSettings.methods.saved')}</FormStatus> : null}
       <div>

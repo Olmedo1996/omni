@@ -34,7 +34,9 @@ type Settings struct {
 	DefaultRole          string
 	RoleMapping          []MappingRule
 	RequireGroup         bool
-	Version              int32
+	// MFARequired makes two-step sign-in mandatory for password sessions (spec 0036).
+	MFARequired bool
+	Version     int32
 }
 
 // DefaultSettings are those of a company that never saved any (decisions of §15).
@@ -122,7 +124,15 @@ type Session struct {
 	OIDC            bool
 	TenantID        string // company whose provider opened it ("" for passwords)
 	AuthenticatedAt time.Time
+	// MFAEnabled says whether the person has two-step sign-in on (spec 0036).
+	MFAEnabled bool
 }
+
+// NeedsMFA reports whether a session must set two-step sign-in up before acting on a
+// company with these settings: the company requires it, the session was opened with a
+// password and the person has none. A session opened by a provider is exempt: the provider
+// asks its own second factor (spec 0036 §15 P4).
+func (s Settings) NeedsMFA(sess Session) bool { return s.MFARequired && !sess.OIDC && !sess.MFAEnabled }
 
 // Allows reports whether a session may act on a company with these settings, for a
 // member with role (spec 0022 §5.5). Admins keep passwords unless SSOAppliesToAdmins.

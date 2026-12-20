@@ -18,7 +18,7 @@ import {
   updateMember,
   updateTenant,
 } from '@omni/api-client';
-import { setExpectedTenant } from '@omni/api-client/custom-fetch';
+import { customFetch, setExpectedTenant } from '@omni/api-client/custom-fetch';
 
 import { ApiError, UnauthenticatedError } from '@/shared/http/api-error';
 
@@ -35,6 +35,7 @@ import {
   InvitationNotPendingError,
   InvitationPendingError,
   LastAdminError,
+  MfaOtherCompaniesError,
   NoActiveTenantError,
   NotFoundError,
   RateLimitedError,
@@ -71,6 +72,7 @@ const CODES: Record<string, () => Error> = {
   last_admin: () => new LastAdminError(),
   version_conflict: () => new VersionConflictError(),
   already_member: () => new AlreadyMemberError(),
+  mfa_other_companies: () => new MfaOtherCompaniesError(),
   invitation_pending: () => new InvitationPendingError(),
   invitation_not_pending: () => new InvitationNotPendingError(),
   invalid_token: () => new InvalidInvitationError(),
@@ -138,6 +140,7 @@ function toMember(res: Res, m: unknown): Member {
     email: m.email,
     role: role(res, m.role),
     joinedAt: new Date(m.joined_at),
+    ...(typeof m.mfa_enabled === 'boolean' ? { mfaEnabled: m.mfa_enabled } : {}),
   };
 }
 
@@ -230,6 +233,14 @@ export class HttpTenancyApiAdapter implements TenancyApiPort {
     const res = await updateMember(userId, { role: newRole });
     ensureStatus(res, 200);
     return toMember(res, res.data);
+  }
+
+  async resetMemberMfa(userId: string): Promise<void> {
+    // customFetch keeps this admin-only call out of the initial bundle (ADR-0023).
+    const res = await customFetch<Res>(`/api/v1/tenant/members/${encodeURIComponent(userId)}/mfa/reset`, {
+      method: 'POST',
+    });
+    ensureStatus(res, 204);
   }
 
   async removeMember(userId: string): Promise<void> {

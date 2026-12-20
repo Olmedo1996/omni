@@ -73,6 +73,14 @@ func (a identityAdapter) UsersByIDsTx(ctx context.Context, ids []uuid.UUID) (map
 	return out, nil
 }
 
+func (a identityAdapter) MFAEnabledAmongTx(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+	return a.m.MFAEnabledAmongTx(ctx, ids)
+}
+
+func (a identityAdapter) ResetMFA(ctx context.Context, userID uuid.UUID) (bool, error) {
+	return a.m.ResetMFA(ctx, userID)
+}
+
 func (a identityAdapter) UserIDByEmailTx(ctx context.Context, email string) (uuid.UUID, bool, error) {
 	return a.m.UserIDByEmailTx(ctx, email)
 }

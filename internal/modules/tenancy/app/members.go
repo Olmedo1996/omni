@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/tenancy/domain"
+	"github.com/Olmedo1996/omni/internal/platform/auth"
 	ptenancy "github.com/Olmedo1996/omni/internal/platform/tenancy"
 )
 
@@ -18,6 +19,9 @@ type MemberView struct {
 	Email       string
 	Role        domain.Role
 	JoinedAt    time.Time
+	// MFAEnabled says whether they have two-step sign-in on; nil unless an admin asks
+	// (spec 0036).
+	MFAEnabled *bool
 }
 
 // ListMembers returns every member of the active company (permission members.read).
@@ -32,10 +36,58 @@ func (s *Service) ListMembers(ctx context.Context) ([]MemberView, error) {
 		if err != nil {
 			return err
 		}
-		out, err = s.withUsers(ctx, ms)
+		if out, err = s.withUsers(ctx, ms); err != nil {
+			return err
+		}
+		if m.Role != domain.RoleAdmin {
+			return nil
+		}
+		ids := make([]uuid.UUID, len(out))
+		for i, x := range out {
+			ids[i] = x.UserID
+		}
+		on, err := s.d.Identity.MFAEnabledAmongTx(ctx, ids)
+		for i := range out {
+			v := on[out[i].UserID]
+			out[i].MFAEnabled = &v
+		}
 		return err
 	})
 	return out, err
+}
+
+// ResetMemberMFA turns off the two-step sign-in of a member who lost their app and their
+// backup codes, closes their sessions and emails them (spec 0036 §15 P6). Only an admin,
+// and only for someone who belongs to no other company: their account is shared with
+// companies this admin does not run. The count is read in tx.ForUser as that person
+// (ADR-0037), which shows only their own memberships and is never returned.
+func (s *Service) ResetMemberMFA(ctx context.Context, target uuid.UUID) error {
+	m, err := Authorize(ctx, domain.PermMembersManage)
+	if err != nil {
+		return err
+	}
+	var companies []MyMembership
+	err = s.d.Tx.ForUser(auth.WithPrincipal(ctx, auth.Principal{UserID: target}), "tenancy.mfa_reset.companies", func(ctx context.Context) (err error) {
+		companies, err = s.d.Memberships.ListMine(ctx, target)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	if len(companies) > 1 {
+		return domain.ErrMFAOtherCompanies
+	}
+	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+		_, err := s.d.Memberships.Get(ctx, m.TenantID, target)
+		return err
+	})
+	if err == nil {
+		// Its own global transaction: the notice job is global and a company's transaction
+		// only enqueues jobs of that company.
+		_, err = s.d.Identity.ResetMFA(ctx, target)
+	}
+	s.securityEvent(ctx, Event{Name: "tenant.member_mfa_reset", Result: result(err), TenantID: m.TenantID, Actor: m.UserID, Target: target})
+	return err
 }
 
 func (s *Service) withUsers(ctx context.Context, ms []Membership) ([]MemberView, error) {
@@ -186,6 +238,16 @@ func (s *Service) LockTenantTx(ctx context.Context) error {
 		return domain.ErrNoActiveTenant
 	}
 	return s.d.Tenants.Lock(ctx, tenantID)
+}
+
+// MemberIDsTx returns the user ids of the members of tenantID, in the transaction of ctx.
+func (s *Service) MemberIDsTx(ctx context.Context, tenantID uuid.UUID) ([]uuid.UUID, error) {
+	ms, err := s.d.Memberships.List(ctx, tenantID)
+	ids := make([]uuid.UUID, len(ms))
+	for i, m := range ms {
+		ids[i] = m.UserID
+	}
+	return ids, err
 }
 
 // RolesByUsersTx returns the role of each of ids that is a member of the company of ctx.

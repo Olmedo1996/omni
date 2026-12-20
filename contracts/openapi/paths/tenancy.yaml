@@ -589,3 +589,40 @@ setup:
         $ref: ../responses/errors.yaml#/TooManyRequests
       '503':
         $ref: ../responses/errors.yaml#/ServiceUnavailable
+memberMFAReset:
+  post:
+    operationId: resetMemberMFA
+    summary: Reset a member's two-step sign-in
+    description: >-
+      Turns off the two-step sign-in of a member who lost their app and backup codes, closes all their
+      sessions and emails them (spec 0036). Only for someone who belongs to no other company.
+      Permission members.manage. Requires X-CSRF-Token.
+    tags:
+    - tenancy
+    parameters:
+    - name: user_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204':
+        description: Reset (also when they had it off).
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: >-
+          The member belongs to other companies (code mfa_other_companies). Also code active_tenant_changed: X-Omni-Tenant names another company than the session's active one (another tab switched it).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable

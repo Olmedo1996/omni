@@ -33,6 +33,7 @@ import type {
   AutomationRunList,
   AutomationTestResult,
   Availability,
+  BackupCodes,
   BlockContactRequest,
   BulkRequest,
   BulkResult,
@@ -95,7 +96,16 @@ import type {
   ListRepliesParams,
   ListSLAPoliciesParams,
   ListWebhookReceiptsParams,
+  LoginChallenge,
+  LoginMFAEnrollRequest,
+  LoginMFARequest,
+  LoginMFAResult,
   LoginRequest,
+  MFACodeRequest,
+  MFADisableRequest,
+  MFASetup,
+  MFAStartRequest,
+  MFAStatus,
   Macro,
   MacroApplication,
   MacroList,
@@ -653,6 +663,335 @@ export const revokeSession = async (id: string, options?: Parameters<typeof cust
 
 
 
+export type getMFAResponse200 = {
+  data: MFAStatus
+  status: 200
+}
+
+export type getMFAResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getMFAResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getMFAResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getMFAResponseSuccess = (getMFAResponse200) & {
+  headers: Headers;
+};
+export type getMFAResponseError = (getMFAResponse401 | getMFAResponse429 | getMFAResponse503) & {
+  headers: Headers;
+};
+
+export type getMFAResponse = (getMFAResponseSuccess | getMFAResponseError)
+
+export const getGetMFAUrl = () => {
+
+
+
+
+  return `/api/v1/me/mfa`
+}
+
+/**
+ * @summary Two-step sign-in status
+ */
+export const getMFA = async ( options?: Parameters<typeof customFetch>[1]): Promise<getMFAResponse> => {
+
+  return customFetch<getMFAResponse>(getGetMFAUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type startMFAResponse200 = {
+  data: MFASetup
+  status: 200
+}
+
+export type startMFAResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type startMFAResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type startMFAResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type startMFAResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type startMFAResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type startMFAResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type startMFAResponseSuccess = (startMFAResponse200) & {
+  headers: Headers;
+};
+export type startMFAResponseError = (startMFAResponse401 | startMFAResponse403 | startMFAResponse409 | startMFAResponse422 | startMFAResponse429 | startMFAResponse503) & {
+  headers: Headers;
+};
+
+export type startMFAResponse = (startMFAResponseSuccess | startMFAResponseError)
+
+export const getStartMFAUrl = () => {
+
+
+
+
+  return `/api/v1/me/mfa`
+}
+
+/**
+ * Checks the password and makes a new pending secret (replacing a pending one). Requires X-CSRF-Token.
+ * @summary Start setting two-step sign-in up
+ */
+export const startMFA = async (mFAStartRequest: MFAStartRequest, options?: Parameters<typeof customFetch>[1]): Promise<startMFAResponse> => {
+
+  return customFetch<startMFAResponse>(getStartMFAUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(mFAStartRequest)
+  }
+);}
+
+
+
+export type disableMFAResponse204 = {
+  data: void
+  status: 204
+}
+
+export type disableMFAResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type disableMFAResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type disableMFAResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type disableMFAResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type disableMFAResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type disableMFAResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type disableMFAResponseSuccess = (disableMFAResponse204) & {
+  headers: Headers;
+};
+export type disableMFAResponseError = (disableMFAResponse401 | disableMFAResponse403 | disableMFAResponse409 | disableMFAResponse422 | disableMFAResponse429 | disableMFAResponse503) & {
+  headers: Headers;
+};
+
+export type disableMFAResponse = (disableMFAResponseSuccess | disableMFAResponseError)
+
+export const getDisableMFAUrl = () => {
+
+
+
+
+  return `/api/v1/me/mfa/disable`
+}
+
+/**
+ * Needs the password and a code of the app or a backup code; closes the other sessions. Requires X-CSRF-Token.
+ * @summary Turn two-step sign-in off
+ */
+export const disableMFA = async (mFADisableRequest: MFADisableRequest, options?: Parameters<typeof customFetch>[1]): Promise<disableMFAResponse> => {
+
+  return customFetch<disableMFAResponse>(getDisableMFAUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(mFADisableRequest)
+  }
+);}
+
+
+
+export type verifyMFAResponse200 = {
+  data: BackupCodes
+  status: 200
+}
+
+export type verifyMFAResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type verifyMFAResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type verifyMFAResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type verifyMFAResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type verifyMFAResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type verifyMFAResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type verifyMFAResponseSuccess = (verifyMFAResponse200) & {
+  headers: Headers;
+};
+export type verifyMFAResponseError = (verifyMFAResponse401 | verifyMFAResponse403 | verifyMFAResponse409 | verifyMFAResponse422 | verifyMFAResponse429 | verifyMFAResponse503) & {
+  headers: Headers;
+};
+
+export type verifyMFAResponse = (verifyMFAResponseSuccess | verifyMFAResponseError)
+
+export const getVerifyMFAUrl = () => {
+
+
+
+
+  return `/api/v1/me/mfa/verify`
+}
+
+/**
+ * Turns two-step sign-in on with a code of the app, closes the other sessions and returns the backup codes once. Requires X-CSRF-Token.
+ * @summary Confirm the setup with a code
+ */
+export const verifyMFA = async (mFACodeRequest: MFACodeRequest, options?: Parameters<typeof customFetch>[1]): Promise<verifyMFAResponse> => {
+
+  return customFetch<verifyMFAResponse>(getVerifyMFAUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(mFACodeRequest)
+  }
+);}
+
+
+
+export type regenerateBackupCodesResponse200 = {
+  data: BackupCodes
+  status: 200
+}
+
+export type regenerateBackupCodesResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type regenerateBackupCodesResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type regenerateBackupCodesResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type regenerateBackupCodesResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type regenerateBackupCodesResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type regenerateBackupCodesResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type regenerateBackupCodesResponseSuccess = (regenerateBackupCodesResponse200) & {
+  headers: Headers;
+};
+export type regenerateBackupCodesResponseError = (regenerateBackupCodesResponse401 | regenerateBackupCodesResponse403 | regenerateBackupCodesResponse409 | regenerateBackupCodesResponse422 | regenerateBackupCodesResponse429 | regenerateBackupCodesResponse503) & {
+  headers: Headers;
+};
+
+export type regenerateBackupCodesResponse = (regenerateBackupCodesResponseSuccess | regenerateBackupCodesResponseError)
+
+export const getRegenerateBackupCodesUrl = () => {
+
+
+
+
+  return `/api/v1/me/mfa/backup-codes`
+}
+
+/**
+ * Replaces the backup codes after a code of the app; the old ones stop working. Requires X-CSRF-Token.
+ * @summary New backup codes
+ */
+export const regenerateBackupCodes = async (mFACodeRequest: MFACodeRequest, options?: Parameters<typeof customFetch>[1]): Promise<regenerateBackupCodesResponse> => {
+
+  return customFetch<regenerateBackupCodesResponse>(getRegenerateBackupCodesUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(mFACodeRequest)
+  }
+);}
+
+
+
 export type signupResponse202 = {
   data: Accepted
   status: 202
@@ -840,6 +1179,11 @@ export type loginResponse200 = {
   status: 200
 }
 
+export type loginResponse202 = {
+  data: LoginChallenge
+  status: 202
+}
+
 export type loginResponse401 = {
   data: Problem
   status: 401
@@ -865,7 +1209,7 @@ export type loginResponse503 = {
   status: 503
 }
 
-export type loginResponseSuccess = (loginResponse200) & {
+export type loginResponseSuccess = (loginResponse200 | loginResponse202) & {
   headers: Headers;
 };
 export type loginResponseError = (loginResponse401 | loginResponse403 | loginResponse422 | loginResponse429 | loginResponse503) & {
@@ -894,6 +1238,129 @@ export const login = async (loginRequest: LoginRequest, options?: Parameters<typ
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(loginRequest)
+  }
+);}
+
+
+
+export type loginMFAResponse200 = {
+  data: LoginMFAResult
+  status: 200
+}
+
+export type loginMFAResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type loginMFAResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type loginMFAResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type loginMFAResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type loginMFAResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type loginMFAResponseSuccess = (loginMFAResponse200) & {
+  headers: Headers;
+};
+export type loginMFAResponseError = (loginMFAResponse401 | loginMFAResponse403 | loginMFAResponse422 | loginMFAResponse429 | loginMFAResponse503) & {
+  headers: Headers;
+};
+
+export type loginMFAResponse = (loginMFAResponseSuccess | loginMFAResponseError)
+
+export const getLoginMFAUrl = () => {
+
+
+
+
+  return `/api/v1/auth/login/mfa`
+}
+
+/**
+ * Finishes a login with the code of the authenticator app or a backup code, and sets the session cookies like login. In mode enroll the code confirms the app just set up and the backup codes come back once (spec 0036).
+ * @summary Second step of a login
+ */
+export const loginMFA = async (loginMFARequest: LoginMFARequest, options?: Parameters<typeof customFetch>[1]): Promise<loginMFAResponse> => {
+
+  return customFetch<loginMFAResponse>(getLoginMFAUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(loginMFARequest)
+  }
+);}
+
+
+
+export type loginMFAEnrollResponse200 = {
+  data: MFASetup
+  status: 200
+}
+
+export type loginMFAEnrollResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type loginMFAEnrollResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type loginMFAEnrollResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type loginMFAEnrollResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type loginMFAEnrollResponseSuccess = (loginMFAEnrollResponse200) & {
+  headers: Headers;
+};
+export type loginMFAEnrollResponseError = (loginMFAEnrollResponse401 | loginMFAEnrollResponse403 | loginMFAEnrollResponse429 | loginMFAEnrollResponse503) & {
+  headers: Headers;
+};
+
+export type loginMFAEnrollResponse = (loginMFAEnrollResponseSuccess | loginMFAEnrollResponseError)
+
+export const getLoginMFAEnrollUrl = () => {
+
+
+
+
+  return `/api/v1/auth/login/mfa/enroll`
+}
+
+/**
+ * For a challenge in mode enroll, makes a new secret and returns its QR code, without spending a try. The code then goes to loginMFA.
+ * @summary Set the app up during a login
+ */
+export const loginMFAEnroll = async (loginMFAEnrollRequest: LoginMFAEnrollRequest, options?: Parameters<typeof customFetch>[1]): Promise<loginMFAEnrollResponse> => {
+
+  return customFetch<loginMFAEnrollResponse>(getLoginMFAEnrollUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(loginMFAEnrollRequest)
   }
 );}
 
@@ -1587,6 +2054,75 @@ export const removeMember = async (userId: string, options?: Parameters<typeof c
   {
     ...options,
     method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type resetMemberMFAResponse204 = {
+  data: void
+  status: 204
+}
+
+export type resetMemberMFAResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type resetMemberMFAResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type resetMemberMFAResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type resetMemberMFAResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type resetMemberMFAResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type resetMemberMFAResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type resetMemberMFAResponseSuccess = (resetMemberMFAResponse204) & {
+  headers: Headers;
+};
+export type resetMemberMFAResponseError = (resetMemberMFAResponse401 | resetMemberMFAResponse403 | resetMemberMFAResponse404 | resetMemberMFAResponse409 | resetMemberMFAResponse429 | resetMemberMFAResponse503) & {
+  headers: Headers;
+};
+
+export type resetMemberMFAResponse = (resetMemberMFAResponseSuccess | resetMemberMFAResponseError)
+
+export const getResetMemberMFAUrl = (userId: string,) => {
+
+
+
+
+  return `/api/v1/tenant/members/${userId}/mfa/reset`
+}
+
+/**
+ * Turns off the two-step sign-in of a member who lost their app and backup codes, closes all their sessions and emails them (spec 0036). Only for someone who belongs to no other company. Permission members.manage. Requires X-CSRF-Token.
+ * @summary Reset a member's two-step sign-in
+ */
+export const resetMemberMFA = async (userId: string, options?: Parameters<typeof customFetch>[1]): Promise<resetMemberMFAResponse> => {
+
+  return customFetch<resetMemberMFAResponse>(getResetMemberMFAUrl(userId),
+  {
+    ...options,
+    method: 'POST'
 
 
   }

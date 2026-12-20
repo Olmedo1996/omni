@@ -392,9 +392,15 @@ export interface AuthSettingsInput {
   /** @maxItems 50 */
   role_mapping: SSORoleMappingRule[];
   require_group: boolean;
+  /** Two-step sign-in is mandatory for password sessions (spec 0036). Turning it on needs it on for yourself, or a session of the company's provider (409 mfa_required_for_admin). */
+  mfa_required: boolean;
 }
 
 export type AuthSettings = AuthSettingsInput & {
+  /** Members of the company without two-step sign-in (spec 0036). */
+  members_without_mfa: number;
+  /** Whether your session may turn the requirement on (two-step sign-in on, or a session of the company's provider). */
+  can_require_mfa: boolean;
   version: number;
   /** Active, tested providers. */
   active_providers: number;
@@ -651,6 +657,8 @@ export interface Member {
   email: string;
   role: Role;
   joined_at: string;
+  /** Whether they have two-step sign-in on (spec 0036). Only present for admins. */
+  mfa_enabled?: boolean;
 }
 
 export interface MemberList {
@@ -3065,6 +3073,83 @@ export interface InboxAutoReplies {
   /** @maxLength 1000 */
   out_of_office_message: string;
   version: number;
+}
+
+export interface MFAStatus {
+  enabled: boolean;
+  /** A setup was started and no code confirmed it yet. */
+  pending: boolean;
+  backup_codes_left: number;
+  /** Ids of the person's companies that require two-step sign-in. */
+  required_by: string[];
+}
+
+export interface MFAStartRequest {
+  password: string;
+}
+
+export interface MFASetup {
+  /** The otpauth:// link the QR code carries. */
+  otpauth_url: string;
+  /** The secret to type by hand, in groups of four. */
+  secret: string;
+  /** The QR code as an SVG document (show it as an image, never as HTML). */
+  qr_svg: string;
+}
+
+export interface MFADisableRequest {
+  password: string;
+  code?: string;
+  backup_code?: string;
+}
+
+export interface MFACodeRequest {
+  code: string;
+}
+
+export interface BackupCodes {
+  backup_codes: string[];
+}
+
+/**
+ * verify asks a code of the app; enroll sets the app up first because a company of the person requires two-step sign-in.
+ */
+export type LoginChallengeMode = typeof LoginChallengeMode[keyof typeof LoginChallengeMode];
+
+
+export const LoginChallengeMode = {
+  verify: 'verify',
+  enroll: 'enroll',
+} as const;
+
+/**
+ * The password was right and the login needs a second step (spec 0036). No session yet.
+ */
+export interface LoginChallenge {
+  /** Single-use token of the second step; valid 5 minutes and 5 tries. */
+  challenge: string;
+  /** verify asks a code of the app; enroll sets the app up first because a company of the person requires two-step sign-in. */
+  mode: LoginChallengeMode;
+}
+
+export interface LoginMFARequest {
+  challenge: string;
+  /** The 6 digit code of the authenticator app. */
+  code?: string;
+  /** A backup code instead of code (mode verify only). */
+  backup_code?: string;
+}
+
+/**
+ * Logged in: the user, and the backup codes when the step set the app up (shown once).
+ */
+export interface LoginMFAResult {
+  user: Me;
+  backup_codes?: string[];
+}
+
+export interface LoginMFAEnrollRequest {
+  challenge: string;
 }
 
 /**

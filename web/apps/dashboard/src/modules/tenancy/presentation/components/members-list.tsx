@@ -16,11 +16,15 @@ export interface MembersListProps {
   busyId?: string;
   onChangeRole: (userId: string, role: Role) => void;
   onRemove: (userId: string) => void;
+  /** Admins only: turns off a member's two-step sign-in. Without it the column is hidden. */
+  onResetMfa?: (userId: string) => void;
 }
 
 /** Members with their role; admins change roles and remove (asking first). */
-export function MembersList({ members, canManage, busyId, onChangeRole, onRemove }: MembersListProps) {
+export function MembersList({ members, canManage, busyId, onChangeRole, onRemove, onResetMfa }: MembersListProps) {
   const { t } = useTranslation();
+  // The two-step column shows only to admins, the ones the API tells (spec 0036).
+  const showMfa = canManage && members.some((m) => m.mfaEnabled !== undefined);
   return (
     <Table>
       <TableCaption className="sr-only">{t('tenancy.members.title')}</TableCaption>
@@ -28,6 +32,7 @@ export function MembersList({ members, canManage, busyId, onChangeRole, onRemove
         <TableRow>
           <TableHead scope="col">{t('tenancy.members.member')}</TableHead>
           <TableHead scope="col">{t('tenancy.members.role')}</TableHead>
+          {showMfa ? <TableHead scope="col">{t('mfa.members.column')}</TableHead> : null}
           {canManage ? (
             <TableHead scope="col">
               <span className="sr-only sm:not-sr-only">{t('tenancy.members.actions')}</span>
@@ -65,6 +70,29 @@ export function MembersList({ members, canManage, busyId, onChangeRole, onRemove
                 <Badge variant="secondary">{t(`tenancy.roles.${m.role}`)}</Badge>
               )}
             </TableCell>
+            {showMfa ? (
+              <TableCell>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge variant={m.mfaEnabled ? 'secondary' : 'outline'}>
+                    {m.mfaEnabled ? t('mfa.members.on') : t('mfa.members.off')}
+                  </Badge>
+                  {m.mfaEnabled && onResetMfa ? (
+                    <ConfirmDialog
+                      trigger={
+                        <Button type="button" variant="outline" size="sm" disabled={busyId === m.userId}>
+                          {t('mfa.members.reset')}
+                        </Button>
+                      }
+                      title={t('mfa.members.resetTitle', { name: m.displayName })}
+                      description={t('mfa.members.resetConfirm')}
+                      confirmLabel={t('mfa.members.reset')}
+                      cancelLabel={t('tenancy.members.cancel')}
+                      onConfirm={() => onResetMfa(m.userId)}
+                    />
+                  ) : null}
+                </div>
+              </TableCell>
+            ) : null}
             {canManage ? (
               <TableCell>
                 <ConfirmDialog

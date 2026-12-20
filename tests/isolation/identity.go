@@ -37,12 +37,25 @@ func identityModule() Module {
 			}),
 			public("forgotPassword", func(c Company) map[string]any { return map[string]any{"email": c.AdminEmail} }),
 			public("resetPassword", body(map[string]any{"token": token, "password": testkit.Password})),
+			// Spec 0036: two-step sign-in is the person's; the second step of a login is public and
+			// names a challenge, never a company.
+			user("getMFA", nil),
+			user("startMFA", body(map[string]any{"password": testkit.Password})),
+			user("verifyMFA", body(map[string]any{"code": "000000"})),
+			user("disableMFA", body(map[string]any{"password": testkit.Password, "code": "000000"})),
+			user("regenerateBackupCodes", body(map[string]any{"code": "000000"})),
+			public("loginMFA", body(map[string]any{"challenge": token, "code": "000000"})),
+			public("loginMFAEnroll", body(map[string]any{"challenge": token})),
 		},
 		Jobs: []Job{
 			{Kind: "identity.send_verification_email", Class: SystemJob},
 			{Kind: "identity.send_account_exists", Class: SystemJob},
 			{Kind: "identity.send_password_reset", Class: SystemJob},
 			{Kind: "identity.send_finish_signup", Class: SystemJob},
+			{Kind: "identity.send_mfa_enabled", Class: SystemJob},
+			{Kind: "identity.send_mfa_disabled", Class: SystemJob},
+			{Kind: "identity.send_mfa_reset", Class: SystemJob},
+			{Kind: "identity.send_mfa_backup_code_used", Class: SystemJob},
 			{Kind: "identity.cleanup_auth", Class: SystemJob},
 		},
 	}

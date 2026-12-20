@@ -29,6 +29,14 @@ type UseCases interface {
 	ListSessions(ctx context.Context, a app.Authenticated) ([]domain.Session, error)
 	RevokeSession(ctx context.Context, a app.Authenticated, sessionID uuid.UUID) error
 	RevokeOtherSessions(ctx context.Context, a app.Authenticated) error
+	// Spec 0036.
+	LoginMFA(ctx context.Context, challenge, code, backupCode string, c app.Client) (app.LoginMFAResult, error)
+	StartMFAEnrollment(ctx context.Context, challenge string, c app.Client) (domain.MFASetup, error)
+	MFAStatus(ctx context.Context, a app.Authenticated) (domain.MFAStatus, error)
+	StartMFA(ctx context.Context, a app.Authenticated, password string) (domain.MFASetup, error)
+	VerifyMFA(ctx context.Context, a app.Authenticated, code string) ([]string, error)
+	DisableMFA(ctx context.Context, a app.Authenticated, password, code, backupCode string) error
+	RegenerateBackupCodes(ctx context.Context, a app.Authenticated, code string) ([]string, error)
 }
 
 // Server implements the generated StrictServerInterface for the identity tag.
@@ -104,6 +112,18 @@ func toHTTP(err error) error {
 		return httpx.NotFound()
 	case errors.Is(err, domain.ErrUserNotFound):
 		return httpx.Unauthorized()
+	case errors.Is(err, domain.ErrInvalidMFACode):
+		return httpx.NewError(http.StatusUnauthorized, "invalid_mfa_code", "The code is wrong or was already used.")
+	case errors.Is(err, domain.ErrMFAChallengeExpired):
+		return httpx.NewError(http.StatusUnauthorized, "mfa_challenge_expired", "The sign-in step expired. Sign in again.")
+	case errors.Is(err, domain.ErrMFAAlreadyEnabled):
+		return httpx.NewError(http.StatusConflict, "mfa_already_enabled", "Two-step sign-in is already on.")
+	case errors.Is(err, domain.ErrMFANotPending):
+		return httpx.NewError(http.StatusConflict, "mfa_not_pending", "There is no two-step setup to confirm.")
+	case errors.Is(err, domain.ErrMFANotEnabled):
+		return httpx.NewError(http.StatusConflict, "mfa_not_enabled", "Two-step sign-in is off.")
+	case errors.Is(err, domain.ErrMFARequiredByTenant):
+		return httpx.NewError(http.StatusConflict, "mfa_required_by_tenant", "A company you belong to requires two-step sign-in.")
 	default:
 		return httpx.ServiceUnavailable(err)
 	}
@@ -141,6 +161,9 @@ func (s *Server) Login(ctx context.Context, req LoginRequestObject) (LoginRespon
 	res, err := s.uc.Login(ctx, req.Body.Email, req.Body.Password, info(ctx).client)
 	if err != nil {
 		return nil, toHTTP(err)
+	}
+	if res.Challenge != "" {
+		return Login202JSONResponse(LoginChallenge{Challenge: res.Challenge, Mode: LoginChallengeMode(res.Mode)}), nil
 	}
 	return loginOK{me: toMe(res.User), cookies: s.cookies, token: res.Token, session: res.SessionID}, nil
 }
@@ -286,4 +309,107 @@ func (s *Server) RevokeOtherSessions(ctx context.Context, _ RevokeOtherSessionsR
 		return nil, toHTTP(err)
 	}
 	return RevokeOtherSessions204Response{}, nil
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+func toSetup(m domain.MFASetup) MFASetup {
+	return MFASetup{OtpauthUrl: m.OTPAuthURL, Secret: m.Secret, QrSvg: m.QRSVG}
+}
+
+// LoginMFA finishes a login with the second step and sets the session cookies.
+func (s *Server) LoginMFA(ctx context.Context, req LoginMFARequestObject) (LoginMFAResponseObject, error) {
+	res, err := s.uc.LoginMFA(ctx, req.Body.Challenge, deref(req.Body.Code), deref(req.Body.BackupCode), info(ctx).client)
+	if err != nil {
+		return nil, toHTTP(err)
+	}
+	body := LoginMFAResult{User: toMe(res.User)}
+	if res.BackupCodes != nil {
+		body.BackupCodes = &res.BackupCodes
+	}
+	return loginMFAOK{body: body, cookies: s.cookies, token: res.Token, session: res.SessionID}, nil
+}
+
+// LoginMFAEnroll returns the QR code of a login that a company requires the app for.
+func (s *Server) LoginMFAEnroll(ctx context.Context, req LoginMFAEnrollRequestObject) (LoginMFAEnrollResponseObject, error) {
+	setup, err := s.uc.StartMFAEnrollment(ctx, req.Body.Challenge, info(ctx).client)
+	if err != nil {
+		return nil, toHTTP(err)
+	}
+	return LoginMFAEnroll200JSONResponse(toSetup(setup)), nil
+}
+
+// GetMFA returns the two-step sign-in status of the user.
+func (s *Server) GetMFA(ctx context.Context, _ GetMFARequestObject) (GetMFAResponseObject, error) {
+	a, err := authenticated(ctx)
+	if err != nil {
+		return nil, err
+	}
+	st, err := s.uc.MFAStatus(ctx, a)
+	if err != nil {
+		return nil, toHTTP(err)
+	}
+	req := make([]uuid.UUID, 0, len(st.RequiredBy))
+	for _, id := range st.RequiredBy {
+		if u, err := uuid.Parse(id); err == nil {
+			req = append(req, u)
+		}
+	}
+	return GetMFA200JSONResponse(MFAStatus{Enabled: st.Enabled, Pending: st.Pending, BackupCodesLeft: st.BackupCodesLeft, RequiredBy: req}), nil
+}
+
+// StartMFA checks the password and returns a new pending setup.
+func (s *Server) StartMFA(ctx context.Context, req StartMFARequestObject) (StartMFAResponseObject, error) {
+	a, err := authenticated(ctx)
+	if err != nil {
+		return nil, err
+	}
+	setup, err := s.uc.StartMFA(ctx, a, req.Body.Password)
+	if err != nil {
+		return nil, toHTTP(err)
+	}
+	return StartMFA200JSONResponse(toSetup(setup)), nil
+}
+
+// VerifyMFA confirms the setup and returns the backup codes once.
+func (s *Server) VerifyMFA(ctx context.Context, req VerifyMFARequestObject) (VerifyMFAResponseObject, error) {
+	a, err := authenticated(ctx)
+	if err != nil {
+		return nil, err
+	}
+	codes, err := s.uc.VerifyMFA(ctx, a, req.Body.Code)
+	if err != nil {
+		return nil, toHTTP(err)
+	}
+	return VerifyMFA200JSONResponse(BackupCodes{BackupCodes: codes}), nil
+}
+
+// DisableMFA turns two-step sign-in off.
+func (s *Server) DisableMFA(ctx context.Context, req DisableMFARequestObject) (DisableMFAResponseObject, error) {
+	a, err := authenticated(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.uc.DisableMFA(ctx, a, req.Body.Password, deref(req.Body.Code), deref(req.Body.BackupCode)); err != nil {
+		return nil, toHTTP(err)
+	}
+	return DisableMFA204Response{}, nil
+}
+
+// RegenerateBackupCodes replaces the backup codes.
+func (s *Server) RegenerateBackupCodes(ctx context.Context, req RegenerateBackupCodesRequestObject) (RegenerateBackupCodesResponseObject, error) {
+	a, err := authenticated(ctx)
+	if err != nil {
+		return nil, err
+	}
+	codes, err := s.uc.RegenerateBackupCodes(ctx, a, req.Body.Code)
+	if err != nil {
+		return nil, toHTTP(err)
+	}
+	return RegenerateBackupCodes200JSONResponse(BackupCodes{BackupCodes: codes}), nil
 }

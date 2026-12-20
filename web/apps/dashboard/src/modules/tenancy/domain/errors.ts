@@ -120,3 +120,10 @@ export class ValidationError extends TenancyError {
     this.fields = fields;
   }
 }
+
+/** The member belongs to other companies, so an admin of one cannot reset their two-step sign-in (spec 0036). */
+export class MfaOtherCompaniesError extends TenancyError {
+  constructor() {
+    super('MfaOtherCompaniesError', 'member belongs to other companies');
+  }
+}
