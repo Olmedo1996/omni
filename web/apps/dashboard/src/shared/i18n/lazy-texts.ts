@@ -7,7 +7,8 @@
 // bell. Automations (spec 0031) load with their settings pages and the inbox, and since then
 // the inbox settings too: only their own pages use them. So do search (spec 0032), reports
 // (spec 0033), SLA (spec 0034), the email card and composer (spec 0035) and two-step sign-in
-// (spec 0036), which loads with the login, profile, members and sign-in settings pages.
+// (spec 0036), which loads with the login, profile, members and sign-in settings pages, and
+// contact merging (spec 0037), which loads with the contact page.
 // The page imports `loadLazyTexts` from this file's module and calls it at module level, so
 // the texts are there before its first render, in both languages.
 import i18n from './index';
@@ -16,6 +17,7 @@ import { assignment as enAssignment } from './locales/en/assignment';
 import { attachments as enAttachments } from './locales/en/attachments';
 import { automations as enAutomations } from './locales/en/automations';
 import { bulk as enBulk } from './locales/en/bulk';
+import { contactMerge as enContactMerge } from './locales/en/contact-merge';
 import { email as enEmail } from './locales/en/email';
 import { inboxHealth as enInboxHealth } from './locales/en/inbox-health';
 import { inboxes as enInboxes } from './locales/en/inboxes';
@@ -32,6 +34,7 @@ import { assignment as esAssignment } from './locales/es/assignment';
 import { attachments as esAttachments } from './locales/es/attachments';
 import { automations as esAutomations } from './locales/es/automations';
 import { bulk as esBulk } from './locales/es/bulk';
+import { contactMerge as esContactMerge } from './locales/es/contact-merge';
 import { email as esEmail } from './locales/es/email';
 import { inboxHealth as esInboxHealth } from './locales/es/inbox-health';
 import { inboxes as esInboxes } from './locales/es/inboxes';
@@ -63,6 +66,7 @@ export const lazyTexts = {
     sla: esSla,
     email: esEmail,
     mfa: esMfa,
+    contactMerge: esContactMerge,
   },
   en: {
     ssoSettings: enSsoSettings,
@@ -81,6 +85,7 @@ export const lazyTexts = {
     sla: enSla,
     email: enEmail,
     mfa: enMfa,
+    contactMerge: enContactMerge,
   },
 };
 

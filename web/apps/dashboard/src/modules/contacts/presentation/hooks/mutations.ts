@@ -3,6 +3,7 @@ import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-q
 import { useContainer } from '@/shared/di/container-context';
 
 import type { Contact, ContactFields } from '../../domain/contact';
+import type { MergeInput } from '../../domain/merge';
 import { CONTACTS_KEY } from './queries';
 
 /** What changes a contact also changes the lists and its history. */
@@ -71,5 +72,22 @@ export function useNoteActions(id: string) {
       onSuccess: settled,
     }),
     remove: useMutation({ mutationFn: (noteId: string) => c.contacts.deleteNote(id, noteId), onSettled: settled }),
+  };
+}
+
+/** Merge and undo change both contacts: everything of the two is read again (spec 0037). */
+export function useMergeActions() {
+  const c = useContainer();
+  const queryClient = useQueryClient();
+  const all = () => void queryClient.invalidateQueries({ queryKey: CONTACTS_KEY });
+  return {
+    merge: useMutation({
+      mutationFn: ({ keptId, input }: { keptId: string; input: MergeInput }) => c.contacts.merge(keptId, input),
+      onSettled: all,
+    }),
+    undo: useMutation({
+      mutationFn: ({ keptId, mergeId }: { keptId: string; mergeId: string }) => c.contacts.undoMerge(keptId, mergeId),
+      onSettled: all,
+    }),
   };
 }

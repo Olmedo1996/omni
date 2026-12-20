@@ -14,12 +14,13 @@ export type Permission =
   | 'contacts.read'
   | 'contacts.write'
   | 'contacts.block'
+  | 'contacts.merge'
   | 'contacts.delete'
   | 'contacts.erase';
 
-// Spec 0004 §3 and spec 0007 §3: every role reads, and writes contacts; the supervisor also blocks
-// them; the rest is admin only.
-const SUPERVISOR_EXTRA: readonly Permission[] = ['contacts.block'];
+// Spec 0004 §3, spec 0007 §3 and spec 0037 §3: every role reads, and writes contacts; the supervisor
+// also blocks and merges them; the rest is admin only.
+const SUPERVISOR_EXTRA: readonly Permission[] = ['contacts.block', 'contacts.merge'];
 const ADMIN_ONLY: readonly Permission[] = [
   'tenant.update',
   'members.manage',

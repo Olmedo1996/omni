@@ -59,6 +59,29 @@ export class ContactErasedError extends ContactsError {
     super('ContactErasedError', 'contact erased');
   }
 }
+/** The contact was merged into another one (spec 0037). */
+export class ContactMergedError extends ContactsError {
+  constructor() {
+    super('ContactMergedError', 'contact merged');
+  }
+}
+export class SameContactError extends ContactsError {
+  constructor() {
+    super('SameContactError', 'same contact');
+  }
+}
+/** Both contacts have an active conversation in the same inbox: one must be resolved first. */
+export class MergeOpenConversationError extends ContactsError {
+  constructor() {
+    super('MergeOpenConversationError', 'open conversation in the same inbox');
+  }
+}
+/** The merge was undone already or is older than 7 days. */
+export class MergeNotUndoableError extends ContactsError {
+  constructor() {
+    super('MergeNotUndoableError', 'merge not undoable');
+  }
+}
 /** The cursor is not valid any more (the secret rotated): start again from the first page. */
 export class InvalidCursorError extends ContactsError {
   constructor() {

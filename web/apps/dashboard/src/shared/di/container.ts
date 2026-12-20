@@ -215,6 +215,11 @@ export interface Container {
     editNote: EditNote;
     deleteNote: DeleteNote;
     listHistory: ListHistory;
+    /** Merging two contacts (spec 0037): plain calls, loaded with the contact page. */
+    previewMerge: ContactsApiPort['previewMerge'];
+    merge: ContactsApiPort['merge'];
+    listMerges: ContactsApiPort['listMerges'];
+    undoMerge: ContactsApiPort['undoMerge'];
   };
   inboxes: {
     listProviders: ListProviders;
@@ -434,6 +439,11 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
       editNote: createEditNote(contacts),
       deleteNote: createDeleteNote(contacts),
       listHistory: createListHistory(contacts),
+      // The port is lazy: reading a method loads nothing until it is called.
+      previewMerge: contacts.previewMerge,
+      merge: contacts.merge,
+      listMerges: contacts.listMerges,
+      undoMerge: contacts.undoMerge,
     },
     inboxes: {
       listProviders: createListProviders(inboxes),

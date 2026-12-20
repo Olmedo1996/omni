@@ -171,3 +171,17 @@ Chatwoot une contactos (`docs/research/chatwoot-contact-merge.md`), pero cualqui
 6. **Contactos bloqueados.** Si uno de los dos está bloqueado, ¿el que queda queda bloqueado, con el motivo y el autor de ese bloqueo? *Recomiendo que sí*: si se bloqueó a alguien por abuso, unirlo no debe desbloquearlo por accidente. La vista previa lo avisa y se puede desbloquear después.
 7. **Sugerencias.** ¿Solo se sugiere unir cuando alguien choca con un email o teléfono que ya es de otro contacto, sin una lista de «posibles duplicados» calculada por omni ni uniones automáticas? *Recomiendo que sí* por ahora: es lo que dice D7 (nunca por nombre, nunca solo) y el choque es la señal más segura. Una lista de posibles duplicados por nombre parecido se puede sumar después en su propia spec.
 8. **Dónde se une.** ¿Desde la ficha del contacto (y desde el aviso de duplicado), de a dos? *Recomiendo que sí*: es donde Chatwoot lo pone y donde el agente ve los datos. Unir desde la selección de la lista o varios a la vez puede venir después si hace falta.
+
+## 16. Notas de implementación
+
+Decisiones tomadas al implementar, dentro de lo aprobado:
+
+- **`picks` en lugar de `fields`.** El cuerpo de `POST /contacts/{id}/merge` lleva `picks: {name, email, phone}` con `kept` u `other`, el mismo objeto que devuelve la vista previa.
+- **Lista de uniones.** Se suma `GET /contacts/{id}/merges` (`contacts.read`): las uniones que todavía se pueden deshacer, con quién la hizo y hasta cuándo. El historial la usa para mostrar «Deshacer»; deshacer sigue pidiendo `contacts.merge`.
+- **Tiempo real.** No hay eventos `contact.merged` ni `contact.unmerged`: el contacto no tiene canal propio en tiempo real. Cada conversación que se mueve anuncia `conversation.updated`, así las bandejas abiertas muestran el contacto nuevo. Una ficha abierta del contacto unido salta al que quedó la próxima vez que se carga.
+- **Conflicto de bandeja.** La vista previa nombra las bandejas en conflicto (`conflict_inboxes: [{id, name}]`) y el `409 merge_open_conversation` las trae en `meta.inbox_ids`. El aviso no enlaza a la conversación: la vista previa no sabe cuál de las dos conviene resolver.
+- **Aviso de duplicado.** «Unir con ese contacto» aparece al editar un contacto en su ficha (el editado queda). Al crear uno nuevo sigue «Ver el contacto existente», porque todavía no hay contacto que unir. El valor que se había escrito no se propone en la tabla: la propuesta sale de los dos contactos guardados.
+- **Sesiones del chat web.** Deshacer devuelve las sesiones que eran del contacto unido; las que empezaron después de la unión se quedan con el contacto que quedó.
+- **Mensajes durante la unión.** Si la ingesta bloquea un contacto que resulta unido (o borrado para siempre), vuelve a leer la identidad y reintenta, así el mensaje termina en el contacto que quedó.
+- **Repetir la misma unión.** Si el otro contacto ya está unido al que queda por la misma persona, responde `200` con el contacto que quedó y no hace nada más.
+- **Limpieza.** El job diario `contacts.purge_merge_undo` vacía los datos para deshacer de las uniones de más de 7 días en todas las empresas; borrar para siempre los datos de un contacto los vacía en el momento.

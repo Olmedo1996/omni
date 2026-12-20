@@ -14,6 +14,7 @@ import {
   updateContact,
   updateContactNote,
 } from '@omni/api-client';
+import { customFetch } from '@omni/api-client/custom-fetch';
 
 import { ApiError, UnauthenticatedError } from '@/shared/http/api-error';
 
@@ -34,17 +35,22 @@ import {
   ActiveTenantChangedError,
   ContactDeletedError,
   ContactErasedError,
+  ContactMergedError,
   DuplicateContactError,
   DuplicateDeletedContactError,
   type FieldError,
   ForbiddenError,
   InvalidCursorError,
+  MergeNotUndoableError,
+  MergeOpenConversationError,
   NoActiveTenantError,
   NotFoundError,
   RateLimitedError,
+  SameContactError,
   ValidationError,
   VersionConflictError,
 } from '../domain/errors';
+import type { ContactMerge, MergeInput, MergePick, MergePreview, MergeSide, UndoMergeResult } from '../domain/merge';
 import type { ContactsApiPort } from '../ports/contacts-api-port';
 
 /** What every generated function resolves with (see packages/api-client/custom-fetch.ts). */
@@ -72,6 +78,10 @@ const CODES: Record<string, () => Error> = {
   contact_deleted: () => new ContactDeletedError(),
   contact_erased: () => new ContactErasedError(),
   invalid_cursor: () => new InvalidCursorError(),
+  contact_merged: () => new ContactMergedError(),
+  same_contact: () => new SameContactError(),
+  merge_open_conversation: () => new MergeOpenConversationError(),
+  merge_not_undoable: () => new MergeNotUndoableError(),
 };
 
 /** Translates a failed response (problem+json) into a domain error. */
@@ -136,8 +146,8 @@ function toIdentity(res: Res, i: unknown): Identity {
   };
 }
 
-function toContact(res: Res): Contact {
-  const c = res.data;
+function toContact(res: Res, data: unknown = res.data): Contact {
+  const c = data;
   if (!isRec(c) || typeof c.version !== 'number' || !Array.isArray(c.identities)) throw bad(res);
   return {
     ...toSummary(res, c),
@@ -148,8 +158,17 @@ function toContact(res: Res): Contact {
     version: c.version,
     identities: (c.identities as unknown[]).map((i) => toIdentity(res, i)),
     updatedAt: date(res, c.updated_at),
+    mergedIntoId: nullableStr(c.merged_into_id),
+    mergedAt: str(c.merged_at) ? new Date(c.merged_at) : null,
   };
 }
+
+function toSide(res: Res, s: unknown): MergeSide {
+  if (!isRec(s) || typeof s.conversations !== 'number' || typeof s.notes !== 'number') throw bad(res);
+  return { contact: toContact(res, s.contact), conversations: s.conversations, notes: s.notes };
+}
+
+const pick = (v: unknown): MergePick => (v === 'other' ? 'other' : 'kept');
 
 function page(res: Res): { items: unknown[]; nextCursor: string | null } {
   if (!isRec(res.data) || !Array.isArray(res.data.items)) throw bad(res);
@@ -176,6 +195,8 @@ const KINDS: readonly EventKind[] = [
   'restored',
   'restored_by_message',
   'erased',
+  'merged',
+  'unmerged',
 ];
 
 /** Same as the contract: absent fields stay, empty strings clear. Only what the person typed goes out. */
@@ -287,8 +308,74 @@ export class HttpContactsApiAdapter implements ContactsApiPort {
           fields: Array.isArray(e.fields) ? e.fields.filter(str) : [],
           actor: e.actor ? toPerson(res, e.actor) : null,
           createdAt: date(res, e.created_at),
+          otherContact:
+            isRec(e.other_contact) && str(e.other_contact.id)
+              ? { id: e.other_contact.id, name: nullableStr(e.other_contact.name) }
+              : null,
+          mergeId: nullableStr(e.merge_id),
         };
       }),
+    };
+  }
+
+  async previewMerge(keptId: string, otherId: string): Promise<MergePreview> {
+    // customFetch keeps the merge calls out of the initial bundle (ADR-0023).
+    const res = await customFetch<Res>(`/api/v1/contacts/${keptId}/merge-preview?other=${encodeURIComponent(otherId)}`);
+    ensureStatus(res, 200);
+    const d = res.data;
+    if (!isRec(d) || !str(d.suggested_kept_id) || !isRec(d.picks) || !Array.isArray(d.conflict_inboxes)) throw bad(res);
+    return {
+      kept: toSide(res, d.kept),
+      other: toSide(res, d.other),
+      suggestedKeptId: d.suggested_kept_id,
+      picks: { name: pick(d.picks.name), email: pick(d.picks.email), phone: pick(d.picks.phone) },
+      conflictInboxes: (d.conflict_inboxes as unknown[]).map((i) => {
+        if (!isRec(i) || !str(i.id) || !str(i.name)) throw bad(res);
+        return { id: i.id, name: i.name };
+      }),
+    };
+  }
+
+  async merge(keptId: string, input: MergeInput): Promise<Contact> {
+    const res = await customFetch<Res>(`/api/v1/contacts/${keptId}/merge`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        other_id: input.otherId,
+        kept_version: input.keptVersion,
+        other_version: input.otherVersion,
+        picks: input.picks,
+      }),
+    });
+    ensureStatus(res, 200);
+    return toContact(res);
+  }
+
+  async listMerges(keptId: string): Promise<ContactMerge[]> {
+    const res = await customFetch<Res>(`/api/v1/contacts/${keptId}/merges`);
+    ensureStatus(res, 200);
+    return page(res).items.map((m) => {
+      if (!isRec(m) || !str(m.id) || !str(m.merged_id)) throw bad(res);
+      return {
+        id: m.id,
+        mergedId: m.merged_id,
+        mergedName: nullableStr(m.merged_name),
+        actor: toPerson(res, m.actor),
+        createdAt: date(res, m.created_at),
+        undoUntil: date(res, m.undo_until),
+      };
+    });
+  }
+
+  async undoMerge(keptId: string, mergeId: string): Promise<UndoMergeResult> {
+    const res = await customFetch<Res>(`/api/v1/contacts/${keptId}/merges/${mergeId}/undo`, { method: 'POST' });
+    ensureStatus(res, 200);
+    const d = res.data;
+    if (!isRec(d) || !Array.isArray(d.cleared_fields)) throw bad(res);
+    return {
+      kept: toContact(res, d.kept),
+      restored: toContact(res, d.restored),
+      clearedFields: (d.cleared_fields as unknown[]).filter(str),
     };
   }
 }

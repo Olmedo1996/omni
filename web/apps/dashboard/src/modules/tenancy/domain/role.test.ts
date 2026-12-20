@@ -10,12 +10,13 @@ const ALL: Permission[] = [
   'members.manage',
   'invitations.manage',
   'contacts.block',
+  'contacts.merge',
   'contacts.delete',
   'contacts.erase',
 ];
 const GRANTED: Record<Role, Permission[]> = {
   admin: ALL,
-  supervisor: [...EVERYONE, 'contacts.block'],
+  supervisor: [...EVERYONE, 'contacts.block', 'contacts.merge'],
   agent: EVERYONE,
 };
 

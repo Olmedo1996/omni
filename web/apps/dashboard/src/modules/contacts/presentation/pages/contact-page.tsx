@@ -3,25 +3,32 @@ import { FormError } from '@omni/ui/components/form-alert';
 import { PageContainer, PageHeader } from '@omni/ui/components/page-header';
 import { SectionCard } from '@omni/ui/components/section-card';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useParams } from '@tanstack/react-router';
-import { useState } from 'react';
+import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useCurrentUser } from '@/modules/identity';
 import { useActiveTenant } from '@/modules/tenancy';
+import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
 import { useTranslateMessage } from '@/shared/i18n/message';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
 
 import { type ContactFields, can, displayName } from '../../domain/contact';
-import { VersionConflictError } from '../../domain/errors';
+import { DuplicateContactError, VersionConflictError } from '../../domain/errors';
 import { ContactActions } from '../components/contact-actions';
 import { ContactForm } from '../components/contact-form';
 import { HistoryPanel } from '../components/history-panel';
+import { MergePanel } from '../components/merge-panel';
 import { NotesPanel } from '../components/notes-panel';
-import { useContactAction, useNoteActions, useUpdateContact } from '../hooks/mutations';
+import { useMerges } from '../hooks/merge-queries';
+import { useContactAction, useMergeActions, useNoteActions, useUpdateContact } from '../hooks/mutations';
 import { CONTACTS_KEY, useContact, useHistory, useNotes } from '../hooks/queries';
+import { useContactMerge } from '../hooks/use-contact-merge';
 import { useDateText } from '../view-models/dates';
 import { errorMessage, fieldErrors } from '../view-models/messages';
+
+// The merge texts (spec 0037) load with this page.
+loadLazyTexts();
 
 /** Only what the person changed: absent fields stay as they are on the server. */
 function changes(current: ContactFields, next: ContactFields): Partial<ContactFields> {
@@ -35,6 +42,7 @@ function changes(current: ContactFields, next: ContactFields): Partial<ContactFi
 /** /contacts/$contactId (spec 0007 §8): details, channels, notes and history. */
 export function ContactPage() {
   const { contactId } = useParams({ strict: false }) as { contactId: string };
+  const { mergedFrom } = useSearch({ strict: false }) as { mergedFrom?: string };
   const { t } = useTranslation();
   const translate = useTranslateMessage();
   const navigate = useNavigate();
@@ -51,6 +59,24 @@ export function ContactPage() {
   const erased = contact.data?.erased ?? false;
   const notes = useNotes(contactId, contact.data !== undefined && !erased);
   const [saved, setSaved] = useState(false);
+  const canMerge = can(role, 'merge');
+  const live = contact.data !== undefined && !contact.data.deleted && !erased;
+  const merges = useMerges(contactId, canMerge && live);
+  const mergeFlow = useContactMerge(contactId);
+  const { undo } = useMergeActions();
+  const from = useContact(mergedFrom ?? '', mergedFrom !== undefined);
+  const mergedInto = contact.data?.mergedIntoId ?? null;
+
+  // A merged contact leads to the one that stayed (spec 0037 §9).
+  useEffect(() => {
+    if (mergedInto)
+      void navigate({
+        to: '/contacts/$contactId',
+        params: { contactId: mergedInto },
+        search: { mergedFrom: contactId },
+        replace: true,
+      });
+  }, [mergedInto, contactId, navigate]);
 
   if (contact.isError) {
     return (
@@ -62,7 +88,7 @@ export function ContactPage() {
       </PageContainer>
     );
   }
-  if (!contact.data) {
+  if (!contact.data || mergedInto) {
     return (
       <PageContainer>
         <p role="status">{t('contacts.detail.loading')}</p>
@@ -97,6 +123,28 @@ export function ContactPage() {
       <Link to="/contacts" className="text-sm underline-offset-4 hover:underline">
         {t('contacts.detail.back')}
       </Link>
+      {from.data?.mergedIntoId === c.id && from.data.mergedAt ? (
+        <p role="status">
+          {t('contactMerge.fromMerged', {
+            name: displayName(from.data) || t('contactMerge.unnamed'),
+            date: dateText(from.data.mergedAt),
+          })}
+        </p>
+      ) : null}
+      {undo.data ? (
+        <div role="status" className="text-sm">
+          <p>{t('contactMerge.undone', { name: displayName(undo.data.restored) || t('contactMerge.unnamed') })}</p>
+          {undo.data.clearedFields.length > 0 ? (
+            <p>
+              {t('contactMerge.cleared', {
+                fields: undo.data.clearedFields
+                  .map((f) => (f === 'name' || f === 'email' || f === 'phone' ? t(`contactMerge.fields.${f}`) : f))
+                  .join(', '),
+              })}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       {c.erased ? <p role="status">{t('contacts.detail.erasedNotice')}</p> : null}
       {c.deleted && !c.erased ? <p role="status">{t('contacts.detail.deletedNotice')}</p> : null}
       {c.blocked ? (
@@ -123,6 +171,14 @@ export function ContactPage() {
         onRestore={() => actions.restore.mutate()}
         onErase={() => actions.erase.mutate(undefined, { onSuccess: () => void navigate({ to: '/contacts' }) })}
       />
+      {canMerge && live ? (
+        <div>
+          <Button type="button" variant="outline" onClick={() => mergeFlow.start()}>
+            {t('contactMerge.open')}
+          </Button>
+          <MergePanel {...mergeFlow.panel} />
+        </div>
+      ) : null}
       <FormError message={translate(actionError ? errorMessage(actionError) : undefined)} />
 
       {!c.erased ? (
@@ -145,6 +201,18 @@ export function ContactPage() {
               update.error instanceof VersionConflictError ? (
                 <Button type="button" variant="outline" onClick={reload}>
                   {t('contacts.detail.reload')}
+                </Button>
+              ) : update.error instanceof DuplicateContactError && update.error.contactId && canMerge ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    const other = update.error instanceof DuplicateContactError ? update.error.contactId : null;
+                    update.reset();
+                    if (other) mergeFlow.start(other);
+                  }}
+                >
+                  {t('contactMerge.duplicate')}
                 </Button>
               ) : null
             }
@@ -197,7 +265,11 @@ export function ContactPage() {
           hasMore={history.hasNextPage}
           loadingMore={history.isFetchingNextPage}
           onLoadMore={() => void history.fetchNextPage()}
+          undoable={merges.data?.map((m) => m.id) ?? []}
+          undoPending={undo.isPending}
+          onUndo={(mergeId) => undo.mutate({ keptId: contactId, mergeId })}
         />
+        <FormError message={translate(undo.error ? errorMessage(undo.error) : undefined)} />
       </SectionCard>
     </PageContainer>
   );

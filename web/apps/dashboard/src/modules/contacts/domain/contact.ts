@@ -34,6 +34,9 @@ export interface Contact extends ContactSummary {
   version: number;
   identities: Identity[];
   updatedAt: Date;
+  /** Set when the contact was merged into another one (spec 0037): its page leads there. */
+  mergedIntoId: string | null;
+  mergedAt: Date | null;
 }
 
 export interface ContactPage {
@@ -79,7 +82,15 @@ export type EventKind =
   | 'deleted'
   | 'restored'
   | 'restored_by_message'
-  | 'erased';
+  | 'erased'
+  | 'merged'
+  | 'unmerged';
+
+/** Another contact named in a history entry (spec 0037). */
+export interface ContactRef {
+  id: string;
+  name: string | null;
+}
 
 export interface HistoryEntry {
   id: string;
@@ -89,6 +100,9 @@ export interface HistoryEntry {
   /** Null when the system did it. */
   actor: PersonRef | null;
   createdAt: Date;
+  /** For merged and unmerged: the other contact of the merge. */
+  otherContact: ContactRef | null;
+  mergeId: string | null;
 }
 
 export interface HistoryPage {
@@ -96,7 +110,7 @@ export interface HistoryPage {
   nextCursor: string | null;
 }
 
-export type Permission = 'read' | 'write' | 'block' | 'delete' | 'erase';
+export type Permission = 'read' | 'write' | 'block' | 'merge' | 'delete' | 'erase';
 
 /**
  * Same matrix as the backend (spec 0007 §7). It only shows or hides actions: the server decides.
@@ -108,6 +122,7 @@ export function can(role: string | undefined, permission: Permission): boolean {
     case 'write':
       return role === 'admin' || role === 'supervisor' || role === 'agent';
     case 'block':
+    case 'merge':
       return role === 'admin' || role === 'supervisor';
     case 'delete':
     case 'erase':
