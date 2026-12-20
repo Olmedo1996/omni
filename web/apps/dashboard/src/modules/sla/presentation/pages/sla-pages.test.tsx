@@ -29,7 +29,7 @@ const POLICY = {
   resolution_seconds: 28800,
   business_hours: true,
   version: 1,
-  archived_at: null,
+  archived: false,
   updated_at: new Date().toISOString(),
 };
 
@@ -109,6 +109,25 @@ describe('SLA settings (spec 0034 §9)', () => {
       business_hours: false,
     });
     expect(await screen.findByText('Política creada.')).toBeInTheDocument();
+  });
+
+  it('marks an archived policy when the archived ones are shown', async () => {
+    const asked: string[] = [];
+    server.use(
+      ...base(),
+      http.get('*/api/v1/sla-policies', ({ request }) => {
+        const all = new URL(request.url).searchParams.get('archived') === 'true';
+        asked.push(all ? 'all' : 'active');
+        return HttpResponse.json({ items: all ? [{ ...POLICY, archived: true }] : [] });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/settings/sla');
+    expect(await screen.findByText('Aún no hay políticas')).toBeInTheDocument();
+    await user.click(screen.getByLabelText('Mostrar archivadas'));
+    const row = (await screen.findByText('Soporte')).closest('tr') as HTMLElement;
+    expect(within(row).getByText('Archivada')).toBeInTheDocument();
+    expect(asked).toEqual(['active', 'all']);
   });
 });
 

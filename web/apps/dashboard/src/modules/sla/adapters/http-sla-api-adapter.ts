@@ -100,7 +100,7 @@ export function toPolicy(p: unknown): Policy {
     },
     businessHours: r.business_hours === true,
     version: num(r.version),
-    archivedAt: dateOrNull(r.archived_at),
+    archived: r.archived === true,
   };
 }
 

@@ -120,7 +120,7 @@ export function SlaPoliciesPage() {
               <TableRow key={p.id}>
                 <TableCell>
                   <span className="font-medium">{p.name}</span>
-                  {p.archivedAt ? (
+                  {p.archived ? (
                     <Badge variant="outline" className="ml-2">
                       {t('sla.archived')}
                     </Badge>
@@ -135,7 +135,7 @@ export function SlaPoliciesPage() {
                 </TableCell>
                 <TableCell className="text-right">
                   <div className="flex justify-end gap-1">
-                    {p.archivedAt ? (
+                    {p.archived ? (
                       <Button
                         type="button"
                         size="icon"

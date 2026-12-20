@@ -19,7 +19,7 @@ export interface Policy {
   /** Count only the business hours of the conversation's inbox. */
   businessHours: boolean;
   version: number;
-  archivedAt: Date | null;
+  archived: boolean;
 }
 
 export interface PolicyFields {
