@@ -39,13 +39,15 @@ db-shell-ro: ## psql como usuario de solo lectura (seguro para Claude)
 	$(COMPOSE) exec -e PGPASSWORD=omni_ro postgres psql -h localhost -U omni_ro -d omni
 
 # ---------- Canales y referencias ----------
-.PHONY: tunnel telegram-fake whatsapp-hello whatsapp-fake sso-fake chatwoot-ref
+.PHONY: tunnel telegram-fake email-fake whatsapp-hello whatsapp-fake sso-fake chatwoot-ref
 TUNNEL_IMAGE ?= cloudflare/cloudflared:latest
 tunnel: ## URL pública temporal hacia el backend local (webhooks de Telegram/Meta). Copia la URL a PUBLIC_BASE_URL
 	@if command -v cloudflared >/dev/null; then cloudflared tunnel --no-autoupdate --url http://localhost:$${API_PORT:-8080}; \
 	else docker run --rm --add-host=host.docker.internal:host-gateway $(TUNNEL_IMAGE) tunnel --no-autoupdate --url http://host.docker.internal:$${API_PORT:-8080}; fi
 telegram-fake: ## Telegram falso local para probar el canal sin bot real (cmd/faketelegram, docs/guides/channels/TELEGRAM.md)
 	go run ./cmd/faketelegram
+email-fake: ## Servidor de correo falso local (IMAP y SMTP) para probar el canal de correo (cmd/fakeemail, docs/guides/email/README.md)
+	go run ./cmd/fakeemail
 whatsapp-hello: ## Envía la plantilla hello_world al número de prueba (docs/guides/channels/WHATSAPP_CLOUD_API.md)
 	@bash scripts/channels/whatsapp.sh hello
 whatsapp-fake: ## Meta falso local para probar WhatsApp sin cuenta de Meta (cmd/fakemeta, guía de WhatsApp)
