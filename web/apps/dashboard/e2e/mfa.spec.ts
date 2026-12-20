@@ -38,7 +38,7 @@ test('an admin turns two-step sign-in on, signs in with a backup code and requir
   // Profile: password, the QR with its key, a code of the app, then the backup codes once.
   await page.goto('/settings/profile');
   const card = page.getByRole('region', { name: 'Verificación en dos pasos' });
-  await expect(card.getByText('Desactivada')).toBeVisible();
+  await expect(card.getByText('Desactivada', { exact: true })).toBeVisible();
   await card.getByRole('button', { name: 'Activar' }).click();
   await card.getByLabel('Contraseña actual').fill(PASSWORD);
   await card.getByRole('button', { name: 'Continuar' }).click();
@@ -52,7 +52,7 @@ test('an admin turns two-step sign-in on, signs in with a backup code and requir
   await card.getByLabel('Los guardé en un lugar seguro').check();
   await card.getByRole('button', { name: 'Continuar' }).click();
   await expect(page.getByText('Verificación en dos pasos activada.')).toBeVisible();
-  await expect(card.getByText('Activada')).toBeVisible();
+  await expect(card.getByText('Activada', { exact: true })).toBeVisible();
 
   // The next sign-in asks for the second step; a backup code works once.
   await logout(page);
@@ -76,5 +76,5 @@ test('an admin turns two-step sign-in on, signs in with a backup code and requir
 
   await page.goto('/settings/members');
   await expect(page.getByRole('columnheader', { name: '2 pasos' })).toBeVisible();
-  await expect(page.getByRole('row').filter({ hasText: name }).getByText('Activada')).toBeVisible();
+  await expect(page.getByRole('row').filter({ hasText: name }).getByText('Activada', { exact: true })).toBeVisible();
 });
