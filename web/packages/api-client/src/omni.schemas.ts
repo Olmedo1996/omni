@@ -818,6 +818,8 @@ export interface ProviderCapabilities {
      * @minimum 0
      */
   max_text_length: number;
+  /** Messages are mails (spec 0035): replies carry a subject, CC, BCC and the thread headers. */
+  email?: boolean;
 }
 
 /**
@@ -2125,6 +2127,30 @@ export interface TemplateToSend {
   variables?: TemplateToSendVariables;
 }
 
+/**
+ * Spec 0035. Only for a reply (kind message) in an email inbox; anything else is a 422 email_fields_not_allowed.
+ */
+export interface EmailReplyOptions {
+  /**
+     * Left out, the CC of the contact's last mail.
+     * @maxItems 50
+     * @items.maxLength 254
+     */
+  cc?: string[];
+  /**
+     * @maxItems 50
+     * @items.maxLength 254
+     */
+  bcc?: string[];
+  /**
+     * Left out, "Re:" and the subject of the contact's last mail.
+     * @maxLength 998
+     */
+  subject?: string;
+  /** Left out, true (when there is a previous mail). */
+  quote_previous?: boolean;
+}
+
 export interface SendMessageRequest {
   /** message and note need body or attachment_ids; template needs template and sends an approved template, also with the reply window closed. */
   kind: SendMessageRequestKind;
@@ -2155,6 +2181,7 @@ export interface SendMessageRequest {
      * @minimum 0
      */
   last_seen_seq?: number;
+  email?: EmailReplyOptions;
 }
 
 export type MessageDirection = typeof MessageDirection[keyof typeof MessageDirection];
@@ -2215,6 +2242,31 @@ export const MessageContentType = {
   template: 'template',
 } as const;
 
+/**
+ * The mail side of a message of an email inbox (spec 0035). For an incoming mail the values come from the sender; for a reply, from the agent. The HTML is read with GET /conversations/{id}/messages/{messageId}/email.
+ */
+export interface MessageEmail {
+  subject: string;
+  /** The sender's address ("" for a reply, which goes from the mailbox). */
+  from: string;
+  from_name?: string;
+  to: string[];
+  cc: string[];
+  /** Only on replies. */
+  bcc?: string[];
+  /** @nullable */
+  sent_at?: string | null;
+  /** An automatic answer (out of office, acknowledgement); it triggered no automation rule. */
+  auto_reply: boolean;
+  /** A delivery failure report. */
+  bounce: boolean;
+  has_html: boolean;
+  /** The HTML loads images from the internet; the screen blocks them until the agent asks. */
+  has_remote_images: boolean;
+  /** On a reply, whether it quotes the previous mail. */
+  quote_previous: boolean;
+}
+
 export interface Message {
   id: string;
   conversation_id: string;
@@ -2248,6 +2300,8 @@ export interface Message {
   mention_ids?: string[];
   template_name?: string;
   template_language?: string;
+  /** Spec 0035. The mail side of a message of an email inbox. */
+  email?: MessageEmail | null;
   created_at: string;
 }
 
@@ -3230,6 +3284,12 @@ export interface ConversationCounts {
   open: number;
   /** @minimum 0 */
   resolved: number;
+}
+
+export interface MessageEmailBody {
+  /** The sanitized HTML. Show it in a sandboxed iframe, never in the page. */
+  html: string;
+  has_remote_images: boolean;
 }
 
 export interface NotificationPage {

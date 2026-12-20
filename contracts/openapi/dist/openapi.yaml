@@ -4020,7 +4020,7 @@ paths:
     post:
       operationId: sendConversationMessage
       summary: Send a message or write an internal note
-      description: 'Permission conversations.write. Requires X-CSRF-Token. Idempotent per client_message_id: a retry returns the first message (200) instead of a duplicate (201). A message (kind message) is queued for delivery and starts as pending; a note is only stored. A resolved conversation is a 409 conversation_resolved (reopen it first); a blocked contact is a 409 contact_not_writable. On a channel with a reply window (spec 0020) free text with the window closed is a 422 reply_window_closed; a template (kind template) can always be sent: a template the account does not have approved is a 422 template_not_found and missing or extra variables a 422 template_variables. A channel without templates answers kind template with 422 capability_unsupported; the provider being unreachable while checking the template is a 503 provider_unavailable, credentials the provider rejected a 409 credentials_invalid and a disconnected inbox a 409 not_connected. Text longer than the channel allows is a 422 invalid_message. Files (spec 0029): attachment_ids that are not ready uploads of the person in this conversation, or already sent, are a 409 attachment_not_available and nothing is stored; a file the channel cannot send (for example an image over 5 MB on WhatsApp) is a 422 attachment_not_supported_by_channel whose meta.attachment_id names the file. Mentions (spec 0030): mention_ids on anything but a note, more than 10, or of someone who cannot see the conversation are a 422 invalid_mention.'
+      description: 'Permission conversations.write. Requires X-CSRF-Token. Idempotent per client_message_id: a retry returns the first message (200) instead of a duplicate (201). A message (kind message) is queued for delivery and starts as pending; a note is only stored. A resolved conversation is a 409 conversation_resolved (reopen it first); a blocked contact is a 409 contact_not_writable. On a channel with a reply window (spec 0020) free text with the window closed is a 422 reply_window_closed; a template (kind template) can always be sent: a template the account does not have approved is a 422 template_not_found and missing or extra variables a 422 template_variables. A channel without templates answers kind template with 422 capability_unsupported; the provider being unreachable while checking the template is a 503 provider_unavailable, credentials the provider rejected a 409 credentials_invalid and a disconnected inbox a 409 not_connected. Text longer than the channel allows is a 422 invalid_message. Files (spec 0029): attachment_ids that are not ready uploads of the person in this conversation, or already sent, are a 409 attachment_not_available and nothing is stored; a file the channel cannot send (for example an image over 5 MB on WhatsApp) is a 422 attachment_not_supported_by_channel whose meta.attachment_id names the file. Mentions (spec 0030): mention_ids on anything but a note, more than 10, or of someone who cannot see the conversation are a 422 invalid_mention. Email (spec 0035): the email object on anything but a reply in an email inbox is a 422 email_fields_not_allowed; an invalid CC or BCC address is a 422 invalid_message.'
       tags:
         - conversations
       parameters:
@@ -4059,6 +4059,45 @@ paths:
           $ref: '#/components/responses/ActiveTenantChanged'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/conversations/{id}/messages/{messageId}/email:
+    get:
+      operationId: getConversationMessageEmail
+      summary: The HTML of a mail
+      description: Spec 0035. Permission conversations.read. The sanitized HTML of a message of an email inbox, apart from the list so a page of messages stays light. Show it only inside a sandboxed iframe. 404 when the message has no HTML or the conversation is not visible.
+      tags:
+        - conversations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: messageId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The HTML.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageEmailBody'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
@@ -9798,6 +9837,8 @@ components:
           format: int64
           minimum: 0
           description: Last contact message the composer had on screen; if the contact wrote after it the answer is 409 new_messages.
+        email:
+          $ref: '#/components/schemas/EmailReplyOptions'
     Message:
       type: object
       required:
@@ -9905,6 +9946,12 @@ components:
         template_language:
           type: string
           x-omitempty: true
+        email:
+          allOf:
+            - $ref: '#/components/schemas/MessageEmail'
+          nullable: true
+          x-omitempty: true
+          description: Spec 0035. The mail side of a message of an email inbox.
         created_at:
           type: string
           format: date-time
@@ -11162,6 +11209,9 @@ components:
           type: integer
           minimum: 0
           description: Most characters of a text message; 0 means only the general limit.
+        email:
+          type: boolean
+          description: 'Messages are mails (spec 0035): replies carry a subject, CC, BCC and the thread headers.'
     WebhookRegistration:
       type: object
       description: Whether the provider accepted the webhook URL omni registered (spec 0021 §5.1). Only for providers with the webhook_registration capability, only for people with inboxes.manage. pending means it was never tried with the current credentials; POST /inboxes/{id}/webhook-registration tries again.
@@ -11578,6 +11628,61 @@ components:
       enum:
         - shared
         - personal
+    MessageEmail:
+      type: object
+      description: The mail side of a message of an email inbox (spec 0035). For an incoming mail the values come from the sender; for a reply, from the agent. The HTML is read with GET /conversations/{id}/messages/{messageId}/email.
+      required:
+        - subject
+        - from
+        - to
+        - cc
+        - auto_reply
+        - bounce
+        - has_html
+        - has_remote_images
+        - quote_previous
+      properties:
+        subject:
+          type: string
+        from:
+          type: string
+          description: The sender's address ("" for a reply, which goes from the mailbox).
+        from_name:
+          type: string
+          x-omitempty: true
+        to:
+          type: array
+          items:
+            type: string
+        cc:
+          type: array
+          items:
+            type: string
+        bcc:
+          type: array
+          x-omitempty: true
+          description: Only on replies.
+          items:
+            type: string
+        sent_at:
+          type: string
+          format: date-time
+          nullable: true
+          x-omitempty: true
+        auto_reply:
+          type: boolean
+          description: An automatic answer (out of office, acknowledgement); it triggered no automation rule.
+        bounce:
+          type: boolean
+          description: A delivery failure report.
+        has_html:
+          type: boolean
+        has_remote_images:
+          type: boolean
+          description: The HTML loads images from the internet; the screen blocks them until the agent asks.
+        quote_previous:
+          type: boolean
+          description: On a reply, whether it quotes the previous mail.
     TemplateToSend:
       type: object
       required:
@@ -11597,6 +11702,41 @@ components:
           additionalProperties:
             type: string
             maxLength: 1024
+    EmailReplyOptions:
+      type: object
+      description: Spec 0035. Only for a reply (kind message) in an email inbox; anything else is a 422 email_fields_not_allowed.
+      properties:
+        cc:
+          type: array
+          maxItems: 50
+          description: Left out, the CC of the contact's last mail.
+          items:
+            type: string
+            maxLength: 254
+        bcc:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            maxLength: 254
+        subject:
+          type: string
+          maxLength: 998
+          description: Left out, "Re:" and the subject of the contact's last mail.
+        quote_previous:
+          type: boolean
+          description: Left out, true (when there is a previous mail).
+    MessageEmailBody:
+      type: object
+      required:
+        - html
+        - has_remote_images
+      properties:
+        html:
+          type: string
+          description: The sanitized HTML. Show it in a sandboxed iframe, never in the page.
+        has_remote_images:
+          type: boolean
     NotificationActor:
       type: object
       required:

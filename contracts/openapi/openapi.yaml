@@ -249,6 +249,8 @@ paths:
     $ref: "./paths/conversations.yaml#/conversationEvents"
   /api/v1/conversations/{id}/messages:
     $ref: "./paths/conversations.yaml#/conversationMessages"
+  /api/v1/conversations/{id}/messages/{messageId}/email:
+    $ref: "./paths/conversations.yaml#/conversationMessageEmail"
   /api/v1/conversations/{id}/uploads:
     $ref: "./paths/attachments.yaml#/conversationUploads"
   /api/v1/attachments/settings:

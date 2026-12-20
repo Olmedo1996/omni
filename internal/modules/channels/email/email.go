@@ -25,7 +25,6 @@ const Key = "email"
 // Field keys. Everything but the passwords is config, so it may be shown.
 const (
 	FieldAddress      = "address"
-	FieldDisplayName  = "display_name"
 	FieldIMAPHost     = "imap_host"
 	FieldIMAPPort     = "imap_port"
 	FieldIMAPSecurity = "imap_security"
@@ -36,9 +35,6 @@ const (
 	FieldSMTPSecurity = "smtp_security"
 	FieldSMTPUsername = "smtp_username"
 	FieldSMTPPassword = "smtp_password"
-	// FieldSenderName says how replies are signed in the From header: SenderAgent
-	// ("Ana de Empresa") or SenderCompany ("Empresa"), spec 0035 §15 P7.
-	FieldSenderName = "sender_name"
 	// FieldImportDays is how many days back the first reading goes: "0" (only mail that
 	// arrives after connecting) or "7" (§15 P3).
 	FieldImportDays = "import_days"
@@ -51,15 +47,8 @@ const (
 	SecurityNone     = "none"     // no TLS: only with private networks allowed (development)
 )
 
-// How replies are signed.
-const (
-	SenderAgent   = "agent"
-	SenderCompany = "company"
-)
-
 // Limits.
 const (
-	MaxDisplayName  = 80
 	MaxHostLen      = 253
 	MaxUsernameLen  = 320
 	MaxAddressLen   = 254
@@ -101,6 +90,7 @@ func (Provider) Capabilities() integrations.Capabilities {
 	return integrations.Capabilities{
 		FileFits:         func(_ string, size int64) bool { return size > 0 && size <= MaxFileBytes },
 		MaxDownloadBytes: MaxMessageBytes,
+		Email:            true,
 	}
 }
 
@@ -110,21 +100,20 @@ func (Provider) Fields() []integrations.Field {
 		return integrations.Field{Key: k, Kind: integrations.KindConfig, Required: req}
 	}
 	return []integrations.Field{
-		c(FieldAddress, true), c(FieldDisplayName, false),
+		c(FieldAddress, true),
 		c(FieldIMAPHost, true), c(FieldIMAPPort, true), c(FieldIMAPSecurity, true), c(FieldIMAPUsername, false),
 		{Key: FieldIMAPPassword, Kind: integrations.KindSecret, Required: true},
 		c(FieldSMTPHost, true), c(FieldSMTPPort, true), c(FieldSMTPSecurity, true), c(FieldSMTPUsername, false),
 		{Key: FieldSMTPPassword, Kind: integrations.KindSecret},
-		c(FieldSenderName, false), c(FieldImportDays, false),
+		c(FieldImportDays, false),
 	}
 }
 
 // Mailbox is a connection's settings, normalized.
 type Mailbox struct {
-	Address, DisplayName string
-	IMAP, SMTP           Server
-	SenderName           string
-	ImportDays           int
+	Address    string
+	IMAP, SMTP Server
+	ImportDays int
 }
 
 // Server is how to reach and log in to one mail server.
@@ -146,10 +135,10 @@ func (Provider) Normalize(config, credentials map[string]string) (integrations.A
 		return integrations.Account{}, &integrations.ValidationError{Fields: bad}
 	}
 	cfg := map[string]string{
-		FieldAddress: m.Address, FieldDisplayName: m.DisplayName,
+		FieldAddress:  m.Address,
 		FieldIMAPHost: m.IMAP.Host, FieldIMAPPort: strconv.Itoa(m.IMAP.Port), FieldIMAPSecurity: m.IMAP.Security, FieldIMAPUsername: m.IMAP.Username,
 		FieldSMTPHost: m.SMTP.Host, FieldSMTPPort: strconv.Itoa(m.SMTP.Port), FieldSMTPSecurity: m.SMTP.Security, FieldSMTPUsername: m.SMTP.Username,
-		FieldSenderName: m.SenderName, FieldImportDays: strconv.Itoa(m.ImportDays),
+		FieldImportDays: strconv.Itoa(m.ImportDays),
 	}
 	creds := map[string]string{FieldIMAPPassword: m.IMAP.Password}
 	if p := credentials[FieldSMTPPassword]; p != "" {
@@ -174,10 +163,6 @@ func parse(config, credentials map[string]string) (Mailbox, []integrations.Field
 		fail("config."+FieldAddress, "invalid")
 	}
 	m.Address = addr
-	m.DisplayName = strings.TrimSpace(config[FieldDisplayName])
-	if len([]rune(m.DisplayName)) > MaxDisplayName || strings.ContainsAny(m.DisplayName, "\r\n<>\"") {
-		fail("config."+FieldDisplayName, "invalid")
-	}
 	server := func(prefix string, defUser string) Server {
 		s := Server{
 			Host:     strings.ToLower(strings.TrimSpace(config[prefix+"_host"])),
@@ -214,14 +199,6 @@ func parse(config, credentials map[string]string) (Mailbox, []integrations.Field
 	}
 	if strings.ContainsAny(m.IMAP.Password, "\r\n") || strings.ContainsAny(m.SMTP.Password, "\r\n") {
 		fail("credentials."+FieldIMAPPassword, "invalid")
-	}
-	m.SenderName = strings.TrimSpace(config[FieldSenderName])
-	switch m.SenderName {
-	case "":
-		m.SenderName = SenderAgent
-	case SenderAgent, SenderCompany:
-	default:
-		fail("config."+FieldSenderName, "invalid")
 	}
 	switch d := strings.TrimSpace(config[FieldImportDays]); d {
 	case "", "0":

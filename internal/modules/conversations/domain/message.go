@@ -103,6 +103,9 @@ type Message struct {
 	Attachments []Attachment
 	// MentionIDs are the people a note mentions (spec 0030), nil otherwise.
 	MentionIDs []uuid.UUID
+	// Email is what a message of an email inbox carries beyond its text (spec 0035), nil
+	// otherwise. Its HTML is read apart (MessageEmailHTML), never with a list.
+	Email *MessageEmail
 	// What the provider says an outgoing message costs (last report wins).
 	PricingCategory *string
 	Billable        *bool
@@ -275,4 +278,42 @@ func Mentions(ids []uuid.UUID, author uuid.UUID) []uuid.UUID {
 		out = append(out, id)
 	}
 	return out
+}
+
+// MessageEmail is the mail side of a message of an email inbox (spec 0035). For an incoming
+// mail every value comes from the sender; for a reply it is what the agent chose.
+type MessageEmail struct {
+	Subject         string
+	FromAddress     string
+	FromName        string
+	To, Cc, Bcc     []string
+	HeaderMessageID string
+	InReplyTo       string
+	References      []string
+	SentAt          *time.Time
+	AutoReply       bool
+	Bounce          bool
+	QuotePrevious   bool
+	// HTML is the sanitized body, set only when stored or read on its own.
+	HTML            string
+	HasHTML         bool
+	HasRemoteImages bool
+}
+
+// Limits of the mail side of a message (they match message_emails).
+const (
+	MaxEmailSubject    = 998
+	MaxEmailRecipients = 50
+	MaxEmailAddress    = 254
+)
+
+// ValidEmailAddress reports whether s looks like a single bare address (spec 0035 §7: CC
+// and BCC an agent types).
+func ValidEmailAddress(s string) bool {
+	if s == "" || len(s) > MaxEmailAddress || strings.ContainsAny(s, " \t\r\n<>,;\"()") {
+		return false
+	}
+	local, domainPart, ok := strings.Cut(s, "@")
+	return ok && local != "" && strings.Contains(domainPart, ".") && !strings.HasPrefix(domainPart, ".") &&
+		!strings.HasSuffix(domainPart, ".") && !strings.Contains(domainPart, "@")
 }

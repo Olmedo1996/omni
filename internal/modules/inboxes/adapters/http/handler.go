@@ -231,6 +231,9 @@ func (s *Server) ListProviders(ctx context.Context, _ ListProvidersRequestObject
 			ReplyWindowHours: int(c.ReplyWindow.Hours()), Templates: c.Templates,
 			WebhookVerification: c.WebhookVerification, WebhookRegistration: c.WebhookRegistration, MaxTextLength: c.MaxTextLength,
 		}}
+		if c.Email {
+			out.Items[i].Capabilities.Email = &c.Email
+		}
 	}
 	return out, nil
 }

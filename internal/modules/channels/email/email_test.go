@@ -113,9 +113,9 @@ func TestSanitize_KnownAttacks(t *testing.T) {
 func TestOutgoing_HeadersQuoteAndSender(t *testing.T) {
 	assert.Equal(t, "Re: Pedido", email.ReplySubject("Pedido"))
 	assert.Equal(t, "RE: Pedido", email.ReplySubject("RE: Pedido"))
-	assert.Equal(t, "Ana de Empresa", email.SenderName(email.SenderAgent, "Ana", "Empresa", "es"))
-	assert.Equal(t, "Ana from Empresa", email.SenderName(email.SenderAgent, "Ana", "Empresa", "en"))
-	assert.Equal(t, "Empresa", email.SenderName(email.SenderCompany, "Ana", "Empresa", "es"))
+	assert.Equal(t, "Ana de Empresa", email.SenderName(true, "Ana", "Empresa", "es"))
+	assert.Equal(t, "Ana from Empresa", email.SenderName(true, "Ana", "Empresa", "en"))
+	assert.Equal(t, "Empresa", email.SenderName(false, "Ana", "Empresa", "es"))
 	refs := email.ThreadReferences([]string{"a@x"}, "b@x")
 	assert.Equal(t, []string{"a@x", "b@x"}, refs)
 	assert.Equal(t, "omni.m1@empresa.test", email.MessageIDFor("m1", "soporte@empresa.test"))
@@ -134,7 +134,6 @@ func TestNormalize(t *testing.T) {
 	assert.Equal(t, "soporte@empresa.test", m.SMTP.Username)
 	assert.Equal(t, "secreto", m.SMTP.Password)
 	assert.Equal(t, 7, m.ImportDays)
-	assert.Equal(t, email.SenderAgent, m.SenderName)
 
 	_, err = p.Normalize(map[string]string{"address": "no", "imap_host": "x y", "imap_port": "0", "imap_security": "ssl",
 		"smtp_host": "s", "smtp_port": "25", "smtp_security": "tls", "import_days": "30"}, map[string]string{"imap_password": "p"})
@@ -148,7 +147,7 @@ func fakeAccount(t *testing.T, s *emailtest.Server, extra map[string]string) int
 	t.Helper()
 	ih, ip, _ := strings.Cut(s.IMAPAddr, ":")
 	sh, sp, _ := strings.Cut(s.SMTPAddr, ":")
-	cfg := map[string]string{"address": s.Username, "display_name": "Empresa", "imap_host": ih, "imap_port": ip, "imap_security": "none",
+	cfg := map[string]string{"address": s.Username, "imap_host": ih, "imap_port": ip, "imap_security": "none",
 		"smtp_host": sh, "smtp_port": sp, "smtp_security": "none"}
 	for k, v := range extra {
 		cfg[k] = v

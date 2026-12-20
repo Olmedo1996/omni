@@ -118,7 +118,7 @@ func (s *Service) UseAutomator(a Automator) { s.d.Automator = a }
 
 // automate tells the automator about e, with the origin and depth of ctx.
 func (s *Service) automate(ctx context.Context, e AutomationEvent) error {
-	if s.d.Automator == nil {
+	if s.d.Automator == nil || automationOff(ctx) {
 		return nil
 	}
 	if r, ok := AutomationOf(ctx); ok {

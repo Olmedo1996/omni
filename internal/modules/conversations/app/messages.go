@@ -43,6 +43,14 @@ type MessageRepository interface {
 	ReplaceUnsupported(ctx context.Context, id uuid.UUID, body, contentType string, loc *domain.Location, now time.Time) (domain.Message, bool, error)
 	// SetContentType changes what a message holds (an outgoing message takes the kind of its first file).
 	SetContentType(ctx context.Context, id uuid.UUID, contentType string, now time.Time) error
+	// InsertEmail stores the mail side of a message (spec 0035); a repeat changes nothing.
+	InsertEmail(ctx context.Context, messageID uuid.UUID, e domain.MessageEmail) error
+	// EmailsFor returns the mail side, without HTML, of the messages that have one.
+	EmailsFor(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]domain.MessageEmail, error)
+	// EmailHTML returns the conversation, sanitized HTML and remote-image flag of a mail.
+	EmailHTML(ctx context.Context, messageID uuid.UUID) (uuid.UUID, string, bool, error)
+	// LastIncomingEmail returns the contact's latest mail of a conversation.
+	LastIncomingEmail(ctx context.Context, conversation uuid.UUID) (ParentEmail, error)
 }
 
 // Enqueuer queues the delivery of a message in the transaction of ctx.
@@ -61,6 +69,8 @@ type DeliveryRequest struct {
 	Template *TemplateRef
 	// Files of the message in order (spec 0029). One already sent has its provider id.
 	Files []File
+	// Email is the mail side of a reply in an email inbox (spec 0035), nil otherwise.
+	Email *EmailDelivery
 }
 
 // TemplateRef is a provider template with the values of its body variables.
@@ -93,6 +103,8 @@ type SendInput struct {
 	AttachmentIDs []uuid.UUID
 	// MentionIDs are the people a note mentions (spec 0030), at most MaxMentions.
 	MentionIDs []uuid.UUID
+	// Email sets CC, BCC, subject and quoting of a reply in an email inbox (spec 0035).
+	Email *EmailInput
 }
 
 func (in SendInput) validate() error {
@@ -101,6 +113,12 @@ func (in SendInput) validate() error {
 	}
 	if len(in.MentionIDs) > 0 && (in.Kind != domain.KindNote || len(in.MentionIDs) > domain.MaxMentions) {
 		return domain.ErrInvalidMention
+	}
+	if in.Email != nil && (in.Kind != domain.KindMessage || in.Template != nil) {
+		return domain.ErrEmailFieldsNotAllowed
+	}
+	if err := in.Email.validate(); err != nil {
+		return err
 	}
 	switch {
 	case in.Template != nil:
@@ -172,6 +190,9 @@ func (s *Service) Send(ctx context.Context, conversation uuid.UUID, in SendInput
 			}
 			caps, delivery = &cc, domain.DeliveryPending
 		}
+		if in.Email != nil && (caps == nil || !caps.Email) {
+			return domain.ErrEmailFieldsNotAllowed
+		}
 		now := s.d.Clock.Now()
 		seq, err := s.d.Messages.AllocateSeq(ctx, conversation, false, now)
 		if err != nil {
@@ -195,6 +216,16 @@ func (s *Service) Send(ctx context.Context, conversation uuid.UUID, in SendInput
 		m, err = s.d.Messages.Insert(ctx, msg)
 		if err != nil {
 			return err
+		}
+		if caps != nil && caps.Email {
+			e, err := s.emailOf(ctx, conversation, in.Email)
+			if err != nil {
+				return err
+			}
+			if err := s.d.Messages.InsertEmail(ctx, m.ID, e); err != nil {
+				return err
+			}
+			m.Email = &e
 		}
 		if err := s.linkFiles(ctx, a, &m, in.AttachmentIDs, caps); err != nil {
 			return err // rolls back the message and the link
@@ -373,6 +404,9 @@ type IncomingMessage struct {
 	// the message in order; Visitor is who uploaded them. The text may then be empty.
 	Uploads []uuid.UUID
 	Visitor uuid.UUID
+	// Email is the mail side of a message of an email inbox (spec 0035), nil otherwise. An
+	// automatic reply or a bounce triggers no automation rule.
+	Email *domain.MessageEmail
 }
 
 // RecordIncoming stores a message of the contact in its conversation (found, reopened or
@@ -419,6 +453,9 @@ func (s *Service) RecordIncoming(ctx context.Context, in IncomingMessage) (domai
 	} else if !errors.Is(err, domain.ErrNotFound) {
 		return domain.Message{}, false, err
 	}
+	if in.Email != nil && (in.Email.AutoReply || in.Email.Bounce) {
+		ctx = withoutAutomation(ctx)
+	}
 	o, err := s.FindOrCreate(ctx, in.Inbox, in.Contact, domain.ActorContact, nil)
 	if err != nil {
 		return domain.Message{}, false, err
@@ -438,6 +475,14 @@ func (s *Service) RecordIncoming(ctx context.Context, in IncomingMessage) (domai
 	})
 	if err != nil {
 		return domain.Message{}, false, err
+	}
+	if in.Email != nil {
+		if err := s.d.Messages.InsertEmail(ctx, m.ID, *in.Email); err != nil {
+			return domain.Message{}, false, err
+		}
+		e := *in.Email
+		e.HasHTML, e.HTML = e.HTML != "", ""
+		m.Email = &e
 	}
 	if err := s.recordFiles(ctx, m, in); err != nil {
 		return domain.Message{}, false, err
@@ -542,6 +587,9 @@ func (s *Service) Deliver(ctx context.Context, tenantID, messageID uuid.UUID) er
 				return err
 			}
 			req.Files = byMessage[m.ID]
+		}
+		if req.Email, err = s.deliveryEmail(ctx, m); err != nil {
+			return err
 		}
 		return nil
 	})

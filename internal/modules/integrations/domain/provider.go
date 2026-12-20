@@ -248,6 +248,8 @@ type Capabilities struct {
 	// MaxDownloadBytes is the largest file omni can fetch from the provider; 0 means only
 	// the general limit.
 	MaxDownloadBytes int64
+	// Email: messages are mails, with a subject, CC, BCC and thread headers (spec 0035).
+	Email bool
 }
 
 // WebhookRegistrar is implemented by a provider whose webhook omni registers through the

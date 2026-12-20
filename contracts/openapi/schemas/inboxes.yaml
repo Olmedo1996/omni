@@ -44,6 +44,9 @@ ProviderCapabilities:
       type: integer
       minimum: 0
       description: Most characters of a text message; 0 means only the general limit.
+    email:
+      type: boolean
+      description: 'Messages are mails (spec 0035): replies carry a subject, CC, BCC and the thread headers.'
 Provider:
   type: object
   description: A channel that can be connected and the fields it needs.

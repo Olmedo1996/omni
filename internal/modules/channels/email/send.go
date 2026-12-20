@@ -81,11 +81,12 @@ func ThreadReferences(parentRefs []string, parentID string) []string {
 	return refs
 }
 
-// SenderName is the From name: "Ana de Empresa" (agent) or "Empresa" (company).
-func SenderName(mode, agent, company, locale string) string {
+// SenderName is the From name: "Ana de Empresa" (friendly) or "Empresa" (professional),
+// as the inbox's sender name style says (spec 0022, spec 0035 §15 P7).
+func SenderName(friendly bool, agent, company, locale string) string {
 	company = strings.TrimSpace(company)
 	agent = strings.TrimSpace(agent)
-	if mode == SenderCompany || agent == "" {
+	if !friendly || agent == "" {
 		return company
 	}
 	if company == "" {
