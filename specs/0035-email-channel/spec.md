@@ -1,6 +1,6 @@
 # 0035 · Canal de correo (IMAP/SMTP)
 
-**Estado:** Draft · **Módulo dueño:** `channels` (paquete `email` nuevo) · **Fecha:** 2026-12-20
+**Estado:** Approved · **Módulo dueño:** `channels` (paquete `email` nuevo) · **Fecha:** 2026-12-20
 
 ## 1. Problema
 
@@ -148,6 +148,7 @@ Sin permisos nuevos: valen los de bandejas y conversaciones. Todo dato lleva `te
 ## 14. Clarificaciones
 
 - P: ¿Email con OAuth? → R: IMAP/SMTP + OAuth de Google para buzones en el MVP; Microsoft después (Diego, 2026-12-05, spec 0000).
+- P: ¿Las 8 recomendaciones de §15? → R: «Apruebo las 8» (Diego, 2026-12-20). OAuth de Google queda para un segundo PR de esta spec.
 
 ## 15. Preguntas abiertas
 
