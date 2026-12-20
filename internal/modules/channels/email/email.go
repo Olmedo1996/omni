@@ -80,6 +80,7 @@ var (
 	_ integrations.Provider      = Provider{}
 	_ integrations.Capable       = Provider{}
 	_ integrations.HealthChecker = Provider{}
+	_ integrations.Describer     = Provider{}
 )
 
 // Key implements integrations.Provider.
@@ -213,23 +214,47 @@ func parse(config, credentials map[string]string) (Mailbox, []integrations.Field
 // Verify implements integrations.Provider: it logs in to IMAP (and opens INBOX) and to
 // SMTP, and sends nothing.
 func (p Provider) Verify(ctx context.Context, a integrations.Account) error {
+	_, err := p.verify(ctx, a)
+	return err
+}
+
+// Config keys Describe adds: where INBOX stood when the mailbox was connected, so the first
+// reading starts there and no mail that arrives before it is lost (spec 0035 §4).
+const (
+	ConfigStartUIDValidity = "start_uid_validity"
+	ConfigStartUID         = "start_uid"
+)
+
+// Describe implements integrations.Describer: Verify, plus where INBOX stands now.
+func (p Provider) Describe(ctx context.Context, a integrations.Account) (map[string]string, error) {
+	st, err := p.verify(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	return map[string]string{
+		ConfigStartUIDValidity: strconv.FormatUint(uint64(st.UIDValidity), 10),
+		ConfigStartUID:         strconv.FormatUint(uint64(st.UIDNext), 10),
+	}, nil
+}
+
+func (p Provider) verify(ctx context.Context, a integrations.Account) (InboxState, error) {
 	m := FromAccount(a.Config, a.Credentials)
 	if err := p.Net.checkSecurity(m); err != nil {
-		return err
+		return InboxState{}, err
 	}
 	r, err := p.Net.OpenIMAP(ctx, m.IMAP)
 	if err != nil {
-		return verifyError(err, RejectIMAPLogin, RejectIMAPUnreachable)
+		return InboxState{}, verifyError(err, RejectIMAPLogin, RejectIMAPUnreachable)
 	}
-	_, err = r.Inbox()
+	st, err := r.Inbox()
 	r.Close()
 	if err != nil {
-		return verifyError(err, RejectIMAPLogin, RejectIMAPUnreachable)
+		return InboxState{}, verifyError(err, RejectIMAPLogin, RejectIMAPUnreachable)
 	}
 	if err := p.Net.CheckSMTP(ctx, m.SMTP); err != nil {
-		return verifyError(err, RejectSMTPLogin, RejectSMTPUnreachable)
+		return InboxState{}, verifyError(err, RejectSMTPLogin, RejectSMTPUnreachable)
 	}
-	return nil
+	return st, nil
 }
 
 // CheckHealth implements integrations.HealthChecker with the same logins as Verify.

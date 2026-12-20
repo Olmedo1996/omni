@@ -296,11 +296,17 @@ var (
 	// ErrPhoneNotInAccount: the number is not in the business account given (spec 0020).
 	ErrPhoneNotInAccount = errors.New("inboxes: the phone number is not in the business account")
 	// ErrMissingPermission: the token cannot do everything the channel needs (spec 0020).
-	ErrMissingPermission  = errors.New("inboxes: the credentials miss a permission")
-	ErrUnknownProvider    = errors.New("inboxes: unknown provider")
-	ErrExternalIDInUse    = errors.New("inboxes: the account is already connected elsewhere")
-	ErrAlreadyActive      = errors.New("inboxes: the connection is already active")
-	ErrExternalIDMismatch = errors.New("inboxes: the account is not the one of the inbox")
+	ErrMissingPermission = errors.New("inboxes: the credentials miss a permission")
+	// Errors of a mailbox (spec 0035): which server refused, or could not be reached.
+	ErrEmailIMAPLogin      = errors.New("inboxes: the IMAP server refused the login")
+	ErrEmailSMTPLogin      = errors.New("inboxes: the SMTP server refused the login")
+	ErrEmailUnreachable    = errors.New("inboxes: the mail server could not be reached")
+	ErrEmailPrivateNetwork = errors.New("inboxes: the mail server is in a private network")
+	ErrEmailInsecure       = errors.New("inboxes: the mail server needs an encrypted connection")
+	ErrUnknownProvider     = errors.New("inboxes: unknown provider")
+	ErrExternalIDInUse     = errors.New("inboxes: the account is already connected elsewhere")
+	ErrAlreadyActive       = errors.New("inboxes: the connection is already active")
+	ErrExternalIDMismatch  = errors.New("inboxes: the account is not the one of the inbox")
 	// Spec 0020.
 	ErrNotConnected          = errors.New("inboxes: the inbox is not connected")
 	ErrCapabilityUnsupported = errors.New("inboxes: the channel does not support this")

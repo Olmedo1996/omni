@@ -41,6 +41,18 @@ type EmailDelivery struct {
 	Parent *ParentEmail
 	// AgentID is the person who wrote the reply (for the sender name), nil for a rule.
 	AgentID *uuid.UUID
+	// Sender is the From name and language of the reply; empty without EmailSenders.
+	Sender EmailSender
+}
+
+// EmailSender is the From name of an email reply and the language of its quote line.
+type EmailSender struct{ Name, Locale string }
+
+// EmailSenders is an optional side of Inboxes: the From name of a reply by the person
+// (nil: an automation) in the inbox, from its sender-name style (spec 0022). In the
+// transaction of ctx.
+type EmailSenders interface {
+	EmailSender(ctx context.Context, inbox uuid.UUID, agent *uuid.UUID) (EmailSender, error)
 }
 
 func (in *EmailInput) validate() error {
@@ -113,7 +125,7 @@ func (s *Service) emailOf(ctx context.Context, conversation uuid.UUID, in *Email
 
 // deliveryEmail is the mail side of a delivery, read in the transaction of ctx; nil when
 // the message has none.
-func (s *Service) deliveryEmail(ctx context.Context, m domain.Message) (*EmailDelivery, error) {
+func (s *Service) deliveryEmail(ctx context.Context, inbox uuid.UUID, m domain.Message) (*EmailDelivery, error) {
 	byID, err := s.d.Messages.EmailsFor(ctx, []uuid.UUID{m.ID})
 	if err != nil {
 		return nil, err
@@ -133,6 +145,11 @@ func (s *Service) deliveryEmail(ctx context.Context, m domain.Message) (*EmailDe
 	case !errors.Is(err, domain.ErrNotFound):
 		return nil, err
 	}
+	if senders, ok := s.d.Inboxes.(EmailSenders); ok {
+		if d.Sender, err = senders.EmailSender(ctx, inbox, d.AgentID); err != nil {
+			return nil, err
+		}
+	}
 	return d, nil
 }
 
@@ -151,7 +168,6 @@ func (s *Service) withEmails(ctx context.Context, list []domain.Message) error {
 	}
 	for i := range list {
 		if e, ok := byID[list[i].ID]; ok {
-			e := e
 			list[i].Email = &e
 		}
 	}

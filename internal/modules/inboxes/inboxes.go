@@ -44,6 +44,9 @@ const (
 	ReplyAssigneeOnly = domain.ReplyAssigneeOnly
 )
 
+// StyleFriendly shows the agent's name in outgoing email (spec 0022).
+const StyleFriendly = domain.StyleFriendly
+
 // ErrNotFound means the inbox does not exist for the company.
 var ErrNotFound = domain.ErrNotFound
 

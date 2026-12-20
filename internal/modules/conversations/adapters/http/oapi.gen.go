@@ -1408,7 +1408,7 @@ type ServerInterface interface {
 	// (POST /api/v1/conversations/{id}/messages)
 	SendConversationMessage(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// GetConversationMessageEmail The HTML of a mail
-	// (GET /api/v1/conversations/{id}/messages/{messageId}/email)
+	// (GET /api/v1/conversations/{id}/messages/{message_id}/email)
 	GetConversationMessageEmail(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, messageId openapi_types.UUID)
 	// SetConversationPriority Set the priority of a conversation
 	// (PUT /api/v1/conversations/{id}/priority)
@@ -1503,7 +1503,7 @@ func (_ Unimplemented) SendConversationMessage(w http.ResponseWriter, r *http.Re
 }
 
 // GetConversationMessageEmail The HTML of a mail
-// (GET /api/v1/conversations/{id}/messages/{messageId}/email)
+// (GET /api/v1/conversations/{id}/messages/{message_id}/email)
 func (_ Unimplemented) GetConversationMessageEmail(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, messageId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
@@ -1976,12 +1976,12 @@ func (siw *ServerInterfaceWrapper) GetConversationMessageEmail(w http.ResponseWr
 		return
 	}
 
-	// ------------- Path parameter "messageId" -------------
+	// ------------- Path parameter "message_id" -------------
 	var messageId openapi_types.UUID
 
-	err = runtime.BindStyledParameterWithOptions("simple", "messageId", chi.URLParam(r, "messageId"), &messageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	err = runtime.BindStyledParameterWithOptions("simple", "message_id", chi.URLParam(r, "message_id"), &messageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "messageId", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "message_id", Err: err})
 		return
 	}
 
@@ -2443,7 +2443,7 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/conversations/{id}/messages", wrapper.SendConversationMessage)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/api/v1/conversations/{id}/messages/{messageId}/email", wrapper.GetConversationMessageEmail)
+		r.Get(options.BaseURL+"/api/v1/conversations/{id}/messages/{message_id}/email", wrapper.GetConversationMessageEmail)
 	})
 
 	return r
@@ -4021,7 +4021,7 @@ func (response SendConversationMessage503ApplicationProblemPlusJSONResponse) Vis
 
 type GetConversationMessageEmailRequestObject struct {
 	Id        openapi_types.UUID `json:"id"`
-	MessageId openapi_types.UUID `json:"messageId"`
+	MessageId openapi_types.UUID `json:"message_id"`
 }
 
 type GetConversationMessageEmailResponseObject interface {
@@ -5267,7 +5267,7 @@ type StrictServerInterface interface {
 	// (POST /api/v1/conversations/{id}/messages)
 	SendConversationMessage(ctx context.Context, request SendConversationMessageRequestObject) (SendConversationMessageResponseObject, error)
 	// GetConversationMessageEmail The HTML of a mail
-	// (GET /api/v1/conversations/{id}/messages/{messageId}/email)
+	// (GET /api/v1/conversations/{id}/messages/{message_id}/email)
 	GetConversationMessageEmail(ctx context.Context, request GetConversationMessageEmailRequestObject) (GetConversationMessageEmailResponseObject, error)
 	// SetConversationPriority Set the priority of a conversation
 	// (PUT /api/v1/conversations/{id}/priority)

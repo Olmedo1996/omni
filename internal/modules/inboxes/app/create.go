@@ -162,6 +162,13 @@ func (s *Service) verify(ctx context.Context, provider, action string, p integra
 var rejectCodes = map[string]error{
 	"phone_not_in_business_account":  domain.ErrPhoneNotInAccount,
 	"credentials_missing_permission": domain.ErrMissingPermission,
+	// Spec 0035: the email provider says which server failed and why.
+	"imap_login_failed":   domain.ErrEmailIMAPLogin,
+	"smtp_login_failed":   domain.ErrEmailSMTPLogin,
+	"imap_unreachable":    domain.ErrEmailUnreachable,
+	"smtp_unreachable":    domain.ErrEmailUnreachable,
+	"private_network":     domain.ErrEmailPrivateNetwork,
+	"insecure_connection": domain.ErrEmailInsecure,
 }
 
 // mapConnectError turns the errors of integrations into this module's. It reads in the

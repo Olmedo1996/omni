@@ -588,7 +588,7 @@ func (s *Service) Deliver(ctx context.Context, tenantID, messageID uuid.UUID) er
 			}
 			req.Files = byMessage[m.ID]
 		}
-		if req.Email, err = s.deliveryEmail(ctx, m); err != nil {
+		if req.Email, err = s.deliveryEmail(ctx, c.InboxID, m); err != nil {
 			return err
 		}
 		return nil

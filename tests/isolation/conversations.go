@@ -43,6 +43,9 @@ func conversationsModule() Module {
 				},
 				BodyIDs: map[string]Ref{"inbox_id": inbox, "contact_id": contact}},
 			{ID: "getConversation", Class: Tenant, PathIDs: map[string]Ref{"id": conv}},
+			// Spec 0035: the HTML of a mail of another company is a 404, like a missing one.
+			{ID: "getConversationMessageEmail", Class: Tenant, PathIDs: map[string]Ref{
+				"id": conv, "message_id": Ref(func(c Company) uuid.UUID { return c.MessageID })}},
 			{ID: "resolveConversation", Class: Tenant, PathIDs: map[string]Ref{"id": conv}, Headers: ifMatch},
 			{ID: "reopenConversation", Class: Tenant, PathIDs: map[string]Ref{"id": resolved}, Headers: ifMatch},
 			{ID: "markConversationRead", Class: Tenant, PathIDs: map[string]Ref{"id": conv},
@@ -105,6 +108,8 @@ func seedConversations(e *testkit.Env, c *Company) {
 	c.MessageID = id.New()
 	e.Exec(`INSERT INTO messages (id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, client_message_id, delivery_status)
 		VALUES ($1, $2, $3, 1, 'outgoing', 'message', 'hello', 'user', 'iso-seed', 'pending')`, c.MessageID, c.ID, c.ConversationID)
+	e.Exec(`INSERT INTO message_emails (message_id, tenant_id, subject, to_addresses, html)
+		VALUES ($1, $2, $3, '{}', '<p>hello</p>')`, c.MessageID, c.ID, c.Mark+" subject")
 	e.Exec(`UPDATE conversations SET last_seq = 1 WHERE id = $1`, c.ConversationID)
 	e.Exec(`INSERT INTO conversation_events (id, tenant_id, conversation_id, kind, actor_type) VALUES ($1, $2, $3, 'created', 'contact')`,
 		id.New(), c.ID, c.ConversationID)

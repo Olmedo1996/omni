@@ -1,10 +1,13 @@
 package email
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/Olmedo1996/omni/internal/modules/channels"
@@ -41,8 +44,14 @@ func (p Puller) Pull(ctx context.Context, in channels.PullInput) (channels.PullR
 	from := uint32(state.NextUID) //nolint:gosec // UIDs are 32-bit (RFC 3501); stored from a uint32
 	switch {
 	case state.UIDValidity == 0:
-		// First reading: only what arrives from now on, or the last ImportDays days.
+		// First reading: what arrived since the mailbox was connected (where INBOX stood
+		// then, if it is still the same mailbox), or the last ImportDays days.
 		from = st.UIDNext
+		if v, u := in.Config[ConfigStartUIDValidity], in.Config[ConfigStartUID]; v == strconv.FormatUint(uint64(st.UIDValidity), 10) && u != "" {
+			if n, err := strconv.ParseUint(u, 10, 32); err == nil && n > 0 && uint32(n) < st.UIDNext {
+				from = uint32(n)
+			}
+		}
 		if m.ImportDays > 0 {
 			uids, err := r.UIDsSince(in.Now.AddDate(0, 0, -m.ImportDays))
 			if err != nil {
@@ -188,4 +197,57 @@ func contentOf(class string) string {
 		return channels.ContentVideo
 	}
 	return channels.ContentDocument
+}
+
+// parseMediaRef reads a MediaRef.
+func parseMediaRef(ref string) (uidValidity, uid uint32, index int, ok bool) {
+	parts := strings.Split(ref, ":")
+	if len(parts) != 3 {
+		return 0, 0, 0, false
+	}
+	v, err1 := strconv.ParseUint(parts[0], 10, 32)
+	u, err2 := strconv.ParseUint(parts[1], 10, 32)
+	i, err3 := strconv.Atoi(parts[2])
+	if err1 != nil || err2 != nil || err3 != nil || u == 0 || i < 1 {
+		return 0, 0, 0, false
+	}
+	return uint32(v), uint32(u), i, true
+}
+
+// Download reads one attachment again from the mailbox (spec 0035 §4): the message by its
+// UID, then the part. It is channels.ErrMediaGone when the reference is not of this
+// mailbox any more (UIDVALIDITY changed, message deleted) and a *channels.MediaTooLargeError
+// when the part is over maxBytes. It uses the network: never inside a transaction.
+func (n Network) Download(ctx context.Context, s Server, ref string, maxBytes int64) (channels.Download, error) {
+	validity, uid, index, ok := parseMediaRef(ref)
+	if !ok {
+		return channels.Download{}, channels.ErrMediaGone
+	}
+	r, err := n.OpenIMAP(ctx, s)
+	if err != nil {
+		return channels.Download{}, err
+	}
+	defer r.Close()
+	st, err := r.Inbox()
+	if err != nil {
+		return channels.Download{}, err
+	}
+	if st.UIDValidity != validity {
+		return channels.Download{}, channels.ErrMediaGone
+	}
+	got, err := r.Fetch([]uint32{uid})
+	if err != nil {
+		return channels.Download{}, err
+	}
+	if len(got) == 0 || got[0].Raw == nil {
+		return channels.Download{}, channels.ErrMediaGone
+	}
+	body, ct, err := ExtractPart(got[0].Raw, index)
+	if err != nil {
+		return channels.Download{}, channels.ErrMediaGone
+	}
+	if maxBytes > 0 && int64(len(body)) > maxBytes {
+		return channels.Download{}, &channels.MediaTooLargeError{MaxBytes: maxBytes}
+	}
+	return channels.Download{Body: io.NopCloser(bytes.NewReader(body)), MimeType: ct, Size: int64(len(body))}, nil
 }

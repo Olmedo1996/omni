@@ -84,6 +84,8 @@ type Config struct {
 	WhatsApp WhatsApp
 	// Telegram configures the Telegram Bot API channel (spec 0021).
 	Telegram Telegram
+	// Email configures the email channel (spec 0035).
+	Email Email
 	// SSO configures company sign-in with OpenID Connect (spec 0022).
 	SSO SSO
 	// Widget configures the web chat widget (spec 0028).
@@ -220,6 +222,9 @@ func LoadFrom(role Role, getenv func(string) string) (Config, error) {
 	if err := loadTelegram(&cfg, getenv); err != nil {
 		return Config{}, err
 	}
+	if err := loadEmail(&cfg, getenv); err != nil {
+		return Config{}, err
+	}
 	if err := loadPublicBaseURL(&cfg, getenv); err != nil {
 		return Config{}, err
 	}
@@ -340,6 +345,47 @@ func loadTelegram(cfg *Config, getenv func(string) string) error {
 			return fmt.Errorf("config: TELEGRAM_API_BASE_URL %q is not an http(s) URL", v)
 		}
 		cfg.Telegram.APIBaseURL = strings.TrimRight(v, "/")
+	}
+	return nil
+}
+
+// Email configures the email channel (spec 0035). Each mailbox's servers and passwords
+// are per connection and typed in the inbox form, never here.
+type Email struct {
+	// Enabled registers the provider (EMAIL_ENABLED, default true): it needs no account of
+	// the installation.
+	Enabled bool
+	// PollInterval is how often each mailbox is read (EMAIL_POLL_INTERVAL, default 60s,
+	// 15s to 1h).
+	PollInterval time.Duration
+	// AllowPrivateNetwork accepts mail servers in a private network and plain connections
+	// (EMAIL_ALLOW_PRIVATE_NETWORK, default false): the fake server of local runs, or an
+	// on-premises server of a self-hosted installation.
+	AllowPrivateNetwork bool
+}
+
+func loadEmail(cfg *Config, getenv func(string) string) error {
+	cfg.Email = Email{Enabled: true, PollInterval: time.Minute}
+	for _, f := range []struct {
+		name string
+		dst  *bool
+	}{{"EMAIL_ENABLED", &cfg.Email.Enabled}, {"EMAIL_ALLOW_PRIVATE_NETWORK", &cfg.Email.AllowPrivateNetwork}} {
+		v := strings.TrimSpace(getenv(f.name))
+		if v == "" {
+			continue
+		}
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return fmt.Errorf("config: %s %q is not true or false", f.name, v)
+		}
+		*f.dst = b
+	}
+	if v := strings.TrimSpace(getenv("EMAIL_POLL_INTERVAL")); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d < 15*time.Second || d > time.Hour {
+			return fmt.Errorf("config: EMAIL_POLL_INTERVAL %q is not a duration between 15s and 1h", v)
+		}
+		cfg.Email.PollInterval = d
 	}
 	return nil
 }

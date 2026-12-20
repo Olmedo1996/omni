@@ -504,7 +504,7 @@ conversationMessageEmail:
       schema:
         type: string
         format: uuid
-    - name: messageId
+    - name: message_id
       in: path
       required: true
       schema:

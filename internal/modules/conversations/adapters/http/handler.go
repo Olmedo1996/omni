@@ -483,7 +483,7 @@ func (s *Server) SendConversationMessage(ctx context.Context, req SendConversati
 	return SendConversationMessage200JSONResponse(toMessage(m)), nil
 }
 
-// GetConversationMessageEmail implements GET /api/v1/conversations/{id}/messages/{messageId}/email.
+// GetConversationMessageEmail implements GET /api/v1/conversations/{id}/messages/{message_id}/email.
 func (s *Server) GetConversationMessageEmail(ctx context.Context, req GetConversationMessageEmailRequestObject) (GetConversationMessageEmailResponseObject, error) {
 	html, remote, err := s.uc.EmailHTML(ctx, req.Id, req.MessageId)
 	if err != nil {

@@ -227,6 +227,34 @@ func TestPull_OnlyNewMailOnceAndInOrder(t *testing.T) {
 	assert.True(t, errors.Is(err, channels.ErrPullLogin))
 }
 
+// Mail that arrives between connecting and the first reading is not lost: Describe keeps
+// where INBOX stood when the mailbox was connected.
+func TestPull_FirstReadingStartsWhereConnectingLeftIt(t *testing.T) {
+	s := startFake(t)
+	ctx := context.Background()
+	lan := email.Network{AllowPrivate: true, Timeout: 5 * time.Second}
+	a := fakeAccount(t, s, nil)
+	_, err := s.Deliver(emailtest.Mail{From: "viejo@x.test", To: s.Username, Subject: "Antes", Text: "viejo"}.Raw())
+	require.NoError(t, err)
+	described, err := email.Provider{Net: lan}.Describe(ctx, a)
+	require.NoError(t, err)
+	assert.Equal(t, "2", described[email.ConfigStartUID])
+	_, err = s.Deliver(emailtest.Mail{From: "nuevo@x.test", To: s.Username, Subject: "Después", Text: "nuevo"}.Raw())
+	require.NoError(t, err)
+
+	cfg := map[string]string{}
+	for k, v := range a.Config {
+		cfg[k] = v
+	}
+	for k, v := range described {
+		cfg[k] = v
+	}
+	res, err := email.Puller{Net: lan}.Pull(ctx, channels.PullInput{Config: cfg, Credentials: a.Credentials, Now: time.Now(), Limit: 10})
+	require.NoError(t, err)
+	require.Len(t, res.Events, 1)
+	assert.Equal(t, "nuevo@x.test", res.Events[0].ContactRef)
+}
+
 func TestSend_ReplyWithThreadHeadersAndCc(t *testing.T) {
 	s := startFake(t)
 	ctx := context.Background()

@@ -70,6 +70,16 @@ type (
 	IncomingFiles = app.IncomingFiles
 	// Location is a place a contact shared.
 	Location = domain.Location
+	// MessageEmail is the mail side of a message of an email inbox (spec 0035).
+	MessageEmail = domain.MessageEmail
+	// EmailDelivery is what the email channel needs to send a reply.
+	EmailDelivery = app.EmailDelivery
+	// ParentEmail is the contact's mail a reply answers.
+	ParentEmail = app.ParentEmail
+	// EmailSender is the From name and language of an email reply.
+	EmailSender = app.EmailSender
+	// EmailSenders is the optional side of Inboxes that names the sender of a reply.
+	EmailSenders = app.EmailSenders
 	// TemplateRequest is an approved template an agent wants to send.
 	TemplateRequest = domain.TemplateRequest
 	// DeliveryRequest is what a provider needs to send one message.

@@ -97,6 +97,9 @@ type (
 		ExternalID   string
 		ProfileName  string
 		MatchPhone   string
+		// MatchEmail is the sender's address of an email (spec 0035): it finds a contact
+		// created by hand with that email.
+		MatchEmail string
 		// InboundAt is when the contact wrote (zero for delivery states). The contact
 		// module keeps the latest one per identity: it opens the reply window (spec 0020).
 		InboundAt time.Time

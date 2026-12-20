@@ -87,7 +87,7 @@ inboxes:
               $ref: ../schemas/problem.yaml#/Problem
       '422':
         description: >-
-          Invalid fields (code validation_failed), or code unknown_provider, invalid_member (a person is not a member of the company), credentials_rejected (the provider refused them), inbox_limit_reached.
+          Invalid fields (code validation_failed), or code unknown_provider, invalid_member (a person is not a member of the company), credentials_rejected (the provider refused them), inbox_limit_reached, or for a mailbox email_imap_login_failed, email_smtp_login_failed, email_server_unreachable, email_private_network, email_insecure_connection.
         content:
           application/problem+json:
             schema:
@@ -429,7 +429,7 @@ reconnectInbox:
               $ref: ../schemas/problem.yaml#/Problem
       '422':
         description: >-
-          Code external_id_mismatch (another account than the inbox had), credentials_rejected, or validation_failed.
+          Code external_id_mismatch (another account than the inbox had), credentials_rejected, the email_* codes of a mailbox, or validation_failed.
         content:
           application/problem+json:
             schema:
@@ -841,7 +841,7 @@ inboxCredentials:
               $ref: ../schemas/problem.yaml#/Problem
       '422':
         description: >-
-          Code credentials_rejected, external_id_mismatch (the credentials are of another account), phone_not_in_business_account, credentials_missing_permission, or validation_failed.
+          Code credentials_rejected, external_id_mismatch (the credentials are of another account), phone_not_in_business_account, credentials_missing_permission, email_imap_login_failed, email_smtp_login_failed, email_server_unreachable, email_private_network, email_insecure_connection, or validation_failed.
         content:
           application/problem+json:
             schema:
