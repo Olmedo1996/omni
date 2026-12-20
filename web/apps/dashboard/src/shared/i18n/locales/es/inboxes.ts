@@ -111,6 +111,8 @@ export const inboxes = {
     replaceTitle: 'Actualizar credenciales',
     replaceHelp:
       'Escribe de nuevo todas las credenciales de la misma cuenta, con el token nuevo, por ejemplo cuando caduca. La URL del webhook no cambia.',
+    replaceHelpEmail:
+      'Escribe de nuevo la contraseña del buzón, por ejemplo si la cambiaste o la revocaste. Omni vuelve a leerlo en cuanto la acepta.',
     replace: 'Guardar credenciales',
     replacing: 'Comprobando…',
     credentialsReplaced: 'Credenciales actualizadas. Los mensajes vuelven a salir.',

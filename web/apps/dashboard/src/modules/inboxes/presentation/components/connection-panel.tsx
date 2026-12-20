@@ -287,7 +287,9 @@ function ReplaceCredentialsForm({
   };
   return (
     <SectionCard title={t('inboxes.connection.replaceTitle')}>
-      <p className="text-muted-foreground text-sm">{t('inboxes.connection.replaceHelp')}</p>
+      <p className="text-muted-foreground text-sm">
+        {provider.capabilities.email ? t('inboxes.connection.replaceHelpEmail') : t('inboxes.connection.replaceHelp')}
+      </p>
       <form onSubmit={(e) => void submit(e)} noValidate aria-label={t('inboxes.connection.replaceTitle')}>
         <div className="flex flex-col gap-4">
           <ProviderFields

@@ -71,7 +71,8 @@ test('an admin connects a mailbox, and an agent answers a mail with CC in the sa
   // The mailbox needs no webhook: the connection tab shows none.
   await page.getByRole('tab', { name: 'Conexión' }).click();
   await expect(page.getByText(ADDRESS)).toBeVisible();
-  await expect(page.getByText('URL del webhook')).toHaveCount(0);
+  await expect(page.getByText('URL del webhook', { exact: true })).toHaveCount(0);
+  await expect(page.getByText(/contraseña del buzón/)).toBeVisible();
 
   // A customer writes, with a copy to a colleague and a tracking image.
   const inbound = await page.request.post(`${MAIL}/_fake/inbound`, {
@@ -106,7 +107,9 @@ test('an admin connects a mailbox, and an agent answers a mail with CC in the sa
   await thread.getByRole('button', { name: 'Ver correo original' }).click();
   const frame = page.getByTestId('email-original');
   await expect(frame).toHaveAttribute('sandbox', 'allow-popups allow-popups-to-escape-sandbox');
-  await expect(page.frameLocator('[data-testid="email-original"]').getByText('mi pedido')).toBeVisible();
+  await expect(
+    page.frameLocator('[data-testid="email-original"]').getByText('mi pedido', { exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Cargar imágenes' })).toBeVisible();
 
   // The reply keeps the colleague in CC and adds a hidden copy.
@@ -117,14 +120,14 @@ test('an admin connects a mailbox, and an agent answers a mail with CC in the sa
   await fields.getByRole('button', { name: 'Añadir CCO' }).click();
   await fields.getByLabel('CCO').fill('ventas@empresa.test');
   await fields.getByLabel('CCO').press('Enter');
-  await page.getByRole('textbox', { name: 'Escribe tu respuesta' }).fill(`Sale mañana. ${stamp}`);
+  await page.getByRole('textbox', { name: 'Escribe tu respuesta' }).fill(`Sale el lunes. ${stamp}`);
   await page.getByRole('button', { name: 'Enviar', exact: true }).click();
 
   await expect
     .poll(
       async () => {
         const sent = (await (await page.request.get(`${MAIL}/_fake/sent`)).json()) as Sent[];
-        const mail = sent.find((s) => s.raw.includes(`Sale mañana. ${stamp}`));
+        const mail = sent.find((s) => s.raw.includes(`Sale el lunes. ${stamp}`));
         if (!mail) return 'not sent';
         const ok =
           mail.to.includes(customer) &&

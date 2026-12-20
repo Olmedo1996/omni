@@ -114,6 +114,8 @@ export const inboxes = {
     replaceTitle: 'Update credentials',
     replaceHelp:
       'Type all the credentials of the same account again, with the new token, for example when it expires. The webhook URL does not change.',
+    replaceHelpEmail:
+      'Type the mailbox password again, for example if you changed or revoked it. Omni reads it again as soon as it is accepted.',
     replace: 'Save credentials',
     replacing: 'Checking…',
     credentialsReplaced: 'Credentials updated. Messages go out again.',
