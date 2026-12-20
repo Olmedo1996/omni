@@ -36,5 +36,5 @@ test('an admin creates an SLA policy, archives it and reads the SLA report', asy
 
   await page.goto('/reports?tab=sla');
   await expect(page.getByRole('tab', { name: 'SLA', selected: true })).toBeVisible();
-  await expect(page.getByText('Cumplimiento')).toBeVisible();
+  await expect(page.getByText('Cumplimiento', { exact: true })).toBeVisible();
 });
