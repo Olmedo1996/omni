@@ -21,6 +21,7 @@ import {
   type FieldError,
   InvalidCredentialsError,
   InvalidTokenError,
+  MfaRequiredError,
   RateLimitedError,
   SessionNotFoundError,
   SignupDisabledError,
@@ -42,7 +43,7 @@ interface Res {
 type Rec = Record<string, unknown>;
 const isRec = (d: unknown): d is Rec => typeof d === 'object' && d !== null;
 
-function toUser(data: unknown): User | null {
+export function toUser(data: unknown): User | null {
   if (!isRec(data)) return null;
   const { id, email, display_name, locale, time_zone, email_verified } = data;
   if (typeof id !== 'string' || typeof email !== 'string' || typeof display_name !== 'string') return null;
@@ -76,6 +77,7 @@ function toSessions(data: unknown): Session[] | null {
 
 /** Translates a failed response (problem+json) into a domain error. */
 export function toError(res: Res): Error {
+  // Also used by the two-step adapter (lazy), which adds its own codes first.
   const code = isRec(res.data) && typeof res.data.code === 'string' ? res.data.code : undefined;
   switch (code) {
     case 'invalid_credentials':
@@ -131,7 +133,11 @@ export class HttpIdentityApiAdapter implements IdentityApiPort {
   }
 
   async login(email: string, password: string): Promise<User> {
-    return userOrThrow(await login({ email, password }));
+    const res = await login({ email, password });
+    // 202: the password was right and a second step is needed (spec 0036).
+    if (res.status === 202 && isRec(res.data) && typeof res.data.challenge === 'string')
+      throw new MfaRequiredError(res.data.challenge, res.data.mode === 'enroll' ? 'enroll' : 'verify');
+    return userOrThrow(res);
   }
 
   async logout(): Promise<void> {

@@ -397,6 +397,10 @@ export interface AuthSettingsInput {
 }
 
 export type AuthSettings = AuthSettingsInput & {
+  /** Members of the company without two-step sign-in (spec 0036). */
+  members_without_mfa: number;
+  /** Whether your session may turn the requirement on (two-step sign-in on, or a session of the company's provider). */
+  can_require_mfa: boolean;
   version: number;
   /** Active, tested providers. */
   active_providers: number;

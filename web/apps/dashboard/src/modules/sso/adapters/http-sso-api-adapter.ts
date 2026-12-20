@@ -83,6 +83,7 @@ const RULES = new Set([
   'would_lock_out',
   'sso_session_required',
   'link_taken',
+  'mfa_required_for_admin',
 ]);
 
 /** Translates a failed response (problem+json) into a domain error. */
@@ -184,6 +185,9 @@ function toSettings(res: Res): Settings {
     !role(s.default_role) ||
     !Array.isArray(s.role_mapping) ||
     !bool(s.require_group) ||
+    !bool(s.mfa_required) ||
+    !num(s.members_without_mfa) ||
+    !bool(s.can_require_mfa) ||
     !num(s.version) ||
     !num(s.active_providers) ||
     !num(s.verified_domains) ||
@@ -204,6 +208,9 @@ function toSettings(res: Res): Settings {
     defaultRole: s.default_role,
     roleMapping,
     requireGroup: s.require_group,
+    mfaRequired: s.mfa_required,
+    membersWithoutMfa: s.members_without_mfa,
+    canRequireMfa: s.can_require_mfa,
     version: s.version,
     activeProviders: s.active_providers,
     verifiedDomains: s.verified_domains,
@@ -255,6 +262,7 @@ export class HttpSsoApiAdapter implements SsoApiPort {
         default_role: f.defaultRole,
         role_mapping: f.roleMapping.map((r) => ({ group: r.group, role: r.role })),
         require_group: f.requireGroup,
+        mfa_required: f.mfaRequired,
       },
       etag(version),
     );

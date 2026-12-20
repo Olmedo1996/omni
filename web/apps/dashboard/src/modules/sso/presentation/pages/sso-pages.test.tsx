@@ -54,6 +54,9 @@ const settings = {
   default_role: 'agent',
   role_mapping: [],
   require_group: false,
+  mfa_required: false,
+  members_without_mfa: 2,
+  can_require_mfa: false,
   version: 1,
   active_providers: 0,
   verified_domains: 0,
@@ -170,6 +173,10 @@ describe('/settings/security/sign-in', () => {
     expect(within(table).getByText('Acme SSO')).toBeInTheDocument();
     expect(within(table).getByText('Keycloak')).toBeInTheDocument();
     expect(screen.getByLabelText('URL de redirección')).toHaveValue(settings.redirect_url);
+    // Two-step requirement (spec 0036): the count shows, and the box waits for the admin's own.
+    expect(screen.getByText('2 miembros todavía no la tienen.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Exigir verificación en dos pasos')).toBeDisabled();
+    expect(screen.getByText('Activa primero tu propia verificación en dos pasos en tu perfil.')).toBeInTheDocument();
 
     await user.type(screen.getByLabelText('Dominio'), 'acme.test');
     await user.click(screen.getByRole('button', { name: 'Añadir dominio' }));

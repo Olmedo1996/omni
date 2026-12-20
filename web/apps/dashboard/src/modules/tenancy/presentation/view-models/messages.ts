@@ -18,6 +18,7 @@ import {
   InvitationNotPendingError,
   InvitationPendingError,
   LastAdminError,
+  MfaOtherCompaniesError,
   NoActiveTenantError,
   NotFoundError,
   RateLimitedError,
@@ -29,6 +30,7 @@ import {
 
 const MESSAGES: [new () => Error, PlainMessageKey][] = [
   [LastAdminError, msg('tenancy.errors.lastAdmin')],
+  [MfaOtherCompaniesError, msg('mfa.members.otherCompanies')],
   [VersionConflictError, msg('tenancy.errors.versionConflict')],
   [AlreadyMemberError, msg('tenancy.errors.alreadyMember')],
   [InvitationPendingError, msg('tenancy.errors.invitationPending')],

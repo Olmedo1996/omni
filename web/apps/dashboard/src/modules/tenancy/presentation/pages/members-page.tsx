@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 
 import { currentUserQueryOptions } from '@/modules/identity';
 import { useContainer } from '@/shared/di/container-context';
+import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
 import { useTranslateMessage } from '@/shared/i18n/message';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
 
@@ -20,10 +21,14 @@ import {
   useLeaveTenant,
   useRemoveMember,
   useResendInvitation,
+  useResetMemberMfa,
   useRevokeInvitation,
 } from '../hooks/mutations';
 import { useActiveTenant, useInvitations, useMembers } from '../hooks/queries';
 import { errorMessage, fieldErrors } from '../view-models/messages';
+
+// The two-step texts (spec 0036) load with this page, not with the first screen.
+loadLazyTexts();
 
 /** /settings/members (spec 0004 §9): members and, for admins, invitations. */
 export function MembersPage() {
@@ -38,13 +43,14 @@ export function MembersPage() {
   const invitations = useInvitations(can(role, 'invitations.manage'));
   const changeRole = useChangeRole();
   const remove = useRemoveMember();
+  const resetMfa = useResetMemberMfa();
   const leave = useLeaveTenant();
   const invite = useInvite();
   const resend = useResendInvitation();
   const revoke = useRevokeInvitation();
   const [inviteKey, setInviteKey] = useState(0);
 
-  const memberError = changeRole.error ?? remove.error;
+  const memberError = changeRole.error ?? remove.error ?? resetMfa.error;
   const invitationError = resend.error ?? revoke.error;
   return (
     <PageContainer>
@@ -53,14 +59,28 @@ export function MembersPage() {
         <MembersList
           members={members.data}
           canManage={canManage}
-          busyId={changeRole.isPending ? changeRole.variables?.userId : remove.isPending ? remove.variables : undefined}
+          busyId={
+            changeRole.isPending
+              ? changeRole.variables?.userId
+              : remove.isPending
+                ? remove.variables
+                : resetMfa.isPending
+                  ? resetMfa.variables
+                  : undefined
+          }
           onChangeRole={(userId, r) => {
             remove.reset();
             changeRole.mutate({ userId, role: r });
           }}
           onRemove={(userId) => {
             changeRole.reset();
+            resetMfa.reset();
             remove.mutate(userId);
+          }}
+          onResetMfa={(userId) => {
+            changeRole.reset();
+            remove.reset();
+            resetMfa.mutate(userId);
           }}
         />
       ) : members.isError ? (
@@ -69,6 +89,7 @@ export function MembersPage() {
         <p role="status">{t('common.loading')}</p>
       )}
       <FormError message={memberError ? translate(errorMessage(memberError)) : undefined} />
+      {resetMfa.isSuccess ? <p role="status">{t('mfa.members.resetDone')}</p> : null}
 
       <div>
         <ConfirmDialog

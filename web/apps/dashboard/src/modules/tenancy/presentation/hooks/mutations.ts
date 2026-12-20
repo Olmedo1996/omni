@@ -72,6 +72,15 @@ export function useRemoveMember() {
   });
 }
 
+export function useResetMemberMfa() {
+  const c = useContainer();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (userId: string) => c.tenancy.resetMemberMfa(userId),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: MEMBERS_KEY }),
+  });
+}
+
 export function useLeaveTenant() {
   const c = useContainer();
   const changed = useCompanyChanged();

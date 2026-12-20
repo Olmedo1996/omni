@@ -98,6 +98,8 @@ export interface SettingsFields {
   defaultRole: SsoRole;
   roleMapping: RoleRule[];
   requireGroup: boolean;
+  /** People who sign in with a password must use two-step sign-in (spec 0036). */
+  mfaRequired: boolean;
 }
 
 export interface Settings extends SettingsFields {
@@ -106,6 +108,10 @@ export interface Settings extends SettingsFields {
   verifiedDomains: number;
   /** Whether this admin's session was opened by a provider of this company. */
   sessionIsSso: boolean;
+  /** Members still without two-step sign-in. */
+  membersWithoutMfa: number;
+  /** Whether this admin may turn the requirement on (their own two-step sign-in, or an SSO session). */
+  canRequireMfa: boolean;
 }
 
 /** A provider of the person's company and whether their account is linked to it. */

@@ -158,9 +158,15 @@ type AuthProviderList struct {
 // AuthSettings defines model for AuthSettings.
 type AuthSettings struct {
 	// ActiveProviders Active, tested providers.
-	ActiveProviders int     `json:"active_providers"`
-	AutoProvision   bool    `json:"auto_provision"`
-	DefaultRole     SSORole `json:"default_role"`
+	ActiveProviders int  `json:"active_providers"`
+	AutoProvision   bool `json:"auto_provision"`
+
+	// CanRequireMfa Whether your session may turn the requirement on (two-step sign-in on, or a session of the company's provider).
+	CanRequireMfa bool    `json:"can_require_mfa"`
+	DefaultRole   SSORole `json:"default_role"`
+
+	// MembersWithoutMfa Members of the company without two-step sign-in (spec 0036).
+	MembersWithoutMfa int `json:"members_without_mfa"`
 
 	// MfaRequired Two-step sign-in is mandatory for password sessions (spec 0036). Turning it on needs it on for yourself, or a session of the company's provider (409 mfa_required_for_admin).
 	MfaRequired          bool                 `json:"mfa_required"`

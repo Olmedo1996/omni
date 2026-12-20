@@ -6,6 +6,8 @@ export interface Member {
   email: string;
   role: Role;
   joinedAt: Date;
+  /** Whether two-step sign-in is on; only admins see it (spec 0036), undefined otherwise. */
+  mfaEnabled?: boolean;
 }
 
 export type InvitationStatus = 'pending' | 'expired';

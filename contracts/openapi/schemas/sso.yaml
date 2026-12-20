@@ -293,8 +293,15 @@ AuthSettings:
   allOf:
   - $ref: "#/AuthSettingsInput"
   - type: object
-    required: [version, active_providers, verified_domains, session_is_sso, redirect_url]
+    required: [version, active_providers, verified_domains, session_is_sso, redirect_url, members_without_mfa, can_require_mfa]
     properties:
+      members_without_mfa:
+        type: integer
+        description: Members of the company without two-step sign-in (spec 0036).
+      can_require_mfa:
+        type: boolean
+        description: Whether your session may turn the requirement on (two-step sign-in on, or a session
+          of the company's provider).
       version:
         type: integer
       active_providers:

@@ -29,6 +29,7 @@ const RULES: Record<string, PlainMessageKey> = {
   would_lock_out: msg('sso.errors.would_lock_out'),
   sso_session_required: msg('sso.errors.sso_session_required'),
   link_taken: msg('sso.errors.link_taken'),
+  mfa_required_for_admin: msg('mfa.settings.needsYours'),
 };
 
 const MESSAGES: [new (...args: never[]) => Error, PlainMessageKey][] = [

@@ -17,6 +17,7 @@ export interface TenancyApiPort {
   listMembers(): Promise<Member[]>;
   updateMember(userId: string, role: Role): Promise<Member>;
   removeMember(userId: string): Promise<void>;
+  resetMemberMfa(userId: string): Promise<void>;
   leaveTenant(): Promise<void>;
   listInvitations(): Promise<Invitation[]>;
   createInvitation(email: string, role: Role): Promise<Invitation>;

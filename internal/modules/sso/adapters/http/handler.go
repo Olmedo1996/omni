@@ -467,7 +467,7 @@ func toSettings(v app.SettingsView) AuthSettings {
 		SessionMaxHours: v.SessionMaxHours, AutoProvision: v.AutoProvision, DefaultRole: SSORole(v.DefaultRole),
 		RoleMapping: rm, RequireGroup: v.RequireGroup, MfaRequired: v.MFARequired, Version: int(v.Version),
 		ActiveProviders: int(v.ActiveProviders), VerifiedDomains: int(v.VerifiedDomains), SessionIsSso: v.SessionIsSSO,
-		RedirectUrl: v.RedirectURL,
+		RedirectUrl: v.RedirectURL, MembersWithoutMfa: v.MembersWithoutMFA, CanRequireMfa: v.CanRequireMFA,
 	}
 }
 

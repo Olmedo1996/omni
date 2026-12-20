@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SsoLinksSection } from '@/modules/sso';
+import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
 import { useTranslateMessage } from '@/shared/i18n/message';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
 
@@ -22,6 +23,10 @@ import { useCurrentUser } from '../hooks/queries/use-current-user';
 import { useSessions } from '../hooks/queries/use-sessions';
 import { formErrorMessage, toFieldMessages } from '../view-models/auth-error';
 import { timeZoneOptions, toSessionRows } from '../view-models/profile';
+import { MfaSection } from './mfa-section';
+
+// The two-step sign-in texts (spec 0036) load with this lazy page.
+loadLazyTexts();
 
 /** Message for the form, unless every problem is already shown next to a field. */
 const nonFieldError = (err: Error | null) =>
@@ -140,6 +145,7 @@ export function ProfilePage() {
       <PageHeader title={t('identity.profile.pageTitle')} />
       <ProfileSection user={user} />
       <PasswordSection />
+      <MfaSection />
       <SsoLinksSection />
       <SessionsSection timeZone={user.timeZone} />
     </PageContainer>

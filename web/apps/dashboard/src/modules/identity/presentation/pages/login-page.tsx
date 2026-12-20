@@ -2,15 +2,20 @@ import { Button } from '@omni/ui/components/button';
 import { TEXT_LINK } from '@omni/ui/lib/utils';
 import { getRouteApi, Link, useRouter } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
 import { useTranslateMessage } from '@/shared/i18n/message';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
-import { EmailNotVerifiedError } from '../../domain/errors';
+import { EmailNotVerifiedError, MfaRequiredError } from '../../domain/errors';
 import { LoginForm } from '../components/login-form';
 import { useLoginForm } from '../hooks/forms/use-login-form';
 import { useResendVerification } from '../hooks/mutations/use-account-mutations';
 import { useLogin } from '../hooks/mutations/use-login';
 import { formErrorMessage, ssoLoginErrorMessage } from '../view-models/auth-error';
 import { safeRedirect } from '../view-models/redirect';
+import { LoginMfa } from './login-mfa';
+
+// The two-step sign-in texts (spec 0036) load with this lazy page.
+loadLazyTexts();
 
 const route = getRouteApi('/public/login');
 
@@ -43,6 +48,21 @@ export function LoginPage() {
         </>
       )
     ) : undefined;
+
+  // Right password, second step (spec 0036): the code of the app, or the setup a company requires.
+  if (login.error instanceof MfaRequiredError) {
+    return (
+      <LoginMfa
+        challenge={login.error.challenge}
+        mode={login.error.mode}
+        onDone={() => router.history.push(safeRedirect(search.redirect))}
+        onBack={() => {
+          form.setValue('password', '');
+          login.reset();
+        }}
+      />
+    );
+  }
 
   return (
     <LoginForm

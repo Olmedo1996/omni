@@ -8,6 +8,7 @@ export type UpdateTenant = (changes: SettingsChanges, version: number) => Promis
 export type ListMembers = () => Promise<Member[]>;
 export type ChangeRole = (userId: string, role: Role) => Promise<Member>;
 export type RemoveMember = (userId: string) => Promise<void>;
+export type ResetMemberMfa = (userId: string) => Promise<void>;
 export type LeaveTenant = () => Promise<void>;
 export type ListInvitations = () => Promise<Invitation[]>;
 export type Invite = (email: string, role: Role) => Promise<Invitation>;
@@ -35,6 +36,11 @@ export function createChangeRole(api: TenancyApiPort): ChangeRole {
 
 export function createRemoveMember(api: TenancyApiPort): RemoveMember {
   return (userId) => api.removeMember(userId);
+}
+
+/** Turns off a member's two-step sign-in and closes their sessions (spec 0036 §5.6). */
+export function createResetMemberMfa(api: TenancyApiPort): ResetMemberMfa {
+  return (userId) => api.resetMemberMfa(userId);
 }
 
 export function createLeaveTenant(api: TenancyApiPort): LeaveTenant {

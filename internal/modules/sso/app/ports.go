@@ -256,6 +256,8 @@ type Identity interface {
 	CountLinkedTx(ctx context.Context, providerID uuid.UUID) (int64, error)
 	// LinksTx returns the providers userID is linked to.
 	LinksTx(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error)
+	// MFAEnabledAmongTx returns which of ids have two-step sign-in on (spec 0036).
+	MFAEnabledAmongTx(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, error)
 }
 
 // Errors the Identity and Tenancy adapters translate to.
@@ -278,6 +280,7 @@ type Tenancy interface {
 	ProvisionTx(ctx context.Context, tenantID, userID uuid.UUID, email string, s domain.Settings, mappedRole string) (Membership, error)
 	MemberRoleTx(ctx context.Context, tenantID, userID uuid.UUID) (string, bool, error)
 	TenantNameTx(ctx context.Context, tenantID uuid.UUID) (string, error)
+	MemberIDsTx(ctx context.Context, tenantID uuid.UUID) ([]uuid.UUID, error)
 }
 
 // RateLimiter is the keyed limiter of the module's policies.

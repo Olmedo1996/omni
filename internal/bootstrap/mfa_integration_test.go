@@ -61,6 +61,16 @@ func mfaSettings(t *testing.T, c *testkit.Client, on bool) *httptest.ResponseRec
 		"role_mapping":[],"require_group":false,"mfa_required":`+strconv.FormatBool(on)+`}`)
 }
 
+// mfaView reads the two-step fields of the company's sign-in settings.
+func mfaView(t *testing.T, c *testkit.Client) (withoutMFA int, canRequire bool) {
+	t.Helper()
+	v := testkit.Decode[struct {
+		MembersWithoutMFA int  `json:"members_without_mfa"`
+		CanRequireMFA     bool `json:"can_require_mfa"`
+	}](t, c.Do(http.MethodGet, "/api/v1/tenant/auth-settings", ""), http.StatusOK)
+	return v.MembersWithoutMFA, v.CanRequireMFA
+}
+
 // The journey of spec 0036: an admin turns two-step sign-in on for herself and requires it;
 // a member without it can only reach the profile until they set it up at the next login; the
 // admin sees it and can reset it; someone in two companies cannot be reset by one admin.
@@ -79,6 +89,9 @@ func TestMFA_CompanyRequirementJourney(t *testing.T) {
 	// Requiring it without having it is refused.
 	rec := mfaSettings(t, admin, true)
 	require.Equal(t, "mfa_required_for_admin", testkit.Code(t, rec, http.StatusConflict))
+	without, can := mfaView(t, admin)
+	require.Equal(t, 3, without)
+	require.False(t, can, "the screen greys the box out until the admin has her own")
 
 	// Ana turns it on: password, then a code of the app, then the backup codes once.
 	rec = admin.Do(http.MethodPost, "/api/v1/me/mfa", `{"password":"wrong password"}`)
@@ -92,6 +105,9 @@ func TestMFA_CompanyRequirementJourney(t *testing.T) {
 
 	rec = mfaSettings(t, admin, true)
 	require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+	without, can = mfaView(t, admin)
+	require.Equal(t, 2, without, "Beto and Caro still lack it")
+	require.True(t, can)
 
 	// Beto's open session can no longer act on the company, but can reach the profile.
 	rec = agent.Do(http.MethodGet, "/api/v1/tenant", "")

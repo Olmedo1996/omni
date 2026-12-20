@@ -90,6 +90,10 @@ func (a identityAdapter) LinksTx(ctx context.Context, userID uuid.UUID) ([]uuid.
 	return ps, err
 }
 
+func (a identityAdapter) MFAEnabledAmongTx(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+	return a.m.MFAEnabledAmongTx(ctx, ids)
+}
+
 // tenancyAdapter is the app.Tenancy port over the tenancy module.
 type tenancyAdapter struct{ m *tenancy.Module }
 
@@ -116,6 +120,10 @@ func (a tenancyAdapter) ProvisionTx(ctx context.Context, tenantID, userID uuid.U
 func (a tenancyAdapter) MemberRoleTx(ctx context.Context, tenantID, userID uuid.UUID) (string, bool, error) {
 	r, ok, err := a.m.MemberRoleTx(ctx, tenantID, userID)
 	return string(r), ok, err
+}
+
+func (a tenancyAdapter) MemberIDsTx(ctx context.Context, tenantID uuid.UUID) ([]uuid.UUID, error) {
+	return a.m.MemberIDsTx(ctx, tenantID)
 }
 
 func (a tenancyAdapter) TenantNameTx(ctx context.Context, tenantID uuid.UUID) (string, error) {

@@ -132,6 +132,7 @@ describe('HttpSsoApiAdapter', () => {
           defaultRole: 'agent',
           roleMapping: [],
           requireGroup: false,
+          mfaRequired: false,
         },
         1,
       ),
