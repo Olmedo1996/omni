@@ -235,3 +235,18 @@ func (v visitors) Visitor(ctx context.Context, connection, contact uuid.UUID) (c
 func (m *Module) VisitorsSeen(ctx context.Context, visitors []uuid.UUID) error {
 	return m.svc.VisitorsSeen(ctx, visitors)
 }
+
+// MoveContactVisitors gives every visitor session of from to to and returns their ids, in the
+// transaction of ctx (spec 0037: the contacts module merges two contacts).
+func (m *Module) MoveContactVisitors(ctx context.Context, from, to uuid.UUID) ([]uuid.UUID, error) {
+	return m.svc.MoveVisitors(ctx, from, to, nil)
+}
+
+// MoveContactVisitorsBack gives the visitors of ids that are still on from back to to.
+func (m *Module) MoveContactVisitorsBack(ctx context.Context, ids []uuid.UUID, from, to uuid.UUID) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	_, err := m.svc.MoveVisitors(ctx, from, to, ids)
+	return err
+}

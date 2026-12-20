@@ -22,6 +22,7 @@ const (
 	PermBlock              // contacts.block
 	PermDelete             // contacts.delete
 	PermErase              // contacts.erase
+	PermMerge              // contacts.merge (spec 0037)
 )
 
 // Actor is the person of the request in their active company. CanSeeDeleted is true when
@@ -119,6 +120,8 @@ type NewEvent struct {
 	domain.Event
 	ActorID *uuid.UUID
 	Now     time.Time
+	// OtherContactID and MergeID: set on merged and unmerged entries (spec 0037).
+	OtherContactID, MergeID *uuid.UUID
 }
 
 // ListFilter selects a page of contacts. Deleted lists only deleted ones; Blocked, when
@@ -198,7 +201,99 @@ type Repository interface {
 	InsertEvent(ctx context.Context, n NewEvent) error
 	ListEvents(ctx context.Context, contactID uuid.UUID, after *PageAfter, limit int) ([]domain.HistoryEntry, error)
 
+	MergeRepository
+
 	// Savepoint runs fn inside a SAVEPOINT: if fn returns an error everything it did is
 	// undone (without any DELETE) and the transaction stays usable; the error is returned.
 	Savepoint(ctx context.Context, fn func(ctx context.Context) error) error
+}
+
+// ContactValues are the fields and the block a merge or an undo writes on a contact.
+type ContactValues struct {
+	ID          uuid.UUID
+	Version     int
+	Name        *string
+	Email       *string
+	Phone       *string
+	BlockedAt   *time.Time
+	BlockedBy   *uuid.UUID
+	BlockReason *string
+	Now         time.Time
+}
+
+// NewMerge is a merge to record.
+type NewMerge struct {
+	ID, KeptID, MergedID, ActorID uuid.UUID
+	Undo                          domain.MergeUndo
+	Now                           time.Time
+}
+
+// UndoableMerge is a merge into a contact that can still be undone.
+type UndoableMerge struct {
+	ID, MergedID, ActorID uuid.UUID
+	CreatedAt             time.Time
+}
+
+// MovedIdentity is an identity that went back to its contact on undo.
+type MovedIdentity struct{ ID, ConnectionID uuid.UUID }
+
+// MergeRepository is the persistence of merges (spec 0037), in the transaction of ctx.
+type MergeRepository interface {
+	// MergeAway marks the contact merged into keptID (deleted, no email or phone). false:
+	// its version moved or it is deleted.
+	MergeAway(ctx context.Context, id uuid.UUID, version int, keptID, actor uuid.UUID, now time.Time) (domain.Contact, bool, error)
+	// SetMerged writes fields and block on the kept contact. false: version moved or deleted;
+	// ErrDuplicateEmail/ErrDuplicatePhone in a savepoint, as UpdateContact.
+	SetMerged(ctx context.Context, v ContactValues) (domain.Contact, bool, error)
+	// Unmerge brings back a contact merged into keptID. false: it is no longer merged into it.
+	Unmerge(ctx context.Context, keptID uuid.UUID, v ContactValues) (domain.Contact, bool, error)
+	// HoldsEmail and HoldsPhone report whether a contact other than except has the value.
+	HoldsEmail(ctx context.Context, email string, except uuid.UUID) (bool, error)
+	HoldsPhone(ctx context.Context, phone string, except uuid.UUID) (bool, error)
+	MoveIdentities(ctx context.Context, from, to uuid.UUID) ([]uuid.UUID, error)
+	MoveIdentitiesBack(ctx context.Context, ids []uuid.UUID, from, to uuid.UUID) ([]MovedIdentity, error)
+	MoveNotes(ctx context.Context, from, to uuid.UUID) ([]uuid.UUID, error)
+	MoveNotesBack(ctx context.Context, ids []uuid.UUID, from, to uuid.UUID) error
+	CountNotes(ctx context.Context, contactID uuid.UUID) (int, error)
+	InsertMerge(ctx context.Context, m NewMerge) error
+	// GetMergeForUpdate locks the merge row.
+	GetMergeForUpdate(ctx context.Context, id uuid.UUID) (domain.Merge, error)
+	// LatestMergeOf is the newest merge (not undone) of mergedID into another contact.
+	LatestMergeOf(ctx context.Context, mergedID uuid.UUID) (domain.Merge, error)
+	ListUndoableMerges(ctx context.Context, keptID uuid.UUID, since time.Time) ([]UndoableMerge, error)
+	// MarkMergeUndone is false when another undo won or the merge is no longer undoable.
+	MarkMergeUndone(ctx context.Context, id, by uuid.UUID, since, now time.Time) (bool, error)
+	ForgetMergeUndo(ctx context.Context, contactID uuid.UUID) error
+	PurgeMergeUndo(ctx context.Context, before time.Time) (int64, error)
+	// TenantIDs lists every company (in a transaction without a company).
+	TenantIDs(ctx context.Context) ([]uuid.UUID, error)
+}
+
+// MergeConversations is what a merge needs from the conversations module (spec 0037).
+// contacts does not import it: bootstrap implements this port. Every method runs in the
+// transaction of ctx.
+type MergeConversations interface {
+	// ActiveInboxConflicts are the inboxes where both contacts have an active conversation.
+	ActiveInboxConflicts(ctx context.Context, a, b uuid.UUID) ([]InboxRef, error)
+	CountForContact(ctx context.Context, id uuid.UUID) (int, error)
+	// MoveAll gives every conversation of from to to and returns their ids.
+	MoveAll(ctx context.Context, from, to uuid.UUID) ([]uuid.UUID, error)
+	// MoveBack gives the conversations of ids that are still on from back to to.
+	MoveBack(ctx context.Context, ids []uuid.UUID, from, to uuid.UUID) error
+	// MoveStartedSince gives to to the conversations of from started at or after since in the
+	// inboxes fed by the connections.
+	MoveStartedSince(ctx context.Context, from, to uuid.UUID, connections []uuid.UUID, since time.Time) error
+}
+
+// InboxRef is an inbox named in a merge conflict.
+type InboxRef struct {
+	ID   uuid.UUID
+	Name string
+}
+
+// MergeVisitors is what a merge needs from the web widget (spec 0037): its visitor sessions
+// point to a contact. bootstrap implements it; nil where there is no web widget.
+type MergeVisitors interface {
+	MoveAll(ctx context.Context, from, to uuid.UUID) ([]uuid.UUID, error)
+	MoveBack(ctx context.Context, ids []uuid.UUID, from, to uuid.UUID) error
 }

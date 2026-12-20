@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -33,6 +34,10 @@ type UseCases interface {
 	Create(ctx context.Context, in app.CreateInput) (app.ContactView, error)
 	Get(ctx context.Context, id uuid.UUID) (app.ContactView, error)
 	Update(ctx context.Context, id uuid.UUID, version int, in app.UpdateInput) (app.ContactView, error)
+	PreviewMerge(ctx context.Context, keptID, otherID uuid.UUID) (app.MergePreview, error)
+	Merge(ctx context.Context, keptID uuid.UUID, in app.MergeInput) (app.ContactView, error)
+	UndoMerge(ctx context.Context, keptID, mergeID uuid.UUID) (app.UndoResult, error)
+	Merges(ctx context.Context, keptID uuid.UUID) ([]app.MergeView, error)
 }
 
 // Server implements the generated StrictServerInterface for the contacts tag.
@@ -57,7 +62,18 @@ func ToHTTP(err error) error {
 	var ve *domain.ValidationError
 	var rl *domain.RateLimitedError
 	var dup *domain.DuplicateError
+	var open *domain.OpenConversationError
 	switch {
+	case errors.As(err, &open):
+		e := httpx.NewError(http.StatusConflict, "merge_open_conversation", "Both contacts have an active conversation in the same inbox. Resolve one first.")
+		ids := make([]string, len(open.InboxIDs))
+		for i, id := range open.InboxIDs {
+			ids[i] = id.String()
+		}
+		e.Meta = map[string]string{"inbox_ids": strings.Join(ids, ",")}
+		return e
+	case errors.Is(err, app.ErrMergeUnavailable):
+		return httpx.ServiceUnavailable(err)
 	case errors.As(err, &he):
 		return he
 	case errors.As(err, &ve):
@@ -87,6 +103,9 @@ func ToHTTP(err error) error {
 		{domain.ErrContactDeleted, http.StatusConflict, "contact_deleted", "The contact is deleted. Restore it first."},
 		{domain.ErrContactErased, http.StatusConflict, "contact_erased", "The personal data of this contact was removed."},
 		{domain.ErrInvalidCursor, http.StatusUnprocessableEntity, "invalid_cursor", "The cursor is not valid. Start again."},
+		{domain.ErrContactMerged, http.StatusConflict, "contact_merged", "The contact was merged into another one."},
+		{domain.ErrSameContact, http.StatusUnprocessableEntity, "same_contact", "A contact cannot be merged with itself."},
+		{domain.ErrMergeNotUndoable, http.StatusConflict, "merge_not_undoable", "This merge can no longer be undone."},
 	} {
 		if errors.Is(err, m.err) {
 			return httpx.NewError(m.status, m.code, m.detail)
@@ -107,6 +126,10 @@ func toContact(v app.ContactView) Contact {
 		Id: v.ID, Name: v.Name, Email: v.Email, Phone: v.Phone, Blocked: v.IsBlocked(), BlockedAt: v.BlockedAt,
 		BlockReason: v.BlockReason, Deleted: v.IsDeleted(), Erased: v.IsErased(), Version: v.Version,
 		Identities: make([]ContactIdentity, len(v.Identities)), CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt,
+	}
+	if v.MergedIntoID != nil {
+		out.MergedIntoId = v.MergedIntoID
+		out.MergedAt = v.MergedAt
 	}
 	if v.BlockedBy != nil {
 		out.BlockedBy = &UserRef{UserId: *v.BlockedBy, DisplayName: v.BlockedByName}
@@ -314,10 +337,97 @@ func (s *Server) ListContactHistory(ctx context.Context, req ListContactHistoryR
 		if e.ActorID != nil {
 			ev.Actor = &UserRef{UserId: *e.ActorID, DisplayName: e.ActorName}
 		}
+		if e.OtherContactID != nil {
+			ev.OtherContact = &ContactRef{Id: *e.OtherContactID, Name: e.OtherName}
+		}
+		ev.MergeId = e.MergeID
 		out.Items[i] = ev
 	}
 	if page.NextCursor != "" {
 		out.NextCursor = &page.NextCursor
 	}
 	return out, nil
+}
+
+func toPick(p domain.Pick) MergePick {
+	if p == domain.PickOther {
+		return Other
+	}
+	return Kept
+}
+
+func fromPick(p MergePick) domain.Pick {
+	if p == Other {
+		return domain.PickOther
+	}
+	if p == Kept {
+		return domain.PickKept
+	}
+	return ""
+}
+
+func toSide(m app.MergeSide) MergeSide {
+	return MergeSide{Contact: toContact(m.Contact), Conversations: m.Conversations, Notes: m.Notes}
+}
+
+// PreviewContactMerge implements GET /api/v1/contacts/{id}/merge-preview.
+func (s *Server) PreviewContactMerge(ctx context.Context, req PreviewContactMergeRequestObject) (PreviewContactMergeResponseObject, error) {
+	p, err := s.uc.PreviewMerge(ctx, req.Id, req.Params.Other)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := PreviewContactMerge200JSONResponse{
+		Kept: toSide(p.Kept), Other: toSide(p.Other), SuggestedKeptId: p.SuggestedKeptID,
+		Picks:           MergePicks{Name: toPick(p.Picks.Name), Email: toPick(p.Picks.Email), Phone: toPick(p.Picks.Phone)},
+		ConflictInboxes: make([]InboxRef, len(p.ConflictInboxes)),
+	}
+	for i, in := range p.ConflictInboxes {
+		out.ConflictInboxes[i] = InboxRef{Id: in.ID, Name: in.Name}
+	}
+	return out, nil
+}
+
+// MergeContacts implements POST /api/v1/contacts/{id}/merge.
+func (s *Server) MergeContacts(ctx context.Context, req MergeContactsRequestObject) (MergeContactsResponseObject, error) {
+	b := req.Body
+	if b == nil {
+		return nil, badBody()
+	}
+	v, err := s.uc.Merge(ctx, req.Id, app.MergeInput{
+		OtherID: b.OtherId, KeptVersion: b.KeptVersion, OtherVersion: b.OtherVersion,
+		Picks: domain.MergePicks{Name: fromPick(b.Picks.Name), Email: fromPick(b.Picks.Email), Phone: fromPick(b.Picks.Phone)},
+	})
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return MergeContacts200JSONResponse{Body: toContact(v), Headers: MergeContacts200ResponseHeaders{ETag: etag(v.Version)}}, nil
+}
+
+// ListContactMerges implements GET /api/v1/contacts/{id}/merges.
+func (s *Server) ListContactMerges(ctx context.Context, req ListContactMergesRequestObject) (ListContactMergesResponseObject, error) {
+	ms, err := s.uc.Merges(ctx, req.Id)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := ListContactMerges200JSONResponse{Items: make([]ContactMerge, len(ms))}
+	for i, m := range ms {
+		out.Items[i] = ContactMerge{
+			Id: m.ID, MergedId: m.MergedID, MergedName: m.MergedName, CreatedAt: m.CreatedAt, UndoUntil: m.UndoUntil,
+			Actor: UserRef{UserId: m.ActorID, DisplayName: m.ActorName},
+		}
+	}
+	return out, nil
+}
+
+// UndoContactMerge implements POST /api/v1/contacts/{id}/merges/{merge_id}/undo.
+func (s *Server) UndoContactMerge(ctx context.Context, req UndoContactMergeRequestObject) (UndoContactMergeResponseObject, error) {
+	r, err := s.uc.UndoMerge(ctx, req.Id, req.MergeId)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	cleared := r.ClearedFields
+	if cleared == nil {
+		cleared = []string{}
+	}
+	return UndoContactMerge200JSONResponse{Kept: toContact(r.Kept), Restored: toContact(r.Restored), ClearedFields: cleared}, nil
 }

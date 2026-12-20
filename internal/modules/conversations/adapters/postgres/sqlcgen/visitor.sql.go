@@ -12,6 +12,44 @@ import (
 	"github.com/google/uuid"
 )
 
+const activeInboxConflicts = `-- name: ActiveInboxConflicts :many
+
+SELECT DISTINCT a.inbox_id FROM conversations a
+JOIN conversations b ON b.tenant_id = a.tenant_id AND b.inbox_id = a.inbox_id
+  AND b.contact_id = $1 AND b.status IN ('open', 'pending', 'snoozed')
+WHERE a.tenant_id = $2 AND a.contact_id = $3 AND a.status IN ('open', 'pending', 'snoozed')
+ORDER BY a.inbox_id
+`
+
+type ActiveInboxConflictsParams struct {
+	BID      uuid.UUID
+	TenantID uuid.UUID
+	AID      uuid.UUID
+}
+
+// Spec 0037: merging two contacts moves their conversations. The caller holds the lock of
+// both contact rows.
+// The inboxes where both contacts have an active conversation (only one is allowed there).
+func (q *Queries) ActiveInboxConflicts(ctx context.Context, arg ActiveInboxConflictsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, activeInboxConflicts, arg.BID, arg.TenantID, arg.AID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var inbox_id uuid.UUID
+		if err := rows.Scan(&inbox_id); err != nil {
+			return nil, err
+		}
+		items = append(items, inbox_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const latestForPair = `-- name: LatestForPair :one
 
 SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since FROM conversations
@@ -174,6 +212,208 @@ func (q *Queries) MarkOutgoingRead(ctx context.Context, arg MarkOutgoingReadPara
 	for rows.Next() {
 		var i MarkOutgoingReadRow
 		if err := rows.Scan(&i.ID, &i.Seq); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const moveContactConversations = `-- name: MoveContactConversations :many
+UPDATE conversations SET contact_id = $1, updated_at = $2
+WHERE tenant_id = $3 AND contact_id = $4
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since
+`
+
+type MoveContactConversationsParams struct {
+	ToID     uuid.UUID
+	Now      time.Time
+	TenantID uuid.UUID
+	FromID   uuid.UUID
+}
+
+func (q *Queries) MoveContactConversations(ctx context.Context, arg MoveContactConversationsParams) ([]Conversation, error) {
+	rows, err := q.db.Query(ctx, moveContactConversations,
+		arg.ToID,
+		arg.Now,
+		arg.TenantID,
+		arg.FromID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Conversation
+	for rows.Next() {
+		var i Conversation
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.Number,
+			&i.InboxID,
+			&i.ContactID,
+			&i.Status,
+			&i.LastSeq,
+			&i.LastIncomingSeq,
+			&i.Version,
+			&i.LastActivityAt,
+			&i.ResolvedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.AssigneeID,
+			&i.AssignedAt,
+			&i.Priority,
+			&i.LastMessagePreview,
+			&i.LastMessageDirection,
+			&i.FirstReplyAt,
+			&i.TeamID,
+			&i.WaitingSince,
+			&i.WaitingReason,
+			&i.SnoozedUntil,
+			&i.CycleStartedAt,
+			&i.CycleRepliedAt,
+			&i.AwaitingReplySince,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const moveContactConversationsByIDs = `-- name: MoveContactConversationsByIDs :many
+UPDATE conversations SET contact_id = $1, updated_at = $2
+WHERE tenant_id = $3 AND contact_id = $4 AND id = ANY($5::uuid[])
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since
+`
+
+type MoveContactConversationsByIDsParams struct {
+	ToID     uuid.UUID
+	Now      time.Time
+	TenantID uuid.UUID
+	FromID   uuid.UUID
+	Ids      []uuid.UUID
+}
+
+func (q *Queries) MoveContactConversationsByIDs(ctx context.Context, arg MoveContactConversationsByIDsParams) ([]Conversation, error) {
+	rows, err := q.db.Query(ctx, moveContactConversationsByIDs,
+		arg.ToID,
+		arg.Now,
+		arg.TenantID,
+		arg.FromID,
+		arg.Ids,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Conversation
+	for rows.Next() {
+		var i Conversation
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.Number,
+			&i.InboxID,
+			&i.ContactID,
+			&i.Status,
+			&i.LastSeq,
+			&i.LastIncomingSeq,
+			&i.Version,
+			&i.LastActivityAt,
+			&i.ResolvedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.AssigneeID,
+			&i.AssignedAt,
+			&i.Priority,
+			&i.LastMessagePreview,
+			&i.LastMessageDirection,
+			&i.FirstReplyAt,
+			&i.TeamID,
+			&i.WaitingSince,
+			&i.WaitingReason,
+			&i.SnoozedUntil,
+			&i.CycleStartedAt,
+			&i.CycleRepliedAt,
+			&i.AwaitingReplySince,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const moveContactConversationsStartedSince = `-- name: MoveContactConversationsStartedSince :many
+UPDATE conversations SET contact_id = $1, updated_at = $2
+WHERE tenant_id = $3 AND contact_id = $4 AND inbox_id = ANY($5::uuid[])
+  AND created_at >= $6::timestamptz
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since
+`
+
+type MoveContactConversationsStartedSinceParams struct {
+	ToID     uuid.UUID
+	Now      time.Time
+	TenantID uuid.UUID
+	FromID   uuid.UUID
+	InboxIds []uuid.UUID
+	Since    time.Time
+}
+
+func (q *Queries) MoveContactConversationsStartedSince(ctx context.Context, arg MoveContactConversationsStartedSinceParams) ([]Conversation, error) {
+	rows, err := q.db.Query(ctx, moveContactConversationsStartedSince,
+		arg.ToID,
+		arg.Now,
+		arg.TenantID,
+		arg.FromID,
+		arg.InboxIds,
+		arg.Since,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Conversation
+	for rows.Next() {
+		var i Conversation
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.Number,
+			&i.InboxID,
+			&i.ContactID,
+			&i.Status,
+			&i.LastSeq,
+			&i.LastIncomingSeq,
+			&i.Version,
+			&i.LastActivityAt,
+			&i.ResolvedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.AssigneeID,
+			&i.AssignedAt,
+			&i.Priority,
+			&i.LastMessagePreview,
+			&i.LastMessageDirection,
+			&i.FirstReplyAt,
+			&i.TeamID,
+			&i.WaitingSince,
+			&i.WaitingReason,
+			&i.SnoozedUntil,
+			&i.CycleStartedAt,
+			&i.CycleRepliedAt,
+			&i.AwaitingReplySince,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

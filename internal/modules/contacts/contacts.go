@@ -12,8 +12,10 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
 
 	contactshttp "github.com/Olmedo1996/omni/internal/modules/contacts/adapters/http"
+	contactsjobs "github.com/Olmedo1996/omni/internal/modules/contacts/adapters/jobs"
 	"github.com/Olmedo1996/omni/internal/modules/contacts/adapters/postgres"
 	"github.com/Olmedo1996/omni/internal/modules/contacts/app"
 	"github.com/Olmedo1996/omni/internal/modules/contacts/domain"
@@ -21,6 +23,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/platform/clock"
 	"github.com/Olmedo1996/omni/internal/platform/httpx"
 	"github.com/Olmedo1996/omni/internal/platform/id"
+	"github.com/Olmedo1996/omni/internal/platform/jobs"
 	"github.com/Olmedo1996/omni/internal/platform/ratelimit"
 	"github.com/Olmedo1996/omni/internal/platform/tx"
 )
@@ -78,6 +81,7 @@ type Deps struct {
 type Module struct {
 	svc    *app.Service
 	logger *slog.Logger
+	tx     *tx.Runner
 }
 
 // New wires the module.
@@ -88,8 +92,9 @@ func New(d Deps) *Module {
 	if d.Logger == nil {
 		d.Logger = slog.Default()
 	}
-	return &Module{logger: d.Logger, svc: app.NewService(app.Deps{
-		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Users: usersAdapter{d.Identity},
+	runner := tx.NewRunner(d.Pool, d.Logger)
+	return &Module{logger: d.Logger, tx: runner, svc: app.NewService(app.Deps{
+		Auth: authAdapter{}, Tx: runner, Repo: postgres.Repo{}, Users: usersAdapter{d.Identity},
 		Connections: d.Connections, Limiter: d.Limiter, Clock: d.Clock, IDs: id.Random{}, Logger: d.Logger, CursorSecret: d.CursorSecret,
 	})}
 }
@@ -141,6 +146,7 @@ func RateLimits() map[string]ratelimit.Limit {
 	return map[string]ratelimit.Limit{
 		app.PolicyCreate: {Rate: 60, Period: time.Minute},
 		app.PolicyNote:   {Rate: 60, Period: time.Minute},
+		app.PolicyMerge:  {Rate: 20, Period: time.Minute},
 	}
 }
 
@@ -154,4 +160,32 @@ func (m *Module) Mount(r chi.Router) {
 				ResponseErrorHandlerFunc: httpx.ResponseErrorHandler(m.logger),
 			}), contactshttp.ChiServerOptions{BaseRouter: r, ErrorHandlerFunc: httpx.RequestErrorHandler})
 	})
+}
+
+// MergeConversations is what a merge needs from the conversations module (spec 0037);
+// bootstrap implements it.
+type MergeConversations = app.MergeConversations
+
+// InboxRef is an inbox named in a merge conflict.
+type InboxRef = app.InboxRef
+
+// MergeVisitors is what a merge needs from the web widget (spec 0037); bootstrap implements it.
+type MergeVisitors = app.MergeVisitors
+
+// UseMergeParts installs the modules whose rows a merge moves (spec 0037). Without it merging
+// answers 503. v may be nil.
+func (m *Module) UseMergeParts(c MergeConversations, v MergeVisitors) { m.svc.UseMergeParts(c, v) }
+
+// PurgeMergeUndo empties the undo data of merges older than 7 days in every company and
+// returns how many it emptied (the daily job calls it).
+func (m *Module) PurgeMergeUndo(ctx context.Context) (int64, error) {
+	return m.svc.PurgeMergeUndo(ctx, m.tx)
+}
+
+// AddWorkers registers the daily purge of merge undo data (spec 0037).
+func (m *Module) AddWorkers(ws *jobs.Workers) { contactsjobs.AddPurgeWorker(ws, m, m.logger) }
+
+// PeriodicJobs are the module's scheduled jobs: the daily purge of merge undo data.
+func PeriodicJobs() []*river.PeriodicJob {
+	return []*river.PeriodicJob{contactsjobs.PurgePeriodicJob()}
 }

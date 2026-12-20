@@ -544,3 +544,27 @@ func (a authAdapter) Read(ctx context.Context) (app.Actor, error) {
 func (a authAdapter) Write(ctx context.Context) (app.Actor, error) {
 	return a.actor(ctx, tenancy.PermConversationsWrite)
 }
+
+// Spec 0037: merging two contacts. These run in the transaction of ctx (the contacts module
+// opens it) and check no permission.
+
+// ActiveInboxConflicts are the inboxes where both contacts have an active conversation.
+func (m *Module) ActiveInboxConflicts(ctx context.Context, a, b uuid.UUID) ([]uuid.UUID, error) {
+	return m.svc.ActiveInboxConflicts(ctx, a, b)
+}
+
+// CountForContact is how many conversations the contact has.
+func (m *Module) CountForContact(ctx context.Context, contact uuid.UUID) (int, error) {
+	return m.svc.CountForContact(ctx, contact)
+}
+
+// MoveContactConversations gives the conversations of from (all when ids is nil, else those
+// of ids still on from) to to, and returns their ids.
+func (m *Module) MoveContactConversations(ctx context.Context, from, to uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error) {
+	return m.svc.MoveContactConversations(ctx, from, to, ids)
+}
+
+// MoveContactStartedSince gives to to the conversations of from started since in the inboxes.
+func (m *Module) MoveContactStartedSince(ctx context.Context, from, to uuid.UUID, inboxes []uuid.UUID, since time.Time) error {
+	return m.svc.MoveContactStartedSince(ctx, from, to, inboxes, since)
+}

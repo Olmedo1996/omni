@@ -21,6 +21,13 @@ type ContactRepository interface {
 	// MarkOutgoingRead moves the outgoing messages up to seq to read and returns the ids and
 	// positions it moved.
 	MarkOutgoingRead(ctx context.Context, conversation uuid.UUID, upTo int64, now time.Time) ([]domain.Message, error)
+	// Spec 0037: merging two contacts. ActiveInboxConflicts are the inboxes where both have
+	// an active conversation. MoveContact gives the conversations of from (all of them when
+	// ids is nil, else those of ids still on from) to to; MoveContactStartedSince those
+	// started since in the inboxes.
+	ActiveInboxConflicts(ctx context.Context, a, b uuid.UUID) ([]uuid.UUID, error)
+	MoveContact(ctx context.Context, from, to uuid.UUID, ids []uuid.UUID, now time.Time) ([]domain.Conversation, error)
+	MoveContactStartedSince(ctx context.Context, from, to uuid.UUID, inboxes []uuid.UUID, since, now time.Time) ([]domain.Conversation, error)
 }
 
 // LatestForContact returns the newest conversation of the contact in the inbox, in the

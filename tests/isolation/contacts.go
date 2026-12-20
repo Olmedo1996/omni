@@ -16,6 +16,8 @@ func contactsModule() Module {
 	note := Ref(func(c Company) uuid.UUID { return c.NoteID })
 	blocked := Ref(func(c Company) uuid.UUID { return c.BlockedContactID })
 	deleted := Ref(func(c Company) uuid.UUID { return c.DeletedContactID })
+	mergeable := Ref(func(c Company) uuid.UUID { return c.MergeableContactID })
+	merge := Ref(func(c Company) uuid.UUID { return c.MergeID })
 	// The seeded contact is at version 1.
 	ifMatch := func(Company) map[string]string { return map[string]string{"If-Match": `"1"`} }
 
@@ -45,6 +47,17 @@ func contactsModule() Module {
 			{ID: "getContact", Class: Tenant, PathIDs: map[string]Ref{"id": contact}},
 			{ID: "updateContact", Class: Tenant, PathIDs: map[string]Ref{"id": contact}, Headers: ifMatch,
 				Body: func(c Company) map[string]any { return map[string]any{"name": c.Mark + " renamed"} }},
+			{ID: "previewContactMerge", Class: Tenant, PathIDs: map[string]Ref{"id": contact, "other": mergeable}},
+			{ID: "mergeContacts", Class: Tenant, PathIDs: map[string]Ref{"id": contact}, BodyIDs: map[string]Ref{"other_id": mergeable},
+				Body: func(c Company) map[string]any {
+					return map[string]any{"other_id": c.MergeableContactID, "kept_version": 1, "other_version": 1,
+						"picks": map[string]any{"name": "other", "email": "kept", "phone": "kept"}}
+				}},
+			{ID: "listContactMerges", Class: Tenant, PathIDs: map[string]Ref{"id": contact}},
+			{ID: "undoContactMerge", Class: Tenant, PathIDs: map[string]Ref{"id": contact, "merge_id": merge}},
+		},
+		Jobs: []Job{
+			{Kind: "contacts.purge_merge_undo", Class: SystemJob},
 		},
 	}
 }
@@ -67,4 +80,13 @@ func seedContacts(e *testkit.Env, c *Company) {
 		id.New(), c.ID, c.ContactID, c.ConnectionID, "iso-"+c.ContactID.String())
 	e.Exec(`INSERT INTO contact_events (id, tenant_id, contact_id, kind, actor_user_id) VALUES ($1, $2, $3, 'created', $4)`,
 		id.New(), c.ID, c.ContactID, c.AdminID)
+	c.MergeableContactID, c.MergedContactID, c.MergeID = id.New(), id.New(), id.New()
+	e.Exec(`INSERT INTO contacts (id, tenant_id, name, created_by) VALUES ($1, $2, $3, $4)`,
+		c.MergeableContactID, c.ID, c.Mark+" mergeable contact", c.AdminID)
+	e.Exec(`INSERT INTO contacts (id, tenant_id, name, deleted_at, deleted_by, merged_into_id, merged_at) VALUES ($1, $2, $3, now(), $4, $5, now())`,
+		c.MergedContactID, c.ID, c.Mark+" merged contact", c.AdminID, c.ContactID)
+	undo := fmt.Sprintf(`{"kept":{"name":%q},"merged":{"name":%q},"conversations":[],"identities":[],"notes":[],"visitors":[]}`,
+		c.Mark+" contact", c.Mark+" merged contact")
+	e.Exec(`INSERT INTO contact_merges (id, tenant_id, kept_id, merged_id, actor_user_id, undo) VALUES ($1, $2, $3, $4, $5, $6)`,
+		c.MergeID, c.ID, c.ContactID, c.MergedContactID, c.AdminID, undo)
 }

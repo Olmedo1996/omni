@@ -211,6 +211,14 @@ paths:
     $ref: "./paths/contacts.yaml#/note"
   /api/v1/contacts/{id}/history:
     $ref: "./paths/contacts.yaml#/history"
+  /api/v1/contacts/{id}/merge-preview:
+    $ref: "./paths/contacts.yaml#/mergePreview"
+  /api/v1/contacts/{id}/merge:
+    $ref: "./paths/contacts.yaml#/mergeContacts"
+  /api/v1/contacts/{id}/merges:
+    $ref: "./paths/contacts.yaml#/contactMerges"
+  /api/v1/contacts/{id}/merges/{merge_id}/undo:
+    $ref: "./paths/contacts.yaml#/undoMerge"
   /api/v1/conversations:
     $ref: "./paths/conversations.yaml#/conversations"
   /api/v1/conversations/bulk:

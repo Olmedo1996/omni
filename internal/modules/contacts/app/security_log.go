@@ -14,6 +14,8 @@ const (
 	ActionDelete  = "delete"
 	ActionRestore = "restore"
 	ActionErase   = "erase"
+	ActionMerge   = "merge"
+	ActionUnmerge = "unmerge"
 )
 
 // SecurityEvent is a log entry about a sensitive action. It holds only ids, the action and

@@ -2831,6 +2831,183 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/contacts/{id}/merge-preview:
+    get:
+      operationId: previewContactMerge
+      summary: Preview merging another contact into this one
+      description: Permission contacts.merge (spec 0037). Both contacts with what would move, the proposed value of each field and the inboxes where both have an active conversation.
+      tags:
+        - contacts
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: other
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The preview.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MergePreview'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: contact_merged, contact_deleted, contact_erased. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: 'Code: same_contact.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/contacts/{id}/merge:
+    post:
+      operationId: mergeContacts
+      summary: Merge another contact into this one
+      description: Permission contacts.merge. Requires X-CSRF-Token (spec 0037). This contact keeps the picked fields and takes the conversations, identities, notes and widget sessions of the other, which stays deleted and pointing here. Repeating the same merge answers the same.
+      tags:
+        - contacts
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MergeInput'
+      responses:
+        '200':
+          description: The contact that was kept.
+          headers:
+            ETag:
+              description: The version of the contact, like "3".
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: version_conflict, contact_merged, contact_deleted, contact_erased, merge_open_conversation (meta.inbox_ids). Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: 'Codes: same_contact, validation_failed.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/contacts/{id}/merges:
+    get:
+      operationId: listContactMerges
+      summary: The merges into this contact that can still be undone
+      description: Permission contacts.read (spec 0037). Newest first.
+      tags:
+        - contacts
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The merges.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactMergeList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/contacts/{id}/merges/{merge_id}/undo:
+    post:
+      operationId: undoContactMerge
+      summary: Undo a merge into this contact
+      description: 'Permission contacts.merge. Requires X-CSRF-Token (spec 0037). Within 7 days of the merge: the merged contact comes back with its fields, identities, notes, widget sessions and conversations.'
+      tags:
+        - contacts
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: merge_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Both contacts after the undo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UndoMergeResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: merge_not_undoable. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/conversations:
     get:
       operationId: listConversations
@@ -8936,6 +9113,17 @@ components:
         erased:
           type: boolean
           description: The personal data was removed; irreversible.
+        merged_into_id:
+          type: string
+          format: uuid
+          nullable: true
+          x-omitempty: true
+          description: Set when the contact was merged into another one (spec 0037); the page leads there.
+        merged_at:
+          type: string
+          format: date-time
+          nullable: true
+          x-omitempty: true
         version:
           type: integer
           description: Also sent as the ETag; send it back in If-Match to change the contact.
@@ -9077,11 +9265,24 @@ components:
             - restored
             - restored_by_message
             - erased
+            - merged
+            - unmerged
         fields:
           type: array
           items:
             type: string
-          description: Only for kind updated.
+          description: For kind updated, and for merged on the kept contact (fields that changed).
+        other_contact:
+          allOf:
+            - $ref: '#/components/schemas/ContactRef'
+          nullable: true
+          x-omitempty: true
+          description: For merged and unmerged, the other contact of the merge.
+        merge_id:
+          type: string
+          format: uuid
+          nullable: true
+          x-omitempty: true
         actor:
           allOf:
             - $ref: '#/components/schemas/UserRef'
@@ -11829,6 +12030,157 @@ components:
           nullable: true
           x-omitempty: true
           description: Pass it as cursor for the next page; absent on the last page.
+    ContactRef:
+      type: object
+      description: Another contact named in an entry (spec 0037).
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          nullable: true
+    MergeSide:
+      type: object
+      required:
+        - contact
+        - conversations
+        - notes
+      properties:
+        contact:
+          $ref: '#/components/schemas/Contact'
+        conversations:
+          type: integer
+        notes:
+          type: integer
+    MergePick:
+      type: string
+      enum:
+        - kept
+        - other
+    MergePicks:
+      type: object
+      description: Which contact gives each field.
+      required:
+        - name
+        - email
+        - phone
+      properties:
+        name:
+          $ref: '#/components/schemas/MergePick'
+        email:
+          $ref: '#/components/schemas/MergePick'
+        phone:
+          $ref: '#/components/schemas/MergePick'
+    InboxRef:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    MergePreview:
+      type: object
+      description: Both contacts before a merge (spec 0037 §7).
+      required:
+        - kept
+        - other
+        - suggested_kept_id
+        - picks
+        - conflict_inboxes
+      properties:
+        kept:
+          $ref: '#/components/schemas/MergeSide'
+        other:
+          $ref: '#/components/schemas/MergeSide'
+        suggested_kept_id:
+          type: string
+          format: uuid
+          description: The contact with more conversations.
+        picks:
+          $ref: '#/components/schemas/MergePicks'
+        conflict_inboxes:
+          type: array
+          description: Inboxes where both have an active conversation; merging is refused until one is resolved.
+          items:
+            $ref: '#/components/schemas/InboxRef'
+    MergeInput:
+      type: object
+      required:
+        - other_id
+        - kept_version
+        - other_version
+        - picks
+      properties:
+        other_id:
+          type: string
+          format: uuid
+        kept_version:
+          type: integer
+        other_version:
+          type: integer
+        picks:
+          $ref: '#/components/schemas/MergePicks'
+    ContactMerge:
+      type: object
+      description: A merge into this contact that can still be undone.
+      required:
+        - id
+        - merged_id
+        - merged_name
+        - actor
+        - created_at
+        - undo_until
+      properties:
+        id:
+          type: string
+          format: uuid
+        merged_id:
+          type: string
+          format: uuid
+        merged_name:
+          type: string
+          nullable: true
+        actor:
+          $ref: '#/components/schemas/UserRef'
+        created_at:
+          type: string
+          format: date-time
+        undo_until:
+          type: string
+          format: date-time
+    ContactMergeList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContactMerge'
+    UndoMergeResult:
+      type: object
+      required:
+        - kept
+        - restored
+        - cleared_fields
+      properties:
+        kept:
+          $ref: '#/components/schemas/Contact'
+        restored:
+          $ref: '#/components/schemas/Contact'
+        cleared_fields:
+          type: array
+          description: Fields of the restored contact left empty because another contact took the value.
+          items:
+            type: string
     ReplyWindow:
       type: object
       description: 'Whether free text can be sent now (spec 0020). none: the channel has no window. open: until closes_at. closed: only a template can be sent. Only in GET /conversations/{id}.'

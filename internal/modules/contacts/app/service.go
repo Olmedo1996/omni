@@ -27,6 +27,10 @@ type Deps struct {
 	Logger      *slog.Logger
 	// CursorSecret signs the cursors of the lists (derived from AUTH_SECRET by the domain).
 	CursorSecret []byte
+	// Conversations and Visitors are what a merge moves besides the contact's own rows
+	// (spec 0037); set late with UseMergeParts, nil until then (merging is then refused).
+	Conversations MergeConversations
+	Visitors      MergeVisitors
 }
 
 // Service holds the contact use cases, one file each.
@@ -34,5 +38,10 @@ type Service struct{ d Deps }
 
 // NewService returns the use cases over d.
 func NewService(d Deps) *Service { return &Service{d: d} }
+
+// UseMergeParts installs the modules a merge moves rows of (spec 0037). v may be nil.
+func (s *Service) UseMergeParts(c MergeConversations, v MergeVisitors) {
+	s.d.Conversations, s.d.Visitors = c, v
+}
 
 func (s *Service) now() time.Time { return s.d.Clock.Now() }

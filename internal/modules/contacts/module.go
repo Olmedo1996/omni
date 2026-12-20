@@ -22,6 +22,7 @@ var tenancyPerm = map[app.Perm]tenancy.Permission{
 	app.PermBlock:  tenancy.PermContactsBlock,
 	app.PermDelete: tenancy.PermContactsDelete,
 	app.PermErase:  tenancy.PermContactsErase,
+	app.PermMerge:  tenancy.PermContactsMerge,
 }
 
 func (authAdapter) Authorize(ctx context.Context, p app.Perm) (app.Actor, error) {

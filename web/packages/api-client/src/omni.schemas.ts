@@ -1198,6 +1198,13 @@ export interface Contact {
   deleted: boolean;
   /** The personal data was removed; irreversible. */
   erased: boolean;
+  /**
+     * Set when the contact was merged into another one (spec 0037); the page leads there.
+     * @nullable
+     */
+  merged_into_id?: string | null;
+  /** @nullable */
+  merged_at?: string | null;
   /** Also sent as the ETag; send it back in If-Match to change the contact. */
   version: number;
   identities: ContactIdentity[];
@@ -1278,7 +1285,18 @@ export const ContactEventKind = {
   restored: 'restored',
   restored_by_message: 'restored_by_message',
   erased: 'erased',
+  merged: 'merged',
+  unmerged: 'unmerged',
 } as const;
+
+/**
+ * Another contact named in an entry (spec 0037).
+ */
+export interface ContactRef {
+  id: string;
+  /** @nullable */
+  name: string | null;
+}
 
 /**
  * One entry of the history of a contact. It names the fields that changed, never their values.
@@ -1286,8 +1304,12 @@ export const ContactEventKind = {
 export interface ContactEvent {
   id: string;
   kind: ContactEventKind;
-  /** Only for kind updated. */
+  /** For kind updated, and for merged on the kept contact (fields that changed). */
   fields?: string[];
+  /** For merged and unmerged, the other contact of the merge. */
+  other_contact?: ContactRef | null;
+  /** @nullable */
+  merge_id?: string | null;
   /** Null when the system did it (message ingestion). */
   actor: UserRef | null;
   created_at: string;
@@ -3258,6 +3280,78 @@ export interface MessageTemplatePage {
   next_cursor?: string | null;
 }
 
+export interface MergeSide {
+  contact: Contact;
+  conversations: number;
+  notes: number;
+}
+
+export type MergePick = typeof MergePick[keyof typeof MergePick];
+
+
+export const MergePick = {
+  kept: 'kept',
+  other: 'other',
+} as const;
+
+/**
+ * Which contact gives each field.
+ */
+export interface MergePicks {
+  name: MergePick;
+  email: MergePick;
+  phone: MergePick;
+}
+
+export interface InboxRef {
+  id: string;
+  name: string;
+}
+
+/**
+ * Both contacts before a merge (spec 0037 §7).
+ */
+export interface MergePreview {
+  kept: MergeSide;
+  other: MergeSide;
+  /** The contact with more conversations. */
+  suggested_kept_id: string;
+  picks: MergePicks;
+  /** Inboxes where both have an active conversation; merging is refused until one is resolved. */
+  conflict_inboxes: InboxRef[];
+}
+
+export interface MergeInput {
+  other_id: string;
+  kept_version: number;
+  other_version: number;
+  picks: MergePicks;
+}
+
+/**
+ * A merge into this contact that can still be undone.
+ */
+export interface ContactMerge {
+  id: string;
+  merged_id: string;
+  /** @nullable */
+  merged_name: string | null;
+  actor: UserRef;
+  created_at: string;
+  undo_until: string;
+}
+
+export interface ContactMergeList {
+  items: ContactMerge[];
+}
+
+export interface UndoMergeResult {
+  kept: Contact;
+  restored: Contact;
+  /** Fields of the restored contact left empty because another contact took the value. */
+  cleared_fields: string[];
+}
+
 export type BulkActionType = typeof BulkActionType[keyof typeof BulkActionType];
 
 
@@ -3545,6 +3639,10 @@ export type ListContactNotesParams = {
 export type ListContactHistoryParams = {
   /** @maxLength 1024 */
   cursor?: string;
+};
+
+export type PreviewContactMergeParams = {
+  other: string;
 };
 
 export type ListConversationsParams = {

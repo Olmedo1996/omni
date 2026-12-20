@@ -14,18 +14,20 @@ import (
 
 const insertEvent = `-- name: InsertEvent :exec
 
-INSERT INTO contact_events (id, tenant_id, contact_id, kind, fields, actor_user_id, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7::timestamptz)
+INSERT INTO contact_events (id, tenant_id, contact_id, kind, fields, actor_user_id, other_contact_id, merge_id, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::timestamptz)
 `
 
 type InsertEventParams struct {
-	ID          uuid.UUID
-	TenantID    uuid.UUID
-	ContactID   uuid.UUID
-	Kind        string
-	Fields      []string
-	ActorUserID *uuid.UUID
-	Now         time.Time
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	ContactID      uuid.UUID
+	Kind           string
+	Fields         []string
+	ActorUserID    *uuid.UUID
+	OtherContactID *uuid.UUID
+	MergeID        *uuid.UUID
+	Now            time.Time
 }
 
 // contact_events is append-only for the application user: only INSERT and SELECT.
@@ -38,13 +40,15 @@ func (q *Queries) InsertEvent(ctx context.Context, arg InsertEventParams) error 
 		arg.Kind,
 		arg.Fields,
 		arg.ActorUserID,
+		arg.OtherContactID,
+		arg.MergeID,
 		arg.Now,
 	)
 	return err
 }
 
 const listEvents = `-- name: ListEvents :many
-SELECT id, tenant_id, contact_id, kind, fields, actor_user_id, created_at FROM contact_events
+SELECT id, tenant_id, contact_id, kind, fields, actor_user_id, created_at, other_contact_id, merge_id FROM contact_events
 WHERE tenant_id = $1 AND contact_id = $2
   AND (NOT $3::bool OR (created_at, id) < ($4::timestamptz, $5::uuid))
 ORDER BY created_at DESC, id DESC
@@ -84,6 +88,8 @@ func (q *Queries) ListEvents(ctx context.Context, arg ListEventsParams) ([]Conta
 			&i.Fields,
 			&i.ActorUserID,
 			&i.CreatedAt,
+			&i.OtherContactID,
+			&i.MergeID,
 		); err != nil {
 			return nil, err
 		}

@@ -38,6 +38,9 @@ type Repository interface {
 	ClaimEmailAsk(ctx context.Context, conversation uuid.UUID, now time.Time) (bool, error)
 	ClaimNotice(ctx context.Context, conversation uuid.UUID, now, notAfter time.Time) (bool, error)
 	AdvanceSeen(ctx context.Context, conversation uuid.UUID, seq int64) (int64, error)
+	// MoveVisitors gives the visitors of from (all when ids is nil, else those of ids still on
+	// from) to to (spec 0037).
+	MoveVisitors(ctx context.Context, from, to uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error)
 }
 
 // VisitorPresence is what the conversation panel shows of a visitor (spec 0028 §10).

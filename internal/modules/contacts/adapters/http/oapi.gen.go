@@ -23,9 +23,11 @@ const (
 	Created           ContactEventKind = "created"
 	Deleted           ContactEventKind = "deleted"
 	Erased            ContactEventKind = "erased"
+	Merged            ContactEventKind = "merged"
 	Restored          ContactEventKind = "restored"
 	RestoredByMessage ContactEventKind = "restored_by_message"
 	Unblocked         ContactEventKind = "unblocked"
+	Unmerged          ContactEventKind = "unmerged"
 	Updated           ContactEventKind = "updated"
 )
 
@@ -40,13 +42,35 @@ func (e ContactEventKind) Valid() bool {
 		return true
 	case Erased:
 		return true
+	case Merged:
+		return true
 	case Restored:
 		return true
 	case RestoredByMessage:
 		return true
 	case Unblocked:
 		return true
+	case Unmerged:
+		return true
 	case Updated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MergePick.
+const (
+	Kept  MergePick = "kept"
+	Other MergePick = "other"
+)
+
+// Valid indicates whether the value is a known member of the MergePick enum.
+func (e MergePick) Valid() bool {
+	switch e {
+	case Kept:
+		return true
+	case Other:
 		return true
 	default:
 		return false
@@ -93,7 +117,11 @@ type Contact struct {
 	Erased     bool               `json:"erased"`
 	Id         openapi_types.UUID `json:"id"`
 	Identities []ContactIdentity  `json:"identities"`
-	Name       *string            `json:"name"`
+	MergedAt   *time.Time         `json:"merged_at,omitempty"`
+
+	// MergedIntoId Set when the contact was merged into another one (spec 0037); the page leads there.
+	MergedIntoId *openapi_types.UUID `json:"merged_into_id,omitempty"`
+	Name         *string             `json:"name"`
 
 	// Phone E.164, like +34600123456.
 	Phone     *string   `json:"phone"`
@@ -109,10 +137,14 @@ type ContactEvent struct {
 	Actor     *UserRef  `json:"actor"`
 	CreatedAt time.Time `json:"created_at"`
 
-	// Fields Only for kind updated.
-	Fields *[]string          `json:"fields,omitempty"`
-	Id     openapi_types.UUID `json:"id"`
-	Kind   ContactEventKind   `json:"kind"`
+	// Fields For kind updated, and for merged on the kept contact (fields that changed).
+	Fields  *[]string           `json:"fields,omitempty"`
+	Id      openapi_types.UUID  `json:"id"`
+	Kind    ContactEventKind    `json:"kind"`
+	MergeId *openapi_types.UUID `json:"merge_id,omitempty"`
+
+	// OtherContact For merged and unmerged, the other contact of the merge.
+	OtherContact *ContactRef `json:"other_contact,omitempty"`
 }
 
 // ContactEventKind defines model for ContactEvent.Kind.
@@ -144,6 +176,22 @@ type ContactList struct {
 	NextCursor *string `json:"next_cursor"`
 }
 
+// ContactMerge A merge into this contact that can still be undone.
+type ContactMerge struct {
+	// Actor A person of the company as shown next to a block, a note or a history entry.
+	Actor      UserRef            `json:"actor"`
+	CreatedAt  time.Time          `json:"created_at"`
+	Id         openapi_types.UUID `json:"id"`
+	MergedId   openapi_types.UUID `json:"merged_id"`
+	MergedName *string            `json:"merged_name"`
+	UndoUntil  time.Time          `json:"undo_until"`
+}
+
+// ContactMergeList defines model for ContactMergeList.
+type ContactMergeList struct {
+	Items []ContactMerge `json:"items"`
+}
+
 // ContactNote An internal note on a contact, in plain text and never shown to the customer.
 type ContactNote struct {
 	// Author A person of the company as shown next to a block, a note or a history entry.
@@ -158,6 +206,12 @@ type ContactNote struct {
 type ContactNoteList struct {
 	Items      []ContactNote `json:"items"`
 	NextCursor *string       `json:"next_cursor"`
+}
+
+// ContactRef Another contact named in an entry (spec 0037).
+type ContactRef struct {
+	Id   openapi_types.UUID `json:"id"`
+	Name *string            `json:"name"`
 }
 
 // ContactSummary defines model for ContactSummary.
@@ -200,6 +254,53 @@ type FieldError struct {
 	//
 	// Example: address.city
 	Field string `json:"field"`
+}
+
+// InboxRef defines model for InboxRef.
+type InboxRef struct {
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
+}
+
+// MergeInput defines model for MergeInput.
+type MergeInput struct {
+	KeptVersion  int                `json:"kept_version"`
+	OtherId      openapi_types.UUID `json:"other_id"`
+	OtherVersion int                `json:"other_version"`
+
+	// Picks Which contact gives each field.
+	Picks MergePicks `json:"picks"`
+}
+
+// MergePick defines model for MergePick.
+type MergePick string
+
+// MergePicks Which contact gives each field.
+type MergePicks struct {
+	Email MergePick `json:"email"`
+	Name  MergePick `json:"name"`
+	Phone MergePick `json:"phone"`
+}
+
+// MergePreview Both contacts before a merge (spec 0037 §7).
+type MergePreview struct {
+	// ConflictInboxes Inboxes where both have an active conversation; merging is refused until one is resolved.
+	ConflictInboxes []InboxRef `json:"conflict_inboxes"`
+	Kept            MergeSide  `json:"kept"`
+	Other           MergeSide  `json:"other"`
+
+	// Picks Which contact gives each field.
+	Picks MergePicks `json:"picks"`
+
+	// SuggestedKeptId The contact with more conversations.
+	SuggestedKeptId openapi_types.UUID `json:"suggested_kept_id"`
+}
+
+// MergeSide defines model for MergeSide.
+type MergeSide struct {
+	Contact       Contact `json:"contact"`
+	Conversations int     `json:"conversations"`
+	Notes         int     `json:"notes"`
 }
 
 // NoteRequest defines model for NoteRequest.
@@ -258,6 +359,14 @@ type Problem struct {
 	//
 	// Example: about:blank
 	Type string `json:"type"`
+}
+
+// UndoMergeResult defines model for UndoMergeResult.
+type UndoMergeResult struct {
+	// ClearedFields Fields of the restored contact left empty because another contact took the value.
+	ClearedFields []string `json:"cleared_fields"`
+	Kept          Contact  `json:"kept"`
+	Restored      Contact  `json:"restored"`
 }
 
 // UpdateContactRequest A field that is absent stays as it is; an empty string clears it.
@@ -367,6 +476,11 @@ type ListContactHistoryParams struct {
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// PreviewContactMergeParams defines parameters for PreviewContactMerge.
+type PreviewContactMergeParams struct {
+	Other openapi_types.UUID `form:"other" json:"other"`
+}
+
 // ListContactNotesParams defines parameters for ListContactNotes.
 type ListContactNotesParams struct {
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -383,6 +497,9 @@ type BlockContactJSONRequestBody = BlockContactRequest
 
 // EraseContactJSONRequestBody defines body for EraseContact for application/json ContentType.
 type EraseContactJSONRequestBody = EraseContactRequest
+
+// MergeContactsJSONRequestBody defines body for MergeContacts for application/json ContentType.
+type MergeContactsJSONRequestBody = MergeInput
 
 // CreateContactNoteJSONRequestBody defines body for CreateContactNote for application/json ContentType.
 type CreateContactNoteJSONRequestBody = NoteRequest
@@ -416,6 +533,18 @@ type ServerInterface interface {
 	// ListContactHistory History of a contact
 	// (GET /api/v1/contacts/{id}/history)
 	ListContactHistory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ListContactHistoryParams)
+	// MergeContacts Merge another contact into this one
+	// (POST /api/v1/contacts/{id}/merge)
+	MergeContacts(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// PreviewContactMerge Preview merging another contact into this one
+	// (GET /api/v1/contacts/{id}/merge-preview)
+	PreviewContactMerge(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params PreviewContactMergeParams)
+	// ListContactMerges The merges into this contact that can still be undone
+	// (GET /api/v1/contacts/{id}/merges)
+	ListContactMerges(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// UndoContactMerge Undo a merge into this contact
+	// (POST /api/v1/contacts/{id}/merges/{merge_id}/undo)
+	UndoContactMerge(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, mergeId openapi_types.UUID)
 	// ListContactNotes Notes of a contact
 	// (GET /api/v1/contacts/{id}/notes)
 	ListContactNotes(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ListContactNotesParams)
@@ -484,6 +613,30 @@ func (_ Unimplemented) EraseContact(w http.ResponseWriter, r *http.Request, id o
 // ListContactHistory History of a contact
 // (GET /api/v1/contacts/{id}/history)
 func (_ Unimplemented) ListContactHistory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ListContactHistoryParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// MergeContacts Merge another contact into this one
+// (POST /api/v1/contacts/{id}/merge)
+func (_ Unimplemented) MergeContacts(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PreviewContactMerge Preview merging another contact into this one
+// (GET /api/v1/contacts/{id}/merge-preview)
+func (_ Unimplemented) PreviewContactMerge(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params PreviewContactMergeParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListContactMerges The merges into this contact that can still be undone
+// (GET /api/v1/contacts/{id}/merges)
+func (_ Unimplemented) ListContactMerges(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UndoContactMerge Undo a merge into this contact
+// (POST /api/v1/contacts/{id}/merges/{merge_id}/undo)
+func (_ Unimplemented) UndoContactMerge(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, mergeId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -840,6 +993,135 @@ func (siw *ServerInterfaceWrapper) ListContactHistory(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// MergeContacts operation middleware
+func (siw *ServerInterfaceWrapper) MergeContacts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.MergeContacts(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewContactMerge operation middleware
+func (siw *ServerInterfaceWrapper) PreviewContactMerge(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PreviewContactMergeParams
+
+	// ------------- Required query parameter "other" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "other", r.URL.Query(), &params.Other, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "other"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "other", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewContactMerge(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListContactMerges operation middleware
+func (siw *ServerInterfaceWrapper) ListContactMerges(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListContactMerges(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UndoContactMerge operation middleware
+func (siw *ServerInterfaceWrapper) UndoContactMerge(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "merge_id" -------------
+	var mergeId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "merge_id", chi.URLParam(r, "merge_id"), &mergeId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "merge_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UndoContactMerge(w, r, id, mergeId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListContactNotes operation middleware
 func (siw *ServerInterfaceWrapper) ListContactNotes(w http.ResponseWriter, r *http.Request) {
 
@@ -1185,6 +1467,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/contacts/{id}/history", wrapper.ListContactHistory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/contacts/{id}/merge-preview", wrapper.PreviewContactMerge)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/contacts/{id}/merge", wrapper.MergeContacts)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/contacts/{id}/merges", wrapper.ListContactMerges)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/contacts/{id}/merges/{merge_id}/undo", wrapper.UndoContactMerge)
 	})
 
 	return r
@@ -2358,6 +2652,539 @@ func (response ListContactHistory503ApplicationProblemPlusJSONResponse) VisitLis
 	return err
 }
 
+type MergeContactsRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *MergeContactsJSONRequestBody
+}
+
+type MergeContactsResponseObject interface {
+	VisitMergeContactsResponse(w http.ResponseWriter) error
+}
+
+type MergeContacts200ResponseHeaders struct {
+	ETag *string
+}
+
+type MergeContacts200JSONResponse struct {
+	Body    Contact
+	Headers MergeContacts200ResponseHeaders
+}
+
+func (response MergeContacts200JSONResponse) VisitMergeContactsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MergeContacts401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response MergeContacts401ApplicationProblemPlusJSONResponse) VisitMergeContactsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MergeContacts403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response MergeContacts403ApplicationProblemPlusJSONResponse) VisitMergeContactsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MergeContacts404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response MergeContacts404ApplicationProblemPlusJSONResponse) VisitMergeContactsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MergeContacts409ApplicationProblemPlusJSONResponse Problem
+
+func (response MergeContacts409ApplicationProblemPlusJSONResponse) VisitMergeContactsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MergeContacts422ApplicationProblemPlusJSONResponse Problem
+
+func (response MergeContacts422ApplicationProblemPlusJSONResponse) VisitMergeContactsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MergeContacts429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response MergeContacts429ApplicationProblemPlusJSONResponse) VisitMergeContactsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type MergeContacts503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response MergeContacts503ApplicationProblemPlusJSONResponse) VisitMergeContactsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewContactMergeRequestObject struct {
+	Id     openapi_types.UUID `json:"id"`
+	Params PreviewContactMergeParams
+}
+
+type PreviewContactMergeResponseObject interface {
+	VisitPreviewContactMergeResponse(w http.ResponseWriter) error
+}
+
+type PreviewContactMerge200JSONResponse MergePreview
+
+func (response PreviewContactMerge200JSONResponse) VisitPreviewContactMergeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewContactMerge401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewContactMerge401ApplicationProblemPlusJSONResponse) VisitPreviewContactMergeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewContactMerge403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewContactMerge403ApplicationProblemPlusJSONResponse) VisitPreviewContactMergeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewContactMerge404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewContactMerge404ApplicationProblemPlusJSONResponse) VisitPreviewContactMergeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewContactMerge409ApplicationProblemPlusJSONResponse Problem
+
+func (response PreviewContactMerge409ApplicationProblemPlusJSONResponse) VisitPreviewContactMergeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewContactMerge422ApplicationProblemPlusJSONResponse Problem
+
+func (response PreviewContactMerge422ApplicationProblemPlusJSONResponse) VisitPreviewContactMergeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewContactMerge429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewContactMerge429ApplicationProblemPlusJSONResponse) VisitPreviewContactMergeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewContactMerge503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewContactMerge503ApplicationProblemPlusJSONResponse) VisitPreviewContactMergeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContactMergesRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type ListContactMergesResponseObject interface {
+	VisitListContactMergesResponse(w http.ResponseWriter) error
+}
+
+type ListContactMerges200JSONResponse ContactMergeList
+
+func (response ListContactMerges200JSONResponse) VisitListContactMergesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContactMerges401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListContactMerges401ApplicationProblemPlusJSONResponse) VisitListContactMergesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContactMerges403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListContactMerges403ApplicationProblemPlusJSONResponse) VisitListContactMergesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContactMerges404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListContactMerges404ApplicationProblemPlusJSONResponse) VisitListContactMergesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContactMerges429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListContactMerges429ApplicationProblemPlusJSONResponse) VisitListContactMergesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListContactMerges503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response ListContactMerges503ApplicationProblemPlusJSONResponse) VisitListContactMergesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UndoContactMergeRequestObject struct {
+	Id      openapi_types.UUID `json:"id"`
+	MergeId openapi_types.UUID `json:"merge_id"`
+}
+
+type UndoContactMergeResponseObject interface {
+	VisitUndoContactMergeResponse(w http.ResponseWriter) error
+}
+
+type UndoContactMerge200JSONResponse UndoMergeResult
+
+func (response UndoContactMerge200JSONResponse) VisitUndoContactMergeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UndoContactMerge401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UndoContactMerge401ApplicationProblemPlusJSONResponse) VisitUndoContactMergeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UndoContactMerge403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UndoContactMerge403ApplicationProblemPlusJSONResponse) VisitUndoContactMergeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UndoContactMerge404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UndoContactMerge404ApplicationProblemPlusJSONResponse) VisitUndoContactMergeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UndoContactMerge409ApplicationProblemPlusJSONResponse Problem
+
+func (response UndoContactMerge409ApplicationProblemPlusJSONResponse) VisitUndoContactMergeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UndoContactMerge429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UndoContactMerge429ApplicationProblemPlusJSONResponse) VisitUndoContactMergeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UndoContactMerge503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response UndoContactMerge503ApplicationProblemPlusJSONResponse) VisitUndoContactMergeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListContactNotesRequestObject struct {
 	Id     openapi_types.UUID `json:"id"`
 	Params ListContactNotesParams
@@ -3217,6 +4044,18 @@ type StrictServerInterface interface {
 	// ListContactHistory History of a contact
 	// (GET /api/v1/contacts/{id}/history)
 	ListContactHistory(ctx context.Context, request ListContactHistoryRequestObject) (ListContactHistoryResponseObject, error)
+	// MergeContacts Merge another contact into this one
+	// (POST /api/v1/contacts/{id}/merge)
+	MergeContacts(ctx context.Context, request MergeContactsRequestObject) (MergeContactsResponseObject, error)
+	// PreviewContactMerge Preview merging another contact into this one
+	// (GET /api/v1/contacts/{id}/merge-preview)
+	PreviewContactMerge(ctx context.Context, request PreviewContactMergeRequestObject) (PreviewContactMergeResponseObject, error)
+	// ListContactMerges The merges into this contact that can still be undone
+	// (GET /api/v1/contacts/{id}/merges)
+	ListContactMerges(ctx context.Context, request ListContactMergesRequestObject) (ListContactMergesResponseObject, error)
+	// UndoContactMerge Undo a merge into this contact
+	// (POST /api/v1/contacts/{id}/merges/{merge_id}/undo)
+	UndoContactMerge(ctx context.Context, request UndoContactMergeRequestObject) (UndoContactMergeResponseObject, error)
 	// ListContactNotes Notes of a contact
 	// (GET /api/v1/contacts/{id}/notes)
 	ListContactNotes(ctx context.Context, request ListContactNotesRequestObject) (ListContactNotesResponseObject, error)
@@ -3511,6 +4350,119 @@ func (sh *strictHandler) ListContactHistory(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListContactHistoryResponseObject); ok {
 		if err := validResponse.VisitListContactHistoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// MergeContacts operation middleware
+func (sh *strictHandler) MergeContacts(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request MergeContactsRequestObject
+
+	request.Id = id
+
+	var body MergeContactsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.MergeContacts(ctx, request.(MergeContactsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "MergeContacts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(MergeContactsResponseObject); ok {
+		if err := validResponse.VisitMergeContactsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PreviewContactMerge operation middleware
+func (sh *strictHandler) PreviewContactMerge(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params PreviewContactMergeParams) {
+	var request PreviewContactMergeRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PreviewContactMerge(ctx, request.(PreviewContactMergeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewContactMerge")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewContactMergeResponseObject); ok {
+		if err := validResponse.VisitPreviewContactMergeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListContactMerges operation middleware
+func (sh *strictHandler) ListContactMerges(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request ListContactMergesRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListContactMerges(ctx, request.(ListContactMergesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListContactMerges")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListContactMergesResponseObject); ok {
+		if err := validResponse.VisitListContactMergesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UndoContactMerge operation middleware
+func (sh *strictHandler) UndoContactMerge(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, mergeId openapi_types.UUID) {
+	var request UndoContactMergeRequestObject
+
+	request.Id = id
+	request.MergeId = mergeId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UndoContactMerge(ctx, request.(UndoContactMergeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UndoContactMerge")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UndoContactMergeResponseObject); ok {
+		if err := validResponse.VisitUndoContactMergeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

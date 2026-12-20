@@ -46,6 +46,8 @@ const (
 	PermContactsBlock  Permission = "contacts.block"
 	PermContactsDelete Permission = "contacts.delete"
 	PermContactsErase  Permission = "contacts.erase"
+	// PermContactsMerge (spec 0037): merge two contacts and undo it. Admins and supervisors.
+	PermContactsMerge Permission = "contacts.merge"
 )
 
 // Permissions of spec 0011 (conversations). Every role reads and writes the conversations of
@@ -96,7 +98,7 @@ var permissions = map[Role]map[Permission]bool{
 		PermMembersManage: true, PermInvitationsManage: true,
 		PermInboxesRead: true, PermInboxesManage: true,
 		PermContactsRead: true, PermContactsWrite: true, PermContactsBlock: true,
-		PermContactsDelete: true, PermContactsErase: true,
+		PermContactsDelete: true, PermContactsErase: true, PermContactsMerge: true,
 		PermConversationsRead: true, PermConversationsWrite: true,
 		PermTeamsRead: true, PermTeamsManage: true,
 		PermAuthSettingsManage: true, PermAutomationsManage: true, PermReportsRead: true,
@@ -105,7 +107,7 @@ var permissions = map[Role]map[Permission]bool{
 	},
 	RoleSupervisor: {
 		PermTenantRead: true, PermMembersRead: true, PermInboxesRead: true,
-		PermContactsRead: true, PermContactsWrite: true, PermContactsBlock: true,
+		PermContactsRead: true, PermContactsWrite: true, PermContactsBlock: true, PermContactsMerge: true,
 		PermConversationsRead: true, PermConversationsWrite: true,
 		PermTeamsRead:   true,
 		PermRepliesRead: true, PermRepliesWriteOwn: true, PermRepliesManage: true,

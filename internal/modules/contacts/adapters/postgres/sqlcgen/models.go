@@ -191,31 +191,35 @@ type ConnectionHealth struct {
 }
 
 type Contact struct {
-	ID          uuid.UUID
-	TenantID    uuid.UUID
-	Name        *string
-	Email       *string
-	Phone       *string
-	Version     int32
-	BlockedAt   *time.Time
-	BlockedBy   *uuid.UUID
-	BlockReason *string
-	DeletedAt   *time.Time
-	DeletedBy   *uuid.UUID
-	ErasedAt    *time.Time
-	CreatedBy   *uuid.UUID
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	Name         *string
+	Email        *string
+	Phone        *string
+	Version      int32
+	BlockedAt    *time.Time
+	BlockedBy    *uuid.UUID
+	BlockReason  *string
+	DeletedAt    *time.Time
+	DeletedBy    *uuid.UUID
+	ErasedAt     *time.Time
+	CreatedBy    *uuid.UUID
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	MergedIntoID *uuid.UUID
+	MergedAt     *time.Time
 }
 
 type ContactEvent struct {
-	ID          uuid.UUID
-	TenantID    uuid.UUID
-	ContactID   uuid.UUID
-	Kind        string
-	Fields      []string
-	ActorUserID *uuid.UUID
-	CreatedAt   time.Time
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	ContactID      uuid.UUID
+	Kind           string
+	Fields         []string
+	ActorUserID    *uuid.UUID
+	CreatedAt      time.Time
+	OtherContactID *uuid.UUID
+	MergeID        *uuid.UUID
 }
 
 type ContactIdentity struct {
@@ -226,6 +230,18 @@ type ContactIdentity struct {
 	ExternalID    string
 	CreatedAt     time.Time
 	LastInboundAt *time.Time
+}
+
+type ContactMerge struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	KeptID      uuid.UUID
+	MergedID    uuid.UUID
+	ActorUserID uuid.UUID
+	CreatedAt   time.Time
+	UndoneAt    *time.Time
+	UndoneBy    *uuid.UUID
+	Undo        []byte
 }
 
 type ContactNote struct {

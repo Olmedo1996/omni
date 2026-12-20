@@ -45,6 +45,7 @@ import type {
   Contact,
   ContactEventList,
   ContactList,
+  ContactMergeList,
   ContactNote,
   ContactNoteList,
   Conversation,
@@ -114,6 +115,8 @@ import type {
   Me,
   Member,
   MemberList,
+  MergeInput,
+  MergePreview,
   Message,
   MessageEmailBody,
   MessageList,
@@ -124,6 +127,7 @@ import type {
   NotificationPage,
   NotificationPreferences,
   PreconditionRequiredResponse,
+  PreviewContactMergeParams,
   Problem,
   ProviderList,
   PushConfig,
@@ -180,6 +184,7 @@ import type {
   TooManyRequestsResponse,
   TypingRequest,
   UnauthorizedResponse,
+  UndoMergeResult,
   UnreadCount,
   UpdateAuthProviderRequest,
   UpdateAutomationRuleRequest,
@@ -5506,6 +5511,299 @@ export const listContactHistory = async (id: string,
   {
     ...options,
     method: 'GET'
+
+
+  }
+);}
+
+
+
+export type previewContactMergeResponse200 = {
+  data: MergePreview
+  status: 200
+}
+
+export type previewContactMergeResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type previewContactMergeResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type previewContactMergeResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type previewContactMergeResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type previewContactMergeResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type previewContactMergeResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type previewContactMergeResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type previewContactMergeResponseSuccess = (previewContactMergeResponse200) & {
+  headers: Headers;
+};
+export type previewContactMergeResponseError = (previewContactMergeResponse401 | previewContactMergeResponse403 | previewContactMergeResponse404 | previewContactMergeResponse409 | previewContactMergeResponse422 | previewContactMergeResponse429 | previewContactMergeResponse503) & {
+  headers: Headers;
+};
+
+export type previewContactMergeResponse = (previewContactMergeResponseSuccess | previewContactMergeResponseError)
+
+export const getPreviewContactMergeUrl = (id: string,
+    params: PreviewContactMergeParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/contacts/${id}/merge-preview?${stringifiedParams}` : `/api/v1/contacts/${id}/merge-preview`
+}
+
+/**
+ * Permission contacts.merge (spec 0037). Both contacts with what would move, the proposed value of each field and the inboxes where both have an active conversation.
+ * @summary Preview merging another contact into this one
+ */
+export const previewContactMerge = async (id: string,
+    params: PreviewContactMergeParams, options?: Parameters<typeof customFetch>[1]): Promise<previewContactMergeResponse> => {
+
+  return customFetch<previewContactMergeResponse>(getPreviewContactMergeUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type mergeContactsResponse200 = {
+  data: Contact
+  status: 200
+}
+
+export type mergeContactsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type mergeContactsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type mergeContactsResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type mergeContactsResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type mergeContactsResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type mergeContactsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type mergeContactsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type mergeContactsResponseSuccess = (mergeContactsResponse200) & {
+  headers: Headers;
+};
+export type mergeContactsResponseError = (mergeContactsResponse401 | mergeContactsResponse403 | mergeContactsResponse404 | mergeContactsResponse409 | mergeContactsResponse422 | mergeContactsResponse429 | mergeContactsResponse503) & {
+  headers: Headers;
+};
+
+export type mergeContactsResponse = (mergeContactsResponseSuccess | mergeContactsResponseError)
+
+export const getMergeContactsUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/contacts/${id}/merge`
+}
+
+/**
+ * Permission contacts.merge. Requires X-CSRF-Token (spec 0037). This contact keeps the picked fields and takes the conversations, identities, notes and widget sessions of the other, which stays deleted and pointing here. Repeating the same merge answers the same.
+ * @summary Merge another contact into this one
+ */
+export const mergeContacts = async (id: string,
+    mergeInput: MergeInput, options?: Parameters<typeof customFetch>[1]): Promise<mergeContactsResponse> => {
+
+  return customFetch<mergeContactsResponse>(getMergeContactsUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(mergeInput)
+  }
+);}
+
+
+
+export type listContactMergesResponse200 = {
+  data: ContactMergeList
+  status: 200
+}
+
+export type listContactMergesResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listContactMergesResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listContactMergesResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type listContactMergesResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listContactMergesResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listContactMergesResponseSuccess = (listContactMergesResponse200) & {
+  headers: Headers;
+};
+export type listContactMergesResponseError = (listContactMergesResponse401 | listContactMergesResponse403 | listContactMergesResponse404 | listContactMergesResponse429 | listContactMergesResponse503) & {
+  headers: Headers;
+};
+
+export type listContactMergesResponse = (listContactMergesResponseSuccess | listContactMergesResponseError)
+
+export const getListContactMergesUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/contacts/${id}/merges`
+}
+
+/**
+ * Permission contacts.read (spec 0037). Newest first.
+ * @summary The merges into this contact that can still be undone
+ */
+export const listContactMerges = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<listContactMergesResponse> => {
+
+  return customFetch<listContactMergesResponse>(getListContactMergesUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type undoContactMergeResponse200 = {
+  data: UndoMergeResult
+  status: 200
+}
+
+export type undoContactMergeResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type undoContactMergeResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type undoContactMergeResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type undoContactMergeResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type undoContactMergeResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type undoContactMergeResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type undoContactMergeResponseSuccess = (undoContactMergeResponse200) & {
+  headers: Headers;
+};
+export type undoContactMergeResponseError = (undoContactMergeResponse401 | undoContactMergeResponse403 | undoContactMergeResponse404 | undoContactMergeResponse409 | undoContactMergeResponse429 | undoContactMergeResponse503) & {
+  headers: Headers;
+};
+
+export type undoContactMergeResponse = (undoContactMergeResponseSuccess | undoContactMergeResponseError)
+
+export const getUndoContactMergeUrl = (id: string,
+    mergeId: string,) => {
+
+
+
+
+  return `/api/v1/contacts/${id}/merges/${mergeId}/undo`
+}
+
+/**
+ * Permission contacts.merge. Requires X-CSRF-Token (spec 0037). Within 7 days of the merge: the merged contact comes back with its fields, identities, notes, widget sessions and conversations.
+ * @summary Undo a merge into this contact
+ */
+export const undoContactMerge = async (id: string,
+    mergeId: string, options?: Parameters<typeof customFetch>[1]): Promise<undoContactMergeResponse> => {
+
+  return customFetch<undoContactMergeResponse>(getUndoContactMergeUrl(id,mergeId),
+  {
+    ...options,
+    method: 'POST'
 
 
   }

@@ -35,5 +35,9 @@ type HistoryEntry struct {
 	Kind      EventKind
 	Fields    []string
 	ActorID   *uuid.UUID // nil: the system (message ingestion)
-	CreatedAt time.Time
+	// OtherContactID and MergeID say which contact and which merge a merged or unmerged
+	// entry is about (spec 0037); nil for the other kinds.
+	OtherContactID *uuid.UUID
+	MergeID        *uuid.UUID
+	CreatedAt      time.Time
 }

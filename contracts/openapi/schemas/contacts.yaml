@@ -68,6 +68,17 @@ Contact:
     erased:
       type: boolean
       description: The personal data was removed; irreversible.
+    merged_into_id:
+      type: string
+      format: uuid
+      nullable: true
+      x-omitempty: true
+      description: Set when the contact was merged into another one (spec 0037); the page leads there.
+    merged_at:
+      type: string
+      format: date-time
+      nullable: true
+      x-omitempty: true
     version:
       type: integer
       description: Also sent as the ETag; send it back in If-Match to change the contact.
@@ -205,12 +216,23 @@ ContactEvent:
       format: uuid
     kind:
       type: string
-      enum: [created, updated, blocked, unblocked, deleted, restored, restored_by_message, erased]
+      enum: [created, updated, blocked, unblocked, deleted, restored, restored_by_message, erased, merged, unmerged]
     fields:
       type: array
       items:
         type: string
-      description: Only for kind updated.
+      description: For kind updated, and for merged on the kept contact (fields that changed).
+    other_contact:
+      allOf:
+      - $ref: "#/ContactRef"
+      nullable: true
+      x-omitempty: true
+      description: For merged and unmerged, the other contact of the merge.
+    merge_id:
+      type: string
+      format: uuid
+      nullable: true
+      x-omitempty: true
     actor:
       allOf:
       - $ref: "#/UserRef"
@@ -230,3 +252,123 @@ ContactEventList:
     next_cursor:
       type: string
       nullable: true
+ContactRef:
+  type: object
+  description: Another contact named in an entry (spec 0037).
+  required: [id, name]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+      nullable: true
+MergePick:
+  type: string
+  enum: [kept, other]
+MergePicks:
+  type: object
+  description: Which contact gives each field.
+  required: [name, email, phone]
+  properties:
+    name:
+      $ref: "#/MergePick"
+    email:
+      $ref: "#/MergePick"
+    phone:
+      $ref: "#/MergePick"
+MergeSide:
+  type: object
+  required: [contact, conversations, notes]
+  properties:
+    contact:
+      $ref: "#/Contact"
+    conversations:
+      type: integer
+    notes:
+      type: integer
+MergePreview:
+  type: object
+  description: Both contacts before a merge (spec 0037 §7).
+  required: [kept, other, suggested_kept_id, picks, conflict_inboxes]
+  properties:
+    kept:
+      $ref: "#/MergeSide"
+    other:
+      $ref: "#/MergeSide"
+    suggested_kept_id:
+      type: string
+      format: uuid
+      description: The contact with more conversations.
+    picks:
+      $ref: "#/MergePicks"
+    conflict_inboxes:
+      type: array
+      description: Inboxes where both have an active conversation; merging is refused until one is resolved.
+      items:
+        $ref: "#/InboxRef"
+InboxRef:
+  type: object
+  required: [id, name]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+MergeInput:
+  type: object
+  required: [other_id, kept_version, other_version, picks]
+  properties:
+    other_id:
+      type: string
+      format: uuid
+    kept_version:
+      type: integer
+    other_version:
+      type: integer
+    picks:
+      $ref: "#/MergePicks"
+ContactMerge:
+  type: object
+  description: A merge into this contact that can still be undone.
+  required: [id, merged_id, merged_name, actor, created_at, undo_until]
+  properties:
+    id:
+      type: string
+      format: uuid
+    merged_id:
+      type: string
+      format: uuid
+    merged_name:
+      type: string
+      nullable: true
+    actor:
+      $ref: "#/UserRef"
+    created_at:
+      type: string
+      format: date-time
+    undo_until:
+      type: string
+      format: date-time
+ContactMergeList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/ContactMerge"
+UndoMergeResult:
+  type: object
+  required: [kept, restored, cleared_fields]
+  properties:
+    kept:
+      $ref: "#/Contact"
+    restored:
+      $ref: "#/Contact"
+    cleared_fields:
+      type: array
+      description: Fields of the restored contact left empty because another contact took the value.
+      items:
+        type: string

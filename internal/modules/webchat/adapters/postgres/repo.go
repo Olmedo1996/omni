@@ -254,3 +254,14 @@ func (Repo) AdvanceSeen(ctx context.Context, conversation uuid.UUID, seq int64) 
 		return q.AdvanceSeen(ctx, sqlcgen.AdvanceSeenParams{TenantID: tenant, ConversationID: conversation, Seq: seq})
 	})
 }
+
+// MoveVisitors implements app.Repository (spec 0037): ids nil moves every visitor of from,
+// otherwise those of ids still on from. It returns the ids it moved (nil for the second form).
+func (Repo) MoveVisitors(ctx context.Context, from, to uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error) {
+	return run(ctx, "move visitors", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) ([]uuid.UUID, error) {
+		if ids == nil {
+			return q.MoveVisitorsOfContact(ctx, sqlcgen.MoveVisitorsOfContactParams{TenantID: tenant, FromID: &from, ToID: &to})
+		}
+		return nil, q.MoveVisitorsByIDs(ctx, sqlcgen.MoveVisitorsByIDsParams{TenantID: tenant, FromID: &from, ToID: &to, Ids: ids})
+	})
+}
