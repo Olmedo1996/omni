@@ -155,6 +155,8 @@ type Deps struct {
 type Service struct {
 	d        Deps
 	adapters map[string]Adapter
+	pullers  map[string]Puller
+	pull     *PullDeps
 }
 
 // NewService returns the service. Register adapters before serving.
@@ -165,7 +167,7 @@ func NewService(d Deps) *Service {
 	if d.Logger == nil {
 		d.Logger = slog.Default()
 	}
-	return &Service{d: d, adapters: map[string]Adapter{}}
+	return &Service{d: d, adapters: map[string]Adapter{}, pullers: map[string]Puller{}}
 }
 
 // RegisterAdapter adds the adapter of a provider. A duplicate key is an error.

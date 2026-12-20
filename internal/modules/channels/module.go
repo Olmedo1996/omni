@@ -49,7 +49,24 @@ type (
 	Inboxes = app.Inboxes
 	// JobInserter enqueues jobs in the transaction of the context (*jobs.Client).
 	JobInserter = chjobs.Inserter
+	// Puller is a provider omni reads from on a schedule (email, spec 0035).
+	Puller = app.Puller
+	// PullInput is what a Puller gets.
+	PullInput = app.PullInput
+	// PullResult is what a Puller read.
+	PullResult = app.PullResult
+	// PullState is where the reading of a mailbox stands.
+	PullState = app.PullState
+	// PullSource reads a connection's settings for a pull (integrations, via bootstrap).
+	PullSource = app.PullSource
+	// PullConnection is a connection with its decrypted settings.
+	PullConnection = app.PullConnection
+	// InboundEmail is what an email event carries beyond its text (spec 0035).
+	InboundEmail = domain.InboundEmail
 )
+
+// ErrPullLogin is a Puller's error when the provider refused the credentials.
+var ErrPullLogin = app.ErrPullLogin
 
 // ErrUnknownWebhook is what a Resolver returns when no active connection matches.
 var ErrUnknownWebhook = domain.ErrUnknownWebhook
@@ -106,6 +123,20 @@ func (m *Module) ReceiptSummaryTx(ctx context.Context, connection uuid.UUID) (Re
 // RegisterAdapter adds a provider adapter. Call it while the application starts.
 func (m *Module) RegisterAdapter(a Adapter) error { return m.svc.RegisterAdapter(a) }
 
+// RegisterPuller adds a provider omni reads from on a schedule (spec 0035).
+func (m *Module) RegisterPuller(p Puller) error { return m.svc.RegisterPuller(p) }
+
+// UsePull turns reading on: source reads connections, jobs inserts the pull jobs and
+// interval is how often each mailbox is read.
+func (m *Module) UsePull(source PullSource, jobs JobInserter, interval time.Duration) {
+	m.svc.UsePull(app.PullDeps{Repo: postgres.PullRepo{}, Source: source, Enqueuer: chjobs.Enqueuer{Jobs: jobs}, Interval: interval})
+}
+
+// PullPeriodicJob leases due mailboxes every interval (with UsePull).
+func PullPeriodicJob(interval time.Duration) *river.PeriodicJob {
+	return chjobs.PollPeriodicJob(interval)
+}
+
 // Mount registers the public webhook route. It must NOT be behind the session or CSRF
 // middlewares: the token and the provider's signature authenticate the request.
 func (m *Module) Mount(r chi.Router) { chhttp.Mount(r, m.svc, m.logger) }
@@ -126,6 +157,7 @@ func (manageAuth) Manage(ctx context.Context) error {
 func (m *Module) AddWorkers(ws *jobs.Workers) {
 	chjobs.AddWorker(ws, m.svc)
 	chjobs.AddPurgeWorker(ws, m.svc, m.logger)
+	chjobs.AddPullWorkers(ws, m.svc)
 }
 
 // PurgeReceipts deletes the finished receipts older than the retention (30 days) of every

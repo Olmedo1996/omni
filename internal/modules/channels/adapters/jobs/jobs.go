@@ -152,3 +152,91 @@ func PurgePeriodicJob() *river.PeriodicJob {
 		func() (river.JobArgs, *river.InsertOpts) { return PurgeArgs{}, nil },
 		&river.PeriodicJobOpts{RunOnStart: true})
 }
+
+// PollArgs is the periodic job that leases due mailboxes of every company (spec 0035).
+type PollArgs struct{}
+
+// Kind is the job kind.
+func (PollArgs) Kind() string { return "channels.poll" }
+
+// InsertOpts keeps a single poll waiting at a time.
+func (PollArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{MaxAttempts: 1, UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: []rivertype.JobState{
+		rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRunning, rivertype.JobStateScheduled,
+	}}}
+}
+
+// PullArgs read one mailbox: ids only. Unique per mailbox while not finished.
+type PullArgs struct {
+	Tenant     uuid.UUID `json:"tenant_id" river:"unique"`
+	Connection uuid.UUID `json:"connection_id" river:"unique"`
+}
+
+var _ jobs.TenantArgs = PullArgs{}
+
+// Kind is the job kind.
+func (PullArgs) Kind() string { return "channels.pull" }
+
+// TenantID is the company of the mailbox.
+func (a PullArgs) TenantID() uuid.UUID { return a.Tenant }
+
+// InsertOpts makes a failed pull wait for the next poll instead of River retries.
+func (PullArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{MaxAttempts: 1, UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: []rivertype.JobState{
+		rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRunning, rivertype.JobStateScheduled,
+	}}}
+}
+
+// EnqueuePull implements app.PullEnqueuer.
+func (e Enqueuer) EnqueuePull(ctx context.Context, tenantID, connection uuid.UUID) error {
+	if e.Jobs == nil {
+		return errors.New("channels: no jobs client to enqueue the pull")
+	}
+	_, err := e.Jobs.InsertTx(ctx, PullArgs{Tenant: tenantID, Connection: connection}, nil)
+	return err
+}
+
+// Puller is what the pull workers need (*app.Service).
+type Puller interface {
+	Poll(ctx context.Context) (int, error)
+	Pull(ctx context.Context, tenantID, connection uuid.UUID) error
+}
+
+type pollWorker struct {
+	river.WorkerDefaults[PollArgs]
+	p Puller
+}
+
+func (w *pollWorker) Work(ctx context.Context, _ *river.Job[PollArgs]) error {
+	_, err := w.p.Poll(ctx)
+	return err
+}
+
+type pullWorker struct {
+	river.WorkerDefaults[PullArgs]
+	p Puller
+}
+
+// Timeout gives a slow mail server room: a whole IMAP session is bounded by the reader.
+func (w *pullWorker) Timeout(*river.Job[PullArgs]) time.Duration { return 5 * time.Minute }
+
+func (w *pullWorker) Work(ctx context.Context, job *river.Job[PullArgs]) error {
+	err := w.p.Pull(ctx, job.Args.Tenant, job.Args.Connection)
+	if errors.Is(err, domain.ErrJobTenantMismatch) {
+		return river.JobCancel(err)
+	}
+	return err
+}
+
+// AddPullWorkers registers the poll and pull workers.
+func AddPullWorkers(ws *jobs.Workers, p Puller) {
+	jobs.AddWorker(ws, &pollWorker{p: p})
+	jobs.AddWorker(ws, &pullWorker{p: p})
+}
+
+// PollPeriodicJob leases due mailboxes every interval.
+func PollPeriodicJob(interval time.Duration) *river.PeriodicJob {
+	return river.NewPeriodicJob(river.PeriodicInterval(interval),
+		func() (river.JobArgs, *river.InsertOpts) { return PollArgs{}, nil },
+		&river.PeriodicJobOpts{RunOnStart: true})
+}
