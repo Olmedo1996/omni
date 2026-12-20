@@ -539,6 +539,11 @@ func (s *Service) UpdateSettings(ctx context.Context, in domain.Settings) (Setti
 		if out.VerifiedDomains, err = s.d.Repo.CountVerifiedDomains(ctx, a.TenantID); err != nil {
 			return err
 		}
+		// Spec 0036: requiring two-step sign-in needs it on (or a session of the company's
+		// provider, which asks its own), so whoever turns it on is never locked out.
+		if in.MFARequired && !cur.MFARequired && !a.Session.OIDC && !a.Session.MFAEnabled {
+			return domain.ErrMFARequiredForAdmin
+		}
 		if in.Restricted() {
 			if out.ActiveProviders == 0 || out.VerifiedDomains == 0 {
 				return domain.ErrWouldLockOut
@@ -563,7 +568,8 @@ func (s *Service) UpdateSettings(ctx context.Context, in domain.Settings) (Setti
 	}
 	s.forget(a.TenantID)
 	s.event(ctx, "tenant.auth_settings_changed", "ok", uid("tenant_id", a.TenantID), uid("actor_user_id", a.UserID),
-		slog.Bool("sso_only", in.SSOOnly), slog.Bool("password_login_enabled", in.PasswordLoginEnabled))
+		slog.Bool("sso_only", in.SSOOnly), slog.Bool("password_login_enabled", in.PasswordLoginEnabled),
+		slog.Bool("mfa_required", in.MFARequired))
 	out.SessionIsSSO = a.Session.OIDC && a.Session.TenantID == a.TenantID.String()
 	out.RedirectURL = s.RedirectURL()
 	return out, nil

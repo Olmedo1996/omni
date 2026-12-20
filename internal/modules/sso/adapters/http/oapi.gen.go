@@ -158,9 +158,12 @@ type AuthProviderList struct {
 // AuthSettings defines model for AuthSettings.
 type AuthSettings struct {
 	// ActiveProviders Active, tested providers.
-	ActiveProviders      int                  `json:"active_providers"`
-	AutoProvision        bool                 `json:"auto_provision"`
-	DefaultRole          SSORole              `json:"default_role"`
+	ActiveProviders int     `json:"active_providers"`
+	AutoProvision   bool    `json:"auto_provision"`
+	DefaultRole     SSORole `json:"default_role"`
+
+	// MfaRequired Two-step sign-in is mandatory for password sessions (spec 0036). Turning it on needs it on for yourself, or a session of the company's provider (409 mfa_required_for_admin).
+	MfaRequired          bool                 `json:"mfa_required"`
 	PasswordLoginEnabled bool                 `json:"password_login_enabled"`
 	RedirectUrl          string               `json:"redirect_url"`
 	RequireGroup         bool                 `json:"require_group"`
@@ -179,8 +182,11 @@ type AuthSettings struct {
 
 // AuthSettingsInput defines model for AuthSettingsInput.
 type AuthSettingsInput struct {
-	AutoProvision        bool                 `json:"auto_provision"`
-	DefaultRole          SSORole              `json:"default_role"`
+	AutoProvision bool    `json:"auto_provision"`
+	DefaultRole   SSORole `json:"default_role"`
+
+	// MfaRequired Two-step sign-in is mandatory for password sessions (spec 0036). Turning it on needs it on for yourself, or a session of the company's provider (409 mfa_required_for_admin).
+	MfaRequired          bool                 `json:"mfa_required"`
 	PasswordLoginEnabled bool                 `json:"password_login_enabled"`
 	RequireGroup         bool                 `json:"require_group"`
 	RoleMapping          []SSORoleMappingRule `json:"role_mapping"`

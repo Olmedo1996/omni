@@ -17,11 +17,15 @@ type Client struct {
 	IP        netip.Addr
 }
 
-// LoginResult is a new session: give Token to the browser in the session cookie.
+// LoginResult is a new session: give Token to the browser in the session cookie. When
+// Challenge is set there is no session yet: the person has two-step sign-in on, or a
+// company of theirs requires it, and the second step (LoginMFA) opens it (spec 0036).
 type LoginResult struct {
 	User      domain.User
 	SessionID uuid.UUID
 	Token     string
+	Challenge string
+	Mode      domain.ChallengeMode
 }
 
 // Login checks email and password and opens a new session (spec 0003 §4 "Login").
@@ -44,6 +48,8 @@ func (s *Service) Login(ctx context.Context, email, password string, c Client) (
 		result = "invalid"
 	case err != nil:
 		result = "error"
+	case res.Challenge != "":
+		result = "mfa_required"
 	}
 	count(ctx, loginTotal, attribute.String("result", result))
 	s.securityEvent(ctx, "login", result, res.User.ID, res.SessionID, IPKey(s.d.LogKey, c.IP))
@@ -76,12 +82,16 @@ func (s *Service) login(ctx context.Context, rawEmail, password string, c Client
 func (s *Service) attemptLogin(ctx context.Context, email, password string, c Client) (LoginResult, error) {
 	var user domain.User
 	var ident LocalIdentity
+	var mfa MFARecord
 	err := s.global(ctx, "login.read", func(ctx context.Context) error {
 		var err error
 		if user, err = s.d.Users.GetByEmail(ctx, email); err != nil {
 			return err
 		}
-		ident, err = s.d.Identities.GetLocal(ctx, user.ID)
+		if ident, err = s.d.Identities.GetLocal(ctx, user.ID); err != nil {
+			return err
+		}
+		mfa, _, err = s.d.MFA.Get(ctx, user.ID)
 		return err
 	})
 	if errors.Is(err, domain.ErrUserNotFound) {
@@ -103,6 +113,21 @@ func (s *Service) attemptLogin(ctx context.Context, email, password string, c Cl
 		return LoginResult{User: domain.User{ID: user.ID}}, domain.ErrEmailNotVerified
 	}
 
+	// Spec 0036: with two-step sign-in on, or a company that requires it, the password only
+	// opens the second step.
+	var mode domain.ChallengeMode
+	if mfa.Enabled {
+		mode = domain.ChallengeVerify
+	} else {
+		required, err := s.requiredBy(ctx, user.ID)
+		if err != nil {
+			return LoginResult{User: domain.User{ID: user.ID}}, err
+		}
+		if len(required) > 0 {
+			mode = domain.ChallengeEnroll
+		}
+	}
+
 	newHash := ""
 	if rehash {
 		if newHash, err = s.d.Hasher.Hash(ctx, password); err != nil {
@@ -114,6 +139,7 @@ func (s *Service) attemptLogin(ctx context.Context, email, password string, c Cl
 		return LoginResult{}, err
 	}
 	sessionID := s.d.IDs.New()
+	challenge := ""
 	err = s.global(ctx, "login.session", func(ctx context.Context) error {
 		// Waits for a reset in progress and sees its commit: a password replaced since
 		// it was checked never gets a session (spec 0003 §6).
@@ -123,6 +149,16 @@ func (s *Service) attemptLogin(ctx context.Context, email, password string, c Cl
 		}
 		if current != ident.PasswordHash {
 			return errHashChanged
+		}
+		if mode != "" {
+			// The rehash below keeps the same password, so the challenge is bound to the hash
+			// that will be stored: the new one when there is a rehash.
+			bound := ident.PasswordHash
+			if newHash != "" {
+				bound = newHash
+			}
+			challenge, err = s.startChallengeTx(ctx, user.ID, bound, mode, c)
+			return err
 		}
 		return s.d.Sessions.Insert(ctx, NewSession{ID: sessionID, TokenHash: tokenHash, UserID: user.ID, UserAgent: c.UserAgent, IP: c.IP}, s.now())
 	})
@@ -139,6 +175,9 @@ func (s *Service) attemptLogin(ctx context.Context, email, password string, c Cl
 		}); err != nil {
 			s.d.Logger.WarnContext(ctx, "password rehash failed; the next login retries", "err", err)
 		}
+	}
+	if mode != "" {
+		return LoginResult{User: user, Challenge: challenge, Mode: mode}, nil
 	}
 	return LoginResult{User: user, SessionID: sessionID, Token: token}, nil
 }

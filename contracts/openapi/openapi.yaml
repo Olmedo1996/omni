@@ -99,6 +99,14 @@ paths:
     $ref: "./paths/identity.yaml#/revokeOtherSessions"
   /api/v1/me/sessions/{id}:
     $ref: "./paths/identity.yaml#/session"
+  /api/v1/me/mfa:
+    $ref: "./paths/identity.yaml#/mfa"
+  /api/v1/me/mfa/disable:
+    $ref: "./paths/identity.yaml#/disableMFA"
+  /api/v1/me/mfa/verify:
+    $ref: "./paths/identity.yaml#/verifyMFA"
+  /api/v1/me/mfa/backup-codes:
+    $ref: "./paths/identity.yaml#/regenerateBackupCodes"
   /api/v1/auth/signup:
     $ref: "./paths/identity.yaml#/signup"
   /api/v1/auth/email-verification:
@@ -107,6 +115,10 @@ paths:
     $ref: "./paths/identity.yaml#/resendVerification"
   /api/v1/auth/login:
     $ref: "./paths/identity.yaml#/login"
+  /api/v1/auth/login/mfa:
+    $ref: "./paths/identity.yaml#/loginMFA"
+  /api/v1/auth/login/mfa/enroll:
+    $ref: "./paths/identity.yaml#/loginMFAEnroll"
   /api/v1/auth/logout:
     $ref: "./paths/identity.yaml#/logout"
   /api/v1/auth/password/forgot:
@@ -125,6 +137,8 @@ paths:
     $ref: "./paths/tenancy.yaml#/members"
   /api/v1/tenant/members/{user_id}:
     $ref: "./paths/tenancy.yaml#/member"
+  /api/v1/tenant/members/{user_id}/mfa/reset:
+    $ref: "./paths/tenancy.yaml#/memberMFAReset"
   /api/v1/tenant/leave:
     $ref: "./paths/tenancy.yaml#/leave"
   /api/v1/tenant/invitations:

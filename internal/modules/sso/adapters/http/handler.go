@@ -99,6 +99,7 @@ func ToHTTP(err error) error {
 		{domain.ErrProviderInUse, http.StatusConflict, "provider_in_use", "People are linked to this provider: disable it instead."},
 		{domain.ErrNotTested, http.StatusUnprocessableEntity, "not_tested", "Run a successful test login before activating the provider."},
 		{domain.ErrWouldLockOut, http.StatusConflict, "would_lock_out", "The company signs in only through single sign-on and this would leave nobody a way in."},
+		{domain.ErrMFARequiredForAdmin, http.StatusConflict, "mfa_required_for_admin", "Turn on two-step sign-in for yourself before requiring it."},
 		{domain.ErrSSOOnlyNeedsSSOSession, http.StatusConflict, "sso_session_required", "Sign in with the company's provider before restricting sign-in to it."},
 		{domain.ErrDomainTaken, http.StatusConflict, "domain_taken", "Another company verified this domain."},
 		{domain.ErrDomainNotVerified, http.StatusUnprocessableEntity, "domain_not_verified", "The TXT record was not found. DNS changes can take a while."},
@@ -464,7 +465,7 @@ func toSettings(v app.SettingsView) AuthSettings {
 	return AuthSettings{
 		PasswordLoginEnabled: v.PasswordLoginEnabled, SsoOnly: v.SSOOnly, SsoAppliesToAdmins: v.SSOAppliesToAdmins,
 		SessionMaxHours: v.SessionMaxHours, AutoProvision: v.AutoProvision, DefaultRole: SSORole(v.DefaultRole),
-		RoleMapping: rm, RequireGroup: v.RequireGroup, Version: int(v.Version),
+		RoleMapping: rm, RequireGroup: v.RequireGroup, MfaRequired: v.MFARequired, Version: int(v.Version),
 		ActiveProviders: int(v.ActiveProviders), VerifiedDomains: int(v.VerifiedDomains), SessionIsSso: v.SessionIsSSO,
 		RedirectUrl: v.RedirectURL,
 	}
@@ -492,7 +493,7 @@ func (s *Server) UpdateAuthSettings(ctx context.Context, req UpdateAuthSettingsR
 	in := domain.Settings{
 		PasswordLoginEnabled: b.PasswordLoginEnabled, SSOOnly: b.SsoOnly, SSOAppliesToAdmins: b.SsoAppliesToAdmins,
 		SessionMaxHours: b.SessionMaxHours, AutoProvision: b.AutoProvision, DefaultRole: string(b.DefaultRole),
-		RequireGroup: b.RequireGroup, Version: version, RoleMapping: make([]domain.MappingRule, len(b.RoleMapping)),
+		RequireGroup: b.RequireGroup, MFARequired: b.MfaRequired, Version: version, RoleMapping: make([]domain.MappingRule, len(b.RoleMapping)),
 	}
 	for i, r := range b.RoleMapping {
 		in.RoleMapping[i] = domain.MappingRule{Group: r.Group, Role: string(r.Role)}

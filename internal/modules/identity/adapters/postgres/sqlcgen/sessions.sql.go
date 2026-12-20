@@ -51,8 +51,10 @@ func (q *Queries) DeleteExpiredSessions(ctx context.Context, arg DeleteExpiredSe
 }
 
 const getActiveSessionByTokenHash = `-- name: GetActiveSessionByTokenHash :one
-SELECT s.id, s.user_id, s.last_seen_at, s.active_tenant_id, s.auth_method, s.auth_tenant_id, s.created_at
+SELECT s.id, s.user_id, s.last_seen_at, s.active_tenant_id, s.auth_method, s.auth_tenant_id, s.created_at,
+       (m.enabled_at IS NOT NULL)::boolean AS mfa_enabled
 FROM sessions s
+LEFT JOIN user_mfa m ON m.user_id = s.user_id
 WHERE s.token_hash = $1
   AND s.revoked_at IS NULL
   AND s.last_seen_at > $2
@@ -73,9 +75,11 @@ type GetActiveSessionByTokenHashRow struct {
 	AuthMethod     string
 	AuthTenantID   *uuid.UUID
 	CreatedAt      time.Time
+	MfaEnabled     bool
 }
 
 // A session is active if not revoked, used in the last idle_ttl and younger than max_ttl.
+// Spec 0036: mfa_enabled says whether the person has two-step sign-in on (the company guard).
 func (q *Queries) GetActiveSessionByTokenHash(ctx context.Context, arg GetActiveSessionByTokenHashParams) (GetActiveSessionByTokenHashRow, error) {
 	row := q.db.QueryRow(ctx, getActiveSessionByTokenHash, arg.TokenHash, arg.IdleSince, arg.CreatedSince)
 	var i GetActiveSessionByTokenHashRow
@@ -87,6 +91,7 @@ func (q *Queries) GetActiveSessionByTokenHash(ctx context.Context, arg GetActive
 		&i.AuthMethod,
 		&i.AuthTenantID,
 		&i.CreatedAt,
+		&i.MfaEnabled,
 	)
 	return i, err
 }

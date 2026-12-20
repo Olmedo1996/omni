@@ -261,7 +261,7 @@ SSORoleMappingRule:
       $ref: "#/SSORole"
 AuthSettingsInput:
   type: object
-  required: [password_login_enabled, sso_only, sso_applies_to_admins, session_max_hours, auto_provision, default_role, role_mapping, require_group]
+  required: [password_login_enabled, sso_only, sso_applies_to_admins, session_max_hours, auto_provision, default_role, role_mapping, require_group, mfa_required]
   properties:
     password_login_enabled:
       type: boolean
@@ -285,6 +285,10 @@ AuthSettingsInput:
         $ref: "#/SSORoleMappingRule"
     require_group:
       type: boolean
+    mfa_required:
+      type: boolean
+      description: Two-step sign-in is mandatory for password sessions (spec 0036). Turning it on needs it
+        on for yourself, or a session of the company's provider (409 mfa_required_for_admin).
 AuthSettings:
   allOf:
   - $ref: "#/AuthSettingsInput"

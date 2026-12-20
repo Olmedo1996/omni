@@ -20,6 +20,9 @@ var (
 	ErrForbidden              = errors.New("tenancy: forbidden")
 	ErrNotFound               = errors.New("tenancy: not found")
 	ErrLastAdmin              = errors.New("tenancy: last admin")
+	// ErrMFAOtherCompanies: the member belongs to other companies, so an admin of one cannot
+	// reset their two-step sign-in (spec 0036 §15 P6).
+	ErrMFAOtherCompanies = errors.New("tenancy: member belongs to other companies")
 	ErrVersionConflict        = errors.New("tenancy: version conflict")
 	ErrAlreadyMember          = errors.New("tenancy: already a member")
 	ErrInvitationPending      = errors.New("tenancy: invitation pending")

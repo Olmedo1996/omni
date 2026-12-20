@@ -211,6 +211,9 @@ type Member struct {
 	Email       string    `json:"email"`
 	JoinedAt    time.Time `json:"joined_at"`
 
+	// MfaEnabled Whether they have two-step sign-in on (spec 0036). Only present for admins.
+	MfaEnabled *bool `json:"mfa_enabled,omitempty"`
+
 	// Role Fixed role of a member in a company. Permissions per role live in the code (spec 0004 §3).
 	Role   Role               `json:"role"`
 	UserId openapi_types.UUID `json:"user_id"`
@@ -504,6 +507,9 @@ type ServerInterface interface {
 	// UpdateMember Change a member's role
 	// (PATCH /api/v1/tenant/members/{user_id})
 	UpdateMember(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
+	// ResetMemberMFA Reset a member's two-step sign-in
+	// (POST /api/v1/tenant/members/{user_id}/mfa/reset)
+	ResetMemberMFA(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
 	// CreateTenant Create a company
 	// (POST /api/v1/tenants)
 	CreateTenant(w http.ResponseWriter, r *http.Request)
@@ -611,6 +617,12 @@ func (_ Unimplemented) RemoveMember(w http.ResponseWriter, r *http.Request, user
 // UpdateMember Change a member's role
 // (PATCH /api/v1/tenant/members/{user_id})
 func (_ Unimplemented) UpdateMember(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ResetMemberMFA Reset a member's two-step sign-in
+// (POST /api/v1/tenant/members/{user_id}/mfa/reset)
+func (_ Unimplemented) ResetMemberMFA(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -915,6 +927,32 @@ func (siw *ServerInterfaceWrapper) UpdateMember(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// ResetMemberMFA operation middleware
+func (siw *ServerInterfaceWrapper) ResetMemberMFA(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "user_id" -------------
+	var userId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "user_id", chi.URLParam(r, "user_id"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "user_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResetMemberMFA(w, r, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CreateTenant operation middleware
 func (siw *ServerInterfaceWrapper) CreateTenant(w http.ResponseWriter, r *http.Request) {
 
@@ -1066,6 +1104,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/api/v1/tenant/members/{user_id}", wrapper.UpdateMember)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/tenant/members/{user_id}/mfa/reset", wrapper.ResetMemberMFA)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/tenant/leave", wrapper.LeaveTenant)
@@ -2957,6 +2998,125 @@ func (response UpdateMember503ApplicationProblemPlusJSONResponse) VisitUpdateMem
 	return err
 }
 
+type ResetMemberMFARequestObject struct {
+	UserId openapi_types.UUID `json:"user_id"`
+}
+
+type ResetMemberMFAResponseObject interface {
+	VisitResetMemberMFAResponse(w http.ResponseWriter) error
+}
+
+type ResetMemberMFA204Response struct {
+}
+
+func (response ResetMemberMFA204Response) VisitResetMemberMFAResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ResetMemberMFA401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ResetMemberMFA401ApplicationProblemPlusJSONResponse) VisitResetMemberMFAResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetMemberMFA403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ResetMemberMFA403ApplicationProblemPlusJSONResponse) VisitResetMemberMFAResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetMemberMFA404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ResetMemberMFA404ApplicationProblemPlusJSONResponse) VisitResetMemberMFAResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetMemberMFA409ApplicationProblemPlusJSONResponse Problem
+
+func (response ResetMemberMFA409ApplicationProblemPlusJSONResponse) VisitResetMemberMFAResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetMemberMFA429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ResetMemberMFA429ApplicationProblemPlusJSONResponse) VisitResetMemberMFAResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetMemberMFA503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response ResetMemberMFA503ApplicationProblemPlusJSONResponse) VisitResetMemberMFAResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CreateTenantRequestObject struct {
 	Body *CreateTenantJSONRequestBody
 }
@@ -3119,6 +3279,9 @@ type StrictServerInterface interface {
 	// UpdateMember Change a member's role
 	// (PATCH /api/v1/tenant/members/{user_id})
 	UpdateMember(ctx context.Context, request UpdateMemberRequestObject) (UpdateMemberResponseObject, error)
+	// ResetMemberMFA Reset a member's two-step sign-in
+	// (POST /api/v1/tenant/members/{user_id}/mfa/reset)
+	ResetMemberMFA(ctx context.Context, request ResetMemberMFARequestObject) (ResetMemberMFAResponseObject, error)
 	// CreateTenant Create a company
 	// (POST /api/v1/tenants)
 	CreateTenant(ctx context.Context, request CreateTenantRequestObject) (CreateTenantResponseObject, error)
@@ -3631,6 +3794,32 @@ func (sh *strictHandler) UpdateMember(w http.ResponseWriter, r *http.Request, us
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateMemberResponseObject); ok {
 		if err := validResponse.VisitUpdateMemberResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResetMemberMFA operation middleware
+func (sh *strictHandler) ResetMemberMFA(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
+	var request ResetMemberMFARequestObject
+
+	request.UserId = userId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ResetMemberMFA(ctx, request.(ResetMemberMFARequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResetMemberMFA")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ResetMemberMFAResponseObject); ok {
+		if err := validResponse.VisitResetMemberMFAResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

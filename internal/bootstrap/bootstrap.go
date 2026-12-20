@@ -71,6 +71,9 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		Pool: pool, Logger: logger, Auth: cfg.Auth, TrustedProxies: cfg.TrustedProxies, LogKey: cfg.RateLimitKey,
 		Limiter: limiter,
 	}
+	if cfg.Keyring != nil {
+		deps.Keyring = cfg.Keyring
+	}
 	if infra.Jobs != nil {
 		deps.Jobs = infra.Jobs
 	}
@@ -110,6 +113,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	tms := teams.New(teams.Deps{Pool: pool, Logger: logger, Tenancy: ten, Identity: ident})
 	sign := newSSO(cfg, pool, logger, ident, ten, limiter)
 	ident.SetSignupGuard(sign.SignupNeedsSSO)
+	ident.SetMFAPolicy(sign.MFARequiredBy)
 	att, err := buildAttachments(cfg, pool, infra.Jobs, logger)
 	if err != nil {
 		return nil, err
@@ -323,6 +327,8 @@ var publicAuthRoutes = map[string]bool{
 	"/api/v1/auth/email-verification":        true,
 	"/api/v1/auth/email-verification/resend": true,
 	"/api/v1/auth/login":                     true,
+	"/api/v1/auth/login/mfa":                 true, // spec 0036: the second step
+	"/api/v1/auth/login/mfa/enroll":          true,
 	"/api/v1/auth/password/forgot":           true,
 	"/api/v1/auth/password/reset":            true,
 	// Spec 0004: the invitation page without a session and the first-admin setup.
@@ -352,7 +358,11 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 		return jobs.Config{}, fmt.Errorf("bootstrap: %w", err)
 	}
 	ws := jobs.NewWorkers()
-	ident := identity.New(identity.Deps{Pool: pool, Logger: logger, Auth: cfg.Auth, LogKey: cfg.RateLimitKey, Mail: sender})
+	identDeps := identity.Deps{Pool: pool, Logger: logger, Auth: cfg.Auth, LogKey: cfg.RateLimitKey, Mail: sender}
+	if cfg.Keyring != nil {
+		identDeps.Keyring = cfg.Keyring // re-seals two-step secrets of old keys (spec 0036)
+	}
+	ident := identity.New(identDeps)
 	ident.AddWorkers(ws)
 	ten := tenancy.New(tenancy.Deps{Pool: pool, Logger: logger, Auth: cfg.Auth, Identity: ident, LogKey: cfg.RateLimitKey, Mail: sender, Jobs: inserter})
 	ten.AddWorkers(ws)

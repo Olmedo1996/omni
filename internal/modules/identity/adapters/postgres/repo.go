@@ -46,7 +46,8 @@ func run[T any](ctx context.Context, what string, fn func(ctx context.Context, q
 }
 
 func isDomain(err error) bool {
-	return errors.Is(err, domain.ErrUserNotFound) || errors.Is(err, domain.ErrSessionNotFound) || errors.Is(err, domain.ErrInvalidToken)
+	return errors.Is(err, domain.ErrUserNotFound) || errors.Is(err, domain.ErrSessionNotFound) || errors.Is(err, domain.ErrInvalidToken) ||
+		errors.Is(err, domain.ErrMFAChallengeExpired)
 }
 
 func notFound(err, as error) error {
@@ -348,7 +349,7 @@ func (Sessions) GetActiveByTokenHash(ctx context.Context, hash []byte, now time.
 	return run(ctx, "get session", func(ctx context.Context, q *sqlcgen.Queries) (app.ActiveSession, error) {
 		idle, created := domain.ActiveSince(now)
 		r, err := q.GetActiveSessionByTokenHash(ctx, sqlcgen.GetActiveSessionByTokenHashParams{TokenHash: hash, IdleSince: idle, CreatedSince: created})
-		s := app.ActiveSession{ID: r.ID, UserID: r.UserID, LastSeenAt: r.LastSeenAt, AuthMethod: r.AuthMethod, CreatedAt: r.CreatedAt}
+		s := app.ActiveSession{ID: r.ID, UserID: r.UserID, LastSeenAt: r.LastSeenAt, AuthMethod: r.AuthMethod, CreatedAt: r.CreatedAt, MFAEnabled: r.MfaEnabled}
 		if r.ActiveTenantID != nil {
 			s.ActiveTenantID = *r.ActiveTenantID
 		}

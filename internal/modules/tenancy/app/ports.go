@@ -171,6 +171,10 @@ type Identity interface {
 	UserIDByEmailTx(ctx context.Context, email string) (uuid.UUID, bool, error)
 	SetActiveTenantTx(ctx context.Context, sessionID, userID, tenantID uuid.UUID) error
 	ClearActiveTenantTx(ctx context.Context, userID, tenantID uuid.UUID) error
+	// Spec 0036.
+	MFAEnabledAmongTx(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, error)
+	// ResetMFA opens its own global transaction (its notice job is global).
+	ResetMFA(ctx context.Context, userID uuid.UUID) (bool, error)
 }
 
 // RateLimiter spends one event of value under a policy (fails open).

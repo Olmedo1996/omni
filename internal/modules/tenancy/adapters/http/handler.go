@@ -25,6 +25,7 @@ type UseCases interface {
 	ListMembers(ctx context.Context) ([]app.MemberView, error)
 	ChangeRole(ctx context.Context, target uuid.UUID, role domain.Role) (app.MemberView, error)
 	RemoveMember(ctx context.Context, target uuid.UUID) error
+	ResetMemberMFA(ctx context.Context, target uuid.UUID) error
 	Leave(ctx context.Context) error
 	Invite(ctx context.Context, email string, role domain.Role) (app.InvitationView, error)
 	ListInvitations(ctx context.Context) ([]app.InvitationView, error)
@@ -113,6 +114,7 @@ func ToHTTP(err error) error {
 		{domain.ErrForbidden, http.StatusForbidden, httpx.CodeForbidden, "Your role does not allow this."},
 		{domain.ErrNotFound, http.StatusNotFound, httpx.CodeNotFound, ""},
 		{domain.ErrLastAdmin, http.StatusConflict, "last_admin", "The company would be left without an admin."},
+		{domain.ErrMFAOtherCompanies, http.StatusConflict, "mfa_other_companies", "This person belongs to other companies: they reset it themselves with a backup code, or the operator does."},
 		{domain.ErrVersionConflict, http.StatusConflict, "version_conflict", "Someone changed this. Reload."},
 		{domain.ErrAlreadyMember, http.StatusConflict, "already_member", "That person is already a member."},
 		{domain.ErrInvitationPending, http.StatusConflict, "invitation_pending", "That email has a pending invitation."},
@@ -201,7 +203,7 @@ func toTenant(t app.TenantView) Tenant {
 }
 
 func toMember(m app.MemberView) Member {
-	return Member{UserId: m.UserID, DisplayName: m.DisplayName, Email: m.Email, Role: Role(m.Role), JoinedAt: m.JoinedAt}
+	return Member{UserId: m.UserID, DisplayName: m.DisplayName, Email: m.Email, Role: Role(m.Role), JoinedAt: m.JoinedAt, MfaEnabled: m.MFAEnabled}
 }
 
 // GetTenant implements GET /api/v1/tenant.
@@ -381,4 +383,12 @@ func (s *Server) RunSetup(ctx context.Context, req RunSetupRequestObject) (RunSe
 		return nil, ToHTTP(err)
 	}
 	return RunSetup201Response{}, nil
+}
+
+// ResetMemberMFA implements POST /api/v1/tenant/members/{user_id}/mfa/reset (spec 0036).
+func (s *Server) ResetMemberMFA(ctx context.Context, req ResetMemberMFARequestObject) (ResetMemberMFAResponseObject, error) {
+	if err := s.uc.ResetMemberMFA(ctx, req.UserId); err != nil {
+		return nil, ToHTTP(err)
+	}
+	return ResetMemberMFA204Response{}, nil
 }

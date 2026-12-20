@@ -54,6 +54,13 @@ type Deps struct {
 	// SignupGuard, when set, refuses sign-up for emails whose company requires its own
 	// provider (spec 0022). Set once at boot with SetSignupGuard.
 	SignupGuard SignupGuard
+
+	// Spec 0036: two-step sign-in. Keyring may be nil (a process without one): setting it
+	// up then answers ErrMFAUnavailable. MFAPolicy is set once at boot with SetMFAPolicy.
+	MFA       MFAStore
+	Keyring   Keyring
+	QR        QRRenderer
+	MFAPolicy MFAPolicy
 }
 
 // SignupGuard reports whether email must sign in through its company's provider.

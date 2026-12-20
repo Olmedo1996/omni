@@ -34,6 +34,8 @@ func RateLimits() map[string]ratelimit.Limit {
 		app.PolicyForgotIP:       {Rate: 10, Period: 30 * time.Minute},
 		app.PolicyTokenIP:        {Rate: 20, Period: 15 * time.Minute},
 		app.PolicyChangePassword: {Rate: 5, Period: 15 * time.Minute},
+		app.PolicyMFAVerifyIP:    {Rate: 10, Period: time.Minute},
+		app.PolicyMFAProfileUser: {Rate: 5, Period: time.Minute},
 	}
 }
 
@@ -59,6 +61,7 @@ func (a SessionAuthenticator) Authenticate(r *http.Request) (auth.Principal, boo
 	return auth.Principal{
 		UserID: got.UserID, SessionID: got.SessionID, ActiveTenantID: got.ActiveTenantID,
 		AuthMethod: got.AuthMethod, AuthTenantID: got.AuthTenantID, AuthenticatedAt: got.AuthenticatedAt,
+		MFAEnabled: got.MFAEnabled,
 	}, true, nil
 }
 
@@ -241,4 +244,38 @@ func (m *Module) OIDCLinksTx(ctx context.Context, userID uuid.UUID) ([]uuid.UUID
 // CountOIDCTx counts the people linked to providerID.
 func (m *Module) CountOIDCTx(ctx context.Context, providerID uuid.UUID) (int64, error) {
 	return m.svc.CountOIDCTx(ctx, providerID)
+}
+
+// ---- Spec 0036: two-step sign-in ----
+
+// MFAPolicy returns the companies of a person that require two-step sign-in. It opens its
+// own transaction.
+type MFAPolicy = app.MFAPolicy
+
+// ErrMFAOtherCompanies: an admin cannot reset the two-step sign-in of someone who belongs
+// to other companies (409 mfa_other_companies).
+var ErrMFAOtherCompanies = domain.ErrMFAOtherCompanies
+
+// ErrUserNotFound: there is no such account.
+var ErrUserNotFound = domain.ErrUserNotFound
+
+// SetMFAPolicy makes the login ask companies whether they require two-step sign-in (the
+// sso module). Call it at boot.
+func (m *Module) SetMFAPolicy(p MFAPolicy) { m.svc.SetMFAPolicy(p) }
+
+// MFAEnabledAmongTx returns which of ids have two-step sign-in on.
+func (m *Module) MFAEnabledAmongTx(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+	return m.svc.MFAEnabledAmongTx(ctx, ids)
+}
+
+// ResetMFA turns two-step sign-in off for userID, closes their sessions and emails them, in
+// its own global transaction. false if they had none. The caller checked the admin and the
+// membership.
+func (m *Module) ResetMFA(ctx context.Context, userID uuid.UUID) (bool, error) {
+	return m.svc.ResetMFA(ctx, userID)
+}
+
+// ResetMFAByEmail is ResetMFATx for the operator's command line (omni mfa reset).
+func (m *Module) ResetMFAByEmail(ctx context.Context, email string) (bool, error) {
+	return m.svc.ResetMFAByEmail(ctx, email)
 }

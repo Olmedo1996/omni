@@ -77,6 +77,45 @@ func (SendFinishSignupArgs) Kind() string { return "identity.send_finish_signup"
 // InsertOpts puts the job in the email queue, unique per user while pending.
 func (SendFinishSignupArgs) InsertOpts() river.InsertOpts { return emailOpts() }
 
+// Notices of spec 0036: two-step sign-in turned on, off, reset by someone else, or a backup
+// code used. Each is unique per user while pending, like the other emails.
+
+// SendMFAEnabledArgs enqueue the "two-step sign-in is on" notice.
+type SendMFAEnabledArgs emailArgs
+
+// Kind is the job kind.
+func (SendMFAEnabledArgs) Kind() string { return "identity.send_mfa_enabled" }
+
+// InsertOpts puts the job in the email queue, unique per user while pending.
+func (SendMFAEnabledArgs) InsertOpts() river.InsertOpts { return emailOpts() }
+
+// SendMFADisabledArgs enqueue the "two-step sign-in is off" notice.
+type SendMFADisabledArgs emailArgs
+
+// Kind is the job kind.
+func (SendMFADisabledArgs) Kind() string { return "identity.send_mfa_disabled" }
+
+// InsertOpts puts the job in the email queue, unique per user while pending.
+func (SendMFADisabledArgs) InsertOpts() river.InsertOpts { return emailOpts() }
+
+// SendMFAResetArgs enqueue the "an admin reset your two-step sign-in" notice.
+type SendMFAResetArgs emailArgs
+
+// Kind is the job kind.
+func (SendMFAResetArgs) Kind() string { return "identity.send_mfa_reset" }
+
+// InsertOpts puts the job in the email queue, unique per user while pending.
+func (SendMFAResetArgs) InsertOpts() river.InsertOpts { return emailOpts() }
+
+// SendMFABackupCodeUsedArgs enqueue the "a backup code was used" notice.
+type SendMFABackupCodeUsedArgs emailArgs
+
+// Kind is the job kind.
+func (SendMFABackupCodeUsedArgs) Kind() string { return "identity.send_mfa_backup_code_used" }
+
+// InsertOpts puts the job in the email queue, unique per user while pending.
+func (SendMFABackupCodeUsedArgs) InsertOpts() river.InsertOpts { return emailOpts() }
+
 // Inserter enqueues jobs in the transaction of the context (*jobs.Client).
 type Inserter interface {
 	InsertTx(ctx context.Context, args river.JobArgs, opts *river.InsertOpts) (*rivertype.JobInsertResult, error)
@@ -105,6 +144,14 @@ func (e Enqueuer) EnqueueEmail(ctx context.Context, kind app.EmailKind, userID u
 		args = SendPasswordResetArgs(a)
 	case app.EmailFinishSignup:
 		args = SendFinishSignupArgs(a)
+	case app.EmailMFAEnabled:
+		args = SendMFAEnabledArgs(a)
+	case app.EmailMFADisabled:
+		args = SendMFADisabledArgs(a)
+	case app.EmailMFAReset:
+		args = SendMFAResetArgs(a)
+	case app.EmailMFABackupCodeUsed:
+		args = SendMFABackupCodeUsedArgs(a)
 	default:
 		return fmt.Errorf("identity: unknown email kind %q", kind)
 	}
@@ -161,10 +208,26 @@ func (w *finishSignupWorker) Work(ctx context.Context, job *river.Job[SendFinish
 	return work(ctx, w.s, app.EmailFinishSignup, emailArgs(job.Args))
 }
 
+// noticeWorker sends one of the spec 0036 notices.
+type noticeWorker[T river.JobArgs] struct {
+	river.WorkerDefaults[T]
+	s    Sender
+	kind app.EmailKind
+	args func(T) emailArgs
+}
+
+func (w *noticeWorker[T]) Work(ctx context.Context, job *river.Job[T]) error {
+	return work(ctx, w.s, w.kind, w.args(job.Args))
+}
+
 // AddEmailWorkers registers the email workers.
 func AddEmailWorkers(ws *jobs.Workers, s Sender) {
 	jobs.AddWorker(ws, &verificationWorker{s: s})
 	jobs.AddWorker(ws, &accountExistsWorker{s: s})
 	jobs.AddWorker(ws, &passwordResetWorker{s: s})
 	jobs.AddWorker(ws, &finishSignupWorker{s: s})
+	jobs.AddWorker(ws, &noticeWorker[SendMFAEnabledArgs]{s: s, kind: app.EmailMFAEnabled, args: func(a SendMFAEnabledArgs) emailArgs { return emailArgs(a) }})
+	jobs.AddWorker(ws, &noticeWorker[SendMFADisabledArgs]{s: s, kind: app.EmailMFADisabled, args: func(a SendMFADisabledArgs) emailArgs { return emailArgs(a) }})
+	jobs.AddWorker(ws, &noticeWorker[SendMFAResetArgs]{s: s, kind: app.EmailMFAReset, args: func(a SendMFAResetArgs) emailArgs { return emailArgs(a) }})
+	jobs.AddWorker(ws, &noticeWorker[SendMFABackupCodeUsedArgs]{s: s, kind: app.EmailMFABackupCodeUsed, args: func(a SendMFABackupCodeUsedArgs) emailArgs { return emailArgs(a) }})
 }

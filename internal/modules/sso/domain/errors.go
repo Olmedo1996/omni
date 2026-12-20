@@ -19,6 +19,9 @@ var (
 	ErrNotTested = errors.New("sso: provider not tested")
 	// ErrWouldLockOut: the change would leave an "SSO only" company without a way in.
 	ErrWouldLockOut = errors.New("sso: would lock out")
+	// ErrMFARequiredForAdmin: whoever requires two-step sign-in must have it on, or be
+	// signed in by the company's provider (spec 0036).
+	ErrMFARequiredForAdmin = errors.New("sso: requiring two-step sign-in needs it on")
 	// ErrSSOOnlyNeedsSSOSession: whoever turns on "SSO only" must be signed in by it.
 	ErrSSOOnlyNeedsSSOSession = errors.New("sso: turning on sso only needs an sso session")
 	// ErrDomainTaken: another company verified the domain.

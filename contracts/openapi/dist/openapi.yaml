@@ -265,6 +265,180 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/me/mfa:
+    get:
+      operationId: getMFA
+      summary: Two-step sign-in status
+      tags:
+        - identity
+      responses:
+        '200':
+          description: The status of the current user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MFAStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      operationId: startMFA
+      summary: Start setting two-step sign-in up
+      description: Checks the password and makes a new pending secret (replacing a pending one). Requires X-CSRF-Token.
+      tags:
+        - identity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MFAStartRequest'
+      responses:
+        '200':
+          description: What the authenticator app needs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MFASetup'
+        '401':
+          description: Not signed in, or wrong password (code invalid_credentials).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Two-step sign-in is already on (code mfa_already_enabled).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/me/mfa/disable:
+    post:
+      operationId: disableMFA
+      summary: Turn two-step sign-in off
+      description: Needs the password and a code of the app or a backup code; closes the other sessions. Requires X-CSRF-Token.
+      tags:
+        - identity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MFADisableRequest'
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in, wrong password (code invalid_credentials) or wrong code (code invalid_mfa_code).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Two-step sign-in is off (code mfa_not_enabled), or a company of the person requires it (code mfa_required_by_tenant).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/me/mfa/verify:
+    post:
+      operationId: verifyMFA
+      summary: Confirm the setup with a code
+      description: Turns two-step sign-in on with a code of the app, closes the other sessions and returns the backup codes once. Requires X-CSRF-Token.
+      tags:
+        - identity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MFACodeRequest'
+      responses:
+        '200':
+          description: Two-step sign-in is on.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupCodes'
+        '401':
+          description: Not signed in, or wrong code (code invalid_mfa_code).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: No setup pending (code mfa_not_pending) or already on (code mfa_already_enabled).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/me/mfa/backup-codes:
+    post:
+      operationId: regenerateBackupCodes
+      summary: New backup codes
+      description: Replaces the backup codes after a code of the app; the old ones stop working. Requires X-CSRF-Token.
+      tags:
+        - identity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MFACodeRequest'
+      responses:
+        '200':
+          description: The new codes, shown once.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BackupCodes'
+        '401':
+          description: Not signed in, or wrong code (code invalid_mfa_code).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Two-step sign-in is off (code mfa_not_enabled).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/auth/signup:
     post:
       operationId: signup
@@ -379,6 +553,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Me'
+        '202':
+          description: 'Right password, second step needed (spec 0036): no cookies yet. Send the code to loginMFA with the challenge.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginChallenge'
         '401':
           description: Wrong email or password (code invalid_credentials). Same body and timing whether or not the account exists.
           content:
@@ -393,6 +573,72 @@ paths:
                 $ref: '#/components/schemas/Problem'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/auth/login/mfa:
+    post:
+      operationId: loginMFA
+      summary: Second step of a login
+      description: Finishes a login with the code of the authenticator app or a backup code, and sets the session cookies like login. In mode enroll the code confirms the app just set up and the backup codes come back once (spec 0036).
+      tags:
+        - identity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginMFARequest'
+      responses:
+        '200':
+          description: Logged in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginMFAResult'
+        '401':
+          description: Wrong code (code invalid_mfa_code), or the challenge is unknown, used, expired, out of tries or of a password that changed (code mfa_challenge_expired), so sign in again.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/auth/login/mfa/enroll:
+    post:
+      operationId: loginMFAEnroll
+      summary: Set the app up during a login
+      description: For a challenge in mode enroll, makes a new secret and returns its QR code, without spending a try. The code then goes to loginMFA.
+      tags:
+        - identity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginMFAEnrollRequest'
+      responses:
+        '200':
+          description: What the authenticator app needs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MFASetup'
+        '401':
+          description: The challenge is unknown, expired or not in mode enroll (code mfa_challenge_expired).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
@@ -705,6 +951,39 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           description: 'The member is the last admin (code last_admin). Also code active_tenant_changed: X-Omni-Tenant names another company than the session''s active one (another tab switched it).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/tenant/members/{user_id}/mfa/reset:
+    post:
+      operationId: resetMemberMFA
+      summary: Reset a member's two-step sign-in
+      description: Turns off the two-step sign-in of a member who lost their app and backup codes, closes all their sessions and emails them (spec 0036). Only for someone who belongs to no other company. Permission members.manage. Requires X-CSRF-Token.
+      tags:
+        - tenancy
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Reset (also when they had it off).
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'The member belongs to other companies (code mfa_other_companies). Also code active_tenant_changed: X-Omni-Tenant names another company than the session''s active one (another tab switched it).'
           content:
             application/problem+json:
               schema:
@@ -4760,7 +5039,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
         '409':
-          description: 'Codes: version_conflict, would_lock_out (no active tested provider or verified domain), sso_session_required (your session was not opened by this company''s provider). Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          description: 'Codes: version_conflict, would_lock_out (no active tested provider or verified domain), sso_session_required (your session was not opened by this company''s provider), mfa_required_for_admin (turn on two-step sign-in for yourself before requiring it). Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
           content:
             application/problem+json:
               schema:
@@ -7503,6 +7782,7 @@ components:
         - default_role
         - role_mapping
         - require_group
+        - mfa_required
       properties:
         password_login_enabled:
           type: boolean
@@ -7526,6 +7806,9 @@ components:
             $ref: '#/components/schemas/SSORoleMappingRule'
         require_group:
           type: boolean
+        mfa_required:
+          type: boolean
+          description: Two-step sign-in is mandatory for password sessions (spec 0036). Turning it on needs it on for yourself, or a session of the company's provider (409 mfa_required_for_admin).
     AuthSettings:
       allOf:
         - $ref: '#/components/schemas/AuthSettingsInput'
@@ -7951,6 +8234,9 @@ components:
         joined_at:
           type: string
           format: date-time
+        mfa_enabled:
+          type: boolean
+          description: Whether they have two-step sign-in on (spec 0036). Only present for admins.
     MemberList:
       type: object
       required:
@@ -11182,6 +11468,125 @@ components:
         version:
           type: integer
           format: int32
+    MFAStatus:
+      type: object
+      required:
+        - enabled
+        - pending
+        - backup_codes_left
+        - required_by
+      properties:
+        enabled:
+          type: boolean
+        pending:
+          type: boolean
+          description: A setup was started and no code confirmed it yet.
+        backup_codes_left:
+          type: integer
+        required_by:
+          type: array
+          description: Ids of the person's companies that require two-step sign-in.
+          items:
+            type: string
+            format: uuid
+    MFAStartRequest:
+      type: object
+      required:
+        - password
+      properties:
+        password:
+          type: string
+    MFASetup:
+      type: object
+      required:
+        - otpauth_url
+        - secret
+        - qr_svg
+      properties:
+        otpauth_url:
+          type: string
+          description: The otpauth:// link the QR code carries.
+        secret:
+          type: string
+          description: The secret to type by hand, in groups of four.
+        qr_svg:
+          type: string
+          description: The QR code as an SVG document (show it as an image, never as HTML).
+    MFADisableRequest:
+      type: object
+      required:
+        - password
+      properties:
+        password:
+          type: string
+        code:
+          type: string
+        backup_code:
+          type: string
+    MFACodeRequest:
+      type: object
+      required:
+        - code
+      properties:
+        code:
+          type: string
+    BackupCodes:
+      type: object
+      required:
+        - backup_codes
+      properties:
+        backup_codes:
+          type: array
+          items:
+            type: string
+    LoginChallenge:
+      type: object
+      description: The password was right and the login needs a second step (spec 0036). No session yet.
+      required:
+        - challenge
+        - mode
+      properties:
+        challenge:
+          type: string
+          description: Single-use token of the second step; valid 5 minutes and 5 tries.
+        mode:
+          type: string
+          enum:
+            - verify
+            - enroll
+          description: verify asks a code of the app; enroll sets the app up first because a company of the person requires two-step sign-in.
+    LoginMFARequest:
+      type: object
+      required:
+        - challenge
+      properties:
+        challenge:
+          type: string
+        code:
+          type: string
+          description: The 6 digit code of the authenticator app.
+        backup_code:
+          type: string
+          description: A backup code instead of code (mode verify only).
+    LoginMFAResult:
+      type: object
+      description: 'Logged in: the user, and the backup codes when the step set the app up (shown once).'
+      required:
+        - user
+      properties:
+        user:
+          $ref: '#/components/schemas/Me'
+        backup_codes:
+          type: array
+          items:
+            type: string
+    LoginMFAEnrollRequest:
+      type: object
+      required:
+        - challenge
+      properties:
+        challenge:
+          type: string
     ProviderCapabilities:
       type: object
       description: What the channel supports (spec 0020). The interface adapts to these, never to the provider key.

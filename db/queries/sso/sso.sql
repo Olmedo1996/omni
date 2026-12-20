@@ -95,7 +95,7 @@ SELECT EXISTS (
 
 -- name: GetSettings :one
 SELECT password_login_enabled, sso_only, sso_applies_to_admins, sso_session_max_hours, auto_provision,
-       default_role, role_mapping, require_group, version
+       default_role, role_mapping, require_group, mfa_required, version
 FROM tenant_auth_settings
 WHERE tenant_id = $1;
 
@@ -105,16 +105,24 @@ WHERE tenant_id = $1;
 INSERT INTO tenant_auth_settings (tenant_id) VALUES ($1)
 ON CONFLICT (tenant_id) DO UPDATE SET tenant_id = EXCLUDED.tenant_id
 RETURNING password_login_enabled, sso_only, sso_applies_to_admins, sso_session_max_hours, auto_provision,
-          default_role, role_mapping, require_group, version;
+          default_role, role_mapping, require_group, mfa_required, version;
 
 -- name: UpdateSettings :one
 UPDATE tenant_auth_settings
 SET password_login_enabled = @password_login_enabled, sso_only = @sso_only,
     sso_applies_to_admins = @sso_applies_to_admins, sso_session_max_hours = @sso_session_max_hours,
     auto_provision = @auto_provision, default_role = @default_role, role_mapping = @role_mapping,
-    require_group = @require_group, version = version + 1, updated_at = @now::timestamptz
+    require_group = @require_group, mfa_required = @mfa_required, version = version + 1, updated_at = @now::timestamptz
 WHERE tenant_id = @tenant_id AND version = @version
 RETURNING version;
+
+-- name: ListMFARequiringTenants :many
+-- Spec 0036, inside tx.ForUser: the auth_settings_read_own policy shows only the settings of
+-- the person's own companies; the subquery says the same thing explicitly.
+SELECT s.tenant_id FROM tenant_auth_settings s
+WHERE s.mfa_required
+  AND s.tenant_id IN (SELECT m.tenant_id FROM memberships m WHERE m.user_id = @user_id)
+ORDER BY s.tenant_id;
 
 -- ---- login attempts ----
 

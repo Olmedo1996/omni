@@ -50,6 +50,7 @@ commands:
   migrate status   list migrations and their state
   all              migrate up, then serve the API and work jobs
   tenant create    create a company whose admin is an existing user (--help)
+  mfa reset        turn off the two-step sign-in of an account that lost its app (--help)
   config check     validate the configuration of api, worker and migrate (--connect to test connections)
   config secrets   print new random secrets for a production .env
   healthcheck      exit 0 when the API answers on /readyz (container healthcheck)
@@ -63,7 +64,7 @@ func main() {
 	stop()
 	if err != nil {
 		if errors.Is(err, errUsage) {
-			if len(os.Args) < 2 || (os.Args[1] != "tenant" && os.Args[1] != "config" && os.Args[1] != "healthcheck") { // these print their own usage
+			if len(os.Args) < 2 || (os.Args[1] != "tenant" && os.Args[1] != "mfa" && os.Args[1] != "config" && os.Args[1] != "healthcheck") { // these print their own usage
 				_, _ = fmt.Fprint(os.Stderr, usage)
 			}
 			os.Exit(2)
@@ -79,6 +80,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	switch args[0] {
 	case "tenant":
 		return tenantCreate(ctx, args[1:], stdout, stderr)
+	case "mfa":
+		return mfaReset(ctx, args[1:], stdout, stderr)
 	case "config":
 		return configCmd(ctx, args[1:], os.Getenv, stdout, stderr)
 	case "healthcheck":
