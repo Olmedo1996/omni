@@ -240,9 +240,6 @@ func (s *Service) LockTenantTx(ctx context.Context) error {
 	return s.d.Tenants.Lock(ctx, tenantID)
 }
 
-// RolesByUsersTx returns the role of each of ids that is a member of the company of ctx.
-// People of other companies, or of none, are absent from the answer: it is how another
-// module learns the roles of its own members without reading the memberships table.
 // MemberIDsTx returns the user ids of the members of tenantID, in the transaction of ctx.
 func (s *Service) MemberIDsTx(ctx context.Context, tenantID uuid.UUID) ([]uuid.UUID, error) {
 	ms, err := s.d.Memberships.List(ctx, tenantID)
@@ -253,6 +250,9 @@ func (s *Service) MemberIDsTx(ctx context.Context, tenantID uuid.UUID) ([]uuid.U
 	return ids, err
 }
 
+// RolesByUsersTx returns the role of each of ids that is a member of the company of ctx.
+// People of other companies, or of none, are absent from the answer: it is how another
+// module learns the roles of its own members without reading the memberships table.
 func (s *Service) RolesByUsersTx(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]domain.Role, error) {
 	tenantID, ok := ptenancy.TenantID(ctx)
 	if !ok {

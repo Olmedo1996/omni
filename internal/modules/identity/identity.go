@@ -252,11 +252,11 @@ func (m *Module) CountOIDCTx(ctx context.Context, providerID uuid.UUID) (int64, 
 // own transaction.
 type MFAPolicy = app.MFAPolicy
 
-// ErrMFAOtherCompanies: an admin cannot reset the two-step sign-in of someone who belongs
+// ErrMFAOtherCompanies means an admin cannot reset the two-step sign-in of someone who belongs
 // to other companies (409 mfa_other_companies).
 var ErrMFAOtherCompanies = domain.ErrMFAOtherCompanies
 
-// ErrUserNotFound: there is no such account.
+// ErrUserNotFound means there is no such account.
 var ErrUserNotFound = domain.ErrUserNotFound
 
 // SetMFAPolicy makes the login ask companies whether they require two-step sign-in (the

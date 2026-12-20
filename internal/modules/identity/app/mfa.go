@@ -19,7 +19,7 @@ var (
 	mfaEnrollTotal     = counter("omni.auth.mfa_enrollment", "Two-step sign-in enabled, by source.")
 )
 
-// ErrMFAUnavailable: no keyring to seal secrets (a process built without one).
+// ErrMFAUnavailable means there is no keyring to seal secrets (a process built without one).
 var ErrMFAUnavailable = errors.New("identity: two-step sign-in unavailable")
 
 // SetKeyring installs the keyring that seals the secrets (a nil interface stays nil).

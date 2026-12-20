@@ -18,8 +18,6 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/identity/domain"
 )
 
-
-
 // secretOf reads the secret of a setup the way an authenticator app does: from the link.
 func secretOf(t *testing.T, s domain.MFASetup) []byte {
 	t.Helper()
