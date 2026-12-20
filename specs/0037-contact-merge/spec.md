@@ -1,6 +1,6 @@
 # 0037 · Unir contactos duplicados
 
-**Estado:** Draft · **Módulo dueño:** `contacts` (mueve conversaciones por el paquete raíz de `conversations`) · **Fecha:** 2026-12-20
+**Estado:** Approved · **Módulo dueño:** `contacts` (mueve conversaciones por el paquete raíz de `conversations`) · **Fecha:** 2026-12-20
 
 ## 1. Problema
 
@@ -159,7 +159,7 @@ Chatwoot une contactos (`docs/research/chatwoot-contact-merge.md`), pero cualqui
 
 ## 14. Clarificaciones
 
-(vacío hasta las respuestas de Diego)
+- P1–P8 (§15) → R: Diego aprobó las 8 recomendaciones tal como están (2026-12-20): unen admins y supervisores; vista previa campo a campo; el duplicado queda marcado como unido y su enlace lleva al que quedó; deshacer durante 7 días; no se une con una conversación abierta de cada uno en la misma bandeja; si uno está bloqueado, el que queda queda bloqueado; solo se sugiere al chocar con un email o teléfono; se une desde la ficha, de a dos.
 
 ## 15. Preguntas abiertas
 
