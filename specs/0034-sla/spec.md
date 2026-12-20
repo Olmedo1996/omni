@@ -182,5 +182,5 @@ Decisiones tomadas al implementar, que cambian o precisan la spec:
 - **Condición de objetivo.** El evento `sla_missed` de las reglas trae el objetivo incumplido; la condición `sla_target` solo vale con ese evento. La acción `apply_sla` corre antes que los demás pasos de la regla, y una política archivada o inexistente se salta con el motivo `unknown_policy` y marca la regla como rota.
 - **Aviso sin dueño.** Sin persona asignada, el aviso va a supervisores y admins que son **miembros** de la bandeja.
 - **Historial en la web.** Las líneas `sla_applied`, `sla_removed` y `sla_missed` quedan en `conversation_events` (y el aviso y las reglas las usan), pero la web todavía no muestra el historial de eventos de una conversación (pendiente desde la spec 0024).
-- **E2E.** El recorrido del navegador cubre crear, archivar y restaurar una política y la pestaña SLA de informes; aplicar por regla, el incumplimiento, el aviso, la reapertura y quitar a mano están cubiertos por pruebas de integración contra PostgreSQL.
+- **E2E.** El recorrido del navegador cubre crear y archivar una política y la pestaña SLA de informes; aplicar por regla, el incumplimiento, el aviso, la reapertura y quitar a mano están cubiertos por pruebas de integración contra PostgreSQL.
 - **Guía de prueba local:** `docs/guides/sla/README.md`.
