@@ -66,6 +66,16 @@ if [ -d cmd/faketelegram ]; then
   PIDS+=("$!")
 fi
 
+# Servidor de correo falso (spec 0035): IMAP 1143, SMTP 2525 y su API en 9096. Cada buzón se
+# lee cada 15 s, el mínimo, para que el E2E no espere el minuto de siempre.
+if [ -d cmd/fakeemail ]; then
+  export EMAIL_ALLOW_PRIVATE_NETWORK=true
+  export EMAIL_POLL_INTERVAL=15s
+  go build -o "$WORK/fakeemail" ./cmd/fakeemail
+  "$WORK/fakeemail" >"$WORK/fakeemail.log" 2>&1 &
+  PIDS+=("$!")
+fi
+
 # Proveedor OIDC falso (spec 0022), cuando el inicio de sesión por empresa está en el árbol.
 if [ -d cmd/fakeoidc ]; then
   export SSO_ENABLED=true

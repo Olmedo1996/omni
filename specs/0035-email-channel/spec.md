@@ -160,3 +160,22 @@ Sin permisos nuevos: valen los de bandejas y conversaciones. Todo dato lleva `te
 6. **P6 · Mostrar el correo.** → Recomiendo HTML **saneado en el servidor y dentro de un iframe aislado**, con **imágenes remotas bloqueadas** hasta que el agente pulse «Cargar imágenes» (evita píxeles que avisan al remitente que se leyó) y la parte citada plegada.
 7. **P7 · Caja de respuesta.** → Recomiendo **CC y CCO** editables por respuesta (precargados con el CC del cliente), **asunto** «Re: …» editable, casilla **«Citar el correo anterior»** marcada por defecto, formato básico, y nombre del remitente a elección de la bandeja: **«Ana de Empresa»** (por defecto) o solo **«Empresa»**. Firma por agente, después.
 8. **P8 · Respuestas automáticas y rebotes.** → Recomiendo guardar las respuestas automáticas (vacaciones, «recibimos tu correo») y los rebotes en la conversación, **marcados**, pero que **no** reciban la respuesta automática de la bandeja (spec 0031), no disparen reglas de conversación creada ni abran un SLA, para evitar bucles entre dos contestadores.
+
+## 16. Notas de implementación
+
+Decisiones tomadas al implementar, dentro de lo aprobado:
+
+- **Un buzón, una bandeja de toda la instalación.** La conexión activa es única por proveedor y cuenta en toda la instalación (como un número de WhatsApp): el mismo buzón no puede estar en dos empresas. El error es el que ya existía (`already_connected` / `external_id_in_use`), así que no se añadió `email_address_taken`.
+- **Lectura desde el momento de conectar.** Al verificar el buzón, omni guarda en la conexión dónde estaba la Bandeja de entrada (`UIDVALIDITY` y el siguiente UID); la primera lectura empieza ahí, así no se pierde el correo que llega entre conectar y la primera pasada. Con «últimos 7 días» empieza antes.
+- **Ruta del HTML.** `GET /conversations/{id}/messages/{message_id}/email` (en lugar de `.../email-html`), con el parámetro en snake_case como el resto de la API. Los jobs se llaman `channels.poll` (global) y `channels.pull` (por buzón), porque la lectura programada es del módulo channels y sirve a cualquier proveedor que se lea en vez de recibir webhooks.
+- **Error extra al conectar.** `email_insecure_connection` cuando el servidor no usa SSL/TLS ni STARTTLS y la instalación no permite conexiones sin cifrar (`EMAIL_ALLOW_PRIVATE_NETWORK`).
+- **Credenciales rechazadas.** Tres accesos IMAP rechazados seguidos marcan las credenciales como no válidas; un rechazo de login SMTP al enviar las marca en el acto. En ambos casos se deja de leer hasta que el admin las actualiza.
+- **Cuerpo y original.** La tarjeta muestra el texto sin la parte citada; el correo completo (con lo citado y su formato) se abre con **Ver correo original** dentro del iframe aislado (`sandbox` sin scripts ni mismo origen, CSP sin red, enlaces en pestaña nueva sin referer). Las imágenes `cid:` llegan como adjuntos.
+- **Orden de llegada.** Los correos de una misma pasada se procesan en paralelo, igual que los webhooks: dos correos que llegan casi a la vez pueden mostrarse en otro orden.
+
+Queda para después:
+
+- OAuth de Google y de Microsoft 365 (segundo PR de esta spec; Microsoft ya casi no acepta contraseñas).
+- Formato básico en la caja de respuesta (negrita, cursiva, enlaces, listas): por ahora la respuesta es texto plano, con la cita del correo anterior.
+- El asunto en la vista previa de la lista de conversaciones.
+- Firma por agente.

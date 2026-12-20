@@ -25,8 +25,10 @@ export interface ProviderFieldsProps {
  * inputs that the browser must not fill or remember. Fields omni makes itself are not shown.
  */
 export function ProviderFields(props: ProviderFieldsProps) {
-  // The mailbox form has presets and choices a generated list cannot give (spec 0035).
-  if (props.provider.capabilities.email) return <EmailFields {...props} />;
+  // The mailbox form has presets and choices a generated list cannot give (spec 0035); a form
+  // of only the passwords (new credentials) stays the generated list.
+  const whole = props.provider.fields.some((f) => f.key === 'address');
+  if (props.provider.capabilities.email && whole) return <EmailFields {...props} />;
   return <GeneratedFields {...props} />;
 }
 
