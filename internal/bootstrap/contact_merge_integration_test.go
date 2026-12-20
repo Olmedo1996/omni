@@ -75,7 +75,7 @@ func (w *mergeEnv) message(ref string) string {
 	n := strconv.Itoa(w.seq)
 	w.deliver(simulator.Message("ev-"+n, ref, "m-"+n, "hola", time.Now().UTC().Truncate(time.Second)))
 	var id string
-	w.e.DB.Pool.QueryRow(context.Background(), `SELECT contact_id::text FROM contact_identities WHERE external_id = $1`, ref).Scan(&id)
+	require.NoError(w.t, w.e.DB.Pool.QueryRow(context.Background(), `SELECT contact_id::text FROM contact_identities WHERE external_id = $1`, ref).Scan(&id))
 	require.NotEmpty(w.t, id)
 	return id
 }
@@ -227,7 +227,7 @@ func TestContactMerge_UndoClearsTakenFieldsAndWindow(t *testing.T) {
 	carla := testkit.Decode[mergeContact](t, w.admin.Do(http.MethodPost, "/api/v1/contacts", `{"name":"Carla","phone":"+34600123456"}`), http.StatusCreated)
 	require.NotEmpty(t, carla.ID)
 	var mergeID string
-	w.e.DB.Pool.QueryRow(context.Background(), `SELECT id::text FROM contact_merges WHERE kept_id = $1`, ana.ID).Scan(&mergeID)
+	require.NoError(t, w.e.DB.Pool.QueryRow(context.Background(), `SELECT id::text FROM contact_merges WHERE kept_id = $1`, ana.ID).Scan(&mergeID))
 	u := testkit.Decode[struct {
 		Restored      mergeContact
 		ClearedFields []string `json:"cleared_fields"`
@@ -238,7 +238,7 @@ func TestContactMerge_UndoClearsTakenFieldsAndWindow(t *testing.T) {
 	// Merge again and move the merge out of the 7-day window: no undo, not listed.
 	ana, bob = w.get(w.admin, anaID), w.get(w.admin, bobID)
 	require.Equal(t, http.StatusOK, w.merge(w.admin, ana, bob, keptPicks).Code)
-	w.e.DB.Pool.QueryRow(context.Background(), `SELECT id::text FROM contact_merges WHERE kept_id = $1 AND undone_at IS NULL`, ana.ID).Scan(&mergeID)
+	require.NoError(t, w.e.DB.Pool.QueryRow(context.Background(), `SELECT id::text FROM contact_merges WHERE kept_id = $1 AND undone_at IS NULL`, ana.ID).Scan(&mergeID))
 	w.e.Exec(`UPDATE contact_merges SET created_at = now() - interval '8 days' WHERE id = $1`, mergeID)
 	require.Equal(t, "merge_not_undoable", testkit.Code(t, w.admin.Do(http.MethodPost, "/api/v1/contacts/"+ana.ID+"/merges/"+mergeID+"/undo", ""), http.StatusConflict))
 	require.Contains(t, w.admin.Do(http.MethodGet, "/api/v1/contacts/"+ana.ID+"/merges", "").Body.String(), `"items":[]`)
@@ -279,7 +279,7 @@ func TestContactMerge_Concurrency(t *testing.T) {
 	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM contacts WHERE merged_into_id IS NOT NULL`))
 
 	var keptID, mergeID string
-	w.e.DB.Pool.QueryRow(context.Background(), `SELECT kept_id::text, id::text FROM contact_merges`).Scan(&keptID, &mergeID)
+	require.NoError(t, w.e.DB.Pool.QueryRow(context.Background(), `SELECT kept_id::text, id::text FROM contact_merges`).Scan(&keptID, &mergeID))
 	undo := "/api/v1/contacts/" + keptID + "/merges/" + mergeID + "/undo"
 	for i := range codes {
 		wg.Add(1)
