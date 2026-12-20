@@ -169,3 +169,18 @@ Fuente: `docs/research/chatwoot-sla.md`.
 6. **P6 · A quién se avisa.** → Recomiendo avisar del incumplimiento a **quien la tiene asignada**; si no tiene dueño, a los **supervisores y admins miembros de la bandeja**. Por campana, push y correo según las preferencias de la spec 0030. Sin aviso previo al vencimiento (la etiqueta ámbar cumple ese papel).
 7. **P7 · Reglas que reaccionan.** → Recomiendo agregar el evento **«SLA incumplido»** a las reglas, con el objetivo como condición, para poder subir la prioridad, reasignar o avisar por nota.
 8. **P8 · Informe.** El backlog dejaba el informe de SLA para después. → Recomiendo incluir ya una **pestaña SLA básica** (cumplimiento, incumplimientos, conversaciones, lista ordenada y CSV): sin ella no se sabe si el SLA sirve.
+
+## 16. Notas de implementación
+
+Decisiones tomadas al implementar, que cambian o precisan la spec:
+
+- **Triggers y job, no un puerto en `conversations`.** Un trigger sobre `conversations` (cambios de estado, del ciclo, de la primera respuesta y de la espera del cliente) marca el SLA como pendiente de revisar, abre y cierra las esperas (`sla_waits`) y las pausas (`sla_pauses`), cierra el SLA al resolver y abre uno nuevo de la misma política al reabrir, todo en la misma transacción del cambio. Así ningún camino de escritura (bandeja, reglas, acciones masivas, canales, pospuestas) se olvida de avisar.
+- **Vencimientos calculados por el job.** El job `sla.check` corre cada **15 s** (no 30) y es el único que calcula vencimientos y estados con la función pura `Evaluate`; los incumplimientos se registran con `ON CONFLICT DO NOTHING` y cada uno nuevo escribe la línea `sla_missed` del historial, que avisa y dispara reglas. Un vencimiento puede tardar hasta 15 s en aparecer después de un cambio; la etiqueta del navegador cuenta hacia atrás por su cuenta.
+- **Empresas desde `tenants`.** Igual que en informes y en las pospuestas, el job lista las empresas desde `tenants` y trabaja cada una dentro de `WithTenant` (probado como `omni_app`).
+- **Tablas.** Además de `sla_policies`, `conversation_slas` y `sla_misses`, hay `sla_waits` y `sla_pauses`. Un incumplimiento es único por (SLA aplicado, objetivo, inicio de la espera); para primera respuesta y resolución el inicio es fijo.
+- **«SLA en riesgo».** Es el filtro `sla=at_risk` de la lista de conversaciones: un objetivo incumplido o que vence en 15 min y que todavía espera a la empresa (sin primera respuesta, con el cliente esperando o sin resolver). El módulo `sla` da la lista de ids (hasta 500) por el puerto que usa `conversations`. El orden «vence antes» se aplica dentro de esa vista, en el navegador.
+- **Condición de objetivo.** El evento `sla_missed` de las reglas trae el objetivo incumplido; la condición `sla_target` solo vale con ese evento. La acción `apply_sla` corre antes que los demás pasos de la regla, y una política archivada o inexistente se salta con el motivo `unknown_policy` y marca la regla como rota.
+- **Aviso sin dueño.** Sin persona asignada, el aviso va a supervisores y admins que son **miembros** de la bandeja.
+- **Historial en la web.** Las líneas `sla_applied`, `sla_removed` y `sla_missed` quedan en `conversation_events` (y el aviso y las reglas las usan), pero la web todavía no muestra el historial de eventos de una conversación (pendiente desde la spec 0024).
+- **E2E.** El recorrido del navegador cubre crear, archivar y restaurar una política y la pestaña SLA de informes; aplicar por regla, el incumplimiento, el aviso, la reapertura y quitar a mano están cubiertos por pruebas de integración contra PostgreSQL.
+- **Guía de prueba local:** `docs/guides/sla/README.md`.
