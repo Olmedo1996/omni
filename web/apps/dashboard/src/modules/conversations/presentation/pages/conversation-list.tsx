@@ -12,15 +12,24 @@ import { contactDisplayName, useContact } from '@/modules/contacts';
 import { useInbox } from '@/modules/inboxes';
 import { useTeams } from '@/modules/teams';
 
-import { type Conversation, type ConversationFilter, type TeamScope, teamScopeParam } from '../../domain/conversation';
+import {
+  type Conversation,
+  type ConversationFilter,
+  slaDeadline,
+  slaUrgency,
+  type TeamScope,
+  teamScopeParam,
+} from '../../domain/conversation';
 import { ChannelIcon } from '../components/channel-icon';
 import { PriorityMark } from '../components/priority-mark';
+import { SlaChip } from '../components/sla-chip';
 import { VirtualList } from '../components/virtual-list';
 import { useConversationList, useCounts } from '../hooks/queries';
 import { ageText } from '../view-models/age';
 import { cx as cn } from '../view-models/classes';
+import { useMinuteClock } from '../view-models/sla';
 
-export const FILTERS: ConversationFilter[] = ['mine', 'unassigned', 'open', 'resolved'];
+export const FILTERS: ConversationFilter[] = ['mine', 'unassigned', 'open', 'resolved', 'at_risk'];
 
 export function FilterBar({
   value,
@@ -47,7 +56,9 @@ export function FilterBar({
           onClick={() => onChange(f)}
         >
           {t(`conversations.filters.${f}`)}
-          {counts ? <span className="ml-1 text-xs tabular-nums text-muted-foreground">{counts[f]}</span> : null}
+          {counts && f !== 'at_risk' ? (
+            <span className="ml-1 text-xs tabular-nums text-muted-foreground">{counts[f]}</span>
+          ) : null}
         </Button>
       ))}
     </fieldset>
@@ -102,8 +113,10 @@ function Row({
   selected,
   selecting,
   onToggle,
+  now,
 }: {
   c: Conversation;
+  now: Date;
   active: boolean;
   team: string | undefined;
   selected: boolean;
@@ -115,6 +128,7 @@ function Row({
   const contact = useContact(c.contactId).data;
   const name = contact ? contactDisplayName(contact) : '';
   const answered = c.lastMessageDirection === 'outgoing';
+  const urgency = c.status === 'resolved' ? null : slaUrgency(c.sla, now);
   return (
     <div
       data-conversation-id={c.id}
@@ -175,6 +189,7 @@ function Row({
           </span>
           <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
             <span>#{c.number}</span>
+            {urgency ? <SlaChip urgency={urgency} now={now} /> : null}
             {c.teamId ? <TeamLabel id={c.teamId} /> : null}
             {c.status === 'resolved' ? <Badge variant="outline">{t(`conversations.status.${c.status}`)}</Badge> : null}
             {c.tags.slice(0, 3).map((tag) => (
@@ -212,6 +227,7 @@ export function ConversationList({
 }) {
   const { t } = useTranslation();
   const q = useConversationList(filter, team);
+  const now = useMinuteClock();
   if (q.isPending) {
     return (
       <div className="flex flex-col gap-2 p-3" aria-busy="true">
@@ -231,7 +247,9 @@ export function ConversationList({
       </div>
     );
   }
-  const items = q.data.pages.flatMap((p) => p.items);
+  const all = q.data.pages.flatMap((p) => p.items);
+  // The at-risk view is ordered by the deadline that comes first (spec 0034 §9).
+  const items = filter === 'at_risk' ? [...all].sort((a, b) => slaDeadline(a.sla) - slaDeadline(b.sla)) : all;
   const marked = new Set(selected);
   if (items.length === 0) {
     return (
@@ -257,6 +275,7 @@ export function ConversationList({
       render={(c) => (
         <Row
           c={c}
+          now={now}
           active={c.id === activeId}
           team={teamScopeParam(team)}
           selected={marked.has(c.id)}

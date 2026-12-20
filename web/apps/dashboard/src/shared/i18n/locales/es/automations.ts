@@ -61,6 +61,7 @@ export const automations = {
     team: 'Equipo',
     teamNone: 'Sin equipo',
     user: 'Persona',
+    policy: 'Política de SLA',
     snoozeFor: 'Posponer',
     hours: 'Horas',
     nextOpening: 'Hasta que abra la bandeja',
@@ -78,6 +79,7 @@ export const automations = {
     conversation_assigned: 'Cambia la persona o el equipo asignado',
     conversation_resolved: 'Se resuelve una conversación',
     conversation_reopened: 'Se reabre una conversación',
+    sla_missed: 'Se incumple un objetivo del SLA',
   },
   fields: {
     'message.text': 'Texto del mensaje',
@@ -94,6 +96,7 @@ export const automations = {
     'contact.phone': 'Teléfono del contacto',
     business_hours: 'Horario de la bandeja',
     first_conversation: 'Primera conversación del contacto',
+    sla_target: 'Objetivo del SLA incumplido',
   },
   ops: {
     contains_any: 'contiene alguna de',
@@ -124,7 +127,9 @@ export const automations = {
     auto_assign: 'Asignar automáticamente',
     resolve: 'Resolver',
     snooze: 'Posponer',
+    apply_sla: 'Aplicar SLA',
   },
+  slaTargets: { first_response: 'Primera respuesta', next_response: 'Siguiente respuesta', resolution: 'Resolución' },
   test: {
     run: 'Probar',
     running: 'Probando…',
@@ -158,6 +163,7 @@ export const automations = {
       too_many_tags: 'demasiadas etiquetas',
       invalid: 'dato no válido',
       no_opening: 'la bandeja no tiene horario de apertura',
+      unknown_policy: 'la política de SLA no existe o está archivada',
     },
     loadError: 'No se pudo cargar el historial.',
   },
@@ -170,6 +176,7 @@ export const automations = {
     invalidOrder: 'La lista cambió. Recarga la página.',
     unknownVariable: 'El texto usa una variable que no existe.',
     unknownReference: 'Nombra una bandeja, persona o equipo que no existe.',
+    unknownPolicy: 'La política de SLA no existe o está archivada.',
     invalidRule: 'Revisa la regla: hay una condición o acción incompleta.',
   },
   replies: {

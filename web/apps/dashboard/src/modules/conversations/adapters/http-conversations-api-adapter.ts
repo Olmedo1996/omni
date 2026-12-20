@@ -36,6 +36,7 @@ import {
   type ConversationCounts,
   type ConversationFilter,
   type ConversationPage,
+  type ConversationSla,
   type DeliveryStatus,
   type FileSettings,
   filterParams,
@@ -47,6 +48,7 @@ import {
   PRIORITIES,
   type Priority,
   type ReplyWindow,
+  type SlaTarget,
   type TagUse,
   type TeamScope,
   type TemplatePage,
@@ -195,6 +197,7 @@ function toConversation(res: Res, c: unknown): Conversation {
           },
         }
       : {}),
+    sla: toSla(c.sla),
     ...(isRec(c.visitor)
       ? {
           visitor: {
@@ -204,6 +207,28 @@ function toConversation(res: Res, c: unknown): Conversation {
           },
         }
       : {}),
+  };
+}
+
+const SLA_STATUSES = ['running', 'paused', 'hit', 'missed'];
+
+function toSlaTarget(t: unknown): SlaTarget {
+  if (!isRec(t)) return { status: null, dueAt: null };
+  return {
+    status: str(t.status) && SLA_STATUSES.includes(t.status) ? (t.status as SlaTarget['status']) : null,
+    dueAt: str(t.due_at) ? new Date(t.due_at) : null,
+  };
+}
+
+function toSla(s: unknown): ConversationSla | null {
+  if (!isRec(s) || !str(s.policy_id)) return null;
+  return {
+    policyId: s.policy_id,
+    policyName: str(s.policy_name) ? s.policy_name : '',
+    startedAt: str(s.started_at) ? new Date(s.started_at) : new Date(0),
+    firstResponse: toSlaTarget(s.first_response),
+    nextResponse: toSlaTarget(s.next_response),
+    resolution: toSlaTarget(s.resolution),
   };
 }
 

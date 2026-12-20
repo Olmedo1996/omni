@@ -21,6 +21,7 @@ export const common = {
     replies: 'Replies',
     macros: 'Macros',
     automations: 'Automations',
+    sla: 'SLA',
     search: 'Search',
     reports: 'Reports',
     myMetrics: 'My metrics',

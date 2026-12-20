@@ -96,6 +96,7 @@ import type { NotificationsApiPort } from '@/modules/notifications/ports/notific
 import type { RepliesApiPort } from '@/modules/replies/ports/replies-api-port';
 import type { ReportsApiPort } from '@/modules/reports/ports/reports-api-port';
 import type { SearchApiPort } from '@/modules/search/ports/search-api-port';
+import type { SlaApiPort } from '@/modules/sla/ports/sla-api-port';
 import { HttpSsoApiAdapter } from '@/modules/sso/adapters/http-sso-api-adapter';
 import { installSsoRequiredRedirect } from '@/modules/sso/adapters/sso-required';
 import type { SsoApiPort } from '@/modules/sso/ports/sso-api-port';
@@ -185,6 +186,8 @@ export interface Container {
   search: SearchApiPort;
   /** Reports and live metrics (spec 0033): plain reads. */
   reports: ReportsApiPort;
+  /** SLA policies, the SLA of a conversation and its report (spec 0034): plain calls. */
+  sla: SlaApiPort;
   /** Webhook diagnostics of an inbox (spec 0017); used directly, no use-case wrappers. */
   webhooks: WebhooksApiPort;
   /** The person's notices, preferences and browser pushes (spec 0030): plain calls. */
@@ -286,6 +289,7 @@ export interface ContainerPorts {
   automationsApi: AutomationsApiPort;
   searchApi: SearchApiPort;
   reportsApi: ReportsApiPort;
+  slaApi: SlaApiPort;
   notificationsApi: NotificationsApiPort;
   webhooksApi: WebhooksApiPort;
   webchatApi: WebchatApiPort;
@@ -346,6 +350,9 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
       lazyPort(() =>
         import('@/modules/reports/adapters/http-reports-api-adapter').then((m) => new m.HttpReportsApiAdapter()),
       ),
+    slaApi:
+      overrides.slaApi ??
+      lazyPort(() => import('@/modules/sla/adapters/http-sla-api-adapter').then((m) => new m.HttpSlaApiAdapter())),
     notificationsApi:
       overrides.notificationsApi ??
       lazyPort(() =>
@@ -393,6 +400,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
     automations: ports.automationsApi,
     search: ports.searchApi,
     reports: ports.reportsApi,
+    sla: ports.slaApi,
     notifications: ports.notificationsApi,
     webhooks: ports.webhooksApi,
     webchat: ports.webchatApi,

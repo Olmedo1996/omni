@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useInboxes } from '@/modules/inboxes';
+import { SlaReport } from '@/modules/sla';
 import { useTeams } from '@/modules/teams';
 import { useCompanyMembers, useCompanySettings } from '@/modules/tenancy';
 import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
@@ -43,7 +44,7 @@ import { cardsOf, csvName, metricHeader, rowName, tableCSV, valueText } from '..
 loadLazyTexts();
 
 const ANY = 'any';
-const TABS: Tab[] = ['summary', 'agents', 'teams', 'inboxes'];
+const TABS: Tab[] = ['summary', 'agents', 'teams', 'inboxes', 'sla'];
 
 /** The reports screen (spec 0033 §9): live numbers, a range's metrics and tables by dimension. */
 export function ReportsPage() {
@@ -72,6 +73,8 @@ export function ReportsPage() {
   const members = useCompanyMembers().data ?? [];
 
   const summaryTab = tab === 'summary';
+  // The SLA tab (spec 0034) takes the inbox, team and agent filters, not business hours.
+  const slaTab = tab === 'sla';
   const live = useLive(filters.teamId, filters.inboxId, summaryTab);
   const summary = useSummary(summaryTab ? range : null, filters);
   const series = useSeries(summaryTab ? range : null, filters, metric, group);
@@ -118,14 +121,16 @@ export function ReportsPage() {
           onChange={(v) => set({ range: v === '30' ? undefined : Number(v), group: undefined })}
         />
         {summaryTab ? (
+          <FilterSelect
+            id="report-group"
+            label={t('reports.group.label')}
+            value={group}
+            options={allowed.map((g) => ({ value: g, label: t(`reports.group.${g}`) }))}
+            onChange={(v) => set({ group: v as Group })}
+          />
+        ) : null}
+        {summaryTab || slaTab ? (
           <>
-            <FilterSelect
-              id="report-group"
-              label={t('reports.group.label')}
-              value={group}
-              options={allowed.map((g) => ({ value: g, label: t(`reports.group.${g}`) }))}
-              onChange={(v) => set({ group: v as Group })}
-            />
             <FilterSelect
               id="report-inbox"
               label={t('reports.filter.inbox')}
@@ -161,15 +166,17 @@ export function ReportsPage() {
             />
           </>
         ) : null}
-        <label className="flex items-center gap-2 pb-1 text-sm" title={t('reports.filter.businessHint')}>
-          <input
-            type="checkbox"
-            className="size-4 accent-primary"
-            checked={filters.business}
-            onChange={(e) => set({ bh: e.target.checked ? true : undefined })}
-          />
-          {t('reports.filter.business')}
-        </label>
+        {slaTab ? null : (
+          <label className="flex items-center gap-2 pb-1 text-sm" title={t('reports.filter.businessHint')}>
+            <input
+              type="checkbox"
+              className="size-4 accent-primary"
+              checked={filters.business}
+              onChange={(e) => set({ bh: e.target.checked ? true : undefined })}
+            />
+            {t('reports.filter.business')}
+          </label>
+        )}
       </div>
 
       {summaryTab ? (
@@ -259,6 +266,11 @@ export function ReportsPage() {
             ) : null}
           </section>
         </>
+      ) : slaTab ? (
+        <SlaReport
+          range={range}
+          filters={{ inboxId: filters.inboxId, teamId: filters.teamId, agentId: filters.agentId }}
+        />
       ) : (
         <DimensionTab dimension={tab as Dimension} range={range} business={filters.business} />
       )}

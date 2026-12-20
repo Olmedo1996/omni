@@ -147,6 +147,7 @@ function toAction(res: Res, a: unknown): Action {
   if (a.type === 'assign') out.userId = str(a.user_id) ? a.user_id : null;
   if (num(a.hours)) out.hours = a.hours;
   if (a.until === 'next_opening') out.until = 'next_opening';
+  if (a.type === 'apply_sla') out.policyId = str(a.policy_id) ? a.policy_id : null;
   return out;
 }
 
@@ -197,6 +198,8 @@ export function toActionDto(a: Action): ActionDto {
       return { type: a.type, user_id: a.userId ?? null };
     case 'snooze':
       return a.until ? { type: a.type, until: a.until } : { type: a.type, hours: a.hours ?? 1 };
+    case 'apply_sla':
+      return a.policyId ? { type: a.type, policy_id: a.policyId } : { type: a.type };
     default:
       return { type: a.type };
   }

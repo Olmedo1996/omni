@@ -30,6 +30,7 @@ import {
   MessageSquareTextIcon,
   PlugIcon,
   SearchIcon,
+  TimerIcon,
   UserIcon,
   UsersIcon,
   UsersRoundIcon,
@@ -62,6 +63,7 @@ interface Entry {
     | '/settings/replies'
     | '/settings/macros'
     | '/settings/automations'
+    | '/settings/sla'
     | '/settings/security/sign-in'
     | '/settings/notifications'
     | '/settings/profile';
@@ -111,6 +113,8 @@ function AppSidebar() {
               { to: '/settings/teams', label: t('common.shell.teams'), icon: UsersRoundIcon } as Entry,
               // Only admins manage automation rules (spec 0031 §3).
               { to: '/settings/automations', label: t('common.shell.automations'), icon: WorkflowIcon } as Entry,
+              // Only admins manage SLA policies (spec 0034 §3).
+              { to: '/settings/sla', label: t('common.shell.sla'), icon: TimerIcon } as Entry,
               // Only admins choose how people sign in (spec 0022 §8).
               { to: '/settings/security/sign-in', label: t('common.shell.signIn'), icon: KeyRoundIcon } as Entry,
             ]

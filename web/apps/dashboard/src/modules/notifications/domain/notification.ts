@@ -1,6 +1,6 @@
 // The notices of the signed-in person (spec 0030). Pure types and rules, no I/O.
 
-export const REASONS = ['assigned', 'new_message', 'new_conversation', 'mention'] as const;
+export const REASONS = ['assigned', 'new_message', 'new_conversation', 'mention', 'sla_missed'] as const;
 export type Reason = (typeof REASONS)[number];
 
 export const isReason = (v: unknown): v is Reason =>

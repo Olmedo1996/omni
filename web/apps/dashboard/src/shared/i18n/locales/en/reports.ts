@@ -4,7 +4,7 @@ import type { reports as es } from '../es/reports';
 export const reports = {
   title: 'Reports',
   me: { title: 'My metrics', subtitle: 'Your numbers in the chosen range.', link: 'My metrics' },
-  tabs: { summary: 'Summary', agents: 'Agents', teams: 'Teams', inboxes: 'Inboxes' },
+  tabs: { summary: 'Summary', agents: 'Agents', teams: 'Teams', inboxes: 'Inboxes', sla: 'SLA' },
   range: {
     label: 'Range',
     preset_7: 'Last 7 days',

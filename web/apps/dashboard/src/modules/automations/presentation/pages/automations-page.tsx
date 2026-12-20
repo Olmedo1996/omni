@@ -13,6 +13,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useInboxes } from '@/modules/inboxes';
+import { useSlaPolicies } from '@/modules/sla';
 import { useTeams } from '@/modules/teams';
 import { useCompanyMembers } from '@/modules/tenancy';
 import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
@@ -42,7 +43,8 @@ function useChoices(): Choices {
   const inboxes = (useInboxes(false).data ?? []).map((i) => ({ value: i.id, label: i.name }));
   const people = (useCompanyMembers().data ?? []).map((m) => ({ value: m.userId, label: m.displayName }));
   const teams = (useTeams().data ?? []).map((x) => ({ value: x.id, label: x.name }));
-  return { inboxes, people, teams };
+  const policies = (useSlaPolicies().data ?? []).map((p) => ({ value: p.id, label: p.name }));
+  return { inboxes, people, teams, policies };
 }
 
 function History({ rule, onClose }: { rule: Rule; onClose: () => void }) {

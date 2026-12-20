@@ -65,6 +65,74 @@ export interface Conversation {
   channel?: ChannelFeatures;
   /** Only in the detail, for a web chat whose contact has used the widget (spec 0028). */
   visitor?: WidgetVisitor;
+  /** The SLA it runs now (spec 0034); null when none. */
+  sla: ConversationSla | null;
+}
+
+/** The targets of an SLA (spec 0034). */
+export type SlaTargetKind = 'first_response' | 'next_response' | 'resolution';
+export type SlaTargetStatus = 'running' | 'paused' | 'hit' | 'missed';
+
+/** One target of the running SLA: null status when the policy has none or it has not started. */
+export interface SlaTarget {
+  status: SlaTargetStatus | null;
+  dueAt: Date | null;
+}
+
+export interface ConversationSla {
+  policyId: string;
+  policyName: string;
+  startedAt: Date;
+  firstResponse: SlaTarget;
+  nextResponse: SlaTarget;
+  resolution: SlaTarget;
+}
+
+/** A target counts as at risk this close to its deadline (spec 0034 §9). */
+export const SLA_SOON_MS = 15 * 60_000;
+
+/** How the most urgent target of an SLA stands, for the chip of the list and the header. */
+export interface SlaUrgency {
+  kind: SlaTargetKind;
+  /** overdue: its deadline passed and it still runs; missed: recorded as missed; soon: due within 15 minutes. */
+  state: 'overdue' | 'missed' | 'soon' | 'running' | 'paused';
+  dueAt: Date | null;
+}
+
+const SLA_KINDS: SlaTargetKind[] = ['first_response', 'next_response', 'resolution'];
+const slaTarget = (s: ConversationSla, k: SlaTargetKind) =>
+  k === 'first_response' ? s.firstResponse : k === 'next_response' ? s.nextResponse : s.resolution;
+
+/**
+ * The target to show (spec 0034 §9): an overdue one first, then a missed one, then the running
+ * one due soonest, then a paused resolution. null when every target is met or has not started.
+ */
+export function slaUrgency(s: ConversationSla | null, now: Date): SlaUrgency | null {
+  if (!s) return null;
+  const running = SLA_KINDS.map((kind) => ({ kind, t: slaTarget(s, kind) }))
+    .filter((x) => x.t.status === 'running' && x.t.dueAt !== null)
+    .sort((a, b) => (a.t.dueAt as Date).getTime() - (b.t.dueAt as Date).getTime());
+  const first = running[0];
+  if (first && (first.t.dueAt as Date).getTime() <= now.getTime()) {
+    return { kind: first.kind, state: 'overdue', dueAt: first.t.dueAt };
+  }
+  const missed = SLA_KINDS.find((k) => slaTarget(s, k).status === 'missed');
+  if (missed) return { kind: missed, state: 'missed', dueAt: slaTarget(s, missed).dueAt };
+  if (first) {
+    const soon = (first.t.dueAt as Date).getTime() - now.getTime() <= SLA_SOON_MS;
+    return { kind: first.kind, state: soon ? 'soon' : 'running', dueAt: first.t.dueAt };
+  }
+  if (s.resolution.status === 'paused') return { kind: 'resolution', state: 'paused', dueAt: null };
+  return null;
+}
+
+/** For the at-risk view: the deadline that comes first, missed ones (already past) first. */
+export function slaDeadline(s: ConversationSla | null): number {
+  if (!s) return Number.POSITIVE_INFINITY;
+  const due = SLA_KINDS.map((k) => slaTarget(s, k))
+    .filter((t) => (t.status === 'running' || t.status === 'missed') && t.dueAt !== null)
+    .map((t) => (t.dueAt as Date).getTime());
+  return due.length ? Math.min(...due) : Number.POSITIVE_INFINITY;
 }
 
 /** The web chat visitor of a conversation (spec 0028). */
@@ -247,10 +315,10 @@ export function mapLinks(l: Location): { osm: string; google: string } {
   };
 }
 
-export type ConversationFilter = 'mine' | 'unassigned' | 'open' | 'resolved';
+export type ConversationFilter = 'mine' | 'unassigned' | 'open' | 'resolved' | 'at_risk';
 
-/** The numbers shown on the tabs; the keys are the filters. */
-export type ConversationCounts = Record<ConversationFilter, number>;
+/** The numbers shown on the tabs; the at-risk view (spec 0034) has none. */
+export type ConversationCounts = Record<Exclude<ConversationFilter, 'at_risk'>, number>;
 
 export interface ConversationPage {
   items: Conversation[];
@@ -299,7 +367,11 @@ export function lastContactSeq(messages: readonly Message[]): number {
 }
 
 /** What the filters of the list ask the backend for. */
-export function filterParams(f: ConversationFilter): { status?: 'open' | 'resolved'; assignee?: 'me' | 'unassigned' } {
+export function filterParams(f: ConversationFilter): {
+  status?: 'open' | 'resolved';
+  assignee?: 'me' | 'unassigned';
+  sla?: 'at_risk';
+} {
   switch (f) {
     case 'mine':
       return { status: 'open', assignee: 'me' };
@@ -309,6 +381,8 @@ export function filterParams(f: ConversationFilter): { status?: 'open' | 'resolv
       return { status: 'open' };
     case 'resolved':
       return { status: 'resolved' };
+    case 'at_risk':
+      return { sla: 'at_risk' };
   }
 }
 

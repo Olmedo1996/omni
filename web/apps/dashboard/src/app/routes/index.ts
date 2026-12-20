@@ -10,6 +10,7 @@ import { createNotificationsRoutes } from '@/modules/notifications';
 import { createRepliesRoutes } from '@/modules/replies';
 import { createReportsRoutes } from '@/modules/reports';
 import { createSearchRoutes } from '@/modules/search';
+import { createSlaRoutes } from '@/modules/sla';
 import { createSsoRoutes } from '@/modules/sso';
 import { createTeamsRoutes } from '@/modules/teams';
 import { createTenancyRoutes } from '@/modules/tenancy';
@@ -53,6 +54,7 @@ export const routeTree = rootRoute.addChildren([
         ...createAutomationsRoutes(tenancy.tenantLayout),
         ...createSearchRoutes(tenancy.tenantLayout),
         ...createReportsRoutes(tenancy.tenantLayout),
+        ...createSlaRoutes(tenancy.tenantLayout),
         ...sso.settings(tenancy.tenantLayout),
         ...createContactsRoutes(tenancy.tenantLayout),
         ...createNotificationsRoutes(tenancy.tenantLayout),

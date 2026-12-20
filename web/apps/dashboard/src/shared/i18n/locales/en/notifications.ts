@@ -34,6 +34,7 @@ export const notifications = {
     newConversationNoInbox: 'New conversation',
     mention: '{{name}} mentioned you',
     mentionSomeone: 'You were mentioned in a note',
+    slaMissed: 'A target of the SLA was missed',
   },
   settings: {
     title: 'Notifications',
@@ -51,6 +52,7 @@ export const notifications = {
       new_message: 'New message in my conversations',
       new_conversation: 'New unassigned conversation in my inboxes',
       mention: 'I am mentioned in a note',
+      sla_missed: 'An SLA target is missed in my conversations',
     },
     save: 'Save',
     saving: 'Saving…',

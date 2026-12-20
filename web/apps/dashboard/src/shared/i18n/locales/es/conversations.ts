@@ -16,6 +16,7 @@ export const conversations = {
     unassigned: 'Sin asignar',
     open: 'Abiertas',
     resolved: 'Resueltas',
+    at_risk: 'SLA en riesgo',
   },
   row: {
     number: 'Conversación n.º {{number}}',

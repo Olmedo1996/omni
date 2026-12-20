@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   addTag,
+  type ConversationSla,
   filterParams,
   lastContactSeq,
   type Message,
@@ -9,6 +10,8 @@ import {
   normalizeTag,
   parseTeamScope,
   renderTemplate,
+  slaDeadline,
+  slaUrgency,
   teamParams,
   teamScopeParam,
   templateReady,
@@ -59,6 +62,51 @@ describe('filterParams', () => {
     expect(filterParams('mine')).toEqual({ status: 'open', assignee: 'me' });
     expect(filterParams('unassigned')).toEqual({ status: 'open', assignee: 'unassigned' });
     expect(filterParams('resolved')).toEqual({ status: 'resolved' });
+    expect(filterParams('at_risk')).toEqual({ sla: 'at_risk' });
+  });
+});
+
+describe('SLA urgency (spec 0034 §9)', () => {
+  const now = new Date('2026-12-20T12:00:00Z');
+  const at = (min: number) => new Date(now.getTime() + min * 60_000);
+  const sla = (over: Partial<ConversationSla> = {}): ConversationSla => ({
+    policyId: 'p',
+    policyName: 'Soporte',
+    startedAt: at(-60),
+    firstResponse: { status: null, dueAt: null },
+    nextResponse: { status: null, dueAt: null },
+    resolution: { status: null, dueAt: null },
+    ...over,
+  });
+
+  it('shows nothing without an SLA or with every target met', () => {
+    expect(slaUrgency(null, now)).toBeNull();
+    expect(slaUrgency(sla({ firstResponse: { status: 'hit', dueAt: null } }), now)).toBeNull();
+  });
+
+  it('prefers an overdue target, then a missed one, then the one due soonest', () => {
+    const overdue = sla({
+      firstResponse: { status: 'running', dueAt: at(-3) },
+      resolution: { status: 'missed', dueAt: at(-10) },
+    });
+    expect(slaUrgency(overdue, now)).toMatchObject({ kind: 'first_response', state: 'overdue' });
+    const missed = sla({
+      nextResponse: { status: 'missed', dueAt: at(-10) },
+      resolution: { status: 'running', dueAt: at(5) },
+    });
+    expect(slaUrgency(missed, now)).toMatchObject({ kind: 'next_response', state: 'missed' });
+    const running = sla({
+      firstResponse: { status: 'running', dueAt: at(12) },
+      resolution: { status: 'running', dueAt: at(600) },
+    });
+    expect(slaUrgency(running, now)).toMatchObject({ kind: 'first_response', state: 'soon' });
+    expect(slaUrgency(sla({ resolution: { status: 'running', dueAt: at(60) } }), now)?.state).toBe('running');
+    expect(slaUrgency(sla({ resolution: { status: 'paused', dueAt: null } }), now)?.state).toBe('paused');
+  });
+
+  it('orders the at-risk view by the deadline that comes first', () => {
+    expect(slaDeadline(null)).toBe(Number.POSITIVE_INFINITY);
+    expect(slaDeadline(sla({ resolution: { status: 'missed', dueAt: at(-5) } }))).toBe(at(-5).getTime());
   });
 });
 
