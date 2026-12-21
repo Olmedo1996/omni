@@ -1,6 +1,7 @@
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
+import { ATTRIBUTES_KEY, VIEWS_KEY } from '@/modules/attributes';
 import { NOTIFICATIONS_QUERY_KEY as NOTIFICATIONS_KEY } from '@/modules/notifications';
 
 import { CONVERSATIONS_KEY } from './queries';
@@ -26,7 +27,10 @@ export function staleKeys(raw: string): (readonly unknown[])[] {
     return [];
   }
   if (f.v !== 1 || typeof f.type !== 'string') return [];
-  if (f.type === 'resync') return [CONVERSATIONS_KEY, NOTIFICATIONS_KEY];
+  if (f.type === 'resync') return [CONVERSATIONS_KEY, NOTIFICATIONS_KEY, ATTRIBUTES_KEY, VIEWS_KEY];
+  // The company's attributes or views changed (spec 0038): the panels, the filter and the menu refetch.
+  if (f.type === 'attributes.changed') return [ATTRIBUTES_KEY];
+  if (f.type === 'views.changed') return [VIEWS_KEY];
   // The person's notices changed (spec 0030): the bell and the center refetch.
   if (f.type === 'notification.changed') return [NOTIFICATIONS_KEY];
   // "Typing" changes nothing stored (spec 0028): it is heard, never refetched.

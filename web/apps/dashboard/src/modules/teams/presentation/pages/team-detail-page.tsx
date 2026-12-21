@@ -9,8 +9,8 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useActiveTenant, useCompanyMembers } from '@/modules/tenancy';
-import { useTranslateMessage } from '@/shared/i18n/message';
 import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
+import { useTranslateMessage } from '@/shared/i18n/message';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
 
 import type { Team } from '../../domain/team';

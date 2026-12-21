@@ -30,6 +30,7 @@ import {
   type ConversationFilter,
   type EmailDefaults,
   emailDefaults,
+  type InboxSearch,
   lastContactSeq,
   type OutgoingMessage,
   parseTeamScope,
@@ -46,6 +47,7 @@ import { useMarkRead, useSendMessage, useUploadFile } from '../hooks/mutations';
 import { useAutomationLines, useConversation, useConversationList, useFileSettings, useThread } from '../hooks/queries';
 import { useRealtime } from '../hooks/realtime';
 import { useAgentTyping } from '../hooks/typing';
+import { AdvancedFilter } from './advanced-filter';
 import { BulkBar, type BulkCommand } from './bulk-bar';
 import { ContactPanel } from './contact-panel';
 import { ConversationHeader } from './conversation-header';
@@ -119,12 +121,13 @@ function ReplyingComposer({
 
 function OpenConversation({
   id,
-  team,
+  search,
   openReplies,
   onResolved,
 }: {
   id: string;
-  team: string | undefined;
+  /** The address of the list, kept when going back to it. */
+  search: InboxSearch;
   openReplies: number;
   onResolved: () => void;
 }) {
@@ -164,7 +167,7 @@ function OpenConversation({
         : null;
   return (
     <>
-      <ConversationHeader c={c} onBack={() => void navigate({ to: '/', search: { team } })} onResolved={onResolved} />
+      <ConversationHeader c={c} onBack={() => void navigate({ to: '/', search })} onResolved={onResolved} />
       <Thread
         messages={thread.messages}
         loading={thread.isPending}
@@ -232,9 +235,14 @@ export function InboxPage() {
   useDocumentTitle('conversations.inbox.title');
   const params = useParams({ strict: false }) as { conversationId?: string };
   const id = params.conversationId ?? null;
-  const search = useSearch({ strict: false }) as { team?: string };
+  const search = useSearch({ strict: false }) as InboxSearch;
   const scope = useMemo(() => parseTeamScope(search.team), [search.team]);
   const team = teamScopeParam(scope);
+  // What the list keeps in the address: the team view, the filter and its view (spec 0038).
+  const listSearch = useMemo<InboxSearch>(
+    () => ({ team, filter: search.filter, view: search.view }),
+    [team, search.filter, search.view],
+  );
   const title = useListTitle(scope);
   const [filter, setFilter] = useState<ConversationFilter>('open');
   const live = useRealtime();
@@ -244,7 +252,7 @@ export function InboxPage() {
   // The palette's "Insert reply…" bumps this; the composer opens its `/` menu.
   const [openReplies, setOpenReplies] = useState(0);
   // Same query as the list, so it costs nothing: j/k move through what the list shows.
-  const loaded = useConversationList(filter, scope).data?.pages.flatMap((p) => p.items);
+  const loaded = useConversationList(filter, scope, search.filter).data?.pages.flatMap((p) => p.items);
   const conversations = useMemo(() => loaded ?? [], [loaded]);
   const ids = useMemo(() => conversations.map((c) => c.id), [conversations]);
   // The ids as they were before an action refetched the list: the next one is found among them.
@@ -265,10 +273,10 @@ export function InboxPage() {
     (current: string, gone: ReadonlySet<string> = new Set()) => {
       if (!isNextOnResolve()) return;
       const next = nextOpen(idsRef.current, current, gone);
-      if (next) void navigate({ to: '/c/$conversationId', params: { conversationId: next }, search: { team } });
-      else void navigate({ to: '/', search: { team } });
+      if (next) void navigate({ to: '/c/$conversationId', params: { conversationId: next }, search: listSearch });
+      else void navigate({ to: '/', search: listSearch });
     },
-    [navigate, team],
+    [navigate, listSearch],
   );
   const resolvedOpen = useCallback(() => {
     if (id) openNext(id);
@@ -283,10 +291,10 @@ export function InboxPage() {
     (direction: 1 | -1) => {
       const next = neighbor(ids, id, direction);
       if (next && next !== id) {
-        void navigate({ to: '/c/$conversationId', params: { conversationId: next }, search: { team } });
+        void navigate({ to: '/c/$conversationId', params: { conversationId: next }, search: listSearch });
       }
     },
-    [ids, id, navigate, team],
+    [ids, id, navigate, listSearch],
   );
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -325,6 +333,7 @@ export function InboxPage() {
             <>
               <h1 className="border-b p-4 text-base font-semibold">{title}</h1>
               <FilterBar value={filter} onChange={setFilter} scoped={scope !== null} />
+              <AdvancedFilter search={listSearch} conversationId={id} />
               {live === 'reconnecting' ? (
                 <p role="status" className="border-b bg-muted px-3 py-1 text-xs text-muted-foreground">
                   {t('conversations.inbox.reconnecting')}
@@ -341,6 +350,8 @@ export function InboxPage() {
               <ConversationList
                 filter={filter}
                 team={scope}
+                search={listSearch}
+                advanced={search.filter}
                 activeId={id}
                 selected={selection.ids}
                 onToggle={onToggle}
@@ -349,7 +360,13 @@ export function InboxPage() {
           }
         >
           {id ? (
-            <OpenConversation key={id} id={id} team={team} openReplies={openReplies} onResolved={resolvedOpen} />
+            <OpenConversation
+              key={id}
+              id={id}
+              search={listSearch}
+              openReplies={openReplies}
+              onResolved={resolvedOpen}
+            />
           ) : (
             <Empty>
               <EmptyHeader>

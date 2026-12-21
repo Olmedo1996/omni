@@ -23,7 +23,13 @@ import type {
  * case wrappers: each call is one request with no rule of its own.
  */
 export interface ConversationsApiPort {
-  list(filter: ConversationFilter, team: TeamScope | null, cursor: string | null): Promise<ConversationPage>;
+  /** `advanced`: the filter of spec 0038 as JSON, sent as `filter`. */
+  list(
+    filter: ConversationFilter,
+    team: TeamScope | null,
+    cursor: string | null,
+    advanced?: string,
+  ): Promise<ConversationPage>;
   counts(): Promise<ConversationCounts>;
   get(id: string): Promise<Conversation>;
   /** The newest messages first page; `beforeSeq` asks for older ones. */

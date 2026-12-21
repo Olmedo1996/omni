@@ -30,6 +30,7 @@ import {
   MessageSquareTextIcon,
   PlugIcon,
   SearchIcon,
+  TagsIcon,
   TimerIcon,
   UserIcon,
   UsersIcon,
@@ -40,6 +41,7 @@ import {
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { ViewsNavSlot } from '@/modules/attributes';
 import { UserMenuSlot } from '@/modules/identity';
 import { NotificationBellSlot } from '@/modules/notifications';
 import { TeamsNavSlot } from '@/modules/teams';
@@ -64,6 +66,7 @@ interface Entry {
     | '/settings/macros'
     | '/settings/automations'
     | '/settings/sla'
+    | '/settings/attributes'
     | '/settings/security/sign-in'
     | '/settings/notifications'
     | '/settings/profile';
@@ -115,6 +118,8 @@ function AppSidebar() {
               { to: '/settings/automations', label: t('common.shell.automations'), icon: WorkflowIcon } as Entry,
               // Only admins manage SLA policies (spec 0034 §3).
               { to: '/settings/sla', label: t('common.shell.sla'), icon: TimerIcon } as Entry,
+              // Only admins define custom attributes (spec 0038 §3).
+              { to: '/settings/attributes', label: t('common.shell.attributes'), icon: TagsIcon } as Entry,
               // Only admins choose how people sign in (spec 0022 §8).
               { to: '/settings/security/sign-in', label: t('common.shell.signIn'), icon: KeyRoundIcon } as Entry,
             ]
@@ -162,6 +167,8 @@ function AppSidebar() {
             </SidebarGroup>
           )}
           {hasCompany ? <TeamsNavSlot /> : null}
+          {/* The saved views of the inbox (spec 0038 §9). */}
+          {hasCompany ? <ViewsNavSlot /> : null}
           <SidebarGroup>
             <SidebarGroupLabel>{t('common.shell.settings')}</SidebarGroupLabel>
             <SidebarGroupContent>

@@ -6,10 +6,12 @@ import { Input } from '@omni/ui/components/input';
 import { Label } from '@omni/ui/components/label';
 import { PageContainer, PageHeader } from '@omni/ui/components/page-header';
 import { SelectField } from '@omni/ui/components/select-field';
-import { Link, useNavigate } from '@tanstack/react-router';
-import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { type Choices, type ListAddress, ListFilterBar, ListViews } from '@/modules/attributes';
+import { useInboxes } from '@/modules/inboxes';
 import { useActiveTenant } from '@/modules/tenancy';
 import { useTranslateMessage } from '@/shared/i18n/message';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
@@ -71,7 +73,15 @@ export function ContactsPage() {
   const [creating, setCreating] = useState(false);
   const [needOne, setNeedOne] = useState(false);
 
-  const list = useContactList({ q, sort, blocked, deleted });
+  const search = useSearch({ strict: false }) as ListAddress;
+  const inboxes = useInboxes(false).data;
+  // The channels of the company's inboxes, for the «channel» condition (spec 0038 §4).
+  const choices = useMemo<Choices>(() => {
+    const providers = [...new Set((inboxes ?? []).map((i) => i.connection.provider))].sort();
+    return { channel: providers.map((p) => ({ value: p, label: p })) };
+  }, [inboxes]);
+  const go = (next: ListAddress) => void navigate({ to: '/contacts', search: next });
+  const list = useContactList({ q, sort, blocked, deleted, filter: search.filter });
   const create = useCreateContact();
   const contacts = list.data?.pages.flatMap((p) => p.items) ?? [];
   const searching = q.trim().length >= 2;
@@ -186,6 +196,9 @@ export function ContactsPage() {
         />
       </div>
 
+      <ListViews type="contact" active={search.view ?? null} onOpen={go} />
+      <ListFilterBar type="contact" address={search} choices={choices} onChange={go} />
+
       {canSeeDeleted ? (
         <fieldset className="flex gap-2 border-0 p-0">
           <legend className="sr-only">{t('contacts.list.tabs')}</legend>
@@ -215,13 +228,13 @@ export function ContactsPage() {
           <Empty>
             <EmptyHeader>
               <EmptyTitle>
-                {searching || blocked
+                {searching || blocked || search.filter
                   ? t('contacts.list.emptySearch')
                   : deleted
                     ? t('contacts.list.emptyDeleted')
                     : t('contacts.list.empty')}
               </EmptyTitle>
-              {!searching && !blocked && !deleted ? (
+              {!searching && !blocked && !deleted && !search.filter ? (
                 <EmptyDescription>{t('contacts.list.emptyHint')}</EmptyDescription>
               ) : null}
             </EmptyHeader>

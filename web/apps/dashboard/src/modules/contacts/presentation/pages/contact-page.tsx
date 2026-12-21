@@ -6,7 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-
+import { AttributesSection } from '@/modules/attributes';
 import { useCurrentUser } from '@/modules/identity';
 import { useActiveTenant } from '@/modules/tenancy';
 import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
@@ -218,6 +218,18 @@ export function ContactPage() {
             }
           />
         </SectionCard>
+      ) : null}
+
+      {!c.erased ? (
+        <div className="rounded-xl border">
+          <AttributesSection
+            model="contact"
+            id={c.id}
+            values={c.customAttributes}
+            canEdit={editable}
+            onSaved={() => void queryClient.invalidateQueries({ queryKey: [...CONTACTS_KEY, 'detail', c.id] })}
+          />
+        </div>
       ) : null}
 
       {!c.erased ? (
