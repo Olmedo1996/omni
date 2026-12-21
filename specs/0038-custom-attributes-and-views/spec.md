@@ -189,3 +189,18 @@ Ver `docs/research/chatwoot-custom-attributes-and-views.md`. Tomamos las definic
 6. **Vistas compartidas.** ¿Vistas personales para todos y, además, vistas que un admin comparte con toda la empresa? *Recomiendo que sí*: en Chatwoot cada persona arma las mismas vistas a mano. Una vista compartida nunca muestra conversaciones de bandejas que la persona no ve, así que no abre accesos.
 7. **Lógica del filtro.** ¿Y entre condiciones de campos distintos y O entre los valores de una misma condición, sin contador de conversaciones por vista? *Recomiendo que sí*: cubre «urgentes o altas, de WhatsApp, de mi equipo» sin la ambigüedad de Chatwoot, que encadena Y/O sin paréntesis. El contador por vista obliga a una caché que se invalida con cada cambio; se puede sumar después midiendo el costo.
 8. **Vistas de contactos.** ¿Incluimos también el filtro y las vistas guardadas en la lista de contactos (por atributos, creado, bloqueado y canal)? *Recomiendo que sí*: usa el mismo constructor y las mismas vistas, así que agrega poco trabajo, y sin él los atributos de contacto solo se ven abriendo cada ficha.
+
+## 16. Notas de implementación
+
+Decisiones tomadas al implementar, dentro de lo aprobado:
+
+- **Versión en el cuerpo.** `PATCH /attributes/{id}` lleva `version` en el cuerpo, como SLA y respuestas, en lugar de `If-Match`. Un cambio con una versión vieja responde `409 version_conflict`.
+- **Valores sin versión.** `PATCH /contacts/{id}/attributes` y `/conversations/{id}/attributes` cambian solo las claves enviadas bajo el bloqueo de la fila y no suben la versión del contacto ni de la conversación, así dos personas que cambian atributos distintos guardan los dos (§6).
+- **Atributo borrado en un filtro.** El servidor deja fuera las condiciones sobre un atributo que ya no existe (`attr.` o `contact.attr.` con una clave desconocida) en lugar de responder `422`, así una vista guardada o un enlace viejo siguen funcionando. La barra del filtro lo dice («Esta vista usa un atributo que ya no existe; esa condición se ignora.») y al guardar la vista de nuevo la condición se quita. Un campo estándar desconocido sigue siendo `422 invalid_filter`.
+- **Clave en limpieza.** Borrar un atributo encola `attributes.purge_values`, que quita los valores por tandas de 500. Mientras queden valores, crear otro atributo con la misma clave responde `409 attribute_key_being_cleaned`.
+- **Filtro en la dirección.** `?filter=` lleva el JSON del filtro y `?view=` la vista abierta, en la bandeja y en contactos. Abrir una conversación, volver a la lista o cambiar de pestaña conserva los dos. Un enlace escrito a mano con el JSON sin comillas también se acepta.
+- **Vistas en la barra lateral.** Las vistas de la bandeja están en el menú, en **Vistas** y **Vistas de la empresa**, con un menú para renombrar o borrar (las compartidas solo un admin). Las de contactos están arriba de la lista, con **Todos** para quitar el filtro.
+- **Historial.** El historial del contacto dice «Atributos cambiados: clave, clave». La línea de tiempo de la conversación todavía no se muestra en la pantalla (pendiente desde 0024), pero el evento `attributes_changed` con sus `fields` ya se guarda.
+- **Carga inicial.** Todo lo nuevo carga en diferido. Para hacer lugar, los textos de los ajustes de equipos pasaron a cargarse con sus páginas; el primer bundle queda en 250,0 KB.
+
+Pendiente para una spec siguiente, como se decidió en P5: condiciones y acciones de las automatizaciones sobre atributos, el formulario previo del chat web, contadores por vista y atributos en los informes.

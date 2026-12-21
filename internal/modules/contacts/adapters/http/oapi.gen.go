@@ -471,7 +471,7 @@ type ListContactsParams struct {
 	Deleted *bool                   `form:"deleted,omitempty" json:"deleted,omitempty"`
 	Sort    *ListContactsParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
 
-	// Filter Spec 0038. A filter as JSON, {"conditions":[{"field","op","values"}]}: conditions on different fields must all hold, the values of one condition are alternatives. At most 15 conditions of 50 values. 422 invalid_filter names the condition in fields (filter.conditions.N) with a reason.
+	// Filter Spec 0038. A filter as JSON, {"conditions":[{"field","op","values"}]}: conditions on different fields must all hold, the values of one condition are alternatives. A condition on a custom attribute that no longer exists is left out. At most 15 conditions of 50 values. 422 invalid_filter names the condition in fields (filter.conditions.N) with a reason.
 	Filter *string `form:"filter,omitempty" json:"filter,omitempty"`
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`

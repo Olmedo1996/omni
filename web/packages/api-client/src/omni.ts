@@ -66,6 +66,7 @@ import type {
   CreateReplyRequest,
   CreateTeamRequest,
   CreateTenantRequest,
+  CreateViewRequest,
   EmailRequest,
   EraseContactRequest,
   ForbiddenResponse,
@@ -102,6 +103,7 @@ import type {
   ListNotificationsParams,
   ListRepliesParams,
   ListSLAPoliciesParams,
+  ListViewsParams,
   ListWebhookReceiptsParams,
   LoginChallenge,
   LoginMFAEnrollRequest,
@@ -152,6 +154,8 @@ import type {
   SSODiscoverRequest,
   SSORedirect,
   SSOTenantLogin,
+  SavedView,
+  SavedViewList,
   SearchContactList,
   SearchContactsParams,
   SearchConversationList,
@@ -204,6 +208,7 @@ import type {
   UpdateReplyRequest,
   UpdateTeamRequest,
   UpdateTenantRequest,
+  UpdateViewRequest,
   UploadConversationFileBody,
   UploadedAttachment,
   ValidationFailedResponse,
@@ -12430,6 +12435,260 @@ export const setConversationAttributes = async (id: string,
     method: 'PATCH',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(attributeValuesChange)
+  }
+);}
+
+
+
+export type listViewsResponse200 = {
+  data: SavedViewList
+  status: 200
+}
+
+export type listViewsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listViewsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listViewsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listViewsResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type listViewsResponseSuccess = (listViewsResponse200) & {
+  headers: Headers;
+};
+export type listViewsResponseError = (listViewsResponse401 | listViewsResponse403 | listViewsResponse409 | listViewsResponse422) & {
+  headers: Headers;
+};
+
+export type listViewsResponse = (listViewsResponseSuccess | listViewsResponseError)
+
+export const getListViewsUrl = (params: ListViewsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/views?${stringifiedParams}` : `/api/v1/views`
+}
+
+/**
+ * The person's own views of a list and the ones shared with the company (spec 0038). A view never widens what the person sees: lists still show only the inboxes they may see.
+ * @summary Saved views
+ */
+export const listViews = async (params: ListViewsParams, options?: Parameters<typeof customFetch>[1]): Promise<listViewsResponse> => {
+
+  return customFetch<listViewsResponse>(getListViewsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createViewResponse201 = {
+  data: SavedView
+  status: 201
+}
+
+export type createViewResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type createViewResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type createViewResponse409 = {
+  data: ConflictResponse
+  status: 409
+}
+
+export type createViewResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type createViewResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type createViewResponseSuccess = (createViewResponse201) & {
+  headers: Headers;
+};
+export type createViewResponseError = (createViewResponse401 | createViewResponse403 | createViewResponse409 | createViewResponse422 | createViewResponse429) & {
+  headers: Headers;
+};
+
+export type createViewResponse = (createViewResponseSuccess | createViewResponseError)
+
+export const getCreateViewUrl = () => {
+
+
+
+
+  return `/api/v1/views`
+}
+
+/**
+ * Requires X-CSRF-Token. A shared view needs administrators. At most 50 personal views per person and 30 shared per company (view_limit_reached, 422). Codes: view_name_taken (409), invalid_filter (422).
+ * @summary Save a view
+ */
+export const createView = async (createViewRequest: CreateViewRequest, options?: Parameters<typeof customFetch>[1]): Promise<createViewResponse> => {
+
+  return customFetch<createViewResponse>(getCreateViewUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createViewRequest)
+  }
+);}
+
+
+
+export type updateViewResponse200 = {
+  data: SavedView
+  status: 200
+}
+
+export type updateViewResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateViewResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type updateViewResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type updateViewResponse409 = {
+  data: ConflictResponse
+  status: 409
+}
+
+export type updateViewResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type updateViewResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type updateViewResponseSuccess = (updateViewResponse200) & {
+  headers: Headers;
+};
+export type updateViewResponseError = (updateViewResponse401 | updateViewResponse403 | updateViewResponse404 | updateViewResponse409 | updateViewResponse422 | updateViewResponse429) & {
+  headers: Headers;
+};
+
+export type updateViewResponse = (updateViewResponseSuccess | updateViewResponseError)
+
+export const getUpdateViewUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/views/${id}`
+}
+
+/**
+ * Requires X-CSRF-Token. A shared view only an administrator changes; a personal one only its owner.
+ * @summary Rename a view or change its filter
+ */
+export const updateView = async (id: string,
+    updateViewRequest: UpdateViewRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateViewResponse> => {
+
+  return customFetch<updateViewResponse>(getUpdateViewUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateViewRequest)
+  }
+);}
+
+
+
+export type deleteViewResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteViewResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type deleteViewResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type deleteViewResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type deleteViewResponseSuccess = (deleteViewResponse204) & {
+  headers: Headers;
+};
+export type deleteViewResponseError = (deleteViewResponse401 | deleteViewResponse403 | deleteViewResponse404) & {
+  headers: Headers;
+};
+
+export type deleteViewResponse = (deleteViewResponseSuccess | deleteViewResponseError)
+
+export const getDeleteViewUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/views/${id}`
+}
+
+/**
+ * Requires X-CSRF-Token. A shared view only an administrator deletes; a personal one only its owner.
+ * @summary Delete a view
+ */
+export const deleteView = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<deleteViewResponse> => {
+
+  return customFetch<deleteViewResponse>(getDeleteViewUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
   }
 );}
 

@@ -1293,6 +1293,7 @@ export const ContactEventKind = {
   erased: 'erased',
   merged: 'merged',
   unmerged: 'unmerged',
+  attributes_changed: 'attributes_changed',
 } as const;
 
 /**
@@ -1310,7 +1311,7 @@ export interface ContactRef {
 export interface ContactEvent {
   id: string;
   kind: ContactEventKind;
-  /** For kind updated, and for merged on the kept contact (fields that changed). */
+  /** For kind updated, and for merged on the kept contact (fields that changed; custom_attributes when it took values of custom attributes). For attributes_changed, the keys of the custom attributes (spec 0038). */
   fields?: string[];
   /** For merged and unmerged, the other contact of the merge. */
   other_contact?: ContactRef | null;
@@ -1654,6 +1655,7 @@ export const ConversationEventKind = {
   returned_to_queue: 'returned_to_queue',
   snoozed: 'snoozed',
   automation_applied: 'automation_applied',
+  attributes_changed: 'attributes_changed',
 } as const;
 
 export type ConversationEventActorType = typeof ConversationEventActorType[keyof typeof ConversationEventActorType];
@@ -1698,6 +1700,8 @@ export interface ConversationEvent {
   target_id?: string | null;
   /** Spec 0027. Why a returned_to_queue happened. */
   reason?: ConversationEventReason;
+  /** Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). */
+  fields?: string[];
   /**
      * Spec 0027. For auto_assigned, how many open or pending conversations the person had when receiving it.
      * @minimum 0
@@ -2611,6 +2615,88 @@ export interface AttributeValuesChange {
   set?: AttributeValuesChangeSet;
   /** @maxItems 50 */
   unset?: string[];
+}
+
+/**
+ * The list a view filters (spec 0038).
+ */
+export type ViewType = typeof ViewType[keyof typeof ViewType];
+
+
+export const ViewType = {
+  conversation: 'conversation',
+  contact: 'contact',
+} as const;
+
+export type FilterConditionOp = typeof FilterConditionOp[keyof typeof FilterConditionOp];
+
+
+export const FilterConditionOp = {
+  is: 'is',
+  is_not: 'is_not',
+  contains: 'contains',
+  gt: 'gt',
+  lt: 'lt',
+  between: 'between',
+  before_days: 'before_days',
+  within_days: 'within_days',
+  set: 'set',
+  not_set: 'not_set',
+} as const;
+
+/**
+ * One condition of a filter: a field, an operator and its values (alternatives).
+ */
+export interface FilterCondition {
+  /** @maxLength 60 */
+  field: string;
+  op: FilterConditionOp;
+  /**
+     * @maxItems 50
+     * @items.maxLength 500
+     */
+  values?: string[];
+}
+
+/**
+ * A filter of a list (spec 0038 §5.8): conditions on different fields must all hold; the values of one condition are alternatives.
+ */
+export interface ListFilter {
+  /** @maxItems 15 */
+  conditions: FilterCondition[];
+}
+
+/**
+ * A saved filter of the inbox or of the contacts list (spec 0038).
+ */
+export interface SavedView {
+  id: string;
+  type: ViewType;
+  name: string;
+  filter: ListFilter;
+  /** Every member of the company sees it; only admins change it. */
+  shared: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SavedViewList {
+  items: SavedView[];
+}
+
+export interface CreateViewRequest {
+  type: ViewType;
+  /** @maxLength 60 */
+  name: string;
+  filter: ListFilter;
+  /** Share it with the whole company (administrators only). */
+  shared?: boolean;
+}
+
+export interface UpdateViewRequest {
+  /** @maxLength 60 */
+  name?: string;
+  filter?: ListFilter;
 }
 
 /**
@@ -3734,6 +3820,11 @@ export type ListContactsParams = {
   blocked?: boolean;
   deleted?: boolean;
   sort?: ListContactsSort;
+  /**
+   * Spec 0038. A filter as JSON, {"conditions":[{"field","op","values"}]}: conditions on different fields must all hold, the values of one condition are alternatives. A condition on a custom attribute that no longer exists is left out. At most 15 conditions of 50 values. 422 invalid_filter names the condition in fields (filter.conditions.N) with a reason.
+   * @maxLength 16384
+   */
+  filter?: string;
   /** @maxLength 1024 */
   cursor?: string;
   /**
@@ -3777,6 +3868,11 @@ export type ListConversationsParams = {
   team?: ListConversationsTeam;
   /** Spec 0034. at_risk = only the conversations whose SLA has a target missed or due within 15 minutes that still waits on the company. */
   sla?: ListConversationsSla;
+  /**
+   * Spec 0038. A filter as JSON, {"conditions":[{"field","op","values"}]}: conditions on different fields must all hold, the values of one condition are alternatives. A condition on a custom attribute that no longer exists is left out. At most 15 conditions of 50 values. 422 invalid_filter names the condition in fields (filter.conditions.N) with a reason.
+   * @maxLength 16384
+   */
+  filter?: string;
   /** @maxLength 256 */
   cursor?: string;
   /**
@@ -4094,6 +4190,10 @@ export type GetReportsSLAParams = {
 
 export type ListAttributesParams = {
   model?: AttributeModel;
+};
+
+export type ListViewsParams = {
+  type: ViewType;
 };
 
 export type ListSLAPoliciesParams = {
