@@ -52,6 +52,14 @@ export function VirtualList<T>({
     }
     if (stickToEnd && atEnd.current && last >= 0) v.scrollToIndex(last, { align: 'end' });
   }, [stickToEnd, last, v, focusIndex, focusKey]);
+  // Rows grow when they are measured (long bubbles, pictures): a thread that opened at its newest
+  // message stays there until the person scrolls up, instead of stopping at the first guess.
+  const total = v.getTotalSize();
+  useEffect(() => {
+    const el = scroller.current;
+    if (!stickToEnd || !atEnd.current || !el || total === 0) return;
+    el.scrollTop = el.scrollHeight;
+  }, [stickToEnd, total]);
 
   const props = {
     ref: scroller,

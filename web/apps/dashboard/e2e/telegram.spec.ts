@@ -85,6 +85,25 @@ test('an admin connects a Telegram bot, answers a contact and recovers from a re
     })
     .toBe(true);
 
+  // A long thread scrolls inside its column: it opens at the newest message, the composer stays
+  // in view and the page itself does not scroll.
+  for (let i = 1; i <= 30; i++) {
+    await page.request.post(`${TELEGRAM}/_fake/inbound`, {
+      data: { from, name: contact, text: `Mensaje ${i} ${stamp}` },
+    });
+  }
+  await page.reload();
+  await expect(thread.getByText(`Mensaje 30 ${stamp}`)).toBeInViewport({ timeout: 15_000 });
+  await expect(page.getByRole('textbox', { name: 'Escribe tu respuesta' })).toBeInViewport();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1),
+    'the page itself does not scroll',
+  ).toBe(true);
+  await thread.evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  await expect(page.getByRole('textbox', { name: 'Escribe tu respuesta' })).toBeInViewport();
+
   // The token is revoked in BotFather: the next message fails and the inbox says so.
   await page.request.post(`${TELEGRAM}/_fake/token`, { data: { ok: false } });
   await page.getByRole('textbox', { name: 'Escribe tu respuesta' }).fill('¿Seguís ahí?');
