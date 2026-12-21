@@ -297,6 +297,32 @@ func TestAttributes_FilterAndViews(t *testing.T) {
 }
 
 // dumpJobs logs the warnings of the run and the jobs of a kind, to see why one did not finish.
+// Spec 0038 §5.5: a conversation that another transaction holds while the values are removed
+// still loses the value once it is free; the removal waits for it instead of skipping it.
+func TestAttributes_PurgeWaitsForBusyRows(t *testing.T) {
+	w := newMergeEnv(t)
+	order := w.createAttr(`{"model":"conversation","key":"order_id","name":"Pedido","type":"text"}`)
+	conv := w.conversationOf(w.message("ana"))
+	require.Equal(t, http.StatusOK, w.admin.Do(http.MethodPatch, "/api/v1/conversations/"+conv+"/attributes", `{"set":{"order_id":"A-1"}}`).Code)
+
+	ctx := context.Background()
+	busy, err := w.e.DB.Pool.Begin(ctx)
+	require.NoError(t, err)
+	_, err = busy.Exec(ctx, `SELECT 1 FROM conversations WHERE id = $1 FOR UPDATE`, conv)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusNoContent, w.admin.Do(http.MethodDelete, "/api/v1/attributes/"+order.ID, "").Code)
+	time.Sleep(500 * time.Millisecond) // the removal reaches the busy row meanwhile
+	require.NoError(t, busy.Commit(ctx))
+
+	purged := assert.Eventually(t, func() bool {
+		return w.e.Count(`SELECT count(*) FROM conversations WHERE custom_attributes ? 'order_id'`) == 0
+	}, 20*time.Second, 50*time.Millisecond, "values purged")
+	if !purged {
+		w.dumpJobs("attributes.%")
+		t.FailNow()
+	}
+}
+
 func (w *mergeEnv) dumpJobs(kind string) {
 	for _, l := range strings.Split(w.e.Logs.String(), "\n") {
 		if strings.Contains(l, `"level":"WARN"`) || strings.Contains(l, `"level":"ERROR"`) {

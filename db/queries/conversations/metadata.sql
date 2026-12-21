@@ -60,6 +60,8 @@ UPDATE conversations AS t SET custom_attributes = t.custom_attributes - @key::te
 WHERE t.tenant_id = @tenant_id AND t.id IN (
     SELECT b.id FROM conversations AS b
     WHERE b.tenant_id = @tenant_id AND b.custom_attributes @? (@path::text)::jsonpath
+    ORDER BY b.id
     LIMIT @lim
-    FOR UPDATE SKIP LOCKED
+    -- No SKIP LOCKED: a row another transaction holds would be left with the value for good.
+    FOR UPDATE
 );
