@@ -880,3 +880,45 @@ bulkConversations:
         $ref: ../responses/errors.yaml#/TooManyRequests
       '503':
         $ref: ../responses/errors.yaml#/ServiceUnavailable
+conversationAttributes:
+  patch:
+    operationId: setConversationAttributes
+    summary: Set or remove custom attribute values of a conversation
+    description: >-
+      Permission conversations.write. Requires X-CSRF-Token. Changes only the keys sent (spec 0038 §6), so two people changing different attributes keep both; no If-Match and the version does not change. Each value is checked against its definition: 422 unknown_attribute or invalid_attribute_value with the key in fields. Sending the same values again changes nothing.
+    tags:
+    - conversations
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/attributes.yaml#/AttributeValuesChange
+    responses:
+      '200':
+        description: The conversation.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/conversations.yaml#/Conversation
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable

@@ -18,6 +18,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/conversations/adapters/postgres/sqlcgen"
 	"github.com/Olmedo1996/omni/internal/modules/conversations/app"
 	"github.com/Olmedo1996/omni/internal/modules/conversations/domain"
+	"github.com/Olmedo1996/omni/internal/platform/customattrs"
 	ptenancy "github.com/Olmedo1996/omni/internal/platform/tenancy"
 	"github.com/Olmedo1996/omni/internal/platform/tx"
 )
@@ -56,8 +57,18 @@ func toDomain(c sqlcgen.Conversation) domain.Conversation {
 		Priority: domain.Priority(c.Priority), LastMessagePreview: c.LastMessagePreview,
 		LastMessageDirection: deref(c.LastMessageDirection), FirstReplyAt: c.FirstReplyAt,
 		TeamID: c.TeamID, WaitingSince: c.WaitingSince, WaitingReason: deref(c.WaitingReason),
-		SnoozedUntil: c.SnoozedUntil,
+		SnoozedUntil: c.SnoozedUntil, CustomAttributes: attrs(c.CustomAttributes),
 	}
+}
+
+// attrs decodes the stored values. The column is a JSON object by a CHECK, so a failure means
+// a broken row: it reads as no values rather than hiding the conversation.
+func attrs(raw []byte) map[string]any {
+	v, err := customattrs.Decode(raw)
+	if err != nil {
+		return map[string]any{}
+	}
+	return v
 }
 
 func deref(s *string) string {
@@ -303,7 +314,7 @@ func (Repo) InsertEvent(ctx context.Context, e domain.Event) error {
 	defer cancel()
 	if err := q.InsertEvent(ctx, sqlcgen.InsertEventParams{
 		ID: e.ID, TenantID: tenant, ConversationID: e.ConversationID, Kind: e.Kind, ActorType: e.ActorType, ActorID: e.ActorID, TargetID: e.TargetID, Now: e.CreatedAt,
-		Reason: optString(e.Reason), ActiveCount: optInt4(e.ActiveCount), ActorLabel: e.ActorLabel,
+		Reason: optString(e.Reason), ActiveCount: optInt4(e.ActiveCount), ActorLabel: e.ActorLabel, Fields: e.Fields,
 	}); err != nil {
 		return fmt.Errorf("conversations: insert event: %w", err)
 	}
@@ -323,7 +334,7 @@ func (Repo) ListEvents(ctx context.Context, conversation uuid.UUID) ([]domain.Ev
 	}
 	out := make([]domain.Event, len(rows))
 	for i, r := range rows {
-		out[i] = domain.Event{ID: r.ID, ConversationID: r.ConversationID, Kind: r.Kind, ActorType: r.ActorType, ActorID: r.ActorID, TargetID: r.TargetID, CreatedAt: r.CreatedAt, Reason: deref(r.Reason), ActorLabel: r.ActorLabel}
+		out[i] = domain.Event{ID: r.ID, ConversationID: r.ConversationID, Kind: r.Kind, ActorType: r.ActorType, ActorID: r.ActorID, TargetID: r.TargetID, CreatedAt: r.CreatedAt, Reason: deref(r.Reason), ActorLabel: r.ActorLabel, Fields: r.Fields}
 		if r.ActiveCount.Valid {
 			n := int(r.ActiveCount.Int32)
 			out[i].ActiveCount = &n
@@ -567,4 +578,65 @@ func (Repo) RecentIDs(ctx context.Context, limit int) ([]uuid.UUID, error) {
 		return nil, fmt.Errorf("conversations: recent: %w", err)
 	}
 	return ids, nil
+}
+
+// SetAttributes implements app.Repository.
+func (Repo) SetAttributes(ctx context.Context, id uuid.UUID, set []byte, unset []string, now time.Time) (domain.Conversation, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return domain.Conversation{}, err
+	}
+	defer cancel()
+	if unset == nil {
+		unset = []string{}
+	}
+	c, err := q.SetConversationAttributes(ctx, sqlcgen.SetConversationAttributesParams{Set: set, Unset: unset, Now: now, TenantID: tenant, ID: id})
+	if err != nil {
+		return domain.Conversation{}, notFound(err, "set attributes")
+	}
+	return toDomain(c), nil
+}
+
+// CountAttribute implements app.Repository.
+func (Repo) CountAttribute(ctx context.Context, key string) (int64, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer cancel()
+	n, err := q.CountConversationAttribute(ctx, sqlcgen.CountConversationAttributeParams{TenantID: tenant, Path: customattrs.Path(key)})
+	if err != nil {
+		return 0, fmt.Errorf("conversations: count attribute: %w", err)
+	}
+	return n, nil
+}
+
+// CountAttributeOptions implements app.Repository.
+func (Repo) CountAttributeOptions(ctx context.Context, key string, options []string) (int64, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer cancel()
+	n, err := q.CountConversationAttributeOptions(ctx, sqlcgen.CountConversationAttributeOptionsParams{TenantID: tenant, Key: key, Options: options})
+	if err != nil {
+		return 0, fmt.Errorf("conversations: count attribute options: %w", err)
+	}
+	return n, nil
+}
+
+// PurgeAttribute implements app.Repository.
+func (Repo) PurgeAttribute(ctx context.Context, key string, limit int) (int64, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer cancel()
+	n, err := q.PurgeConversationAttribute(ctx, sqlcgen.PurgeConversationAttributeParams{
+		Key: key, TenantID: tenant, Path: customattrs.Path(key), Lim: int32(limit), //nolint:gosec // bounded by the caller
+	})
+	if err != nil {
+		return 0, fmt.Errorf("conversations: purge attribute: %w", err)
+	}
+	return n, nil
 }

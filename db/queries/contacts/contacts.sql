@@ -91,7 +91,7 @@ RETURNING *;
 -- contacts_erased_is_empty). The caller deletes its notes and identities in the same
 -- transaction. No row: already erased.
 UPDATE contacts
-SET name = NULL, email = NULL, phone = NULL,
+SET name = NULL, email = NULL, phone = NULL, custom_attributes = '{}',
     blocked_at = NULL, blocked_by = NULL, block_reason = NULL,
     deleted_at = COALESCE(deleted_at, @now::timestamptz), deleted_by = COALESCE(deleted_by, @erased_by),
     erased_at = @now::timestamptz, version = version + 1, updated_at = @now::timestamptz
@@ -138,3 +138,32 @@ WHERE tenant_id = @tenant_id
   AND (NOT @after_set::bool OR (created_at, id) < (@after_created_at::timestamptz, @after_id::uuid))
 ORDER BY created_at DESC, id DESC
 LIMIT @row_limit;
+
+-- name: SetContactAttributes :one
+-- Spec 0038 §6: only the keys sent change, under the row lock; the version does not move.
+UPDATE contacts
+SET custom_attributes = (custom_attributes || @set::jsonb) - @unset::text[], updated_at = @now::timestamptz
+WHERE tenant_id = @tenant_id AND id = @id AND deleted_at IS NULL
+RETURNING *;
+
+-- name: ReplaceContactAttributes :exec
+-- Merging and undoing a merge write the whole set (spec 0038 §5.9).
+UPDATE contacts SET custom_attributes = @attrs::jsonb WHERE tenant_id = @tenant_id AND id = @id;
+
+-- name: CountContactAttribute :one
+SELECT count(*) FROM contacts
+WHERE tenant_id = @tenant_id AND custom_attributes @? (@path::text)::jsonpath;
+
+-- name: CountContactAttributeOptions :one
+SELECT count(*) FROM contacts
+WHERE tenant_id = @tenant_id AND custom_attributes ->> @key::text = ANY (@options::text[]);
+
+-- name: PurgeContactAttribute :execrows
+-- Removes a deleted attribute from a batch of contacts (spec 0038 §5.5).
+UPDATE contacts AS t SET custom_attributes = t.custom_attributes - @key::text
+WHERE t.tenant_id = @tenant_id AND t.id IN (
+    SELECT b.id FROM contacts AS b
+    WHERE b.tenant_id = @tenant_id AND b.custom_attributes @? (@path::text)::jsonpath
+    LIMIT @lim
+    FOR UPDATE SKIP LOCKED
+);

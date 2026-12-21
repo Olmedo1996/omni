@@ -20,6 +20,10 @@ import type {
   AssignConversationRequest,
   AssignmentQueue,
   AttachmentSettings,
+  AttributeDefinition,
+  AttributeDefinitionList,
+  AttributeUsage,
+  AttributeValuesChange,
   AuthDomain,
   AuthDomainList,
   AuthProvider,
@@ -53,6 +57,7 @@ import type {
   ConversationEventList,
   ConversationList,
   ConversationSla,
+  CreateAttributeRequest,
   CreateAuthProviderRequest,
   CreateContactRequest,
   CreateInboxRequest,
@@ -85,6 +90,7 @@ import type {
   InvitationList,
   InvitationPreview,
   InvitationTokenRequest,
+  ListAttributesParams,
   ListAutomationRunsParams,
   ListContactHistoryParams,
   ListContactNotesParams,
@@ -186,6 +192,7 @@ import type {
   UnauthorizedResponse,
   UndoMergeResult,
   UnreadCount,
+  UpdateAttributeRequest,
   UpdateAuthProviderRequest,
   UpdateAutomationRuleRequest,
   UpdateContactRequest,
@@ -11980,6 +11987,449 @@ export const getReportsSLA = async (params: GetReportsSLAParams, options?: Param
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export type listAttributesResponse200 = {
+  data: AttributeDefinitionList
+  status: 200
+}
+
+export type listAttributesResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listAttributesResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listAttributesResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listAttributesResponseSuccess = (listAttributesResponse200) & {
+  headers: Headers;
+};
+export type listAttributesResponseError = (listAttributesResponse401 | listAttributesResponse403 | listAttributesResponse409) & {
+  headers: Headers;
+};
+
+export type listAttributesResponse = (listAttributesResponseSuccess | listAttributesResponseError)
+
+export const getListAttributesUrl = (params?: ListAttributesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/attributes?${stringifiedParams}` : `/api/v1/attributes`
+}
+
+/**
+ * The custom attribute definitions of the company (spec 0038), by model and name. Every member sees them, to show and fill the values.
+ * @summary Custom attributes
+ */
+export const listAttributes = async (params?: ListAttributesParams, options?: Parameters<typeof customFetch>[1]): Promise<listAttributesResponse> => {
+
+  return customFetch<listAttributesResponse>(getListAttributesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createAttributeResponse201 = {
+  data: AttributeDefinition
+  status: 201
+}
+
+export type createAttributeResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type createAttributeResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type createAttributeResponse409 = {
+  data: ConflictResponse
+  status: 409
+}
+
+export type createAttributeResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type createAttributeResponseSuccess = (createAttributeResponse201) & {
+  headers: Headers;
+};
+export type createAttributeResponseError = (createAttributeResponse401 | createAttributeResponse403 | createAttributeResponse409 | createAttributeResponse422) & {
+  headers: Headers;
+};
+
+export type createAttributeResponse = (createAttributeResponseSuccess | createAttributeResponseError)
+
+export const getCreateAttributeUrl = () => {
+
+
+
+
+  return `/api/v1/attributes`
+}
+
+/**
+ * Permission attributes.manage (administrators). Requires X-CSRF-Token. At most 50 per model. Codes: attribute_key_taken (409), reserved_attribute_key and attribute_limit_reached (422).
+ * @summary Create a custom attribute
+ */
+export const createAttribute = async (createAttributeRequest: CreateAttributeRequest, options?: Parameters<typeof customFetch>[1]): Promise<createAttributeResponse> => {
+
+  return customFetch<createAttributeResponse>(getCreateAttributeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createAttributeRequest)
+  }
+);}
+
+
+
+export type updateAttributeResponse200 = {
+  data: AttributeDefinition
+  status: 200
+}
+
+export type updateAttributeResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateAttributeResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type updateAttributeResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type updateAttributeResponse409 = {
+  data: ConflictResponse
+  status: 409
+}
+
+export type updateAttributeResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type updateAttributeResponseSuccess = (updateAttributeResponse200) & {
+  headers: Headers;
+};
+export type updateAttributeResponseError = (updateAttributeResponse401 | updateAttributeResponse403 | updateAttributeResponse404 | updateAttributeResponse409 | updateAttributeResponse422) & {
+  headers: Headers;
+};
+
+export type updateAttributeResponse = (updateAttributeResponseSuccess | updateAttributeResponseError)
+
+export const getUpdateAttributeUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/attributes/${id}`
+}
+
+/**
+ * Permission attributes.manage. Requires X-CSRF-Token. The name, the description and the options of a list change; the key and the type never do. Codes: version_conflict and attribute_option_in_use (409, with meta.count).
+ * @summary Edit a custom attribute
+ */
+export const updateAttribute = async (id: string,
+    updateAttributeRequest: UpdateAttributeRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateAttributeResponse> => {
+
+  return customFetch<updateAttributeResponse>(getUpdateAttributeUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateAttributeRequest)
+  }
+);}
+
+
+
+export type deleteAttributeResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteAttributeResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type deleteAttributeResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type deleteAttributeResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type deleteAttributeResponseSuccess = (deleteAttributeResponse204) & {
+  headers: Headers;
+};
+export type deleteAttributeResponseError = (deleteAttributeResponse401 | deleteAttributeResponse403 | deleteAttributeResponse404) & {
+  headers: Headers;
+};
+
+export type deleteAttributeResponse = (deleteAttributeResponseSuccess | deleteAttributeResponseError)
+
+export const getDeleteAttributeUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/attributes/${id}`
+}
+
+/**
+ * Permission attributes.manage. Requires X-CSRF-Token. Its values are removed from every contact or conversation of the company by a background job; meanwhile the key is no longer shown nor accepted.
+ * @summary Delete a custom attribute
+ */
+export const deleteAttribute = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<deleteAttributeResponse> => {
+
+  return customFetch<deleteAttributeResponse>(getDeleteAttributeUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type getAttributeUsageResponse200 = {
+  data: AttributeUsage
+  status: 200
+}
+
+export type getAttributeUsageResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getAttributeUsageResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type getAttributeUsageResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getAttributeUsageResponseSuccess = (getAttributeUsageResponse200) & {
+  headers: Headers;
+};
+export type getAttributeUsageResponseError = (getAttributeUsageResponse401 | getAttributeUsageResponse403 | getAttributeUsageResponse404) & {
+  headers: Headers;
+};
+
+export type getAttributeUsageResponse = (getAttributeUsageResponseSuccess | getAttributeUsageResponseError)
+
+export const getGetAttributeUsageUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/attributes/${id}/usage`
+}
+
+/**
+ * Permission attributes.manage. How many values deleting the attribute would remove.
+ * @summary Values of a custom attribute
+ */
+export const getAttributeUsage = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<getAttributeUsageResponse> => {
+
+  return customFetch<getAttributeUsageResponse>(getGetAttributeUsageUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type setContactAttributesResponse200 = {
+  data: Contact
+  status: 200
+}
+
+export type setContactAttributesResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type setContactAttributesResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type setContactAttributesResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type setContactAttributesResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type setContactAttributesResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type setContactAttributesResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type setContactAttributesResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type setContactAttributesResponseSuccess = (setContactAttributesResponse200) & {
+  headers: Headers;
+};
+export type setContactAttributesResponseError = (setContactAttributesResponse401 | setContactAttributesResponse403 | setContactAttributesResponse404 | setContactAttributesResponse409 | setContactAttributesResponse422 | setContactAttributesResponse429 | setContactAttributesResponse503) & {
+  headers: Headers;
+};
+
+export type setContactAttributesResponse = (setContactAttributesResponseSuccess | setContactAttributesResponseError)
+
+export const getSetContactAttributesUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/contacts/${id}/attributes`
+}
+
+/**
+ * Permission contacts.write. Requires X-CSRF-Token. Changes only the keys sent (spec 0038 §6), so two people changing different attributes keep both; no If-Match and the version does not change. Each value is checked against its definition: 422 unknown_attribute or invalid_attribute_value with the key in fields. Sending the same values again changes nothing.
+ * @summary Set or remove custom attribute values of a contact
+ */
+export const setContactAttributes = async (id: string,
+    attributeValuesChange: AttributeValuesChange, options?: Parameters<typeof customFetch>[1]): Promise<setContactAttributesResponse> => {
+
+  return customFetch<setContactAttributesResponse>(getSetContactAttributesUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(attributeValuesChange)
+  }
+);}
+
+
+
+export type setConversationAttributesResponse200 = {
+  data: Conversation
+  status: 200
+}
+
+export type setConversationAttributesResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type setConversationAttributesResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type setConversationAttributesResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type setConversationAttributesResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type setConversationAttributesResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type setConversationAttributesResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type setConversationAttributesResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type setConversationAttributesResponseSuccess = (setConversationAttributesResponse200) & {
+  headers: Headers;
+};
+export type setConversationAttributesResponseError = (setConversationAttributesResponse401 | setConversationAttributesResponse403 | setConversationAttributesResponse404 | setConversationAttributesResponse409 | setConversationAttributesResponse422 | setConversationAttributesResponse429 | setConversationAttributesResponse503) & {
+  headers: Headers;
+};
+
+export type setConversationAttributesResponse = (setConversationAttributesResponseSuccess | setConversationAttributesResponseError)
+
+export const getSetConversationAttributesUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/attributes`
+}
+
+/**
+ * Permission conversations.write. Requires X-CSRF-Token. Changes only the keys sent (spec 0038 §6), so two people changing different attributes keep both; no If-Match and the version does not change. Each value is checked against its definition: 422 unknown_attribute or invalid_attribute_value with the key in fields. Sending the same values again changes nothing.
+ * @summary Set or remove custom attribute values of a conversation
+ */
+export const setConversationAttributes = async (id: string,
+    attributeValuesChange: AttributeValuesChange, options?: Parameters<typeof customFetch>[1]): Promise<setConversationAttributesResponse> => {
+
+  return customFetch<setConversationAttributesResponse>(getSetConversationAttributesUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(attributeValuesChange)
   }
 );}
 

@@ -29,7 +29,15 @@ const (
 	// NotificationChanged: the notifications of one person changed (spec 0030). It goes
 	// only to that person (UserID) and carries nothing else: the client refetches.
 	NotificationChanged = "notification.changed"
+	// AttributesChanged and ViewsChanged: the custom attribute definitions or the shared saved
+	// views of the company changed (spec 0038). They go to every member of the company and
+	// carry nothing else: the client refetches.
+	AttributesChanged = "attributes.changed"
+	ViewsChanged      = "views.changed"
 )
+
+// CompanyWide reports whether an event type goes to every member of the company.
+func CompanyWide(t string) bool { return t == AttributesChanged || t == ViewsChanged }
 
 // Who is writing in a ConversationTyping event.
 const (
@@ -82,6 +90,11 @@ func (e Event) Validate() error {
 			return ErrInvalid
 		}
 		return nil
+	case AttributesChanged, ViewsChanged:
+		if e.TenantID == uuid.Nil || e.InboxID != uuid.Nil || e.ConversationID != uuid.Nil || e.MessageID != nil || e.UserID != uuid.Nil {
+			return ErrInvalid
+		}
+		return nil
 	default:
 		return ErrInvalid
 	}
@@ -111,7 +124,7 @@ func (e Event) ClientJSON() []byte {
 		w.Actor, w.Typing = e.Actor, &typing
 	}
 	switch e.Type {
-	case Resync, NotificationChanged:
+	case Resync, NotificationChanged, AttributesChanged, ViewsChanged:
 	case InboxHealthChanged:
 		w.InboxID = &e.InboxID
 	default:

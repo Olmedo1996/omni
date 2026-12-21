@@ -1,0 +1,145 @@
+AttributeModel:
+  type: string
+  description: 'What the attribute describes (spec 0038).'
+  enum: [contact, conversation]
+
+AttributeType:
+  type: string
+  description: 'text: one line of up to 500 characters; number: a decimal of up to 15 digits; date: YYYY-MM-DD; list: the id of one option; checkbox: true or false; link: an https URL.'
+  enum: [text, number, date, list, checkbox, link]
+
+AttributeOption:
+  type: object
+  description: 'One choice of a list. Values store the id, so renaming the label changes nothing.'
+  required: [id, label]
+  properties:
+    id:
+      type: string
+    label:
+      type: string
+
+AttributeOptionInput:
+  type: object
+  description: 'An option that stays, with the id of an existing one, or a new one with no id.'
+  required: [label]
+  properties:
+    id:
+      type: string
+    label:
+      type: string
+      maxLength: 60
+
+AttributeDefinition:
+  type: object
+  description: 'A custom attribute of the company (spec 0038). The key and the type never change.'
+  required: [id, model, key, name, type, description, options, version, created_at, updated_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    model:
+      $ref: '#/AttributeModel'
+    key:
+      type: string
+    name:
+      type: string
+    type:
+      $ref: '#/AttributeType'
+    description:
+      type: string
+    options:
+      type: array
+      items:
+        $ref: '#/AttributeOption'
+    version:
+      type: integer
+      format: int32
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+
+AttributeDefinitionList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/AttributeDefinition'
+
+CreateAttributeRequest:
+  type: object
+  required: [model, key, name, type]
+  properties:
+    model:
+      $ref: '#/AttributeModel'
+    key:
+      type: string
+      maxLength: 40
+      description: 'Lowercase letters, digits and _, starting with a letter. Not a standard field like email or status.'
+    name:
+      type: string
+      maxLength: 60
+    type:
+      $ref: '#/AttributeType'
+    description:
+      type: string
+      maxLength: 500
+    options:
+      type: array
+      maxItems: 50
+      description: 'The labels of a list, in order; only for the type list, which needs at least one.'
+      items:
+        type: string
+        maxLength: 60
+
+UpdateAttributeRequest:
+  type: object
+  required: [version]
+  properties:
+    version:
+      type: integer
+      format: int32
+      description: 'The version the client read.'
+    name:
+      type: string
+      maxLength: 60
+    description:
+      type: string
+      maxLength: 500
+    options:
+      type: array
+      maxItems: 50
+      description: 'Every option that stays, in order. An option left out is removed, which fails with attribute_option_in_use while values use it.'
+      items:
+        $ref: '#/AttributeOptionInput'
+
+AttributeUsage:
+  type: object
+  required: [count]
+  properties:
+    count:
+      type: integer
+      format: int64
+      description: 'How many contacts or conversations have a value for the attribute.'
+
+AttributeValues:
+  type: object
+  description: 'The custom attribute values: the key of each attribute with a value, and the value as its JSON type (number, boolean or string; a list stores the option id).'
+  additionalProperties: true
+
+AttributeValuesChange:
+  type: object
+  description: 'Sets and removes custom attribute values; keys not named stay as they are. An empty value ("" or null) removes the key.'
+  properties:
+    set:
+      type: object
+      additionalProperties: true
+    unset:
+      type: array
+      maxItems: 50
+      items:
+        type: string

@@ -18,6 +18,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/contacts/adapters/postgres/sqlcgen"
 	"github.com/Olmedo1996/omni/internal/modules/contacts/app"
 	"github.com/Olmedo1996/omni/internal/modules/contacts/domain"
+	"github.com/Olmedo1996/omni/internal/platform/customattrs"
 	ptenancy "github.com/Olmedo1996/omni/internal/platform/tenancy"
 	"github.com/Olmedo1996/omni/internal/platform/tx"
 )
@@ -104,8 +105,18 @@ func toContact(c sqlcgen.Contact) domain.Contact {
 		Version: int(c.Version), BlockedAt: c.BlockedAt, BlockedBy: c.BlockedBy, BlockReason: c.BlockReason,
 		DeletedAt: c.DeletedAt, DeletedBy: c.DeletedBy, ErasedAt: c.ErasedAt,
 		MergedIntoID: c.MergedIntoID, MergedAt: c.MergedAt,
-		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt,
+		CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt, CustomAttributes: attrs(c.CustomAttributes),
 	}
+}
+
+// attrs decodes the stored values. The column is a JSON object by a CHECK, so a failure means
+// a broken row: it reads as no values rather than hiding the contact.
+func attrs(raw []byte) map[string]any {
+	v, err := customattrs.Decode(raw)
+	if err != nil {
+		return map[string]any{}
+	}
+	return v
 }
 
 func toContacts(rows []sqlcgen.Contact) []domain.Contact {
@@ -505,4 +516,46 @@ func (Repo) Savepoint(ctx context.Context, fn func(ctx context.Context) error) e
 		return translate("release savepoint", err)
 	}
 	return nil
+}
+
+// SetAttributes implements app.Repository. No row: the contact is deleted.
+func (Repo) SetAttributes(ctx context.Context, id uuid.UUID, set []byte, unset []string, now time.Time) (domain.Contact, error) {
+	if unset == nil {
+		unset = []string{}
+	}
+	c, err := run(ctx, "set attributes", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (sqlcgen.Contact, error) {
+		return q.SetContactAttributes(ctx, sqlcgen.SetContactAttributesParams{Set: set, Unset: unset, Now: now, TenantID: tenant, ID: id})
+	})
+	return toContact(c), err
+}
+
+// ReplaceAttributes implements app.Repository.
+func (Repo) ReplaceAttributes(ctx context.Context, id uuid.UUID, values map[string]any) error {
+	_, err := run(ctx, "replace attributes", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (struct{}, error) {
+		return struct{}{}, q.ReplaceContactAttributes(ctx, sqlcgen.ReplaceContactAttributesParams{Attrs: customattrs.Encode(values), TenantID: tenant, ID: id})
+	})
+	return err
+}
+
+// CountAttribute implements app.Repository.
+func (Repo) CountAttribute(ctx context.Context, key string) (int64, error) {
+	return run(ctx, "count attribute", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (int64, error) {
+		return q.CountContactAttribute(ctx, sqlcgen.CountContactAttributeParams{TenantID: tenant, Path: customattrs.Path(key)})
+	})
+}
+
+// CountAttributeOptions implements app.Repository.
+func (Repo) CountAttributeOptions(ctx context.Context, key string, options []string) (int64, error) {
+	return run(ctx, "count attribute options", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (int64, error) {
+		return q.CountContactAttributeOptions(ctx, sqlcgen.CountContactAttributeOptionsParams{TenantID: tenant, Key: key, Options: options})
+	})
+}
+
+// PurgeAttribute implements app.Repository.
+func (Repo) PurgeAttribute(ctx context.Context, key string, limit int) (int64, error) {
+	return run(ctx, "purge attribute", func(ctx context.Context, q *sqlcgen.Queries, tenant uuid.UUID) (int64, error) {
+		return q.PurgeContactAttribute(ctx, sqlcgen.PurgeContactAttributeParams{
+			Key: key, TenantID: tenant, Path: customattrs.Path(key), Lim: int32(limit), //nolint:gosec // bounded by the caller
+		})
+	})
 }

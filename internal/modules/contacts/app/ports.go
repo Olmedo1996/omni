@@ -199,6 +199,17 @@ type Repository interface {
 	DeleteNotes(ctx context.Context, contactID uuid.UUID) error
 
 	InsertEvent(ctx context.Context, n NewEvent) error
+
+	// Spec 0038. SetAttributes merges set into the values of a locked, active contact and
+	// removes unset, without touching the version (domain.ErrNotFound when it is deleted).
+	SetAttributes(ctx context.Context, id uuid.UUID, set []byte, unset []string, now time.Time) (domain.Contact, error)
+	// ReplaceAttributes writes the whole set of values of a locked contact.
+	ReplaceAttributes(ctx context.Context, id uuid.UUID, values map[string]any) error
+	// CountAttribute and CountAttributeOptions count the contacts of the company with a value
+	// for key (one of the option ids); PurgeAttribute removes key from up to limit of them.
+	CountAttribute(ctx context.Context, key string) (int64, error)
+	CountAttributeOptions(ctx context.Context, key string, options []string) (int64, error)
+	PurgeAttribute(ctx context.Context, key string, limit int) (int64, error)
 	ListEvents(ctx context.Context, contactID uuid.UUID, after *PageAfter, limit int) ([]domain.HistoryEntry, error)
 
 	MergeRepository

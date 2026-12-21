@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/Olmedo1996/omni/internal/platform/clock"
+	"github.com/Olmedo1996/omni/internal/platform/customattrs"
 	"github.com/Olmedo1996/omni/internal/platform/id"
 )
 
@@ -31,6 +32,10 @@ type Deps struct {
 	// (spec 0037); set late with UseMergeParts, nil until then (merging is then refused).
 	Conversations MergeConversations
 	Visitors      MergeVisitors
+	// Attributes checks custom attribute values and Types names the defined ones (spec 0038);
+	// set late with UseAttributes, nil until then (changing values is then refused).
+	Attributes customattrs.Checker
+	Types      customattrs.Types
 }
 
 // Service holds the contact use cases, one file each.

@@ -105,6 +105,10 @@ const PermReportsRead = domain.PermReportsRead
 // PermSLAManage lets a role manage SLA policies (spec 0034).
 const PermSLAManage = domain.PermSLAManage
 
+// PermAttributesManage lets a role manage custom attribute definitions and share saved views
+// with the company (spec 0038).
+const PermAttributesManage = domain.PermAttributesManage
+
 // PermSLAApply lets a role apply or remove the SLA of a conversation by hand (spec 0034).
 const PermSLAApply = domain.PermSLAApply
 

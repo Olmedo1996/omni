@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"encoding/json"
 	"time"
 
 	"github.com/google/uuid"
@@ -90,11 +91,56 @@ type ContactState struct {
 	BlockedAt   *time.Time `json:"blocked_at,omitempty"`
 	BlockedBy   *uuid.UUID `json:"blocked_by,omitempty"`
 	BlockReason *string    `json:"block_reason,omitempty"`
+	// CustomAttributes are the custom attribute values (spec 0038).
+	CustomAttributes map[string]any `json:"custom_attributes,omitempty"`
 }
 
 // StateOf is the undo state of a contact.
 func StateOf(c Contact) ContactState {
-	return ContactState{Name: c.Name, Email: c.Email, Phone: c.Phone, BlockedAt: c.BlockedAt, BlockedBy: c.BlockedBy, BlockReason: c.BlockReason}
+	return ContactState{Name: c.Name, Email: c.Email, Phone: c.Phone, BlockedAt: c.BlockedAt, BlockedBy: c.BlockedBy, BlockReason: c.BlockReason,
+		CustomAttributes: c.CustomAttributes}
+}
+
+// MergedAttributes are the values of the kept contact after a merge: its own, plus those of the
+// other contact for the attributes it has no value for (spec 0038 §5.9). changed says whether it
+// took any.
+func MergedAttributes(kept, other Contact) (map[string]any, bool) {
+	out := make(map[string]any, len(kept.CustomAttributes)+len(other.CustomAttributes))
+	for k, v := range kept.CustomAttributes {
+		out[k] = v
+	}
+	changed := false
+	for k, v := range other.CustomAttributes {
+		if _, ok := out[k]; !ok {
+			out[k] = v
+			changed = true
+		}
+	}
+	return out, changed
+}
+
+// KeptAttributesAfterUndo are the values the kept contact keeps when a merge is undone: its
+// current ones, except those it took from the merged contact and still holds unchanged, which go.
+func KeptAttributesAfterUndo(current Contact, u MergeUndo) map[string]any {
+	out := make(map[string]any, len(current.CustomAttributes))
+	for k, v := range current.CustomAttributes {
+		out[k] = v
+	}
+	for k, taken := range u.Merged.CustomAttributes {
+		if _, had := u.Kept.CustomAttributes[k]; had {
+			continue
+		}
+		if cur, ok := out[k]; ok && sameValue(cur, taken) {
+			delete(out, k)
+		}
+	}
+	return out
+}
+
+func sameValue(a, b any) bool {
+	ja, errA := json.Marshal(a)
+	jb, errB := json.Marshal(b)
+	return errA == nil && errB == nil && string(ja) == string(jb)
 }
 
 // MergeUndo is the undo data of a merge: both contacts as they were and what moved from the

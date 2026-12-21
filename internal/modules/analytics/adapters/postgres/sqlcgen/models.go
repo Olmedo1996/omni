@@ -48,6 +48,20 @@ type AttachmentDeletion struct {
 	CreatedAt  time.Time
 }
 
+type AttributeDefinition struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	Model       string
+	Key         string
+	Name        string
+	Type        string
+	Description string
+	Options     []byte
+	Version     int32
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
 type AuthIdentity struct {
 	ID                uuid.UUID
 	UserID            uuid.UUID
@@ -191,23 +205,24 @@ type ConnectionHealth struct {
 }
 
 type Contact struct {
-	ID           uuid.UUID
-	TenantID     uuid.UUID
-	Name         *string
-	Email        *string
-	Phone        *string
-	Version      int32
-	BlockedAt    *time.Time
-	BlockedBy    *uuid.UUID
-	BlockReason  *string
-	DeletedAt    *time.Time
-	DeletedBy    *uuid.UUID
-	ErasedAt     *time.Time
-	CreatedBy    *uuid.UUID
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-	MergedIntoID *uuid.UUID
-	MergedAt     *time.Time
+	ID               uuid.UUID
+	TenantID         uuid.UUID
+	Name             *string
+	Email            *string
+	Phone            *string
+	Version          int32
+	BlockedAt        *time.Time
+	BlockedBy        *uuid.UUID
+	BlockReason      *string
+	DeletedAt        *time.Time
+	DeletedBy        *uuid.UUID
+	ErasedAt         *time.Time
+	CreatedBy        *uuid.UUID
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+	MergedIntoID     *uuid.UUID
+	MergedAt         *time.Time
+	CustomAttributes []byte
 }
 
 type ContactEvent struct {
@@ -281,6 +296,7 @@ type Conversation struct {
 	CycleStartedAt       *time.Time
 	CycleRepliedAt       *time.Time
 	AwaitingReplySince   *time.Time
+	CustomAttributes     []byte
 }
 
 type ConversationCounter struct {
@@ -300,6 +316,7 @@ type ConversationEvent struct {
 	Reason         *string
 	ActiveCount    pgtype.Int4
 	ActorLabel     *string
+	Fields         []string
 }
 
 type ConversationRead struct {
@@ -604,6 +621,18 @@ type ReportEvent struct {
 	Seconds         *float64
 	BusinessSeconds *float64
 	Rolled          bool
+}
+
+type SavedView struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	OwnerUserID *uuid.UUID
+	Type        string
+	Name        string
+	Filter      []byte
+	CreatedBy   uuid.UUID
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 type Session struct {

@@ -11,6 +11,7 @@ import (
 
 	"github.com/Olmedo1996/omni/internal/modules/contacts/app"
 	"github.com/Olmedo1996/omni/internal/modules/contacts/domain"
+	"github.com/Olmedo1996/omni/internal/platform/customattrs"
 	"github.com/Olmedo1996/omni/internal/platform/httpx"
 )
 
@@ -23,6 +24,7 @@ type UseCases interface {
 	List(ctx context.Context, in app.ListInput) (app.ContactPage, error)
 	Block(ctx context.Context, id uuid.UUID, reason string) (app.ContactView, error)
 	Unblock(ctx context.Context, id uuid.UUID) (app.ContactView, error)
+	SetAttributes(ctx context.Context, id uuid.UUID, r customattrs.Request) (app.ContactView, error)
 	Delete(ctx context.Context, id uuid.UUID) error
 	Restore(ctx context.Context, id uuid.UUID) (app.ContactView, error)
 	Erase(ctx context.Context, id uuid.UUID, confirm bool) error
@@ -63,6 +65,9 @@ func ToHTTP(err error) error {
 	var rl *domain.RateLimitedError
 	var dup *domain.DuplicateError
 	var open *domain.OpenConversationError
+	if e, ok := customattrs.HTTPError(err); ok {
+		return e
+	}
 	switch {
 	case errors.As(err, &open):
 		e := httpx.NewError(http.StatusConflict, "merge_open_conversation", "Both contacts have an active conversation in the same inbox. Resolve one first.")
@@ -126,6 +131,10 @@ func toContact(v app.ContactView) Contact {
 		Id: v.ID, Name: v.Name, Email: v.Email, Phone: v.Phone, Blocked: v.IsBlocked(), BlockedAt: v.BlockedAt,
 		BlockReason: v.BlockReason, Deleted: v.IsDeleted(), Erased: v.IsErased(), Version: v.Version,
 		Identities: make([]ContactIdentity, len(v.Identities)), CreatedAt: v.CreatedAt, UpdatedAt: v.UpdatedAt,
+		CustomAttributes: v.CustomAttributes,
+	}
+	if out.CustomAttributes == nil {
+		out.CustomAttributes = AttributeValues{}
 	}
 	if v.MergedIntoID != nil {
 		out.MergedIntoId = v.MergedIntoID
@@ -188,6 +197,30 @@ func (s *Server) UpdateContact(ctx context.Context, req UpdateContactRequestObje
 		return nil, ToHTTP(err)
 	}
 	return UpdateContact200JSONResponse{Body: toContact(v), Headers: UpdateContact200ResponseHeaders{ETag: etag(v.Version)}}, nil
+}
+
+// SetContactAttributes implements PATCH /api/v1/contacts/{id}/attributes.
+func (s *Server) SetContactAttributes(ctx context.Context, req SetContactAttributesRequestObject) (SetContactAttributesResponseObject, error) {
+	if req.Body == nil {
+		return nil, badBody()
+	}
+	var set map[string]any
+	var unset []string
+	if req.Body.Set != nil {
+		set = *req.Body.Set
+	}
+	if req.Body.Unset != nil {
+		unset = *req.Body.Unset
+	}
+	r, err := customattrs.RequestFrom(set, unset)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	v, err := s.uc.SetAttributes(ctx, req.Id, r)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return SetContactAttributes200JSONResponse(toContact(v)), nil
 }
 
 // ListContacts implements GET /api/v1/contacts.

@@ -31,8 +31,10 @@ ContactIdentity:
       format: date-time
 Contact:
   type: object
-  required: [id, name, email, phone, blocked, deleted, erased, version, identities, created_at, updated_at]
+  required: [id, name, email, phone, blocked, deleted, erased, version, identities, created_at, updated_at, custom_attributes]
   properties:
+    custom_attributes:
+      $ref: "./attributes.yaml#/AttributeValues"
     id:
       type: string
       format: uuid
@@ -216,12 +218,12 @@ ContactEvent:
       format: uuid
     kind:
       type: string
-      enum: [created, updated, blocked, unblocked, deleted, restored, restored_by_message, erased, merged, unmerged]
+      enum: [created, updated, blocked, unblocked, deleted, restored, restored_by_message, erased, merged, unmerged, attributes_changed]
     fields:
       type: array
       items:
         type: string
-      description: For kind updated, and for merged on the kept contact (fields that changed).
+      description: For kind updated, and for merged on the kept contact (fields that changed; custom_attributes when it took values of custom attributes). For attributes_changed, the keys of the custom attributes (spec 0038).
     other_contact:
       allOf:
       - $ref: "#/ContactRef"

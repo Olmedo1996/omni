@@ -12,6 +12,41 @@ import (
 	"github.com/google/uuid"
 )
 
+const countConversationAttribute = `-- name: CountConversationAttribute :one
+SELECT count(*) FROM conversations
+WHERE tenant_id = $1 AND custom_attributes @? ($2::text)::jsonpath
+`
+
+type CountConversationAttributeParams struct {
+	TenantID uuid.UUID
+	Path     string
+}
+
+func (q *Queries) CountConversationAttribute(ctx context.Context, arg CountConversationAttributeParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countConversationAttribute, arg.TenantID, arg.Path)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countConversationAttributeOptions = `-- name: CountConversationAttributeOptions :one
+SELECT count(*) FROM conversations
+WHERE tenant_id = $1 AND custom_attributes ->> $2::text = ANY ($3::text[])
+`
+
+type CountConversationAttributeOptionsParams struct {
+	TenantID uuid.UUID
+	Key      string
+	Options  []string
+}
+
+func (q *Queries) CountConversationAttributeOptions(ctx context.Context, arg CountConversationAttributeOptionsParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countConversationAttributeOptions, arg.TenantID, arg.Key, arg.Options)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deleteTagsNotIn = `-- name: DeleteTagsNotIn :exec
 DELETE FROM conversation_tags
 WHERE tenant_id = $1 AND conversation_id = $2 AND NOT (tag = ANY($3::text[]))
@@ -81,6 +116,94 @@ func (q *Queries) ListTagsFor(ctx context.Context, arg ListTagsForParams) ([]Lis
 	return items, nil
 }
 
+const purgeConversationAttribute = `-- name: PurgeConversationAttribute :execrows
+UPDATE conversations AS t SET custom_attributes = t.custom_attributes - $1::text
+WHERE t.tenant_id = $2 AND t.id IN (
+    SELECT b.id FROM conversations AS b
+    WHERE b.tenant_id = $2 AND b.custom_attributes @? ($3::text)::jsonpath
+    LIMIT $4
+    FOR UPDATE SKIP LOCKED
+)
+`
+
+type PurgeConversationAttributeParams struct {
+	Key      string
+	TenantID uuid.UUID
+	Path     string
+	Lim      int32
+}
+
+// Removes a deleted attribute from a batch of conversations (spec 0038 §5.5).
+func (q *Queries) PurgeConversationAttribute(ctx context.Context, arg PurgeConversationAttributeParams) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeConversationAttribute,
+		arg.Key,
+		arg.TenantID,
+		arg.Path,
+		arg.Lim,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setConversationAttributes = `-- name: SetConversationAttributes :one
+UPDATE conversations
+SET custom_attributes = (custom_attributes || $1::jsonb) - $2::text[], updated_at = $3
+WHERE tenant_id = $4 AND id = $5
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes
+`
+
+type SetConversationAttributesParams struct {
+	Set      []byte
+	Unset    []string
+	Now      time.Time
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+// Spec 0038 §6: only the keys sent change, under the row lock; the version does not move.
+func (q *Queries) SetConversationAttributes(ctx context.Context, arg SetConversationAttributesParams) (Conversation, error) {
+	row := q.db.QueryRow(ctx, setConversationAttributes,
+		arg.Set,
+		arg.Unset,
+		arg.Now,
+		arg.TenantID,
+		arg.ID,
+	)
+	var i Conversation
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Number,
+		&i.InboxID,
+		&i.ContactID,
+		&i.Status,
+		&i.LastSeq,
+		&i.LastIncomingSeq,
+		&i.Version,
+		&i.LastActivityAt,
+		&i.ResolvedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.AssigneeID,
+		&i.AssignedAt,
+		&i.Priority,
+		&i.LastMessagePreview,
+		&i.LastMessageDirection,
+		&i.FirstReplyAt,
+		&i.TeamID,
+		&i.WaitingSince,
+		&i.WaitingReason,
+		&i.SnoozedUntil,
+		&i.CycleStartedAt,
+		&i.CycleRepliedAt,
+		&i.AwaitingReplySince,
+		&i.CustomAttributes,
+	)
+	return i, err
+}
+
 const setLastMessage = `-- name: SetLastMessage :exec
 UPDATE conversations
 SET last_message_preview = $1, last_message_direction = $2,
@@ -116,7 +239,7 @@ const setPriority = `-- name: SetPriority :one
 UPDATE conversations
 SET priority = $1, version = version + 1, updated_at = $2
 WHERE tenant_id = $3 AND id = $4 AND ($5::int = 0 OR version = $5::int)
-RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes
 `
 
 type SetPriorityParams struct {
@@ -165,6 +288,7 @@ func (q *Queries) SetPriority(ctx context.Context, arg SetPriorityParams) (Conve
 		&i.CycleStartedAt,
 		&i.CycleRepliedAt,
 		&i.AwaitingReplySince,
+		&i.CustomAttributes,
 	)
 	return i, err
 }

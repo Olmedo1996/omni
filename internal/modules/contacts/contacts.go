@@ -21,6 +21,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/contacts/domain"
 	"github.com/Olmedo1996/omni/internal/modules/identity"
 	"github.com/Olmedo1996/omni/internal/platform/clock"
+	"github.com/Olmedo1996/omni/internal/platform/customattrs"
 	"github.com/Olmedo1996/omni/internal/platform/httpx"
 	"github.com/Olmedo1996/omni/internal/platform/id"
 	"github.com/Olmedo1996/omni/internal/platform/jobs"
@@ -188,4 +189,24 @@ func (m *Module) AddWorkers(ws *jobs.Workers) { contactsjobs.AddPurgeWorker(ws, 
 // PeriodicJobs are the module's scheduled jobs: the daily purge of merge undo data.
 func PeriodicJobs() []*river.PeriodicJob {
 	return []*river.PeriodicJob{contactsjobs.PurgePeriodicJob()}
+}
+
+// UseAttributes installs the check of custom attribute values and the list of the defined ones
+// (spec 0038). Bootstrap calls it once the attributes module exists.
+func (m *Module) UseAttributes(c customattrs.Checker, t customattrs.Types) { m.svc.UseAttributes(c, t) }
+
+// CountAttributeTx counts the rows of the company with a value for a custom attribute, in the
+// transaction of ctx (spec 0038).
+func (m *Module) CountAttributeTx(ctx context.Context, key string) (int64, error) {
+	return m.svc.CountAttributeTx(ctx, key)
+}
+
+// CountAttributeOptionsTx counts the rows whose value of a list attribute is one of options.
+func (m *Module) CountAttributeOptionsTx(ctx context.Context, key string, options []string) (int64, error) {
+	return m.svc.CountAttributeOptionsTx(ctx, key, options)
+}
+
+// PurgeAttributeTx removes a deleted attribute from up to limit rows and says how many changed.
+func (m *Module) PurgeAttributeTx(ctx context.Context, key string, limit int) (int64, error) {
+	return m.svc.PurgeAttributeTx(ctx, key, limit)
 }

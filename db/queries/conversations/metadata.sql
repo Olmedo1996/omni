@@ -38,3 +38,28 @@ WHERE ct.tenant_id = @tenant_id AND c.inbox_id = ANY(@inbox_ids::uuid[])
 GROUP BY ct.tag
 ORDER BY uses DESC, ct.tag
 LIMIT 50;
+
+-- name: SetConversationAttributes :one
+-- Spec 0038 §6: only the keys sent change, under the row lock; the version does not move.
+UPDATE conversations
+SET custom_attributes = (custom_attributes || @set::jsonb) - @unset::text[], updated_at = @now
+WHERE tenant_id = @tenant_id AND id = @id
+RETURNING *;
+
+-- name: CountConversationAttribute :one
+SELECT count(*) FROM conversations
+WHERE tenant_id = @tenant_id AND custom_attributes @? (@path::text)::jsonpath;
+
+-- name: CountConversationAttributeOptions :one
+SELECT count(*) FROM conversations
+WHERE tenant_id = @tenant_id AND custom_attributes ->> @key::text = ANY (@options::text[]);
+
+-- name: PurgeConversationAttribute :execrows
+-- Removes a deleted attribute from a batch of conversations (spec 0038 §5.5).
+UPDATE conversations AS t SET custom_attributes = t.custom_attributes - @key::text
+WHERE t.tenant_id = @tenant_id AND t.id IN (
+    SELECT b.id FROM conversations AS b
+    WHERE b.tenant_id = @tenant_id AND b.custom_attributes @? (@path::text)::jsonpath
+    LIMIT @lim
+    FOR UPDATE SKIP LOCKED
+);

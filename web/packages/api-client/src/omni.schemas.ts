@@ -1177,7 +1177,13 @@ export interface ContactIdentity {
   created_at: string;
 }
 
+/**
+ * The custom attribute values: the key of each attribute with a value, and the value as its JSON type (number, boolean or string; a list stores the option id).
+ */
+export interface AttributeValues { [key: string]: unknown }
+
 export interface Contact {
+  custom_attributes: AttributeValues;
   id: string;
   /** @nullable */
   name: string | null;
@@ -1476,6 +1482,7 @@ export interface ConversationSla {
  * A conversation between a contact and a company through one inbox (spec 0011).
  */
 export interface Conversation {
+  custom_attributes: AttributeValues;
   id: string;
   /** Visible number, unique per company. */
   number: number;
@@ -2491,6 +2498,119 @@ export interface SearchOverview {
   conversations?: SearchOverviewConversations;
   messages?: SearchOverviewMessages;
   contacts?: SearchOverviewContacts;
+}
+
+/**
+ * What the attribute describes (spec 0038).
+ */
+export type AttributeModel = typeof AttributeModel[keyof typeof AttributeModel];
+
+
+export const AttributeModel = {
+  contact: 'contact',
+  conversation: 'conversation',
+} as const;
+
+/**
+ * text: one line of up to 500 characters; number: a decimal of up to 15 digits; date: YYYY-MM-DD; list: the id of one option; checkbox: true or false; link: an https URL.
+ */
+export type AttributeType = typeof AttributeType[keyof typeof AttributeType];
+
+
+export const AttributeType = {
+  text: 'text',
+  number: 'number',
+  date: 'date',
+  list: 'list',
+  checkbox: 'checkbox',
+  link: 'link',
+} as const;
+
+/**
+ * One choice of a list. Values store the id, so renaming the label changes nothing.
+ */
+export interface AttributeOption {
+  id: string;
+  label: string;
+}
+
+/**
+ * An option that stays, with the id of an existing one, or a new one with no id.
+ */
+export interface AttributeOptionInput {
+  id?: string;
+  /** @maxLength 60 */
+  label: string;
+}
+
+/**
+ * A custom attribute of the company (spec 0038). The key and the type never change.
+ */
+export interface AttributeDefinition {
+  id: string;
+  model: AttributeModel;
+  key: string;
+  name: string;
+  type: AttributeType;
+  description: string;
+  options: AttributeOption[];
+  version: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AttributeDefinitionList {
+  items: AttributeDefinition[];
+}
+
+export interface CreateAttributeRequest {
+  model: AttributeModel;
+  /**
+     * Lowercase letters, digits and _, starting with a letter. Not a standard field like email or status.
+     * @maxLength 40
+     */
+  key: string;
+  /** @maxLength 60 */
+  name: string;
+  type: AttributeType;
+  /** @maxLength 500 */
+  description?: string;
+  /**
+     * The labels of a list, in order; only for the type list, which needs at least one.
+     * @maxItems 50
+     * @items.maxLength 60
+     */
+  options?: string[];
+}
+
+export interface UpdateAttributeRequest {
+  /** The version the client read. */
+  version: number;
+  /** @maxLength 60 */
+  name?: string;
+  /** @maxLength 500 */
+  description?: string;
+  /**
+     * Every option that stays, in order. An option left out is removed, which fails with attribute_option_in_use while values use it.
+     * @maxItems 50
+     */
+  options?: AttributeOptionInput[];
+}
+
+export interface AttributeUsage {
+  /** How many contacts or conversations have a value for the attribute. */
+  count: number;
+}
+
+export type AttributeValuesChangeSet = { [key: string]: unknown };
+
+/**
+ * Sets and removes custom attribute values; keys not named stay as they are. An empty value ("" or null) removes the key.
+ */
+export interface AttributeValuesChange {
+  set?: AttributeValuesChangeSet;
+  /** @maxItems 50 */
+  unset?: string[];
 }
 
 /**
@@ -3970,6 +4090,10 @@ export type GetReportsSLAParams = {
   inbox_id?: string;
   team_id?: string;
   agent_id?: string;
+};
+
+export type ListAttributesParams = {
+  model?: AttributeModel;
 };
 
 export type ListSLAPoliciesParams = {

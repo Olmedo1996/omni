@@ -92,6 +92,10 @@ const PermSLAManage Permission = "sla.manage"
 // conversation by hand. Administrators and supervisors.
 const PermSLAApply Permission = "sla.apply"
 
+// PermAttributesManage is the permission of spec 0038 to create, change and delete custom
+// attribute definitions and to share saved views with the whole company. Administrators only.
+const PermAttributesManage Permission = "attributes.manage"
+
 var permissions = map[Role]map[Permission]bool{
 	RoleAdmin: {
 		PermTenantRead: true, PermMembersRead: true, PermTenantUpdate: true,
@@ -102,7 +106,7 @@ var permissions = map[Role]map[Permission]bool{
 		PermConversationsRead: true, PermConversationsWrite: true,
 		PermTeamsRead: true, PermTeamsManage: true,
 		PermAuthSettingsManage: true, PermAutomationsManage: true, PermReportsRead: true,
-		PermSLAManage: true, PermSLAApply: true,
+		PermSLAManage: true, PermSLAApply: true, PermAttributesManage: true,
 		PermRepliesRead: true, PermRepliesWriteOwn: true, PermRepliesManage: true,
 	},
 	RoleSupervisor: {
