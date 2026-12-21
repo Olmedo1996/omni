@@ -314,44 +314,55 @@ export function InboxPage() {
   }, [move, id, onToggle]);
   return (
     <>
-      <AppColumns
-        open={id !== null}
-        panel={id ? <ConversationContact id={id} onResolved={resolvedOpen} /> : undefined}
-        list={
-          <>
-            <h1 className="border-b p-4 text-base font-semibold">{title}</h1>
-            <FilterBar value={filter} onChange={setFilter} scoped={scope !== null} />
-            {live === 'reconnecting' ? (
-              <p role="status" className="border-b bg-muted px-3 py-1 text-xs text-muted-foreground">
-                {t('conversations.inbox.reconnecting')}
-              </p>
-            ) : null}
-            <BulkBar
-              selection={selection}
-              onSelection={setSelection}
-              conversations={conversations}
-              filter={filter}
-              command={command}
-              onChanged={bulkChanged}
-            />
-            <ConversationList filter={filter} team={scope} activeId={id} selected={selection.ids} onToggle={onToggle} />
-          </>
-        }
-      >
-        {id ? (
-          <OpenConversation key={id} id={id} team={team} openReplies={openReplies} onResolved={resolvedOpen} />
-        ) : (
-          <Empty>
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <MessageSquareIcon aria-hidden="true" />
-              </EmptyMedia>
-              <EmptyTitle>{t('conversations.inbox.pick')}</EmptyTitle>
-              <EmptyDescription>{t('conversations.inbox.pickDescription')}</EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        )}
-      </AppColumns>
+      {/* The inbox takes the height of the window below the shell's header (h-12 in app-shell.tsx),
+          so the list, the thread and the contact panel each scroll on their own and the composer
+          stays at the bottom, instead of the whole page growing with the thread. */}
+      <div className="flex h-[calc(100svh-3rem)] min-h-0 flex-col">
+        <AppColumns
+          open={id !== null}
+          panel={id ? <ConversationContact id={id} onResolved={resolvedOpen} /> : undefined}
+          list={
+            <>
+              <h1 className="border-b p-4 text-base font-semibold">{title}</h1>
+              <FilterBar value={filter} onChange={setFilter} scoped={scope !== null} />
+              {live === 'reconnecting' ? (
+                <p role="status" className="border-b bg-muted px-3 py-1 text-xs text-muted-foreground">
+                  {t('conversations.inbox.reconnecting')}
+                </p>
+              ) : null}
+              <BulkBar
+                selection={selection}
+                onSelection={setSelection}
+                conversations={conversations}
+                filter={filter}
+                command={command}
+                onChanged={bulkChanged}
+              />
+              <ConversationList
+                filter={filter}
+                team={scope}
+                activeId={id}
+                selected={selection.ids}
+                onToggle={onToggle}
+              />
+            </>
+          }
+        >
+          {id ? (
+            <OpenConversation key={id} id={id} team={team} openReplies={openReplies} onResolved={resolvedOpen} />
+          ) : (
+            <Empty>
+              <EmptyHeader>
+                <EmptyMedia variant="icon">
+                  <MessageSquareIcon aria-hidden="true" />
+                </EmptyMedia>
+                <EmptyTitle>{t('conversations.inbox.pick')}</EmptyTitle>
+                <EmptyDescription>{t('conversations.inbox.pickDescription')}</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          )}
+        </AppColumns>
+      </div>
       <InboxCommands
         open={palette}
         onOpenChange={setPalette}
