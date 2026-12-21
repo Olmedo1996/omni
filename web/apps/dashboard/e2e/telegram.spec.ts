@@ -106,8 +106,10 @@ test('an admin connects a Telegram bot, answers a contact and recovers from a re
 
   // The token is revoked in BotFather: the next message fails and the inbox says so.
   await page.request.post(`${TELEGRAM}/_fake/token`, { data: { ok: false } });
+  // The thread is still scrolled to the top: the message the agent sends comes into view anyway.
   await page.getByRole('textbox', { name: 'Escribe tu respuesta' }).fill('¿Seguís ahí?');
   await page.getByRole('button', { name: 'Enviar', exact: true }).click();
+  await expect(thread.getByText('¿Seguís ahí?')).toBeInViewport();
   await expect(thread.getByText('No se pudo entregar')).toBeVisible({ timeout: 15_000 });
   await page.goto('/settings/inboxes');
   await page.getByRole('link', { name: `Abrir ${name}` }).click();

@@ -6,6 +6,8 @@ import { type ReactNode, type UIEvent, useEffect, useRef } from 'react';
  * measured, so a bubble of any length works; `estimate` is only the first guess.
  * `stickToEnd` keeps the newest row in view (a thread) unless the person scrolled up.
  * `footer` sits after the rows, inside the scroll area.
+ * `revealEnd` brings the newest row back into view each time it changes, even after the person
+ * scrolled up (the message they just sent).
  */
 export function VirtualList<T>({
   items,
@@ -18,6 +20,7 @@ export function VirtualList<T>({
   header,
   footer,
   focusKey,
+  revealEnd,
 }: {
   items: readonly T[];
   itemKey: (item: T) => string;
@@ -30,6 +33,7 @@ export function VirtualList<T>({
   footer?: ReactNode;
   /** The key of an item to bring to the middle of the view once it is in the list. */
   focusKey?: string;
+  revealEnd?: string;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
@@ -52,6 +56,14 @@ export function VirtualList<T>({
     }
     if (stickToEnd && atEnd.current && last >= 0) v.scrollToIndex(last, { align: 'end' });
   }, [stickToEnd, last, v, focusIndex, focusKey]);
+  const revealed = useRef(revealEnd);
+  useEffect(() => {
+    if (revealEnd === revealed.current) return;
+    revealed.current = revealEnd;
+    if (revealEnd === undefined || last < 0) return;
+    atEnd.current = true;
+    v.scrollToIndex(last, { align: 'end' });
+  }, [revealEnd, last, v]);
   // Rows grow when they are measured (long bubbles, pictures): a thread that opened at its newest
   // message stays there until the person scrolls up, instead of stopping at the first guess.
   const total = v.getTotalSize();
