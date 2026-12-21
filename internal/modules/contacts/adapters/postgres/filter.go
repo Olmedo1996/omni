@@ -79,7 +79,8 @@ func filterFields(f *app.AdvancedFilter) listfilter.Fields {
 		if key, ok := strings.CutPrefix(name, "attr."); ok {
 			t, ok := f.Attributes[key]
 			if !ok {
-				return listfilter.Spec{}, false
+				// A deleted attribute a saved view still names: its condition is left out (spec 0038 §4).
+				return listfilter.Spec{Kind: listfilter.KindIgnored}, true
 			}
 			return listfilter.Spec{Kind: listfilter.KindAttr, Column: "ct.custom_attributes", Key: key, Attr: t}, true
 		}

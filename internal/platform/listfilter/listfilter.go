@@ -177,6 +177,9 @@ const (
 	KindTag                   // a tag of a conversation
 	KindIDs                   // a set of ids worked out by the caller (sla)
 	KindAttr                  // a custom attribute; its type decides the rest
+	// KindIgnored is a custom attribute that no longer exists: a saved view may still name it,
+	// and its condition is left out rather than failing the list (spec 0038 §4).
+	KindIgnored
 )
 
 // Spec describes a field of a list: what it holds and the SQL expression it reads.
@@ -227,6 +230,9 @@ func Compile(f Filter, fields Fields, b *Builder, now time.Time) (string, error)
 		spec, ok := fields(c.Field)
 		if !ok {
 			return "", invalid(i, "unknown_field")
+		}
+		if spec.Kind == KindIgnored {
+			continue
 		}
 		sql, err := compileOne(c, spec, b, now)
 		if err != nil {

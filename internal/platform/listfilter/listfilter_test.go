@@ -105,3 +105,18 @@ func TestCompileDates(t *testing.T) {
 	require.Equal(t, time.Date(2026, 12, 3, 0, 0, 0, 0, time.UTC), args[1], "between includes the last day")
 	require.Equal(t, time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC), args[2])
 }
+
+func TestCompile_LeavesOutIgnoredFields(t *testing.T) {
+	f, err := listfilter.Parse(`{"conditions":[{"field":"attr.gone","op":"set"},{"field":"priority","op":"is","values":["high"]}]}`)
+	require.NoError(t, err)
+	fields := func(name string) (listfilter.Spec, bool) {
+		if name == "attr.gone" {
+			return listfilter.Spec{Kind: listfilter.KindIgnored}, true
+		}
+		return listfilter.Spec{Kind: listfilter.KindEnum, Column: "c.priority", Words: []string{"high"}}, true
+	}
+	b := listfilter.NewBuilder(1)
+	sql, err := listfilter.Compile(f, fields, b, time.Now())
+	require.NoError(t, err)
+	require.Equal(t, "(c.priority = ANY($1::text[]))", sql)
+}

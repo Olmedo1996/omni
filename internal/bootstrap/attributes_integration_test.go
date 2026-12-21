@@ -248,7 +248,10 @@ func TestAttributes_FilterAndViews(t *testing.T) {
 	require.ElementsMatch(t, []string{dave.conv}, ids(list(w.admin, `{"conditions":[{"field":"priority","op":"is_not","values":["high","urgent"]}]}`)))
 	require.Empty(t, ids(list(w.admin, `{"conditions":[{"field":"assignee","op":"is_not","values":["none"]}]}`)), "nobody is assigned")
 
-	rec := w.admin.Do(http.MethodGet, "/api/v1/conversations?filter="+url.QueryEscape(`{"conditions":[{"field":"attr.nope","op":"set"}]}`), "")
+	// A condition on an attribute that no longer exists is left out, as a saved view may still name one.
+	all := testkit.Decode[listed](t, w.admin.Do(http.MethodGet, "/api/v1/conversations", ""), http.StatusOK)
+	require.ElementsMatch(t, ids(all), ids(list(w.admin, `{"conditions":[{"field":"attr.nope","op":"set"}]}`)))
+	rec := w.admin.Do(http.MethodGet, "/api/v1/conversations?filter="+url.QueryEscape(`{"conditions":[{"field":"nope","op":"set"}]}`), "")
 	require.Equal(t, "invalid_filter", testkit.Code(t, rec, http.StatusUnprocessableEntity))
 	require.Contains(t, rec.Body.String(), `filter.conditions.0`)
 	require.Equal(t, "invalid_filter", testkit.Code(t, w.admin.Do(http.MethodGet, "/api/v1/conversations?filter="+url.QueryEscape(`{"conditions":[{"field":"priority","op":"gt","values":["1"]}]}`), ""), http.StatusUnprocessableEntity))
