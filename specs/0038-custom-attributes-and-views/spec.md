@@ -1,6 +1,6 @@
 # 0038 · Atributos personalizados y vistas guardadas
 
-**Estado:** Draft · **Módulos dueños:** `attributes` (nuevo: definiciones de atributos) y `views` (nuevo: vistas guardadas); los valores viven en `contacts` y `conversations`, que validan contra `attributes` por su paquete raíz · **Fecha:** 2026-12-20
+**Estado:** Approved · **Módulos dueños:** `attributes` (nuevo: definiciones de atributos) y `views` (nuevo: vistas guardadas); los valores viven en `contacts` y `conversations`, que validan contra `attributes` por su paquete raíz · **Fecha:** 2026-12-20
 
 ## 1. Problema
 
@@ -177,7 +177,7 @@ Ver `docs/research/chatwoot-custom-attributes-and-views.md`. Tomamos las definic
 
 ## 14. Clarificaciones
 
-(pendiente)
+- P1–P8 (§15) → R: Diego aprobó las 8 recomendaciones tal como están (2026-12-21): atributos en contactos y conversaciones; seis tipos; clave y tipo fijos, opciones con id estable y borrado de valores tras mostrar cuántos hay; validación en el servidor; panel, ficha y filtros ahora, automatizaciones y chat web después; vistas personales y compartidas por admins; Y entre campos y O dentro de un campo, sin contadores; vistas también en contactos.
 
 ## 15. Preguntas abiertas
 
