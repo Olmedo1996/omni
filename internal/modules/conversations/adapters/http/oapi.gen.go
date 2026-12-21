@@ -1298,9 +1298,12 @@ type ListConversationsParams struct {
 	Team *ListConversationsParamsTeam `form:"team,omitempty" json:"team,omitempty"`
 
 	// Sla Spec 0034. at_risk = only the conversations whose SLA has a target missed or due within 15 minutes that still waits on the company.
-	Sla    *ListConversationsParamsSla `form:"sla,omitempty" json:"sla,omitempty"`
-	Cursor *string                     `form:"cursor,omitempty" json:"cursor,omitempty"`
-	Limit  *int                        `form:"limit,omitempty" json:"limit,omitempty"`
+	Sla *ListConversationsParamsSla `form:"sla,omitempty" json:"sla,omitempty"`
+
+	// Filter Spec 0038. A filter as JSON, {"conditions":[{"field","op","values"}]}: conditions on different fields must all hold, the values of one condition are alternatives. At most 15 conditions of 50 values. 422 invalid_filter names the condition in fields (filter.conditions.N) with a reason.
+	Filter *string `form:"filter,omitempty" json:"filter,omitempty"`
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListConversationsParamsStatus defines parameters for ListConversations.
@@ -1688,6 +1691,19 @@ func (siw *ServerInterfaceWrapper) ListConversations(w http.ResponseWriter, r *h
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sla"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sla", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "filter" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "filter", r.URL.Query(), &params.Filter, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "filter"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "filter", Err: err})
 		}
 		return
 	}

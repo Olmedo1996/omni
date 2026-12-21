@@ -37,6 +37,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/sso"
 	"github.com/Olmedo1996/omni/internal/modules/teams"
 	"github.com/Olmedo1996/omni/internal/modules/tenancy"
+	"github.com/Olmedo1996/omni/internal/modules/views"
 	"github.com/Olmedo1996/omni/internal/modules/webchat"
 	"github.com/Olmedo1996/omni/internal/platform/auth"
 	"github.com/Olmedo1996/omni/internal/platform/config"
@@ -133,7 +134,8 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		Pool: pool, Logger: logger, Tenancy: ten, Values: attributeValues{contacts: con, conversations: conv}, Jobs: jobsInserter(infra.Jobs),
 	})
 	con.UseAttributes(attr.Checker(), attr.Types())
-	conv.UseAttributes(attr.Checker(), limiter)
+	vws := views.New(views.Deps{Pool: pool, Logger: logger, Tenancy: ten, Limiter: limiter})
+	conv.UseAttributes(attr.Checker(), attr.Types(), limiter)
 	srch := search.New(search.Deps{Pool: pool, Logger: logger, Inboxes: inb, Limiter: limiter, Timeout: cfg.SearchTimeout})
 	rpt := analytics.New(analytics.Deps{Pool: pool, Logger: logger, Limiter: limiter})
 	aut := automations.New(automations.Deps{
@@ -210,7 +212,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		// simulator sends many from one address); the token, the signature, the limit per
 		// connection and a generous limit per IP (it caps token probing) protect them.
 		Public: []func(chi.Router){webhooks, widgetRoutes(cfg, wc, rt, att, limiter)},
-	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, attr.Mount, aut.Mount, srch.Mount, rpt.Mount, slas.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount, ntf.Mount,
+	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, attr.Mount, vws.Mount, aut.Mount, srch.Mount, rpt.Mount, slas.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount, ntf.Mount,
 		att.Routes(attachmentAccess{conversations: conv}, limiter, cfg.Storage.MapTilesURL)), nil
 }
 
@@ -316,7 +318,7 @@ func widgetRoutes(cfg config.Config, wc *webchat.Module, rt *realtime.Module, at
 // rateLimits are the policies of every module, for one keyed limiter.
 func rateLimits() map[string]ratelimit.Limit {
 	all := identity.RateLimits()
-	for _, m := range []map[string]ratelimit.Limit{tenancy.RateLimits(), inboxes.RateLimits(), contacts.RateLimits(), attributes.RateLimits(), channels.RateLimits(), sso.RateLimits(), webchat.RateLimits(), attachments.RateLimits(), search.RateLimits(), analytics.RateLimits()} {
+	for _, m := range []map[string]ratelimit.Limit{tenancy.RateLimits(), inboxes.RateLimits(), contacts.RateLimits(), attributes.RateLimits(), views.RateLimits(), channels.RateLimits(), sso.RateLimits(), webchat.RateLimits(), attachments.RateLimits(), search.RateLimits(), analytics.RateLimits()} {
 		for k, v := range m {
 			all[k] = v
 		}

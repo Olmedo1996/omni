@@ -13,6 +13,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/conversations/domain"
 	"github.com/Olmedo1996/omni/internal/platform/customattrs"
 	"github.com/Olmedo1996/omni/internal/platform/httpx"
+	"github.com/Olmedo1996/omni/internal/platform/listfilter"
 )
 
 // MaxBodyBytes is the largest request body: a message body is 20000 characters at most.
@@ -61,6 +62,9 @@ func ToHTTP(err error) error {
 		return he
 	}
 	if e, ok := customattrs.HTTPError(err); ok {
+		return e
+	}
+	if e, ok := listfilter.HTTPError(err); ok {
 		return e
 	}
 	for _, m := range []struct {
@@ -234,6 +238,13 @@ func (s *Server) ListConversations(ctx context.Context, req ListConversationsReq
 	}
 	if p.Sla != nil && *p.Sla == AtRisk {
 		f.SLAAtRisk = true
+	}
+	if p.Filter != nil {
+		filter, err := listfilter.Parse(*p.Filter)
+		if err != nil {
+			return nil, ToHTTP(err)
+		}
+		f.Filter = filter
 	}
 	if p.Limit != nil {
 		f.Limit = *p.Limit

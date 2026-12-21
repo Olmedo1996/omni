@@ -210,6 +210,16 @@ func (s *Service) AtRisk(ctx context.Context) ([]uuid.UUID, error) {
 	return ids, err
 }
 
+// Breached lists the conversations whose running SLA missed a target, for the filter of the
+// inbox (spec 0038). It runs in the transaction of ctx and never returns nil.
+func (s *Service) Breached(ctx context.Context) ([]uuid.UUID, error) {
+	ids, err := s.d.Repo.Breached(ctx, AtRiskLimit)
+	if ids == nil && err == nil {
+		ids = []uuid.UUID{}
+	}
+	return ids, err
+}
+
 // Current is the running SLA of each conversation, for the list and the conversation (§9).
 // It runs in the transaction of ctx.
 func (s *Service) Current(ctx context.Context, conversations []uuid.UUID) (map[uuid.UUID]Applied, error) {

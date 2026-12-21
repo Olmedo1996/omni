@@ -570,10 +570,11 @@ func (m *Module) MoveContactStartedSince(ctx context.Context, from, to uuid.UUID
 	return m.svc.MoveContactStartedSince(ctx, from, to, inboxes, since)
 }
 
-// UseAttributes installs the check of custom attribute values and the rate limit of their
-// changes (spec 0038). Bootstrap calls it once the attributes module exists.
-func (m *Module) UseAttributes(c customattrs.Checker, l customattrs.Limiter) {
-	m.svc.UseAttributes(c, l)
+// UseAttributes installs the check of custom attribute values, their types for the filter of
+// the list and the rate limit of their changes (spec 0038). Bootstrap calls it once the
+// attributes module exists.
+func (m *Module) UseAttributes(c customattrs.Checker, t customattrs.Types, l customattrs.Limiter) {
+	m.svc.UseAttributes(c, t, l)
 }
 
 // CountAttributeTx counts the rows of the company with a value for a custom attribute, in the

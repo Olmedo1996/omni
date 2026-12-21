@@ -456,6 +456,20 @@ func (Repo) AtRisk(ctx context.Context, soon time.Time, limit int) ([]uuid.UUID,
 	return ids, nil
 }
 
+// Breached implements app.Repository.
+func (Repo) Breached(ctx context.Context, limit int) ([]uuid.UUID, error) {
+	ctx, cancel, db, err := q(ctx)
+	defer cancel()
+	if err != nil {
+		return nil, err
+	}
+	ids, err := db.Breached(ctx, int32(limit)) //nolint:gosec // a small constant
+	if err != nil {
+		return nil, wrap("breached", err)
+	}
+	return ids, nil
+}
+
 // ReportTotals implements app.Repository.
 func (Repo) ReportTotals(ctx context.Context, f app.ReportFilter) (app.ReportTotals, error) {
 	ctx, cancel, db, err := q(ctx)

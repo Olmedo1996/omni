@@ -1,0 +1,9 @@
+# oapi-codegen config: saved views (tag "views", spec 0038). Run `make gen`.
+package: http
+output: oapi.gen.go
+generate:
+  chi-server: true
+  strict-server: true
+  models: true
+output-options:
+  include-tags: [views]

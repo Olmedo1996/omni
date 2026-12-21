@@ -4,7 +4,9 @@ import (
 	"context"
 
 	"github.com/Olmedo1996/omni/internal/modules/contacts/domain"
+	"github.com/Olmedo1996/omni/internal/platform/customattrs"
 	"github.com/Olmedo1996/omni/internal/platform/httpx"
+	"github.com/Olmedo1996/omni/internal/platform/listfilter"
 )
 
 // Page sizes (spec 0007 §7).
@@ -27,6 +29,8 @@ type ListInput struct {
 	Sort    string
 	Cursor  string
 	Limit   int
+	// Filter is the filter of spec 0038 (created, blocked, channel and custom attributes).
+	Filter listfilter.Filter
 }
 
 // ContactPage is a page and the cursor of the next one ("" on the last).
@@ -83,13 +87,35 @@ func (s *Service) List(ctx context.Context, in ListInput) (ContactPage, error) {
 	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
 		// One row more than asked tells whether there is a next page.
 		var rows []NamedContact
-		if in.Sort == SortName {
+		var adv *AdvancedFilter
+		if !in.Filter.Empty() {
+			adv = &AdvancedFilter{Filter: in.Filter, Now: s.now(), Attributes: map[string]customattrs.Field{}}
+			if s.d.Types != nil {
+				var err error
+				if adv.Attributes, err = s.d.Types.TypesTx(ctx, customattrs.ModelContact); err != nil {
+					return err
+				}
+			}
+		}
+		switch {
+		case in.Sort == SortName && adv != nil:
+			var err error
+			if rows, err = s.d.Repo.ListByNameFiltered(ctx, filter, adv); err != nil {
+				return err
+			}
+		case in.Sort == SortName:
 			var err error
 			if rows, err = s.d.Repo.ListByName(ctx, filter); err != nil {
 				return err
 			}
-		} else {
-			cs, err := s.d.Repo.ListByCreated(ctx, filter)
+		default:
+			var cs []domain.Contact
+			var err error
+			if adv != nil {
+				cs, err = s.d.Repo.ListByCreatedFiltered(ctx, filter, adv)
+			} else {
+				cs, err = s.d.Repo.ListByCreated(ctx, filter)
+			}
 			if err != nil {
 				return err
 			}

@@ -470,8 +470,11 @@ type ListContactsParams struct {
 	Blocked *bool                   `form:"blocked,omitempty" json:"blocked,omitempty"`
 	Deleted *bool                   `form:"deleted,omitempty" json:"deleted,omitempty"`
 	Sort    *ListContactsParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
-	Cursor  *string                 `form:"cursor,omitempty" json:"cursor,omitempty"`
-	Limit   *int                    `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Filter Spec 0038. A filter as JSON, {"conditions":[{"field","op","values"}]}: conditions on different fields must all hold, the values of one condition are alternatives. At most 15 conditions of 50 values. 422 invalid_filter names the condition in fields (filter.conditions.N) with a reason.
+	Filter *string `form:"filter,omitempty" json:"filter,omitempty"`
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListContactsParamsSort defines parameters for ListContacts.
@@ -769,6 +772,19 @@ func (siw *ServerInterfaceWrapper) ListContacts(w http.ResponseWriter, r *http.R
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "filter" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "filter", r.URL.Query(), &params.Filter, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "filter"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "filter", Err: err})
 		}
 		return
 	}

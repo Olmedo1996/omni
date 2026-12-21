@@ -78,6 +78,10 @@ tags:
       Custom attributes (spec 0038): the definitions of extra fields of contacts and
       conversations (text, number, date, list, checkbox, link). Values are set on the contact or
       the conversation.
+  - name: views
+    description: |
+      Saved views (spec 0038): named filters of the inbox and of the contacts list, personal or
+      shared with the whole company by an administrator.
   - name: sla
     description: |
       SLA (spec 0034): policies with first response, next response and resolution targets,
@@ -2260,6 +2264,13 @@ paths:
             enum:
               - name
               - recent
+        - name: filter
+          in: query
+          required: false
+          description: 'Spec 0038. A filter as JSON, {"conditions":[{"field","op","values"}]}: conditions on different fields must all hold, the values of one condition are alternatives. At most 15 conditions of 50 values. 422 invalid_filter names the condition in fields (filter.conditions.N) with a reason.'
+          schema:
+            type: string
+            maxLength: 16384
         - name: cursor
           in: query
           required: false
@@ -3076,6 +3087,13 @@ paths:
             type: string
             enum:
               - at_risk
+        - name: filter
+          in: query
+          required: false
+          description: 'Spec 0038. A filter as JSON, {"conditions":[{"field","op","values"}]}: conditions on different fields must all hold, the values of one condition are alternatives. At most 15 conditions of 50 values. 422 invalid_filter names the condition in fields (filter.conditions.N) with a reason.'
+          schema:
+            type: string
+            maxLength: 16384
         - name: cursor
           in: query
           required: false
@@ -7001,6 +7019,124 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/views:
+    get:
+      operationId: listViews
+      summary: Saved views
+      description: 'The person''s own views of a list and the ones shared with the company (spec 0038). A view never widens what the person sees: lists still show only the inboxes they may see.'
+      tags:
+        - views
+      parameters:
+        - name: type
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/ViewType'
+      responses:
+        '200':
+          description: The shared views first, then the person's, by name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedViewList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    post:
+      operationId: createView
+      summary: Save a view
+      description: 'Requires X-CSRF-Token. A shared view needs administrators. At most 50 personal views per person and 30 shared per company (view_limit_reached, 422). Codes: view_name_taken (409), invalid_filter (422).'
+      tags:
+        - views
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateViewRequest'
+      responses:
+        '201':
+          description: The view.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedView'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/views/{id}:
+    patch:
+      operationId: updateView
+      summary: Rename a view or change its filter
+      description: Requires X-CSRF-Token. A shared view only an administrator changes; a personal one only its owner.
+      tags:
+        - views
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateViewRequest'
+      responses:
+        '200':
+          description: The view.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedView'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteView
+      summary: Delete a view
+      description: Requires X-CSRF-Token. A shared view only an administrator deletes; a personal one only its owner.
+      tags:
+        - views
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/v1/sla-policies:
     get:
       operationId: listSLAPolicies
@@ -11131,6 +11267,116 @@ components:
           maxItems: 50
           items:
             type: string
+    ViewType:
+      type: string
+      description: The list a view filters (spec 0038).
+      enum:
+        - conversation
+        - contact
+    FilterCondition:
+      type: object
+      description: 'One condition of a filter: a field, an operator and its values (alternatives).'
+      required:
+        - field
+        - op
+      properties:
+        field:
+          type: string
+          maxLength: 60
+        op:
+          type: string
+          enum:
+            - is
+            - is_not
+            - contains
+            - gt
+            - lt
+            - between
+            - before_days
+            - within_days
+            - set
+            - not_set
+        values:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            maxLength: 500
+    ListFilter:
+      type: object
+      description: 'A filter of a list (spec 0038 §5.8): conditions on different fields must all hold; the values of one condition are alternatives.'
+      required:
+        - conditions
+      properties:
+        conditions:
+          type: array
+          maxItems: 15
+          items:
+            $ref: '#/components/schemas/FilterCondition'
+    SavedView:
+      type: object
+      description: A saved filter of the inbox or of the contacts list (spec 0038).
+      required:
+        - id
+        - type
+        - name
+        - filter
+        - shared
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/ViewType'
+        name:
+          type: string
+        filter:
+          $ref: '#/components/schemas/ListFilter'
+        shared:
+          type: boolean
+          description: Every member of the company sees it; only admins change it.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    SavedViewList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SavedView'
+    CreateViewRequest:
+      type: object
+      required:
+        - type
+        - name
+        - filter
+      properties:
+        type:
+          $ref: '#/components/schemas/ViewType'
+        name:
+          type: string
+          maxLength: 60
+        filter:
+          $ref: '#/components/schemas/ListFilter'
+        shared:
+          type: boolean
+          description: Share it with the whole company (administrators only).
+    UpdateViewRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 60
+        filter:
+          $ref: '#/components/schemas/ListFilter'
     SlaPolicy:
       type: object
       description: An SLA policy (spec 0034). A target in seconds is null when the policy has none; at least one is set.

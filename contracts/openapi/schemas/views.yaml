@@ -1,0 +1,90 @@
+ViewType:
+  type: string
+  description: 'The list a view filters (spec 0038).'
+  enum: [conversation, contact]
+
+FilterCondition:
+  type: object
+  description: 'One condition of a filter: a field, an operator and its values (alternatives).'
+  required: [field, op]
+  properties:
+    field:
+      type: string
+      maxLength: 60
+    op:
+      type: string
+      enum: [is, is_not, contains, gt, lt, between, before_days, within_days, set, not_set]
+    values:
+      type: array
+      maxItems: 50
+      items:
+        type: string
+        maxLength: 500
+
+ListFilter:
+  type: object
+  description: 'A filter of a list (spec 0038 §5.8): conditions on different fields must all hold; the values of one condition are alternatives.'
+  required: [conditions]
+  properties:
+    conditions:
+      type: array
+      maxItems: 15
+      items:
+        $ref: '#/FilterCondition'
+
+SavedView:
+  type: object
+  description: 'A saved filter of the inbox or of the contacts list (spec 0038).'
+  required: [id, type, name, filter, shared, created_at, updated_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    type:
+      $ref: '#/ViewType'
+    name:
+      type: string
+    filter:
+      $ref: '#/ListFilter'
+    shared:
+      type: boolean
+      description: 'Every member of the company sees it; only admins change it.'
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+
+SavedViewList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/SavedView'
+
+CreateViewRequest:
+  type: object
+  required: [type, name, filter]
+  properties:
+    type:
+      $ref: '#/ViewType'
+    name:
+      type: string
+      maxLength: 60
+    filter:
+      $ref: '#/ListFilter'
+    shared:
+      type: boolean
+      description: 'Share it with the whole company (administrators only).'
+
+UpdateViewRequest:
+  type: object
+  properties:
+    name:
+      type: string
+      maxLength: 60
+    filter:
+      $ref: '#/ListFilter'

@@ -277,6 +277,9 @@ func (Repo) List(ctx context.Context, inboxes []uuid.UUID, f app.ListFilter, aft
 	if after != nil {
 		p.HasCursor, p.CursorAt, p.CursorID = true, after.At, after.ID
 	}
+	if f.Advanced != nil {
+		return listFiltered(ctx, p, f.Advanced)
+	}
 	rows, err := q.ListConversations(ctx, p)
 	if err != nil {
 		return nil, fmt.Errorf("conversations: list: %w", err)

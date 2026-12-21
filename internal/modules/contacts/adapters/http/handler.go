@@ -13,6 +13,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/contacts/domain"
 	"github.com/Olmedo1996/omni/internal/platform/customattrs"
 	"github.com/Olmedo1996/omni/internal/platform/httpx"
+	"github.com/Olmedo1996/omni/internal/platform/listfilter"
 )
 
 // MaxBodyBytes is the largest request body: a contact or a note is text.
@@ -66,6 +67,9 @@ func ToHTTP(err error) error {
 	var dup *domain.DuplicateError
 	var open *domain.OpenConversationError
 	if e, ok := customattrs.HTTPError(err); ok {
+		return e
+	}
+	if e, ok := listfilter.HTTPError(err); ok {
 		return e
 	}
 	switch {
@@ -227,6 +231,13 @@ func (s *Server) SetContactAttributes(ctx context.Context, req SetContactAttribu
 func (s *Server) ListContacts(ctx context.Context, req ListContactsRequestObject) (ListContactsResponseObject, error) {
 	p := req.Params
 	in := app.ListInput{Q: deref(p.Q), Blocked: p.Blocked, Deleted: p.Deleted != nil && *p.Deleted, Cursor: deref(p.Cursor)}
+	if p.Filter != nil {
+		filter, err := listfilter.Parse(*p.Filter)
+		if err != nil {
+			return nil, ToHTTP(err)
+		}
+		in.Filter = filter
+	}
 	if p.Sort != nil {
 		in.Sort = string(*p.Sort)
 	}

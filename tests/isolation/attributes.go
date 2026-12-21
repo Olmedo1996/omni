@@ -15,6 +15,8 @@ func attributesModule() Module {
 	attribute := Ref(func(c Company) uuid.UUID { return c.AttributeID })
 	contact := Ref(func(c Company) uuid.UUID { return c.ContactID })
 	conversation := Ref(func(c Company) uuid.UUID { return c.ConversationID })
+	view := Ref(func(c Company) uuid.UUID { return c.ViewID })
+	filter := map[string]any{"conditions": []any{map[string]any{"field": "priority", "op": "is", "values": []string{"high"}}}}
 	return Module{
 		Name: "attributes",
 		Seed: seedAttributes,
@@ -34,6 +36,14 @@ func attributesModule() Module {
 			{ID: "setConversationAttributes", Class: Tenant, PathIDs: map[string]Ref{"id": conversation}, Body: func(Company) map[string]any {
 				return map[string]any{"unset": []string{"seed_order"}}
 			}},
+			{ID: "listViews", Class: Tenant, Plain: map[string]string{"type": "conversation"}},
+			{ID: "createView", Class: Tenant, Body: func(c Company) map[string]any {
+				return map[string]any{"type": "conversation", "name": c.Mark + " " + id.New().String()[24:], "shared": true, "filter": filter}
+			}},
+			{ID: "updateView", Class: Tenant, PathIDs: map[string]Ref{"id": view}, Body: func(c Company) map[string]any {
+				return map[string]any{"name": c.Mark + " renamed", "filter": filter}
+			}},
+			{ID: "deleteView", Class: Tenant, PathIDs: map[string]Ref{"id": view}},
 		},
 		Jobs: []Job{
 			// The key is defined in every company, so a cleaning that runs in the right one

@@ -153,6 +153,9 @@ func (s *Service) List(ctx context.Context, f ListFilter) (Page, error) {
 				}
 			}
 		}
+		if f.Advanced, err = s.advanced(ctx, f.Filter); err != nil {
+			return err
+		}
 		list, err := s.d.Repo.List(ctx, inboxes, f, after, limit+1)
 		if err != nil {
 			return err

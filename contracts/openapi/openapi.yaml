@@ -78,6 +78,10 @@ tags:
       Custom attributes (spec 0038): the definitions of extra fields of contacts and
       conversations (text, number, date, list, checkbox, link). Values are set on the contact or
       the conversation.
+  - name: views
+    description: |
+      Saved views (spec 0038): named filters of the inbox and of the contacts list, personal or
+      shared with the whole company by an administrator.
   - name: sla
     description: |
       SLA (spec 0034): policies with first response, next response and resolution targets,
@@ -370,6 +374,10 @@ paths:
     $ref: "./paths/contacts.yaml#/contactAttributes"
   /api/v1/conversations/{id}/attributes:
     $ref: "./paths/conversations.yaml#/conversationAttributes"
+  /api/v1/views:
+    $ref: "./paths/views.yaml#/views"
+  /api/v1/views/{id}:
+    $ref: "./paths/views.yaml#/view"
   /api/v1/sla-policies:
     $ref: "./paths/sla.yaml#/slaPolicies"
   /api/v1/sla-policies/{id}:
@@ -746,6 +754,20 @@ components:
       $ref: "./schemas/attributes.yaml#/AttributeValues"
     AttributeValuesChange:
       $ref: "./schemas/attributes.yaml#/AttributeValuesChange"
+    ViewType:
+      $ref: "./schemas/views.yaml#/ViewType"
+    FilterCondition:
+      $ref: "./schemas/views.yaml#/FilterCondition"
+    ListFilter:
+      $ref: "./schemas/views.yaml#/ListFilter"
+    SavedView:
+      $ref: "./schemas/views.yaml#/SavedView"
+    SavedViewList:
+      $ref: "./schemas/views.yaml#/SavedViewList"
+    CreateViewRequest:
+      $ref: "./schemas/views.yaml#/CreateViewRequest"
+    UpdateViewRequest:
+      $ref: "./schemas/views.yaml#/UpdateViewRequest"
     SlaPolicy:
       $ref: "./schemas/sla.yaml#/SlaPolicy"
     SlaPolicyList:

@@ -11,6 +11,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/conversations/domain"
 	"github.com/Olmedo1996/omni/internal/platform/clock"
 	"github.com/Olmedo1996/omni/internal/platform/customattrs"
+	"github.com/Olmedo1996/omni/internal/platform/listfilter"
 	ptenancy "github.com/Olmedo1996/omni/internal/platform/tenancy"
 )
 
@@ -127,6 +128,20 @@ type ListFilter struct {
 	OnlyIDs []uuid.UUID
 	Cursor  string
 	Limit   int
+	// Filter is the filter of spec 0038 (fields, attributes, AND across conditions). List
+	// resolves it into Advanced before it reaches the repository.
+	Filter   listfilter.Filter
+	Advanced *AdvancedFilter
+}
+
+// AdvancedFilter is a filter ready for the repository: the conditions, the types of the custom
+// attributes of conversations and contacts, and the conversations of each SLA state the filter
+// names (spec 0038).
+type AdvancedFilter struct {
+	Filter       listfilter.Filter
+	Attributes   map[string]customattrs.Field
+	ContactAttrs map[string]customattrs.Field
+	Now          time.Time
 }
 
 // Counts are the numbers of the inbox tabs.
@@ -269,8 +284,10 @@ type Deps struct {
 // Service is the conversations use cases.
 type Service struct {
 	d Deps
-	// limiter limits changes of custom attribute values (spec 0038); set with UseAttributes.
+	// limiter limits changes of custom attribute values and types names the defined ones, for
+	// the filter (spec 0038); set with UseAttributes.
 	limiter customattrs.Limiter
+	types   customattrs.Types
 }
 
 // NewService returns the service.

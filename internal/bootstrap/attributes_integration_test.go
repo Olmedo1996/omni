@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"strconv"
 	"sync"
 	"testing"
@@ -195,4 +196,92 @@ func TestAttributes_MergeFillsAndUndoRestores(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.admin.Do(http.MethodPost, "/api/v1/contacts/"+ana+"/merges/"+merges.Items[0].ID+"/undo", "").Code)
 	require.Equal(t, map[string]any{"city": "Asunción"}, w.get2(ana))
 	require.Equal(t, map[string]any{"city": "Lima", "vip": true}, w.get2(bob))
+}
+
+type listed struct {
+	Items []struct {
+		ID string `json:"id"`
+	} `json:"items"`
+}
+
+func ids(l listed) []string {
+	out := make([]string, len(l.Items))
+	for i, it := range l.Items {
+		out[i] = it.ID
+	}
+	return out
+}
+
+// TestAttributes_FilterAndViews covers the filter of the lists and saved views (spec 0038 §4,
+// §12): conditions on different fields all hold, values of one are alternatives, a shared view
+// never widens what a person sees.
+func TestAttributes_FilterAndViews(t *testing.T) {
+	w := newMergeEnv(t)
+	plan := w.createAttr(`{"model":"contact","key":"plan","name":"Plan","type":"list","options":["Básico","Pro"]}`)
+	w.createAttr(`{"model":"conversation","key":"order_id","name":"Pedido","type":"text"}`)
+	w.createAttr(`{"model":"conversation","key":"amount","name":"Monto","type":"number"}`)
+	basic, pro := plan.Options[0].ID, plan.Options[1].ID
+
+	type who struct{ contact, conv string }
+	mk := func(ref, planID, priority, order string, amount int) who {
+		c := w.message(ref)
+		conv := w.conversationOf(c)
+		require.Equal(t, http.StatusOK, w.admin.Do(http.MethodPatch, "/api/v1/contacts/"+c+"/attributes", `{"set":{"plan":"`+planID+`"}}`).Code)
+		require.Equal(t, http.StatusOK, w.admin.Do(http.MethodPatch, "/api/v1/conversations/"+conv+"/attributes",
+			`{"set":{"order_id":"`+order+`","amount":`+strconv.Itoa(amount)+`}}`).Code)
+		w.e.Exec(`UPDATE conversations SET priority = $2 WHERE id = $1`, conv, priority)
+		return who{c, conv}
+	}
+	ana := mk("f-ana", pro, "high", "A-100", 50)
+	bob := mk("f-bob", basic, "high", "B-200", 500)
+	carla := mk("f-carla", pro, "urgent", "C-300", 5000)
+	dave := mk("f-dave", pro, "low", "D-400", 7)
+
+	list := func(c *testkit.Client, filter string) listed {
+		t.Helper()
+		return testkit.Decode[listed](t, c.Do(http.MethodGet, "/api/v1/conversations?filter="+url.QueryEscape(filter), ""), http.StatusOK)
+	}
+	f := `{"conditions":[{"field":"contact.attr.plan","op":"is","values":["` + pro + `"]},{"field":"priority","op":"is","values":["high","urgent"]}]}`
+	require.ElementsMatch(t, []string{ana.conv, carla.conv}, ids(list(w.admin, f)))
+	require.ElementsMatch(t, []string{carla.conv, bob.conv}, ids(list(w.admin, `{"conditions":[{"field":"attr.amount","op":"gt","values":["100"]}]}`)))
+	require.ElementsMatch(t, []string{ana.conv}, ids(list(w.admin, `{"conditions":[{"field":"attr.order_id","op":"contains","values":["a-1"]}]}`)))
+	require.ElementsMatch(t, []string{dave.conv}, ids(list(w.admin, `{"conditions":[{"field":"priority","op":"is_not","values":["high","urgent"]}]}`)))
+	require.Empty(t, ids(list(w.admin, `{"conditions":[{"field":"assignee","op":"is_not","values":["none"]}]}`)), "nobody is assigned")
+
+	rec := w.admin.Do(http.MethodGet, "/api/v1/conversations?filter="+url.QueryEscape(`{"conditions":[{"field":"attr.nope","op":"set"}]}`), "")
+	require.Equal(t, "invalid_filter", testkit.Code(t, rec, http.StatusUnprocessableEntity))
+	require.Contains(t, rec.Body.String(), `filter.conditions.0`)
+	require.Equal(t, "invalid_filter", testkit.Code(t, w.admin.Do(http.MethodGet, "/api/v1/conversations?filter="+url.QueryEscape(`{"conditions":[{"field":"priority","op":"gt","values":["1"]}]}`), ""), http.StatusUnprocessableEntity))
+	require.Equal(t, "invalid_filter", testkit.Code(t, w.admin.Do(http.MethodGet, "/api/v1/conversations?filter=nope", ""), http.StatusUnprocessableEntity))
+
+	// The contacts list takes the same filter on its own fields.
+	contacts := testkit.Decode[listed](t, w.agent.Do(http.MethodGet, "/api/v1/contacts?sort=recent&filter="+url.QueryEscape(`{"conditions":[{"field":"attr.plan","op":"is","values":["`+basic+`"]}]}`), ""), http.StatusOK)
+	require.Equal(t, []string{bob.contact}, ids(contacts))
+	byName := testkit.Decode[listed](t, w.agent.Do(http.MethodGet, "/api/v1/contacts?filter="+url.QueryEscape(`{"conditions":[{"field":"attr.plan","op":"is","values":["`+pro+`"]},{"field":"channel","op":"is","values":["simulator"]}]}`), ""), http.StatusOK)
+	require.ElementsMatch(t, []string{ana.contact, carla.contact, dave.contact}, ids(byName))
+
+	// Views: personal for anybody, shared only by admins, and never wider than the person's inboxes.
+	type view struct {
+		ID     string `json:"id"`
+		Shared bool   `json:"shared"`
+	}
+	body := func(name string, shared bool) string {
+		return `{"type":"conversation","name":"` + name + `","shared":` + strconv.FormatBool(shared) + `,"filter":` + f + `}`
+	}
+	mine := testkit.Decode[view](t, w.agent.Do(http.MethodPost, "/api/v1/views", body("Pro urgentes", false)), http.StatusCreated)
+	require.False(t, mine.Shared)
+	require.Equal(t, "forbidden", testkit.Code(t, w.agent.Do(http.MethodPost, "/api/v1/views", body("Para todos", true)), http.StatusForbidden))
+	shared := testkit.Decode[view](t, w.admin.Do(http.MethodPost, "/api/v1/views", body("Pro urgentes", true)), http.StatusCreated)
+	require.Equal(t, "view_name_taken", testkit.Code(t, w.admin.Do(http.MethodPost, "/api/v1/views", body("pro URGENTES", true)), http.StatusConflict))
+	adminOwn := testkit.Decode[view](t, w.admin.Do(http.MethodPost, "/api/v1/views", body("Mía", false)), http.StatusCreated)
+
+	agentViews := testkit.Decode[listed](t, w.agent.Do(http.MethodGet, "/api/v1/views?type=conversation", ""), http.StatusOK)
+	require.Equal(t, []string{shared.ID, mine.ID}, ids(agentViews), "shared first, then the person's own")
+	require.Equal(t, "forbidden", testkit.Code(t, w.agent.Do(http.MethodDelete, "/api/v1/views/"+shared.ID, ""), http.StatusForbidden))
+	require.Equal(t, "not_found", testkit.Code(t, w.agent.Do(http.MethodPatch, "/api/v1/views/"+adminOwn.ID, `{"name":"X"}`), http.StatusNotFound))
+	require.Equal(t, http.StatusOK, w.agent.Do(http.MethodPatch, "/api/v1/views/"+mine.ID, `{"name":"Renombrada"}`).Code)
+	require.Equal(t, http.StatusNoContent, w.agent.Do(http.MethodDelete, "/api/v1/views/"+mine.ID, "").Code)
+
+	// The agent sees no inbox here: the shared filter shows them nothing.
+	require.Empty(t, ids(list(w.agent, f)))
 }
