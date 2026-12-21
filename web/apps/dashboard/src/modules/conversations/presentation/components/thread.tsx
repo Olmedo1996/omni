@@ -334,6 +334,9 @@ export function Thread({
       </div>
     );
   }
+  // A message an agent just wrote shows even when the thread was scrolled up.
+  const newest = messages[messages.length - 1];
+  const sent = newest?.senderType === 'user' ? newest.id : undefined;
   return (
     <>
       <VirtualList
@@ -344,6 +347,7 @@ export function Thread({
         estimate={64}
         stickToEnd
         focusKey={focusId}
+        revealEnd={sent}
         header={hasOlder ? <OlderButton disabled={loadingOlder} onClick={onOlder} /> : undefined}
         render={(x) =>
           x.kind === 'message' ? <Bubble m={x.m} files={files} focused={x.m.id === focusId} /> : <Line line={x.line} />
