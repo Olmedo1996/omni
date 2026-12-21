@@ -8,9 +8,12 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
+	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/Olmedo1996/omni/tests/testkit"
@@ -121,9 +124,13 @@ func TestAttributes_DefinitionsAndValues(t *testing.T) {
 	require.Equal(t, 1, usage.Count)
 	require.Equal(t, http.StatusNoContent, w.admin.Do(http.MethodDelete, "/api/v1/attributes/"+order.ID, "").Code)
 	require.Equal(t, "unknown_attribute", testkit.Code(t, w.admin.Do(http.MethodPatch, "/api/v1/conversations/"+conv+"/attributes", `{"set":{"order_id":"B"}}`), http.StatusUnprocessableEntity))
-	waitFor(t, "values purged", func() bool {
+	purged := assert.Eventually(t, func() bool {
 		return w.e.Count(`SELECT count(*) FROM conversations WHERE custom_attributes ? 'order_id'`) == 0
-	})
+	}, 20*time.Second, 50*time.Millisecond, "values purged")
+	if !purged {
+		w.dumpJobs("attributes.%")
+		t.FailNow()
+	}
 	w.createAttr(`{"model":"conversation","key":"order_id","name":"Pedido","type":"number"}`)
 
 	// Erasing a contact removes its values.
@@ -287,4 +294,25 @@ func TestAttributes_FilterAndViews(t *testing.T) {
 
 	// The agent sees no inbox here: the shared filter shows them nothing.
 	require.Empty(t, ids(list(w.agent, f)))
+}
+
+// dumpJobs logs the warnings of the run and the jobs of a kind, to see why one did not finish.
+func (w *mergeEnv) dumpJobs(kind string) {
+	for _, l := range strings.Split(w.e.Logs.String(), "\n") {
+		if strings.Contains(l, `"level":"WARN"`) || strings.Contains(l, `"level":"ERROR"`) {
+			w.e.T.Log(l)
+		}
+	}
+	rows, err := w.e.DB.Pool.Query(context.Background(), `SELECT state, attempt, coalesce(array_to_string(errors::text[], ' | '), '') FROM river_job WHERE kind LIKE $1 ORDER BY id`, kind)
+	if err != nil {
+		w.e.T.Logf("jobs: %v", err)
+		return
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var state, errs string
+		var attempt int
+		_ = rows.Scan(&state, &attempt, &errs)
+		w.e.T.Logf("job %s attempt %d %s", state, attempt, errs)
+	}
 }
