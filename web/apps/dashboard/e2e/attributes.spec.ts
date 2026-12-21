@@ -28,7 +28,7 @@ test('an admin creates an attribute, sets a value, filters by it and saves the v
   await expect(page.getByRole('row', { name: new RegExp(attribute) })).toBeVisible();
 
   // A contact, and its value set in place.
-  await page.getByRole('link', { name: 'Contactos' }).click();
+  await page.getByRole('link', { name: 'Contactos', exact: true }).click();
   await page.getByRole('button', { name: 'Nuevo contacto' }).click();
   await page.getByLabel('Nombre').fill(contact);
   await page.getByRole('button', { name: 'Crear contacto' }).click();
@@ -40,7 +40,7 @@ test('an admin creates an attribute, sets a value, filters by it and saves the v
   await expect(page.getByText(value, { exact: true })).toBeVisible();
 
   // The list filtered by the attribute: the condition shows as a chip and goes in the address.
-  await page.getByRole('link', { name: 'Contactos' }).click();
+  await page.getByRole('link', { name: 'Contactos', exact: true }).click();
   await page.getByRole('button', { name: 'Filtrar' }).click();
   const builder = page.getByRole('dialog', { name: 'Filtrar' });
   await builder.getByRole('button', { name: 'Agregar condición' }).click();
