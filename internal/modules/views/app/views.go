@@ -128,13 +128,13 @@ func (s *Service) Create(ctx context.Context, typ, name string, f listfilter.Fil
 	if name, err = domain.CheckName(name); err != nil {
 		return domain.View{}, err
 	}
-	if err := domain.CheckFilter(f); err != nil {
+	if err := checkFilter(f); err != nil {
 		return domain.View{}, err
 	}
 	if err := s.allow(ctx, a); err != nil {
 		return domain.View{}, err
 	}
-	v := domain.View{ID: s.d.IDs.New(), TenantID: a.TenantID, Type: typ, Name: name, Filter: f, CreatedBy: a.UserID}
+	v := domain.View{ID: s.d.IDs.New(), TenantID: a.TenantID, Type: typ, Name: name, Filter: toDomain(f), CreatedBy: a.UserID}
 	if !shared {
 		uid := a.UserID
 		v.OwnerID = &uid
@@ -182,7 +182,7 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, name *string, f *lis
 		name = &n
 	}
 	if f != nil {
-		if err := domain.CheckFilter(*f); err != nil {
+		if err := checkFilter(*f); err != nil {
 			return domain.View{}, err
 		}
 	}
@@ -199,7 +199,7 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, name *string, f *lis
 			v.Name = *name
 		}
 		if f != nil {
-			v.Filter = *f
+			v.Filter = toDomain(*f)
 		}
 		if out, err = s.d.Repo.Update(ctx, v, s.d.Clock.Now()); err != nil {
 			return err
@@ -252,4 +252,35 @@ func (s *Service) changed(ctx context.Context, a Actor, v domain.View, action st
 		slog.String("tenant_id", a.TenantID.String()), slog.String("actor_user_id", a.UserID.String()),
 		slog.String("view_id", v.ID.String()))
 	return s.d.Publisher.ViewsChanged(ctx)
+}
+
+// checkFilter checks the shape and the limits of a filter to store. Its fields are checked when
+// a list applies it: a view keeps working when an attribute it names is deleted, and says so.
+func checkFilter(f listfilter.Filter) error {
+	if len(f.Conditions) > listfilter.MaxConditions {
+		return &listfilter.Error{Index: -1, Reason: "too_many_conditions"}
+	}
+	for i, c := range f.Conditions {
+		if c.Field == "" || c.Op == "" {
+			return &listfilter.Error{Index: i, Reason: "required"}
+		}
+		if len(c.Values) > listfilter.MaxValues {
+			return &listfilter.Error{Index: i, Reason: "too_many_values"}
+		}
+		for _, v := range c.Values {
+			if len(v) > listfilter.MaxValueLen {
+				return &listfilter.Error{Index: i, Reason: "invalid_value"}
+			}
+		}
+	}
+	return nil
+}
+
+// toDomain copies a parsed filter into what a view stores.
+func toDomain(f listfilter.Filter) domain.Filter {
+	out := domain.Filter{Conditions: make([]domain.Condition, len(f.Conditions))}
+	for i, c := range f.Conditions {
+		out.Conditions[i] = domain.Condition(c)
+	}
+	return out
 }

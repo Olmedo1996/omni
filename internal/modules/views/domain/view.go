@@ -9,8 +9,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
-
-	"github.com/Olmedo1996/omni/internal/platform/listfilter"
 )
 
 // Limits of spec 0038 §5.7.
@@ -22,13 +20,25 @@ const (
 	TypeContacts = "contact"
 )
 
+// Condition is one condition of a saved filter: a field, an operator and its values.
+type Condition struct {
+	Field  string   `json:"field"`
+	Op     string   `json:"op"`
+	Values []string `json:"values,omitempty"`
+}
+
+// Filter is what a view stores; the list that applies it checks its fields (spec 0038 §5.8).
+type Filter struct {
+	Conditions []Condition `json:"conditions"`
+}
+
 // View is a saved filter. OwnerID nil is a view shared with the company.
 type View struct {
 	ID, TenantID uuid.UUID
 	OwnerID      *uuid.UUID
 	Type         string
 	Name         string
-	Filter       listfilter.Filter
+	Filter       Filter
 	CreatedBy    uuid.UUID
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
@@ -66,26 +76,4 @@ func CheckName(name string) (string, error) {
 		return "", &ValidationError{Fields: []FieldError{{Field: "name", Code: "too_long"}}}
 	}
 	return name, nil
-}
-
-// CheckFilter checks the shape and the limits of a filter to store. Its fields are checked when
-// a list applies it: a view keeps working when an attribute it names is deleted, and says so.
-func CheckFilter(f listfilter.Filter) error {
-	if len(f.Conditions) > listfilter.MaxConditions {
-		return &listfilter.Error{Index: -1, Reason: "too_many_conditions"}
-	}
-	for i, c := range f.Conditions {
-		if c.Field == "" || c.Op == "" {
-			return &listfilter.Error{Index: i, Reason: "required"}
-		}
-		if len(c.Values) > listfilter.MaxValues {
-			return &listfilter.Error{Index: i, Reason: "too_many_values"}
-		}
-		for _, v := range c.Values {
-			if len(v) > listfilter.MaxValueLen {
-				return &listfilter.Error{Index: i, Reason: "invalid_value"}
-			}
-		}
-	}
-	return nil
 }

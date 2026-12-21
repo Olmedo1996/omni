@@ -21,7 +21,7 @@ func (s *Service) CheckTx(ctx context.Context, model string, set map[string]json
 	if !ok {
 		return customattrs.Changes{}, ptenancy.ErrNoTenant
 	}
-	if len(set)+len(unset) > domain.MaxChangesPerRequest {
+	if len(set)+len(unset) > MaxChangesPerRequest {
 		return customattrs.Changes{}, &customattrs.TooManyChangesError{}
 	}
 	m := domain.Model(model)
@@ -36,7 +36,7 @@ func (s *Service) CheckTx(ctx context.Context, model string, set map[string]json
 	for _, d := range defs {
 		byKey[d.Key] = d
 	}
-	return domain.Check(byKey, set, unset)
+	return Check(byKey, set, unset)
 }
 
 // TypesTx gives the type and the option ids of each attribute of the model, in the caller's

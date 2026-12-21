@@ -247,8 +247,8 @@ func Compile(f Filter, fields Fields, b *Builder, now time.Time) (string, error)
 	return strings.Join(parts, " AND "), nil
 }
 
-func needValues(c Condition, min, max int) error {
-	if len(c.Values) < min || (max > 0 && len(c.Values) > max) {
+func needValues(c Condition, least, most int) error {
+	if len(c.Values) < least || (most > 0 && len(c.Values) > most) {
 		return invalid(0, "wrong_value_count")
 	}
 	return nil

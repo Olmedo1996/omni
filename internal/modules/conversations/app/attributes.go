@@ -155,19 +155,19 @@ func (s *Service) SetAttributes(ctx context.Context, id uuid.UUID, r customattrs
 	return out, err
 }
 
-// CountAttributeTx, CountAttributeOptionsTx and PurgeAttributeTx read and clean the values of an
-// attribute in every conversation of the company, in the caller's transaction (the attributes
-// module calls them through bootstrap).
+// CountAttributeTx counts the conversations of the company with a value for the attribute, in the
+// caller's transaction (the attributes module calls it through bootstrap).
 func (s *Service) CountAttributeTx(ctx context.Context, key string) (int64, error) {
 	return s.d.Repo.CountAttribute(ctx, key)
 }
 
-// CountAttributeOptionsTx: see CountAttributeTx.
+// CountAttributeOptionsTx counts the conversations whose value is one of the options, in the caller's
+// transaction.
 func (s *Service) CountAttributeOptionsTx(ctx context.Context, key string, options []string) (int64, error) {
 	return s.d.Repo.CountAttributeOptions(ctx, key, options)
 }
 
-// PurgeAttributeTx: see CountAttributeTx.
+// PurgeAttributeTx removes the attribute from up to limit conversations, in the caller's transaction.
 func (s *Service) PurgeAttributeTx(ctx context.Context, key string, limit int) (int64, error) {
 	return s.d.Repo.PurgeAttribute(ctx, key, limit)
 }

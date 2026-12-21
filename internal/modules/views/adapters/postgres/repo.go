@@ -16,7 +16,6 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/views/adapters/postgres/sqlcgen"
 	"github.com/Olmedo1996/omni/internal/modules/views/app"
 	"github.com/Olmedo1996/omni/internal/modules/views/domain"
-	"github.com/Olmedo1996/omni/internal/platform/listfilter"
 	"github.com/Olmedo1996/omni/internal/platform/tx"
 )
 
@@ -51,7 +50,7 @@ func run[T any](ctx context.Context, what string, fn func(ctx context.Context, q
 }
 
 func toView(r sqlcgen.SavedView) (domain.View, error) {
-	var f listfilter.Filter
+	var f domain.Filter
 	if err := json.Unmarshal(r.Filter, &f); err != nil {
 		return domain.View{}, fmt.Errorf("views: decode filter: %w", err)
 	}
@@ -112,7 +111,7 @@ func (Repo) Insert(ctx context.Context, v domain.View, now time.Time) (domain.Vi
 	r, err := run(ctx, "insert", func(ctx context.Context, q *sqlcgen.Queries) (sqlcgen.SavedView, error) {
 		return q.InsertView(ctx, sqlcgen.InsertViewParams{
 			ID: v.ID, TenantID: v.TenantID, OwnerUserID: v.OwnerID, Type: v.Type, Name: v.Name,
-			Filter: listfilter.Normalize(v.Filter), CreatedBy: v.CreatedBy, Now: now,
+			Filter: encodeFilter(v.Filter), CreatedBy: v.CreatedBy, Now: now,
 		})
 	})
 	if errors.Is(err, domain.ErrNotFound) {
@@ -128,7 +127,7 @@ func (Repo) Insert(ctx context.Context, v domain.View, now time.Time) (domain.Vi
 func (Repo) Update(ctx context.Context, v domain.View, now time.Time) (domain.View, error) {
 	r, err := run(ctx, "update", func(ctx context.Context, q *sqlcgen.Queries) (sqlcgen.SavedView, error) {
 		return q.UpdateView(ctx, sqlcgen.UpdateViewParams{
-			Name: v.Name, Filter: listfilter.Normalize(v.Filter), Now: now, TenantID: v.TenantID, ID: v.ID,
+			Name: v.Name, Filter: encodeFilter(v.Filter), Now: now, TenantID: v.TenantID, ID: v.ID,
 		})
 	})
 	if err != nil {
@@ -146,4 +145,13 @@ func (Repo) Delete(ctx context.Context, tenant, id uuid.UUID) error {
 		err = domain.ErrNotFound
 	}
 	return err
+}
+
+// encodeFilter is the stored JSON of a filter: conditions as an array, never null.
+func encodeFilter(f domain.Filter) []byte {
+	if f.Conditions == nil {
+		f.Conditions = []domain.Condition{}
+	}
+	b, _ := json.Marshal(f) // strings only
+	return b
 }

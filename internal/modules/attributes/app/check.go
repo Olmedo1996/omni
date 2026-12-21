@@ -1,19 +1,20 @@
-package domain
+package app
 
 import (
 	"encoding/json"
 	"errors"
 	"sort"
 
+	"github.com/Olmedo1996/omni/internal/modules/attributes/domain"
 	"github.com/Olmedo1996/omni/internal/platform/customattrs"
 )
 
 // MaxChangesPerRequest caps the keys one request sets or removes.
-const MaxChangesPerRequest = MaxPerModel
+const MaxChangesPerRequest = domain.MaxPerModel
 
 // Check validates a request against the definitions of its model, by key. An empty value
 // becomes a removal. A key both set and removed is invalid.
-func Check(defs map[string]Definition, set map[string]json.RawMessage, unset []string) (customattrs.Changes, error) {
+func Check(defs map[string]domain.Definition, set map[string]json.RawMessage, unset []string) (customattrs.Changes, error) {
 	if len(set)+len(unset) > MaxChangesPerRequest {
 		return customattrs.Changes{}, &customattrs.TooManyChangesError{}
 	}
@@ -40,7 +41,7 @@ func Check(defs map[string]Definition, set map[string]json.RawMessage, unset []s
 		}
 		v, err := d.Value(set[k])
 		switch {
-		case errors.Is(err, ErrEmpty):
+		case errors.Is(err, domain.ErrEmpty):
 			removing[k] = true
 		case err != nil:
 			return customattrs.Changes{}, &customattrs.InvalidValueError{Key: k}
