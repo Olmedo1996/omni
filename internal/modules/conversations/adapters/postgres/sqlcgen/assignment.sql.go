@@ -33,7 +33,7 @@ func (q *Queries) LastReturnedBy(ctx context.Context, arg LastReturnedByParams) 
 }
 
 const listWaiting = `-- name: ListWaiting :many
-SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since FROM conversations
+SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes FROM conversations
 WHERE tenant_id = $1 AND inbox_id = $2 AND assignee_id IS NULL AND status = 'open'
 ORDER BY (CASE priority WHEN 'urgent' THEN 0 WHEN 'high' THEN 1 WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END),
          waiting_since NULLS FIRST, id
@@ -83,6 +83,7 @@ func (q *Queries) ListWaiting(ctx context.Context, arg ListWaitingParams) ([]Con
 			&i.CycleStartedAt,
 			&i.CycleRepliedAt,
 			&i.AwaitingReplySince,
+			&i.CustomAttributes,
 		); err != nil {
 			return nil, err
 		}
@@ -139,7 +140,7 @@ func (q *Queries) Loads(ctx context.Context, arg LoadsParams) ([]LoadsRow, error
 }
 
 const lockActiveOwnedInInbox = `-- name: LockActiveOwnedInInbox :many
-SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since FROM conversations
+SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes FROM conversations
 WHERE tenant_id = $1 AND inbox_id = $2 AND assignee_id = $3 AND status IN ('open', 'pending', 'snoozed')
 ORDER BY id
 FOR UPDATE
@@ -188,6 +189,7 @@ func (q *Queries) LockActiveOwnedInInbox(ctx context.Context, arg LockActiveOwne
 			&i.CycleStartedAt,
 			&i.CycleRepliedAt,
 			&i.AwaitingReplySince,
+			&i.CustomAttributes,
 		); err != nil {
 			return nil, err
 		}
@@ -200,7 +202,7 @@ func (q *Queries) LockActiveOwnedInInbox(ctx context.Context, arg LockActiveOwne
 }
 
 const lockWaiting = `-- name: LockWaiting :one
-SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since FROM conversations
+SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes FROM conversations
 WHERE tenant_id = $1 AND id = $2 AND assignee_id IS NULL AND status = 'open'
 FOR UPDATE SKIP LOCKED
 `
@@ -242,6 +244,7 @@ func (q *Queries) LockWaiting(ctx context.Context, arg LockWaitingParams) (Conve
 		&i.CycleStartedAt,
 		&i.CycleRepliedAt,
 		&i.AwaitingReplySince,
+		&i.CustomAttributes,
 	)
 	return i, err
 }

@@ -37,6 +37,8 @@ export interface Contact extends ContactSummary {
   /** Set when the contact was merged into another one (spec 0037): its page leads there. */
   mergedIntoId: string | null;
   mergedAt: Date | null;
+  /** Its custom attribute values (spec 0038): key → number, boolean or string. */
+  customAttributes: Record<string, unknown>;
 }
 
 export interface ContactPage {
@@ -52,6 +54,8 @@ export interface ContactQuery {
   sort: ContactSort;
   blocked: boolean;
   deleted: boolean;
+  /** The filter of spec 0038 as JSON. */
+  filter?: string;
 }
 
 /** Fields of a contact a person can type. An empty string clears the field. */
@@ -83,6 +87,8 @@ export type EventKind =
   | 'restored'
   | 'restored_by_message'
   | 'erased'
+  /** Custom attribute values changed (spec 0038); `fields` names their keys. */
+  | 'attributes_changed'
   | 'merged'
   | 'unmerged';
 

@@ -183,6 +183,8 @@ type Repository interface {
 	// AtRisk lists the conversations whose running SLA has a target missed or due before
 	// soon that still waits on the company, at most limit.
 	AtRisk(ctx context.Context, soon time.Time, limit int) ([]uuid.UUID, error)
+	// Breached lists the conversations whose running SLA missed a target (spec 0038).
+	Breached(ctx context.Context, limit int) ([]uuid.UUID, error)
 
 	ReportTotals(ctx context.Context, f ReportFilter) (ReportTotals, error)
 	ReportMisses(ctx context.Context, f ReportFilter, limit int) ([]ReportMiss, error)

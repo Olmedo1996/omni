@@ -28,8 +28,11 @@ func conversationsModule() Module {
 		Seed: seedConversations,
 		Operations: []Operation{
 			{ID: "listConversations", Class: Tenant,
-				PathIDs:    map[string]Ref{"inbox_id": inbox, "contact_id": contact, "team_id": team},
-				Plain:      map[string]string{"status": "open", "assignee": "me", "team": "mine", "sla": "at_risk", "cursor": "", "limit": "10"},
+				PathIDs: map[string]Ref{"inbox_id": inbox, "contact_id": contact, "team_id": team},
+				Plain: map[string]string{"status": "open", "assignee": "me", "team": "mine", "sla": "at_risk", "cursor": "", "limit": "10",
+					// Spec 0038: ids in a filter only narrow the person's own list, which is bounded
+					// by the inboxes they see; another company's ids match nothing.
+					"filter": `{"conditions":[{"field":"priority","op":"is","values":["none","high"]}]}`},
 				Rejections: map[string]Rejection{"inbox_id": emptyList, "contact_id": emptyList, "team_id": emptyList}},
 			{ID: "countConversations", Class: Tenant},
 			{ID: "listConversationTags", Class: Tenant},

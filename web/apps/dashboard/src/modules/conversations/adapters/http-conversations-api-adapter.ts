@@ -201,6 +201,7 @@ function toConversation(res: Res, c: unknown): Conversation {
         }
       : {}),
     sla: toSla(c.sla),
+    customAttributes: isRec(c.custom_attributes) ? c.custom_attributes : {},
     ...(isRec(c.visitor)
       ? {
           visitor: {
@@ -399,12 +400,18 @@ const etag = (version: number) => ({ headers: { 'If-Match': `"${version}"` } });
 const PAGE = 30;
 
 export class HttpConversationsApiAdapter implements ConversationsApiPort {
-  async list(filter: ConversationFilter, team: TeamScope | null, cursor: string | null): Promise<ConversationPage> {
+  async list(
+    filter: ConversationFilter,
+    team: TeamScope | null,
+    cursor: string | null,
+    advanced?: string,
+  ): Promise<ConversationPage> {
     const res = await listConversations({
       ...filterParams(filter),
       ...teamParams(team),
       limit: PAGE,
       ...(cursor ? { cursor } : {}),
+      ...(advanced ? { filter: advanced } : {}),
     });
     ensure(res, 200);
     const d = res.data as unknown;

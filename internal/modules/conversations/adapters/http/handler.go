@@ -11,7 +11,9 @@ import (
 
 	"github.com/Olmedo1996/omni/internal/modules/conversations/app"
 	"github.com/Olmedo1996/omni/internal/modules/conversations/domain"
+	"github.com/Olmedo1996/omni/internal/platform/customattrs"
 	"github.com/Olmedo1996/omni/internal/platform/httpx"
+	"github.com/Olmedo1996/omni/internal/platform/listfilter"
 )
 
 // MaxBodyBytes is the largest request body: a message body is 20000 characters at most.
@@ -36,6 +38,7 @@ type UseCases interface {
 	Messages(ctx context.Context, conversation uuid.UUID, before int64, limit int) ([]domain.Message, bool, error)
 	SetPriority(ctx context.Context, id uuid.UUID, p domain.Priority, version int32) (app.View, error)
 	SetTags(ctx context.Context, id uuid.UUID, tags []string) (app.View, error)
+	SetAttributes(ctx context.Context, id uuid.UUID, r customattrs.Request) (app.View, error)
 	SetTeam(ctx context.Context, id, team uuid.UUID, version int32) (app.View, error)
 	TagSuggestions(ctx context.Context) ([]app.TagUse, error)
 	Bulk(ctx context.Context, r app.BulkRequest) (app.BulkResult, error)
@@ -57,6 +60,12 @@ func ToHTTP(err error) error {
 	var he *httpx.Error
 	if errors.As(err, &he) {
 		return he
+	}
+	if e, ok := customattrs.HTTPError(err); ok {
+		return e
+	}
+	if e, ok := listfilter.HTTPError(err); ok {
+		return e
 	}
 	for _, m := range []struct {
 		err    error
@@ -136,6 +145,10 @@ func toConversation(v app.View) Conversation {
 		ResolvedAt: v.ResolvedAt, CreatedAt: v.CreatedAt,
 		Priority: ConversationPriority(v.Priority), Tags: v.Tags, LastMessagePreview: v.LastMessagePreview,
 		FirstReplyAt: v.FirstReplyAt, TeamId: v.TeamID, SnoozedUntil: v.SnoozedUntil,
+		CustomAttributes: v.CustomAttributes,
+	}
+	if out.CustomAttributes == nil {
+		out.CustomAttributes = AttributeValues{}
 	}
 	if out.Tags == nil {
 		out.Tags = []string{}
@@ -225,6 +238,13 @@ func (s *Server) ListConversations(ctx context.Context, req ListConversationsReq
 	}
 	if p.Sla != nil && *p.Sla == AtRisk {
 		f.SLAAtRisk = true
+	}
+	if p.Filter != nil {
+		filter, err := listfilter.Parse(*p.Filter)
+		if err != nil {
+			return nil, ToHTTP(err)
+		}
+		f.Filter = filter
 	}
 	if p.Limit != nil {
 		f.Limit = *p.Limit
@@ -341,6 +361,10 @@ func (s *Server) ListConversationEvents(ctx context.Context, req ListConversatio
 			Id: e.ID, Kind: ConversationEventKind(e.Kind), ActorType: ConversationEventActorType(e.ActorType),
 			ActorId: e.ActorID, TargetId: e.TargetID, CreatedAt: e.CreatedAt, ActiveCount: e.ActiveCount,
 			ActorLabel: e.ActorLabel,
+		}
+		if len(e.Fields) > 0 {
+			fields := e.Fields
+			out.Items[i].Fields = &fields
 		}
 		if e.Reason != "" {
 			r := ConversationEventReason(e.Reason)
@@ -572,6 +596,30 @@ func (s *Server) SetConversationTags(ctx context.Context, req SetConversationTag
 		return nil, ToHTTP(err)
 	}
 	return SetConversationTags200JSONResponse(toConversation(v)), nil
+}
+
+// SetConversationAttributes implements PATCH /api/v1/conversations/{id}/attributes.
+func (s *Server) SetConversationAttributes(ctx context.Context, req SetConversationAttributesRequestObject) (SetConversationAttributesResponseObject, error) {
+	if req.Body == nil {
+		return nil, httpx.BadRequest("A JSON body is required.")
+	}
+	var set map[string]any
+	var unset []string
+	if req.Body.Set != nil {
+		set = *req.Body.Set
+	}
+	if req.Body.Unset != nil {
+		unset = *req.Body.Unset
+	}
+	r, err := customattrs.RequestFrom(set, unset)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	v, err := s.uc.SetAttributes(ctx, req.Id, r)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return SetConversationAttributes200JSONResponse(toConversation(v)), nil
 }
 
 // ListConversationTags implements GET /api/v1/conversations/tags.

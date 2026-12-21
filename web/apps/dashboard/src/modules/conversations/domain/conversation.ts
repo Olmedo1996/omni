@@ -67,6 +67,8 @@ export interface Conversation {
   visitor?: WidgetVisitor;
   /** The SLA it runs now (spec 0034); null when none. */
   sla: ConversationSla | null;
+  /** Its custom attribute values (spec 0038): key → number, boolean or string. */
+  customAttributes: Record<string, unknown>;
 }
 
 /** The targets of an SLA (spec 0034). */
@@ -360,6 +362,14 @@ export function mapLinks(l: Location): { osm: string; google: string } {
 }
 
 export type ConversationFilter = 'mine' | 'unassigned' | 'open' | 'resolved' | 'at_risk';
+
+/** What the inbox keeps in its address while one moves between conversations. */
+export interface InboxSearch {
+  team?: string;
+  /** The filter of spec 0038 as JSON, and the saved view it came from. */
+  filter?: string;
+  view?: string;
+}
 
 /** The numbers shown on the tabs; the at-risk view (spec 0034) has none. */
 export type ConversationCounts = Record<Exclude<ConversationFilter, 'at_risk'>, number>;

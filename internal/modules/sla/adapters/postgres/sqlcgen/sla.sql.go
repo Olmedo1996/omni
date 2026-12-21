@@ -88,6 +88,36 @@ func (q *Queries) AtRisk(ctx context.Context, arg AtRiskParams) ([]uuid.UUID, er
 	return items, nil
 }
 
+const breached = `-- name: Breached :many
+SELECT conversation_id FROM conversation_slas
+WHERE ended_at IS NULL
+  AND (first_response_status = 'missed' OR next_response_status = 'missed' OR resolution_status = 'missed')
+ORDER BY conversation_id
+LIMIT $1
+`
+
+// Spec 0038: the conversations whose running SLA already missed a target (the filter "sla is
+// breached").
+func (q *Queries) Breached(ctx context.Context, rowLimit int32) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, breached, rowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var conversation_id uuid.UUID
+		if err := rows.Scan(&conversation_id); err != nil {
+			return nil, err
+		}
+		items = append(items, conversation_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const closePauses = `-- name: ClosePauses :exec
 UPDATE sla_pauses SET ended_at = $1 WHERE conversation_sla_id = $2 AND ended_at IS NULL
 `

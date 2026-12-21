@@ -160,6 +160,7 @@ function toContact(res: Res, data: unknown = res.data): Contact {
     updatedAt: date(res, c.updated_at),
     mergedIntoId: nullableStr(c.merged_into_id),
     mergedAt: str(c.merged_at) ? new Date(c.merged_at) : null,
+    customAttributes: isRec(c.custom_attributes) && !Array.isArray(c.custom_attributes) ? c.custom_attributes : {},
   };
 }
 
@@ -195,6 +196,7 @@ const KINDS: readonly EventKind[] = [
   'restored',
   'restored_by_message',
   'erased',
+  'attributes_changed',
   'merged',
   'unmerged',
 ];
@@ -220,6 +222,7 @@ export class HttpContactsApiAdapter implements ContactsApiPort {
       ...(query.blocked ? { blocked: true } : {}),
       ...(query.deleted ? { deleted: true } : {}),
       ...(cursor ? { cursor } : {}),
+      ...(query.filter ? { filter: query.filter } : {}),
     });
     ensureStatus(res, 200);
     const p = page(res);

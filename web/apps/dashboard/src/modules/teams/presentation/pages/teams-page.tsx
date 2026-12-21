@@ -10,12 +10,15 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useActiveTenant } from '@/modules/tenancy';
+import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
 
 import { TeamForm } from '../components/team-form';
 import { useCreateTeam } from '../hooks/mutations';
 import { useTeams } from '../hooks/queries';
 import { errorMessage, fieldErrors } from '../view-models/messages';
+
+loadLazyTexts();
 
 /** /settings/teams (spec 0019 §8): the teams of the company; admins create and open each one. */
 export function TeamsPage() {

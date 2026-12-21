@@ -1,0 +1,141 @@
+attributes:
+  get:
+    operationId: listAttributes
+    summary: 'Custom attributes'
+    description: 'The custom attribute definitions of the company (spec 0038), by model and name. Every member sees them, to show and fill the values.'
+    tags:
+    - attributes
+    parameters:
+    - name: model
+      in: query
+      required: false
+      schema:
+        $ref: ../schemas/attributes.yaml#/AttributeModel
+    responses:
+      '200':
+        description: 'The definitions.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/attributes.yaml#/AttributeDefinitionList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+  post:
+    operationId: createAttribute
+    summary: 'Create a custom attribute'
+    description: 'Permission attributes.manage (administrators). Requires X-CSRF-Token. At most 50 per model. Codes: attribute_key_taken (409), reserved_attribute_key and attribute_limit_reached (422).'
+    tags:
+    - attributes
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/attributes.yaml#/CreateAttributeRequest
+    responses:
+      '201':
+        description: 'The definition.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/attributes.yaml#/AttributeDefinition
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '409':
+        $ref: ../responses/errors.yaml#/Conflict
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+
+attribute:
+  patch:
+    operationId: updateAttribute
+    summary: 'Edit a custom attribute'
+    description: 'Permission attributes.manage. Requires X-CSRF-Token. The name, the description and the options of a list change; the key and the type never do. Codes: version_conflict and attribute_option_in_use (409, with meta.count).'
+    tags:
+    - attributes
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/attributes.yaml#/UpdateAttributeRequest
+    responses:
+      '200':
+        description: 'The definition.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/attributes.yaml#/AttributeDefinition
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/Conflict
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+  delete:
+    operationId: deleteAttribute
+    summary: 'Delete a custom attribute'
+    description: 'Permission attributes.manage. Requires X-CSRF-Token. Its values are removed from every contact or conversation of the company by a background job; meanwhile the key is no longer shown nor accepted.'
+    tags:
+    - attributes
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204':
+        description: 'Deleted.'
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+
+attributeUsage:
+  get:
+    operationId: getAttributeUsage
+    summary: 'Values of a custom attribute'
+    description: 'Permission attributes.manage. How many values deleting the attribute would remove.'
+    tags:
+    - attributes
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: 'The count.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/attributes.yaml#/AttributeUsage
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound

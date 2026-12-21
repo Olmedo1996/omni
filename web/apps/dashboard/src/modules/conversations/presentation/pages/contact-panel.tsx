@@ -1,17 +1,19 @@
 import { FormError } from '@omni/ui/components/form-alert';
 import { SelectField } from '@omni/ui/components/select-field';
 import { Skeleton } from '@omni/ui/components/skeleton';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { MailIcon, PhoneIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { contactDisplayName, useContact } from '@/modules/contacts';
+import { AttributesSection } from '@/modules/attributes';
+import { CONTACTS_KEY, contactDisplayName, useContact } from '@/modules/contacts';
 import { ConversationMacros } from '@/modules/replies';
 
 import { type Conversation, PRIORITIES, type Priority } from '../../domain/conversation';
 import { TagsEditor } from '../components/tags-editor';
 import { useSetPriority, useSetTags, useSetTeam } from '../hooks/mutations';
-import { useTagSuggestions } from '../hooks/queries';
+import { CONVERSATIONS_KEY, useTagSuggestions } from '../hooks/queries';
 import { useDateText } from '../view-models/dates';
 import { errorMessage } from '../view-models/messages';
 import { TeamSelect } from './team-select';
@@ -25,14 +27,29 @@ export function ContactPanel({ conversation, onResolved }: { conversation: Conve
     <div className="flex flex-col divide-y">
       <ContactSection contactId={conversation.contactId} />
       <ActionsSection c={conversation} />
+      <ConversationAttributes c={conversation} />
       <ConversationMacros key={conversation.id} conversationId={conversation.id} onResolved={onResolved} />
       <InformationSection c={conversation} />
     </div>
   );
 }
 
+/** The conversation's custom attributes (spec 0038 §9), under the actions. */
+function ConversationAttributes({ c }: { c: Conversation }) {
+  const qc = useQueryClient();
+  return (
+    <AttributesSection
+      model="conversation"
+      id={c.id}
+      values={c.customAttributes}
+      onSaved={() => void qc.invalidateQueries({ queryKey: [...CONVERSATIONS_KEY, 'detail', c.id] })}
+    />
+  );
+}
+
 function ContactSection({ contactId }: { contactId: string }) {
   const { t } = useTranslation();
+  const qc = useQueryClient();
   const q = useContact(contactId);
   if (q.isPending) {
     return (
@@ -67,6 +84,15 @@ function ContactSection({ contactId }: { contactId: string }) {
       >
         {t('conversations.contact.open')}
       </Link>
+      {/* The contact's custom attributes (spec 0038 §9), edited here too. */}
+      <div className="-mx-4 -mb-4">
+        <AttributesSection
+          model="contact"
+          id={c.id}
+          values={c.customAttributes}
+          onSaved={() => void qc.invalidateQueries({ queryKey: [...CONTACTS_KEY, 'detail', c.id] })}
+        />
+      </div>
     </section>
   );
 }

@@ -25,7 +25,9 @@ func contactsModule() Module {
 		Name: "contacts",
 		Seed: seedContacts,
 		Operations: []Operation{
-			{ID: "listContacts", Class: Tenant, Plain: map[string]string{"q": "contact", "sort": "name", "limit": "10", "deleted": "false", "blocked": "false", "cursor": ""}},
+			{ID: "listContacts", Class: Tenant, Plain: map[string]string{"q": "contact", "sort": "name", "limit": "10", "deleted": "false", "blocked": "false", "cursor": "",
+				// Spec 0038: a filter only narrows the company's own list; ids in it are never looked up.
+				"filter": `{"conditions":[{"field":"blocked","op":"is","values":["false"]}]}`}},
 			{ID: "blockContact", Class: Tenant, PathIDs: map[string]Ref{"id": contact},
 				Body: func(c Company) map[string]any { return map[string]any{"reason": c.Mark + " spam"} }},
 			{ID: "unblockContact", Class: Tenant, PathIDs: map[string]Ref{"id": blocked}},

@@ -55,6 +55,8 @@ type Conversation struct {
 	WaitingReason string
 	// Spec 0031: until when a snoozed conversation waits; nil otherwise.
 	SnoozedUntil *time.Time
+	// Spec 0038: the custom attribute values, by key (never nil once read).
+	CustomAttributes map[string]any
 }
 
 // Priority of a conversation, set by agents. It does not change the order of the list.
@@ -153,6 +155,8 @@ const (
 	// Spec 0031: snoozed until a time, and an automation rule acted (TargetID is the rule).
 	EventSnoozed           = "snoozed"
 	EventAutomationApplied = "automation_applied"
+	// Spec 0038: custom attribute values changed (Fields names the keys, never the values).
+	EventAttributesChanged = "attributes_changed"
 )
 
 // Reasons of EventReturnedToQueue (spec 0027).
@@ -184,6 +188,8 @@ type Event struct {
 	ActiveCount *int
 	// ActorLabel is the name of the rule when ActorType is automation (spec 0031).
 	ActorLabel *string
+	// Fields are the keys of an EventAttributesChanged (spec 0038).
+	Fields []string
 }
 
 // Errors of the use cases.

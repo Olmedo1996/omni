@@ -75,6 +75,9 @@ func (c *Client) sees(e domain.Event) bool {
 	if e.Type == domain.NotificationChanged {
 		return e.UserID == c.User // only the person whose notifications changed (spec 0030)
 	}
+	if domain.CompanyWide(e.Type) {
+		return true // definitions and shared views every member uses (spec 0038)
+	}
 	if e.Type == domain.ConversationTyping && e.Actor != domain.ActorVisitor {
 		return false // an agent hears the visitor writing, not the other agents
 	}

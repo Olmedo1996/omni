@@ -73,6 +73,15 @@ tags:
     description: |
       Basic reports and live metrics (spec 0033): conversations now, the summary, series and
       tables of a range of days from daily aggregates, and each person's own metrics.
+  - name: attributes
+    description: |
+      Custom attributes (spec 0038): the definitions of extra fields of contacts and
+      conversations (text, number, date, list, checkbox, link). Values are set on the contact or
+      the conversation.
+  - name: views
+    description: |
+      Saved views (spec 0038): named filters of the inbox and of the contacts list, personal or
+      shared with the whole company by an administrator.
   - name: sla
     description: |
       SLA (spec 0034): policies with first response, next response and resolution targets,
@@ -355,6 +364,20 @@ paths:
     $ref: "./paths/reports.yaml#/reportsMe"
   /api/v1/reports/sla:
     $ref: "./paths/sla.yaml#/reportsSla"
+  /api/v1/attributes:
+    $ref: "./paths/attributes.yaml#/attributes"
+  /api/v1/attributes/{id}:
+    $ref: "./paths/attributes.yaml#/attribute"
+  /api/v1/attributes/{id}/usage:
+    $ref: "./paths/attributes.yaml#/attributeUsage"
+  /api/v1/contacts/{id}/attributes:
+    $ref: "./paths/contacts.yaml#/contactAttributes"
+  /api/v1/conversations/{id}/attributes:
+    $ref: "./paths/conversations.yaml#/conversationAttributes"
+  /api/v1/views:
+    $ref: "./paths/views.yaml#/views"
+  /api/v1/views/{id}:
+    $ref: "./paths/views.yaml#/view"
   /api/v1/sla-policies:
     $ref: "./paths/sla.yaml#/slaPolicies"
   /api/v1/sla-policies/{id}:
@@ -709,6 +732,42 @@ components:
       $ref: "./schemas/search.yaml#/SearchSectionError"
     SearchOverview:
       $ref: "./schemas/search.yaml#/SearchOverview"
+    AttributeModel:
+      $ref: "./schemas/attributes.yaml#/AttributeModel"
+    AttributeType:
+      $ref: "./schemas/attributes.yaml#/AttributeType"
+    AttributeOption:
+      $ref: "./schemas/attributes.yaml#/AttributeOption"
+    AttributeOptionInput:
+      $ref: "./schemas/attributes.yaml#/AttributeOptionInput"
+    AttributeDefinition:
+      $ref: "./schemas/attributes.yaml#/AttributeDefinition"
+    AttributeDefinitionList:
+      $ref: "./schemas/attributes.yaml#/AttributeDefinitionList"
+    CreateAttributeRequest:
+      $ref: "./schemas/attributes.yaml#/CreateAttributeRequest"
+    UpdateAttributeRequest:
+      $ref: "./schemas/attributes.yaml#/UpdateAttributeRequest"
+    AttributeUsage:
+      $ref: "./schemas/attributes.yaml#/AttributeUsage"
+    AttributeValues:
+      $ref: "./schemas/attributes.yaml#/AttributeValues"
+    AttributeValuesChange:
+      $ref: "./schemas/attributes.yaml#/AttributeValuesChange"
+    ViewType:
+      $ref: "./schemas/views.yaml#/ViewType"
+    FilterCondition:
+      $ref: "./schemas/views.yaml#/FilterCondition"
+    ListFilter:
+      $ref: "./schemas/views.yaml#/ListFilter"
+    SavedView:
+      $ref: "./schemas/views.yaml#/SavedView"
+    SavedViewList:
+      $ref: "./schemas/views.yaml#/SavedViewList"
+    CreateViewRequest:
+      $ref: "./schemas/views.yaml#/CreateViewRequest"
+    UpdateViewRequest:
+      $ref: "./schemas/views.yaml#/UpdateViewRequest"
     SlaPolicy:
       $ref: "./schemas/sla.yaml#/SlaPolicy"
     SlaPolicyList:

@@ -8,13 +8,16 @@
 // the inbox settings too: only their own pages use them. So do search (spec 0032), reports
 // (spec 0033), SLA (spec 0034), the email card and composer (spec 0035) and two-step sign-in
 // (spec 0036), which loads with the login, profile, members and sign-in settings pages, and
-// contact merging (spec 0037), which loads with the contact page.
+// contact merging (spec 0037), which loads with the contact page. The team settings pages'
+// texts too: only the menu's ship with the app. Custom attributes and saved views (spec 0038)
+// load with their settings page, the inbox, the contacts pages and the views in the menu.
 // The page imports `loadLazyTexts` from this file's module and calls it at module level, so
 // the texts are there before its first render, in both languages.
 import i18n from './index';
 
 import { assignment as enAssignment } from './locales/en/assignment';
 import { attachments as enAttachments } from './locales/en/attachments';
+import { attributes as enAttributes } from './locales/en/attributes';
 import { automations as enAutomations } from './locales/en/automations';
 import { bulk as enBulk } from './locales/en/bulk';
 import { contactMerge as enContactMerge } from './locales/en/contact-merge';
@@ -29,9 +32,11 @@ import { reports as enReports } from './locales/en/reports';
 import { search as enSearch } from './locales/en/search';
 import { sla as enSla } from './locales/en/sla';
 import { ssoSettings as enSsoSettings } from './locales/en/sso-settings';
+import { teamsSettings as enTeamsSettings } from './locales/en/teams-settings';
 import { webchat as enWebchat } from './locales/en/webchat';
 import { assignment as esAssignment } from './locales/es/assignment';
 import { attachments as esAttachments } from './locales/es/attachments';
+import { attributes as esAttributes } from './locales/es/attributes';
 import { automations as esAutomations } from './locales/es/automations';
 import { bulk as esBulk } from './locales/es/bulk';
 import { contactMerge as esContactMerge } from './locales/es/contact-merge';
@@ -46,6 +51,7 @@ import { reports as esReports } from './locales/es/reports';
 import { search as esSearch } from './locales/es/search';
 import { sla as esSla } from './locales/es/sla';
 import { ssoSettings as esSsoSettings } from './locales/es/sso-settings';
+import { teamsSettings as esTeamsSettings } from './locales/es/teams-settings';
 import { webchat as esWebchat } from './locales/es/webchat';
 
 export const lazyTexts = {
@@ -67,6 +73,9 @@ export const lazyTexts = {
     email: esEmail,
     mfa: esMfa,
     contactMerge: esContactMerge,
+    // Merged into `teams`, whose menu texts ship with the app.
+    teams: esTeamsSettings,
+    attributes: esAttributes,
   },
   en: {
     ssoSettings: enSsoSettings,
@@ -86,6 +95,8 @@ export const lazyTexts = {
     email: enEmail,
     mfa: enMfa,
     contactMerge: enContactMerge,
+    teams: enTeamsSettings,
+    attributes: enAttributes,
   },
 };
 

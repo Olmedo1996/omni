@@ -9,11 +9,12 @@ export const CONVERSATIONS_KEY = ['conversations'] as const;
 /** How often the detail of a web chat looks again whether its visitor is connected (spec 0028). */
 const VISITOR_REFRESH = 60_000;
 
-export function useConversationList(filter: ConversationFilter, team: TeamScope | null) {
+/** `advanced` is the filter of spec 0038 as JSON, as the address has it. */
+export function useConversationList(filter: ConversationFilter, team: TeamScope | null, advanced?: string) {
   const c = useContainer();
   return useInfiniteQuery({
-    queryKey: [...CONVERSATIONS_KEY, 'list', filter, teamScopeParam(team) ?? 'all'],
-    queryFn: ({ pageParam }) => c.conversations.list(filter, team, pageParam),
+    queryKey: [...CONVERSATIONS_KEY, 'list', filter, teamScopeParam(team) ?? 'all', advanced ?? ''],
+    queryFn: ({ pageParam }) => c.conversations.list(filter, team, pageParam, advanced),
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.nextCursor,
   });

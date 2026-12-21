@@ -214,6 +214,7 @@ func (e ConversationEventActorType) Valid() bool {
 // Defines values for ConversationEventKind.
 const (
 	ConversationEventKindAssigned          ConversationEventKind = "assigned"
+	ConversationEventKindAttributesChanged ConversationEventKind = "attributes_changed"
 	ConversationEventKindAutoAssigned      ConversationEventKind = "auto_assigned"
 	ConversationEventKindAutomationApplied ConversationEventKind = "automation_applied"
 	ConversationEventKindClaimed           ConversationEventKind = "claimed"
@@ -232,6 +233,8 @@ const (
 func (e ConversationEventKind) Valid() bool {
 	switch e {
 	case ConversationEventKindAssigned:
+		return true
+	case ConversationEventKindAttributesChanged:
 		return true
 	case ConversationEventKindAutoAssigned:
 		return true
@@ -663,6 +666,15 @@ type AssignConversationRequest struct {
 // AttachmentKind The class of a file (spec 0029 §5.3).
 type AttachmentKind string
 
+// AttributeValues The custom attribute values: the key of each attribute with a value, and the value as its JSON type (number, boolean or string; a list stores the option id).
+type AttributeValues map[string]any
+
+// AttributeValuesChange Sets and removes custom attribute values; keys not named stay as they are. An empty value ("" or null) removes the key.
+type AttributeValuesChange struct {
+	Set   *map[string]any `json:"set,omitempty"`
+	Unset *[]string       `json:"unset,omitempty"`
+}
+
 // BulkAction One action for every conversation. Only the fields of its type are read: assign takes user_id (null or absent = nobody; it may be the person who asks), set_team takes team_id (null or absent = no team), add_tags and remove_tags take tags, set_priority takes priority, apply_macro takes macro_id and macro_version.
 type BulkAction struct {
 	MacroId      *openapi_types.UUID   `json:"macro_id,omitempty"`
@@ -749,6 +761,9 @@ type Conversation struct {
 	ContactId openapi_types.UUID `json:"contact_id"`
 	CreatedAt time.Time          `json:"created_at"`
 
+	// CustomAttributes The custom attribute values: the key of each attribute with a value, and the value as its JSON type (number, boolean or string; a list stores the option id).
+	CustomAttributes AttributeValues `json:"custom_attributes"`
+
 	// FirstReplyAt When a person first answered the contact; absent until then.
 	FirstReplyAt   *time.Time         `json:"first_reply_at,omitempty"`
 	Id             openapi_types.UUID `json:"id"`
@@ -827,8 +842,11 @@ type ConversationEvent struct {
 	ActorLabel *string                    `json:"actor_label,omitempty"`
 	ActorType  ConversationEventActorType `json:"actor_type"`
 	CreatedAt  time.Time                  `json:"created_at"`
-	Id         openapi_types.UUID         `json:"id"`
-	Kind       ConversationEventKind      `json:"kind"`
+
+	// Fields Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values).
+	Fields *[]string             `json:"fields,omitempty"`
+	Id     openapi_types.UUID    `json:"id"`
+	Kind   ConversationEventKind `json:"kind"`
 
 	// Reason Spec 0027. Why a returned_to_queue happened.
 	Reason *ConversationEventReason `json:"reason,omitempty"`
@@ -1280,9 +1298,12 @@ type ListConversationsParams struct {
 	Team *ListConversationsParamsTeam `form:"team,omitempty" json:"team,omitempty"`
 
 	// Sla Spec 0034. at_risk = only the conversations whose SLA has a target missed or due within 15 minutes that still waits on the company.
-	Sla    *ListConversationsParamsSla `form:"sla,omitempty" json:"sla,omitempty"`
-	Cursor *string                     `form:"cursor,omitempty" json:"cursor,omitempty"`
-	Limit  *int                        `form:"limit,omitempty" json:"limit,omitempty"`
+	Sla *ListConversationsParamsSla `form:"sla,omitempty" json:"sla,omitempty"`
+
+	// Filter Spec 0038. A filter as JSON, {"conditions":[{"field","op","values"}]}: conditions on different fields must all hold, the values of one condition are alternatives. A condition on a custom attribute that no longer exists is left out. At most 15 conditions of 50 values. 422 invalid_filter names the condition in fields (filter.conditions.N) with a reason.
+	Filter *string `form:"filter,omitempty" json:"filter,omitempty"`
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListConversationsParamsStatus defines parameters for ListConversations.
@@ -1357,6 +1378,9 @@ type BulkConversationsJSONRequestBody = BulkRequest
 // AssignConversationJSONRequestBody defines body for AssignConversation for application/json ContentType.
 type AssignConversationJSONRequestBody = AssignConversationRequest
 
+// SetConversationAttributesJSONRequestBody defines body for SetConversationAttributes for application/json ContentType.
+type SetConversationAttributesJSONRequestBody = AttributeValuesChange
+
 // SendConversationMessageJSONRequestBody defines body for SendConversationMessage for application/json ContentType.
 type SendConversationMessageJSONRequestBody = SendMessageRequest
 
@@ -1398,6 +1422,9 @@ type ServerInterface interface {
 	// AssignConversation Assign, transfer or release a conversation
 	// (PUT /api/v1/conversations/{id}/assignee)
 	AssignConversation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params AssignConversationParams)
+	// SetConversationAttributes Set or remove custom attribute values of a conversation
+	// (PATCH /api/v1/conversations/{id}/attributes)
+	SetConversationAttributes(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// ClaimConversation Take a conversation ("Tomar")
 	// (POST /api/v1/conversations/{id}/claim)
 	ClaimConversation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -1478,6 +1505,12 @@ func (_ Unimplemented) GetConversation(w http.ResponseWriter, r *http.Request, i
 // AssignConversation Assign, transfer or release a conversation
 // (PUT /api/v1/conversations/{id}/assignee)
 func (_ Unimplemented) AssignConversation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params AssignConversationParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetConversationAttributes Set or remove custom attribute values of a conversation
+// (PATCH /api/v1/conversations/{id}/attributes)
+func (_ Unimplemented) SetConversationAttributes(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1662,6 +1695,19 @@ func (siw *ServerInterfaceWrapper) ListConversations(w http.ResponseWriter, r *h
 		return
 	}
 
+	// ------------- Optional query parameter "filter" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "filter", r.URL.Query(), &params.Filter, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "filter"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "filter", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "cursor" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -1822,6 +1868,32 @@ func (siw *ServerInterfaceWrapper) AssignConversation(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AssignConversation(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetConversationAttributes operation middleware
+func (siw *ServerInterfaceWrapper) SetConversationAttributes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetConversationAttributes(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2447,6 +2519,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/conversations/{id}/messages/{message_id}/email", wrapper.GetConversationMessageEmail)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/conversations/{id}/attributes", wrapper.SetConversationAttributes)
 	})
 
 	return r
@@ -3439,6 +3514,150 @@ type AssignConversation503ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response AssignConversation503ApplicationProblemPlusJSONResponse) VisitAssignConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationAttributesRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *SetConversationAttributesJSONRequestBody
+}
+
+type SetConversationAttributesResponseObject interface {
+	VisitSetConversationAttributesResponse(w http.ResponseWriter) error
+}
+
+type SetConversationAttributes200JSONResponse Conversation
+
+func (response SetConversationAttributes200JSONResponse) VisitSetConversationAttributesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationAttributes401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationAttributes401ApplicationProblemPlusJSONResponse) VisitSetConversationAttributesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationAttributes403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationAttributes403ApplicationProblemPlusJSONResponse) VisitSetConversationAttributesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationAttributes404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationAttributes404ApplicationProblemPlusJSONResponse) VisitSetConversationAttributesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationAttributes409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationAttributes409ApplicationProblemPlusJSONResponse) VisitSetConversationAttributesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationAttributes422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationAttributes422ApplicationProblemPlusJSONResponse) VisitSetConversationAttributesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationAttributes429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationAttributes429ApplicationProblemPlusJSONResponse) VisitSetConversationAttributesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetConversationAttributes503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response SetConversationAttributes503ApplicationProblemPlusJSONResponse) VisitSetConversationAttributesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
@@ -5257,6 +5476,9 @@ type StrictServerInterface interface {
 	// AssignConversation Assign, transfer or release a conversation
 	// (PUT /api/v1/conversations/{id}/assignee)
 	AssignConversation(ctx context.Context, request AssignConversationRequestObject) (AssignConversationResponseObject, error)
+	// SetConversationAttributes Set or remove custom attribute values of a conversation
+	// (PATCH /api/v1/conversations/{id}/attributes)
+	SetConversationAttributes(ctx context.Context, request SetConversationAttributesRequestObject) (SetConversationAttributesResponseObject, error)
 	// ClaimConversation Take a conversation ("Tomar")
 	// (POST /api/v1/conversations/{id}/claim)
 	ClaimConversation(ctx context.Context, request ClaimConversationRequestObject) (ClaimConversationResponseObject, error)
@@ -5526,6 +5748,39 @@ func (sh *strictHandler) AssignConversation(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AssignConversationResponseObject); ok {
 		if err := validResponse.VisitAssignConversationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetConversationAttributes operation middleware
+func (sh *strictHandler) SetConversationAttributes(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request SetConversationAttributesRequestObject
+
+	request.Id = id
+
+	var body SetConversationAttributesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetConversationAttributes(ctx, request.(SetConversationAttributesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetConversationAttributes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetConversationAttributesResponseObject); ok {
+		if err := validResponse.VisitSetConversationAttributesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

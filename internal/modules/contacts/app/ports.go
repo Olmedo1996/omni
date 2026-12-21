@@ -10,6 +10,8 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/contacts/domain"
+	"github.com/Olmedo1996/omni/internal/platform/customattrs"
+	"github.com/Olmedo1996/omni/internal/platform/listfilter"
 )
 
 // Perm is a permission of this module. The adapter maps it to the one of tenancy.
@@ -135,6 +137,14 @@ type ListFilter struct {
 	Limit   int
 }
 
+// AdvancedFilter is the filter of spec 0038 ready for the repository: the conditions and the
+// types of the custom attributes of contacts.
+type AdvancedFilter struct {
+	Filter     listfilter.Filter
+	Attributes map[string]customattrs.Field
+	Now        time.Time
+}
+
 // NamedContact is a contact of a list ordered by name, with the sort key PostgreSQL computed
 // for it (the lower-cased name; empty when it has none): the cursor of the next page.
 type NamedContact struct {
@@ -199,6 +209,21 @@ type Repository interface {
 	DeleteNotes(ctx context.Context, contactID uuid.UUID) error
 
 	InsertEvent(ctx context.Context, n NewEvent) error
+
+	// Spec 0038. SetAttributes merges set into the values of a locked, active contact and
+	// removes unset, without touching the version (domain.ErrNotFound when it is deleted).
+	SetAttributes(ctx context.Context, id uuid.UUID, set []byte, unset []string, now time.Time) (domain.Contact, error)
+	// ReplaceAttributes writes the whole set of values of a locked contact.
+	ReplaceAttributes(ctx context.Context, id uuid.UUID, values map[string]any) error
+	// CountAttribute and CountAttributeOptions count the contacts of the company with a value
+	// for key (one of the option ids); PurgeAttribute removes key from up to limit of them.
+	CountAttribute(ctx context.Context, key string) (int64, error)
+	// ListByNameFiltered and ListByCreatedFiltered are the two orders of the list with a
+	// filter of spec 0038.
+	ListByNameFiltered(ctx context.Context, f ListFilter, adv *AdvancedFilter) ([]NamedContact, error)
+	ListByCreatedFiltered(ctx context.Context, f ListFilter, adv *AdvancedFilter) ([]domain.Contact, error)
+	CountAttributeOptions(ctx context.Context, key string, options []string) (int64, error)
+	PurgeAttribute(ctx context.Context, key string, limit int) (int64, error)
 	ListEvents(ctx context.Context, contactID uuid.UUID, after *PageAfter, limit int) ([]domain.HistoryEntry, error)
 
 	MergeRepository

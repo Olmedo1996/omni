@@ -20,6 +20,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/conversations/domain"
 	"github.com/Olmedo1996/omni/internal/modules/tenancy"
 	"github.com/Olmedo1996/omni/internal/platform/clock"
+	"github.com/Olmedo1996/omni/internal/platform/customattrs"
 	"github.com/Olmedo1996/omni/internal/platform/httpx"
 	"github.com/Olmedo1996/omni/internal/platform/id"
 	"github.com/Olmedo1996/omni/internal/platform/jobs"
@@ -567,4 +568,27 @@ func (m *Module) MoveContactConversations(ctx context.Context, from, to uuid.UUI
 // MoveContactStartedSince gives to to the conversations of from started since in the inboxes.
 func (m *Module) MoveContactStartedSince(ctx context.Context, from, to uuid.UUID, inboxes []uuid.UUID, since time.Time) error {
 	return m.svc.MoveContactStartedSince(ctx, from, to, inboxes, since)
+}
+
+// UseAttributes installs the check of custom attribute values, their types for the filter of
+// the list and the rate limit of their changes (spec 0038). Bootstrap calls it once the
+// attributes module exists.
+func (m *Module) UseAttributes(c customattrs.Checker, t customattrs.Types, l customattrs.Limiter) {
+	m.svc.UseAttributes(c, t, l)
+}
+
+// CountAttributeTx counts the rows of the company with a value for a custom attribute, in the
+// transaction of ctx (spec 0038).
+func (m *Module) CountAttributeTx(ctx context.Context, key string) (int64, error) {
+	return m.svc.CountAttributeTx(ctx, key)
+}
+
+// CountAttributeOptionsTx counts the rows whose value of a list attribute is one of options.
+func (m *Module) CountAttributeOptionsTx(ctx context.Context, key string, options []string) (int64, error) {
+	return m.svc.CountAttributeOptionsTx(ctx, key, options)
+}
+
+// PurgeAttributeTx removes a deleted attribute from up to limit rows and says how many changed.
+func (m *Module) PurgeAttributeTx(ctx context.Context, key string, limit int) (int64, error) {
+	return m.svc.PurgeAttributeTx(ctx, key, limit)
 }

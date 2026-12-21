@@ -15,10 +15,10 @@ import { useTeams } from '@/modules/teams';
 import {
   type Conversation,
   type ConversationFilter,
+  type InboxSearch,
   slaDeadline,
   slaUrgency,
   type TeamScope,
-  teamScopeParam,
 } from '../../domain/conversation';
 import { ChannelIcon } from '../components/channel-icon';
 import { PriorityMark } from '../components/priority-mark';
@@ -109,7 +109,7 @@ function initials(name: string): string {
 function Row({
   c,
   active,
-  team,
+  search,
   selected,
   selecting,
   onToggle,
@@ -118,7 +118,8 @@ function Row({
   c: Conversation;
   now: Date;
   active: boolean;
-  team: string | undefined;
+  /** The address of the list, kept when a conversation opens. */
+  search: InboxSearch;
   selected: boolean;
   /** Something is selected: every box shows, not only on hover (spec 0026 §9). */
   selecting: boolean;
@@ -152,7 +153,7 @@ function Row({
       <Link
         to="/c/$conversationId"
         params={{ conversationId: c.id }}
-        search={{ team }}
+        search={search}
         aria-current={active ? 'true' : undefined}
         className="flex min-w-0 flex-1 gap-3 px-3 py-3 text-sm"
       >
@@ -213,12 +214,17 @@ function Row({
 export function ConversationList({
   filter,
   team,
+  search,
+  advanced,
   activeId,
   selected = [],
   onToggle = () => undefined,
 }: {
   filter: ConversationFilter;
   team: TeamScope | null;
+  search: InboxSearch;
+  /** The filter of spec 0038 as JSON, as the address has it. */
+  advanced?: string;
   activeId: string | null;
   /** The marked conversations (spec 0026). */
   selected?: readonly string[];
@@ -226,7 +232,7 @@ export function ConversationList({
   onToggle?: (id: string, range: boolean) => void;
 }) {
   const { t } = useTranslation();
-  const q = useConversationList(filter, team);
+  const q = useConversationList(filter, team, advanced);
   const now = useMinuteClock();
   if (q.isPending) {
     return (
@@ -259,7 +265,11 @@ export function ConversationList({
             <InboxIcon aria-hidden="true" />
           </EmptyMedia>
           <EmptyTitle>
-            {t(filter === 'open' && team === null ? 'conversations.inbox.empty' : 'conversations.inbox.emptyFilter')}
+            {t(
+              filter === 'open' && team === null && !advanced
+                ? 'conversations.inbox.empty'
+                : 'conversations.inbox.emptyFilter',
+            )}
           </EmptyTitle>
           <EmptyDescription>{t('conversations.inbox.emptyDescription')}</EmptyDescription>
         </EmptyHeader>
@@ -277,7 +287,7 @@ export function ConversationList({
           c={c}
           now={now}
           active={c.id === activeId}
-          team={teamScopeParam(team)}
+          search={search}
           selected={marked.has(c.id)}
           selecting={marked.size > 0}
           onToggle={onToggle}

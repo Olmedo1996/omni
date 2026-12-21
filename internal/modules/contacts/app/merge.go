@@ -200,6 +200,13 @@ func (s *Service) Merge(ctx context.Context, keptID uuid.UUID, in MergeInput) (C
 		if !ok {
 			return domain.ErrVersionConflict
 		}
+		if attrs, took := domain.MergedAttributes(kept, other); took {
+			if err := s.d.Repo.ReplaceAttributes(ctx, kept.ID, attrs); err != nil {
+				return err
+			}
+			stored.CustomAttributes = attrs
+			changed = append(changed, "custom_attributes")
+		}
 		if undo.Identities, err = s.d.Repo.MoveIdentities(ctx, other.ID, kept.ID); err != nil {
 			return err
 		}
@@ -319,6 +326,14 @@ func (s *Service) UndoMerge(ctx context.Context, keptID, mergeID uuid.UUID) (Und
 		if !ok {
 			return domain.ErrMergeNotUndoable
 		}
+		keptAttrs, err := s.definedOnly(ctx, domain.KeptAttributesAfterUndo(kept, u))
+		if err != nil {
+			return err
+		}
+		if err := s.d.Repo.ReplaceAttributes(ctx, kept.ID, keptAttrs); err != nil {
+			return err
+		}
+		keptStored.CustomAttributes = keptAttrs
 		restoredValues := ContactValues{
 			ID: merged.ID, Name: u.Merged.Name, Email: u.Merged.Email, Phone: u.Merged.Phone,
 			BlockedAt: u.Merged.BlockedAt, BlockedBy: u.Merged.BlockedBy, BlockReason: u.Merged.BlockReason, Now: now,

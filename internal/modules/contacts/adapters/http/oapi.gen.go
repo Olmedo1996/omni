@@ -19,6 +19,7 @@ import (
 
 // Defines values for ContactEventKind.
 const (
+	AttributesChanged ContactEventKind = "attributes_changed"
 	Blocked           ContactEventKind = "blocked"
 	Created           ContactEventKind = "created"
 	Deleted           ContactEventKind = "deleted"
@@ -34,6 +35,8 @@ const (
 // Valid indicates whether the value is a known member of the ContactEventKind enum.
 func (e ContactEventKind) Valid() bool {
 	switch e {
+	case AttributesChanged:
+		return true
 	case Blocked:
 		return true
 	case Created:
@@ -95,6 +98,15 @@ func (e ListContactsParamsSort) Valid() bool {
 	}
 }
 
+// AttributeValues The custom attribute values: the key of each attribute with a value, and the value as its JSON type (number, boolean or string; a list stores the option id).
+type AttributeValues map[string]any
+
+// AttributeValuesChange Sets and removes custom attribute values; keys not named stay as they are. An empty value ("" or null) removes the key.
+type AttributeValuesChange struct {
+	Set   *map[string]any `json:"set,omitempty"`
+	Unset *[]string       `json:"unset,omitempty"`
+}
+
 // BlockContactRequest defines model for BlockContactRequest.
 type BlockContactRequest struct {
 	// Reason Why the contact is blocked; only agents with contacts.block see it.
@@ -108,6 +120,9 @@ type Contact struct {
 	BlockedAt   *time.Time `json:"blocked_at,omitempty"`
 	BlockedBy   *UserRef   `json:"blocked_by,omitempty"`
 	CreatedAt   time.Time  `json:"created_at"`
+
+	// CustomAttributes The custom attribute values: the key of each attribute with a value, and the value as its JSON type (number, boolean or string; a list stores the option id).
+	CustomAttributes AttributeValues `json:"custom_attributes"`
 
 	// Deleted Only people with contacts.delete ever see a deleted contact.
 	Deleted bool    `json:"deleted"`
@@ -137,7 +152,7 @@ type ContactEvent struct {
 	Actor     *UserRef  `json:"actor"`
 	CreatedAt time.Time `json:"created_at"`
 
-	// Fields For kind updated, and for merged on the kept contact (fields that changed).
+	// Fields For kind updated, and for merged on the kept contact (fields that changed; custom_attributes when it took values of custom attributes). For attributes_changed, the keys of the custom attributes (spec 0038).
 	Fields  *[]string           `json:"fields,omitempty"`
 	Id      openapi_types.UUID  `json:"id"`
 	Kind    ContactEventKind    `json:"kind"`
@@ -455,8 +470,11 @@ type ListContactsParams struct {
 	Blocked *bool                   `form:"blocked,omitempty" json:"blocked,omitempty"`
 	Deleted *bool                   `form:"deleted,omitempty" json:"deleted,omitempty"`
 	Sort    *ListContactsParamsSort `form:"sort,omitempty" json:"sort,omitempty"`
-	Cursor  *string                 `form:"cursor,omitempty" json:"cursor,omitempty"`
-	Limit   *int                    `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Filter Spec 0038. A filter as JSON, {"conditions":[{"field","op","values"}]}: conditions on different fields must all hold, the values of one condition are alternatives. A condition on a custom attribute that no longer exists is left out. At most 15 conditions of 50 values. 422 invalid_filter names the condition in fields (filter.conditions.N) with a reason.
+	Filter *string `form:"filter,omitempty" json:"filter,omitempty"`
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListContactsParamsSort defines parameters for ListContacts.
@@ -492,6 +510,9 @@ type CreateContactJSONRequestBody = CreateContactRequest
 // UpdateContactJSONRequestBody defines body for UpdateContact for application/json ContentType.
 type UpdateContactJSONRequestBody = UpdateContactRequest
 
+// SetContactAttributesJSONRequestBody defines body for SetContactAttributes for application/json ContentType.
+type SetContactAttributesJSONRequestBody = AttributeValuesChange
+
 // BlockContactJSONRequestBody defines body for BlockContact for application/json ContentType.
 type BlockContactJSONRequestBody = BlockContactRequest
 
@@ -524,6 +545,9 @@ type ServerInterface interface {
 	// UpdateContact Change the name, email or phone of a contact
 	// (PATCH /api/v1/contacts/{id})
 	UpdateContact(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params UpdateContactParams)
+	// SetContactAttributes Set or remove custom attribute values of a contact
+	// (PATCH /api/v1/contacts/{id}/attributes)
+	SetContactAttributes(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// BlockContact Block a contact
 	// (POST /api/v1/contacts/{id}/block)
 	BlockContact(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -595,6 +619,12 @@ func (_ Unimplemented) GetContact(w http.ResponseWriter, r *http.Request, id ope
 // UpdateContact Change the name, email or phone of a contact
 // (PATCH /api/v1/contacts/{id})
 func (_ Unimplemented) UpdateContact(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params UpdateContactParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetContactAttributes Set or remove custom attribute values of a contact
+// (PATCH /api/v1/contacts/{id}/attributes)
+func (_ Unimplemented) SetContactAttributes(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -746,6 +776,19 @@ func (siw *ServerInterfaceWrapper) ListContacts(w http.ResponseWriter, r *http.R
 		return
 	}
 
+	// ------------- Optional query parameter "filter" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "filter", r.URL.Query(), &params.Filter, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "filter"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "filter", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "cursor" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -890,6 +933,32 @@ func (siw *ServerInterfaceWrapper) UpdateContact(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateContact(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetContactAttributes operation middleware
+func (siw *ServerInterfaceWrapper) SetContactAttributes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetContactAttributes(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1479,6 +1548,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/contacts/{id}/merges/{merge_id}/undo", wrapper.UndoContactMerge)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/contacts/{id}/attributes", wrapper.SetContactAttributes)
 	})
 
 	return r
@@ -2203,6 +2275,148 @@ type UpdateContact503ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpdateContact503ApplicationProblemPlusJSONResponse) VisitUpdateContactResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetContactAttributesRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *SetContactAttributesJSONRequestBody
+}
+
+type SetContactAttributesResponseObject interface {
+	VisitSetContactAttributesResponse(w http.ResponseWriter) error
+}
+
+type SetContactAttributes200JSONResponse Contact
+
+func (response SetContactAttributes200JSONResponse) VisitSetContactAttributesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetContactAttributes401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SetContactAttributes401ApplicationProblemPlusJSONResponse) VisitSetContactAttributesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetContactAttributes403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SetContactAttributes403ApplicationProblemPlusJSONResponse) VisitSetContactAttributesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetContactAttributes404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SetContactAttributes404ApplicationProblemPlusJSONResponse) VisitSetContactAttributesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetContactAttributes409ApplicationProblemPlusJSONResponse Problem
+
+func (response SetContactAttributes409ApplicationProblemPlusJSONResponse) VisitSetContactAttributesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetContactAttributes422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response SetContactAttributes422ApplicationProblemPlusJSONResponse) VisitSetContactAttributesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetContactAttributes429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SetContactAttributes429ApplicationProblemPlusJSONResponse) VisitSetContactAttributesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetContactAttributes503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response SetContactAttributes503ApplicationProblemPlusJSONResponse) VisitSetContactAttributesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
@@ -4035,6 +4249,9 @@ type StrictServerInterface interface {
 	// UpdateContact Change the name, email or phone of a contact
 	// (PATCH /api/v1/contacts/{id})
 	UpdateContact(ctx context.Context, request UpdateContactRequestObject) (UpdateContactResponseObject, error)
+	// SetContactAttributes Set or remove custom attribute values of a contact
+	// (PATCH /api/v1/contacts/{id}/attributes)
+	SetContactAttributes(ctx context.Context, request SetContactAttributesRequestObject) (SetContactAttributesResponseObject, error)
 	// BlockContact Block a contact
 	// (POST /api/v1/contacts/{id}/block)
 	BlockContact(ctx context.Context, request BlockContactRequestObject) (BlockContactResponseObject, error)
@@ -4254,6 +4471,39 @@ func (sh *strictHandler) UpdateContact(w http.ResponseWriter, r *http.Request, i
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateContactResponseObject); ok {
 		if err := validResponse.VisitUpdateContactResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetContactAttributes operation middleware
+func (sh *strictHandler) SetContactAttributes(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request SetContactAttributesRequestObject
+
+	request.Id = id
+
+	var body SetContactAttributesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetContactAttributes(ctx, request.(SetContactAttributesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetContactAttributes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetContactAttributesResponseObject); ok {
+		if err := validResponse.VisitSetContactAttributesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

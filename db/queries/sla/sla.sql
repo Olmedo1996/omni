@@ -163,3 +163,12 @@ WHERE s.ended_at IS NULL
     OR (s.resolution_status IN ('running', 'missed') AND s.resolution_due_at <= @soon))
 ORDER BY s.conversation_id
 LIMIT @row_limit;
+
+-- name: Breached :many
+-- Spec 0038: the conversations whose running SLA already missed a target (the filter "sla is
+-- breached").
+SELECT conversation_id FROM conversation_slas
+WHERE ended_at IS NULL
+  AND (first_response_status = 'missed' OR next_response_status = 'missed' OR resolution_status = 'missed')
+ORDER BY conversation_id
+LIMIT @row_limit;

@@ -71,6 +71,9 @@ type Company struct {
 	// ReplyID is a shared canned reply and MacroID a shared macro that tags a conversation
 	// (spec 0024).
 	ReplyID, MacroID uuid.UUID
+	// AttributeID is a list attribute of contacts (key "seed_plan") whose value ContactID and
+	// ConversationID's contact hold; ViewID a shared saved view of conversations (spec 0038).
+	AttributeID, ViewID uuid.UUID
 	// SSOProviderID is an active, tested sign-in provider and SSODraftProviderID a draft
 	// one; SSODomainID a verified email domain and SSOPendingDomainID one not yet verified
 	// (spec 0022).

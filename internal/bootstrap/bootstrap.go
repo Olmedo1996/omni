@@ -16,6 +16,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/analytics"
 	"github.com/Olmedo1996/omni/internal/modules/assignments"
 	"github.com/Olmedo1996/omni/internal/modules/attachments"
+	"github.com/Olmedo1996/omni/internal/modules/attributes"
 	"github.com/Olmedo1996/omni/internal/modules/automations"
 	"github.com/Olmedo1996/omni/internal/modules/channels"
 	"github.com/Olmedo1996/omni/internal/modules/channels/email"
@@ -36,6 +37,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/sso"
 	"github.com/Olmedo1996/omni/internal/modules/teams"
 	"github.com/Olmedo1996/omni/internal/modules/tenancy"
+	"github.com/Olmedo1996/omni/internal/modules/views"
 	"github.com/Olmedo1996/omni/internal/modules/webchat"
 	"github.com/Olmedo1996/omni/internal/platform/auth"
 	"github.com/Olmedo1996/omni/internal/platform/config"
@@ -128,6 +130,12 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		Pool: pool, Logger: logger, Tenancy: ten, Identity: ident, Teams: tms, Contacts: con, Inboxes: inb, Conversations: conv,
 	})
 	conv.UseMacros(rep.BulkMacros())
+	attr := attributes.New(attributes.Deps{
+		Pool: pool, Logger: logger, Tenancy: ten, Values: attributeValues{contacts: con, conversations: conv}, Jobs: jobsInserter(infra.Jobs),
+	})
+	con.UseAttributes(attr.Checker(), attr.Types())
+	vws := views.New(views.Deps{Pool: pool, Logger: logger, Tenancy: ten, Limiter: limiter})
+	conv.UseAttributes(attr.Checker(), attr.Types(), limiter)
 	srch := search.New(search.Deps{Pool: pool, Logger: logger, Inboxes: inb, Limiter: limiter, Timeout: cfg.SearchTimeout})
 	rpt := analytics.New(analytics.Deps{Pool: pool, Logger: logger, Limiter: limiter})
 	aut := automations.New(automations.Deps{
@@ -204,7 +212,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		// simulator sends many from one address); the token, the signature, the limit per
 		// connection and a generous limit per IP (it caps token probing) protect them.
 		Public: []func(chi.Router){webhooks, widgetRoutes(cfg, wc, rt, att, limiter)},
-	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, aut.Mount, srch.Mount, rpt.Mount, slas.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount, ntf.Mount,
+	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, attr.Mount, vws.Mount, aut.Mount, srch.Mount, rpt.Mount, slas.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount, ntf.Mount,
 		att.Routes(attachmentAccess{conversations: conv}, limiter, cfg.Storage.MapTilesURL)), nil
 }
 
@@ -310,7 +318,7 @@ func widgetRoutes(cfg config.Config, wc *webchat.Module, rt *realtime.Module, at
 // rateLimits are the policies of every module, for one keyed limiter.
 func rateLimits() map[string]ratelimit.Limit {
 	all := identity.RateLimits()
-	for _, m := range []map[string]ratelimit.Limit{tenancy.RateLimits(), inboxes.RateLimits(), contacts.RateLimits(), channels.RateLimits(), sso.RateLimits(), webchat.RateLimits(), attachments.RateLimits(), search.RateLimits(), analytics.RateLimits()} {
+	for _, m := range []map[string]ratelimit.Limit{tenancy.RateLimits(), inboxes.RateLimits(), contacts.RateLimits(), attributes.RateLimits(), views.RateLimits(), channels.RateLimits(), sso.RateLimits(), webchat.RateLimits(), attachments.RateLimits(), search.RateLimits(), analytics.RateLimits()} {
 		for k, v := range m {
 			all[k] = v
 		}
@@ -420,6 +428,10 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	newSSO(cfg, pool, logger, ident, ten, nil).AddWorkers(ws)
 	replies.New(replies.Deps{Pool: pool, Logger: logger}).AddWorkers(ws) // the purge needs only the database
 	con.AddWorkers(ws)                                                   // spec 0037: the daily purge of merge undo data
+	// Custom attributes (spec 0038): the cleaning of the values of deleted attributes.
+	attributes.New(attributes.Deps{
+		Pool: pool, Logger: logger, Tenancy: ten, Values: attributeValues{contacts: con, conversations: conv},
+	}).AddWorkers(ws)
 	// Automation rules (spec 0031): the evaluation of each event and the purge of the
 	// history; the changes of the conversations processed here queue evaluations too.
 	aut := automations.New(automations.Deps{

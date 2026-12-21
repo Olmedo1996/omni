@@ -25,6 +25,8 @@ const (
 	EventErased            EventKind = "erased"
 	EventMerged            EventKind = "merged"   // spec 0037, on both contacts
 	EventUnmerged          EventKind = "unmerged" // spec 0037, on both contacts
+	// EventAttributesChanged: custom attribute values changed (spec 0038); Fields are the keys.
+	EventAttributesChanged EventKind = "attributes_changed"
 )
 
 // Event is what a change writes to the history. Fields names the fields that changed
@@ -52,6 +54,8 @@ type Contact struct {
 	MergedAt     *time.Time
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+	// CustomAttributes are the custom attribute values, by key (spec 0038; never nil once read).
+	CustomAttributes map[string]any
 }
 
 // IsBlocked reports whether the contact's messages are discarded.

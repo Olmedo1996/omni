@@ -10,6 +10,8 @@ import (
 
 	"github.com/Olmedo1996/omni/internal/modules/conversations/domain"
 	"github.com/Olmedo1996/omni/internal/platform/clock"
+	"github.com/Olmedo1996/omni/internal/platform/customattrs"
+	"github.com/Olmedo1996/omni/internal/platform/listfilter"
 	ptenancy "github.com/Olmedo1996/omni/internal/platform/tenancy"
 )
 
@@ -126,6 +128,20 @@ type ListFilter struct {
 	OnlyIDs []uuid.UUID
 	Cursor  string
 	Limit   int
+	// Filter is the filter of spec 0038 (fields, attributes, AND across conditions). List
+	// resolves it into Advanced before it reaches the repository.
+	Filter   listfilter.Filter
+	Advanced *AdvancedFilter
+}
+
+// AdvancedFilter is a filter ready for the repository: the conditions, the types of the custom
+// attributes of conversations and contacts, and the conversations of each SLA state the filter
+// names (spec 0038).
+type AdvancedFilter struct {
+	Filter       listfilter.Filter
+	Attributes   map[string]customattrs.Field
+	ContactAttrs map[string]customattrs.Field
+	Now          time.Time
 }
 
 // Counts are the numbers of the inbox tabs.
@@ -167,6 +183,14 @@ type Repository interface {
 	TagsFor(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]string, error)
 	// ReplaceTags makes the tags of a locked conversation exactly the given set.
 	ReplaceTags(ctx context.Context, id uuid.UUID, tags []string) error
+	// Spec 0038. SetAttributes merges set into the values of a locked conversation and removes
+	// unset, without touching the version.
+	SetAttributes(ctx context.Context, id uuid.UUID, set []byte, unset []string, now time.Time) (domain.Conversation, error)
+	// CountAttribute and CountAttributeOptions count the conversations of the company with a
+	// value for key (one of the option ids); PurgeAttribute removes key from up to limit of them.
+	CountAttribute(ctx context.Context, key string) (int64, error)
+	CountAttributeOptions(ctx context.Context, key string, options []string) (int64, error)
+	PurgeAttribute(ctx context.Context, key string, limit int) (int64, error)
 	TagSuggestions(ctx context.Context, inboxes []uuid.UUID) ([]TagUse, error)
 	// Spec 0031. Snooze snoozes a locked conversation until a time.
 	Snooze(ctx context.Context, id uuid.UUID, until, now time.Time) (domain.Conversation, error)
@@ -219,21 +243,23 @@ type Publisher interface {
 
 // Deps are what the service needs.
 type Deps struct {
-	Auth      Auth
-	Tx        TxRunner
-	Repo      Repository
-	Messages  MessageRepository
-	Bulk      BulkRepository    // spec 0026
-	Macros    MacroApplier      // spec 0026; set late with UseMacros, nil until then
-	Auto      AutoRepository    // spec 0027
-	Contact   ContactRepository // spec 0028; nil in processes without the web widget
-	Assigner  Assigner          // spec 0027; set late with UseAssigner, nil until then
-	Enqueuer  Enqueuer
-	Deliverer Deliverer
-	Publisher Publisher
-	Inboxes   Inboxes
-	Contacts  Contacts
-	Teams     Teams // nil in processes that never list nor hand over (the worker)
+	Auth     Auth
+	Tx       TxRunner
+	Repo     Repository
+	Messages MessageRepository
+	Bulk     BulkRepository // spec 0026
+	Macros   MacroApplier   // spec 0026; set late with UseMacros, nil until then
+	// Attributes checks custom attribute values (spec 0038); set late with UseAttributes.
+	Attributes customattrs.Checker
+	Auto       AutoRepository    // spec 0027
+	Contact    ContactRepository // spec 0028; nil in processes without the web widget
+	Assigner   Assigner          // spec 0027; set late with UseAssigner, nil until then
+	Enqueuer   Enqueuer
+	Deliverer  Deliverer
+	Publisher  Publisher
+	Inboxes    Inboxes
+	Contacts   Contacts
+	Teams      Teams // nil in processes that never list nor hand over (the worker)
 	// Channels is nil in processes that never send nor show a conversation (the worker):
 	// then no channel has capabilities.
 	Channels Channels
@@ -256,7 +282,13 @@ type Deps struct {
 }
 
 // Service is the conversations use cases.
-type Service struct{ d Deps }
+type Service struct {
+	d Deps
+	// limiter limits changes of custom attribute values and types names the defined ones, for
+	// the filter (spec 0038); set with UseAttributes.
+	limiter customattrs.Limiter
+	types   customattrs.Types
+}
 
 // NewService returns the service.
 func NewService(d Deps) *Service {

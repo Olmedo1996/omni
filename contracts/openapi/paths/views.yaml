@@ -1,0 +1,119 @@
+views:
+  get:
+    operationId: listViews
+    summary: 'Saved views'
+    description: 'The person''s own views of a list and the ones shared with the company (spec 0038). A view never widens what the person sees: lists still show only the inboxes they may see.'
+    tags:
+    - views
+    parameters:
+    - name: type
+      in: query
+      required: true
+      schema:
+        $ref: ../schemas/views.yaml#/ViewType
+    responses:
+      '200':
+        description: 'The shared views first, then the person''s, by name.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/views.yaml#/SavedViewList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+  post:
+    operationId: createView
+    summary: 'Save a view'
+    description: 'Requires X-CSRF-Token. A shared view needs administrators. At most 50 personal views per person and 30 shared per company (view_limit_reached, 422). Codes: view_name_taken (409), invalid_filter (422).'
+    tags:
+    - views
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/views.yaml#/CreateViewRequest
+    responses:
+      '201':
+        description: 'The view.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/views.yaml#/SavedView
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '409':
+        $ref: ../responses/errors.yaml#/Conflict
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+
+view:
+  patch:
+    operationId: updateView
+    summary: 'Rename a view or change its filter'
+    description: 'Requires X-CSRF-Token. A shared view only an administrator changes; a personal one only its owner.'
+    tags:
+    - views
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/views.yaml#/UpdateViewRequest
+    responses:
+      '200':
+        description: 'The view.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/views.yaml#/SavedView
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/Conflict
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+  delete:
+    operationId: deleteView
+    summary: 'Delete a view'
+    description: 'Requires X-CSRF-Token. A shared view only an administrator deletes; a personal one only its owner.'
+    tags:
+    - views
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204':
+        description: 'Deleted.'
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound

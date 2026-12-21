@@ -1,8 +1,10 @@
 Conversation:
   type: object
   description: A conversation between a contact and a company through one inbox (spec 0011).
-  required: [id, number, inbox_id, contact_id, status, last_seq, unread, version, last_activity_at, created_at, priority, tags, last_message_preview]
+  required: [id, number, inbox_id, contact_id, status, last_seq, unread, version, last_activity_at, created_at, priority, tags, last_message_preview, custom_attributes]
   properties:
+    custom_attributes:
+      $ref: "./attributes.yaml#/AttributeValues"
     id:
       type: string
       format: uuid
@@ -235,7 +237,7 @@ ConversationEvent:
       format: uuid
     kind:
       type: string
-      enum: [created, reopened, resolved, claimed, assigned, transferred, unassigned, team_changed, macro_applied, auto_assigned, returned_to_queue, snoozed, automation_applied]
+      enum: [created, reopened, resolved, claimed, assigned, transferred, unassigned, team_changed, macro_applied, auto_assigned, returned_to_queue, snoozed, automation_applied, attributes_changed]
     actor_type:
       type: string
       enum: [contact, user, system, automation]
@@ -261,6 +263,12 @@ ConversationEvent:
       enum: [owner_unavailable, access_lost]
       x-omitempty: true
       description: Spec 0027. Why a returned_to_queue happened.
+    fields:
+      type: array
+      x-omitempty: true
+      description: Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values).
+      items:
+        type: string
     active_count:
       type: integer
       minimum: 0

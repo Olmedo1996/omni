@@ -107,8 +107,8 @@ WHERE tenant_id = @tenant_id
   AND inbox_id = ANY(@inbox_ids::uuid[]);
 
 -- name: InsertEvent :exec
-INSERT INTO conversation_events (id, tenant_id, conversation_id, kind, actor_type, actor_id, target_id, created_at, reason, active_count, actor_label)
-VALUES (@id, @tenant_id, @conversation_id, @kind, @actor_type, @actor_id, @target_id, @now, sqlc.narg(reason), sqlc.narg(active_count), sqlc.narg(actor_label)::text);
+INSERT INTO conversation_events (id, tenant_id, conversation_id, kind, actor_type, actor_id, target_id, created_at, reason, active_count, actor_label, fields)
+VALUES (@id, @tenant_id, @conversation_id, @kind, @actor_type, @actor_id, @target_id, @now, sqlc.narg(reason), sqlc.narg(active_count), sqlc.narg(actor_label)::text, sqlc.narg(fields)::text[]);
 
 -- name: ListEvents :many
 SELECT * FROM conversation_events

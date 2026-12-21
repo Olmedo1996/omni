@@ -19,7 +19,17 @@ describe('staleKeys', () => {
   });
 
   it('resync invalidates everything', () => {
-    expect(staleKeys(JSON.stringify({ v: 1, type: 'resync' }))).toEqual([['conversations'], ['notifications']]);
+    expect(staleKeys(JSON.stringify({ v: 1, type: 'resync' }))).toEqual([
+      ['conversations'],
+      ['notifications'],
+      ['attributes'],
+      ['views'],
+    ]);
+  });
+
+  it("a change of the company's attributes or views refetches only those (spec 0038)", () => {
+    expect(staleKeys(JSON.stringify({ v: 1, type: 'attributes.changed' }))).toEqual([['attributes']]);
+    expect(staleKeys(JSON.stringify({ v: 1, type: 'views.changed' }))).toEqual([['views']]);
   });
 
   it('a notice change refetches only the notices (spec 0030)', () => {

@@ -73,6 +73,15 @@ tags:
     description: |
       Basic reports and live metrics (spec 0033): conversations now, the summary, series and
       tables of a range of days from daily aggregates, and each person's own metrics.
+  - name: attributes
+    description: |
+      Custom attributes (spec 0038): the definitions of extra fields of contacts and
+      conversations (text, number, date, list, checkbox, link). Values are set on the contact or
+      the conversation.
+  - name: views
+    description: |
+      Saved views (spec 0038): named filters of the inbox and of the contacts list, personal or
+      shared with the whole company by an administrator.
   - name: sla
     description: |
       SLA (spec 0034): policies with first response, next response and resolution targets,
@@ -2255,6 +2264,13 @@ paths:
             enum:
               - name
               - recent
+        - name: filter
+          in: query
+          required: false
+          description: 'Spec 0038. A filter as JSON, {"conditions":[{"field","op","values"}]}: conditions on different fields must all hold, the values of one condition are alternatives. A condition on a custom attribute that no longer exists is left out. At most 15 conditions of 50 values. 422 invalid_filter names the condition in fields (filter.conditions.N) with a reason.'
+          schema:
+            type: string
+            maxLength: 16384
         - name: cursor
           in: query
           required: false
@@ -3071,6 +3087,13 @@ paths:
             type: string
             enum:
               - at_risk
+        - name: filter
+          in: query
+          required: false
+          description: 'Spec 0038. A filter as JSON, {"conditions":[{"field","op","values"}]}: conditions on different fields must all hold, the values of one condition are alternatives. A condition on a custom attribute that no longer exists is left out. At most 15 conditions of 50 values. 422 invalid_filter names the condition in fields (filter.conditions.N) with a reason.'
+          schema:
+            type: string
+            maxLength: 16384
         - name: cursor
           in: query
           required: false
@@ -6771,6 +6794,349 @@ paths:
           $ref: '#/components/responses/ValidationFailed'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /api/v1/attributes:
+    get:
+      operationId: listAttributes
+      summary: Custom attributes
+      description: The custom attribute definitions of the company (spec 0038), by model and name. Every member sees them, to show and fill the values.
+      tags:
+        - attributes
+      parameters:
+        - name: model
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/AttributeModel'
+      responses:
+        '200':
+          description: The definitions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttributeDefinitionList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+    post:
+      operationId: createAttribute
+      summary: Create a custom attribute
+      description: 'Permission attributes.manage (administrators). Requires X-CSRF-Token. At most 50 per model. Codes: attribute_key_taken (409), reserved_attribute_key and attribute_limit_reached (422).'
+      tags:
+        - attributes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAttributeRequest'
+      responses:
+        '201':
+          description: The definition.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttributeDefinition'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /api/v1/attributes/{id}:
+    patch:
+      operationId: updateAttribute
+      summary: Edit a custom attribute
+      description: 'Permission attributes.manage. Requires X-CSRF-Token. The name, the description and the options of a list change; the key and the type never do. Codes: version_conflict and attribute_option_in_use (409, with meta.count).'
+      tags:
+        - attributes
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateAttributeRequest'
+      responses:
+        '200':
+          description: The definition.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttributeDefinition'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    delete:
+      operationId: deleteAttribute
+      summary: Delete a custom attribute
+      description: Permission attributes.manage. Requires X-CSRF-Token. Its values are removed from every contact or conversation of the company by a background job; meanwhile the key is no longer shown nor accepted.
+      tags:
+        - attributes
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/attributes/{id}/usage:
+    get:
+      operationId: getAttributeUsage
+      summary: Values of a custom attribute
+      description: Permission attributes.manage. How many values deleting the attribute would remove.
+      tags:
+        - attributes
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The count.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttributeUsage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/contacts/{id}/attributes:
+    patch:
+      operationId: setContactAttributes
+      summary: Set or remove custom attribute values of a contact
+      description: 'Permission contacts.write. Requires X-CSRF-Token. Changes only the keys sent (spec 0038 §6), so two people changing different attributes keep both; no If-Match and the version does not change. Each value is checked against its definition: 422 unknown_attribute or invalid_attribute_value with the key in fields. Sending the same values again changes nothing.'
+      tags:
+        - contacts
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttributeValuesChange'
+      responses:
+        '200':
+          description: The contact.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: contact_deleted, contact_erased. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/conversations/{id}/attributes:
+    patch:
+      operationId: setConversationAttributes
+      summary: Set or remove custom attribute values of a conversation
+      description: 'Permission conversations.write. Requires X-CSRF-Token. Changes only the keys sent (spec 0038 §6), so two people changing different attributes keep both; no If-Match and the version does not change. Each value is checked against its definition: 422 unknown_attribute or invalid_attribute_value with the key in fields. Sending the same values again changes nothing.'
+      tags:
+        - conversations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttributeValuesChange'
+      responses:
+        '200':
+          description: The conversation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/views:
+    get:
+      operationId: listViews
+      summary: Saved views
+      description: 'The person''s own views of a list and the ones shared with the company (spec 0038). A view never widens what the person sees: lists still show only the inboxes they may see.'
+      tags:
+        - views
+      parameters:
+        - name: type
+          in: query
+          required: true
+          schema:
+            $ref: '#/components/schemas/ViewType'
+      responses:
+        '200':
+          description: The shared views first, then the person's, by name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedViewList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    post:
+      operationId: createView
+      summary: Save a view
+      description: 'Requires X-CSRF-Token. A shared view needs administrators. At most 50 personal views per person and 30 shared per company (view_limit_reached, 422). Codes: view_name_taken (409), invalid_filter (422).'
+      tags:
+        - views
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateViewRequest'
+      responses:
+        '201':
+          description: The view.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedView'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/views/{id}:
+    patch:
+      operationId: updateView
+      summary: Rename a view or change its filter
+      description: Requires X-CSRF-Token. A shared view only an administrator changes; a personal one only its owner.
+      tags:
+        - views
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateViewRequest'
+      responses:
+        '200':
+          description: The view.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedView'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteView
+      summary: Delete a view
+      description: Requires X-CSRF-Token. A shared view only an administrator deletes; a personal one only its owner.
+      tags:
+        - views
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/v1/sla-policies:
     get:
       operationId: listSLAPolicies
@@ -9077,7 +9443,10 @@ components:
         - identities
         - created_at
         - updated_at
+        - custom_attributes
       properties:
+        custom_attributes:
+          $ref: '#/components/schemas/AttributeValues'
         id:
           type: string
           format: uuid
@@ -9267,11 +9636,12 @@ components:
             - erased
             - merged
             - unmerged
+            - attributes_changed
         fields:
           type: array
           items:
             type: string
-          description: For kind updated, and for merged on the kept contact (fields that changed).
+          description: For kind updated, and for merged on the kept contact (fields that changed; custom_attributes when it took values of custom attributes). For attributes_changed, the keys of the custom attributes (spec 0038).
         other_contact:
           allOf:
             - $ref: '#/components/schemas/ContactRef'
@@ -9348,7 +9718,10 @@ components:
         - priority
         - tags
         - last_message_preview
+        - custom_attributes
       properties:
+        custom_attributes:
+          $ref: '#/components/schemas/AttributeValues'
         id:
           type: string
           format: uuid
@@ -9666,6 +10039,7 @@ components:
             - returned_to_queue
             - snoozed
             - automation_applied
+            - attributes_changed
         actor_type:
           type: string
           enum:
@@ -9695,6 +10069,12 @@ components:
             - access_lost
           x-omitempty: true
           description: Spec 0027. Why a returned_to_queue happened.
+        fields:
+          type: array
+          x-omitempty: true
+          description: Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values).
+          items:
+            type: string
         active_count:
           type: integer
           minimum: 0
@@ -10724,6 +11104,279 @@ components:
               nullable: true
             error:
               $ref: '#/components/schemas/SearchSectionError'
+    AttributeModel:
+      type: string
+      description: What the attribute describes (spec 0038).
+      enum:
+        - contact
+        - conversation
+    AttributeType:
+      type: string
+      description: 'text: one line of up to 500 characters; number: a decimal of up to 15 digits; date: YYYY-MM-DD; list: the id of one option; checkbox: true or false; link: an https URL.'
+      enum:
+        - text
+        - number
+        - date
+        - list
+        - checkbox
+        - link
+    AttributeOption:
+      type: object
+      description: One choice of a list. Values store the id, so renaming the label changes nothing.
+      required:
+        - id
+        - label
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+    AttributeOptionInput:
+      type: object
+      description: An option that stays, with the id of an existing one, or a new one with no id.
+      required:
+        - label
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+          maxLength: 60
+    AttributeDefinition:
+      type: object
+      description: A custom attribute of the company (spec 0038). The key and the type never change.
+      required:
+        - id
+        - model
+        - key
+        - name
+        - type
+        - description
+        - options
+        - version
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        model:
+          $ref: '#/components/schemas/AttributeModel'
+        key:
+          type: string
+        name:
+          type: string
+        type:
+          $ref: '#/components/schemas/AttributeType'
+        description:
+          type: string
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/AttributeOption'
+        version:
+          type: integer
+          format: int32
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    AttributeDefinitionList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AttributeDefinition'
+    CreateAttributeRequest:
+      type: object
+      required:
+        - model
+        - key
+        - name
+        - type
+      properties:
+        model:
+          $ref: '#/components/schemas/AttributeModel'
+        key:
+          type: string
+          maxLength: 40
+          description: Lowercase letters, digits and _, starting with a letter. Not a standard field like email or status.
+        name:
+          type: string
+          maxLength: 60
+        type:
+          $ref: '#/components/schemas/AttributeType'
+        description:
+          type: string
+          maxLength: 500
+        options:
+          type: array
+          maxItems: 50
+          description: The labels of a list, in order; only for the type list, which needs at least one.
+          items:
+            type: string
+            maxLength: 60
+    UpdateAttributeRequest:
+      type: object
+      required:
+        - version
+      properties:
+        version:
+          type: integer
+          format: int32
+          description: The version the client read.
+        name:
+          type: string
+          maxLength: 60
+        description:
+          type: string
+          maxLength: 500
+        options:
+          type: array
+          maxItems: 50
+          description: Every option that stays, in order. An option left out is removed, which fails with attribute_option_in_use while values use it.
+          items:
+            $ref: '#/components/schemas/AttributeOptionInput'
+    AttributeUsage:
+      type: object
+      required:
+        - count
+      properties:
+        count:
+          type: integer
+          format: int64
+          description: How many contacts or conversations have a value for the attribute.
+    AttributeValues:
+      type: object
+      description: 'The custom attribute values: the key of each attribute with a value, and the value as its JSON type (number, boolean or string; a list stores the option id).'
+      additionalProperties: true
+    AttributeValuesChange:
+      type: object
+      description: Sets and removes custom attribute values; keys not named stay as they are. An empty value ("" or null) removes the key.
+      properties:
+        set:
+          type: object
+          additionalProperties: true
+        unset:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+    ViewType:
+      type: string
+      description: The list a view filters (spec 0038).
+      enum:
+        - conversation
+        - contact
+    FilterCondition:
+      type: object
+      description: 'One condition of a filter: a field, an operator and its values (alternatives).'
+      required:
+        - field
+        - op
+      properties:
+        field:
+          type: string
+          maxLength: 60
+        op:
+          type: string
+          enum:
+            - is
+            - is_not
+            - contains
+            - gt
+            - lt
+            - between
+            - before_days
+            - within_days
+            - set
+            - not_set
+        values:
+          type: array
+          maxItems: 50
+          items:
+            type: string
+            maxLength: 500
+    ListFilter:
+      type: object
+      description: 'A filter of a list (spec 0038 §5.8): conditions on different fields must all hold; the values of one condition are alternatives.'
+      required:
+        - conditions
+      properties:
+        conditions:
+          type: array
+          maxItems: 15
+          items:
+            $ref: '#/components/schemas/FilterCondition'
+    SavedView:
+      type: object
+      description: A saved filter of the inbox or of the contacts list (spec 0038).
+      required:
+        - id
+        - type
+        - name
+        - filter
+        - shared
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          $ref: '#/components/schemas/ViewType'
+        name:
+          type: string
+        filter:
+          $ref: '#/components/schemas/ListFilter'
+        shared:
+          type: boolean
+          description: Every member of the company sees it; only admins change it.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    SavedViewList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SavedView'
+    CreateViewRequest:
+      type: object
+      required:
+        - type
+        - name
+        - filter
+      properties:
+        type:
+          $ref: '#/components/schemas/ViewType'
+        name:
+          type: string
+          maxLength: 60
+        filter:
+          $ref: '#/components/schemas/ListFilter'
+        shared:
+          type: boolean
+          description: Share it with the whole company (administrators only).
+    UpdateViewRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 60
+        filter:
+          $ref: '#/components/schemas/ListFilter'
     SlaPolicy:
       type: object
       description: An SLA policy (spec 0034). A target in seconds is null when the policy has none; at least one is set.

@@ -20,6 +20,7 @@ const contact = (over: Partial<Contact> = {}): Contact => ({
   updatedAt: new Date(0),
   mergedIntoId: null,
   mergedAt: null,
+  customAttributes: {},
   ...over,
 });
 const identity = (provider: string) => ({ id: provider, provider, label: '', externalId: 'x', createdAt: new Date(0) });

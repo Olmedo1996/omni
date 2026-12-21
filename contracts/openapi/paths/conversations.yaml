@@ -55,6 +55,17 @@ conversations:
       schema:
         type: string
         enum: [at_risk]
+    - name: filter
+      in: query
+      required: false
+      description: >-
+        Spec 0038. A filter as JSON, {"conditions":[{"field","op","values"}]}: conditions on different fields must all hold,
+        the values of one condition are alternatives. A condition on a custom attribute that no longer exists is left out. At most
+        15 conditions of 50 values. 422 invalid_filter names the condition
+        in fields (filter.conditions.N) with a reason.
+      schema:
+        type: string
+        maxLength: 16384
     - name: cursor
       in: query
       required: false
@@ -876,6 +887,48 @@ bulkConversations:
           application/problem+json:
             schema:
               $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+conversationAttributes:
+  patch:
+    operationId: setConversationAttributes
+    summary: Set or remove custom attribute values of a conversation
+    description: >-
+      Permission conversations.write. Requires X-CSRF-Token. Changes only the keys sent (spec 0038 §6), so two people changing different attributes keep both; no If-Match and the version does not change. Each value is checked against its definition: 422 unknown_attribute or invalid_attribute_value with the key in fields. Sending the same values again changes nothing.
+    tags:
+    - conversations
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/attributes.yaml#/AttributeValuesChange
+    responses:
+      '200':
+        description: The conversation.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/conversations.yaml#/Conversation
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
       '429':
         $ref: ../responses/errors.yaml#/TooManyRequests
       '503':

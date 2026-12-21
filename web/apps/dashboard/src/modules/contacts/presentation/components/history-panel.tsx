@@ -29,8 +29,18 @@ export function HistoryPanel(props: HistoryPanelProps) {
     switch (e.kind) {
       case 'updated':
         return t('contacts.historyPanel.kinds.updated', {
-          fields: e.fields.map((f) => (isField(f) ? t(`contacts.historyPanel.fields.${f}`) : f)).join(', '),
+          fields: e.fields
+            .map((f) =>
+              isField(f)
+                ? t(`contacts.historyPanel.fields.${f}`)
+                : f === 'custom_attributes'
+                  ? t('attributes.history.field')
+                  : f,
+            )
+            .join(', '),
         });
+      case 'attributes_changed':
+        return t('attributes.history.changed', { fields: e.fields.join(', ') });
       case 'merged':
         return t('contactMerge.history.merged', { name: other(e) });
       case 'unmerged':

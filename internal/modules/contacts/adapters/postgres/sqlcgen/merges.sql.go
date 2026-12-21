@@ -271,7 +271,7 @@ SET merged_into_id = $1, merged_at = $2::timestamptz,
     deleted_at = $2::timestamptz, deleted_by = $3,
     version = version + 1, updated_at = $2::timestamptz
 WHERE tenant_id = $4 AND id = $5 AND version = $6 AND deleted_at IS NULL
-RETURNING id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at, merged_into_id, merged_at
+RETURNING id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at, merged_into_id, merged_at, custom_attributes
 `
 
 type MergeAwayContactParams struct {
@@ -315,6 +315,7 @@ func (q *Queries) MergeAwayContact(ctx context.Context, arg MergeAwayContactPara
 		&i.UpdatedAt,
 		&i.MergedIntoID,
 		&i.MergedAt,
+		&i.CustomAttributes,
 	)
 	return i, err
 }
@@ -474,7 +475,7 @@ SET name = $1, email = $2, phone = $3,
     blocked_at = $4, blocked_by = $5, block_reason = $6,
     version = version + 1, updated_at = $7::timestamptz
 WHERE tenant_id = $8 AND id = $9 AND version = $10 AND deleted_at IS NULL
-RETURNING id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at, merged_into_id, merged_at
+RETURNING id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at, merged_into_id, merged_at, custom_attributes
 `
 
 type SetMergedContactParams struct {
@@ -524,6 +525,7 @@ func (q *Queries) SetMergedContact(ctx context.Context, arg SetMergedContactPara
 		&i.UpdatedAt,
 		&i.MergedIntoID,
 		&i.MergedAt,
+		&i.CustomAttributes,
 	)
 	return i, err
 }
@@ -535,7 +537,7 @@ SET merged_into_id = NULL, merged_at = NULL, deleted_at = NULL, deleted_by = NUL
     blocked_at = $4, blocked_by = $5, block_reason = $6,
     version = version + 1, updated_at = $7::timestamptz
 WHERE tenant_id = $8 AND id = $9 AND merged_into_id = $10 AND erased_at IS NULL
-RETURNING id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at, merged_into_id, merged_at
+RETURNING id, tenant_id, name, email, phone, version, blocked_at, blocked_by, block_reason, deleted_at, deleted_by, erased_at, created_by, created_at, updated_at, merged_into_id, merged_at, custom_attributes
 `
 
 type UnmergeContactParams struct {
@@ -585,6 +587,7 @@ func (q *Queries) UnmergeContact(ctx context.Context, arg UnmergeContactParams) 
 		&i.UpdatedAt,
 		&i.MergedIntoID,
 		&i.MergedAt,
+		&i.CustomAttributes,
 	)
 	return i, err
 }
