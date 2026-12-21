@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useActiveTenant, useCompanyMembers } from '@/modules/tenancy';
 import { useTranslateMessage } from '@/shared/i18n/message';
+import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
 
 import type { Team } from '../../domain/team';
@@ -18,6 +19,8 @@ import { TeamForm } from '../components/team-form';
 import { useAddTeamMembers, useDeleteTeam, useRemoveTeamMember, useUpdateTeam } from '../hooks/mutations';
 import { useTeam, useTeamMembers } from '../hooks/queries';
 import { errorMessage, fieldErrors } from '../view-models/messages';
+
+loadLazyTexts();
 
 /** /settings/teams/$teamId (spec 0019 §8): name and description, members, delete. */
 export function TeamDetailPage() {
