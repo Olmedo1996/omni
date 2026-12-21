@@ -60,9 +60,9 @@ test('an admin creates an attribute, sets a value, filters by it and saves the v
   await save.getByLabel('Nombre').fill(view);
   await save.getByRole('button', { name: 'Guardar' }).click();
   await expect(
-    page.getByRole('navigation', { name: 'Vistas de contactos' }).getByRole('button', { name: view }),
+    page.getByRole('navigation', { name: 'Vistas de contactos' }).getByRole('button', { name: view, exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole('navigation', { name: 'Vistas de contactos' }).getByRole('button', { name: view }),
+    page.getByRole('navigation', { name: 'Vistas de contactos' }).getByRole('button', { name: view, exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
 });
