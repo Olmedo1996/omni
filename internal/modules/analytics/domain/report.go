@@ -4,6 +4,7 @@ package domain
 
 import (
 	"errors"
+	"math"
 	"time"
 
 	"github.com/google/uuid"
@@ -227,6 +228,8 @@ func (s Sums) Average(business bool) *float64 {
 	if business {
 		v = s.BizSeconds
 	}
-	v /= float64(s.Count)
+	// Rounded to the microsecond: the sums are floats added in whatever order the rollup
+	// read the facts, so two rollups of the same facts can differ in the last digit.
+	v = math.Round(v/float64(s.Count)*1e6) / 1e6
 	return &v
 }
