@@ -93,6 +93,30 @@ test('an admin connects WhatsApp, answers a contact, sends a template and replac
     })
     .toBe(true);
 
+  // Spec 0039: a reply with formatting reaches WhatsApp with its own marks and real line breaks.
+  const box = page.getByRole('textbox', { name: 'Escribe tu respuesta' });
+  await box.fill(`Pedido ${stamp} listo`);
+  await box.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(0, 6));
+  await box.press('Control+b');
+  await expect(box).toHaveValue(`**Pedido** ${stamp} listo`);
+  await box.press('End');
+  await box.pressSequentially('\n- uno\n- dos');
+  await page.getByRole('button', { name: 'Enviar', exact: true }).click();
+  await expect
+    .poll(async () => {
+      const sent = (await (await page.request.get(`${META}/_fake/sent`)).json()) as { Text: string }[];
+      return sent.some((s) => s.Text.startsWith(`*Pedido* ${stamp} listo\n`) && s.Text.includes('- uno\n- dos'));
+    })
+    .toBe(true);
+  await expect(thread.locator('strong').filter({ hasText: 'Pedido' })).toBeVisible();
+
+  // The draft stays when the agent leaves the conversation, even after a reload.
+  await box.fill(`Borrador ${stamp}`);
+  await page.goto('/');
+  await page.getByRole('link').filter({ hasText: contact }).first().click();
+  await expect(page.getByRole('textbox', { name: 'Escribe tu respuesta' })).toHaveValue(`Borrador ${stamp}`);
+  await page.getByRole('textbox', { name: 'Escribe tu respuesta' }).fill('');
+
   // An approved template, with its variables and preview.
   await page.getByRole('button', { name: 'Plantilla', exact: true }).click();
   await page.getByRole('button', { name: /order_ready/ }).click();

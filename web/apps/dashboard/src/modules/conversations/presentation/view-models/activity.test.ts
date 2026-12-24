@@ -37,6 +37,7 @@ describe('activityText', () => {
       'Ana pasó la conversación al equipo Ventas',
     );
     expect(activityText(t, a({ kind: 'team_changed' }), names)).toBe('Ana sacó la conversación de su equipo');
+    expect(activityText(t, a({ kind: 'claimed', actorId: 'u2' }), names)).toBe('Tomaste la conversación');
   });
 
   it('names rules, the contact and the reason it went back to the queue', () => {

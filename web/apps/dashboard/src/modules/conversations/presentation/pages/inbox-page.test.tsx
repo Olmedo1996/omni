@@ -232,12 +232,12 @@ describe('/ (inbox)', () => {
     expect(within(log).getAllByText('Contacto', { selector: 'span:not(.sr-only)' })).toHaveLength(2);
     expect(within(log).getByText('Listo').closest('strong')).not.toBeNull();
     expect(within(log).getByText('dos').closest('li')).not.toBeNull();
-    expect(await within(log).findByText(/Tú tomó la conversación/)).toBeInTheDocument();
+    expect(await within(log).findByText(/Tomaste la conversación/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Mostrar actividad' }));
-    await waitFor(() => expect(within(log).queryByText(/tomó la conversación/)).not.toBeInTheDocument());
+    await waitFor(() => expect(within(log).queryByText(/Tomaste la conversación/)).not.toBeInTheDocument());
     await user.click(screen.getByRole('button', { name: 'Mostrar actividad' }));
-    expect(await within(log).findByText(/tomó la conversación/)).toBeInTheDocument();
+    expect(await within(log).findByText(/Tomaste la conversación/)).toBeInTheDocument();
   });
 
   it('shows who took it when the claim loses the race', async () => {

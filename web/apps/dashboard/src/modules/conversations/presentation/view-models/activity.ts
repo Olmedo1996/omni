@@ -36,14 +36,17 @@ function actor(t: TFunction, a: Activity, names: ActivityNames): string {
  */
 export function activityText(t: TFunction, a: Activity, names: ActivityNames): string {
   const who = actor(t, a, names);
+  // "Tomaste la conversación", not "Tú tomó": what the reader did has its own sentence.
+  const context = a.actorType === 'user' && a.actorId !== null && a.actorId === names.me ? 'you' : undefined;
   // "a ti": who reads is named as the object of the sentence.
   const target = person(a.targetId, names, t('conversations.activity.unknownPerson'), t('conversations.actions.me'));
   switch (a.kind) {
     case 'team_changed':
       return a.targetId === null
-        ? t('conversations.activity.team_removed', { actor: who })
+        ? t('conversations.activity.team_removed', { actor: who, context })
         : t('conversations.activity.team_changed', {
             actor: who,
+            context,
             target: names.teams?.get(a.targetId) || t('conversations.activity.unknownTeam'),
           });
     case 'returned_to_queue':
@@ -53,9 +56,10 @@ export function activityText(t: TFunction, a: Activity, names: ActivityNames): s
     case 'attributes_changed':
       return t('conversations.activity.attributes_changed', {
         actor: who,
+        context,
         fields: a.fields.length > 0 ? a.fields.join(', ') : t('conversations.activity.attributes'),
       });
     default:
-      return t(`conversations.activity.${a.kind}`, { actor: who, target });
+      return t(`conversations.activity.${a.kind}`, { actor: who, target, context });
   }
 }
