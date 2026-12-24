@@ -779,6 +779,20 @@ type NotificationSetting struct {
 	UpdatedAt   time.Time
 }
 
+type OpsAlert struct {
+	Name       string
+	State      string
+	Detail     string
+	Since      time.Time
+	LastSentAt *time.Time
+}
+
+type OpsStatus struct {
+	Key       string
+	Value     []byte
+	UpdatedAt time.Time
+}
+
 type PushSubscription struct {
 	ID           uuid.UUID
 	TenantID     uuid.UUID

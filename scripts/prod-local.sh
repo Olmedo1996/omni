@@ -90,6 +90,10 @@ smoke() {
   local pg=(compose exec -T postgres psql -U omni -d omni -v ON_ERROR_STOP=1 -Atq)
   scripts/backup.sh >/dev/null
   check "copia base" "$(compgen -G 'backups/base-*.tar.gz' >/dev/null && echo si)" si
+  # Avisos al operador (spec 0047): la copia queda registrada y el WAL se archiva.
+  local status; status="$(compose run --rm --no-deps -T cli ops status --json || true)"
+  check "copia registrada" "$(grep -o '"check":"backup_age","state":"[a-z]*"' <<< "$status")" '"check":"backup_age","state":"ok"'
+  check "archivo del WAL" "$(grep -o '"check":"wal_archive","state":"[a-z]*"' <<< "$status")" '"check":"wal_archive","state":"ok"'
   "${pg[@]}" -c "create table smoke_pitr (v text); insert into smoke_pitr values ('antes')"
   sleep 2; local at; at="$(date -u '+%Y-%m-%d %H:%M:%S') UTC"; sleep 2
   "${pg[@]}" -c "insert into smoke_pitr values ('despues')"

@@ -56,4 +56,4 @@ Para volver a un minuto en el servidor nuevo, baja también `omni/walarchive/` a
 ## Qué no cubre
 
 - **Espacio en disco.** Vigílalo con tu herramienta habitual; una línea de cron sirve: `df -h / | awk 'NR==2 && $5+0 > 85 {print "disco al " $5}'`.
-- **Avisos.** Que la copia no se hizo o que el WAL no se archiva lo avisa el segundo PR de la spec 0047.
+- **Avisos.** Que la copia no se hizo o que el WAL no se archiva lo avisa Omni por correo: [ALERTS.md](ALERTS.md).
