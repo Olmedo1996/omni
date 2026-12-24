@@ -266,8 +266,8 @@ func (s *Service) CheckConnection(ctx context.Context, tenant, id uuid.UUID) err
 		url, checker, version = s.WebhookURL(c.Provider, string(token)), hc, sealed.Version
 		return nil
 	})
-	if err != nil {
-		return err
+	if err != nil || !claimed {
+		return err // a missing or inactive connection has nothing to check
 	}
 
 	due := !row.NextCheckAt.After(now)
