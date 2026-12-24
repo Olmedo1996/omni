@@ -116,6 +116,24 @@ func (SendMFABackupCodeUsedArgs) Kind() string { return "identity.send_mfa_backu
 // InsertOpts puts the job in the email queue, unique per user while pending.
 func (SendMFABackupCodeUsedArgs) InsertOpts() river.InsertOpts { return emailOpts() }
 
+// SendPasskeyAddedArgs enqueue the "a passkey was added" notice (spec 0046).
+type SendPasskeyAddedArgs emailArgs
+
+// Kind is the job kind.
+func (SendPasskeyAddedArgs) Kind() string { return "identity.send_passkey_added" }
+
+// InsertOpts puts the job in the email queue, unique per user while pending.
+func (SendPasskeyAddedArgs) InsertOpts() river.InsertOpts { return emailOpts() }
+
+// SendPasskeyRejectedArgs enqueue the "a passkey sign-in was refused" notice (spec 0046).
+type SendPasskeyRejectedArgs emailArgs
+
+// Kind is the job kind.
+func (SendPasskeyRejectedArgs) Kind() string { return "identity.send_passkey_rejected" }
+
+// InsertOpts puts the job in the email queue, unique per user while pending.
+func (SendPasskeyRejectedArgs) InsertOpts() river.InsertOpts { return emailOpts() }
+
 // Inserter enqueues jobs in the transaction of the context (*jobs.Client).
 type Inserter interface {
 	InsertTx(ctx context.Context, args river.JobArgs, opts *river.InsertOpts) (*rivertype.JobInsertResult, error)
@@ -152,6 +170,10 @@ func (e Enqueuer) EnqueueEmail(ctx context.Context, kind app.EmailKind, userID u
 		args = SendMFAResetArgs(a)
 	case app.EmailMFABackupCodeUsed:
 		args = SendMFABackupCodeUsedArgs(a)
+	case app.EmailPasskeyAdded:
+		args = SendPasskeyAddedArgs(a)
+	case app.EmailPasskeyRejected:
+		args = SendPasskeyRejectedArgs(a)
 	default:
 		return fmt.Errorf("identity: unknown email kind %q", kind)
 	}
@@ -230,4 +252,6 @@ func AddEmailWorkers(ws *jobs.Workers, s Sender) {
 	jobs.AddWorker(ws, &noticeWorker[SendMFADisabledArgs]{s: s, kind: app.EmailMFADisabled, args: func(a SendMFADisabledArgs) emailArgs { return emailArgs(a) }})
 	jobs.AddWorker(ws, &noticeWorker[SendMFAResetArgs]{s: s, kind: app.EmailMFAReset, args: func(a SendMFAResetArgs) emailArgs { return emailArgs(a) }})
 	jobs.AddWorker(ws, &noticeWorker[SendMFABackupCodeUsedArgs]{s: s, kind: app.EmailMFABackupCodeUsed, args: func(a SendMFABackupCodeUsedArgs) emailArgs { return emailArgs(a) }})
+	jobs.AddWorker(ws, &noticeWorker[SendPasskeyAddedArgs]{s: s, kind: app.EmailPasskeyAdded, args: func(a SendPasskeyAddedArgs) emailArgs { return emailArgs(a) }})
+	jobs.AddWorker(ws, &noticeWorker[SendPasskeyRejectedArgs]{s: s, kind: app.EmailPasskeyRejected, args: func(a SendPasskeyRejectedArgs) emailArgs { return emailArgs(a) }})
 }

@@ -1,4 +1,5 @@
 import type { MfaFactor, MfaSetup, MfaStatus, TrustedDevice } from '../domain/mfa';
+import type { Passkey } from '../domain/passkey';
 import type { User } from '../domain/user';
 
 /** The session opened by the second step; backupCodes when it set the app up (shown once). */
@@ -27,4 +28,14 @@ export interface MfaApiPort {
   forgetDevices(): Promise<void>;
   /** The QR code of a login a company requires the app for (mode enroll). */
   enrollStart(challenge: string): Promise<MfaSetup>;
+  // Spec 0046: passkeys. The calls that need the browser let it answer the server's ceremony.
+  passkeys(): Promise<Passkey[]>;
+  /** Checks the password, lets the browser create a passkey and stores it. */
+  addPasskey(password: string, name?: string): Promise<Passkey>;
+  renamePasskey(id: string, name: string): Promise<Passkey>;
+  removePasskey(id: string, password: string): Promise<void>;
+  /** Opens a session with a passkey the browser picks, without email nor password. */
+  loginWithPasskey(): Promise<User>;
+  /** The browser's passkey for the second step of challenge, as the factor of loginStep. */
+  passkeyFactor(challenge: string): Promise<MfaFactor>;
 }

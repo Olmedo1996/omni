@@ -75,7 +75,20 @@ En una instalación con Docker Compose: `docker compose run --rm cli mfa reset -
 5. Se olvidan solos al cambiar o restablecer la contraseña, al desactivar o restablecer la verificación, y **Cerrar las demás sesiones** olvida todos menos este navegador.
 6. Para probar el vencimiento sin esperar 30 días: `psql` y `UPDATE trusted_devices SET expires_at = now() - interval '1 minute';` (y lo borra la limpieza diaria).
 
+## Paso 8 · Passkeys (spec 0046)
+
+Chrome, Edge, Safari y Firefox crean passkeys en `http://localhost:5173` con la huella, la cara, el PIN del sistema o el teléfono. Para probar sin lector de huellas: en Chrome abre **DevTools → ⋮ → More tools → WebAuthn**, marca **Enable virtual authenticator environment** y agrega un autenticador con *Supports resident keys* y *Supports user verification*.
+
+1. **Perfil → Passkeys → Agregar passkey**, escribe tu contraseña y acepta la ventana del navegador. Aparece «Passkey» con la fecha y, si se sincroniza (Google, iCloud, 1Password), la marca **Sincronizada**. Llega un correo de aviso a Mailpit (http://localhost:8025).
+2. **Renombrar** le pone otro nombre (hasta 60 caracteres).
+3. Cierra sesión. En la pantalla de inicio, **Iniciar sesión con una passkey** entra sin escribir email ni contraseña.
+4. Cierra sesión y entra con email y contraseña: ahora se pide el segundo paso, con **Usar una passkey** (y el código de la app si también la tienes). La casilla de recordar el dispositivo también sirve aquí.
+5. Si tu empresa exige dos pasos, una passkey alcanza: no se pide configurar la app. **Borrar** la última passkey cuando no tienes la app responde «Tu empresa exige dos pasos y esta es tu única forma de darlos…».
+6. Un admin que restablece tus 2 pasos (paso 5) borra también las passkeys.
+
+Las passkeys quedan atadas al dominio de `APP_PUBLIC_URL`: si cambias el dominio del panel, las existentes dejan de servir y cada persona agrega una nueva.
+
 ## Qué no trae (todavía)
 
 - Códigos por SMS o correo.
-- Passkeys: llegan en el segundo PR de la spec 0046.
+- Configurar una passkey durante el inicio que exige la empresa (hoy se agrega desde el perfil; al entrar se configura la app).

@@ -181,6 +181,8 @@ var globalTables = map[string]string{
 	"user_mfa_backup_codes": "backup codes of a person's two-step sign-in (spec 0036)",
 	"mfa_challenges":        "second step of a login, before any company is active (spec 0036)",
 	"trusted_devices":       "browsers a person chose to remember after the second step, one for all their companies (spec 0046)",
+	"user_passkeys":         "a person's passkeys, one set for all their companies (spec 0046)",
+	"webauthn_challenges":   "passkey ceremonies in progress, before any company is active (spec 0046)",
 	"sso_domain_routes":     "verified email domain to its company, read at sign-in before any company is known (spec 0022)",
 	"attachment_deletions":  "S3 keys of deleted files, swept without a company so a deleted company's files go too; the key names its company (spec 0029)",
 	"goose_db_version":      "applied migrations",

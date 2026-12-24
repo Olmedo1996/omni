@@ -13,6 +13,7 @@ import { useLogin } from '../hooks/mutations/use-login';
 import { formErrorMessage, ssoLoginErrorMessage } from '../view-models/auth-error';
 import { safeRedirect } from '../view-models/redirect';
 import { LoginMfa } from './login-mfa';
+import { PasskeyLogin } from './passkey-login';
 
 // The two-step sign-in texts (spec 0036) load with this lazy page.
 loadLazyTexts();
@@ -55,6 +56,7 @@ export function LoginPage() {
       <LoginMfa
         challenge={login.error.challenge}
         mode={login.error.mode}
+        methods={login.error.methods}
         onDone={() => router.history.push(safeRedirect(search.redirect))}
         onBack={() => {
           form.setValue('password', '');
@@ -80,6 +82,7 @@ export function LoginPage() {
       }}
       links={
         <>
+          <PasskeyLogin onDone={() => router.history.push(safeRedirect(search.redirect))} />
           <Button asChild variant="outline" className="mt-4 w-full">
             <Link to="/login/sso" search={{ email: search.email }}>
               {t('identity.login.sso')}

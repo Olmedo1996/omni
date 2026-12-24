@@ -1028,6 +1028,30 @@ type UserMfaBackupCode struct {
 	CreatedAt time.Time
 }
 
+type UserPasskey struct {
+	ID             uuid.UUID
+	UserID         uuid.UUID
+	CredentialID   []byte
+	Record         []byte
+	SignCount      int64
+	Aaguid         *uuid.UUID
+	BackupEligible bool
+	BackupState    bool
+	Name           string
+	CreatedAt      time.Time
+	LastUsedAt     *time.Time
+}
+
+type WebauthnChallenge struct {
+	ID        uuid.UUID
+	TokenHash []byte
+	UserID    *uuid.UUID
+	Purpose   string
+	Session   []byte
+	CreatedAt time.Time
+	ExpiresAt time.Time
+}
+
 type WebchatConversation struct {
 	TenantID       uuid.UUID
 	ConversationID uuid.UUID

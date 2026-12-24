@@ -123,3 +123,14 @@ Ninguna pendiente.
 - La lista del perfil se pide solo con la verificación activa, y la sección no aparece si está vacía.
 - `MFA.Delete` (desactivar o restablecer) borra también los dispositivos; cambiar o restablecer la contraseña, el reclamo de una cuenta por SSO o por invitación, también.
 - Endpoints: `GET|DELETE /api/v1/me/devices` y `DELETE /api/v1/me/devices/{id}`; `remember_device` en `POST /api/v1/auth/login/mfa`.
+
+### Segundo PR: passkeys
+- `rpId` es el host de `APP_PUBLIC_URL` y el único origen el del panel (no `DOMAIN` ni `PUBLIC_BASE_URL`, que es el de los webhooks). Sin `APP_PUBLIC_URL` las passkeys responden 503 `passkeys_unavailable`.
+- Rutas, en línea con las de dispositivos: `GET|POST /api/v1/me/passkeys`, `POST /api/v1/me/passkeys/options`, `PATCH /api/v1/me/passkeys/{id}`, y borrar con `POST /api/v1/me/passkeys/{id}/remove` (lleva la contraseña en el cuerpo). Entrar: `POST /api/v1/auth/passkey/options` (con `challenge` para el segundo paso) y `POST /api/v1/auth/passkey`; el segundo paso es `passkey` en `POST /api/v1/auth/login/mfa`.
+- Agregar y borrar piden la contraseña; quien no tiene contraseña (solo SSO) no agrega passkeys, lo que coincide con la decisión 6.
+- Una sesión abierta con passkey es `local`: la guarda del SSO de 0022 ya la rechaza en las empresas sin inicio con contraseña.
+- Con una passkey, la contraseña sola abre el segundo paso (`has_app` y `has_passkey` en la respuesta 202), y desactivar la app está permitido aunque la empresa exija dos pasos.
+- La credencial completa de la librería se guarda en `user_passkeys.record` (ADR-0050); el contador que vale es la columna, y se actualiza con `WHERE sign_count = $anterior`.
+- Correos nuevos: `passkey_added` y `passkey_rejected` (contador que bajó).
+- Las pruebas usan un autenticador por software (`adapters/webauthn/webauthntest`) y el E2E el autenticador virtual de Chromium.
+

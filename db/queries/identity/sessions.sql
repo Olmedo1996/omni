@@ -11,9 +11,10 @@ VALUES (@id, @token_hash, @user_id, 'oidc', @tenant_id, @provider_id, @tenant_id
 
 -- name: GetActiveSessionByTokenHash :one
 -- A session is active if not revoked, used in the last idle_ttl and younger than max_ttl.
--- Spec 0036: mfa_enabled says whether the person has two-step sign-in on (the company guard).
+-- Spec 0036: mfa_enabled says whether the person has two-step sign-in on (the company guard):
+-- the app, or since spec 0046 at least one passkey.
 SELECT s.id, s.user_id, s.last_seen_at, s.active_tenant_id, s.auth_method, s.auth_tenant_id, s.created_at,
-       (m.enabled_at IS NOT NULL)::boolean AS mfa_enabled
+       (m.enabled_at IS NOT NULL OR EXISTS (SELECT 1 FROM user_passkeys p WHERE p.user_id = s.user_id))::boolean AS mfa_enabled
 FROM sessions s
 LEFT JOIN user_mfa m ON m.user_id = s.user_id
 WHERE s.token_hash = @token_hash

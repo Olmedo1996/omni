@@ -368,8 +368,11 @@ var publicAuthRoutes = map[string]bool{
 	"/api/v1/auth/login":                     true,
 	"/api/v1/auth/login/mfa":                 true, // spec 0036: the second step
 	"/api/v1/auth/login/mfa/enroll":          true,
-	"/api/v1/auth/password/forgot":           true,
-	"/api/v1/auth/password/reset":            true,
+	// Spec 0046: signing in with a passkey.
+	"/api/v1/auth/passkey":         true,
+	"/api/v1/auth/passkey/options": true,
+	"/api/v1/auth/password/forgot": true,
+	"/api/v1/auth/password/reset":  true,
 	// Spec 0004: the invitation page without a session and the first-admin setup.
 	"/api/v1/invitations/preview":    true,
 	"/api/v1/invitations/accept-new": true,

@@ -61,6 +61,11 @@ type Deps struct {
 	Keyring   Keyring
 	QR        QRRenderer
 	MFAPolicy MFAPolicy
+
+	// Spec 0046: passkeys. WebAuthn is nil when the process has no dashboard address: the
+	// passkey use cases then answer domain.ErrPasskeysUnavailable.
+	Passkeys PasskeyStore
+	WebAuthn WebAuthn
 }
 
 // SignupGuard reports whether email must sign in through its company's provider.
