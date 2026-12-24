@@ -2,7 +2,7 @@ import { createServer, type Server } from 'node:http';
 
 import { expect, type Frame, type Page, test } from '@playwright/test';
 
-import { login, turnOffAutoAssign, useDemoCompany } from './helpers';
+import { login, turnOffAutoAssign, uniqueEmail, useDemoCompany } from './helpers';
 
 // Journey of spec 0040 against the real backend and the fake AI provider of cmd/fakeai
 // (make ai-fake), which answers like OpenAI. The backend runs with AI_ALLOW_PRIVATE_NETWORK=true.
@@ -98,6 +98,12 @@ test('an admin connects an AI provider, and an agent rewrites a draft, summarize
   await page.getByRole('button', { name: 'Crear bandeja' }).click();
   await expect(page.getByRole('heading', { name: inbox })).toBeVisible();
   await turnOffAutoAssign(page);
+  // The visitor gives a name before the chat: a contact without one would show as "Sin
+  // nombre" to the other journeys of the demo company.
+  await page.getByRole('tab', { name: 'Formulario previo' }).click();
+  await page.getByRole('checkbox', { name: 'Pedir datos antes de empezar' }).check();
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.getByText('Cambios guardados.')).toBeVisible();
   await page.getByRole('tab', { name: 'Instalación' }).click();
   const installCode = await page.getByRole('textbox', { name: 'Código del widget' }).inputValue();
 
@@ -109,14 +115,17 @@ test('an admin connects an AI provider, and an agent rewrites a draft, summarize
     const frame = await widgetFrame(site);
     await site.evaluate(() => (window as unknown as { Omni: { open(): void } }).Omni.open());
     await frame.getByRole('button', { name: 'Empezar conversación' }).click();
+    await frame.getByLabel(/^Nombre/).fill(visitor);
+    await frame.getByLabel(/^Email/).fill(uniqueEmail('visitante-ia'));
+    await frame.getByRole('button', { name: 'Empezar conversación' }).click();
     const box = frame.getByRole('textbox', { name: 'Escribe un mensaje…' });
-    await box.fill(`Hola, soy ${visitor}, ¿llega mi pedido?`);
+    await box.fill('Hola, ¿llega mi pedido?');
     await box.press('Enter');
     await expect(frame.getByRole('log', { name: 'Mensajes' }).getByText('¿llega mi pedido?')).toBeVisible();
 
     // The agent rewrites a draft: the proposal waits until it is taken, nothing is sent.
     await page.goto('/');
-    await page.getByRole('link').filter({ hasText: '¿llega mi pedido?' }).first().click();
+    await page.getByRole('link').filter({ hasText: visitor }).first().click();
     await page.getByRole('button', { name: 'Tomar y responder' }).click();
     const composer = page.getByRole('textbox', { name: 'Escribe tu respuesta' });
     await composer.fill('ya sale hoy');
@@ -132,6 +141,9 @@ test('an admin connects an AI provider, and an agent rewrites a draft, summarize
     await expect(summary.getByText(/^Summary: \d+ lines$/)).toBeVisible();
     await summary.getByRole('button', { name: 'Guardar como nota' }).click();
     await expect(page.getByText('Guardado como nota.')).toBeVisible();
+    // The dialog hides the rest of the page from the accessibility tree until it closes.
+    await summary.getByRole('button', { name: 'Cerrar' }).first().click();
+    await expect(summary).toBeHidden();
     await expect(page.getByRole('log').getByText(/^Summary: \d+ lines$/)).toBeVisible();
   } finally {
     await visitorContext.close();
