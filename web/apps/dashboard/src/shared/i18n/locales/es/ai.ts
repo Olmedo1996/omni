@@ -205,7 +205,7 @@ export const ai = {
     hint: 'Hecho por IA: revísalo antes de usarlo.',
     empty: 'Pregúntale sobre esta conversación o la base de conocimiento.',
     starters: {
-      summary: { label: 'Resumir', ask: 'Resume esta conversación en pocas líneas.' },
+      summary: { label: 'Resumen', ask: 'Resume esta conversación en pocas líneas.' },
       reply: { label: 'Sugerir respuesta', ask: 'Sugiere una respuesta para el cliente.' },
       search: { label: 'Buscar en la base', ask: '¿Qué dice la base de conocimiento sobre lo que pide el cliente?' },
     },
@@ -213,7 +213,7 @@ export const ai = {
     ai: 'Copiloto',
     placeholder: 'Pregúntale al copiloto…',
     label: 'Pregunta al copiloto',
-    send: 'Enviar',
+    send: 'Preguntar',
     working: 'El copiloto está pensando…',
     use: 'Usar',
     copy: 'Copiar',

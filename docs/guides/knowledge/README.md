@@ -55,10 +55,10 @@ Qué trae:
 
 ## Paso 5 · Copiloto
 
-1. En la misma conversación, el panel derecho muestra **Copiloto** con «Hecho por IA: revísalo antes de usarlo.» y tres propuestas: **Resumir**, **Sugerir respuesta** y **Buscar en la base**.
+1. En la misma conversación, el panel derecho muestra **Copiloto** con «Hecho por IA: revísalo antes de usarlo.» y tres propuestas: **Resumen**, **Sugerir respuesta** y **Buscar en la base**.
 2. **Sugerir respuesta**: el proveedor falso contesta «Copilot: Sugiere una respuesta para el cliente. (from ¿Qué hago si mi pedido no llegó?)» y debajo aparece **Fuentes: ¿Qué hago si mi pedido no llegó?**.
 3. **Usar**: el cuadro de respuesta muestra la propuesta con **Usar**, **Insertar debajo** o **Descartar**, como el menú IA. Nada se envía solo.
-4. Escribe otra pregunta («¿Y si no tiene el número de pedido?») y **Enviar** (o Enter). Recarga la página: el chat sigue ahí. Entra con otra persona en la misma conversación: su copiloto está vacío.
+4. Escribe otra pregunta («¿Y si no tiene el número de pedido?») y **Preguntar** (o Enter). Recarga la página: el chat sigue ahí. Entra con otra persona en la misma conversación: su copiloto está vacío.
 5. **Nuevo chat** borra tu chat de esa conversación.
 6. En **Ajustes → IA → Uso** aparece la función **Copiloto** con su costo.
 

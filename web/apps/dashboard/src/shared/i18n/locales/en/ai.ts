@@ -207,7 +207,7 @@ export const ai = {
     hint: 'Written by AI: check it before using it.',
     empty: 'Ask it about this conversation or the knowledge base.',
     starters: {
-      summary: { label: 'Summarize', ask: 'Summarize this conversation in a few lines.' },
+      summary: { label: 'Summary', ask: 'Summarize this conversation in a few lines.' },
       reply: { label: 'Suggest reply', ask: 'Suggest a reply for the customer.' },
       search: { label: 'Search the base', ask: 'What does the knowledge base say about what the customer asks?' },
     },
@@ -215,7 +215,7 @@ export const ai = {
     ai: 'Copilot',
     placeholder: 'Ask the copilot…',
     label: 'Question for the copilot',
-    send: 'Send',
+    send: 'Ask',
     working: 'The copilot is thinking…',
     use: 'Use',
     copy: 'Copy',
