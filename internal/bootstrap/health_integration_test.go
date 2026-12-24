@@ -162,6 +162,10 @@ func TestHealth_TelegramCheckNowAndMovedWebhook(t *testing.T) {
 // Five "check now" at once: one is queued, the others are told to wait.
 func TestHealth_CheckNowAtOnce(t *testing.T) {
 	w := newTelegram(t)
+	// The jobs of these requests: the registration on creation queued its own check.
+	var lastJob int64
+	require.NoError(t, w.e.DB.Pool.QueryRow(context.Background(),
+		`SELECT coalesce(max(id), 0) FROM river_job WHERE kind = 'integrations.check_connection'`).Scan(&lastJob))
 	var wg sync.WaitGroup
 	codes := make([]int, 5)
 	for i := range codes {
@@ -204,7 +208,8 @@ func TestHealth_CheckNowAtOnce(t *testing.T) {
 	if last != "" {
 		t.Logf("the health answered %s at least once before the check", last)
 	}
-	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM river_job WHERE kind = 'integrations.check_connection'`))
+	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM river_job WHERE kind = 'integrations.check_connection' AND id > $1`, lastJob),
+		"one job for the five requests")
 }
 
 // Spec 0023 §4: a new webhook URL. The previous one keeps working until the first webhook
@@ -241,6 +246,10 @@ func TestHealth_RotationGrace(t *testing.T) {
 // up with the URL omni shows.
 func TestHealth_ConcurrentRotations(t *testing.T) {
 	w := newTelegram(t)
+	// The jobs of these requests: the registration on creation queued its own check.
+	var lastJob int64
+	require.NoError(t, w.e.DB.Pool.QueryRow(context.Background(),
+		`SELECT coalesce(max(id), 0) FROM river_job WHERE kind = 'integrations.check_connection'`).Scan(&lastJob))
 	var wg sync.WaitGroup
 	codes := make([]int, 5)
 	for i := range codes {

@@ -14,8 +14,8 @@ import (
 )
 
 const claimHealthCheck = `-- name: ClaimHealthCheck :one
-INSERT INTO connection_health (connection_id, tenant_id, check_started_at, updated_at)
-VALUES ($1, $2, $3::timestamptz, $3::timestamptz)
+INSERT INTO connection_health (connection_id, tenant_id, check_started_at, next_check_at, updated_at)
+VALUES ($1, $2, $3::timestamptz, $3::timestamptz, $3::timestamptz)
 ON CONFLICT (connection_id) DO UPDATE SET check_started_at = EXCLUDED.check_started_at
 WHERE connection_health.check_started_at IS NULL OR connection_health.check_started_at < $4::timestamptz
 RETURNING state, reasons, provider_flags, provider, checked_at, check_started_at, next_check_at,
@@ -44,6 +44,8 @@ type ClaimHealthCheckRow struct {
 
 // Spec 0023 §6: one check per connection at a time. No row: another check holds a claim
 // younger than @stale_before. The row comes back with the claim, to save against it.
+// A first row is due at @now: the default now() of the column is the time the transaction
+// started, later than @now, and would make the first check skip the provider.
 func (q *Queries) ClaimHealthCheck(ctx context.Context, arg ClaimHealthCheckParams) (ClaimHealthCheckRow, error) {
 	row := q.db.QueryRow(ctx, claimHealthCheck,
 		arg.ConnectionID,
@@ -450,40 +452,48 @@ func (q *Queries) RotateWebhookToken(ctx context.Context, arg RotateWebhookToken
 	return result.RowsAffected(), nil
 }
 
-const saveHealth = `-- name: SaveHealth :execrows
+const saveHealth = `-- name: SaveHealth :one
 UPDATE connection_health
 SET state = $1, reasons = $2::jsonb, provider = $3::jsonb, provider_flags = $4::jsonb,
     checked_at = $5::timestamptz, evaluated_at = $6::timestamptz, check_started_at = NULL,
-    next_check_at = $7::timestamptz, unknown_streak = $8,
-    notified_state = $9, alerted_problem = $10, updated_at = $6::timestamptz
-WHERE tenant_id = $11 AND connection_id = $12 AND check_started_at = $13::timestamptz
+    next_check_at = CASE WHEN next_check_at <> $7::timestamptz
+                         THEN LEAST(next_check_at, $8::timestamptz)
+                         ELSE $8::timestamptz END,
+    unknown_streak = $9,
+    notified_state = $10, alerted_problem = $11, updated_at = $6::timestamptz
+WHERE tenant_id = $12 AND connection_id = $13 AND check_started_at = $14::timestamptz
+RETURNING (next_check_at <> $8::timestamptz)::boolean AS again
 `
 
 type SaveHealthParams struct {
-	State          string
-	Reasons        []byte
-	Provider       []byte
-	ProviderFlags  []byte
-	CheckedAt      *time.Time
-	Now            time.Time
-	NextCheckAt    time.Time
-	UnknownStreak  int16
-	NotifiedState  *string
-	AlertedProblem bool
-	TenantID       uuid.UUID
-	ConnectionID   uuid.UUID
-	Claimed        time.Time
+	State           string
+	Reasons         []byte
+	Provider        []byte
+	ProviderFlags   []byte
+	CheckedAt       *time.Time
+	Now             time.Time
+	ReadNextCheckAt time.Time
+	NextCheckAt     time.Time
+	UnknownStreak   int16
+	NotifiedState   *string
+	AlertedProblem  bool
+	TenantID        uuid.UUID
+	ConnectionID    uuid.UUID
+	Claimed         time.Time
 }
 
-// 0 rows: the claim was taken over meanwhile; nothing of this check is kept.
-func (q *Queries) SaveHealth(ctx context.Context, arg SaveHealthParams) (int64, error) {
-	result, err := q.db.Exec(ctx, saveHealth,
+// No row: the claim was taken over meanwhile; nothing of this check is kept. A check asked
+// while this one ran ("check now", new credentials) moved next_check_at away from
+// @read_next_check_at: it is kept, and again says to check once more.
+func (q *Queries) SaveHealth(ctx context.Context, arg SaveHealthParams) (bool, error) {
+	row := q.db.QueryRow(ctx, saveHealth,
 		arg.State,
 		arg.Reasons,
 		arg.Provider,
 		arg.ProviderFlags,
 		arg.CheckedAt,
 		arg.Now,
+		arg.ReadNextCheckAt,
 		arg.NextCheckAt,
 		arg.UnknownStreak,
 		arg.NotifiedState,
@@ -492,8 +502,7 @@ func (q *Queries) SaveHealth(ctx context.Context, arg SaveHealthParams) (int64, 
 		arg.ConnectionID,
 		arg.Claimed,
 	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+	var again bool
+	err := row.Scan(&again)
+	return again, err
 }

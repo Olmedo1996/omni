@@ -8,21 +8,29 @@ SELECT id FROM tenants ORDER BY id;
 -- name: ClaimHealthCheck :one
 -- Spec 0023 §6: one check per connection at a time. No row: another check holds a claim
 -- younger than @stale_before. The row comes back with the claim, to save against it.
-INSERT INTO connection_health (connection_id, tenant_id, check_started_at, updated_at)
-VALUES (@connection_id, @tenant_id, @now::timestamptz, @now::timestamptz)
+-- A first row is due at @now: the default now() of the column is the time the transaction
+-- started, later than @now, and would make the first check skip the provider.
+INSERT INTO connection_health (connection_id, tenant_id, check_started_at, next_check_at, updated_at)
+VALUES (@connection_id, @tenant_id, @now::timestamptz, @now::timestamptz, @now::timestamptz)
 ON CONFLICT (connection_id) DO UPDATE SET check_started_at = EXCLUDED.check_started_at
 WHERE connection_health.check_started_at IS NULL OR connection_health.check_started_at < @stale_before::timestamptz
 RETURNING state, reasons, provider_flags, provider, checked_at, check_started_at, next_check_at,
           unknown_streak, notified_state, alerted_problem;
 
--- name: SaveHealth :execrows
--- 0 rows: the claim was taken over meanwhile; nothing of this check is kept.
+-- name: SaveHealth :one
+-- No row: the claim was taken over meanwhile; nothing of this check is kept. A check asked
+-- while this one ran ("check now", new credentials) moved next_check_at away from
+-- @read_next_check_at: it is kept, and again says to check once more.
 UPDATE connection_health
 SET state = @state, reasons = @reasons::jsonb, provider = @provider::jsonb, provider_flags = @provider_flags::jsonb,
     checked_at = sqlc.narg('checked_at')::timestamptz, evaluated_at = @now::timestamptz, check_started_at = NULL,
-    next_check_at = @next_check_at::timestamptz, unknown_streak = @unknown_streak,
+    next_check_at = CASE WHEN next_check_at <> @read_next_check_at::timestamptz
+                         THEN LEAST(next_check_at, @next_check_at::timestamptz)
+                         ELSE @next_check_at::timestamptz END,
+    unknown_streak = @unknown_streak,
     notified_state = sqlc.narg('notified_state'), alerted_problem = @alerted_problem, updated_at = @now::timestamptz
-WHERE tenant_id = @tenant_id AND connection_id = @connection_id AND check_started_at = @claimed::timestamptz;
+WHERE tenant_id = @tenant_id AND connection_id = @connection_id AND check_started_at = @claimed::timestamptz
+RETURNING (next_check_at <> @next_check_at::timestamptz)::boolean AS again;
 
 -- name: ReleaseHealthClaim :execrows
 UPDATE connection_health SET check_started_at = NULL
