@@ -140,6 +140,27 @@ func (e AIProviderKind) Valid() bool {
 	}
 }
 
+// Defines values for AIReplySourceKind.
+const (
+	Article AIReplySourceKind = "article"
+	Faq     AIReplySourceKind = "faq"
+	Page    AIReplySourceKind = "page"
+)
+
+// Valid indicates whether the value is a known member of the AIReplySourceKind enum.
+func (e AIReplySourceKind) Valid() bool {
+	switch e {
+	case Article:
+		return true
+	case Faq:
+		return true
+	case Page:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AIRewriteStyle.
 const (
 	AIRewriteStyleFix      AIRewriteStyle = "fix"
@@ -301,6 +322,25 @@ type AIProviderKind string
 type AIProviderList struct {
 	Items []AIProvider `json:"items"`
 }
+
+// AIReply A suggested reply and the pieces of the knowledge base given to the model with it (spec 0041).
+type AIReply struct {
+	Sources []AIReplySource `json:"sources"`
+	Text    string          `json:"text"`
+}
+
+// AIReplySource defines model for AIReplySource.
+type AIReplySource struct {
+	Kind     AIReplySourceKind  `json:"kind"`
+	SourceId openapi_types.UUID `json:"source_id"`
+	Title    string             `json:"title"`
+
+	// Url The address of a web page; absent for articles and FAQs.
+	Url *string `json:"url,omitempty"`
+}
+
+// AIReplySourceKind defines model for AIReplySource.Kind.
+type AIReplySourceKind string
 
 // AIRewriteRequest defines model for AIRewriteRequest.
 type AIRewriteRequest struct {
@@ -2832,7 +2872,7 @@ type AiSuggestReplyResponseObject interface {
 	VisitAiSuggestReplyResponse(w http.ResponseWriter) error
 }
 
-type AiSuggestReply200JSONResponse AIText
+type AiSuggestReply200JSONResponse AIReply
 
 func (response AiSuggestReply200JSONResponse) VisitAiSuggestReplyResponse(w http.ResponseWriter) error {
 

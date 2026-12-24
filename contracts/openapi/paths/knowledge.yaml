@@ -1,0 +1,218 @@
+sources:
+  get:
+    operationId: listKnowledgeSources
+    summary: 'Sources of the knowledge base'
+    description: 'Newest change first, at most 2000 (spec 0041). Any member reads published articles and FAQs and ready pages; drafts and failed pages need knowledge.manage.'
+    tags:
+    - knowledge
+    parameters:
+    - name: kind
+      in: query
+      required: false
+      schema:
+        $ref: ../schemas/knowledge.yaml#/KnowledgeKind
+    - name: status
+      in: query
+      required: false
+      schema:
+        $ref: ../schemas/knowledge.yaml#/KnowledgeStatus
+    - name: q
+      in: query
+      required: false
+      description: 'Part of the title or the address.'
+      schema:
+        type: string
+        maxLength: 200
+    responses:
+      '200':
+        description: 'The sources.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/knowledge.yaml#/KnowledgeSourceList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+  post:
+    operationId: createKnowledgeSource
+    summary: 'Add an article, a FAQ or a web page'
+    description: 'Requires X-CSRF-Token and knowledge.manage (admins and supervisors). A page is fetched in the background; its status says when it is ready. At most 2000 sources and 20 000 pieces per company (knowledge_limit_reached, 422). Codes: knowledge_url_taken (409).'
+    tags:
+    - knowledge
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/knowledge.yaml#/CreateKnowledgeSourceRequest
+    responses:
+      '201':
+        description: 'The source.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/knowledge.yaml#/KnowledgeSource
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '409':
+        $ref: ../responses/errors.yaml#/Conflict
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+
+source:
+  get:
+    operationId: getKnowledgeSource
+    summary: 'One source with its whole text'
+    description: 'A member without knowledge.manage reads only published and ready sources.'
+    tags:
+    - knowledge
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: 'The source.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/knowledge.yaml#/KnowledgeSource
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+  patch:
+    operationId: updateKnowledgeSource
+    summary: 'Edit, publish or unpublish an article or FAQ'
+    description: 'Requires X-CSRF-Token and knowledge.manage. A page takes no edits: refresh it. Codes: version_conflict (409), knowledge_limit_reached (422).'
+    tags:
+    - knowledge
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/knowledge.yaml#/UpdateKnowledgeSourceRequest
+    responses:
+      '200':
+        description: 'The source.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/knowledge.yaml#/KnowledgeSource
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/Conflict
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+  delete:
+    operationId: deleteKnowledgeSource
+    summary: 'Delete a source and its pieces'
+    description: 'Requires X-CSRF-Token and knowledge.manage.'
+    tags:
+    - knowledge
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204':
+        description: 'Deleted.'
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+
+sourceRefresh:
+  post:
+    operationId: refreshKnowledgeSource
+    summary: 'Fetch a web page again'
+    description: 'Requires X-CSRF-Token and knowledge.manage. While a fetch is waiting, asking again changes nothing.'
+    tags:
+    - knowledge
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '202':
+        description: 'The page, fetching.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/knowledge.yaml#/KnowledgeSource
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+
+search:
+  get:
+    operationId: searchKnowledge
+    summary: 'Search the knowledge base'
+    description: 'Published and ready sources, by their words and, when the company chose an embedding model, by meaning (at most three pieces of one source). Any member.'
+    tags:
+    - knowledge
+    parameters:
+    - name: q
+      in: query
+      required: true
+      description: 'The question. Cut to 200 characters.'
+      schema:
+        type: string
+        maxLength: 500
+    responses:
+      '200':
+        description: 'The pieces found, the best first.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/knowledge.yaml#/KnowledgeSearchResult
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '402':
+        $ref: ../responses/errors.yaml#/AIUnavailable
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed

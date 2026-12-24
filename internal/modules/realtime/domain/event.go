@@ -38,11 +38,14 @@ const (
 	// or the budget changed (spec 0040). It goes to every member and carries nothing else: the
 	// client refetches the usage summary, which says whether the AI is available.
 	AIUsageChanged = "ai.usage.changed"
+	// KnowledgeChanged: a source of the knowledge base changed, or its chunks or embeddings did
+	// (spec 0041). It goes to every member and carries nothing else: the client refetches.
+	KnowledgeChanged = "knowledge.changed"
 )
 
 // CompanyWide reports whether an event type goes to every member of the company.
 func CompanyWide(t string) bool {
-	return t == AttributesChanged || t == ViewsChanged || t == AIUsageChanged
+	return t == AttributesChanged || t == ViewsChanged || t == AIUsageChanged || t == KnowledgeChanged
 }
 
 // Who is writing in a ConversationTyping event.
@@ -96,7 +99,7 @@ func (e Event) Validate() error {
 			return ErrInvalid
 		}
 		return nil
-	case AttributesChanged, ViewsChanged, AIUsageChanged:
+	case AttributesChanged, ViewsChanged, AIUsageChanged, KnowledgeChanged:
 		if e.TenantID == uuid.Nil || e.InboxID != uuid.Nil || e.ConversationID != uuid.Nil || e.MessageID != nil || e.UserID != uuid.Nil {
 			return ErrInvalid
 		}
@@ -130,7 +133,7 @@ func (e Event) ClientJSON() []byte {
 		w.Actor, w.Typing = e.Actor, &typing
 	}
 	switch e.Type {
-	case Resync, NotificationChanged, AttributesChanged, ViewsChanged, AIUsageChanged:
+	case Resync, NotificationChanged, AttributesChanged, ViewsChanged, AIUsageChanged, KnowledgeChanged:
 	case InboxHealthChanged:
 		w.InboxID = &e.InboxID
 	default:

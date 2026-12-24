@@ -181,19 +181,20 @@ func (c *Client) anthropicChat(ctx context.Context, t app.Target, msgs []domain.
 	return a, nil
 }
 
-// Embed makes the embedding of a text; only its tokens matter here (spec 0040 §2: the
-// vectors are kept by the knowledge base, spec 0041).
-func (c *Client) Embed(ctx context.Context, t app.Target, text string) (app.Answer, error) {
+// Embed makes the embeddings of the texts, in their order (spec 0041: the knowledge base keeps
+// them).
+func (c *Client) Embed(ctx context.Context, t app.Target, texts []string) (app.Answer, error) {
 	if !t.Kind.Embeddings() {
 		return app.Answer{}, &domain.ProviderError{Reason: domain.ReasonModelNotFound}
 	}
 	body := struct {
-		Model string `json:"model"`
-		Input string `json:"input"`
-	}{t.Model, text}
+		Model string   `json:"model"`
+		Input []string `json:"input"`
+	}{t.Model, texts}
 	var out struct {
 		Data []struct {
-			Embedding []float64 `json:"embedding"`
+			Index     int       `json:"index"`
+			Embedding []float32 `json:"embedding"`
 		} `json:"data"`
 		Usage *struct {
 			PromptTokens int `json:"prompt_tokens"`
@@ -202,10 +203,26 @@ func (c *Client) Embed(ctx context.Context, t app.Target, text string) (app.Answ
 	if err := c.do(ctx, t, http.MethodPost, "/embeddings", body, &out); err != nil {
 		return app.Answer{}, err
 	}
-	if len(out.Data) == 0 || len(out.Data[0].Embedding) == 0 {
+	if len(out.Data) != len(texts) {
 		return app.Answer{}, &domain.ProviderError{Reason: domain.ReasonBadResponse}
 	}
-	a := app.Answer{Dimensions: len(out.Data[0].Embedding)}
+	vectors := make([][]float32, len(texts))
+	for i, d := range out.Data {
+		at := d.Index
+		if at < 0 || at >= len(texts) || vectors[at] != nil {
+			at = i // a provider that leaves the index out keeps the order
+		}
+		if len(d.Embedding) == 0 || (i > 0 && len(d.Embedding) != len(out.Data[0].Embedding)) {
+			return app.Answer{}, &domain.ProviderError{Reason: domain.ReasonBadResponse}
+		}
+		vectors[at] = d.Embedding
+	}
+	for _, v := range vectors {
+		if v == nil {
+			return app.Answer{}, &domain.ProviderError{Reason: domain.ReasonBadResponse}
+		}
+	}
+	a := app.Answer{Dimensions: len(vectors[0]), Vectors: vectors}
 	if out.Usage != nil && out.Usage.PromptTokens > 0 {
 		a.InputTokens, a.Reported = out.Usage.PromptTokens, true
 	}

@@ -2937,6 +2937,161 @@ export interface AIText {
   text: string;
 }
 
+export type AIReplySourceKind = typeof AIReplySourceKind[keyof typeof AIReplySourceKind];
+
+
+export const AIReplySourceKind = {
+  article: 'article',
+  faq: 'faq',
+  page: 'page',
+} as const;
+
+export interface AIReplySource {
+  source_id: string;
+  kind: AIReplySourceKind;
+  title: string;
+  /** The address of a web page; absent for articles and FAQs. */
+  url?: string;
+}
+
+/**
+ * A suggested reply and the pieces of the knowledge base given to the model with it (spec 0041).
+ */
+export interface AIReply {
+  text: string;
+  /** @maxItems 8 */
+  sources: AIReplySource[];
+}
+
+/**
+ * An article written in omni, a question with its answer, or one web page (spec 0041).
+ */
+export type KnowledgeKind = typeof KnowledgeKind[keyof typeof KnowledgeKind];
+
+
+export const KnowledgeKind = {
+  article: 'article',
+  faq: 'faq',
+  page: 'page',
+} as const;
+
+/**
+ * Articles and FAQs are draft or published; pages are fetching, ready or failed. Only published and ready sources reach searches and the AI.
+ */
+export type KnowledgeStatus = typeof KnowledgeStatus[keyof typeof KnowledgeStatus];
+
+
+export const KnowledgeStatus = {
+  draft: 'draft',
+  published: 'published',
+  fetching: 'fetching',
+  ready: 'ready',
+  failed: 'failed',
+} as const;
+
+/**
+ * Why a page could not be fetched.
+ */
+export type KnowledgeSourceFailure = typeof KnowledgeSourceFailure[keyof typeof KnowledgeSourceFailure];
+
+
+export const KnowledgeSourceFailure = {
+  not_found: 'not_found',
+  forbidden: 'forbidden',
+  timeout: 'timeout',
+  too_large: 'too_large',
+  not_html: 'not_html',
+  empty: 'empty',
+  private_network: 'private_network',
+  unavailable: 'unavailable',
+} as const;
+
+export interface KnowledgeSource {
+  id: string;
+  kind: KnowledgeKind;
+  /** The title of an article, the question of a FAQ, or the title of a page (its address until it is fetched). */
+  title: string;
+  /** The text of an article, the answer of a FAQ, or the text taken from a page. Lists bring its first 300 characters. */
+  body: string;
+  /** The address of a page. */
+  url?: string;
+  status: KnowledgeStatus;
+  /** Why a page could not be fetched. */
+  failure?: KnowledgeSourceFailure;
+  fetched_at?: string;
+  version: number;
+  /** Pieces the source was cut into. */
+  chunks: number;
+  /** Pieces with an embedding of the company's current model. */
+  embedded: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface KnowledgeSourceList {
+  items: KnowledgeSource[];
+  /** The company chose an embedding model, so searches also find by meaning. */
+  semantic: boolean;
+}
+
+export interface CreateKnowledgeSourceRequest {
+  kind: KnowledgeKind;
+  /**
+     * Required for articles and FAQs.
+     * @maxLength 500
+     */
+  title?: string;
+  /**
+     * Required for articles and FAQs.
+     * @maxLength 100000
+     */
+  body?: string;
+  /**
+     * Required for pages: an http or https address.
+     * @maxLength 2000
+     */
+  url?: string;
+  /** Publish the article or FAQ now; false keeps it as a draft. */
+  publish?: boolean;
+}
+
+export interface UpdateKnowledgeSourceRequest {
+  /** @maxLength 500 */
+  title?: string;
+  /** @maxLength 100000 */
+  body?: string;
+  publish?: boolean;
+  /** The version read; another one answers 409 version_conflict. */
+  version: number;
+}
+
+/**
+ * Found by meaning, by its words or by both.
+ */
+export type KnowledgeMatchBy = typeof KnowledgeMatchBy[keyof typeof KnowledgeMatchBy];
+
+
+export const KnowledgeMatchBy = {
+  semantic: 'semantic',
+  text: 'text',
+  both: 'both',
+} as const;
+
+export interface KnowledgeMatch {
+  source_id: string;
+  kind: KnowledgeKind;
+  title: string;
+  url?: string;
+  /** The piece of the source that was found. */
+  content: string;
+  /** Found by meaning, by its words or by both. */
+  by: KnowledgeMatchBy;
+}
+
+export interface KnowledgeSearchResult {
+  items: KnowledgeMatch[];
+}
+
 /**
  * The list a view filters (spec 0038).
  */
@@ -4537,6 +4692,24 @@ export const GetAIUsageGroup = {
   feature: 'feature',
   user: 'user',
 } as const;
+
+export type ListKnowledgeSourcesParams = {
+  kind?: KnowledgeKind;
+  status?: KnowledgeStatus;
+  /**
+   * Part of the title or the address.
+   * @maxLength 200
+   */
+  q?: string;
+};
+
+export type SearchKnowledgeParams = {
+  /**
+   * The question. Cut to 200 characters.
+   * @maxLength 500
+   */
+  q: string;
+};
 
 export type ListViewsParams = {
   type: ViewType;

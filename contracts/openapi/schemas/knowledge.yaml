@@ -1,0 +1,133 @@
+KnowledgeKind:
+  type: string
+  description: 'An article written in omni, a question with its answer, or one web page (spec 0041).'
+  enum: [article, faq, page]
+
+KnowledgeStatus:
+  type: string
+  description: 'Articles and FAQs are draft or published; pages are fetching, ready or failed. Only published and ready sources reach searches and the AI.'
+  enum: [draft, published, fetching, ready, failed]
+
+KnowledgeSource:
+  type: object
+  required: [id, kind, title, body, status, version, chunks, embedded, created_at, updated_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    kind:
+      $ref: '#/KnowledgeKind'
+    title:
+      type: string
+      description: 'The title of an article, the question of a FAQ, or the title of a page (its address until it is fetched).'
+    body:
+      type: string
+      description: 'The text of an article, the answer of a FAQ, or the text taken from a page. Lists bring its first 300 characters.'
+    url:
+      type: string
+      description: 'The address of a page.'
+    status:
+      $ref: '#/KnowledgeStatus'
+    failure:
+      type: string
+      description: 'Why a page could not be fetched.'
+      enum: [not_found, forbidden, timeout, too_large, not_html, empty, private_network, unavailable]
+    fetched_at:
+      type: string
+      format: date-time
+    version:
+      type: integer
+      format: int32
+    chunks:
+      type: integer
+      description: 'Pieces the source was cut into.'
+    embedded:
+      type: integer
+      description: 'Pieces with an embedding of the company''s current model.'
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+
+KnowledgeSourceList:
+  type: object
+  required: [items, semantic]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/KnowledgeSource'
+    semantic:
+      type: boolean
+      description: 'The company chose an embedding model, so searches also find by meaning.'
+
+CreateKnowledgeSourceRequest:
+  type: object
+  required: [kind]
+  properties:
+    kind:
+      $ref: '#/KnowledgeKind'
+    title:
+      type: string
+      maxLength: 500
+      description: 'Required for articles and FAQs.'
+    body:
+      type: string
+      maxLength: 100000
+      description: 'Required for articles and FAQs.'
+    url:
+      type: string
+      maxLength: 2000
+      description: 'Required for pages: an http or https address.'
+    publish:
+      type: boolean
+      description: 'Publish the article or FAQ now; false keeps it as a draft.'
+
+UpdateKnowledgeSourceRequest:
+  type: object
+  required: [version]
+  properties:
+    title:
+      type: string
+      maxLength: 500
+    body:
+      type: string
+      maxLength: 100000
+    publish:
+      type: boolean
+    version:
+      type: integer
+      format: int32
+      description: 'The version read; another one answers 409 version_conflict.'
+
+KnowledgeMatch:
+  type: object
+  required: [source_id, kind, title, content, by]
+  properties:
+    source_id:
+      type: string
+      format: uuid
+    kind:
+      $ref: '#/KnowledgeKind'
+    title:
+      type: string
+    url:
+      type: string
+    content:
+      type: string
+      description: 'The piece of the source that was found.'
+    by:
+      type: string
+      enum: [semantic, text, both]
+      description: 'Found by meaning, by its words or by both.'
+
+KnowledgeSearchResult:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/KnowledgeMatch'

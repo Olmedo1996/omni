@@ -510,6 +510,37 @@ type Invitation struct {
 	CreatedAt  time.Time
 }
 
+type KnowledgeChunk struct {
+	ID               uuid.UUID
+	TenantID         uuid.UUID
+	SourceID         uuid.UUID
+	SourceVersion    int32
+	Position         int32
+	Content          string
+	ContentHash      string
+	Embedding        *string
+	EmbeddingModelID *uuid.UUID
+	EmbeddedAt       *time.Time
+	ClaimedAt        *time.Time
+}
+
+type KnowledgeSource struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	Kind      string
+	Title     string
+	Body      string
+	Url       string
+	Status    string
+	Failure   *string
+	FetchedAt *time.Time
+	Version   int32
+	CreatedBy *uuid.UUID
+	UpdatedBy *uuid.UUID
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
 type Macro struct {
 	ID          uuid.UUID
 	TenantID    uuid.UUID

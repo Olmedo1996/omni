@@ -250,6 +250,23 @@ linters:
           deny:
             - pkg: github.com/Olmedo1996/omni/internal/modules/automations/adapters
               desc: los casos de uso dependen de puertos (app/ports.go), no de adaptadores
+        # ---- módulo knowledge (spec 0041) ----
+        knowledge-internals:
+          list-mode: lax
+          files: ["**/internal/modules/**", "!**/internal/modules/knowledge/**"]
+          deny:
+            - pkg: github.com/Olmedo1996/omni/internal/modules/knowledge/domain
+              desc: importa solo el paquete raíz del módulo (knowledge)
+            - pkg: github.com/Olmedo1996/omni/internal/modules/knowledge/app
+              desc: importa solo el paquete raíz del módulo (knowledge)
+            - pkg: github.com/Olmedo1996/omni/internal/modules/knowledge/adapters
+              desc: importa solo el paquete raíz del módulo (knowledge)
+        knowledge-app-no-adapters:
+          list-mode: lax
+          files: ["**/internal/modules/knowledge/app/**"]
+          deny:
+            - pkg: github.com/Olmedo1996/omni/internal/modules/knowledge/adapters
+              desc: los casos de uso dependen de puertos (app/ports.go), no de adaptadores
         search-internals:
           list-mode: lax
           files: ["**/internal/modules/**", "!**/internal/modules/search/**"]

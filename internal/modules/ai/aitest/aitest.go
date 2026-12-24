@@ -13,6 +13,8 @@ package aitest
 
 import (
 	"encoding/json"
+	"hash/fnv"
+	"math"
 	"net/http"
 	"strings"
 	"sync"
@@ -216,21 +218,75 @@ func (f *Fake) anthropic(w http.ResponseWriter, r *http.Request) {
 
 func (f *Fake) embeddings(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		Model string `json:"model"`
-		Input string `json:"input"`
+		Model string          `json:"model"`
+		Input json.RawMessage `json:"input"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": map[string]any{"code": "invalid_request"}})
 		return
 	}
+	var texts []string
+	if json.Unmarshal(req.Input, &texts) != nil {
+		var one string
+		if json.Unmarshal(req.Input, &one) != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"error": map[string]any{"code": "invalid_request"}})
+			return
+		}
+		texts = []string{one}
+	}
 	if !f.check(w, r, false, req.Model) {
 		return
 	}
-	f.record(req.Input)
-	writeJSON(w, http.StatusOK, map[string]any{
-		"data":  []any{map[string]any{"embedding": []float64{0.1, 0.2, 0.3, 0.4}}},
-		"usage": map[string]any{"prompt_tokens": tokens(req.Input)},
-	})
+	f.record(strings.Join(texts, "\n"))
+	data := make([]any, len(texts))
+	n := 0
+	for i, t := range texts {
+		data[i] = map[string]any{"index": i, "embedding": Embedding(t)}
+		n += tokens(t)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"data": data, "usage": map[string]any{"prompt_tokens": n}})
+}
+
+// Dimensions is the length of the fake's embeddings.
+const Dimensions = 32
+
+// synonyms are the words the fake treats as one, so a search by meaning can be tried: a
+// question about «garantía» finds a text about «cobertura».
+var synonyms = map[string]string{
+	"cobertura": "garantia", "despacho": "envio", "envios": "envio", "entrega": "envio",
+	"reembolso": "devolucion", "devoluciones": "devolucion", "devolver": "devolucion",
+}
+
+// Embedding is the fake's embedding of a text: its words (without accents, singular words and
+// synonyms folded) hashed into Dimensions buckets, of length 1.
+func Embedding(text string) []float64 {
+	v := make([]float64, Dimensions)
+	fold := strings.NewReplacer("á", "a", "é", "e", "í", "i", "ó", "o", "ú", "u", "ü", "u", "ñ", "n")
+	for _, word := range strings.FieldsFunc(fold.Replace(strings.ToLower(text)), func(r rune) bool {
+		return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9')
+	}) {
+		if len(word) < 3 {
+			continue
+		}
+		if s, ok := synonyms[word]; ok {
+			word = s
+		}
+		h := fnv.New32a()
+		_, _ = h.Write([]byte(word))
+		v[h.Sum32()%Dimensions]++
+	}
+	var norm float64
+	for _, x := range v {
+		norm += x * x
+	}
+	if norm == 0 {
+		v[0], norm = 1, 1
+	}
+	norm = math.Sqrt(norm)
+	for i := range v {
+		v[i] /= norm
+	}
+	return v
 }
 
 func (f *Fake) models(w http.ResponseWriter, r *http.Request) {

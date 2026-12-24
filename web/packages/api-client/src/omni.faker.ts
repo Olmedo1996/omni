@@ -32,6 +32,8 @@ import {
   HealthReasonCode,
   HealthState,
   InvitationStatus,
+  KnowledgeKind,
+  KnowledgeStatus,
   Locale,
   MacroActionType,
   MacroProblemReason,
@@ -59,6 +61,7 @@ import type {
   AIPromptList,
   AIProvider,
   AIProviderList,
+  AIReply,
   AISettings,
   AITestResult,
   AIText,
@@ -106,6 +109,9 @@ import type {
   Invitation,
   InvitationList,
   InvitationPreview,
+  KnowledgeSearchResult,
+  KnowledgeSource,
+  KnowledgeSourceList,
   LoginChallenge,
   LoginMFAResult,
   MFASetup,
@@ -484,9 +490,21 @@ export const getGetAIUsageSummaryResponseMock = (overrideResponse: Partial<Extra
 
 export const getAiRewriteResponseMock = (overrideResponse: Partial<Extract<AIText, object>> = {}): AIText => ({text: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
-export const getAiSuggestReplyResponseMock = (overrideResponse: Partial<Extract<AIText, object>> = {}): AIText => ({text: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+export const getAiSuggestReplyResponseMock = (overrideResponse: Partial<Extract<AIReply, object>> = {}): AIReply => ({text: faker.string.alpha({length: {min: 10, max: 20}}), sources: Array.from({ length: faker.number.int({min: 1, max: 8}) }, (_, i) => i + 1).map(() => ({source_id: faker.string.uuid(), kind: faker.helpers.arrayElement(['article','faq','page'] as const), title: faker.string.alpha({length: {min: 10, max: 20}}), url: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined])})), ...overrideResponse})
 
 export const getAiSummarizeResponseMock = (overrideResponse: Partial<Extract<AIText, object>> = {}): AIText => ({text: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
+
+export const getListKnowledgeSourcesResponseMock = (overrideResponse: Partial<Extract<KnowledgeSourceList, object>> = {}): KnowledgeSourceList => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), kind: faker.helpers.arrayElement(Object.values(KnowledgeKind)), title: faker.string.alpha({length: {min: 10, max: 20}}), body: faker.string.alpha({length: {min: 10, max: 20}}), url: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(Object.values(KnowledgeStatus)), failure: faker.helpers.arrayElement([faker.helpers.arrayElement(['not_found','forbidden','timeout','too_large','not_html','empty','private_network','unavailable'] as const), undefined]), fetched_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), version: faker.number.int(), chunks: faker.number.int(), embedded: faker.number.int(), created_at: faker.date.past().toISOString().slice(0, 19) + 'Z', updated_at: faker.date.past().toISOString().slice(0, 19) + 'Z'})), semantic: faker.datatype.boolean(), ...overrideResponse})
+
+export const getCreateKnowledgeSourceResponseMock = (overrideResponse: Partial<Extract<KnowledgeSource, object>> = {}): KnowledgeSource => ({id: faker.string.uuid(), kind: faker.helpers.arrayElement(Object.values(KnowledgeKind)), title: faker.string.alpha({length: {min: 10, max: 20}}), body: faker.string.alpha({length: {min: 10, max: 20}}), url: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(Object.values(KnowledgeStatus)), failure: faker.helpers.arrayElement([faker.helpers.arrayElement(['not_found','forbidden','timeout','too_large','not_html','empty','private_network','unavailable'] as const), undefined]), fetched_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), version: faker.number.int(), chunks: faker.number.int(), embedded: faker.number.int(), created_at: faker.date.past().toISOString().slice(0, 19) + 'Z', updated_at: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
+
+export const getGetKnowledgeSourceResponseMock = (overrideResponse: Partial<Extract<KnowledgeSource, object>> = {}): KnowledgeSource => ({id: faker.string.uuid(), kind: faker.helpers.arrayElement(Object.values(KnowledgeKind)), title: faker.string.alpha({length: {min: 10, max: 20}}), body: faker.string.alpha({length: {min: 10, max: 20}}), url: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(Object.values(KnowledgeStatus)), failure: faker.helpers.arrayElement([faker.helpers.arrayElement(['not_found','forbidden','timeout','too_large','not_html','empty','private_network','unavailable'] as const), undefined]), fetched_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), version: faker.number.int(), chunks: faker.number.int(), embedded: faker.number.int(), created_at: faker.date.past().toISOString().slice(0, 19) + 'Z', updated_at: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
+
+export const getUpdateKnowledgeSourceResponseMock = (overrideResponse: Partial<Extract<KnowledgeSource, object>> = {}): KnowledgeSource => ({id: faker.string.uuid(), kind: faker.helpers.arrayElement(Object.values(KnowledgeKind)), title: faker.string.alpha({length: {min: 10, max: 20}}), body: faker.string.alpha({length: {min: 10, max: 20}}), url: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(Object.values(KnowledgeStatus)), failure: faker.helpers.arrayElement([faker.helpers.arrayElement(['not_found','forbidden','timeout','too_large','not_html','empty','private_network','unavailable'] as const), undefined]), fetched_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), version: faker.number.int(), chunks: faker.number.int(), embedded: faker.number.int(), created_at: faker.date.past().toISOString().slice(0, 19) + 'Z', updated_at: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
+
+export const getRefreshKnowledgeSourceResponseMock = (overrideResponse: Partial<Extract<KnowledgeSource, object>> = {}): KnowledgeSource => ({id: faker.string.uuid(), kind: faker.helpers.arrayElement(Object.values(KnowledgeKind)), title: faker.string.alpha({length: {min: 10, max: 20}}), body: faker.string.alpha({length: {min: 10, max: 20}}), url: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), status: faker.helpers.arrayElement(Object.values(KnowledgeStatus)), failure: faker.helpers.arrayElement([faker.helpers.arrayElement(['not_found','forbidden','timeout','too_large','not_html','empty','private_network','unavailable'] as const), undefined]), fetched_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), version: faker.number.int(), chunks: faker.number.int(), embedded: faker.number.int(), created_at: faker.date.past().toISOString().slice(0, 19) + 'Z', updated_at: faker.date.past().toISOString().slice(0, 19) + 'Z', ...overrideResponse})
+
+export const getSearchKnowledgeResponseMock = (overrideResponse: Partial<Extract<KnowledgeSearchResult, object>> = {}): KnowledgeSearchResult => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({source_id: faker.string.uuid(), kind: faker.helpers.arrayElement(Object.values(KnowledgeKind)), title: faker.string.alpha({length: {min: 10, max: 20}}), url: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), content: faker.string.alpha({length: {min: 10, max: 20}}), by: faker.helpers.arrayElement(['semantic','text','both'] as const)})), ...overrideResponse})
 
 export const getListViewsResponseMock = (overrideResponse: Partial<Extract<SavedViewList, object>> = {}): SavedViewList => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), type: faker.helpers.arrayElement(Object.values(ViewType)), name: faker.string.alpha({length: {min: 10, max: 20}}), filter: {conditions: Array.from({ length: faker.number.int({min: 1, max: 15}) }, (_, i) => i + 1).map(() => ({field: faker.string.alpha({length: {min: 10, max: 60}}), op: faker.helpers.arrayElement(['is','is_not','contains','gt','lt','between','before_days','within_days','set','not_set'] as const), values: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 50}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 500}}))), undefined])}))}, shared: faker.datatype.boolean(), created_at: faker.date.past().toISOString().slice(0, 19) + 'Z', updated_at: faker.date.past().toISOString().slice(0, 19) + 'Z'})), ...overrideResponse})
 

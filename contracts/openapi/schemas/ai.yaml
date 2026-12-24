@@ -382,6 +382,35 @@ AIActionRequest:
       type: string
       maxLength: 64
 
+AIReply:
+  type: object
+  description: 'A suggested reply and the pieces of the knowledge base given to the model with it (spec 0041).'
+  required: [text, sources]
+  properties:
+    text:
+      type: string
+    sources:
+      type: array
+      maxItems: 8
+      items:
+        $ref: '#/AIReplySource'
+
+AIReplySource:
+  type: object
+  required: [source_id, kind, title]
+  properties:
+    source_id:
+      type: string
+      format: uuid
+    kind:
+      type: string
+      enum: [article, faq, page]
+    title:
+      type: string
+    url:
+      type: string
+      description: 'The address of a web page; absent for articles and FAQs.'
+
 AIText:
   type: object
   required: [text]

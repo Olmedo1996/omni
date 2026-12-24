@@ -88,6 +88,10 @@ tags:
       which model each feature uses, the monthly budget and daily cap, editable prompts, usage
       and cost, and the actions an agent runs in a conversation (rewrite, suggest a reply,
       summarize).
+  - name: knowledge
+    description: |
+      Knowledge base (spec 0041): articles written in omni, questions with their answers and web
+      pages, cut into pieces that agents search and that the AI reads to suggest replies.
   - name: sla
     description: |
       SLA (spec 0034): policies with first response, next response and resolution targets,
@@ -408,6 +412,14 @@ paths:
     $ref: "./paths/ai.yaml#/reply"
   /api/v1/conversations/{id}/ai/summary:
     $ref: "./paths/ai.yaml#/summary"
+  /api/v1/knowledge/sources:
+    $ref: "./paths/knowledge.yaml#/sources"
+  /api/v1/knowledge/sources/{id}:
+    $ref: "./paths/knowledge.yaml#/source"
+  /api/v1/knowledge/sources/{id}/refresh:
+    $ref: "./paths/knowledge.yaml#/sourceRefresh"
+  /api/v1/knowledge/search:
+    $ref: "./paths/knowledge.yaml#/search"
   /api/v1/views:
     $ref: "./paths/views.yaml#/views"
   /api/v1/views/{id}:
@@ -838,6 +850,26 @@ components:
       $ref: "./schemas/ai.yaml#/AIActionRequest"
     AIText:
       $ref: "./schemas/ai.yaml#/AIText"
+    AIReply:
+      $ref: "./schemas/ai.yaml#/AIReply"
+    AIReplySource:
+      $ref: "./schemas/ai.yaml#/AIReplySource"
+    KnowledgeKind:
+      $ref: "./schemas/knowledge.yaml#/KnowledgeKind"
+    KnowledgeStatus:
+      $ref: "./schemas/knowledge.yaml#/KnowledgeStatus"
+    KnowledgeSource:
+      $ref: "./schemas/knowledge.yaml#/KnowledgeSource"
+    KnowledgeSourceList:
+      $ref: "./schemas/knowledge.yaml#/KnowledgeSourceList"
+    CreateKnowledgeSourceRequest:
+      $ref: "./schemas/knowledge.yaml#/CreateKnowledgeSourceRequest"
+    UpdateKnowledgeSourceRequest:
+      $ref: "./schemas/knowledge.yaml#/UpdateKnowledgeSourceRequest"
+    KnowledgeMatch:
+      $ref: "./schemas/knowledge.yaml#/KnowledgeMatch"
+    KnowledgeSearchResult:
+      $ref: "./schemas/knowledge.yaml#/KnowledgeSearchResult"
     ViewType:
       $ref: "./schemas/views.yaml#/ViewType"
     FilterCondition:
