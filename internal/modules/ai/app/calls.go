@@ -243,21 +243,59 @@ func (s *Service) Rewrite(ctx context.Context, conversation uuid.UUID, text stri
 			return nil, err
 		}
 		return domain.RewriteMessages(prompt, text), nil
-	})
+	}, nil)
 }
 
-// SuggestReply writes the next reply the agent could send.
-func (s *Service) SuggestReply(ctx context.Context, conversation uuid.UUID, requestID string) (string, error) {
-	return s.agentAction(ctx, conversation, domain.FeatureReply, requestID, func(ctx context.Context, id uuid.UUID) ([]domain.Message, error) {
-		return s.conversationMessages(ctx, id, domain.PromptReply, false)
-	})
+// Reply is a suggested reply and the pieces of the knowledge base it leaned on.
+type Reply struct {
+	Text    string
+	Sources []Source
+}
+
+// SuggestReply writes the next reply the agent could send, with what the knowledge base says
+// about the customer's last question (spec 0041). The base is searched outside any
+// transaction; when it cannot be searched, the reply is written without it.
+func (s *Service) SuggestReply(ctx context.Context, conversation uuid.UUID, requestID string) (Reply, error) {
+	var question string
+	var sources []Source
+	text, err := s.agentAction(ctx, conversation, domain.FeatureReply, requestID,
+		func(ctx context.Context, id uuid.UUID) ([]domain.Message, error) {
+			t, err := s.d.Conversations.Transcript(ctx, id, domain.MaxContextMessages*2)
+			if err != nil {
+				return nil, err
+			}
+			question = domain.CustomerQuestion(t)
+			return s.messagesOf(ctx, t, domain.PromptReply, false)
+		},
+		func(ctx context.Context, key string, msgs []domain.Message) []domain.Message {
+			if s.d.Knowledge == nil || question == "" {
+				return msgs
+			}
+			found, err := s.d.Knowledge.Retrieve(ctx, question, key)
+			if err != nil && s.d.Logger != nil {
+				s.d.Logger.LogAttrs(ctx, slog.LevelWarn, "knowledge base not searched for a reply", slog.String("error", err.Error()))
+			}
+			if err != nil {
+				return msgs
+			}
+			sources = found
+			snippets := make([]domain.Snippet, len(found))
+			for i, f := range found {
+				snippets[i] = domain.Snippet{Title: f.Title, URL: f.URL, Content: f.Content}
+			}
+			return domain.WithKnowledge(msgs, snippets)
+		})
+	if err != nil {
+		return Reply{}, err
+	}
+	return Reply{Text: text, Sources: sources}, nil
 }
 
 // Summarize sums up the conversation for a teammate; internal notes count.
 func (s *Service) Summarize(ctx context.Context, conversation uuid.UUID, requestID string) (string, error) {
 	return s.agentAction(ctx, conversation, domain.FeatureSummary, requestID, func(ctx context.Context, id uuid.UUID) ([]domain.Message, error) {
 		return s.conversationMessages(ctx, id, domain.PromptSummary, true)
-	})
+	}, nil)
 }
 
 func (s *Service) conversationMessages(ctx context.Context, id uuid.UUID, key domain.PromptKey, withNotes bool) ([]domain.Message, error) {
@@ -265,6 +303,10 @@ func (s *Service) conversationMessages(ctx context.Context, id uuid.UUID, key do
 	if err != nil {
 		return nil, err
 	}
+	return s.messagesOf(ctx, t, key, withNotes)
+}
+
+func (s *Service) messagesOf(ctx context.Context, t domain.Transcript, key domain.PromptKey, withNotes bool) ([]domain.Message, error) {
 	if strings.TrimSpace(domain.Render(domain.Transcript{Lines: t.Lines}, withNotes)) == "" {
 		return nil, &domain.ValidationError{Fields: []domain.FieldError{{Field: "conversation", Code: "empty"}}}
 	}
@@ -275,9 +317,11 @@ func (s *Service) conversationMessages(ctx context.Context, id uuid.UUID, key do
 	return domain.ConversationMessages(prompt, t, withNotes), nil
 }
 
-// agentAction runs one action of a person who may write in the conversation.
+// agentAction runs one action of a person who may write in the conversation. enrich, when
+// set, adds to the request outside any transaction, before the call.
 func (s *Service) agentAction(ctx context.Context, conversation uuid.UUID, f domain.Feature, requestID string,
-	build func(ctx context.Context, conversation uuid.UUID) ([]domain.Message, error)) (string, error) {
+	build func(ctx context.Context, conversation uuid.UUID) ([]domain.Message, error),
+	enrich func(ctx context.Context, key string, msgs []domain.Message) []domain.Message) (string, error) {
 	tenant, user, err := s.d.Conversations.Access(ctx, conversation)
 	if err != nil {
 		return "", err
@@ -294,6 +338,9 @@ func (s *Service) agentAction(ctx context.Context, conversation uuid.UUID, f dom
 		return err
 	}); err != nil {
 		return "", err
+	}
+	if enrich != nil {
+		msgs = enrich(ptenancy.WithTenantID(ctx, tenant), c.IdempotencyKey, msgs)
 	}
 	ans, err := s.run(ctx, c, p, chatText(msgs), func(ctx context.Context, t Target) (Answer, error) {
 		return s.d.LLM.Chat(ctx, t, msgs, MaxAnswerTokens)
@@ -327,7 +374,7 @@ func (s *Service) TestModel(ctx context.Context, id uuid.UUID) (TestResult, erro
 	const probe = "Reply with the word OK."
 	_, err = s.run(ctx, c, p, probe, func(ctx context.Context, t Target) (Answer, error) {
 		if p.model.Purpose == domain.PurposeEmbedding {
-			return s.d.LLM.Embed(ctx, t, probe)
+			return s.d.LLM.Embed(ctx, t, []string{probe})
 		}
 		return s.d.LLM.Chat(ctx, t, []domain.Message{{Role: "user", Content: probe}}, 16)
 	})
@@ -340,6 +387,54 @@ func (s *Service) TestModel(ctx context.Context, id uuid.UUID) (TestResult, erro
 	}
 	s.audit(ctx, a, "ai.model_tested", slog.String("model_id", id.String()), slog.String("result", "ok"))
 	return TestResult{OK: true}, nil
+}
+
+// MaxEmbedBatch is how many texts one embedding call takes.
+const MaxEmbedBatch = 64
+
+// Embed makes the embeddings of texts with the company's embedding model, for the knowledge
+// base (spec 0041). It runs with the company of ctx and outside any transaction; the usage
+// counts for the budget, with no person. key makes a retry count once. It returns the model,
+// so the vectors are kept with it.
+func (s *Service) Embed(ctx context.Context, key string, texts []string) ([][]float32, uuid.UUID, error) {
+	tenant, ok := ptenancy.TenantID(ctx)
+	if !ok {
+		return nil, uuid.Nil, ptenancy.ErrNoTenant
+	}
+	if len(texts) == 0 || len(texts) > MaxEmbedBatch {
+		return nil, uuid.Nil, &domain.ValidationError{Fields: []domain.FieldError{{Field: "texts", Code: "count"}}}
+	}
+	c := call{Feature: domain.FeatureEmbedding, TenantID: tenant, IdempotencyKey: string(domain.FeatureEmbedding) + ":" + key}
+	var p plan
+	if err := s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+		var err error
+		p, err = s.prepare(ctx, c, nil)
+		return err
+	}); err != nil {
+		return nil, uuid.Nil, err
+	}
+	ans, err := s.run(ctx, c, p, strings.Join(texts, "\n"), func(ctx context.Context, t Target) (Answer, error) {
+		return s.d.LLM.Embed(ctx, t, texts)
+	})
+	if err != nil {
+		return nil, uuid.Nil, err
+	}
+	return ans.Vectors, p.model.ID, nil
+}
+
+// EmbeddingModel is the embedding model the company chose, in the transaction of ctx; false
+// when it chose none or turned the AI off.
+func (s *Service) EmbeddingModel(ctx context.Context) (uuid.UUID, bool, error) {
+	tenant, ok := ptenancy.TenantID(ctx)
+	if !ok {
+		return uuid.Nil, false, ptenancy.ErrNoTenant
+	}
+	st, err := s.d.Repo.Settings(ctx, tenant)
+	if err != nil {
+		return uuid.Nil, false, err
+	}
+	id, ok := st.Models[domain.FeatureEmbedding]
+	return id, ok && st.Enabled, nil
 }
 
 // Classify asks the classification model which of the company's tags and which priority fit

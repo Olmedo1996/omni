@@ -115,12 +115,19 @@ export interface ReplyMenuSlot {
   bindKeys: (handler: MenuKeyHandler | null) => void;
 }
 
+/** A piece of the knowledge base under the AI's proposal: a page has its address. */
+export interface AiSource {
+  title: string;
+  url: string | null;
+}
+
 /** What the composer passes to the AI menu (spec 0040): the draft and where the result goes. */
 export interface AiMenuSlot {
   draft: string;
   kind: MessageKind;
-  /** The AI's text: the composer offers to replace the draft with it or insert it below. */
-  onResult: (text: string) => void;
+  /** The AI's text: the composer offers to replace the draft with it or insert it below. A
+   * suggested reply names the pieces of the knowledge base it leaned on (spec 0041). */
+  onResult: (text: string, sources?: AiSource[]) => void;
   onError: (message: string) => void;
 }
 
@@ -243,6 +250,7 @@ export function Composer({
   const [mail, setMail] = useState<EmailReplyOptions | null>(null);
   // What the AI proposed, waiting for the person to use it or not (spec 0040 §4).
   const [proposal, setProposal] = useState<string | null>(null);
+  const [sources, setSources] = useState<AiSource[]>([]);
 
   // The palette's "Insert reply…": a `/` on a new line and the menu open.
   const asked = useRef(openReplies);
@@ -644,6 +652,28 @@ export function Composer({
                 <p className="max-h-48 overflow-y-auto whitespace-pre-wrap text-sm" data-testid="ai-proposal">
                   {proposal}
                 </p>
+                {sources.length > 0 ? (
+                  <p className="text-xs text-muted-foreground" data-testid="ai-sources">
+                    {t('conversations.composer.ai.sources')}:{' '}
+                    {sources.map((s, i) => (
+                      <span key={`${s.title}|${s.url ?? ''}`}>
+                        {i > 0 ? ' · ' : null}
+                        {s.url ? (
+                          <a
+                            href={s.url}
+                            target="_blank"
+                            rel="noreferrer noopener"
+                            className="underline underline-offset-4"
+                          >
+                            {s.title}
+                          </a>
+                        ) : (
+                          s.title
+                        )}
+                      </span>
+                    ))}
+                  </p>
+                ) : null}
                 <div className="flex flex-wrap justify-end gap-1">
                   <Button type="button" size="sm" variant="ghost" onClick={() => setProposal(null)}>
                     {t('conversations.composer.ai.discard')}
@@ -788,9 +818,10 @@ export function Composer({
               ? aiMenu({
                   draft: body,
                   kind,
-                  onResult: (text) => {
+                  onResult: (text, from) => {
                     setNotice(null);
                     setProposal(text);
+                    setSources(from ?? []);
                   },
                   onError: (message) => setNotice(message),
                 })

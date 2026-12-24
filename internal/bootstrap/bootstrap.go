@@ -30,6 +30,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/inboxes"
 	"github.com/Olmedo1996/omni/internal/modules/integrations"
 	"github.com/Olmedo1996/omni/internal/modules/integrations/devprovider"
+	"github.com/Olmedo1996/omni/internal/modules/knowledge"
 	"github.com/Olmedo1996/omni/internal/modules/notifications"
 	"github.com/Olmedo1996/omni/internal/modules/realtime"
 	"github.com/Olmedo1996/omni/internal/modules/replies"
@@ -140,6 +141,12 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		Pool: pool, Logger: logger, Tenancy: ten, Conversations: conv, Contacts: con, Keyring: cfg.Keyring,
 		AllowPrivateNetwork: cfg.AI.AllowPrivateNetwork, Timeout: cfg.AI.Timeout,
 	})
+	// The knowledge base (spec 0041) uses the embeddings of the AI module, whose suggested
+	// replies read it back.
+	kb := knowledge.New(knowledge.Deps{
+		Pool: pool, Logger: logger, AI: aim, Jobs: knowledgeJobs(infra.Jobs), AllowPrivateNetwork: cfg.AI.AllowPrivateNetwork,
+	})
+	aim.UseKnowledge(kb.ForAI())
 	conv.UseAttributes(attr.Checker(), attr.Types(), limiter)
 	srch := search.New(search.Deps{Pool: pool, Logger: logger, Inboxes: inb, Limiter: limiter, Timeout: cfg.SearchTimeout})
 	rpt := analytics.New(analytics.Deps{Pool: pool, Logger: logger, Limiter: limiter})
@@ -218,7 +225,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		// simulator sends many from one address); the token, the signature, the limit per
 		// connection and a generous limit per IP (it caps token probing) protect them.
 		Public: []func(chi.Router){webhooks, widgetRoutes(cfg, wc, rt, att, limiter)},
-	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, attr.Mount, vws.Mount, aim.Mount, aut.Mount, srch.Mount, rpt.Mount, slas.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount, ntf.Mount,
+	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, attr.Mount, vws.Mount, aim.Mount, kb.Mount, aut.Mount, srch.Mount, rpt.Mount, slas.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount, ntf.Mount,
 		att.Routes(attachmentAccess{conversations: conv}, limiter, cfg.Storage.MapTilesURL)), nil
 }
 
@@ -434,12 +441,17 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	newSSO(cfg, pool, logger, ident, ten, nil).AddWorkers(ws)
 	replies.New(replies.Deps{Pool: pool, Logger: logger}).AddWorkers(ws) // the purge needs only the database
 	con.AddWorkers(ws)                                                   // spec 0037: the daily purge of merge undo data
-	// AI (spec 0040): the daily purge of old usage, and the classifications of rules below.
+	// AI (spec 0040): the daily purge of old usage, the classifications of rules below, and the
+	// embeddings of the knowledge base (spec 0041), whose jobs cut sources into pieces, fetch
+	// pages and embed the pieces.
 	aiw := ai.New(ai.Deps{
 		Pool: pool, Logger: logger, Tenancy: ten, Conversations: conv, Contacts: con, Keyring: cfg.Keyring,
 		AllowPrivateNetwork: cfg.AI.AllowPrivateNetwork, Timeout: cfg.AI.Timeout,
 	})
 	aiw.AddWorkers(ws)
+	knowledge.New(knowledge.Deps{
+		Pool: pool, Logger: logger, AI: aiw, Jobs: inserter, AllowPrivateNetwork: cfg.AI.AllowPrivateNetwork,
+	}).AddWorkers(ws)
 	// Custom attributes (spec 0038): the cleaning of the values of deleted attributes.
 	attributes.New(attributes.Deps{
 		Pool: pool, Logger: logger, Tenancy: ten, Values: attributeValues{contacts: con, conversations: conv},
@@ -472,7 +484,8 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	integ.AddWorkers(ws)
 	periodic := slices.Concat(identity.PeriodicJobs(), channels.PeriodicJobs(), sso.PeriodicJobs(), replies.PeriodicJobs(), contacts.PeriodicJobs(),
 		conversations.PeriodicJobs(), assignments.PeriodicJobs(), webchat.PeriodicJobs(), attachments.PeriodicJobs(),
-		notifications.PeriodicJobs(), automations.PeriodicJobs(), analytics.PeriodicJobs(), sla.PeriodicJobs(), ai.PeriodicJobs())
+		notifications.PeriodicJobs(), automations.PeriodicJobs(), analytics.PeriodicJobs(), sla.PeriodicJobs(), ai.PeriodicJobs(),
+		knowledge.PeriodicJobs())
 	if cfg.HealthChecksEnabled {
 		periodic = slices.Concat(periodic, integrations.PeriodicJobs())
 	}
@@ -552,6 +565,14 @@ func conversationJobs(c *jobs.Client) conversations.JobInserter {
 
 // assignmentJobs is jobsInserter for the assignments module (spec 0027).
 func assignmentJobs(c *jobs.Client) assignments.Inserter {
+	if c == nil {
+		return nil
+	}
+	return c
+}
+
+// knowledgeJobs is jobsInserter for the knowledge module (spec 0041).
+func knowledgeJobs(c *jobs.Client) knowledge.Inserter {
 	if c == nil {
 		return nil
 	}

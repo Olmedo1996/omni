@@ -509,7 +509,7 @@ reply:
   post:
     operationId: aiSuggestReply
     summary: Suggest a reply with AI
-    description: 'Any person who may write in the conversation. Nothing is sent: the text goes to the composer or the panel. Reads the last 40 messages (no internal notes). Requires X-CSRF-Token.'
+    description: 'Any person who may write in the conversation. Nothing is sent: the text goes to the composer or the panel. Reads the last 40 messages (no internal notes) and, when the company has a knowledge base (spec 0041), what it says about the customer''s last question; sources lists the pieces the reply could lean on. Requires X-CSRF-Token.'
     tags:
     - ai
     parameters:
@@ -531,7 +531,7 @@ reply:
         content:
           application/json:
             schema:
-              $ref: ../schemas/ai.yaml#/AIText
+              $ref: ../schemas/ai.yaml#/AIReply
       '401':
         $ref: ../responses/errors.yaml#/Unauthorized
       '402':

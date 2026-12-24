@@ -112,7 +112,7 @@ export const ai = {
       summary: 'El botón Resumir de la conversación.',
       reply: 'Sugerir respuesta en el cuadro de respuesta.',
       classify: 'La acción «Clasificar con IA» de las automatizaciones.',
-      embedding: 'Para la base de conocimiento, que llega después.',
+      embedding: 'Para que la base de conocimiento también encuentre por significado.',
     },
     budget: 'Presupuesto del mes (USD)',
     budgetHint: 'Al llegar, la IA se pausa hasta el mes siguiente o hasta que lo subas. Vacío no tiene tope.',

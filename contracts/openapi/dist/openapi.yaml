@@ -88,6 +88,10 @@ tags:
       which model each feature uses, the monthly budget and daily cap, editable prompts, usage
       and cost, and the actions an agent runs in a conversation (rewrite, suggest a reply,
       summarize).
+  - name: knowledge
+    description: |
+      Knowledge base (spec 0041): articles written in omni, questions with their answers and web
+      pages, cut into pieces that agents search and that the AI reads to suggest replies.
   - name: sla
     description: |
       SLA (spec 0034): policies with first response, next response and resolution targets,
@@ -7536,7 +7540,7 @@ paths:
     post:
       operationId: aiSuggestReply
       summary: Suggest a reply with AI
-      description: 'Any person who may write in the conversation. Nothing is sent: the text goes to the composer or the panel. Reads the last 40 messages (no internal notes). Requires X-CSRF-Token.'
+      description: 'Any person who may write in the conversation. Nothing is sent: the text goes to the composer or the panel. Reads the last 40 messages (no internal notes) and, when the company has a knowledge base (spec 0041), what it says about the customer''s last question; sources lists the pieces the reply could lean on. Requires X-CSRF-Token.'
       tags:
         - ai
       parameters:
@@ -7558,7 +7562,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/AIText'
+                $ref: '#/components/schemas/AIReply'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '402':
@@ -7634,6 +7638,221 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /api/v1/knowledge/sources:
+    get:
+      operationId: listKnowledgeSources
+      summary: Sources of the knowledge base
+      description: Newest change first, at most 2000 (spec 0041). Any member reads published articles and FAQs and ready pages; drafts and failed pages need knowledge.manage.
+      tags:
+        - knowledge
+      parameters:
+        - name: kind
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/KnowledgeKind'
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/KnowledgeStatus'
+        - name: q
+          in: query
+          required: false
+          description: Part of the title or the address.
+          schema:
+            type: string
+            maxLength: 200
+      responses:
+        '200':
+          description: The sources.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeSourceList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    post:
+      operationId: createKnowledgeSource
+      summary: Add an article, a FAQ or a web page
+      description: 'Requires X-CSRF-Token and knowledge.manage (admins and supervisors). A page is fetched in the background; its status says when it is ready. At most 2000 sources and 20 000 pieces per company (knowledge_limit_reached, 422). Codes: knowledge_url_taken (409).'
+      tags:
+        - knowledge
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateKnowledgeSourceRequest'
+      responses:
+        '201':
+          description: The source.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeSource'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /api/v1/knowledge/sources/{id}:
+    get:
+      operationId: getKnowledgeSource
+      summary: One source with its whole text
+      description: A member without knowledge.manage reads only published and ready sources.
+      tags:
+        - knowledge
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The source.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeSource'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+    patch:
+      operationId: updateKnowledgeSource
+      summary: Edit, publish or unpublish an article or FAQ
+      description: 'Requires X-CSRF-Token and knowledge.manage. A page takes no edits: refresh it. Codes: version_conflict (409), knowledge_limit_reached (422).'
+      tags:
+        - knowledge
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateKnowledgeSourceRequest'
+      responses:
+        '200':
+          description: The source.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeSource'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    delete:
+      operationId: deleteKnowledgeSource
+      summary: Delete a source and its pieces
+      description: Requires X-CSRF-Token and knowledge.manage.
+      tags:
+        - knowledge
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/knowledge/sources/{id}/refresh:
+    post:
+      operationId: refreshKnowledgeSource
+      summary: Fetch a web page again
+      description: Requires X-CSRF-Token and knowledge.manage. While a fetch is waiting, asking again changes nothing.
+      tags:
+        - knowledge
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '202':
+          description: The page, fetching.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeSource'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /api/v1/knowledge/search:
+    get:
+      operationId: searchKnowledge
+      summary: Search the knowledge base
+      description: Published and ready sources, by their words and, when the company chose an embedding model, by meaning (at most three pieces of one source). Any member.
+      tags:
+        - knowledge
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: The question. Cut to 200 characters.
+          schema:
+            type: string
+            maxLength: 500
+      responses:
+        '200':
+          description: The pieces found, the best first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeSearchResult'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/AIUnavailable'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
   /api/v1/views:
     get:
       operationId: listViews
@@ -12367,6 +12586,206 @@ components:
       properties:
         text:
           type: string
+    AIReply:
+      type: object
+      description: A suggested reply and the pieces of the knowledge base given to the model with it (spec 0041).
+      required:
+        - text
+        - sources
+      properties:
+        text:
+          type: string
+        sources:
+          type: array
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/AIReplySource'
+    AIReplySource:
+      type: object
+      required:
+        - source_id
+        - kind
+        - title
+      properties:
+        source_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+            - article
+            - faq
+            - page
+        title:
+          type: string
+        url:
+          type: string
+          description: The address of a web page; absent for articles and FAQs.
+    KnowledgeKind:
+      type: string
+      description: An article written in omni, a question with its answer, or one web page (spec 0041).
+      enum:
+        - article
+        - faq
+        - page
+    KnowledgeStatus:
+      type: string
+      description: Articles and FAQs are draft or published; pages are fetching, ready or failed. Only published and ready sources reach searches and the AI.
+      enum:
+        - draft
+        - published
+        - fetching
+        - ready
+        - failed
+    KnowledgeSource:
+      type: object
+      required:
+        - id
+        - kind
+        - title
+        - body
+        - status
+        - version
+        - chunks
+        - embedded
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/KnowledgeKind'
+        title:
+          type: string
+          description: The title of an article, the question of a FAQ, or the title of a page (its address until it is fetched).
+        body:
+          type: string
+          description: The text of an article, the answer of a FAQ, or the text taken from a page. Lists bring its first 300 characters.
+        url:
+          type: string
+          description: The address of a page.
+        status:
+          $ref: '#/components/schemas/KnowledgeStatus'
+        failure:
+          type: string
+          description: Why a page could not be fetched.
+          enum:
+            - not_found
+            - forbidden
+            - timeout
+            - too_large
+            - not_html
+            - empty
+            - private_network
+            - unavailable
+        fetched_at:
+          type: string
+          format: date-time
+        version:
+          type: integer
+          format: int32
+        chunks:
+          type: integer
+          description: Pieces the source was cut into.
+        embedded:
+          type: integer
+          description: Pieces with an embedding of the company's current model.
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    KnowledgeSourceList:
+      type: object
+      required:
+        - items
+        - semantic
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/KnowledgeSource'
+        semantic:
+          type: boolean
+          description: The company chose an embedding model, so searches also find by meaning.
+    CreateKnowledgeSourceRequest:
+      type: object
+      required:
+        - kind
+      properties:
+        kind:
+          $ref: '#/components/schemas/KnowledgeKind'
+        title:
+          type: string
+          maxLength: 500
+          description: Required for articles and FAQs.
+        body:
+          type: string
+          maxLength: 100000
+          description: Required for articles and FAQs.
+        url:
+          type: string
+          maxLength: 2000
+          description: 'Required for pages: an http or https address.'
+        publish:
+          type: boolean
+          description: Publish the article or FAQ now; false keeps it as a draft.
+    UpdateKnowledgeSourceRequest:
+      type: object
+      required:
+        - version
+      properties:
+        title:
+          type: string
+          maxLength: 500
+        body:
+          type: string
+          maxLength: 100000
+        publish:
+          type: boolean
+        version:
+          type: integer
+          format: int32
+          description: The version read; another one answers 409 version_conflict.
+    KnowledgeMatch:
+      type: object
+      required:
+        - source_id
+        - kind
+        - title
+        - content
+        - by
+      properties:
+        source_id:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/KnowledgeKind'
+        title:
+          type: string
+        url:
+          type: string
+        content:
+          type: string
+          description: The piece of the source that was found.
+        by:
+          type: string
+          enum:
+            - semantic
+            - text
+            - both
+          description: Found by meaning, by its words or by both.
+    KnowledgeSearchResult:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/KnowledgeMatch'
     ViewType:
       type: string
       description: The list a view filters (spec 0038).

@@ -138,6 +138,20 @@ export interface UsageReport {
   total: UsageGroup;
 }
 
+/** A piece of the knowledge base a suggested reply leaned on (spec 0041). */
+export interface ReplySource {
+  sourceId: string;
+  kind: 'article' | 'faq' | 'page';
+  title: string;
+  url: string | null;
+}
+
+/** A suggested reply and its sources. */
+export interface SuggestedReply {
+  text: string;
+  sources: ReplySource[];
+}
+
 export interface TestResult {
   ok: boolean;
   reason: FailureReason | null;

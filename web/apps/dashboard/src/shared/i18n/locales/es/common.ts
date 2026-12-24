@@ -21,6 +21,7 @@ export const common = {
     sla: 'SLA',
     attributes: 'Atributos',
     ai: 'IA',
+    knowledge: 'Conocimiento',
     search: 'Buscar',
     reports: 'Informes',
     myMetrics: 'Mis métricas',

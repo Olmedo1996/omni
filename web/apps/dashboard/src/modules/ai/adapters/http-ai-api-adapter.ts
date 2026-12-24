@@ -19,6 +19,7 @@ import {
   type ProviderKind,
   type RewriteStyle,
   type Settings,
+  type SuggestedReply,
   type TestResult,
   USAGE_GROUPS,
   type UsageGroup,
@@ -308,9 +309,19 @@ export class HttpAiApiAdapter implements AiApiPort {
     return text((await ok(call(`/api/v1/conversations/${conversationId}/ai/rewrite`, 'POST', body, signal))).data);
   }
 
-  async suggestReply(conversationId: string, requestId: string, signal?: AbortSignal) {
+  async suggestReply(conversationId: string, requestId: string, signal?: AbortSignal): Promise<SuggestedReply> {
     const body = { request_id: requestId };
-    return text((await ok(call(`/api/v1/conversations/${conversationId}/ai/reply`, 'POST', body, signal))).data);
+    const d = (await ok(call(`/api/v1/conversations/${conversationId}/ai/reply`, 'POST', body, signal))).data;
+    const sources = isRec(d) && Array.isArray(d.sources) ? d.sources.filter(isRec) : [];
+    return {
+      text: text(d),
+      sources: sources.map((r) => ({
+        sourceId: str(r.source_id),
+        kind: r.kind === 'faq' || r.kind === 'page' ? r.kind : 'article',
+        title: str(r.title),
+        url: typeof r.url === 'string' && r.url !== '' ? r.url : null,
+      })),
+    };
   }
 
   async summarize(conversationId: string, requestId: string, signal?: AbortSignal) {

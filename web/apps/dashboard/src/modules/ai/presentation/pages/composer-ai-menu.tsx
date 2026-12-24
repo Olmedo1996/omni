@@ -27,8 +27,9 @@ export interface ComposerAiMenuProps {
   draft: string;
   /** A note can be rewritten; only a reply can be suggested. */
   kind: 'message' | 'note';
-  /** The AI's text, for the composer to offer: replace, insert below or discard. */
-  onResult: (text: string) => void;
+  /** The AI's text, for the composer to offer: replace, insert below or discard, with the
+   * pieces of the knowledge base a suggested reply leaned on (spec 0041). */
+  onResult: (text: string, sources?: { title: string; url: string | null }[]) => void;
   /** A failure, in words. */
   onError: (message: string) => void;
 }
@@ -51,8 +52,14 @@ export function ComposerAiMenu({ conversationId, draft, kind, onResult, onError 
     action.mutate(
       { action: a, signal: ctl.signal },
       {
-        onSuccess: (text) => {
-          if (!ctl.signal.aborted) onResult(text);
+        onSuccess: (r) => {
+          if (ctl.signal.aborted) return;
+          if (typeof r === 'string') onResult(r);
+          else
+            onResult(
+              r.text,
+              r.sources.map((s) => ({ title: s.title, url: s.url })),
+            );
         },
         onError: (err) => {
           if (!ctl.signal.aborted) onError(errorText(t, err));

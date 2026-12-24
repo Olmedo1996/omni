@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
@@ -82,7 +82,13 @@ describe('AI in the composer (spec 0040 §9)', () => {
               { code: 'ai_provider_error', title: 'x', status: 424, meta: { reason: 'invalid_key' } },
               { status: 424, headers: { 'Content-Type': 'application/problem+json' } },
             )
-          : HttpResponse.json({ text: 'Ya lo reviso.' }),
+          : HttpResponse.json({
+              text: 'Ya lo reviso.',
+              sources: [
+                { source_id: 's1', kind: 'faq', title: '¿Qué hago si mi pedido no llegó?' },
+                { source_id: 's2', kind: 'page', title: 'Envíos', url: 'https://tienda.example/envios' },
+              ],
+            }),
       ),
     );
     const user = userEvent.setup();
@@ -95,6 +101,13 @@ describe('AI in the composer (spec 0040 §9)', () => {
     fail = false;
     await user.click(await screen.findByRole('button', { name: 'IA' }));
     await user.click(screen.getByRole('menuitem', { name: 'Sugerir respuesta' }));
+    // The pieces of the knowledge base the reply leaned on (spec 0041); a page is a link.
+    const sources = await screen.findByTestId('ai-sources');
+    expect(sources).toHaveTextContent('Fuentes: ¿Qué hago si mi pedido no llegó? · Envíos');
+    expect(within(sources).getByRole('link', { name: 'Envíos' })).toHaveAttribute(
+      'href',
+      'https://tienda.example/envios',
+    );
     await user.click(await screen.findByRole('button', { name: 'Usar' }));
     await waitFor(() => expect(box()).toHaveValue('Ya lo reviso.'));
   });

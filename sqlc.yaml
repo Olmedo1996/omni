@@ -1,5 +1,17 @@
 # sqlc · consultas en db/queries/<modulo>/, esquema leído de las migraciones goose. Ejecuta `make gen`.
 version: "2"
+overrides:
+  go:
+    overrides:
+      # pgvector (spec 0041): the embeddings are read and written by hand in the knowledge
+      # repository, so the generated models keep the column as text.
+      - db_type: vector
+        go_type:
+          type: string
+          pointer: true
+        nullable: true
+      - db_type: vector
+        go_type: string
 sql:
   - engine: postgresql
     schema: migrations
@@ -655,6 +667,38 @@ sql:
       go:
         package: sqlcgen
         out: internal/modules/ai/adapters/postgres/sqlcgen
+        sql_package: pgx/v5
+        emit_methods_with_db_argument: false
+        overrides:
+          - db_type: uuid
+            go_type: github.com/google/uuid.UUID
+          - db_type: uuid
+            go_type:
+              import: github.com/google/uuid
+              type: UUID
+              pointer: true
+            nullable: true
+          - db_type: citext
+            go_type: string
+          - db_type: timestamptz
+            go_type: time.Time
+          - db_type: timestamptz
+            go_type:
+              type: time.Time
+              pointer: true
+            nullable: true
+          - db_type: text
+            go_type:
+              type: string
+              pointer: true
+            nullable: true
+  - engine: postgresql
+    schema: migrations
+    queries: db/queries/knowledge
+    gen:
+      go:
+        package: sqlcgen
+        out: internal/modules/knowledge/adapters/postgres/sqlcgen
         sql_package: pgx/v5
         emit_methods_with_db_argument: false
         overrides:

@@ -38,6 +38,7 @@ const (
 	AttributesChanged   = domain.AttributesChanged
 	ViewsChanged        = domain.ViewsChanged
 	AIUsageChanged      = domain.AIUsageChanged
+	KnowledgeChanged    = domain.KnowledgeChanged
 	ActorAgent          = domain.ActorAgent
 	ActorVisitor        = domain.ActorVisitor
 )

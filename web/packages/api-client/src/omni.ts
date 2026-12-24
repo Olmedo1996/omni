@@ -15,6 +15,7 @@ import type {
   AIPromptList,
   AIProvider,
   AIProviderList,
+  AIReply,
   AIRewriteRequest,
   AISettings,
   AITestResult,
@@ -78,6 +79,7 @@ import type {
   CreateContactRequest,
   CreateInboxRequest,
   CreateInvitationRequest,
+  CreateKnowledgeSourceRequest,
   CreateMacroRequest,
   CreateReplyRequest,
   CreateTeamRequest,
@@ -108,6 +110,9 @@ import type {
   InvitationList,
   InvitationPreview,
   InvitationTokenRequest,
+  KnowledgeSearchResult,
+  KnowledgeSource,
+  KnowledgeSourceList,
   ListAttributesParams,
   ListAutomationRunsParams,
   ListContactHistoryParams,
@@ -117,6 +122,7 @@ import type {
   ListConversationsParams,
   ListInboxTemplatesParams,
   ListInboxesParams,
+  ListKnowledgeSourcesParams,
   ListNotificationsParams,
   ListRepliesParams,
   ListSLAPoliciesParams,
@@ -178,6 +184,7 @@ import type {
   SearchContactsParams,
   SearchConversationList,
   SearchConversationsParams,
+  SearchKnowledgeParams,
   SearchMessageList,
   SearchMessagesParams,
   SearchOverview,
@@ -222,6 +229,7 @@ import type {
   UpdateContactRequest,
   UpdateInboxMemberRequest,
   UpdateInboxRequest,
+  UpdateKnowledgeSourceRequest,
   UpdateMacroRequest,
   UpdateMeRequest,
   UpdateMemberRequest,
@@ -13544,7 +13552,7 @@ export const aiRewrite = async (id: string,
 
 
 export type aiSuggestReplyResponse200 = {
-  data: AIText
+  data: AIReply
   status: 200
 }
 
@@ -13606,7 +13614,7 @@ export const getAiSuggestReplyUrl = (id: string,) => {
 }
 
 /**
- * Any person who may write in the conversation. Nothing is sent: the text goes to the composer or the panel. Reads the last 40 messages (no internal notes). Requires X-CSRF-Token.
+ * Any person who may write in the conversation. Nothing is sent: the text goes to the composer or the panel. Reads the last 40 messages (no internal notes) and, when the company has a knowledge base (spec 0041), what it says about the customer's last question; sources lists the pieces the reply could lean on. Requires X-CSRF-Token.
  * @summary Suggest a reply with AI
  */
 export const aiSuggestReply = async (id: string,
@@ -13698,6 +13706,439 @@ export const aiSummarize = async (id: string,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(aIActionRequest)
+  }
+);}
+
+
+
+export type listKnowledgeSourcesResponse200 = {
+  data: KnowledgeSourceList
+  status: 200
+}
+
+export type listKnowledgeSourcesResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listKnowledgeSourcesResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listKnowledgeSourcesResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listKnowledgeSourcesResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type listKnowledgeSourcesResponseSuccess = (listKnowledgeSourcesResponse200) & {
+  headers: Headers;
+};
+export type listKnowledgeSourcesResponseError = (listKnowledgeSourcesResponse401 | listKnowledgeSourcesResponse403 | listKnowledgeSourcesResponse409 | listKnowledgeSourcesResponse422) & {
+  headers: Headers;
+};
+
+export type listKnowledgeSourcesResponse = (listKnowledgeSourcesResponseSuccess | listKnowledgeSourcesResponseError)
+
+export const getListKnowledgeSourcesUrl = (params?: ListKnowledgeSourcesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/knowledge/sources?${stringifiedParams}` : `/api/v1/knowledge/sources`
+}
+
+/**
+ * Newest change first, at most 2000 (spec 0041). Any member reads published articles and FAQs and ready pages; drafts and failed pages need knowledge.manage.
+ * @summary Sources of the knowledge base
+ */
+export const listKnowledgeSources = async (params?: ListKnowledgeSourcesParams, options?: Parameters<typeof customFetch>[1]): Promise<listKnowledgeSourcesResponse> => {
+
+  return customFetch<listKnowledgeSourcesResponse>(getListKnowledgeSourcesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createKnowledgeSourceResponse201 = {
+  data: KnowledgeSource
+  status: 201
+}
+
+export type createKnowledgeSourceResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type createKnowledgeSourceResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type createKnowledgeSourceResponse409 = {
+  data: ConflictResponse
+  status: 409
+}
+
+export type createKnowledgeSourceResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type createKnowledgeSourceResponseSuccess = (createKnowledgeSourceResponse201) & {
+  headers: Headers;
+};
+export type createKnowledgeSourceResponseError = (createKnowledgeSourceResponse401 | createKnowledgeSourceResponse403 | createKnowledgeSourceResponse409 | createKnowledgeSourceResponse422) & {
+  headers: Headers;
+};
+
+export type createKnowledgeSourceResponse = (createKnowledgeSourceResponseSuccess | createKnowledgeSourceResponseError)
+
+export const getCreateKnowledgeSourceUrl = () => {
+
+
+
+
+  return `/api/v1/knowledge/sources`
+}
+
+/**
+ * Requires X-CSRF-Token and knowledge.manage (admins and supervisors). A page is fetched in the background; its status says when it is ready. At most 2000 sources and 20 000 pieces per company (knowledge_limit_reached, 422). Codes: knowledge_url_taken (409).
+ * @summary Add an article, a FAQ or a web page
+ */
+export const createKnowledgeSource = async (createKnowledgeSourceRequest: CreateKnowledgeSourceRequest, options?: Parameters<typeof customFetch>[1]): Promise<createKnowledgeSourceResponse> => {
+
+  return customFetch<createKnowledgeSourceResponse>(getCreateKnowledgeSourceUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createKnowledgeSourceRequest)
+  }
+);}
+
+
+
+export type getKnowledgeSourceResponse200 = {
+  data: KnowledgeSource
+  status: 200
+}
+
+export type getKnowledgeSourceResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getKnowledgeSourceResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getKnowledgeSourceResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getKnowledgeSourceResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getKnowledgeSourceResponseSuccess = (getKnowledgeSourceResponse200) & {
+  headers: Headers;
+};
+export type getKnowledgeSourceResponseError = (getKnowledgeSourceResponse401 | getKnowledgeSourceResponse403 | getKnowledgeSourceResponse404 | getKnowledgeSourceResponse409) & {
+  headers: Headers;
+};
+
+export type getKnowledgeSourceResponse = (getKnowledgeSourceResponseSuccess | getKnowledgeSourceResponseError)
+
+export const getGetKnowledgeSourceUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/knowledge/sources/${id}`
+}
+
+/**
+ * A member without knowledge.manage reads only published and ready sources.
+ * @summary One source with its whole text
+ */
+export const getKnowledgeSource = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<getKnowledgeSourceResponse> => {
+
+  return customFetch<getKnowledgeSourceResponse>(getGetKnowledgeSourceUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type updateKnowledgeSourceResponse200 = {
+  data: KnowledgeSource
+  status: 200
+}
+
+export type updateKnowledgeSourceResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateKnowledgeSourceResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type updateKnowledgeSourceResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type updateKnowledgeSourceResponse409 = {
+  data: ConflictResponse
+  status: 409
+}
+
+export type updateKnowledgeSourceResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type updateKnowledgeSourceResponseSuccess = (updateKnowledgeSourceResponse200) & {
+  headers: Headers;
+};
+export type updateKnowledgeSourceResponseError = (updateKnowledgeSourceResponse401 | updateKnowledgeSourceResponse403 | updateKnowledgeSourceResponse404 | updateKnowledgeSourceResponse409 | updateKnowledgeSourceResponse422) & {
+  headers: Headers;
+};
+
+export type updateKnowledgeSourceResponse = (updateKnowledgeSourceResponseSuccess | updateKnowledgeSourceResponseError)
+
+export const getUpdateKnowledgeSourceUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/knowledge/sources/${id}`
+}
+
+/**
+ * Requires X-CSRF-Token and knowledge.manage. A page takes no edits: refresh it. Codes: version_conflict (409), knowledge_limit_reached (422).
+ * @summary Edit, publish or unpublish an article or FAQ
+ */
+export const updateKnowledgeSource = async (id: string,
+    updateKnowledgeSourceRequest: UpdateKnowledgeSourceRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateKnowledgeSourceResponse> => {
+
+  return customFetch<updateKnowledgeSourceResponse>(getUpdateKnowledgeSourceUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateKnowledgeSourceRequest)
+  }
+);}
+
+
+
+export type deleteKnowledgeSourceResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteKnowledgeSourceResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type deleteKnowledgeSourceResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type deleteKnowledgeSourceResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type deleteKnowledgeSourceResponseSuccess = (deleteKnowledgeSourceResponse204) & {
+  headers: Headers;
+};
+export type deleteKnowledgeSourceResponseError = (deleteKnowledgeSourceResponse401 | deleteKnowledgeSourceResponse403 | deleteKnowledgeSourceResponse404) & {
+  headers: Headers;
+};
+
+export type deleteKnowledgeSourceResponse = (deleteKnowledgeSourceResponseSuccess | deleteKnowledgeSourceResponseError)
+
+export const getDeleteKnowledgeSourceUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/knowledge/sources/${id}`
+}
+
+/**
+ * Requires X-CSRF-Token and knowledge.manage.
+ * @summary Delete a source and its pieces
+ */
+export const deleteKnowledgeSource = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<deleteKnowledgeSourceResponse> => {
+
+  return customFetch<deleteKnowledgeSourceResponse>(getDeleteKnowledgeSourceUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type refreshKnowledgeSourceResponse202 = {
+  data: KnowledgeSource
+  status: 202
+}
+
+export type refreshKnowledgeSourceResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type refreshKnowledgeSourceResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type refreshKnowledgeSourceResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type refreshKnowledgeSourceResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type refreshKnowledgeSourceResponseSuccess = (refreshKnowledgeSourceResponse202) & {
+  headers: Headers;
+};
+export type refreshKnowledgeSourceResponseError = (refreshKnowledgeSourceResponse401 | refreshKnowledgeSourceResponse403 | refreshKnowledgeSourceResponse404 | refreshKnowledgeSourceResponse422) & {
+  headers: Headers;
+};
+
+export type refreshKnowledgeSourceResponse = (refreshKnowledgeSourceResponseSuccess | refreshKnowledgeSourceResponseError)
+
+export const getRefreshKnowledgeSourceUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/knowledge/sources/${id}/refresh`
+}
+
+/**
+ * Requires X-CSRF-Token and knowledge.manage. While a fetch is waiting, asking again changes nothing.
+ * @summary Fetch a web page again
+ */
+export const refreshKnowledgeSource = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<refreshKnowledgeSourceResponse> => {
+
+  return customFetch<refreshKnowledgeSourceResponse>(getRefreshKnowledgeSourceUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type searchKnowledgeResponse200 = {
+  data: KnowledgeSearchResult
+  status: 200
+}
+
+export type searchKnowledgeResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type searchKnowledgeResponse402 = {
+  data: AIUnavailableResponse
+  status: 402
+}
+
+export type searchKnowledgeResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type searchKnowledgeResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type searchKnowledgeResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type searchKnowledgeResponseSuccess = (searchKnowledgeResponse200) & {
+  headers: Headers;
+};
+export type searchKnowledgeResponseError = (searchKnowledgeResponse401 | searchKnowledgeResponse402 | searchKnowledgeResponse403 | searchKnowledgeResponse409 | searchKnowledgeResponse422) & {
+  headers: Headers;
+};
+
+export type searchKnowledgeResponse = (searchKnowledgeResponseSuccess | searchKnowledgeResponseError)
+
+export const getSearchKnowledgeUrl = (params: SearchKnowledgeParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/knowledge/search?${stringifiedParams}` : `/api/v1/knowledge/search`
+}
+
+/**
+ * Published and ready sources, by their words and, when the company chose an embedding model, by meaning (at most three pieces of one source). Any member.
+ * @summary Search the knowledge base
+ */
+export const searchKnowledge = async (params: SearchKnowledgeParams, options?: Parameters<typeof customFetch>[1]): Promise<searchKnowledgeResponse> => {
+
+  return customFetch<searchKnowledgeResponse>(getSearchKnowledgeUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

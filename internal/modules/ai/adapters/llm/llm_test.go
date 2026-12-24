@@ -44,9 +44,10 @@ func TestChatOpenAIAndAnthropic(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, a.Reported)
 
-	e, err := c.Embed(context.Background(), app.Target{Kind: domain.KindOllama, BaseURL: srv.URL + "/v1", Key: aitest.Key, Model: "e"}, "texto")
+	e, err := c.Embed(context.Background(), app.Target{Kind: domain.KindOllama, BaseURL: srv.URL + "/v1", Key: aitest.Key, Model: "e"}, []string{"texto", "otro texto"})
 	require.NoError(t, err)
-	assert.Equal(t, 4, e.Dimensions)
+	assert.Equal(t, aitest.Dimensions, e.Dimensions)
+	require.Len(t, e.Vectors, 2)
 
 	models, err := c.Models(context.Background(), app.Target{Kind: domain.KindGroq, BaseURL: srv.URL + "/v1", Key: aitest.Key})
 	require.NoError(t, err)
@@ -93,7 +94,7 @@ func TestFailuresMapToReasons(t *testing.T) {
 	assert.Equal(t, domain.ReasonTimeout, reason(t, err))
 	fake.Delay(0)
 
-	_, err = c.Embed(context.Background(), app.Target{Kind: domain.KindDeepSeek, Model: "x"}, "t")
+	_, err = c.Embed(context.Background(), app.Target{Kind: domain.KindDeepSeek, Model: "x"}, []string{"t"})
 	assert.Equal(t, domain.ReasonModelNotFound, reason(t, err), "DeepSeek makes no embeddings")
 }
 

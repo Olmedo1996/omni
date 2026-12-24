@@ -113,7 +113,7 @@ export const ai = {
       summary: 'The Summarize button of the conversation.',
       reply: 'Suggest reply in the reply box.',
       classify: 'The “Classify with AI” action of automations.',
-      embedding: 'For the knowledge base, which comes later.',
+      embedding: 'So the knowledge base also finds by meaning.',
     },
     budget: 'Monthly budget (USD)',
     budgetHint: 'Once reached, the AI pauses until next month or until you raise it. Empty has no cap.',

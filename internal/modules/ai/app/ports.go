@@ -71,14 +71,16 @@ type Answer struct {
 	Text                      string
 	InputTokens, OutputTokens int
 	Reported                  bool
-	// Dimensions is the length of an embedding.
+	// Dimensions is the length of an embedding; Vectors are the embeddings of the texts, in
+	// their order.
 	Dimensions int
+	Vectors    [][]float32
 }
 
 // LLM calls the providers. Failures are a *domain.ProviderError or context.Canceled.
 type LLM interface {
 	Chat(ctx context.Context, t Target, msgs []domain.Message, maxTokens int) (Answer, error)
-	Embed(ctx context.Context, t Target, text string) (Answer, error)
+	Embed(ctx context.Context, t Target, texts []string) (Answer, error)
 	Models(ctx context.Context, t Target) ([]string, error)
 }
 
@@ -198,13 +200,34 @@ type Deps struct {
 	Keyring       Keyring
 	LLM           LLM
 	Publisher     Publisher
-	Clock         clock.Clock
-	IDs           id.Generator
-	Logger        *slog.Logger
+	// Knowledge is the company's knowledge base (spec 0041); nil without it.
+	Knowledge Knowledge
+	Clock     clock.Clock
+	IDs       id.Generator
+	Logger    *slog.Logger
+}
+
+// Source is a piece of the knowledge base a suggested reply leaned on (spec 0041).
+type Source struct {
+	ID      uuid.UUID
+	Kind    string
+	Title   string
+	URL     string
+	Content string
+}
+
+// Knowledge searches the company's knowledge base. It runs outside any transaction, with the
+// company of ctx; key makes a retry count once.
+type Knowledge interface {
+	Retrieve(ctx context.Context, text, key string) ([]Source, error)
 }
 
 // Service holds the use cases.
 type Service struct{ d Deps }
+
+// UseKnowledge sets the knowledge base, which is wired after this module (it uses the
+// embeddings of this module). Call it before serving.
+func (s *Service) UseKnowledge(k Knowledge) { s.d.Knowledge = k }
 
 // NewService returns the use cases over d.
 func NewService(d Deps) *Service { return &Service{d: d} }

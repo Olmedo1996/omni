@@ -101,6 +101,11 @@ const PermAttributesManage Permission = "attributes.manage"
 // write access to it.
 const PermAIManage Permission = "ai.manage"
 
+// PermKnowledgeManage is the permission of spec 0041 to write, publish and delete the articles,
+// FAQs and web pages of the knowledge base. Administrators and supervisors; every member searches
+// what is published.
+const PermKnowledgeManage Permission = "knowledge.manage"
+
 var permissions = map[Role]map[Permission]bool{
 	RoleAdmin: {
 		PermTenantRead: true, PermMembersRead: true, PermTenantUpdate: true,
@@ -111,7 +116,7 @@ var permissions = map[Role]map[Permission]bool{
 		PermConversationsRead: true, PermConversationsWrite: true,
 		PermTeamsRead: true, PermTeamsManage: true,
 		PermAuthSettingsManage: true, PermAutomationsManage: true, PermReportsRead: true,
-		PermSLAManage: true, PermSLAApply: true, PermAttributesManage: true, PermAIManage: true,
+		PermSLAManage: true, PermSLAApply: true, PermAttributesManage: true, PermAIManage: true, PermKnowledgeManage: true,
 		PermRepliesRead: true, PermRepliesWriteOwn: true, PermRepliesManage: true,
 	},
 	RoleSupervisor: {
@@ -120,7 +125,7 @@ var permissions = map[Role]map[Permission]bool{
 		PermConversationsRead: true, PermConversationsWrite: true,
 		PermTeamsRead:   true,
 		PermRepliesRead: true, PermRepliesWriteOwn: true, PermRepliesManage: true,
-		PermReportsRead: true, PermSLAApply: true,
+		PermReportsRead: true, PermSLAApply: true, PermKnowledgeManage: true,
 	},
 	RoleAgent: {
 		PermTenantRead: true, PermMembersRead: true, PermInboxesRead: true,

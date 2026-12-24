@@ -178,6 +178,50 @@ func (publisher) UsageChanged(ctx context.Context) error {
 	return realtime.Publish(ctx, realtime.Event{Type: realtime.AIUsageChanged, TenantID: tenant})
 }
 
+// Why embeddings could not be made (spec 0041): the reasons a pending chunk waits for.
+const (
+	EmbedNotConfigured = "ai_not_configured"
+	EmbedDisabled      = "ai_disabled"
+	EmbedBudget        = "ai_budget_reached"
+	EmbedProvider      = "ai_provider_error"
+)
+
+// Embed makes the embeddings of texts (at most 64) with the company's embedding model, with the
+// company of ctx and outside any transaction, and returns the model they belong to. reason is
+// set, with a nil error, when the AI is not available or the provider failed; other errors may
+// be retried. key makes a retry count once in the usage.
+func (m *Module) Embed(ctx context.Context, key string, texts []string) (vectors [][]float32, model uuid.UUID, reason string, err error) {
+	vectors, model, err = m.svc.Embed(ctx, key, texts)
+	var pe *domain.ProviderError
+	switch {
+	case errors.Is(err, domain.ErrNotConfigured):
+		return nil, uuid.Nil, EmbedNotConfigured, nil
+	case errors.Is(err, domain.ErrDisabled):
+		return nil, uuid.Nil, EmbedDisabled, nil
+	case errors.Is(err, domain.ErrBudgetReached):
+		return nil, uuid.Nil, EmbedBudget, nil
+	case errors.As(err, &pe):
+		return nil, uuid.Nil, EmbedProvider, nil
+	}
+	return vectors, model, "", err
+}
+
+// EmbeddingModel is the embedding model the company of ctx chose, in the transaction of ctx;
+// false when there is none or the AI is off.
+func (m *Module) EmbeddingModel(ctx context.Context) (uuid.UUID, bool, error) {
+	return m.svc.EmbeddingModel(ctx)
+}
+
+// Source is a piece of the knowledge base given to a suggested reply (spec 0041).
+type Source = app.Source
+
+// Knowledge searches the company's knowledge base for what a reply may lean on.
+type Knowledge = app.Knowledge
+
+// UseKnowledge sets the knowledge base the suggested replies read; the knowledge module is
+// wired after this one because it uses its embeddings. Call it before serving.
+func (m *Module) UseKnowledge(k Knowledge) { m.svc.UseKnowledge(k) }
+
 // Why a classification for a rule could not be made (spec 0040): the reasons the history of
 // the rule shows for its skipped step.
 const (

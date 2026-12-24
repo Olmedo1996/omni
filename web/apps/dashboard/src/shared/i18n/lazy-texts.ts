@@ -11,7 +11,8 @@
 // contact merging (spec 0037), which loads with the contact page. The team settings pages'
 // texts too: only the menu's ship with the app. Custom attributes and saved views (spec 0038)
 // load with their settings page, the inbox, the contacts pages and the views in the menu.
-// The AI (spec 0040) loads with its settings page and the inbox.
+// The AI (spec 0040) loads with its settings page and the inbox, and the knowledge base (spec
+// 0041) with its own page.
 // The page imports `loadLazyTexts` from this file's module and calls it at module level, so
 // the texts are there before its first render, in both languages.
 import i18n from './index';
@@ -26,6 +27,7 @@ import { contactMerge as enContactMerge } from './locales/en/contact-merge';
 import { email as enEmail } from './locales/en/email';
 import { inboxHealth as enInboxHealth } from './locales/en/inbox-health';
 import { inboxes as enInboxes } from './locales/en/inboxes';
+import { knowledge as enKnowledge } from './locales/en/knowledge';
 import { mfa as enMfa } from './locales/en/mfa';
 import { notifications as enNotifications } from './locales/en/notifications';
 import { pwa as enPwa } from './locales/en/pwa';
@@ -46,6 +48,7 @@ import { contactMerge as esContactMerge } from './locales/es/contact-merge';
 import { email as esEmail } from './locales/es/email';
 import { inboxHealth as esInboxHealth } from './locales/es/inbox-health';
 import { inboxes as esInboxes } from './locales/es/inboxes';
+import { knowledge as esKnowledge } from './locales/es/knowledge';
 import { mfa as esMfa } from './locales/es/mfa';
 import { notifications as esNotifications } from './locales/es/notifications';
 import { pwa as esPwa } from './locales/es/pwa';
@@ -80,6 +83,7 @@ export const lazyTexts = {
     teams: esTeamsSettings,
     attributes: esAttributes,
     ai: esAi,
+    knowledge: esKnowledge,
   },
   en: {
     ssoSettings: enSsoSettings,
@@ -102,6 +106,7 @@ export const lazyTexts = {
     teams: enTeamsSettings,
     attributes: enAttributes,
     ai: enAi,
+    knowledge: enKnowledge,
   },
 };
 

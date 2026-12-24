@@ -128,6 +128,7 @@ export const conversations = {
       use: 'Use',
       below: 'Insert below',
       discard: 'Discard',
+      sources: 'Sources',
     },
     formatting: 'Formatting',
     format: {

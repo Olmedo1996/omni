@@ -433,11 +433,19 @@ func (s *Server) AiSuggestReply(ctx context.Context, req AiSuggestReplyRequestOb
 	if req.Body != nil {
 		id = req.Body.RequestId
 	}
-	text, err := s.svc.SuggestReply(ctx, req.Id, requestID(id))
+	reply, err := s.svc.SuggestReply(ctx, req.Id, requestID(id))
 	if err != nil {
 		return nil, ToHTTP(err)
 	}
-	return AiSuggestReply200JSONResponse{Text: text}, nil
+	sources := make([]AIReplySource, len(reply.Sources))
+	for i, src := range reply.Sources {
+		sources[i] = AIReplySource{SourceId: src.ID, Kind: AIReplySourceKind(src.Kind), Title: src.Title}
+		if src.URL != "" {
+			u := src.URL
+			sources[i].Url = &u
+		}
+	}
+	return AiSuggestReply200JSONResponse{Text: reply.Text, Sources: sources}, nil
 }
 
 // AiSummarize implements StrictServerInterface.
