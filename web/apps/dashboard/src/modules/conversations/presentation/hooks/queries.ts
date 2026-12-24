@@ -57,16 +57,27 @@ export function useThread(id: string) {
 }
 
 /**
- * The rules that acted on the conversation (spec 0031). Under the detail key, so the realtime
- * events of the conversation read it again.
+ * What happened to the conversation (spec 0011), shown in the thread (spec 0031, 0039). Under
+ * the detail key, so the realtime events of the conversation read it again.
  */
-export function useAutomationLines(id: string) {
+export function useActivity(id: string) {
   const c = useContainer();
   return useQuery({
-    queryKey: [...CONVERSATIONS_KEY, 'detail', id, 'automations'],
-    queryFn: () => c.conversations.automationLines(id),
+    queryKey: [...CONVERSATIONS_KEY, 'detail', id, 'activity'],
+    queryFn: () => c.conversations.activity(id),
     enabled: id !== '',
     retry: false,
+    staleTime: 30_000,
+  });
+}
+
+/** The other conversations of the contact, for the panel (spec 0039). Under the list key, so realtime refreshes it. */
+export function useContactConversations(contactId: string) {
+  const c = useContainer();
+  return useQuery({
+    queryKey: [...CONVERSATIONS_KEY, 'list', 'contact', contactId],
+    queryFn: () => c.conversations.byContact(contactId),
+    enabled: contactId !== '',
     staleTime: 30_000,
   });
 }

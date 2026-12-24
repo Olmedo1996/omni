@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '@omni/ui/components/dropdown-menu';
 import { FormError } from '@omni/ui/components/form-alert';
-import { ArrowLeftIcon, CheckIcon, ChevronDownIcon, RotateCcwIcon, UserCheckIcon } from 'lucide-react';
+import { ActivityIcon, ArrowLeftIcon, CheckIcon, ChevronDownIcon, RotateCcwIcon, UserCheckIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { useCurrentUser } from '@/modules/identity';
@@ -30,9 +30,14 @@ export function ConversationHeader({
   c,
   onBack,
   onResolved,
+  showActivity,
+  onShowActivity,
 }: {
   c: Conversation;
   onBack: () => void;
+  /** Whether the thread shows its activity, and how to change it (spec 0039). */
+  showActivity?: boolean;
+  onShowActivity?: (on: boolean) => void;
   /** Resolved from here: the inbox may open the next conversation (spec 0026 §4). */
   onResolved?: () => void;
 }) {
@@ -90,6 +95,18 @@ export function ConversationHeader({
           {t('conversations.actions.owner')}: {owner ?? t('conversations.actions.nobody')}
         </span>
         <span className="flex-1" />
+        {onShowActivity ? (
+          <Button
+            type="button"
+            size="sm"
+            variant={showActivity ? 'secondary' : 'ghost'}
+            aria-pressed={showActivity === true}
+            onClick={() => onShowActivity(!showActivity)}
+          >
+            <ActivityIcon aria-hidden="true" />
+            {t('conversations.thread.showActivity')}
+          </Button>
+        ) : null}
         <ConversationSlaMenu
           conversationId={c.id}
           sla={c.sla}

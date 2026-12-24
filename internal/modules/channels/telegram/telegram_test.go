@@ -264,6 +264,15 @@ func TestSendText_PlainTextWithoutPreview(t *testing.T) {
 	require.Equal(t, []telegramtest.Sent{{BotID: bot.ID, ChatID: 42, MessageID: 1, Text: "Hola *Ana* https://example.com", Method: "sendMessage"}}, fake.Sent())
 }
 
+// Spec 0039: a reply written with format goes with parse_mode HTML.
+func TestSendText_HTMLWhenAsked(t *testing.T) {
+	fake, s := sender(t)
+	s.HTML = true
+	_, err := s.SendText(context.Background(), "42", "<b>Hola</b> &amp; adiós")
+	require.NoError(t, err)
+	require.Equal(t, []telegramtest.Sent{{BotID: bot.ID, ChatID: 42, MessageID: 1, Text: "<b>Hola</b> &amp; adiós", ParseMode: "HTML", Method: "sendMessage"}}, fake.Sent())
+}
+
 func TestSendText_ClassifiesFailures(t *testing.T) {
 	fake, s := sender(t)
 	ctx := context.Background()

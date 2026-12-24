@@ -24,7 +24,7 @@ var _ app.MessageRepository = Messages{}
 func toMessage(m sqlcgen.Message) domain.Message {
 	out := domain.Message{
 		ID: m.ID, ConversationID: m.ConversationID, Seq: m.Seq, Direction: domain.Direction(m.Direction),
-		Kind: domain.MessageKind(m.Kind), Body: m.Body, SenderType: m.SenderType, SenderID: m.SenderID,
+		Kind: domain.MessageKind(m.Kind), Body: m.Body, Format: domain.BodyFormat(m.Format), SenderType: m.SenderType, SenderID: m.SenderID,
 		ClientMessageID: m.ClientMessageID, ConnectionID: m.ConnectionID, ProviderMessageID: m.ProviderMessageID,
 		Delivery: domain.Delivery(m.DeliveryStatus), FailureCode: m.FailureCode, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
 		ContentType: m.ContentType, TemplateName: m.TemplateName, TemplateLanguage: m.TemplateLanguage,
@@ -88,7 +88,7 @@ func (Messages) Insert(ctx context.Context, m domain.Message) (domain.Message, e
 		DeliveryStatus: string(m.Delivery), ContentType: content, TemplateName: m.TemplateName,
 		TemplateLanguage: m.TemplateLanguage, TemplateVariables: vars, Now: m.CreatedAt,
 		LocationLatitude: lat, LocationLongitude: lng, LocationName: name, LocationAddress: addr,
-		MentionIds: m.MentionIDs, SenderLabel: m.SenderLabel,
+		MentionIds: m.MentionIDs, SenderLabel: m.SenderLabel, Format: string(m.Format.OrText()),
 	})
 	if err != nil {
 		return domain.Message{}, fmt.Errorf("conversations: insert message: %w", err)

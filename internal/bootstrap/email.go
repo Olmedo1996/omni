@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Olmedo1996/omni/internal/platform/richtext"
+
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/attachments"
@@ -101,7 +103,7 @@ func (d emailDeliverer) Deliver(ctx context.Context, r conversations.DeliveryReq
 	if sentBefore(r.Files) {
 		return id, nil // the mail went out and only recording its files failed
 	}
-	out := d.outgoing(r, box, id)
+	out := d.outgoing(ctx, r, box, id)
 	files, closeAll, err := d.openFiles(ctx, r.Files)
 	defer closeAll()
 	if err != nil {
@@ -130,13 +132,16 @@ func (d emailDeliverer) Deliver(ctx context.Context, r conversations.DeliveryReq
 
 // outgoing is the mail of a delivery: to the contact's address, the CC minus the mailbox
 // and the contact, "Re:" the last subject, and the previous mail quoted when asked.
-func (d emailDeliverer) outgoing(r conversations.DeliveryRequest, box email.Mailbox, id string) email.Outgoing {
+func (d emailDeliverer) outgoing(ctx context.Context, r conversations.DeliveryRequest, box email.Mailbox, id string) email.Outgoing {
 	now := time.Now()
 	if d.clock != nil {
 		now = d.clock()
 	}
 	out := email.Outgoing{
 		MessageID: id, FromAddress: box.Address, To: r.ContactRef, Text: r.Body, Locale: "es", Date: now,
+	}
+	if html, ok := converted(ctx, "email", r, richtext.HTML); ok {
+		out.Text, out.HTMLText = richtext.Plain(r.Body), html.Body
 	}
 	e := r.Email
 	if e == nil {

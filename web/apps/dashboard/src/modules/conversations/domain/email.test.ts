@@ -6,6 +6,7 @@ import { emailFrameDocument } from './email-frame';
 const mail = (over: Partial<Message>): Message => ({
   id: 'm',
   conversationId: 'c',
+  format: 'text',
   seq: 1,
   direction: 'incoming',
   kind: 'message',

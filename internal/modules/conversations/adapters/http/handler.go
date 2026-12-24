@@ -145,10 +145,13 @@ func toConversation(v app.View) Conversation {
 		ResolvedAt: v.ResolvedAt, CreatedAt: v.CreatedAt,
 		Priority: ConversationPriority(v.Priority), Tags: v.Tags, LastMessagePreview: v.LastMessagePreview,
 		FirstReplyAt: v.FirstReplyAt, TeamId: v.TeamID, SnoozedUntil: v.SnoozedUntil,
-		CustomAttributes: v.CustomAttributes,
+		CustomAttributes: v.CustomAttributes, UnreadCount: v.UnreadCount, AwaitingReplySince: v.AwaitingReplySince,
 	}
 	if out.CustomAttributes == nil {
 		out.CustomAttributes = AttributeValues{}
+	}
+	if v.Subject != "" {
+		out.Subject = &v.Subject
 	}
 	if out.Tags == nil {
 		out.Tags = []string{}
@@ -381,7 +384,7 @@ func toMessage(m domain.Message) Message {
 	}
 	return Message{
 		Id: m.ID, ConversationId: m.ConversationID, Seq: m.Seq, Direction: MessageDirection(m.Direction),
-		Kind: MessageKind(m.Kind), Body: m.Body, SenderType: MessageSenderType(m.SenderType), SenderId: m.SenderID,
+		Kind: MessageKind(m.Kind), Body: m.Body, Format: BodyFormat(m.Format.OrText()), SenderType: MessageSenderType(m.SenderType), SenderId: m.SenderID,
 		ClientMessageId: m.ClientMessageID, DeliveryStatus: MessageDeliveryStatus(m.Delivery), FailureCode: m.FailureCode,
 		CreatedAt: m.CreatedAt, ContentType: MessageContentType(content), TemplateName: m.TemplateName,
 		TemplateLanguage: m.TemplateLanguage, Attachments: toAttachments(m.Attachments), Location: toLocation(m.Location),
@@ -473,6 +476,9 @@ func (s *Server) SendConversationMessage(ctx context.Context, req SendConversati
 	in := app.SendInput{
 		Kind: domain.MessageKind(req.Body.Kind), Body: deref(req.Body.Body), ClientMessageID: req.Body.ClientMessageId,
 		LastSeenSeq: req.Body.LastSeenSeq,
+	}
+	if req.Body.Format != nil {
+		in.Format = domain.BodyFormat(*req.Body.Format)
 	}
 	if req.Body.AttachmentIds != nil {
 		in.AttachmentIDs = *req.Body.AttachmentIds

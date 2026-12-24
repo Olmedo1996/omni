@@ -146,6 +146,9 @@ const (
 	TriggerSLAMissed            = app.TriggerSLAMissed
 )
 
+// FormatMarkdown marks a body written in the limited Markdown of the composer (spec 0039).
+const FormatMarkdown = domain.FormatMarkdown
+
 // NoticeConversationTyping is the Notice of an agent writing (spec 0028).
 const NoticeConversationTyping = app.NoticeConversationTyping
 

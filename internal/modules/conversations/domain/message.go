@@ -74,6 +74,28 @@ func (d Delivery) CanAdvance(next Delivery) bool {
 	return d.Rank() < next.Rank()
 }
 
+// BodyFormat is how the body of a message is written (spec 0039, ADR-0048).
+type BodyFormat string
+
+// The body formats.
+const (
+	// FormatText is plain text: contacts, automations, the API and every older message.
+	FormatText BodyFormat = "text"
+	// FormatMarkdown is the limited Markdown of the composer, converted per channel on send.
+	FormatMarkdown BodyFormat = "markdown"
+)
+
+// Valid reports whether f is a known format.
+func (f BodyFormat) Valid() bool { return f == FormatText || f == FormatMarkdown }
+
+// OrText is f, or FormatText when it is empty.
+func (f BodyFormat) OrText() BodyFormat {
+	if f == "" {
+		return FormatText
+	}
+	return f
+}
+
 // Message is one entry of the conversation, ordered by Seq.
 type Message struct {
 	ID, ConversationID uuid.UUID
@@ -81,8 +103,10 @@ type Message struct {
 	Direction          Direction
 	Kind               MessageKind
 	Body               string
-	SenderType         string // contact | user | system | automation
-	SenderID           *uuid.UUID
+	// Format is how Body is written (spec 0039): FormatText or FormatMarkdown.
+	Format     BodyFormat
+	SenderType string // contact | user | system | automation
+	SenderID   *uuid.UUID
 	// SenderLabel is the name of the rule that sent it (spec 0031), nil otherwise.
 	SenderLabel       *string
 	ClientMessageID   *string

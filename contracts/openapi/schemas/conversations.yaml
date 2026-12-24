@@ -1,7 +1,7 @@
 Conversation:
   type: object
   description: A conversation between a contact and a company through one inbox (spec 0011).
-  required: [id, number, inbox_id, contact_id, status, last_seq, unread, version, last_activity_at, created_at, priority, tags, last_message_preview, custom_attributes]
+  required: [id, number, inbox_id, contact_id, status, last_seq, unread, unread_count, version, last_activity_at, created_at, priority, tags, last_message_preview, custom_attributes]
   properties:
     custom_attributes:
       $ref: "./attributes.yaml#/AttributeValues"
@@ -44,6 +44,22 @@ Conversation:
     unread:
       type: boolean
       description: The contact wrote after the position the person last read.
+    unread_count:
+      type: integer
+      minimum: 0
+      maximum: 99
+      description: Spec 0039. Messages of the contact after the position the person last read, at most 99.
+    subject:
+      type: string
+      maxLength: 998
+      x-omitempty: true
+      description: Spec 0039. Subject of the newest email of the conversation; absent outside email inboxes.
+    awaiting_reply_since:
+      type: string
+      format: date-time
+      nullable: true
+      x-omitempty: true
+      description: Spec 0039. Since when the contact waits for a reply of a person; absent when nobody is waiting.
     version:
       type: integer
       description: Optimistic concurrency token; also the ETag.
@@ -297,6 +313,8 @@ SendMessageRequest:
       type: string
       maxLength: 20000
       description: The text; may be left out when the message carries files (it then goes as the caption of the first file that takes one).
+    format:
+      $ref: '#/BodyFormat'
     attachment_ids:
       type: array
       maxItems: 10
@@ -344,10 +362,20 @@ TemplateToSend:
       additionalProperties:
         type: string
         maxLength: 1024
+BodyFormat:
+  type: string
+  enum: [text, markdown]
+  default: text
+  description: >-
+    Spec 0039. How the body is written. text is plain text; markdown is the limited Markdown of the
+    composer (bold, italic, strikethrough, code, lists and links), converted for each channel when
+    it is sent. A template is always text.
 Message:
   type: object
-  required: [id, conversation_id, seq, direction, kind, body, sender_type, delivery_status, created_at, content_type]
+  required: [id, conversation_id, seq, direction, kind, body, format, sender_type, delivery_status, created_at, content_type]
   properties:
+    format:
+      $ref: '#/BodyFormat'
     id:
       type: string
       format: uuid

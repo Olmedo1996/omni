@@ -130,7 +130,7 @@ migrate: ## Aplica migraciones (con MIGRATION_DATABASE_URL, el usuario dueño)
 
 # Código generado que debe estar en el repo y al día (el CI falla si `make gen` lo cambia).
 GENERATED := contracts/openapi/dist web/packages/api-client '*.gen.go' '*.gen.ts' '*/sqlcgen/*'
-bundle-check: ## Falla si la carga inicial del dashboard supera 250 KB gzip (ADR-0023)
+bundle-check: ## Falla si la carga inicial del dashboard supera 300 KB gzip (ADR-0023, ADR-0048)
 ifneq ($(HAS_WEB),)
 	pnpm -C web check:bundle
 endif

@@ -72,6 +72,12 @@
   --input: oklch(0.62 0 0);
   --ring: oklch(0.585 0.233 277.117);
   --sidebar: oklch(0.985 0 0);
+  /* Spec 0039: the gutter behind the panels, the tint of internal notes and two states. */
+  --canvas: oklch(0.965 0.003 277);
+  --private: oklch(0.97 0.045 88);
+  --private-foreground: oklch(0.42 0.09 70);
+  --success: oklch(0.52 0.13 150);
+  --warning: oklch(0.5 0.13 65);
 }
 
 .dark {
@@ -92,6 +98,11 @@
   --input: oklch(0.52 0 0);
   --ring: oklch(0.673 0.182 276.935);
   --sidebar: oklch(0.205 0 0);
+  --canvas: oklch(0.12 0.003 277);
+  --private: oklch(0.28 0.05 85);
+  --private-foreground: oklch(0.88 0.08 88);
+  --success: oklch(0.72 0.14 150);
+  --warning: oklch(0.78 0.13 75);
 }
 
 /* The sidebar tokens follow the general ones. */
@@ -107,7 +118,7 @@
 }
 
 @theme inline {
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Geist Variable", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --color-background: var(--background);
@@ -129,6 +140,11 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
   --color-sidebar: var(--sidebar);
+  --color-canvas: var(--canvas);
+  --color-private: var(--private);
+  --color-private-foreground: var(--private-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);

@@ -497,6 +497,7 @@ type Message struct {
 	LocationAddress   *string
 	MentionIds        []uuid.UUID
 	SenderLabel       *string
+	Format            string
 }
 
 type MessageEmail struct {

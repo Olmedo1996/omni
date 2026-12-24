@@ -34,6 +34,7 @@ export const SAMPLE_VALUES: Values = {
 /** Shortcut, title, text and, for who manages shared ones, the scope (spec 0024 §9). */
 export function ReplyForm({
   initial,
+  startBody = '',
   scopes,
   busy,
   error,
@@ -42,6 +43,8 @@ export function ReplyForm({
   onCancel,
 }: {
   initial?: ReplyFields;
+  /** The text a new reply starts with, such as a message saved from the thread (spec 0039). */
+  startBody?: string;
   /** The scopes the person may choose; with one, there is nothing to choose. */
   scopes: readonly Scope[];
   busy: boolean;
@@ -52,7 +55,7 @@ export function ReplyForm({
 }) {
   const { t } = useTranslation();
   const [scope, setScope] = useState<Scope>(initial?.scope ?? scopes[0] ?? 'personal');
-  const [body, setBody] = useState(initial?.body ?? '');
+  const [body, setBody] = useState(initial?.body ?? startBody);
   const area = useRef<HTMLTextAreaElement>(null);
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();

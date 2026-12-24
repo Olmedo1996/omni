@@ -1,5 +1,5 @@
 import { getGetMeMockHandler } from '@omni/api-client/msw';
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
@@ -97,14 +97,14 @@ describe('/ (inbox)', () => {
       ...base(),
       http.get('*/api/v1/conversations', ({ request }) => {
         urls.push(new URL(request.url));
-        return HttpResponse.json({ items: [conv({ unread: true })] });
+        return HttpResponse.json({ items: [conv({ unread: true, unread_count: 3 })] });
       }),
     );
     const user = userEvent.setup();
     renderApp('/');
     const row = await screen.findByRole('link', { name: /^Conversación n\.º 7\b/ });
     await waitFor(() => expect(row).toHaveTextContent('Beto Ruiz'));
-    expect(screen.getByRole('img', { name: 'Sin leer' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: '3 mensajes sin leer' })).toHaveTextContent('3');
     expect(urls[0]?.searchParams.get('status')).toBe('open');
 
     expect(await screen.findByRole('button', { name: /^Sin asignar\s*5$/ })).toBeInTheDocument();
@@ -176,6 +176,70 @@ describe('/ (inbox)', () => {
     expect(sent[1]?.client_message_id).not.toBe(sent[0]?.client_message_id);
   });
 
+  it('separates the days, groups by author, draws Markdown and shows or hides the activity (spec 0039)', async () => {
+    const today = new Date();
+    today.setHours(12, 0, 0, 0);
+    const old = new Date(today.getTime() - 3 * 86_400_000);
+    server.use(
+      ...base(),
+      http.get('*/api/v1/conversations', () => HttpResponse.json({ items: [conv()] })),
+      http.get('*/api/v1/conversations/k1', () => HttpResponse.json(conv({ assignee_id: ME.id }))),
+      http.get('*/api/v1/conversations/k1/messages', () =>
+        HttpResponse.json({
+          items: [
+            message({ id: 'm1', seq: 1, created_at: old.toISOString(), body: 'Hace días' }),
+            message({ id: 'm2', seq: 2, created_at: today.toISOString(), body: 'Primero de hoy' }),
+            message({
+              id: 'm3',
+              seq: 3,
+              created_at: new Date(today.getTime() + 60_000).toISOString(),
+              body: 'Seguido',
+            }),
+            message({
+              id: 'm4',
+              seq: 4,
+              direction: 'outgoing',
+              sender_type: 'user',
+              sender_id: ME.id,
+              format: 'markdown',
+              body: '**Listo** y\n- uno\n- dos',
+              created_at: new Date(today.getTime() + 120_000).toISOString(),
+            }),
+          ],
+          has_more: false,
+        }),
+      ),
+      http.get('*/api/v1/conversations/k1/events', () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: 'e1',
+              kind: 'claimed',
+              actor_type: 'user',
+              actor_id: ME.id,
+              created_at: new Date(today.getTime() + 90_000).toISOString(),
+            },
+          ],
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp('/c/k1');
+    const log = await screen.findByRole('log', { name: 'Mensajes' });
+    await within(log).findByText('Seguido');
+    expect(within(log).getByText('Hoy')).toBeInTheDocument();
+    // One contact name above the two messages of the same minute: they are one group.
+    expect(within(log).getAllByText('Contacto', { selector: 'span:not(.sr-only)' })).toHaveLength(2);
+    expect(within(log).getByText('Listo').closest('strong')).not.toBeNull();
+    expect(within(log).getByText('dos').closest('li')).not.toBeNull();
+    expect(await within(log).findByText(/Tomaste la conversación/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Mostrar actividad' }));
+    await waitFor(() => expect(within(log).queryByText(/Tomaste la conversación/)).not.toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: 'Mostrar actividad' }));
+    expect(await within(log).findByText(/Tomaste la conversación/)).toBeInTheDocument();
+  });
+
   it('shows who took it when the claim loses the race', async () => {
     server.use(
       ...base(),
@@ -200,6 +264,43 @@ describe('/ (inbox)', () => {
     const panel = await screen.findByRole('region', { name: 'Contacto' });
     expect(panel).toHaveTextContent('Beto Ruiz');
     expect(screen.getByRole('link', { name: 'Abrir ficha del contacto' })).toBeInTheDocument();
+  });
+
+  it("lists the contact's other conversations and remembers a folded section (spec 0039)", async () => {
+    const asked: (string | null)[] = [];
+    server.use(
+      ...base(),
+      http.get('*/api/v1/conversations', ({ request }) => {
+        const contactId = new URL(request.url).searchParams.get('contact_id');
+        asked.push(contactId);
+        return HttpResponse.json({
+          items: contactId
+            ? [conv(), conv({ id: 'k0', number: 3, status: 'resolved', last_message_preview: 'La vez anterior' })]
+            : [conv()],
+        });
+      }),
+      http.get('*/api/v1/conversations/k1', () => HttpResponse.json(conv())),
+      http.get('*/api/v1/conversations/k1/messages', () => HttpResponse.json({ items: [], has_more: false })),
+    );
+    const user = userEvent.setup();
+    const first = renderApp('/c/k1');
+    const previous = await screen.findByRole('region', { name: 'Conversaciones anteriores' });
+    const link = await within(previous).findByRole('link', { name: /#3/ });
+    expect(link).toHaveTextContent('La vez anterior');
+    expect(link).toHaveAttribute('href', '/c/k0');
+    expect(within(previous).queryByRole('link', { name: /#7/ })).not.toBeInTheDocument();
+    expect(asked).toContain('p1');
+
+    const info = screen.getByRole('region', { name: 'Información' });
+    const details = info.querySelector('details') as HTMLDetailsElement;
+    expect(details.open).toBe(true);
+    await user.click(within(info).getByText('Información'));
+    await waitFor(() => expect(details.open).toBe(false));
+    first.queryClient.clear();
+    cleanup();
+    renderApp('/c/k1');
+    const again = await screen.findByRole('region', { name: 'Información' });
+    expect((again.querySelector('details') as HTMLDetailsElement).open).toBe(false);
   });
 
   it('runs an action from the command palette and moves with j and k', async () => {
@@ -326,6 +427,38 @@ describe('/ (inbox)', () => {
     const answered = screen.getByRole('link', { name: /^Conversación n\.º 8\b/ });
     expect(within(answered).getByLabelText('Respondiste tú o tu equipo')).toBeInTheDocument();
     expect(within(answered).queryByRole('img', { name: /Prioridad/ })).not.toBeInTheDocument();
+  });
+
+  it('shows the subject, the wait, the unread count and opens the row actions with a right click (spec 0039)', async () => {
+    let resolvedWith: string | null = null;
+    server.use(
+      ...base(),
+      http.get('*/api/v1/conversations', () =>
+        HttpResponse.json({
+          items: [
+            conv({
+              unread: true,
+              unread_count: 99,
+              subject: 'Pedido 42',
+              awaiting_reply_since: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+            }),
+          ],
+        }),
+      ),
+      http.post('*/api/v1/conversations/k1/resolve', ({ request }) => {
+        resolvedWith = request.headers.get('if-match');
+        return HttpResponse.json(conv({ status: 'resolved', version: 4 }));
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/');
+    const row = await screen.findByRole('link', { name: /^Conversación n\.º 7\b/ });
+    expect(row).toHaveTextContent('Pedido 42');
+    expect(within(row).getByRole('img', { name: 'Más de 99 mensajes sin leer' })).toHaveTextContent('99+');
+    expect(row).toHaveTextContent(/Espera respuesta desde hace \d+ h/);
+    await user.pointer({ keys: '[MouseRight]', target: row });
+    await user.click(await screen.findByRole('menuitem', { name: 'Resolver' }));
+    await waitFor(() => expect(resolvedWith).not.toBeNull());
   });
 
   it('changes the priority with the version it read and edits the tags as a whole set', async () => {

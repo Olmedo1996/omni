@@ -2,10 +2,13 @@ import { Button } from '@omni/ui/components/button';
 import { Skeleton } from '@omni/ui/components/skeleton';
 import {
   AlertTriangleIcon,
+  BookmarkPlusIcon,
   CheckCheckIcon,
+  CheckCircle2Icon,
   CheckIcon,
   ClockIcon,
   ContactIcon,
+  CopyIcon,
   FileIcon,
   FileTextIcon,
   HelpCircleIcon,
@@ -13,16 +16,25 @@ import {
   type LucideIcon,
   MailIcon,
   MapPinIcon,
+  MessageSquarePlusIcon,
   MicIcon,
+  RotateCcwIcon,
+  SlidersHorizontalIcon,
   SmileIcon,
   StickyNoteIcon,
+  UserIcon,
+  UsersIcon,
   VideoIcon,
   WorkflowIcon,
+  ZapIcon,
 } from 'lucide-react';
-import { lazy, type ReactNode, Suspense, useState } from 'react';
+import { lazy, type ReactNode, Suspense, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Attachment, AutomationLine, ContentType, Message } from '../../domain/conversation';
+import type { Attachment, ContentType, Message } from '../../domain/conversation';
+import { type Inline, parseMarkdown } from '../../domain/markdown';
 import { splitMentions } from '../../domain/mentions';
+import { type Activity, type ActivityKind, buildTimeline, dayName, type TimelineItem } from '../../domain/timeline';
+import { type ActivityNames, activityText } from '../view-models/activity';
 import { cx as cn } from '../view-models/classes';
 import { useDateText } from '../view-models/dates';
 import { LocationCard } from './location-card';
@@ -156,6 +168,7 @@ interface FileProps {
 
 /** The text of a message; a note shows the people it mentions highlighted. */
 function Body({ m, people }: { m: Message; people?: ReadonlyMap<string, string> }) {
+  if (m.format === 'markdown' && m.kind !== 'note') return <MarkdownBody text={m.body} />;
   if (m.kind !== 'note' || m.mentionIds.length === 0 || !people) return <>{m.body}</>;
   const names = m.mentionIds.map((id) => people.get(id) ?? '');
   return (
@@ -175,46 +188,209 @@ function Body({ m, people }: { m: Message; people?: ReadonlyMap<string, string> 
   );
 }
 
-/** A rule acted on the conversation (spec 0031): a centred line between the messages. */
-function Line({ line }: { line: AutomationLine }) {
+/** Inline marks of a Markdown body, drawn as elements (never as HTML). */
+function Inlines({ nodes }: { nodes: readonly Inline[] }) {
+  return (
+    <>
+      {nodes.map((n, i) => {
+        switch (n.t) {
+          case 'text':
+            // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one text never move.
+            return <span key={i}>{n.v}</span>;
+          case 'br':
+            // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one text never move.
+            return <br key={i} />;
+          case 'code':
+            return (
+              // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one text never move.
+              <code key={i} className="rounded bg-foreground/10 px-1 font-mono text-[0.85em]">
+                {n.v}
+              </code>
+            );
+          case 'link':
+            return (
+              <a
+                // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one text never move.
+                key={i}
+                href={n.href}
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                className="underline underline-offset-2"
+              >
+                <Inlines nodes={n.c} />
+              </a>
+            );
+          case 'strong':
+            return (
+              // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one text never move.
+              <strong key={i} className="font-semibold">
+                <Inlines nodes={n.c} />
+              </strong>
+            );
+          case 'em':
+            return (
+              // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one text never move.
+              <em key={i}>
+                <Inlines nodes={n.c} />
+              </em>
+            );
+          default:
+            return (
+              // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one text never move.
+              <del key={i}>
+                <Inlines nodes={n.c} />
+              </del>
+            );
+        }
+      })}
+    </>
+  );
+}
+
+/** A body written in the composer's Markdown (spec 0039): paragraphs, lists and code. */
+export function MarkdownBody({ text }: { text: string }) {
+  const blocks = useMemo(() => parseMarkdown(text), [text]);
+  return (
+    <div className="flex flex-col gap-2 whitespace-normal">
+      {blocks.map((b, i) => {
+        if (b.t === 'pre') {
+          return (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the blocks of one text never move.
+            <pre key={i} className="overflow-x-auto rounded bg-foreground/10 p-2 font-mono text-xs whitespace-pre">
+              {b.v}
+            </pre>
+          );
+        }
+        if (b.t === 'ul' || b.t === 'ol') {
+          const items = b.items.map((item, j) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the items of one list never move.
+            <li key={j}>
+              <Inlines nodes={item} />
+            </li>
+          ));
+          return b.t === 'ul' ? (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the blocks of one text never move.
+            <ul key={i} className="list-disc pl-5">
+              {items}
+            </ul>
+          ) : (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the blocks of one text never move.
+            <ol key={i} start={b.start} className="list-decimal pl-5">
+              {items}
+            </ol>
+          );
+        }
+        return (
+          // biome-ignore lint/suspicious/noArrayIndexKey: the blocks of one text never move.
+          <p key={i}>
+            <Inlines nodes={b.c} />
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
+const ACTIVITY_ICONS: Partial<Record<ActivityKind, LucideIcon>> = {
+  created: MessageSquarePlusIcon,
+  resolved: CheckCircle2Icon,
+  reopened: RotateCcwIcon,
+  claimed: UserIcon,
+  assigned: UserIcon,
+  transferred: UserIcon,
+  unassigned: UserIcon,
+  auto_assigned: UserIcon,
+  returned_to_queue: UserIcon,
+  team_changed: UsersIcon,
+  macro_applied: ZapIcon,
+  snoozed: ClockIcon,
+  automation_applied: WorkflowIcon,
+  attributes_changed: SlidersHorizontalIcon,
+};
+
+/** Something that happened to the conversation (spec 0039): a small centred line between the messages. */
+function ActivityLine({ a, names }: { a: Activity; names: ActivityNames }) {
   const { t } = useTranslation();
   const date = useDateText();
+  const Icon = ACTIVITY_ICONS[a.kind] ?? WorkflowIcon;
   return (
     <p className="flex items-center justify-center gap-1 px-4 pb-3 text-center text-xs text-muted-foreground">
-      <WorkflowIcon className="size-3" aria-hidden="true" />
-      {t('automations.thread.line', { name: line.rule })} ·{' '}
-      <time dateTime={line.at.toISOString()}>{date(line.at)}</time>
+      <Icon className="size-3 shrink-0" aria-hidden="true" />
+      {activityText(t, a, names)} · <time dateTime={a.at.toISOString()}>{date(a.at)}</time>
     </p>
   );
 }
 
-type Item = { kind: 'message'; m: Message } | { kind: 'line'; line: AutomationLine };
-
-/**
- * The messages with the lines of rules between them, by time. A line older than the oldest
- * message loaded waits until that page is loaded.
- */
-export function interleave(messages: readonly Message[], lines: readonly AutomationLine[], hasOlder: boolean): Item[] {
-  const oldest = messages[0]?.createdAt.getTime() ?? 0;
-  const pending = lines
-    .filter((l) => !hasOlder || l.at.getTime() >= oldest)
-    .sort((a, b) => a.at.getTime() - b.at.getTime());
-  const out: Item[] = [];
-  let i = 0;
-  for (const m of messages) {
-    while (i < pending.length && (pending[i] as AutomationLine).at.getTime() < m.createdAt.getTime()) {
-      out.push({ kind: 'line', line: pending[i] as AutomationLine });
-      i++;
-    }
-    out.push({ kind: 'message', m });
-  }
-  for (; i < pending.length; i++) out.push({ kind: 'line', line: pending[i] as AutomationLine });
-  return out;
+/** The calendar day of a moment where the person is: what the separators compare. */
+export function localDay(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
 }
 
-function Bubble({ m, files, focused = false }: { m: Message; files: FileProps; focused?: boolean }) {
+function useDayLabel() {
+  const { t, i18n } = useTranslation();
+  return (day: Date) => {
+    const now = new Date();
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+    const name = dayName(localDay(day), localDay(now), localDay(yesterday));
+    if (name !== 'date') return t(`conversations.thread.${name}`);
+    return new Intl.DateTimeFormat(i18n.language, {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      ...(day.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
+    }).format(day);
+  };
+}
+
+function DayPill({ label }: { label: string }) {
+  return (
+    <span className="rounded-full border bg-background px-2.5 py-0.5 text-xs font-medium text-muted-foreground shadow-sm">
+      {label}
+    </span>
+  );
+}
+
+function DaySeparator({ day }: { day: Date }) {
+  const label = useDayLabel()(day);
+  return (
+    <div className="flex items-center gap-3 px-4 py-3">
+      <span aria-hidden="true" className="h-px flex-1 bg-border" />
+      <time dateTime={localDay(day)}>
+        <DayPill label={label} />
+      </time>
+      <span aria-hidden="true" className="h-px flex-1 bg-border" />
+    </div>
+  );
+}
+
+interface MessageActions {
+  onCopy: (m: Message) => void;
+  /** Opens "save as canned reply" with the message's text; absent when the person cannot. */
+  onSaveReply?: (m: Message) => void;
+}
+
+function Bubble({
+  m,
+  first,
+  files,
+  actions,
+  me,
+  focused = false,
+}: {
+  m: Message;
+  /** The first message of its group: it carries the author's name (spec 0039 §9). */
+  first: boolean;
+  files: FileProps;
+  actions: MessageActions;
+  me?: string | null;
+  focused?: boolean;
+}) {
   const { t } = useTranslation();
   const date = useDateText();
+  const { i18n } = useTranslation();
   const mine = m.direction === 'outgoing';
   const note = m.kind === 'note';
   const who =
@@ -223,58 +399,113 @@ function Bubble({ m, files, focused = false }: { m: Message; files: FileProps; f
       : m.senderType === 'system'
         ? t('conversations.thread.system')
         : m.senderType !== 'automation'
-          ? t('conversations.thread.you')
+          ? m.senderId !== null && m.senderId === me
+            ? t('conversations.thread.you')
+            : (m.senderId ? files.people?.get(m.senderId) : undefined) || t('conversations.thread.you')
           : m.senderLabel === 'greeting'
             ? t('automations.thread.greeting')
             : m.senderLabel === 'out_of_office'
               ? t('automations.thread.out_of_office')
               : (m.senderLabel ?? t('automations.thread.automatic'));
+  const hasText = m.body.trim() !== '' && !m.location;
+  const time = new Intl.DateTimeFormat(i18n.language, { hour: 'numeric', minute: '2-digit' }).format(m.createdAt);
   return (
-    <div className={cn('flex flex-col gap-1 px-4 pb-3', mine ? 'items-end' : 'items-start')}>
-      <div
-        className={cn(
-          'max-w-[85%] whitespace-pre-wrap break-words rounded-lg border px-3 py-2 text-sm',
-          note
-            ? 'border-dashed bg-amber-50 text-amber-950 dark:bg-amber-950/30 dark:text-amber-100'
-            : mine
-              ? 'bg-primary text-primary-foreground'
-              : 'bg-muted',
-          focused && 'ring-2 ring-yellow-400 ring-offset-2 ring-offset-background',
-        )}
-        data-focused={focused || undefined}
-      >
-        {m.senderType === 'automation' ? (
-          <span className="mb-1 flex items-center gap-1 text-xs font-medium opacity-80">
-            <WorkflowIcon className="size-3" aria-hidden="true" />
-            {t('automations.thread.automatic')}
-          </span>
+    <div
+      className={cn(
+        'group/msg flex flex-col gap-1 px-4',
+        first ? 'pt-2 pb-1' : 'pb-1',
+        mine ? 'items-end' : 'items-start',
+      )}
+    >
+      {first ? (
+        <span className={cn('px-1 text-xs font-medium text-muted-foreground', mine && 'text-right')}>{who}</span>
+      ) : (
+        <span className="sr-only">{who}</span>
+      )}
+      <div className={cn('flex max-w-[85%] items-start gap-1', mine ? 'flex-row-reverse' : 'flex-row')}>
+        <div
+          className={cn(
+            'min-w-0 whitespace-pre-wrap break-words rounded-xl border px-3 py-2 text-sm',
+            note
+              ? 'border-dashed bg-private text-private-foreground'
+              : mine
+                ? 'border-transparent bg-primary text-primary-foreground'
+                : 'bg-muted',
+            focused && 'ring-2 ring-yellow-400 ring-offset-2 ring-offset-background',
+          )}
+          data-focused={focused || undefined}
+        >
+          {m.senderType === 'automation' ? (
+            <span className="mb-1 flex items-center gap-1 text-xs font-medium opacity-80">
+              <WorkflowIcon className="size-3" aria-hidden="true" />
+              {t('automations.thread.automatic')}
+            </span>
+          ) : null}
+          {note ? (
+            <span className="mb-1 flex items-center gap-1 text-xs font-medium">
+              <StickyNoteIcon className="size-3" aria-hidden="true" />
+              {t('conversations.thread.note')}
+            </span>
+          ) : null}
+          <EmailHeader m={m} />
+          {m.attachments.length === 0 && !m.location ? <ContentLabel m={m} /> : null}
+          <MessageFiles files={m.attachments} onOpenImage={files.onOpenImage} settingsLink={files.settingsLink} />
+          {m.location ? (
+            <LocationCard location={m.location} tilesUrl={files.tilesUrl} />
+          ) : (
+            // The body of a location is only its name and address as text: the card already shows them.
+            <Body m={m} people={files.people} />
+          )}
+          {m.contentType === 'unsupported' ? (
+            <span className="block text-xs opacity-80">{t('conversations.content.unsupportedHelp')}</span>
+          ) : null}
+          <EmailOriginalToggle m={m} render={files.emailOriginal} />
+        </div>
+        {hasText ? (
+          <fieldset
+            aria-label={t('conversations.thread.messageActions')}
+            className="m-0 flex shrink-0 gap-0.5 border-0 p-0 opacity-0 transition-opacity group-hover/msg:opacity-100 focus-within:opacity-100"
+          >
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="size-7"
+              aria-label={t('conversations.thread.copy')}
+              title={t('conversations.thread.copy')}
+              onClick={() => actions.onCopy(m)}
+            >
+              <CopyIcon aria-hidden="true" />
+            </Button>
+            {actions.onSaveReply && !note ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-7"
+                aria-label={t('conversations.thread.saveReply')}
+                title={t('conversations.thread.saveReply')}
+                onClick={() => actions.onSaveReply?.(m)}
+              >
+                <BookmarkPlusIcon aria-hidden="true" />
+              </Button>
+            ) : null}
+          </fieldset>
         ) : null}
-        {note ? (
-          <span className="mb-1 flex items-center gap-1 text-xs font-medium">
-            <StickyNoteIcon className="size-3" aria-hidden="true" />
-            {t('conversations.thread.note')}
-          </span>
-        ) : null}
-        <EmailHeader m={m} />
-        {m.attachments.length === 0 && !m.location ? <ContentLabel m={m} /> : null}
-        <MessageFiles files={m.attachments} onOpenImage={files.onOpenImage} settingsLink={files.settingsLink} />
-        {m.location ? (
-          <LocationCard location={m.location} tilesUrl={files.tilesUrl} />
-        ) : (
-          // The body of a location is only its name and address as text: the card already shows them.
-          <Body m={m} people={files.people} />
-        )}
-        {m.contentType === 'unsupported' ? (
-          <span className="block text-xs opacity-80">{t('conversations.content.unsupportedHelp')}</span>
-        ) : null}
-        <EmailOriginalToggle m={m} render={files.emailOriginal} />
       </div>
-      <span className="flex items-center gap-2 text-xs text-muted-foreground">
-        {who} · <time dateTime={m.createdAt.toISOString()}>{date(m.createdAt)}</time>
+      <span className="flex items-center gap-2 px-1 text-[11px] text-muted-foreground">
+        <time dateTime={m.createdAt.toISOString()} title={date(m.createdAt)}>
+          {time}
+        </time>
         <Delivery m={m} />
       </span>
     </div>
   );
+}
+
+function itemKey(x: TimelineItem): string {
+  if (x.kind === 'day') return x.key;
+  return x.kind === 'message' ? x.m.id : `activity-${x.a.id}`;
 }
 
 export function Thread({
@@ -286,9 +517,13 @@ export function Thread({
   tilesUrl = '',
   settingsLink,
   people,
-  lines = [],
+  teams,
+  me,
+  activity = [],
+  showActivity = true,
   focusId,
   emailOriginal,
+  onSaveReply,
 }: {
   messages: readonly Message[];
   loading: boolean;
@@ -299,17 +534,27 @@ export function Thread({
   tilesUrl?: string;
   /** Link to the inbox settings, shown with a file the inbox did not accept; only for admins. */
   settingsLink?: ReactNode;
-  /** Names of the company's people by id, for the mentions of notes (spec 0030). */
+  /** Names of the company's people by id, for the mentions of notes (spec 0030) and the activity. */
   people?: ReadonlyMap<string, string>;
-  /** The rules that acted on the conversation, shown between the messages (spec 0031). */
-  lines?: readonly AutomationLine[];
+  /** Names of the company's teams by id, for the activity (spec 0039). */
+  teams?: ReadonlyMap<string, string>;
+  /** Who reads: their own messages and actions say "you". */
+  me?: string | null;
+  /** What happened to the conversation, shown between the messages (spec 0031, 0039). */
+  activity?: readonly Activity[];
+  /** Whether the activity lines show ("Mostrar actividad", spec 0039). */
+  showActivity?: boolean;
   /** A message to bring into view and mark for a moment, from a search result (spec 0032). */
   focusId?: string;
   /** Draws the original of a mail with HTML (spec 0035); without it, only the text shows. */
   emailOriginal?: (m: Message) => ReactNode;
+  /** "Save as canned reply" on a message (spec 0039); absent hides the action. */
+  onSaveReply?: (body: string) => void;
 }) {
   const { t } = useTranslation();
+  const dayLabel = useDayLabel();
   const [viewing, setViewing] = useState<{ images: Attachment[]; index: number } | null>(null);
+  const [notice, setNotice] = useState('');
   const files: FileProps = {
     people,
     tilesUrl,
@@ -317,6 +562,20 @@ export function Thread({
     onOpenImage: (images, index) => setViewing({ images, index }),
     emailOriginal,
   };
+  const actions: MessageActions = {
+    onCopy: (m) => {
+      const done = () => setNotice(t('conversations.thread.copied'));
+      const failed = () => setNotice(t('conversations.thread.copyFailed'));
+      if (!navigator.clipboard) return failed();
+      navigator.clipboard.writeText(m.body).then(done, failed);
+    },
+    onSaveReply: onSaveReply ? (m) => onSaveReply(m.body) : undefined,
+  };
+  const names: ActivityNames = { people, teams, me };
+  const items = useMemo(
+    () => buildTimeline(messages, showActivity ? activity : [], hasOlder, localDay),
+    [messages, activity, showActivity, hasOlder],
+  );
   if (loading) {
     return (
       <div className="flex flex-1 flex-col gap-3 p-4" aria-busy="true">
@@ -342,17 +601,36 @@ export function Thread({
       <VirtualList
         role="log"
         label={t('conversations.thread.messages')}
-        items={interleave(messages, lines, hasOlder)}
-        itemKey={(x) => (x.kind === 'message' ? x.m.id : `line-${x.line.id}`)}
+        items={items}
+        itemKey={itemKey}
         estimate={64}
         stickToEnd
         focusKey={focusId}
         revealEnd={sent}
         header={hasOlder ? <OlderButton disabled={loadingOlder} onClick={onOlder} /> : undefined}
+        overlay={(start) => {
+          // The day of the first row in view stays at the top while its own separator is scrolled past.
+          for (let i = Math.min(start, items.length - 1); i >= 0; i--) {
+            const x = items[i];
+            if (x?.kind === 'day') return i < start ? <DayPill label={dayLabel(x.day)} /> : null;
+          }
+          return null;
+        }}
         render={(x) =>
-          x.kind === 'message' ? <Bubble m={x.m} files={files} focused={x.m.id === focusId} /> : <Line line={x.line} />
+          x.kind === 'day' ? (
+            <DaySeparator day={x.day} />
+          ) : x.kind === 'message' ? (
+            <Bubble m={x.m} first={x.first} files={files} actions={actions} me={me} focused={x.m.id === focusId} />
+          ) : (
+            <ActivityLine a={x.a} names={names} />
+          )
         }
       />
+      {notice ? (
+        <p role="status" className="sr-only">
+          {notice}
+        </p>
+      ) : null}
       {viewing ? (
         <Suspense fallback={null}>
           <ImageViewer

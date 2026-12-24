@@ -150,6 +150,46 @@ func (q *Queries) DueSnoozed(ctx context.Context, arg DueSnoozedParams) ([]uuid.
 	return items, nil
 }
 
+const emailSubjects = `-- name: EmailSubjects :many
+SELECT DISTINCT ON (m.conversation_id) m.conversation_id, e.subject
+FROM messages AS m
+JOIN message_emails AS e ON e.tenant_id = m.tenant_id AND e.message_id = m.id
+WHERE m.tenant_id = $1 AND m.conversation_id = ANY($2::uuid[]) AND m.kind = 'message' AND e.subject <> ''
+ORDER BY m.conversation_id, m.seq DESC
+`
+
+type EmailSubjectsParams struct {
+	TenantID uuid.UUID
+	Ids      []uuid.UUID
+}
+
+type EmailSubjectsRow struct {
+	ConversationID uuid.UUID
+	Subject        string
+}
+
+// The subject of the newest email of each conversation that has one (spec 0039 §9): the list
+// shows it as the second line of an email conversation.
+func (q *Queries) EmailSubjects(ctx context.Context, arg EmailSubjectsParams) ([]EmailSubjectsRow, error) {
+	rows, err := q.db.Query(ctx, emailSubjects, arg.TenantID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EmailSubjectsRow
+	for rows.Next() {
+		var i EmailSubjectsRow
+		if err := rows.Scan(&i.ConversationID, &i.Subject); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getConversation = `-- name: GetConversation :one
 SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes FROM conversations WHERE tenant_id = $1 AND id = $2
 `
@@ -503,10 +543,13 @@ func (q *Queries) ListConversationsByIDs(ctx context.Context, arg ListConversati
 }
 
 const listEvents = `-- name: ListEvents :many
-SELECT id, tenant_id, conversation_id, kind, actor_type, actor_id, created_at, target_id, reason, active_count, actor_label, fields FROM conversation_events
-WHERE tenant_id = $1 AND conversation_id = $2
-ORDER BY created_at, id
-LIMIT 500
+SELECT e.id, e.tenant_id, e.conversation_id, e.kind, e.actor_type, e.actor_id, e.created_at, e.target_id, e.reason, e.active_count, e.actor_label, e.fields FROM (
+    SELECT id, tenant_id, conversation_id, kind, actor_type, actor_id, created_at, target_id, reason, active_count, actor_label, fields FROM conversation_events
+    WHERE tenant_id = $1 AND conversation_id = $2
+    ORDER BY created_at DESC, id DESC
+    LIMIT 500
+) AS e
+ORDER BY e.created_at, e.id
 `
 
 type ListEventsParams struct {
@@ -514,6 +557,7 @@ type ListEventsParams struct {
 	ConversationID uuid.UUID
 }
 
+// The newest 500, oldest first (spec 0039): a long conversation keeps its latest activity.
 func (q *Queries) ListEvents(ctx context.Context, arg ListEventsParams) ([]ConversationEvent, error) {
 	rows, err := q.db.Query(ctx, listEvents, arg.TenantID, arg.ConversationID)
 	if err != nil {
@@ -648,42 +692,6 @@ func (q *Queries) NextNumber(ctx context.Context, tenantID uuid.UUID) (int64, er
 	var last int64
 	err := row.Scan(&last)
 	return last, err
-}
-
-const readPositions = `-- name: ReadPositions :many
-SELECT conversation_id, last_seen_seq FROM conversation_reads
-WHERE tenant_id = $1 AND user_id = $2 AND conversation_id = ANY($3::uuid[])
-`
-
-type ReadPositionsParams struct {
-	TenantID uuid.UUID
-	UserID   uuid.UUID
-	Ids      []uuid.UUID
-}
-
-type ReadPositionsRow struct {
-	ConversationID uuid.UUID
-	LastSeenSeq    int64
-}
-
-func (q *Queries) ReadPositions(ctx context.Context, arg ReadPositionsParams) ([]ReadPositionsRow, error) {
-	rows, err := q.db.Query(ctx, readPositions, arg.TenantID, arg.UserID, arg.Ids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ReadPositionsRow
-	for rows.Next() {
-		var i ReadPositionsRow
-		if err := rows.Scan(&i.ConversationID, &i.LastSeenSeq); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
 }
 
 const recentConversationIDs = `-- name: RecentConversationIDs :many
@@ -1001,4 +1009,51 @@ type TouchParams struct {
 func (q *Queries) Touch(ctx context.Context, arg TouchParams) error {
 	_, err := q.db.Exec(ctx, touch, arg.Now, arg.TenantID, arg.ID)
 	return err
+}
+
+const unreadCounts = `-- name: UnreadCounts :many
+SELECT c.id AS conversation_id,
+       (SELECT count(*) FROM (
+            SELECT 1 FROM messages AS m
+            WHERE m.tenant_id = $1 AND m.conversation_id = c.id AND m.direction = 'incoming'
+              AND m.seq > COALESCE(r.last_seen_seq, 0)
+            LIMIT 99) AS u)::int AS unread
+FROM conversations AS c
+LEFT JOIN conversation_reads AS r
+       ON r.tenant_id = $1 AND r.conversation_id = c.id AND r.user_id = $2
+WHERE c.tenant_id = $1 AND c.id = ANY($3::uuid[])
+  AND c.last_incoming_seq > COALESCE(r.last_seen_seq, 0)
+`
+
+type UnreadCountsParams struct {
+	TenantID uuid.UUID
+	UserID   uuid.UUID
+	Ids      []uuid.UUID
+}
+
+type UnreadCountsRow struct {
+	ConversationID uuid.UUID
+	Unread         int32
+}
+
+// Spec 0039: messages of the contact after the read position of the person, up to 99 per
+// conversation (the list shows "99+"). Only conversations with something unread come back.
+func (q *Queries) UnreadCounts(ctx context.Context, arg UnreadCountsParams) ([]UnreadCountsRow, error) {
+	rows, err := q.db.Query(ctx, unreadCounts, arg.TenantID, arg.UserID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []UnreadCountsRow
+	for rows.Next() {
+		var i UnreadCountsRow
+		if err := rows.Scan(&i.ConversationID, &i.Unread); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

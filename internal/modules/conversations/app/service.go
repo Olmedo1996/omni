@@ -173,7 +173,9 @@ type Repository interface {
 	InsertEvent(ctx context.Context, e domain.Event) error
 	ListEvents(ctx context.Context, conversation uuid.UUID) ([]domain.Event, error)
 	MarkRead(ctx context.Context, conversation, user uuid.UUID, seq int64, now time.Time) error
-	ReadPositions(ctx context.Context, user uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]int64, error)
+	// UnreadCounts says, for each conversation with something unread by user, how many
+	// messages of the contact came after the read position (at most 99, spec 0039).
+	UnreadCounts(ctx context.Context, user uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]int, error)
 	// SetTeam sets the team (uuid.Nil = none) of a conversation the caller holds locked (spec 0019).
 	SetTeam(ctx context.Context, id, team uuid.UUID, now time.Time) (domain.Conversation, error)
 	// Spec 0018. SetPriority checks the version like SetStatus (0 skips it).
@@ -181,6 +183,8 @@ type Repository interface {
 	// SetLastMessage records the preview of the message just stored, under the row lock.
 	SetLastMessage(ctx context.Context, id uuid.UUID, preview, direction string, isReply bool, now time.Time) error
 	TagsFor(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]string, error)
+	// EmailSubjects gives the subject of the newest email of each conversation that has one (spec 0039).
+	EmailSubjects(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error)
 	// ReplaceTags makes the tags of a locked conversation exactly the given set.
 	ReplaceTags(ctx context.Context, id uuid.UUID, tags []string) error
 	// Spec 0038. SetAttributes merges set into the values of a locked conversation and removes

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/Olmedo1996/omni/internal/platform/richtext"
+
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/assignments"
@@ -165,8 +167,13 @@ func toConversation(c conversations.Conversation) app.Conversation {
 }
 
 func toMessage(m conversations.Message) app.Message {
+	body := m.Body
+	if m.Format == conversations.FormatMarkdown {
+		// The widget shows text (spec 0039): the visitor reads the words without the marks.
+		body = richtext.Plain(body)
+	}
 	out := app.Message{
-		ID: m.ID, Seq: m.Seq, Incoming: m.Direction == conversations.DirectionIncoming, Body: m.Body,
+		ID: m.ID, Seq: m.Seq, Incoming: m.Direction == conversations.DirectionIncoming, Body: body,
 		SenderID: m.SenderID, Delivery: string(m.Delivery), CreatedAt: m.CreatedAt,
 	}
 	for _, a := range m.Attachments {

@@ -111,10 +111,14 @@ INSERT INTO conversation_events (id, tenant_id, conversation_id, kind, actor_typ
 VALUES (@id, @tenant_id, @conversation_id, @kind, @actor_type, @actor_id, @target_id, @now, sqlc.narg(reason), sqlc.narg(active_count), sqlc.narg(actor_label)::text, sqlc.narg(fields)::text[]);
 
 -- name: ListEvents :many
-SELECT * FROM conversation_events
-WHERE tenant_id = @tenant_id AND conversation_id = @conversation_id
-ORDER BY created_at, id
-LIMIT 500;
+-- The newest 500, oldest first (spec 0039): a long conversation keeps its latest activity.
+SELECT e.* FROM (
+    SELECT * FROM conversation_events
+    WHERE tenant_id = @tenant_id AND conversation_id = @conversation_id
+    ORDER BY created_at DESC, id DESC
+    LIMIT 500
+) AS e
+ORDER BY e.created_at, e.id;
 
 -- name: MarkRead :exec
 -- Monotonic: the position only moves forward, so two tabs or a late request never mark
@@ -124,9 +128,20 @@ VALUES (@tenant_id, @conversation_id, @user_id, @seq, @now)
 ON CONFLICT (conversation_id, user_id) DO UPDATE
 SET last_seen_seq = GREATEST(conversation_reads.last_seen_seq, EXCLUDED.last_seen_seq), updated_at = EXCLUDED.updated_at;
 
--- name: ReadPositions :many
-SELECT conversation_id, last_seen_seq FROM conversation_reads
-WHERE tenant_id = @tenant_id AND user_id = @user_id AND conversation_id = ANY(@ids::uuid[]);
+-- name: UnreadCounts :many
+-- Spec 0039: messages of the contact after the read position of the person, up to 99 per
+-- conversation (the list shows "99+"). Only conversations with something unread come back.
+SELECT c.id AS conversation_id,
+       (SELECT count(*) FROM (
+            SELECT 1 FROM messages AS m
+            WHERE m.tenant_id = @tenant_id AND m.conversation_id = c.id AND m.direction = 'incoming'
+              AND m.seq > COALESCE(r.last_seen_seq, 0)
+            LIMIT 99) AS u)::int AS unread
+FROM conversations AS c
+LEFT JOIN conversation_reads AS r
+       ON r.tenant_id = @tenant_id AND r.conversation_id = c.id AND r.user_id = @user_id
+WHERE c.tenant_id = @tenant_id AND c.id = ANY(@ids::uuid[])
+  AND c.last_incoming_seq > COALESCE(r.last_seen_seq, 0);
 
 -- name: Touch :exec
 -- A new message changes what an agent saw, so it bumps the version: a resolve decided on
@@ -167,3 +182,12 @@ SELECT count(*) FROM conversations WHERE tenant_id = @tenant_id AND contact_id =
 -- name: RecentConversationIDs :many
 -- Spec 0031: the latest conversations of the company, to test a rule.
 SELECT id FROM conversations WHERE tenant_id = @tenant_id ORDER BY last_activity_at DESC, id DESC LIMIT @max;
+
+-- name: EmailSubjects :many
+-- The subject of the newest email of each conversation that has one (spec 0039 §9): the list
+-- shows it as the second line of an email conversation.
+SELECT DISTINCT ON (m.conversation_id) m.conversation_id, e.subject
+FROM messages AS m
+JOIN message_emails AS e ON e.tenant_id = m.tenant_id AND e.message_id = m.id
+WHERE m.tenant_id = @tenant_id AND m.conversation_id = ANY(@ids::uuid[]) AND m.kind = 'message' AND e.subject <> ''
+ORDER BY m.conversation_id, m.seq DESC;

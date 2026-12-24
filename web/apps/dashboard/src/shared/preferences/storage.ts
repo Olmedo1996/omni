@@ -1,7 +1,25 @@
 // Preferences of this device (spec 0006 §5): language, theme and collapsed menu, plus whether the
-// inbox opens the next conversation after resolving one (spec 0026 §4); nothing else.
+// inbox opens the next conversation after resolving one (spec 0026 §4), whether the thread shows
+// its activity and which sections of the contact panel are folded (spec 0039); nothing else.
 // localStorage may be blocked or full: the value then lives in memory while the tab does.
-export type PreferenceKey = 'omni.locale' | 'omni.theme' | 'omni.sidebar' | 'omni.nextOnResolve';
+export type PreferenceKey =
+  | 'omni.locale'
+  | 'omni.theme'
+  | 'omni.sidebar'
+  | 'omni.nextOnResolve'
+  | 'omni.showActivity'
+  | 'omni.panelSections';
+
+/** The raw stored text of a key, or null; for values that are not one of a fixed list. */
+export function readRawPreference(key: PreferenceKey): string | null {
+  const value = memory.get(key) ?? null;
+  if (value !== null) return value;
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
 
 const memory = new Map<PreferenceKey, string>();
 

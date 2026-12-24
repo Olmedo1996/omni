@@ -21,16 +21,13 @@ import {
 } from '@omni/api-client';
 import { customFetch } from '@omni/api-client/custom-fetch';
 import type { BulkAction as ApiBulkAction } from '@omni/api-client/schemas';
-
 import { isWaitingReason } from '@/modules/assignments';
 import { ApiError, UnauthenticatedError } from '@/shared/http/api-error';
-
 import { BULK_REASONS, type BulkAction, type BulkItem, type BulkRequest, type BulkResult } from '../domain/bulk';
 import {
   ATTACHMENT_FAILURES,
   ATTACHMENT_KINDS,
   type Attachment,
-  type AutomationLine,
   CONTENT_TYPES,
   type Conversation,
   type ConversationCounts,
@@ -83,6 +80,7 @@ import {
   UnknownTeamError,
   VersionConflictError,
 } from '../domain/errors';
+import { ACTIVITY_KINDS, type Activity, type ActivityKind } from '../domain/timeline';
 import type { ConversationsApiPort } from '../ports/conversations-api-port';
 
 interface Res {
@@ -95,6 +93,8 @@ type Rec = Record<string, unknown>;
 const isRec = (d: unknown): d is Rec => typeof d === 'object' && d !== null;
 const str = (v: unknown): v is string => typeof v === 'string';
 const num = (v: unknown): v is number => typeof v === 'number';
+/** How many of a contact's conversations the panel lists (spec 0039). */
+const PREVIOUS_LIMIT = 20;
 const nullableStr = (v: unknown): string | null => (str(v) ? v : null);
 
 const bad = (res: Res) => new ApiError(res.status);
@@ -176,6 +176,9 @@ function toConversation(res: Res, c: unknown): Conversation {
     assigneeId: nullableStr(c.assignee_id),
     lastSeq: c.last_seq,
     unread: c.unread === true,
+    unreadCount: num(c.unread_count) ? Math.min(99, Math.max(0, c.unread_count)) : 0,
+    awaitingReplySince: str(c.awaiting_reply_since) ? new Date(c.awaiting_reply_since) : null,
+    subject: str(c.subject) ? c.subject : '',
     version: c.version,
     lastActivityAt: new Date(c.last_activity_at),
     createdAt: str(c.created_at) ? new Date(c.created_at) : null,
@@ -314,6 +317,7 @@ function toMessage(res: Res, m: unknown): Message {
     senderType: m.sender_type,
     senderId: nullableStr(m.sender_id),
     senderLabel: nullableStr(m.sender_label),
+    format: m.format === 'markdown' ? 'markdown' : 'text',
     deliveryStatus: m.delivery_status as DeliveryStatus,
     failureCode: nullableStr(m.failure_code),
     createdAt: new Date(m.created_at),
@@ -419,6 +423,15 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
     return { items: d.items.map((c) => toConversation(res, c)), nextCursor: nullableStr(d.next_cursor) };
   }
 
+  async byContact(contactId: string): Promise<Conversation[]> {
+    // Every status, newest activity first; the server keeps to the inboxes the person sees (spec 0039 §3).
+    const res = await listConversations({ contact_id: contactId, limit: PREVIOUS_LIMIT });
+    ensure(res, 200);
+    const d = res.data as unknown;
+    if (!isRec(d) || !Array.isArray(d.items)) throw bad(res);
+    return d.items.map((c) => toConversation(res, c));
+  }
+
   async counts(): Promise<ConversationCounts> {
     const res = await countConversations();
     ensure(res, 200);
@@ -441,17 +454,29 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
     return { items: d.items.map((m) => toMessage(res, m)), hasMore: d.has_more === true };
   }
 
-  async automationLines(id: string): Promise<AutomationLine[]> {
+  async activity(id: string): Promise<Activity[]> {
     // customFetch keeps this call out of the initial bundle (ADR-0023): see the automations adapter.
     const res = await customFetch<Res>(`/api/v1/conversations/${id}/events`);
     ensure(res, 200);
     const d = res.data as unknown;
     if (!isRec(d) || !Array.isArray(d.items)) throw bad(res);
-    return d.items.flatMap((e): AutomationLine[] =>
-      isRec(e) && e.kind === 'automation_applied' && str(e.id) && str(e.created_at)
-        ? [{ id: e.id, rule: str(e.actor_label) ? e.actor_label : '', at: new Date(e.created_at) }]
-        : [],
-    );
+    return d.items.flatMap((e): Activity[] => {
+      if (!isRec(e) || !str(e.id) || !str(e.created_at) || !ACTIVITY_KINDS.some((k) => k === e.kind)) return [];
+      const actor = e.actor_type;
+      return [
+        {
+          id: e.id,
+          kind: e.kind as ActivityKind,
+          at: new Date(e.created_at),
+          actorType: actor === 'contact' || actor === 'system' || actor === 'automation' ? actor : 'user',
+          actorId: nullableStr(e.actor_id),
+          actorLabel: str(e.actor_label) ? e.actor_label : null,
+          targetId: nullableStr(e.target_id),
+          reason: e.reason === 'owner_unavailable' || e.reason === 'access_lost' ? e.reason : null,
+          fields: Array.isArray(e.fields) ? e.fields.filter(str) : [],
+        },
+      ];
+    });
   }
 
   async messageEmail(id: string, messageId: string): Promise<EmailBody> {
@@ -482,6 +507,7 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
             ...(message.body !== '' || !message.attachmentIds?.length ? { body: message.body } : {}),
             ...(message.attachmentIds?.length ? { attachment_ids: message.attachmentIds } : {}),
             ...(message.mentionIds?.length ? { mention_ids: message.mentionIds } : {}),
+            ...(message.format === 'markdown' ? { format: 'markdown' as const } : {}),
             ...(message.email
               ? {
                   email: {

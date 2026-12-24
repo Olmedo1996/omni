@@ -172,6 +172,16 @@ func TestEmail_EndToEnd(t *testing.T) {
 	require.Contains(t, raw, "Message-ID: <omni."+reply.ID+"@empresa.test>")
 	require.Contains(t, raw, "Soporte") // the inbox name in the From
 
+	// The list shows the subject of the newest mail as the row's second line (spec 0039).
+	list := testkit.Decode[struct {
+		Items []struct {
+			ID      string `json:"id"`
+			Subject string `json:"subject"`
+		} `json:"items"`
+	}](t, w.admin.Do(http.MethodGet, "/api/v1/conversations", ""), http.StatusOK)
+	require.Len(t, list.Items, 1)
+	require.Equal(t, "Re: Pedido 42", list.Items[0].Subject)
+
 	// Some servers keep a copy of what was sent in INBOX: omni skips its own mail.
 	_, err := w.srv.Deliver(sent[0].Raw)
 	require.NoError(t, err)

@@ -21,6 +21,7 @@ import {
 const msg = (id: string, seq: number, over: Partial<Message> = {}): Message => ({
   id,
   conversationId: 'c',
+  format: 'text',
   seq,
   direction: 'incoming',
   kind: 'message',

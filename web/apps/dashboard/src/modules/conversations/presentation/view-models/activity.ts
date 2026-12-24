@@ -1,0 +1,65 @@
+import type { TFunction } from 'i18next';
+
+import type { Activity } from '../../domain/timeline';
+
+/** The names an activity line needs: the company's people and teams by id, and who reads. */
+export interface ActivityNames {
+  people?: ReadonlyMap<string, string>;
+  teams?: ReadonlyMap<string, string>;
+  me?: string | null;
+}
+
+function person(id: string | null, names: ActivityNames, fallback: string, me: string): string {
+  if (id !== null && id === names.me) return me;
+  return (id !== null ? names.people?.get(id) : undefined) || fallback;
+}
+
+/** Who did it, as the line names them. */
+function actor(t: TFunction, a: Activity, names: ActivityNames): string {
+  switch (a.actorType) {
+    case 'contact':
+      return t('conversations.activity.contact');
+    case 'system':
+      return t('conversations.activity.system');
+    case 'automation':
+      return a.actorLabel
+        ? t('conversations.activity.rule', { name: a.actorLabel })
+        : t('conversations.activity.anyRule');
+    default:
+      return person(a.actorId, names, t('conversations.activity.someone'), t('conversations.activity.you'));
+  }
+}
+
+/**
+ * One line of the thread for something that happened to the conversation (spec 0039 §9). It
+ * names people and teams and the attributes that changed, never values or message content.
+ */
+export function activityText(t: TFunction, a: Activity, names: ActivityNames): string {
+  const who = actor(t, a, names);
+  // "Tomaste la conversación", not "Tú tomó": what the reader did has its own sentence.
+  const context = a.actorType === 'user' && a.actorId !== null && a.actorId === names.me ? 'you' : undefined;
+  // "a ti": who reads is named as the object of the sentence.
+  const target = person(a.targetId, names, t('conversations.activity.unknownPerson'), t('conversations.actions.me'));
+  switch (a.kind) {
+    case 'team_changed':
+      return a.targetId === null
+        ? t('conversations.activity.team_removed', { actor: who, context })
+        : t('conversations.activity.team_changed', {
+            actor: who,
+            context,
+            target: names.teams?.get(a.targetId) || t('conversations.activity.unknownTeam'),
+          });
+    case 'returned_to_queue':
+      if (a.reason === 'owner_unavailable') return t('conversations.activity.returned_owner_unavailable', { target });
+      if (a.reason === 'access_lost') return t('conversations.activity.returned_access_lost', { target });
+      return t('conversations.activity.returned_to_queue');
+    case 'attributes_changed':
+      return t('conversations.activity.attributes_changed', {
+        actor: who,
+        context,
+        fields: a.fields.length > 0 ? a.fields.join(', ') : t('conversations.activity.attributes'),
+      });
+    default:
+      return t(`conversations.activity.${a.kind}`, { actor: who, target, context });
+  }
+}

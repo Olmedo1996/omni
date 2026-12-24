@@ -57,6 +57,9 @@ type Conversation struct {
 	SnoozedUntil *time.Time
 	// Spec 0038: the custom attribute values, by key (never nil once read).
 	CustomAttributes map[string]any
+	// Spec 0033 keeps it, spec 0039 shows it: since when the contact waits for a reply of a
+	// person; nil when nobody is waiting.
+	AwaitingReplySince *time.Time
 }
 
 // Priority of a conversation, set by agents. It does not change the order of the list.

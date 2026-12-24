@@ -1,18 +1,20 @@
 import { AppColumns } from '@omni/ui/components/app-columns';
+import { Button } from '@omni/ui/components/button';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@omni/ui/components/empty';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { MessageSquareIcon } from 'lucide-react';
+import { AlertTriangleIcon, MessageSquareIcon } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useContact } from '@/modules/contacts';
 import { useCurrentUser } from '@/modules/identity';
 import { useInbox } from '@/modules/inboxes';
-import { buildReplyValues, ComposerReplyMenu, useUnresolvedLabels } from '@/modules/replies';
+import { buildReplyValues, ComposerReplyMenu, SaveReplyDialog, useUnresolvedLabels } from '@/modules/replies';
 import { useTeams } from '@/modules/teams';
 import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
 import { isNextOnResolve } from '@/shared/preferences/next-on-resolve';
+import { useShowActivity } from '@/shared/preferences/show-activity';
 
 import {
   type BulkAction,
@@ -38,13 +40,14 @@ import {
   teamScopeParam,
 } from '../../domain/conversation';
 import { NotFoundError } from '../../domain/errors';
+import { FORMATTING_PROVIDERS } from '../../domain/format';
 import { neighbor, shortcutFor } from '../../domain/shortcuts';
 import { Composer } from '../components/composer';
 import { ShortcutsHelp } from '../components/shortcuts-help';
 import { Thread } from '../components/thread';
 import { useMentionables, usePeopleNames } from '../hooks/mentionables';
 import { useMarkRead, useSendMessage, useUploadFile } from '../hooks/mutations';
-import { useAutomationLines, useConversation, useConversationList, useFileSettings, useThread } from '../hooks/queries';
+import { useActivity, useConversation, useConversationList, useFileSettings, useThread } from '../hooks/queries';
 import { useRealtime } from '../hooks/realtime';
 import { useAgentTyping } from '../hooks/typing';
 import { AdvancedFilter } from './advanced-filter';
@@ -115,6 +118,8 @@ function ReplyingComposer({
       files={fileSettings?.enabled ? { maxBytes: fileSettings.maxBytes, upload } : undefined}
       mentionables={mentionables}
       emailDefaults={emailDefaults}
+      draftKey={me ? `${me.id}:${c.id}` : undefined}
+      formatting={FORMATTING_PROVIDERS.includes(inbox?.connection.provider ?? '')}
     />
   );
 }
@@ -135,10 +140,16 @@ function OpenConversation({
   const navigate = useNavigate();
   const conv = useConversation(id);
   const thread = useThread(id);
-  const automationLines = useAutomationLines(id).data;
+  const activity = useActivity(id).data;
+  const [showActivity, setShowActivity] = useShowActivity();
   const send = useSendMessage(id);
   const fileSettings = useFileSettings().data;
   const people = usePeopleNames();
+  const me = useCurrentUser().data?.id ?? null;
+  const teamList = useTeams().data;
+  const teams = useMemo(() => new Map((teamList ?? []).map((team) => [team.id, team.name])), [teamList]);
+  const [replyBody, setReplyBody] = useState<string | null>(null);
+  const [notice, setNotice] = useState('');
   const focusId = (useSearch({ strict: false }) as { msg?: string }).msg;
   const { mutate: markRead } = useMarkRead(id);
   const newest = thread.messages.at(-1)?.seq ?? 0;
@@ -150,10 +161,25 @@ function OpenConversation({
   }, [unread, newest, markRead]);
 
   if (conv.isError) {
+    const missing = conv.error instanceof NotFoundError;
     return (
-      <p role="alert" className="p-6 text-sm">
-        {conv.error instanceof NotFoundError ? t('conversations.thread.notFound') : t('conversations.thread.loadError')}
-      </p>
+      <Empty role="alert">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <AlertTriangleIcon aria-hidden="true" />
+          </EmptyMedia>
+          <EmptyTitle>{missing ? t('conversations.thread.notFound') : t('conversations.thread.loadError')}</EmptyTitle>
+        </EmptyHeader>
+        {missing ? (
+          <Button type="button" variant="outline" size="sm" onClick={() => void navigate({ to: '/', search })}>
+            {t('conversations.thread.back')}
+          </Button>
+        ) : (
+          <Button type="button" variant="outline" size="sm" onClick={() => void conv.refetch()}>
+            {t('common.retry')}
+          </Button>
+        )}
+      </Empty>
     );
   }
   if (!conv.data)
@@ -167,7 +193,13 @@ function OpenConversation({
         : null;
   return (
     <>
-      <ConversationHeader c={c} onBack={() => void navigate({ to: '/', search })} onResolved={onResolved} />
+      <ConversationHeader
+        c={c}
+        onBack={() => void navigate({ to: '/', search })}
+        onResolved={onResolved}
+        showActivity={showActivity}
+        onShowActivity={setShowActivity}
+      />
       <Thread
         messages={thread.messages}
         loading={thread.isPending}
@@ -177,14 +209,29 @@ function OpenConversation({
         tilesUrl={fileSettings?.mapTilesUrl ?? ''}
         settingsLink={<FileKindsLink inboxId={c.inboxId} />}
         people={people}
+        teams={teams}
+        me={me}
         emailOriginal={(m) => (
           <Suspense fallback={null}>
             <EmailOriginal conversationId={m.conversationId} messageId={m.id} from={m.email?.from ?? ''} />
           </Suspense>
         )}
-        lines={automationLines}
+        activity={activity}
+        showActivity={showActivity}
         focusId={focusId}
+        onSaveReply={setReplyBody}
       />
+      <SaveReplyDialog
+        body={replyBody ?? ''}
+        open={replyBody !== null}
+        onOpenChange={(open) => (open ? undefined : setReplyBody(null))}
+        onSaved={() => setNotice(t('conversations.thread.replySaved'))}
+      />
+      {notice ? (
+        <p role="status" className="sr-only">
+          {notice}
+        </p>
+      ) : null}
       {c.channel?.typing ? <VisitorPresence c={c} /> : null}
       <ReplyingComposer
         c={c}

@@ -497,6 +497,7 @@ type Message struct {
 	LocationAddress   pgtype.Text
 	MentionIds        []uuid.UUID
 	SenderLabel       pgtype.Text
+	Format            string
 }
 
 type MessageEmail struct {

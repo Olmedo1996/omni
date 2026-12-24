@@ -1509,6 +1509,22 @@ export interface Conversation {
   last_seq: number;
   /** The contact wrote after the position the person last read. */
   unread: boolean;
+  /**
+     * Spec 0039. Messages of the contact after the position the person last read, at most 99.
+     * @minimum 0
+     * @maximum 99
+     */
+  unread_count: number;
+  /**
+     * Spec 0039. Subject of the newest email of the conversation; absent outside email inboxes.
+     * @maxLength 998
+     */
+  subject?: string;
+  /**
+     * Spec 0039. Since when the contact waits for a reply of a person; absent when nobody is waiting.
+     * @nullable
+     */
+  awaiting_reply_since?: string | null;
   /** Optimistic concurrency token; also the ETag. */
   version: number;
   last_activity_at: string;
@@ -2157,6 +2173,17 @@ export const SendMessageRequestKind = {
 } as const;
 
 /**
+ * Spec 0039. How the body is written. text is plain text; markdown is the limited Markdown of the composer (bold, italic, strikethrough, code, lists and links), converted for each channel when it is sent. A template is always text.
+ */
+export type BodyFormat = typeof BodyFormat[keyof typeof BodyFormat];
+
+
+export const BodyFormat = {
+  text: 'text',
+  markdown: 'markdown',
+} as const;
+
+/**
  * The value of each body variable, by position ("1") or by name.
  */
 export type TemplateToSendVariables = {[key: string]: string};
@@ -2202,6 +2229,7 @@ export interface SendMessageRequest {
      * @maxLength 20000
      */
   body?: string;
+  format?: BodyFormat;
   /**
      * Uploads of the person in this conversation (POST /conversations/{id}/uploads), in the order to send them. Not with kind template.
      * @maxItems 10
@@ -2311,6 +2339,7 @@ export interface MessageEmail {
 }
 
 export interface Message {
+  format: BodyFormat;
   id: string;
   conversation_id: string;
   seq: number;
