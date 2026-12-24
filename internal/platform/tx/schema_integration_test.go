@@ -182,6 +182,8 @@ var globalTables = map[string]string{
 	"mfa_challenges":        "second step of a login, before any company is active (spec 0036)",
 	"sso_domain_routes":     "verified email domain to its company, read at sign-in before any company is known (spec 0022)",
 	"attachment_deletions":  "S3 keys of deleted files, swept without a company so a deleted company's files go too; the key names its company (spec 0029)",
+	"ops_status":            "what backup.sh reports about the whole installation (spec 0047)",
+	"ops_alerts":            "state of the operator checks of the installation, no company data (spec 0047)",
 	"goose_db_version":      "applied migrations",
 	"river_job":             "job queue of the installation; the company travels in metadata and args",
 	"river_leader":          "River internals: leader election",

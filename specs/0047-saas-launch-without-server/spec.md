@@ -1,6 +1,6 @@
 # 0047 · Lanzamiento sin servidor: licencia, copias a un punto y avisos
 
-**Estado:** Approved (Diego delegó la aprobación, 2026-12-24) · **Módulo dueño:** `platform` · **Fecha:** 2026-12-24
+**Estado:** Implemented (Diego delegó la aprobación, 2026-12-24) · **Módulo dueño:** `platform` · **Fecha:** 2026-12-24
 
 ## 1. Problema
 La línea 0035 del backlog (`saas-launch`) junta el despliegue del SaaS, las copias con restauración a un punto (PITR), los avisos sobre SLO, el `LICENSE` y la apertura del repo. Diego todavía no tiene servidores (2026-12-24), así que el despliegue queda para después. Lo demás sirve ya, también a quien instale omni por su cuenta:
@@ -44,7 +44,7 @@ La línea 0035 del backlog (`saas-launch`) junta el despliegue del SaaS, las cop
 3. Con el mismo estado no se envía nada; si sigue fallando, se recuerda una vez cada 24 h.
 ### Alternativos y de fallo
 - `archive_command` falla (disco lleno): Postgres reintenta y guarda el WAL; el chequeo `wal_archive` pasa a falla con la hora del último error.
-- Sin `OPS_ALERT_EMAIL`: los chequeos corren y se guardan; `omni ops status` los muestra; no se envía correo. `omni config check` lo advierte en producción.
+- Sin `OPS_ALERT_EMAIL`: los chequeos corren y se guardan; `omni ops status` los muestra; no se envía correo.
 - La base no responde: el job no puede correr; el chequeo lo ve el siguiente que corra, y la caída la ve el healthcheck del compose. No se intenta un correo sin base (no hay de dónde leer el estado).
 - El momento pedido es anterior a la copia base más vieja o posterior al último WAL: `restore.sh` lo dice y no toca nada.
 
@@ -52,22 +52,22 @@ La línea 0035 del backlog (`saas-launch`) junta el despliegue del SaaS, las cop
 - Chequeos (umbral por defecto):
   - `jobs_discarded`: trabajos descartados (agotaron reintentos) en la última hora > 0. Detalle: cuántos por tipo.
   - `jobs_stuck`: trabajos disponibles hace más de 10 minutos sin empezar (worker caído o sin capacidad).
-  - `wal_archive`: `pg_stat_archiver` con un error más nuevo que el último archivo correcto, o sin archivar hace más de 15 minutos con el archivo activo.
-  - `backup_age`: la última copia correcta tiene más de 26 horas, o la última terminó mal.
+  - `wal_archive`: `pg_stat_archiver` con un error más nuevo que el último archivo correcto. Sin el archivo activo (desarrollo) queda bien.
+  - `backup_age`: la última copia correcta tiene más de 26 horas, o la última terminó mal. Sin ninguna copia registrada, falla 26 horas después del primer chequeo.
 - Un correo por cambio de estado de cada chequeo, más un recordatorio cada 24 h mientras falle.
 - Ningún aviso, log ni línea de `ops_status` lleva contenido de mensajes, datos de contactos ni secretos.
 - La copia base y el WAL usan el mismo `BACKUP_KEEP` (días, 7 por defecto).
 - `restore.sh --at` nunca borra los datos actuales: los aparta, y la guía dice cómo borrarlos cuando el operador esté seguro.
 
 ## 6. Concurrencia e idempotencia
-- `ops.check` es periódico y único en River: dos workers no lo corren a la vez. Igual, cada chequeo actualiza su fila de `ops_alerts` con `FOR UPDATE`, y el correo se encola en esa transacción: un cambio de estado manda un solo correo.
+- `ops.check` es periódico. Cada corrida toma un candado de transacción (`pg_advisory_xact_lock`) antes de leer `ops_alerts`, y el correo se encola en esa transacción: dos corridas a la vez se esperan y un cambio de estado manda un solo correo.
 - `backup.sh` ya toma un candado de archivo (`lock backup`); `restore.sh` el suyo.
 - `archive_command` no pisa un segmento ya archivado (si existe con el mismo contenido devuelve éxito, si es distinto falla), así reintentar es seguro.
 
 ## 7. Contratos
 - CLI: `omni ops status [--json]` (sale con 1 si algún chequeo falla); `omni ops backup-done --ok|--failed --bytes N` (lo llama `backup.sh`).
 - Scripts: `restore.sh --at "<fecha hora>"`; variables `BACKUP_S3_BUCKET`, `BACKUP_S3_ENDPOINT`, `BACKUP_S3_ACCESS_KEY`, `BACKUP_S3_SECRET_KEY`, `BACKUP_S3_REGION`; `OPS_ALERT_EMAIL`.
-- Correo: plantilla `ops_alert` (es, en), asunto «[omni] <chequeo>: falla» o «resuelto».
+- Correo: texto plano en es o en (`OPS_ALERT_LOCALE`), asunto «[omni] <chequeo>: falla», «resuelto» o «sigue fallando».
 - Sin API HTTP ni eventos realtime nuevos.
 
 ## 8. Datos
@@ -87,7 +87,7 @@ La línea 0035 del backlog (`saas-launch`) junta el despliegue del SaaS, las cop
 Sin pantallas nuevas. La guía `docs/guides/self-hosting/BACKUPS.md` explica copias, restauración a un punto y la copia externa con Backblaze B2 o R2; `ALERTS.md` explica los avisos y los SLO. Correos y salidas de los scripts en español.
 
 ## 10. Observabilidad y auditoría
-- Métrica `omni.ops.check` (gauge 0/1 por chequeo) y `omni.ops.alerts_sent`.
+- Métrica `omni.ops.check_failing` (gauge 0/1 por chequeo) y `omni.ops.alerts_sent`.
 - Log por cambio de estado (nombre del chequeo y estado, sin datos).
 
 ## 11. Tests

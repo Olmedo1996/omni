@@ -84,7 +84,7 @@ Para una copia diaria a las 03:15, y para subir el WAL nuevo cada 15 minutos si 
 */15 * * * * /ruta/a/omni/deploy/compose/scripts/backup.sh --sync >> /var/log/omni-backup.log 2>&1
 ```
 
-Una copia que solo vive en el mismo disco no sirve si el disco falla. Con `BACKUP_S3_BUCKET` en `.env` (y su endpoint y claves), `backup.sh` sube todo a ese bucket: copias, WAL y adjuntos. Detalles, costos y cómo restaurar desde el bucket: [BACKUPS.md](BACKUPS.md). **La copia no incluye `.env`**; guárdalo aparte, como dice el paso 2.
+Con `OPS_ALERT_EMAIL` en `.env`, Omni te escribe si la copia no se hizo o falló ([ALERTS.md](ALERTS.md)). Una copia que solo vive en el mismo disco no sirve si el disco falla. Con `BACKUP_S3_BUCKET` en `.env` (y su endpoint y claves), `backup.sh` sube todo a ese bucket: copias, WAL y adjuntos. Detalles, costos y cómo restaurar desde el bucket: [BACKUPS.md](BACKUPS.md). **La copia no incluye `.env`**; guárdalo aparte, como dice el paso 2.
 
 ## 6. Restaurar
 
@@ -231,6 +231,7 @@ Todas van en `deploy/compose/.env`. Las marcadas con * son obligatorias; `init-e
 | `SIGNUP_ENABLED`, `TENANT_CREATION_ENABLED` | Registro abierto y creación de empresas por cualquiera | `false` |
 | `POSTGRES_USER`, `POSTGRES_DB`, `APP_DB_USER` | Nombres de la base de datos y sus usuarios | `omni`, `omni`, `omni_api` |
 | `BACKUP_KEEP` | Copias que conserva `backup.sh` (y días de restauración a un minuto) | `7` |
+| `OPS_ALERT_EMAIL`, `OPS_ALERT_LOCALE` | Correo que recibe los avisos de la instalación y su idioma ([ALERTS.md](ALERTS.md)) | vacío: sin correos; `es` |
 | `BACKUP_S3_BUCKET`, `BACKUP_S3_ENDPOINT`, `BACKUP_S3_REGION`, `BACKUP_S3_ACCESS_KEY`, `BACKUP_S3_SECRET_KEY` | Bucket externo donde `backup.sh` sube las copias, el WAL y los adjuntos ([BACKUPS.md](BACKUPS.md)) | vacío: sin copia externa |
 | `LOG_LEVEL` | `debug`, `info`, `warn` o `error` | `info` |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Envía trazas y métricas a un colector OpenTelemetry | vacío (no envía) |

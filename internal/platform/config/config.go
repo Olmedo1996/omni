@@ -99,6 +99,8 @@ type Config struct {
 	Storage Storage
 	// Notifications configures the delayed email and the browser push (spec 0030).
 	Notifications Notifications
+	// Ops configures the operator alerts of the installation (spec 0047).
+	Ops Ops
 	// SearchTimeout is SEARCH_TIMEOUT, the time limit of one search query (spec 0032; 3 s by
 	// default, between 500ms and 30s).
 	SearchTimeout time.Duration
@@ -252,6 +254,9 @@ func LoadFrom(role Role, getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 	if err := loadNotifications(&cfg, getenv); err != nil {
+		return Config{}, err
+	}
+	if err := loadOps(&cfg, getenv); err != nil {
 		return Config{}, err
 	}
 	return cfg, nil

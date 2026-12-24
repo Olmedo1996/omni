@@ -34,7 +34,19 @@ mkdir -p backups
 chmod 700 backups
 stamp="$(date -u +%Y%m%d-%H%M%S)"
 partial=""
-trap '[[ -n "$partial" ]] && rm -f "$partial"' EXIT
+total=0
+
+# finish: borra lo que quedó a medias y, salvo con --sync, registra el resultado para los
+# avisos al operador (spec 0047: omni ops status y OPS_ALERT_EMAIL).
+finish() {
+  local rc=$? result=--ok
+  [[ -n "$partial" ]] && rm -f "$partial"
+  $sync_only && return
+  (( rc == 0 )) || result=--failed
+  compose run --rm --no-deps -T cli ops backup-done "$result" --bytes "$total" >/dev/null 2>&1 \
+    || echo "aviso: no pude registrar la copia para los avisos (omni ops backup-done)" >&2
+}
+trap finish EXIT
 
 # prune GLOB: borra las copias más viejas que coinciden con GLOB y sus archivos .sha256 e
 # .info (el nombre lleva la fecha UTC, así que ordenar por nombre es ordenar por fecha).
@@ -52,6 +64,7 @@ logical_backup() {
   [[ -s "$partial" ]] || die "pg_dump no escribió nada"
   mv "$partial" "backups/$name"; partial=""
   (cd backups && sha256sum "$name" > "$name.sha256")
+  total=$((total + $(stat -c %s "backups/$name")))
   prune "backups/omni-*.dump"
   echo "copia: $COMPOSE_DIR/backups/$name ($(du -h "backups/$name" | cut -f1)); se conservan $keep"
 }
@@ -72,6 +85,7 @@ base_backup() {
   [[ "$wal" =~ ^[0-9A-F]{24}$ ]] || die "no encuentro el primer segmento del WAL en la copia base"
   mv "$partial" "backups/$name"; partial=""
   (cd backups && sha256sum "$name" > "$name.sha256")
+  total=$((total + $(stat -c %s "backups/$name")))
   printf 'end=%s\nwal=%s\n' "$(date -u '+%Y-%m-%d %H:%M:%S')" "$wal" > "backups/$name.info"
   prune "backups/base-*.tar.gz"
 

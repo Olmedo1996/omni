@@ -60,6 +60,9 @@ x-omni-env: &omni-env
   VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
   VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
   NOTIFY_EMAIL_DELAY: ${NOTIFY_EMAIL_DELAY:-5m}
+  # Avisos al operador (spec 0047): un correo cuando un chequeo de la instalación cambia.
+  OPS_ALERT_EMAIL: ${OPS_ALERT_EMAIL:-}
+  OPS_ALERT_LOCALE: ${OPS_ALERT_LOCALE:-es}
 
 services:
   postgres:

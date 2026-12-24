@@ -54,6 +54,8 @@ commands:
   config check     validate the configuration of api, worker and migrate (--connect to test connections)
   config secrets   print new random secrets for a production .env
   healthcheck      exit 0 when the API answers on /readyz (container healthcheck)
+  ops status       the checks of the installation: jobs, WAL archive and backups (--json)
+  ops backup-done  record a backup.sh run (--ok or --failed, --bytes)
 `
 
 var errUsage = errors.New("usage")
@@ -64,7 +66,7 @@ func main() {
 	stop()
 	if err != nil {
 		if errors.Is(err, errUsage) {
-			if len(os.Args) < 2 || (os.Args[1] != "tenant" && os.Args[1] != "mfa" && os.Args[1] != "config" && os.Args[1] != "healthcheck") { // these print their own usage
+			if len(os.Args) < 2 || (os.Args[1] != "tenant" && os.Args[1] != "mfa" && os.Args[1] != "config" && os.Args[1] != "healthcheck" && os.Args[1] != "ops") { // these print their own usage
 				_, _ = fmt.Fprint(os.Stderr, usage)
 			}
 			os.Exit(2)
@@ -86,6 +88,8 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		return configCmd(ctx, args[1:], os.Getenv, stdout, stderr)
 	case "healthcheck":
 		return healthcheck(ctx, args[1:], os.Getenv, stderr)
+	case "ops":
+		return opsCmd(ctx, args[1:], stdout, stderr)
 	}
 	switch {
 	case (args[0] == "api" || args[0] == "worker" || args[0] == "all") && len(args) == 1:

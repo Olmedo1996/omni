@@ -35,6 +35,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/integrations/devprovider"
 	"github.com/Olmedo1996/omni/internal/modules/knowledge"
 	"github.com/Olmedo1996/omni/internal/modules/notifications"
+	"github.com/Olmedo1996/omni/internal/modules/ops"
 	"github.com/Olmedo1996/omni/internal/modules/realtime"
 	"github.com/Olmedo1996/omni/internal/modules/replies"
 	"github.com/Olmedo1996/omni/internal/modules/search"
@@ -510,10 +511,16 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	chn.AddWorkers(ws)
 	integ.UseHealth(healthSignals{inboxes: inb, channels: chn}, healthAlerts{tenancy: ten})
 	integ.AddWorkers(ws)
+	// Operator checks (spec 0047): jobs, WAL archive and backups, with an email to
+	// OPS_ALERT_EMAIL when one changes.
+	ops.New(ops.Deps{
+		Pool: pool, Logger: logger, Jobs: opsJobs(inserter), Mail: sender,
+		AlertEmail: cfg.Ops.AlertEmail, AlertLocale: cfg.Ops.AlertLocale,
+	}).AddWorkers(ws)
 	periodic := slices.Concat(identity.PeriodicJobs(), channels.PeriodicJobs(), sso.PeriodicJobs(), replies.PeriodicJobs(), contacts.PeriodicJobs(),
 		conversations.PeriodicJobs(), assignments.PeriodicJobs(), webchat.PeriodicJobs(), attachments.PeriodicJobs(),
 		notifications.PeriodicJobs(), automations.PeriodicJobs(), analytics.PeriodicJobs(), sla.PeriodicJobs(), ai.PeriodicJobs(),
-		knowledge.PeriodicJobs(), csat.PeriodicJobs(), outhooks.PeriodicJobs(), inboxes.PeriodicJobs())
+		knowledge.PeriodicJobs(), csat.PeriodicJobs(), outhooks.PeriodicJobs(), inboxes.PeriodicJobs(), ops.PeriodicJobs())
 	if cfg.HealthChecksEnabled {
 		periodic = slices.Concat(periodic, integrations.PeriodicJobs())
 	}
@@ -631,6 +638,14 @@ func wireWebhooks(w *outhooks.Module, conv *conversations.Module, con *contacts.
 
 // csatJobs is jobsInserter for the satisfaction surveys module (spec 0042).
 func csatJobs(c *jobs.Client) csat.Inserter {
+	if c == nil {
+		return nil
+	}
+	return c
+}
+
+// opsJobs is jobsInserter for the operator checks (spec 0047).
+func opsJobs(c *jobs.Client) ops.Inserter {
 	if c == nil {
 		return nil
 	}
