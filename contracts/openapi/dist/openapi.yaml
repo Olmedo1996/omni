@@ -9712,6 +9712,7 @@ components:
         - status
         - last_seq
         - unread
+        - unread_count
         - version
         - last_activity_at
         - created_at
@@ -9765,6 +9766,17 @@ components:
         unread:
           type: boolean
           description: The contact wrote after the position the person last read.
+        unread_count:
+          type: integer
+          minimum: 0
+          maximum: 99
+          description: Spec 0039. Messages of the contact after the position the person last read, at most 99.
+        awaiting_reply_since:
+          type: string
+          format: date-time
+          nullable: true
+          x-omitempty: true
+          description: Spec 0039. Since when the contact waits for a reply of a person; absent when nobody is waiting.
         version:
           type: integer
           description: Optimistic concurrency token; also the ETag.
@@ -10684,6 +10696,8 @@ components:
           type: string
           maxLength: 20000
           description: The text; may be left out when the message carries files (it then goes as the caption of the first file that takes one).
+        format:
+          $ref: '#/components/schemas/BodyFormat'
         attachment_ids:
           type: array
           maxItems: 10
@@ -10723,11 +10737,14 @@ components:
         - direction
         - kind
         - body
+        - format
         - sender_type
         - delivery_status
         - created_at
         - content_type
       properties:
+        format:
+          $ref: '#/components/schemas/BodyFormat'
         id:
           type: string
           format: uuid
@@ -13050,6 +13067,13 @@ components:
       enum:
         - shared
         - personal
+    BodyFormat:
+      type: string
+      enum:
+        - text
+        - markdown
+      default: text
+      description: Spec 0039. How the body is written. text is plain text; markdown is the limited Markdown of the composer (bold, italic, strikethrough, code, lists and links), converted for each channel when it is sent. A template is always text.
     MessageEmail:
       type: object
       description: The mail side of a message of an email inbox (spec 0035). For an incoming mail the values come from the sender; for a reply, from the agent. The HTML is read with GET /conversations/{id}/messages/{messageId}/email.

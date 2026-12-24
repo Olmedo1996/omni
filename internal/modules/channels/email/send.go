@@ -27,7 +27,10 @@ type Outgoing struct {
 	InReplyTo   string
 	References  []string
 	Text        string
-	Quote       *Quote
+	// HTMLText, when set, is the HTML of Text (spec 0039: a reply written with format); it
+	// is sanitized before it goes out. Empty means the HTML is built from Text.
+	HTMLText string
+	Quote    *Quote
 	// Locale of the quote's introduction line ("es" or "en").
 	Locale string
 	Date   time.Time
@@ -141,7 +144,11 @@ func textToHTML(s string) string {
 func (o Outgoing) html() string {
 	var sb strings.Builder
 	sb.WriteString(`<div dir="auto">`)
-	sb.WriteString(textToHTML(strings.TrimSpace(o.Text)))
+	if o.HTMLText != "" {
+		sb.WriteString(Sanitize(o.HTMLText))
+	} else {
+		sb.WriteString(textToHTML(strings.TrimSpace(o.Text)))
+	}
 	sb.WriteString(`</div>`)
 	if o.Quote != nil && strings.TrimSpace(o.Quote.Text) != "" {
 		sb.WriteString(`<br><div>`)

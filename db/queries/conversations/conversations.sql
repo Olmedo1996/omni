@@ -124,9 +124,20 @@ VALUES (@tenant_id, @conversation_id, @user_id, @seq, @now)
 ON CONFLICT (conversation_id, user_id) DO UPDATE
 SET last_seen_seq = GREATEST(conversation_reads.last_seen_seq, EXCLUDED.last_seen_seq), updated_at = EXCLUDED.updated_at;
 
--- name: ReadPositions :many
-SELECT conversation_id, last_seen_seq FROM conversation_reads
-WHERE tenant_id = @tenant_id AND user_id = @user_id AND conversation_id = ANY(@ids::uuid[]);
+-- name: UnreadCounts :many
+-- Spec 0039: messages of the contact after the read position of the person, up to 99 per
+-- conversation (the list shows "99+"). Only conversations with something unread come back.
+SELECT c.id AS conversation_id,
+       (SELECT count(*) FROM (
+            SELECT 1 FROM messages AS m
+            WHERE m.tenant_id = @tenant_id AND m.conversation_id = c.id AND m.direction = 'incoming'
+              AND m.seq > COALESCE(r.last_seen_seq, 0)
+            LIMIT 99) AS u)::int AS unread
+FROM conversations AS c
+LEFT JOIN conversation_reads AS r
+       ON r.tenant_id = @tenant_id AND r.conversation_id = c.id AND r.user_id = @user_id
+WHERE c.tenant_id = @tenant_id AND c.id = ANY(@ids::uuid[])
+  AND c.last_incoming_seq > COALESCE(r.last_seen_seq, 0);
 
 -- name: Touch :exec
 -- A new message changes what an agent saw, so it bumps the version: a resolve decided on

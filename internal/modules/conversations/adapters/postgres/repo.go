@@ -57,7 +57,7 @@ func toDomain(c sqlcgen.Conversation) domain.Conversation {
 		Priority: domain.Priority(c.Priority), LastMessagePreview: c.LastMessagePreview,
 		LastMessageDirection: deref(c.LastMessageDirection), FirstReplyAt: c.FirstReplyAt,
 		TeamID: c.TeamID, WaitingSince: c.WaitingSince, WaitingReason: deref(c.WaitingReason),
-		SnoozedUntil: c.SnoozedUntil, CustomAttributes: attrs(c.CustomAttributes),
+		SnoozedUntil: c.SnoozedUntil, CustomAttributes: attrs(c.CustomAttributes), AwaitingReplySince: c.AwaitingReplySince,
 	}
 }
 
@@ -359,20 +359,20 @@ func (Repo) MarkRead(ctx context.Context, conversation, user uuid.UUID, seq int6
 	return nil
 }
 
-// ReadPositions implements app.Repository.
-func (Repo) ReadPositions(ctx context.Context, user uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]int64, error) {
+// UnreadCounts implements app.Repository.
+func (Repo) UnreadCounts(ctx context.Context, user uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]int, error) {
 	q, tenant, ctx, cancel, err := querier(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer cancel()
-	rows, err := q.ReadPositions(ctx, sqlcgen.ReadPositionsParams{TenantID: tenant, UserID: user, Ids: ids})
+	rows, err := q.UnreadCounts(ctx, sqlcgen.UnreadCountsParams{TenantID: tenant, UserID: user, Ids: ids})
 	if err != nil {
-		return nil, fmt.Errorf("conversations: read positions: %w", err)
+		return nil, fmt.Errorf("conversations: unread counts: %w", err)
 	}
-	out := make(map[uuid.UUID]int64, len(rows))
+	out := make(map[uuid.UUID]int, len(rows))
 	for _, r := range rows {
-		out[r.ConversationID] = r.LastSeenSeq
+		out[r.ConversationID] = int(r.Unread)
 	}
 	return out, nil
 }

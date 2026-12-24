@@ -50,34 +50,37 @@ Sin permisos nuevos. Cada acción del menú contextual y del hilo usa el permiso
 - Evento de una conversación que la persona ya no puede ver (cambio de inbox): no se muestra.
 
 ## 5. Reglas de negocio e invariantes
-- El cuerpo del mensaje se guarda siempre en Markdown limitado (negrita, cursiva, tachado, código en línea, bloque de código, listas, enlaces). Nada de HTML del cliente.
+- Cada mensaje dice cómo está escrito su cuerpo (`format`): `text` (texto plano: contactos, automatizaciones, la API y todos los mensajes anteriores) o `markdown` (el cuadro de respuesta: negrita, cursiva, tachado, código en línea, bloque de código, listas y enlaces). Nada de HTML del cliente. Una plantilla siempre es `text`.
 - La conversión por canal vive en el servidor y es determinista: el mismo Markdown produce siempre el mismo texto.
 - Solo un mensaje entrante marca la conversación como no leída; asignar, etiquetar o resolver no (evita chatwoot#14445).
-- El número de no leídos sale del servidor (`unread_count`), nunca de sumar en el cliente (evita chatwoot#16379).
+- El número de no leídos sale del servidor (`unread_count`), nunca de sumar en el cliente (evita chatwoot#16379). Es por persona: los mensajes entrantes posteriores a su posición de lectura (0014), con un tope de 99.
 - Los eventos del hilo nunca muestran contenido de mensajes ni datos que la persona no podría ver en la conversación.
 - El borrador guarda solo texto y la lista de adjuntos ya subidos; vive en el navegador de esa persona y se borra al enviar.
 
 ## 6. Concurrencia e idempotencia
 - El envío conserva el `client_message_id` del borrador (0012): enviar dos veces el mismo borrador produce un mensaje.
-- `unread_count` se actualiza en la misma transacción que crea el mensaje entrante o marca leído; no hay contador aparte que pueda desfasarse.
+- `unread_count` se calcula al leer la lista a partir de la posición de lectura, que ya es monótona (0014); no hay contador guardado que pueda desfasarse.
+- `awaiting_reply_since` ya existe (0033) y lo mantiene el trigger de informes en la misma transacción del mensaje: un mensaje del contacto lo fija si está vacío, la respuesta de una persona o resolver lo vacía; notas y respuestas automáticas no lo tocan.
 - Dos pestañas con el mismo borrador: gana la última escritura en el navegador; no hay estado en el servidor.
 
 ## 7. Contratos
-- `Conversation` gana `unread_count` (entero) y `waiting_since` (fecha o null: desde el primer mensaje entrante sin respuesta).
+- `Conversation` gana `unread_count` (entero de 0 a 99, por persona) y `awaiting_reply_since` (fecha o null: desde el primer mensaje entrante sin respuesta).
 - `GET /api/v1/conversations/{id}/events` ya existe (0011); el hilo lo usa paginado junto a los mensajes.
-- `GET /api/v1/contacts/{id}/conversations` (nuevo): conversaciones del contacto visibles para la persona, paginadas, más recientes primero.
-- Mensajes: `body` sigue siendo texto; se documenta que es Markdown limitado. Sin cambios de forma.
-- Realtime: `conversation.updated` lleva `unread_count` y `waiting_since`.
+- Conversaciones anteriores: `GET /api/v1/conversations?contact_id=` ya existe y aplica la regla de inboxes visibles; no hace falta un endpoint nuevo.
+- Mensajes: `format` (`text` por defecto o `markdown`) en el envío y en la respuesta. Con `markdown`, cada canal recibe su formato: WhatsApp sus marcas, Telegram HTML con `parse_mode`, el correo HTML saneado más texto plano, y el chat web texto plano (el widget todavía no muestra formato).
+- Realtime: sin cambios; la web vuelve a pedir la lista como hoy al llegar un mensaje.
 
 ## 8. Datos
-- `conversations.unread_count int NOT NULL DEFAULT 0` y `conversations.waiting_since timestamptz NULL`, con backfill desde `messages` en la migración (por lotes, por tenant).
+- `messages.format text NOT NULL DEFAULT 'text'` (`text` o `markdown`): los mensajes anteriores quedan como texto.
+- `conversations.awaiting_reply_since` ya existe (0033). Es distinto de `waiting_since` (0027), que cuenta desde que la conversación quedó sin dueño.
+- `unread_count` no se guarda: sale de `messages` y `conversation_reads` con el índice por conversación y `seq`.
 - Sin tablas nuevas.
 
 ### Referencia Chatwoot y mejoras
 | Concepto | Chatwoot @v4.21.0 | omni | Por qué cambia |
 |---|---|---|---|
 | Formato | ProseMirror en el cliente; cada canal lo interpreta | Markdown limitado guardado, conversión en el servidor por canal | Evita los saltos de línea rotos en WhatsApp (chatwoot#13348) y las URLs rotas (chatwoot#15731) |
-| No leídos | Calculado y sumado en el cliente | `unread_count` en la fila, en la misma transacción | Evita el contador fantasma (chatwoot#16379) |
+| No leídos | Calculado y sumado en el cliente | `unread_count` calculado en el servidor desde la posición de lectura | Evita el contador fantasma (chatwoot#16379) |
 | Eventos | Mensajes de tipo `activity` guardados como mensajes | Eventos de la conversación (0011) mostrados en el hilo | Los eventos no se mezclan con los mensajes ni cuentan como actividad del cliente |
 | Borrador | Guardado en el servidor | En el navegador | Sin carga ni datos extra en el servidor; Chatwoot deja borradores sin caducar (chatwoot#16263) |
 
@@ -98,7 +101,7 @@ Sin permisos nuevos. Cada acción del menú contextual y del hilo usa el permiso
 ## 11. Tests
 - **Unitarios (Go):** conversión de Markdown por canal con casos de saltos de línea, URLs al final de línea, listas anidadas, código y caracteres especiales de Telegram y WhatsApp.
 - **Unitarios (web):** agrupación por autor y día, separadores, borrador por conversación, barra de formato según el canal, deshacer tras insertar.
-- **Integración:** `unread_count` y `waiting_since` correctos con entrantes, salientes, notas y acciones internas; backfill de la migración.
+- **Integración:** `unread_count` y `awaiting_reply_since` correctos con entrantes, salientes, notas y acciones internas; `unread_count` distinto por persona.
 - **Aislamiento:** conversaciones anteriores de otro tenant o de un inbox no visible no aparecen.
 - **E2E:** escribir con negrita y lista en WhatsApp del simulador y ver el formato convertido; borrador que sobrevive al cambio de conversación; menú contextual que resuelve; audio que suena.
 
@@ -111,7 +114,7 @@ Sin permisos nuevos. Cada acción del menú contextual y del hilo usa el permiso
 - [ ] El paquete inicial respeta el límite que fije la pregunta 1.
 
 ## 13. Rollout
-- Una migración con backfill por lotes.
+- Una migración que agrega `messages.format` con valor por defecto, compatible hacia atrás.
 - Sin feature flag: el rediseño reemplaza la bandeja actual.
 - Se implementa en varios PR: tokens y lista; hilo; cuadro de respuesta con conversión por canal; panel y estados.
 
@@ -127,6 +130,7 @@ Sin permisos nuevos. Cada acción del menú contextual y del hilo usa el permiso
   6. Eventos en el hilo: todos, en una línea pequeña, con el interruptor "Mostrar actividad" (guardado en el navegador, activado por defecto).
   7. Acciones sobre un mensaje: **ajustada**. Copiar y guardar como respuesta predefinida. Citar queda para la spec de reacciones, porque las dos necesitan guardar el id del mensaje en el proveedor.
   8. Borradores: en el navegador, por persona y conversación, durante 7 días.
+- P: ¿Cómo distinguir texto que ya trae asteriscos de un mensaje con formato? → R: con `messages.format`; así un mensaje de la API o de una automatización con `*` no cambia (decidido al implementar, 2026-12-24).
 
 ## 15. Preguntas abiertas
 Ninguna.

@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strconv"
 
+	"github.com/Olmedo1996/omni/internal/platform/richtext"
+
 	"github.com/Olmedo1996/omni/internal/modules/attachments"
 	"github.com/Olmedo1996/omni/internal/modules/channels/whatsapp"
 	"github.com/Olmedo1996/omni/internal/modules/conversations"
@@ -44,6 +46,7 @@ func (d whatsappDeliverer) Deliver(ctx context.Context, r conversations.Delivery
 	sender := whatsapp.Sender{
 		Graph: d.graph, PhoneNumberID: s.Connection.ExternalID, AccessToken: s.Credentials[whatsapp.FieldAccessToken],
 	}
+	r = converted(r, richtext.WhatsApp)
 	var id string
 	switch t := r.Template; {
 	case t != nil:

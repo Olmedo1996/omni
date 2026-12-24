@@ -23,7 +23,9 @@ const (
 type View struct {
 	domain.Conversation
 	Unread bool
-	Tags   []string
+	// UnreadCount is how many messages of the contact the person has not read, at most 99.
+	UnreadCount int
+	Tags        []string
 	// ReplyWindow is set only by Get (spec 0020): whether free text can be sent now.
 	ReplyWindow *domain.ReplyWindow
 	// Channel is set only by Get: what the channel of the conversation can send.
@@ -75,7 +77,7 @@ func (s *Service) views(ctx context.Context, a Actor, list []domain.Conversation
 	for i, c := range list {
 		ids[i] = c.ID
 	}
-	seen, err := s.d.Repo.ReadPositions(ctx, a.UserID, ids)
+	unread, err := s.d.Repo.UnreadCounts(ctx, a.UserID, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -89,7 +91,7 @@ func (s *Service) views(ctx context.Context, a Actor, list []domain.Conversation
 	}
 	out := make([]View, len(list))
 	for i, c := range list {
-		out[i] = View{Conversation: c, Unread: c.LastIncomingSeq > seen[c.ID], Tags: tags[c.ID]}
+		out[i] = View{Conversation: c, Unread: unread[c.ID] > 0, UnreadCount: unread[c.ID], Tags: tags[c.ID]}
 		if x, ok := slas[c.ID]; ok {
 			out[i].SLA = &x
 		}

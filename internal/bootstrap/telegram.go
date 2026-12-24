@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Olmedo1996/omni/internal/platform/richtext"
+
 	"github.com/Olmedo1996/omni/internal/modules/attachments"
 	"github.com/Olmedo1996/omni/internal/modules/channels/telegram"
 	"github.com/Olmedo1996/omni/internal/modules/conversations"
@@ -43,7 +45,10 @@ func (d telegramDeliverer) Deliver(ctx context.Context, r conversations.Delivery
 	case s.Connection.CredentialsState == integrations.CredentialsInvalid:
 		return "", &conversations.PermanentError{Code: telegram.FailureCredentials}
 	}
-	sender := telegram.Sender{API: d.api, Token: s.Credentials[telegram.FieldBotToken]}
+	sender := telegram.Sender{
+		API: d.api, Token: s.Credentials[telegram.FieldBotToken], HTML: r.Format == conversations.FormatMarkdown,
+	}
+	r = converted(r, richtext.TelegramHTML)
 	var id string
 	if len(r.Files) > 0 && d.files != nil {
 		id, err = deliverFiles(ctx, d.files, r, telegramFiles{sender: sender, to: r.ContactRef})

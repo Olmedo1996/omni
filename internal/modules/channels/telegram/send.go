@@ -23,6 +23,9 @@ var chatID = regexp.MustCompile(`^-?[0-9]{1,20}$`)
 type Sender struct {
 	API   *Client
 	Token string
+	// HTML sends text and captions with parse_mode HTML (spec 0039): the caller passes the
+	// subset of HTML the Bot API reads, with everything else escaped.
+	HTML bool
 }
 
 type sentMessage struct {
@@ -30,8 +33,8 @@ type sentMessage struct {
 	Chat      Chat  `json:"chat"`
 }
 
-// SendText sends plain text (no parse_mode, so nothing the agent types is read as markup,
-// and no link preview) to the private chat of the contact. It returns the provider id of
+// SendText sends text (plain unless HTML is set, so nothing the agent types is read as
+// markup by accident, and no link preview) to the private chat of the contact. It returns the provider id of
 // the message, in the same form as inbound ones (MessageRef). Errors are *Error (see
 // Class) or one of the errors above.
 func (s Sender) SendText(ctx context.Context, contactRef, text string) (_ string, err error) {
@@ -52,6 +55,9 @@ func (s Sender) SendText(ctx context.Context, contactRef, text string) (_ string
 		"chat_id":              id,
 		"text":                 text,
 		"link_preview_options": map[string]any{"is_disabled": true},
+	}
+	if s.HTML {
+		body["parse_mode"] = "HTML"
 	}
 	var out sentMessage
 	if err := s.API.call(ctx, s.Token, "sendMessage", body, &out, true); err != nil {

@@ -43,6 +43,24 @@ func (e AttachmentKind) Valid() bool {
 	}
 }
 
+// Defines values for BodyFormat.
+const (
+	BodyFormatMarkdown BodyFormat = "markdown"
+	BodyFormatText     BodyFormat = "text"
+)
+
+// Valid indicates whether the value is a known member of the BodyFormat enum.
+func (e BodyFormat) Valid() bool {
+	switch e {
+	case BodyFormatMarkdown:
+		return true
+	case BodyFormatText:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BulkActionType.
 const (
 	AddTags     BulkActionType = "add_tags"
@@ -675,6 +693,9 @@ type AttributeValuesChange struct {
 	Unset *[]string       `json:"unset,omitempty"`
 }
 
+// BodyFormat Spec 0039. How the body is written. text is plain text; markdown is the limited Markdown of the composer (bold, italic, strikethrough, code, lists and links), converted for each channel when it is sent. A template is always text.
+type BodyFormat string
+
 // BulkAction One action for every conversation. Only the fields of its type are read: assign takes user_id (null or absent = nobody; it may be the person who asks), set_team takes team_id (null or absent = no team), add_tags and remove_tags take tags, set_priority takes priority, apply_macro takes macro_id and macro_version.
 type BulkAction struct {
 	MacroId      *openapi_types.UUID   `json:"macro_id,omitempty"`
@@ -756,6 +777,9 @@ type Conversation struct {
 	// AssigneeId The owner (spec 0014); null while the conversation is in the queue.
 	AssigneeId *openapi_types.UUID `json:"assignee_id"`
 
+	// AwaitingReplySince Spec 0039. Since when the contact waits for a reply of a person; absent when nobody is waiting.
+	AwaitingReplySince *time.Time `json:"awaiting_reply_since,omitempty"`
+
 	// Channel What the channel of the conversation can send (spec 0020), so the composer offers only that. Only in GET /conversations/{id}.
 	Channel   *ChannelFeatures   `json:"channel,omitempty"`
 	ContactId openapi_types.UUID `json:"contact_id"`
@@ -802,6 +826,9 @@ type Conversation struct {
 
 	// Unread The contact wrote after the position the person last read.
 	Unread bool `json:"unread"`
+
+	// UnreadCount Spec 0039. Messages of the contact after the position the person last read, at most 99.
+	UnreadCount int `json:"unread_count"`
 
 	// Version Optimistic concurrency token; also the ETag.
 	Version int `json:"version"`
@@ -945,10 +972,13 @@ type Message struct {
 	Direction      MessageDirection      `json:"direction"`
 
 	// Email Spec 0035. The mail side of a message of an email inbox.
-	Email       *MessageEmail      `json:"email,omitempty"`
-	FailureCode *string            `json:"failure_code"`
-	Id          openapi_types.UUID `json:"id"`
-	Kind        MessageKind        `json:"kind"`
+	Email       *MessageEmail `json:"email,omitempty"`
+	FailureCode *string       `json:"failure_code"`
+
+	// Format Spec 0039. How the body is written. text is plain text; markdown is the limited Markdown of the composer (bold, italic, strikethrough, code, lists and links), converted for each channel when it is sent. A template is always text.
+	Format BodyFormat         `json:"format"`
+	Id     openapi_types.UUID `json:"id"`
+	Kind   MessageKind        `json:"kind"`
 
 	// Location The place of a location message with valid coordinates.
 	Location *MessageLocation `json:"location,omitempty"`
@@ -1129,6 +1159,9 @@ type SendMessageRequest struct {
 
 	// Email Spec 0035. Only for a reply (kind message) in an email inbox; anything else is a 422 email_fields_not_allowed.
 	Email *EmailReplyOptions `json:"email,omitempty"`
+
+	// Format Spec 0039. How the body is written. text is plain text; markdown is the limited Markdown of the composer (bold, italic, strikethrough, code, lists and links), converted for each channel when it is sent. A template is always text.
+	Format *BodyFormat `json:"format,omitempty"`
 
 	// Kind message and note need body or attachment_ids; template needs template and sends an approved template, also with the reply window closed.
 	Kind SendMessageRequestKind `json:"kind"`

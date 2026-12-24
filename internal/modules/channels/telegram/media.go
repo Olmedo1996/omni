@@ -139,6 +139,9 @@ func (s Sender) SendFile(ctx context.Context, contactRef string, f channels.Outb
 	form := multipart.NewWriter(pw)
 	go func() {
 		err := writeFile(form, contactRef, field, caption, f)
+		if err == nil && s.HTML && strings.TrimSpace(caption) != "" {
+			err = form.WriteField("parse_mode", "HTML")
+		}
 		if err == nil {
 			err = form.Close()
 		}

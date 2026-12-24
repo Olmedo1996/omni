@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Olmedo1996/omni/internal/platform/richtext"
+
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/attachments"
@@ -137,6 +139,9 @@ func (d emailDeliverer) outgoing(r conversations.DeliveryRequest, box email.Mail
 	}
 	out := email.Outgoing{
 		MessageID: id, FromAddress: box.Address, To: r.ContactRef, Text: r.Body, Locale: "es", Date: now,
+	}
+	if r.Format == conversations.FormatMarkdown {
+		out.Text, out.HTMLText = richtext.Plain(r.Body), richtext.HTML(r.Body)
 	}
 	e := r.Email
 	if e == nil {

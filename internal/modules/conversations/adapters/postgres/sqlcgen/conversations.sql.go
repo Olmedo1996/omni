@@ -650,42 +650,6 @@ func (q *Queries) NextNumber(ctx context.Context, tenantID uuid.UUID) (int64, er
 	return last, err
 }
 
-const readPositions = `-- name: ReadPositions :many
-SELECT conversation_id, last_seen_seq FROM conversation_reads
-WHERE tenant_id = $1 AND user_id = $2 AND conversation_id = ANY($3::uuid[])
-`
-
-type ReadPositionsParams struct {
-	TenantID uuid.UUID
-	UserID   uuid.UUID
-	Ids      []uuid.UUID
-}
-
-type ReadPositionsRow struct {
-	ConversationID uuid.UUID
-	LastSeenSeq    int64
-}
-
-func (q *Queries) ReadPositions(ctx context.Context, arg ReadPositionsParams) ([]ReadPositionsRow, error) {
-	rows, err := q.db.Query(ctx, readPositions, arg.TenantID, arg.UserID, arg.Ids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ReadPositionsRow
-	for rows.Next() {
-		var i ReadPositionsRow
-		if err := rows.Scan(&i.ConversationID, &i.LastSeenSeq); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const recentConversationIDs = `-- name: RecentConversationIDs :many
 SELECT id FROM conversations WHERE tenant_id = $1 ORDER BY last_activity_at DESC, id DESC LIMIT $2
 `
@@ -1001,4 +965,51 @@ type TouchParams struct {
 func (q *Queries) Touch(ctx context.Context, arg TouchParams) error {
 	_, err := q.db.Exec(ctx, touch, arg.Now, arg.TenantID, arg.ID)
 	return err
+}
+
+const unreadCounts = `-- name: UnreadCounts :many
+SELECT c.id AS conversation_id,
+       (SELECT count(*) FROM (
+            SELECT 1 FROM messages AS m
+            WHERE m.tenant_id = $1 AND m.conversation_id = c.id AND m.direction = 'incoming'
+              AND m.seq > COALESCE(r.last_seen_seq, 0)
+            LIMIT 99) AS u)::int AS unread
+FROM conversations AS c
+LEFT JOIN conversation_reads AS r
+       ON r.tenant_id = $1 AND r.conversation_id = c.id AND r.user_id = $2
+WHERE c.tenant_id = $1 AND c.id = ANY($3::uuid[])
+  AND c.last_incoming_seq > COALESCE(r.last_seen_seq, 0)
+`
+
+type UnreadCountsParams struct {
+	TenantID uuid.UUID
+	UserID   uuid.UUID
+	Ids      []uuid.UUID
+}
+
+type UnreadCountsRow struct {
+	ConversationID uuid.UUID
+	Unread         int32
+}
+
+// Spec 0039: messages of the contact after the read position of the person, up to 99 per
+// conversation (the list shows "99+"). Only conversations with something unread come back.
+func (q *Queries) UnreadCounts(ctx context.Context, arg UnreadCountsParams) ([]UnreadCountsRow, error) {
+	rows, err := q.db.Query(ctx, unreadCounts, arg.TenantID, arg.UserID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []UnreadCountsRow
+	for rows.Next() {
+		var i UnreadCountsRow
+		if err := rows.Scan(&i.ConversationID, &i.Unread); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

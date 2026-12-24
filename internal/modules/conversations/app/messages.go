@@ -8,6 +8,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/Olmedo1996/omni/internal/platform/richtext"
+
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/conversations/domain"
@@ -63,6 +65,8 @@ type DeliveryRequest struct {
 	ConnectionID, ContactID, MessageID uuid.UUID
 	Provider                           string
 	Body                               string
+	// Format is how Body is written (spec 0039): each deliverer converts Markdown for its channel.
+	Format domain.BodyFormat
 	// ContactRef is the contact's id at the provider (the identity it wrote from last).
 	ContactRef string
 	// Template is set when the message is a provider template (spec 0020).
@@ -89,8 +93,10 @@ type Deliverer interface {
 
 // SendInput is a message or note written by an agent, or an approved template.
 type SendInput struct {
-	Kind            domain.MessageKind
-	Body            string
+	Kind domain.MessageKind
+	Body string
+	// Format is how Body is written (spec 0039); empty is plain text. A template is text.
+	Format          domain.BodyFormat
 	ClientMessageID string
 	// LastSeenSeq is the last contact message the composer had on screen. When the contact
 	// wrote after it, the message is refused (ErrNewMessages) so nobody answers blind.
@@ -119,6 +125,9 @@ func (in SendInput) validate() error {
 	}
 	if err := in.Email.validate(); err != nil {
 		return err
+	}
+	if !in.Format.OrText().Valid() || (in.Template != nil && in.Format.OrText() != domain.FormatText) {
+		return domain.ErrInvalidMessage
 	}
 	switch {
 	case in.Template != nil:
@@ -206,7 +215,7 @@ func (s *Service) Send(ctx context.Context, conversation uuid.UUID, in SendInput
 		who := a.who()
 		msg := domain.Message{
 			ID: s.d.IDs.New(), ConversationID: conversation, Seq: seq, Direction: domain.DirectionOutgoing, Kind: in.Kind,
-			Body: body, SenderType: who.Type, SenderID: who.ID, SenderLabel: who.Label, ClientMessageID: &cid, Delivery: delivery,
+			Body: body, Format: in.Format.OrText(), SenderType: who.Type, SenderID: who.ID, SenderLabel: who.Label, ClientMessageID: &cid, Delivery: delivery,
 			CreatedAt: now, UpdatedAt: now, MentionIDs: mentions,
 		}
 		if t := in.Template; t != nil {
@@ -232,7 +241,7 @@ func (s *Service) Send(ctx context.Context, conversation uuid.UUID, in SendInput
 		}
 		created = true
 		if in.Kind == domain.KindMessage {
-			if err := s.d.Repo.SetLastMessage(ctx, conversation, domain.MessagePreview(body, m.ContentType), string(domain.DirectionOutgoing), who.Type == domain.ActorUser, now); err != nil {
+			if err := s.d.Repo.SetLastMessage(ctx, conversation, domain.MessagePreview(plainBody(m), m.ContentType), string(domain.DirectionOutgoing), who.Type == domain.ActorUser, now); err != nil {
 				return err
 			}
 		}
@@ -469,7 +478,7 @@ func (s *Service) RecordIncoming(ctx context.Context, in IncomingMessage) (domai
 	conn := in.Connection
 	m, err := s.d.Messages.Insert(ctx, domain.Message{
 		ID: s.d.IDs.New(), ConversationID: o.Conversation.ID, Seq: seq, Direction: domain.DirectionIncoming,
-		Kind: domain.KindMessage, Body: in.Body, SenderType: domain.ActorContact, SenderID: &cid,
+		Kind: domain.KindMessage, Body: in.Body, Format: domain.FormatText, SenderType: domain.ActorContact, SenderID: &cid,
 		ConnectionID: &conn, ProviderMessageID: &pid, Delivery: domain.DeliveryNone, ContentType: in.ContentType,
 		Location: in.Location, CreatedAt: now, UpdatedAt: now,
 	})
@@ -569,7 +578,7 @@ func (s *Service) Deliver(ctx context.Context, tenantID, messageID uuid.UUID) er
 		if err != nil {
 			return err
 		}
-		req = DeliveryRequest{ConnectionID: conn, Provider: provider, ContactID: c.ContactID, MessageID: m.ID, Body: m.Body}
+		req = DeliveryRequest{ConnectionID: conn, Provider: provider, ContactID: c.ContactID, MessageID: m.ID, Body: m.Body, Format: m.Format.OrText()}
 		ref, _, err := s.d.Contacts.ReplyTarget(ctx, c.ContactID, conn)
 		switch {
 		case errors.Is(err, domain.ErrNotFound):
@@ -655,4 +664,13 @@ func (s *Service) announceStored(ctx context.Context, id uuid.UUID) error {
 		return err
 	}
 	return s.announceMessage(ctx, NoticeMessageUpdated, m)
+}
+
+// plainBody is the text of m without the marks of its format (spec 0039), for the previews
+// of the list and the notices.
+func plainBody(m domain.Message) string {
+	if m.Format == domain.FormatMarkdown {
+		return richtext.Plain(m.Body)
+	}
+	return m.Body
 }
