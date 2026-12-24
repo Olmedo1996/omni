@@ -32,12 +32,12 @@ test('an admin writes the knowledge base, adds a web page and searches it', asyn
   const stamp = Date.now();
   // A word no other journey writes, so the search finds only this journey's sources.
   const word = `zq${stamp.toString(36)}`;
+  await login(page);
+  await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
+  await useDemoCompany(page);
+
   const server = await serveSite(word);
   try {
-    await login(page);
-    await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
-    await useDemoCompany(page);
-
     await page.goto('/settings/knowledge');
     await expect(page.getByRole('heading', { name: 'Conocimiento', level: 1 })).toBeVisible();
 
@@ -48,7 +48,9 @@ test('an admin writes the knowledge base, adds a web page and searches it', asyn
     await dialog.getByLabel('Texto').fill(`Enviamos a todo el país en 48 horas. Código ${word}.`);
     await dialog.getByRole('button', { name: 'Guardar' }).click();
     await expect(page.getByText('Guardado en la base.')).toBeVisible();
-    await expect(page.getByRole('row', { name: new RegExp(`Envíos ${word}`) }).getByText('Publicado', { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('row', { name: new RegExp(`Envíos ${word}`) }).getByText('Publicado', { exact: true }),
+    ).toBeVisible();
 
     // A FAQ kept as a draft: it is never found.
     await page.getByRole('tab', { name: 'Preguntas frecuentes' }).click();
@@ -58,7 +60,9 @@ test('an admin writes the knowledge base, adds a web page and searches it', asyn
     await dialog.getByLabel('Respuesta').fill(`Sí, 12 meses ${word}.`);
     await dialog.getByLabel('Publicar ahora').uncheck();
     await dialog.getByRole('button', { name: 'Guardar' }).click();
-    await expect(page.getByRole('row', { name: new RegExp(`garantía ${word}`) }).getByText('Borrador', { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('row', { name: new RegExp(`garantía ${word}`) }).getByText('Borrador', { exact: true }),
+    ).toBeVisible();
 
     // A web page: read in the background, with its own title.
     await page.getByRole('tab', { name: 'Páginas web' }).click();
