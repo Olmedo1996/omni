@@ -86,6 +86,7 @@ func (e Enqueuer) EnqueueEvaluate(ctx context.Context, t app.Trigger) error {
 // Runner is what the workers need (*app.Service).
 type Runner interface {
 	Evaluate(ctx context.Context, t app.Trigger) error
+	Classify(ctx context.Context, j app.ClassifyJob) error
 	Purge(ctx context.Context) (int64, error)
 }
 
@@ -102,6 +103,7 @@ func (PurgeArgs) InsertOpts() river.InsertOpts { return river.InsertOpts{MaxAtte
 func AddWorkers(ws *jobs.Workers, r Runner) {
 	jobs.AddWorker(ws, &evaluateWorker{r: r})
 	jobs.AddWorker(ws, &purgeWorker{r: r})
+	jobs.AddWorker(ws, &classifyWorker{c: r})
 }
 
 // PurgePeriodicJob runs the retention every PurgeEvery and once when the leader starts.
@@ -136,3 +138,64 @@ func (w *purgeWorker) Work(ctx context.Context, _ *river.Job[PurgeArgs]) error {
 	_, err := w.r.Purge(ctx)
 	return err
 }
+
+// ClassifyArgs is one AI classification of a rule's run (spec 0040). Ids only, never text.
+type ClassifyArgs struct {
+	Tenant         uuid.UUID `json:"tenant_id"`
+	RunID          uuid.UUID `json:"run_id" river:"unique"`
+	Index          int       `json:"index" river:"unique"`
+	ConversationID uuid.UUID `json:"conversation_id"`
+	RuleID         uuid.UUID `json:"rule_id"`
+	RuleName       string    `json:"rule_name"`
+	Depth          int       `json:"depth,omitempty"`
+}
+
+var _ jobs.TenantArgs = ClassifyArgs{}
+
+// Kind is the job kind.
+func (ClassifyArgs) Kind() string { return "automations.ai_classify" }
+
+// TenantID is the company of the run.
+func (a ClassifyArgs) TenantID() uuid.UUID { return a.Tenant }
+
+// InsertOpts allows one job per action of a run, and few retries: each attempt may call a
+// paid provider.
+func (ClassifyArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: jobs.QueueAutomations, MaxAttempts: 3,
+		UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: waiting}}
+}
+
+// EnqueueClassify inserts an AI classification in the transaction of ctx.
+func (e Enqueuer) EnqueueClassify(ctx context.Context, j app.ClassifyJob) error {
+	if e.Jobs == nil {
+		return errNoJobs
+	}
+	_, err := e.Jobs.InsertTx(ctx, ClassifyArgs{
+		Tenant: j.TenantID, RunID: j.RunID, Index: j.Index, ConversationID: j.ConversationID,
+		RuleID: j.RuleID, RuleName: j.RuleName, Depth: j.Depth,
+	}, nil)
+	return err
+}
+
+type classifyWorker struct {
+	river.WorkerDefaults[ClassifyArgs]
+	c Runner
+}
+
+func (w *classifyWorker) Work(ctx context.Context, job *river.Job[ClassifyArgs]) error {
+	a := job.Args
+	err := w.c.Classify(ctx, app.ClassifyJob{
+		TenantID: a.Tenant, RunID: a.RunID, Index: a.Index, ConversationID: a.ConversationID,
+		RuleID: a.RuleID, RuleName: a.RuleName, Depth: a.Depth,
+	})
+	switch {
+	case errors.Is(err, domain.ErrJobTenantMismatch):
+		return river.JobCancel(err)
+	case errors.Is(err, domain.ErrNotFound):
+		return nil // the conversation or the run is gone
+	}
+	return err
+}
+
+// Timeout leaves room for the provider's own timeout (AI_TIMEOUT, at most 5 minutes).
+func (w *classifyWorker) Timeout(*river.Job[ClassifyArgs]) time.Duration { return 6 * time.Minute }

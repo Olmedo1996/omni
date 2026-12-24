@@ -364,6 +364,11 @@ func (m *Module) RecentIDs(ctx context.Context, limit int) ([]uuid.UUID, error) 
 	return m.svc.RecentIDs(ctx, limit)
 }
 
+// CompanyTags are the most used tags of the company of ctx, in the transaction of ctx.
+func (m *Module) CompanyTags(ctx context.Context, limit int) ([]string, error) {
+	return m.svc.CompanyTags(ctx, limit)
+}
+
 // LockForAutomation takes the row lock of a conversation in the transaction of ctx.
 func (m *Module) LockForAutomation(ctx context.Context, id uuid.UUID) error {
 	return m.svc.LockForAutomation(ctx, id)

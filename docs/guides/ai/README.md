@@ -63,7 +63,18 @@ Qué trae:
 3. Con **Llamadas por persona por día** en `1`, la segunda acción del día responde «Llegaste al límite de IA de hoy.».
 4. **IA encendida** apagada: el botón **IA** y **Resumir** desaparecen para todos.
 
+## Paso 6 · Clasificar con IA en una regla
+
+1. En **Funciones y límites** elige `fake-chat · IA falsa` también para **Clasificar (reglas)** y guarda.
+2. La IA solo elige etiquetas que la empresa ya usa: abre la conversación de José y ponle la etiqueta «envios».
+3. Menú **Automatizaciones** → **Nueva regla**: evento **Llega un mensaje**, condición **Texto del mensaje** contiene «pedido», acción **Clasificar con IA**. Guárdala y actívala.
+4. Manda otro mensaje:
+   ```bash
+   curl -X POST localhost:9099/_fake/inbound -d '{"from":"5491155550001","name":"José Pérez","text":"¿Y mi pedido?"}'
+   ```
+5. En unos segundos la conversación tiene prioridad **Alta** y conserva sus etiquetas; el hilo lo muestra como actividad de la regla. El proveedor falso propone además una etiqueta que no existe, y omni la descarta.
+6. El **Historial** de la regla dice «Clasificar con IA: en curso» mientras espera y después «hecho». Sin modelo para clasificar dice «no se pudo (la IA no tiene un modelo para clasificar)», y con el presupuesto agotado, «se alcanzó el presupuesto de IA del mes». En **Uso**, la función **Clasificar** cuenta estas llamadas, sin persona.
+
 ## Qué falta (llega después)
 
-- La acción **Clasificar con IA** de las automatizaciones (etiquetas y prioridad sobre los mensajes que entran): segundo PR de la spec 0040.
 - Base de conocimiento con búsqueda por significado y el copiloto que responde con ella (spec 0041): por eso ya se puede elegir un modelo de **Embeddings**.

@@ -179,6 +179,12 @@ func (s *Service) FactsOf(ctx context.Context, id uuid.UUID, message *uuid.UUID)
 	return f, nil
 }
 
+// CompanyTags are the most used tags of the company of ctx, over every inbox, in the
+// transaction of ctx (spec 0040: the tags AI classification may choose from).
+func (s *Service) CompanyTags(ctx context.Context, limit int) ([]string, error) {
+	return s.d.Repo.CompanyTags(ctx, limit)
+}
+
 // RecentIDs are the latest conversations of the company of ctx by activity, for testing a
 // rule (spec 0031 §4).
 func (s *Service) RecentIDs(ctx context.Context, limit int) ([]uuid.UUID, error) {

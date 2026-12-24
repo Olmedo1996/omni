@@ -601,6 +601,20 @@ func (Repo) RecentIDs(ctx context.Context, limit int) ([]uuid.UUID, error) {
 	return ids, nil
 }
 
+// CompanyTags implements app.Repository.
+func (Repo) CompanyTags(ctx context.Context, limit int) ([]string, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer cancel()
+	tags, err := q.CompanyTags(ctx, sqlcgen.CompanyTagsParams{TenantID: tenant, Max: int32(min(limit, 200))}) //nolint:gosec // bounded above
+	if err != nil {
+		return nil, fmt.Errorf("conversations: company tags: %w", err)
+	}
+	return tags, nil
+}
+
 // SetAttributes implements app.Repository.
 func (Repo) SetAttributes(ctx context.Context, id uuid.UUID, set []byte, unset []string, now time.Time) (domain.Conversation, error) {
 	q, tenant, ctx, cancel, err := querier(ctx)

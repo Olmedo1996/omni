@@ -196,6 +196,10 @@ func (a conversationsAdapter) RecentIDs(ctx context.Context, limit int) ([]uuid.
 	return a.m.RecentIDs(ctx, limit)
 }
 
+func (a conversationsAdapter) CompanyTags(ctx context.Context, limit int) ([]string, error) {
+	return a.m.CompanyTags(ctx, limit)
+}
+
 func (a conversationsAdapter) Lock(ctx context.Context, id uuid.UUID) error {
 	return notFound(a.m.LockForAutomation(ctx, id))
 }

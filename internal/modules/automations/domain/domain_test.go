@@ -258,3 +258,21 @@ func TestSLARules(t *testing.T) {
 		t.Error("sla_target does not match the missed target")
 	}
 }
+
+// Spec 0040: ai_classify takes no parameters, keeps nothing a client sends with it and runs
+// at most once per rule.
+func TestAIClassifyAction(t *testing.T) {
+	f := Fields{Name: "IA", Event: EventConversationCreated,
+		Actions: []Action{{Type: ActionAIClassify, Body: "ignored", Tags: []string{"x"}}, {Type: ActionSetPriority, Priority: "low"}}}
+	n, err := f.Normalize()
+	if err != nil {
+		t.Fatalf("rejected: %v", err)
+	}
+	if got := n.Actions[0]; got.Type != ActionAIClassify || got.Body != "" || got.Tags != nil {
+		t.Fatalf("parameters kept: %+v", got)
+	}
+	twice := Fields{Name: "IA", Event: EventConversationCreated, Actions: []Action{{Type: ActionAIClassify}, {Type: ActionAIClassify}}}
+	if _, err := twice.Normalize(); err == nil {
+		t.Error("two classifications in one rule accepted")
+	}
+}

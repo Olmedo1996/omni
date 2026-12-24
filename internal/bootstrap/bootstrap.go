@@ -148,6 +148,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		Contacts: con, Inboxes: inb, Integrations: integ, Conversations: conv,
 	})
 	conv.UseAutomator(aut.Automator())
+	aut.UseClassifier(aim) // spec 0040: the ai_classify action
 	slas := wireSLA(pool, logger, aut, conv)
 	wireAttachments(att, conv, integ, cfg)
 	asg := assignments.New(assignments.Deps{
@@ -432,8 +433,13 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	}, notifications.NewMailer(sender), pusher).AddWorkers(ws)
 	newSSO(cfg, pool, logger, ident, ten, nil).AddWorkers(ws)
 	replies.New(replies.Deps{Pool: pool, Logger: logger}).AddWorkers(ws) // the purge needs only the database
-	ai.New(ai.Deps{Pool: pool, Logger: logger}).AddWorkers(ws)           // spec 0040: the daily purge of old usage
 	con.AddWorkers(ws)                                                   // spec 0037: the daily purge of merge undo data
+	// AI (spec 0040): the daily purge of old usage, and the classifications of rules below.
+	aiw := ai.New(ai.Deps{
+		Pool: pool, Logger: logger, Tenancy: ten, Conversations: conv, Contacts: con, Keyring: cfg.Keyring,
+		AllowPrivateNetwork: cfg.AI.AllowPrivateNetwork, Timeout: cfg.AI.Timeout,
+	})
+	aiw.AddWorkers(ws)
 	// Custom attributes (spec 0038): the cleaning of the values of deleted attributes.
 	attributes.New(attributes.Deps{
 		Pool: pool, Logger: logger, Tenancy: ten, Values: attributeValues{contacts: con, conversations: conv},
@@ -445,6 +451,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 		Contacts: con, Inboxes: inb, Integrations: integ, Conversations: conv,
 	})
 	conv.UseAutomator(aut.Automator())
+	aut.UseClassifier(aiw) // spec 0040: the AI classification job of rules
 	aut.AddWorkers(ws)
 	// Reports (spec 0033): the rollup recomputes the daily aggregates, with the business
 	// hours of each inbox.
