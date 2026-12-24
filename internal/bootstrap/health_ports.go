@@ -80,3 +80,24 @@ func (h healthAlerts) HealthChangedTx(ctx context.Context, a integrations.Health
 		InboxID: a.InboxID, InboxName: a.InboxName, Kind: kind, Reasons: a.Reasons,
 	})
 }
+
+// webhookAlerts emails the administrators when an outgoing webhook is paused (spec 0043),
+// with the health alert email of tenancy.
+type webhookAlerts struct{ tenancy *tenancy.Module }
+
+func (w webhookAlerts) WebhookPausedTx(ctx context.Context, id uuid.UUID, name string) error {
+	return w.tenancy.EnqueueHealthAlertsTx(ctx, tenancy.HealthAlert{
+		InboxID: id, InboxName: name, Kind: tenancy.HealthAlertWebhookPaused,
+	})
+}
+
+// webhookInboxes checks the inboxes a webhook filters by (spec 0043).
+type webhookInboxes struct{ inboxes *inboxes.Module }
+
+func (w webhookInboxes) Exists(ctx context.Context, id uuid.UUID) (bool, error) {
+	_, err := w.inboxes.Get(ctx, id)
+	if errors.Is(err, inboxes.ErrNotFound) {
+		return false, nil
+	}
+	return err == nil, err
+}

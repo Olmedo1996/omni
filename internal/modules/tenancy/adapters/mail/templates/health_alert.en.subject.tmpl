@@ -1,1 +1,1 @@
-{{if eq .Kind "problem"}}The inbox {{.InboxName}} has a connection problem{{else}}The inbox {{.InboxName}} is working again{{end}}
+{{if eq .Kind "webhook_paused"}}The webhook {{.InboxName}} was paused{{else if eq .Kind "problem"}}The inbox {{.InboxName}} has a connection problem{{else}}The inbox {{.InboxName}} is working again{{end}}

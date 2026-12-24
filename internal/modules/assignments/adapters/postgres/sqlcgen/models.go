@@ -1022,6 +1022,45 @@ type WebchatWidget struct {
 	AllowAttachments bool
 }
 
+type Webhook struct {
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	Name          string
+	Url           string
+	Events        []string
+	InboxIds      []uuid.UUID
+	SecretEnc     []byte
+	KeyID         int16
+	PrevSecretEnc []byte
+	PrevKeyID     pgtype.Int2
+	PrevUntil     *time.Time
+	Status        string
+	PausedAt      *time.Time
+	FailingSince  *time.Time
+	Version       int32
+	CreatedBy     *uuid.UUID
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+type WebhookDelivery struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	WebhookID      uuid.UUID
+	Event          string
+	Body           string
+	Status         string
+	Round          int32
+	Attempts       int32
+	LastStatusCode pgtype.Int4
+	LastDurationMs pgtype.Int4
+	LastError      pgtype.Text
+	NextAttemptAt  *time.Time
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+	DeliveredAt    *time.Time
+}
+
 type WebhookReceipt struct {
 	ID               uuid.UUID
 	TenantID         uuid.UUID

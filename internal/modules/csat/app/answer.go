@@ -90,9 +90,11 @@ func (s *Service) answer(ctx context.Context, sv domain.Survey, a domain.Answer)
 	if sv.Response != nil && sv.Response.Rating == r.Rating && sv.Response.Comment == r.Comment {
 		return r, nil
 	}
-	err = s.d.Conversations.Line(ctx, Line{Conversation: sv.ConversationID, Kind: LineReceived, Survey: sv.ID,
-		Reason: strconv.Itoa(r.Rating), Rating: r.Rating, At: now})
-	return r, err
+	if err := s.d.Conversations.Line(ctx, Line{Conversation: sv.ConversationID, Kind: LineReceived, Survey: sv.ID,
+		Reason: strconv.Itoa(r.Rating), Rating: r.Rating, At: now}); err != nil {
+		return r, err
+	}
+	return r, s.publishRating(ctx, sv, r)
 }
 
 // ConversationSurveys returns the surveys of a conversation the person may see, newest first.

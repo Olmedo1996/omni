@@ -1,6 +1,6 @@
-# Claves de API: cómo probarlas en local
+# Claves de API y webhooks: cómo probarlos en local
 
-> Estado en omni: spec 0043, parte 1 (claves de API). Sin flag. **Ajustes → Integraciones** la ven y la cambian solo los administradores. Los webhooks salientes llegan en la parte 2.
+> Estado en omni: spec 0043, partes 1 (claves de API) y 2 (webhooks salientes). Sin flag. **Ajustes → Integraciones** la ven y la cambian solo los administradores.
 
 Qué trae:
 
@@ -51,4 +51,55 @@ curl -s -X POST -H "Authorization: Bearer $OMNI_KEY" -H 'Content-Type: applicati
 
 - `401` con una clave recién creada: revisa que copiaste la clave completa (64 caracteres, empieza con `omni_`).
 - `403` en una ruta de lectura: la API pública solo abre las rutas listadas arriba; la configuración de la empresa queda para el panel.
-- Las pruebas automáticas: `go test -tags integration -run TestAPIKeys ./internal/bootstrap/` (con PostgreSQL de prueba) y `npx vitest run src/modules/apikeys` en `web/apps/dashboard`.
+- Las pruebas automáticas: `go test -tags integration -run 'TestAPIKeys|TestWebhooks' ./internal/bootstrap/` (con PostgreSQL de prueba) y `npx vitest run src/modules/apikeys` en `web/apps/dashboard`.
+
+# Webhooks salientes
+
+Qué trae:
+
+- Un **webhook** manda un POST a otra dirección cada vez que pasa un evento elegido: conversación nueva, resuelta, reabierta o pospuesta, asignada, mensaje nuevo (sin notas privadas), contacto nuevo o cambiado, y calificación de una encuesta. Puede limitarse a algunas bandejas; los eventos de contactos no tienen bandeja y siempre van.
+- Cada entrega lleva `X-Omni-Event`, `X-Omni-Delivery` (el mismo en cada reintento) y `X-Omni-Signature: t=<hora unix>,v1=<HMAC-SHA256 de "t.cuerpo" con el secreto>`. El secreto (`whsec_…`) se ve una sola vez.
+- El destino tiene 10 segundos para responder 2xx. Si no, omni reintenta a 1 min, 5 min, 30 min, 2 h, 6 h y 12 h. Si las entregas fallan tres días seguidos, el webhook se **pausa** y los administradores reciben un correo.
+- **Probar** manda un `webhook.test` y muestra la respuesta al instante. **Rotar secreto** da uno nuevo; el anterior sigue firmando 24 horas. **Reenviar** manda otra vez una entrega terminada, con el mismo id. El historial guarda 7 días.
+
+## Paso 0 · Preparar
+
+1. `WEBHOOK_ALLOW_PRIVATE_NETWORK=true` en `.env` (solo en desarrollo: deja mandar a direcciones locales) y `make dev`.
+2. Un receptor en otra terminal que muestre lo que llega:
+   ```bash
+   python3 - <<'PY'
+   from http.server import BaseHTTPRequestHandler, HTTPServer
+   class H(BaseHTTPRequestHandler):
+       def do_POST(self):
+           body = self.rfile.read(int(self.headers['Content-Length']))
+           print(self.headers['X-Omni-Event'], self.headers['X-Omni-Signature'])
+           print(body.decode())
+           self.send_response(200); self.end_headers()
+   HTTPServer(('127.0.0.1', 8770), H).serve_forever()
+   PY
+   ```
+
+## Paso 1 · Crear y probar
+
+1. **Ajustes → Integraciones → Webhooks → Nuevo webhook**: nombre «Local», dirección `http://127.0.0.1:8770/omni`, eventos **Mensaje nuevo** y **Contacto nuevo**. **Crear webhook**.
+2. Copia el secreto de firma y **Listo, lo guardé**. La fila dice **Activo**.
+3. **Abrir** → **Probar**: aparece «Prueba enviada: Entregada, Código 200.» y el receptor imprime `webhook.test` con su firma.
+4. Escribe un mensaje desde un contacto nuevo (por ejemplo con `make whatsapp-fake` o el chat web): el receptor imprime `contact.created` y `message.created` con el texto. El historial del webhook muestra las entregas, con **Ver cuerpo**.
+
+## Paso 2 · Comprobar la firma
+
+Con el secreto y lo que imprimió el receptor:
+
+```bash
+python3 -c "import hmac,hashlib,sys; t,body,secret=sys.argv[1:]; print('v1='+hmac.new(secret.encode(), (t+'.'+body).encode(), hashlib.sha256).hexdigest())" '<t>' '<cuerpo>' 'whsec_...'
+```
+
+Debe coincidir con el `v1=` de la cabecera.
+
+## Paso 3 · Fallos, pausa y reenvío
+
+1. Detén el receptor y manda otro mensaje: la entrega queda **Pendiente**, «el destino no respondió» o «no se pudo conectar», con el próximo intento a 1 minuto.
+2. Vuelve a levantar el receptor: al minuto la entrega pasa a **Entregada**.
+3. **Reenviar** en esa entrega: el receptor la recibe otra vez con el mismo `X-Omni-Delivery`.
+4. **Rotar secreto**: el detalle dice hasta cuándo firma también el anterior, y **Probar** trae dos `v1=` en la firma.
+5. La pausa tarda tres días de fallos: en local se ve en el test `go test -tags integration -run TestWebhooks ./internal/bootstrap/`, que también comprueba el correo a los administradores.

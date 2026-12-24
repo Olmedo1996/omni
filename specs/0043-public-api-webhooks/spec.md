@@ -119,3 +119,13 @@ Ninguna.
 - Sin tabla de auditoría: crear, revocar y el primer rechazo de una clave dejan una línea de log con la empresa, el id de la clave y quién lo hizo, nunca el secreto.
 - `last_used_at` se escribe como mucho una vez por minuto por clave, para no escribir en cada llamada.
 - En la conversación, un autor desconocido ahora se muestra como «Alguien del equipo» y no como «Tú».
+
+## 17. Decisiones de implementación (parte 2: webhooks salientes)
+- Módulo propio `webhooks`. Conversaciones, contactos y encuestas publican sus eventos con un puerto `Webhooks` (`Wants` y `Publish`) en la transacción del cambio: la entrega y su primer intento (`InsertTx`) existen solo si el cambio se confirma. `Wants` evita armar el cuerpo cuando ningún webhook activo oye el evento.
+- El cuerpo lo arma el módulo dueño del dato (`conversation`, `message`, `contact`, `csat`) y se guarda tal cual en la entrega, así un reenvío manda los mismos bytes con la misma firma de contenido.
+- Cada intento es un trabajo `webhooks.deliver` (entrega, ronda, intento): lee en una transacción, manda sin transacción abierta y registra con un `UPDATE` condicionado al intento, así un trabajo repetido no cuenta dos veces. Los reintentos los agenda el servicio con sus propias esperas, no el backoff de River.
+- `failing_since` guarda desde cuándo fallan sin un éxito; un éxito lo borra. La pausa se decide con la fila del webhook bloqueada. Las pruebas (`webhook.test`) no cuentan para la pausa.
+- El aviso de pausa reutiliza el correo de alertas de salud de tenancy con el tipo `webhook_paused`; la campana no lleva avisos que no sean de conversaciones.
+- Los errores de un intento son códigos fijos (`http_status`, `timeout`, `connection_failed`, `dns`, `tls`, `private_network`, `invalid_url`, `webhook_paused`); nunca se guarda texto del destino.
+- Las bandejas de un webhook se comprueban contra la empresa al guardar (422 `inbox_ids` `unknown`).
+- `WEBHOOK_ALLOW_PRIVATE_NETWORK` (por defecto false) deja mandar a direcciones locales en desarrollo y en el E2E.

@@ -98,6 +98,12 @@ func (m *Module) AddWorkers(ws *jobs.Workers) { cjobs.AddWorkers(ws, m.svc) }
 // PeriodicJobs are the module's scheduled jobs: the daily purge of unanswered surveys.
 func PeriodicJobs() []*river.PeriodicJob { return []*river.PeriodicJob{cjobs.PurgePeriodicJob()} }
 
+// Webhooks is the outgoing webhooks module (spec 0043): it hears the ratings.
+type Webhooks = app.Webhooks
+
+// UseWebhooks connects the outgoing webhooks module; call it before serving.
+func (m *Module) UseWebhooks(w Webhooks) { m.svc.UseWebhooks(w) }
+
 // Send decides and sends the survey of a resolution now (tests; the job does it otherwise).
 func (m *Module) Send(ctx context.Context, tenant, conversation, event uuid.UUID) error {
 	return m.svc.Send(ctx, app.SendJob{TenantID: tenant, ConversationID: conversation, EventID: event})

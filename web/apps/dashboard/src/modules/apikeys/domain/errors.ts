@@ -32,3 +32,13 @@ export class ValidationError extends ApiKeysError {
     super('ValidationError', 'validation failed');
   }
 }
+export class VersionConflictError extends ApiKeysError {
+  constructor() {
+    super('VersionConflictError', 'version conflict');
+  }
+}
+export class DeliveryPendingError extends ApiKeysError {
+  constructor() {
+    super('DeliveryPendingError', 'delivery pending');
+  }
+}

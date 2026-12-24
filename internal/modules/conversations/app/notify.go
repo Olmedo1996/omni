@@ -61,6 +61,9 @@ func (r notifyingRepo) InsertEvent(ctx context.Context, e domain.Event) error {
 	if err := r.Repository.InsertEvent(ctx, e); err != nil {
 		return err
 	}
+	if err := r.s.publishEvent(ctx, r.Repository, e); err != nil {
+		return err
+	}
 	if t := triggerOf(e.Kind); t != "" {
 		if err := r.s.automate(ctx, AutomationEvent{Kind: t, ConversationID: e.ConversationID, EventID: e.ID, At: e.CreatedAt}); err != nil {
 			return err
@@ -85,6 +88,9 @@ type notifyingMessages struct {
 func (r notifyingMessages) Insert(ctx context.Context, m domain.Message) (domain.Message, error) {
 	out, err := r.MessageRepository.Insert(ctx, m)
 	if err != nil {
+		return out, err
+	}
+	if err := r.s.publishMessage(ctx, out); err != nil {
 		return out, err
 	}
 	if out.SenderType == domain.ActorContact && out.Kind == domain.KindMessage {

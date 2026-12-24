@@ -1,6 +1,9 @@
 Hola:
 
-{{if eq .Kind "problem"}}La conexión de la bandeja {{.InboxName}} de {{.TenantName}} tiene un problema y puede que no estén llegando o saliendo mensajes.
+{{if eq .Kind "webhook_paused"}}Las entregas del webhook {{.InboxName}} de {{.TenantName}} fallaron durante tres días seguidos, así que omni dejó de enviarlas. Revisa que la dirección responda y reanúdalo.
+
+Ver el webhook: {{.Link}}
+{{else if eq .Kind "problem"}}La conexión de la bandeja {{.InboxName}} de {{.TenantName}} tiene un problema y puede que no estén llegando o saliendo mensajes.
 {{range .Reasons}}
 - {{.}}{{end}}
 

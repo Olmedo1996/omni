@@ -337,6 +337,9 @@ type HealthAlert = app.HealthAlert
 const (
 	HealthAlertProblem   = app.HealthAlertProblem
 	HealthAlertRecovered = app.HealthAlertRecovered
+	// HealthAlertWebhookPaused: an outgoing webhook was paused (spec 0043); the alert's inbox
+	// fields name the webhook.
+	HealthAlertWebhookPaused = app.HealthAlertWebhookPaused
 )
 
 // EnqueueHealthAlertsTx enqueues one health alert email per administrator of the company,

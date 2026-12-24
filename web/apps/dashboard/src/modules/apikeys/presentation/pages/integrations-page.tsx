@@ -5,13 +5,13 @@ import { ConfirmDialog } from '@omni/ui/components/confirm-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@omni/ui/components/dialog';
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@omni/ui/components/empty';
 import { FormError, FormStatus } from '@omni/ui/components/form-alert';
-import { Input } from '@omni/ui/components/input';
 import { PageContainer, PageHeader } from '@omni/ui/components/page-header';
 import { SelectField } from '@omni/ui/components/select-field';
 import { Skeleton } from '@omni/ui/components/skeleton';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@omni/ui/components/table';
 import { TextField } from '@omni/ui/components/text-field';
-import { CopyIcon, PlusIcon } from 'lucide-react';
+import { useNavigate, useSearch } from '@tanstack/react-router';
+import { PlusIcon } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -20,6 +20,8 @@ import { useDocumentTitle } from '@/shared/i18n/use-document-title';
 
 import { type ApiKey, EXPIRY_CHOICES, type Expiry, nameProblem } from '../../domain/apikeys';
 import { LimitReachedError, NameTakenError } from '../../domain/errors';
+import { SecretView } from '../components/secret-view';
+import { WebhooksTab } from '../components/webhooks-tab';
 import { useApiKeys, useCreateApiKey, useRevokeApiKey } from '../hooks/queries';
 
 loadLazyTexts();
@@ -90,49 +92,45 @@ function CreateKeyForm({ onCreated, onCancel }: { onCreated: (secret: string) =>
   );
 }
 
-/** The secret of a key just created: shown once, with a button to copy it. */
-function SecretView({ secret, onDone }: { secret: string; onDone: () => void }) {
+const TABS = ['keys', 'webhooks'] as const;
+type Tab = (typeof TABS)[number];
+
+/** /settings/integrations (spec 0043 §9): the company's API keys and webhooks, for admins. */
+export function IntegrationsPage() {
   const { t } = useTranslation();
-  const [copied, setCopied] = useState(false);
+  useDocumentTitle('apikeys.title');
+  const search = useSearch({ strict: false }) as { tab?: string };
+  const tab: Tab = search.tab === 'webhooks' ? 'webhooks' : 'keys';
+  const navigate = useNavigate();
   return (
-    <div className="flex flex-col gap-4">
-      <label className="flex flex-col gap-1 text-sm" htmlFor="apikey-secret">
-        {t('apikeys.keys.secret.label')}
-        <div className="flex gap-2">
-          <Input
-            id="apikey-secret"
-            readOnly
-            value={secret}
-            className="font-mono text-xs"
-            onFocus={(e) => e.target.select()}
-          />
-          <Button
+    <PageContainer>
+      <PageHeader title={t('apikeys.title')} description={t('apikeys.description')} />
+      <div role="tablist" aria-label={t('apikeys.title')} className="flex gap-1 border-b">
+        {TABS.map((k) => (
+          <button
+            key={k}
             type="button"
-            variant="outline"
-            onClick={() => {
-              void navigator.clipboard?.writeText(secret).then(() => setCopied(true));
-            }}
+            role="tab"
+            aria-selected={tab === k}
+            className={
+              tab === k
+                ? '-mb-px border-primary border-b-2 px-3 py-2 font-medium text-sm'
+                : 'px-3 py-2 text-muted-foreground text-sm hover:text-foreground'
+            }
+            onClick={() => void navigate({ to: '/settings/integrations', search: { tab: k }, replace: true })}
           >
-            <CopyIcon aria-hidden />
-            {t('apikeys.keys.secret.copy')}
-          </Button>
-        </div>
-      </label>
-      <p className="text-muted-foreground text-xs">{t('apikeys.keys.secret.usage')}</p>
-      {copied ? <FormStatus>{t('apikeys.keys.secret.copied')}</FormStatus> : null}
-      <div className="flex justify-end">
-        <Button type="button" onClick={onDone}>
-          {t('apikeys.keys.secret.done')}
-        </Button>
+            {t(`apikeys.tabs.${k}`)}
+          </button>
+        ))}
       </div>
-    </div>
+      {tab === 'keys' ? <ApiKeysTab /> : <WebhooksTab />}
+    </PageContainer>
   );
 }
 
-/** /settings/integrations (spec 0043 §9): the company's API keys, for admins. */
-export function IntegrationsPage() {
+/** The API keys tab: list, create (the secret shown once) and revoke. */
+function ApiKeysTab() {
   const { t, i18n } = useTranslation();
-  useDocumentTitle('apikeys.title');
   const keys = useApiKeys();
   const revoke = useRevokeApiKey();
   const [open, setOpen] = useState(false);
@@ -149,18 +147,7 @@ export function IntegrationsPage() {
   const rows: ApiKey[] = keys.data ?? [];
 
   return (
-    <PageContainer>
-      <PageHeader title={t('apikeys.title')} description={t('apikeys.description')} />
-      <div role="tablist" aria-label={t('apikeys.title')} className="flex gap-1 border-b">
-        <button
-          type="button"
-          role="tab"
-          aria-selected="true"
-          className="-mb-px border-primary border-b-2 px-3 py-2 font-medium text-sm"
-        >
-          {t('apikeys.tabs.keys')}
-        </button>
-      </div>
+    <>
       <section aria-label={t('apikeys.tabs.keys')} className="flex flex-col gap-3">
         <div className="flex justify-end">
           <Button onClick={() => setOpen(true)}>
@@ -248,12 +235,19 @@ export function IntegrationsPage() {
             {secret ? t('apikeys.keys.secret.body') : t('apikeys.keys.create.description')}
           </DialogDescription>
           {secret ? (
-            <SecretView secret={secret} onDone={close} />
+            <SecretView
+              id="apikey-secret"
+              secret={secret}
+              label={t('apikeys.keys.secret.label')}
+              usage={t('apikeys.keys.secret.usage')}
+              done={t('apikeys.keys.secret.done')}
+              onDone={close}
+            />
           ) : (
             <CreateKeyForm onCreated={setSecret} onCancel={close} />
           )}
         </DialogContent>
       </Dialog>
-    </PageContainer>
+    </>
   );
 }
