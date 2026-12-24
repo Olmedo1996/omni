@@ -93,6 +93,8 @@ type Rec = Record<string, unknown>;
 const isRec = (d: unknown): d is Rec => typeof d === 'object' && d !== null;
 const str = (v: unknown): v is string => typeof v === 'string';
 const num = (v: unknown): v is number => typeof v === 'number';
+/** How many of a contact's conversations the panel lists (spec 0039). */
+const PREVIOUS_LIMIT = 20;
 const nullableStr = (v: unknown): string | null => (str(v) ? v : null);
 
 const bad = (res: Res) => new ApiError(res.status);
@@ -419,6 +421,15 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
     const d = res.data as unknown;
     if (!isRec(d) || !Array.isArray(d.items)) throw bad(res);
     return { items: d.items.map((c) => toConversation(res, c)), nextCursor: nullableStr(d.next_cursor) };
+  }
+
+  async byContact(contactId: string): Promise<Conversation[]> {
+    // Every status, newest activity first; the server keeps to the inboxes the person sees (spec 0039 §3).
+    const res = await listConversations({ contact_id: contactId, limit: PREVIOUS_LIMIT });
+    ensure(res, 200);
+    const d = res.data as unknown;
+    if (!isRec(d) || !Array.isArray(d.items)) throw bad(res);
+    return d.items.map((c) => toConversation(res, c));
   }
 
   async counts(): Promise<ConversationCounts> {

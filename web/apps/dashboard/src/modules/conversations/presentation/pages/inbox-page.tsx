@@ -1,7 +1,8 @@
 import { AppColumns } from '@omni/ui/components/app-columns';
+import { Button } from '@omni/ui/components/button';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@omni/ui/components/empty';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { MessageSquareIcon } from 'lucide-react';
+import { AlertTriangleIcon, MessageSquareIcon } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -160,10 +161,25 @@ function OpenConversation({
   }, [unread, newest, markRead]);
 
   if (conv.isError) {
+    const missing = conv.error instanceof NotFoundError;
     return (
-      <p role="alert" className="p-6 text-sm">
-        {conv.error instanceof NotFoundError ? t('conversations.thread.notFound') : t('conversations.thread.loadError')}
-      </p>
+      <Empty role="alert">
+        <EmptyHeader>
+          <EmptyMedia variant="icon">
+            <AlertTriangleIcon aria-hidden="true" />
+          </EmptyMedia>
+          <EmptyTitle>{missing ? t('conversations.thread.notFound') : t('conversations.thread.loadError')}</EmptyTitle>
+        </EmptyHeader>
+        {missing ? (
+          <Button type="button" variant="outline" size="sm" onClick={() => void navigate({ to: '/', search })}>
+            {t('conversations.thread.back')}
+          </Button>
+        ) : (
+          <Button type="button" variant="outline" size="sm" onClick={() => void conv.refetch()}>
+            {t('common.retry')}
+          </Button>
+        )}
+      </Empty>
     );
   }
   if (!conv.data)

@@ -31,6 +31,8 @@ export function AttributesSection({
   values,
   onSaved,
   canEdit = true,
+  open = true,
+  onOpenChange,
 }: {
   model: AttributeModel;
   /** The contact or the conversation. */
@@ -39,12 +41,15 @@ export function AttributesSection({
   /** Refetch what shows the values; called after each save. */
   onSaved?: () => void;
   canEdit?: boolean;
+  /** Folded or not, when the page remembers it (spec 0039); open by default. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const { t } = useTranslation();
   const defs = useDefinitions(model);
   const title = model === 'contact' ? t('attributes.section.contact') : t('attributes.section.conversation');
   return (
-    <details open className="group p-4 text-sm">
+    <details open={open} onToggle={(e) => onOpenChange?.(e.currentTarget.open)} className="group p-4 text-sm">
       <summary className="flex cursor-pointer list-none items-center gap-1 font-semibold [&::-webkit-details-marker]:hidden">
         <ChevronRightIcon className="size-4 transition-transform group-open:rotate-90" aria-hidden="true" />
         <h3 className="text-sm font-semibold">{title}</h3>

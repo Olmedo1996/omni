@@ -35,6 +35,8 @@ export interface ConversationsApiPort {
   /** The newest messages first page; `beforeSeq` asks for older ones. */
   messages(id: string, beforeSeq: number | null): Promise<MessagePage>;
   /** The rules that acted on the conversation, oldest first (spec 0031). */
+  /** The newest conversations of a contact, any status (spec 0039 §7). */
+  byContact(contactId: string): Promise<Conversation[]>;
   /** What happened to the conversation (spec 0011), for the thread (spec 0039). */
   activity(id: string): Promise<Activity[]>;
   /** The sanitized HTML of a mail of the conversation (spec 0035). */

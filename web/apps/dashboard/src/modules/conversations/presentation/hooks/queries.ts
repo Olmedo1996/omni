@@ -71,6 +71,17 @@ export function useActivity(id: string) {
   });
 }
 
+/** The other conversations of the contact, for the panel (spec 0039). Under the list key, so realtime refreshes it. */
+export function useContactConversations(contactId: string) {
+  const c = useContainer();
+  return useQuery({
+    queryKey: [...CONVERSATIONS_KEY, 'list', 'contact', contactId],
+    queryFn: () => c.conversations.byContact(contactId),
+    enabled: contactId !== '',
+    staleTime: 30_000,
+  });
+}
+
 /** The most used tags, to suggest while tagging. Refreshed rarely: it is only a hint. */
 export function useTagSuggestions() {
   const c = useContainer();

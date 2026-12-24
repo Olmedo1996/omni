@@ -1,3 +1,5 @@
+import { Badge } from '@omni/ui/components/badge';
+import { Button } from '@omni/ui/components/button';
 import { FormError } from '@omni/ui/components/form-alert';
 import { SelectField } from '@omni/ui/components/select-field';
 import { Skeleton } from '@omni/ui/components/skeleton';
@@ -8,49 +10,123 @@ import { useTranslation } from 'react-i18next';
 
 import { AttributesSection } from '@/modules/attributes';
 import { CONTACTS_KEY, contactDisplayName, useContact } from '@/modules/contacts';
+import { useCurrentUser } from '@/modules/identity';
 import { ConversationMacros } from '@/modules/replies';
+import { usePanelSection } from '@/shared/preferences/panel-sections';
 
 import { type Conversation, PRIORITIES, type Priority } from '../../domain/conversation';
+import { PanelSection } from '../components/panel-section';
 import { TagsEditor } from '../components/tags-editor';
 import { useSetPriority, useSetTags, useSetTeam } from '../hooks/mutations';
-import { CONVERSATIONS_KEY, useTagSuggestions } from '../hooks/queries';
+import { CONVERSATIONS_KEY, useContactConversations, useTagSuggestions } from '../hooks/queries';
+import { ageText } from '../view-models/age';
 import { useDateText } from '../view-models/dates';
 import { errorMessage } from '../view-models/messages';
 import { TeamSelect } from './team-select';
 
 /**
- * The right column of the open conversation (spec 0015 §9, specs 0018 and 0019): the contact, the
- * actions on the conversation (team, priority, tags) and its information (number, start, first reply).
+ * The right column of the open conversation (spec 0015 §9, specs 0018, 0019 and 0039): the
+ * contact, the actions on the conversation (team, priority, tags), its attributes, macros, the
+ * contact's other conversations and its information. Each section folds, and the panel remembers
+ * it for the person on this device.
  */
 export function ContactPanel({ conversation, onResolved }: { conversation: Conversation; onResolved?: () => void }) {
+  const user = useCurrentUser().data?.id ?? '';
   return (
     <div className="flex flex-col divide-y">
-      <ContactSection contactId={conversation.contactId} />
-      <ActionsSection c={conversation} />
-      <ConversationAttributes c={conversation} />
+      <ContactSection contactId={conversation.contactId} user={user} />
+      <ActionsSection c={conversation} user={user} />
+      <ConversationAttributes c={conversation} user={user} />
       <ConversationMacros key={conversation.id} conversationId={conversation.id} onResolved={onResolved} />
-      <InformationSection c={conversation} />
+      <PreviousSection c={conversation} user={user} />
+      <InformationSection c={conversation} user={user} />
     </div>
   );
 }
 
 /** The conversation's custom attributes (spec 0038 §9), under the actions. */
-function ConversationAttributes({ c }: { c: Conversation }) {
+function ConversationAttributes({ c, user }: { c: Conversation; user: string }) {
   const qc = useQueryClient();
+  const [open, setOpen] = usePanelSection(user, 'conversationAttributes');
   return (
     <AttributesSection
       model="conversation"
       id={c.id}
       values={c.customAttributes}
+      open={open}
+      onOpenChange={setOpen}
       onSaved={() => void qc.invalidateQueries({ queryKey: [...CONVERSATIONS_KEY, 'detail', c.id] })}
     />
   );
 }
 
-function ContactSection({ contactId }: { contactId: string }) {
+/**
+ * The contact's other conversations (spec 0039 §9): from the inboxes the person sees, newest
+ * activity first, each a link that opens it.
+ */
+function PreviousSection({ c, user }: { c: Conversation; user: string }) {
+  const { t, i18n } = useTranslation();
+  const [open, setOpen] = usePanelSection(user, 'previous');
+  const q = useContactConversations(c.contactId);
+  const others = (q.data ?? []).filter((x) => x.id !== c.id);
+  return (
+    <PanelSection
+      title={t('conversations.panel.previous')}
+      open={open}
+      onOpenChange={setOpen}
+      aside={
+        q.data ? <span className="text-xs font-normal tabular-nums text-muted-foreground">{others.length}</span> : null
+      }
+    >
+      {q.isPending ? (
+        <div className="flex flex-col gap-2" aria-busy="true">
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-full" />
+        </div>
+      ) : q.isError ? (
+        <div className="flex flex-col items-start gap-2">
+          <p className="text-muted-foreground">{t('conversations.panel.previousError')}</p>
+          <Button type="button" size="sm" variant="outline" onClick={() => void q.refetch()}>
+            {t('common.retry')}
+          </Button>
+        </div>
+      ) : others.length === 0 ? (
+        <p className="text-muted-foreground">{t('conversations.panel.previousNone')}</p>
+      ) : (
+        <ul className="-mx-2 flex flex-col">
+          {others.map((x) => (
+            <li key={x.id}>
+              <Link
+                to="/c/$conversationId"
+                params={{ conversationId: x.id }}
+                className="flex flex-col gap-0.5 rounded-md px-2 py-1.5 hover:bg-muted"
+              >
+                <span className="flex items-center gap-2 text-xs">
+                  <span className="font-medium tabular-nums">#{x.number}</span>
+                  <Badge variant={x.status === 'resolved' ? 'outline' : 'secondary'}>
+                    {t(`conversations.status.${x.status}`)}
+                  </Badge>
+                  <time dateTime={x.lastActivityAt.toISOString()} className="ml-auto text-muted-foreground">
+                    {ageText(x.lastActivityAt, new Date(), i18n.language)}
+                  </time>
+                </span>
+                <span className="truncate text-xs text-muted-foreground">
+                  {x.subject || x.lastMessagePreview || t('conversations.row.noMessages')}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </PanelSection>
+  );
+}
+
+function ContactSection({ contactId, user }: { contactId: string; user: string }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const q = useContact(contactId);
+  const [attributes, setAttributes] = usePanelSection(user, 'contactAttributes');
   if (q.isPending) {
     return (
       <div className="flex flex-col gap-3 p-4" aria-busy="true">
@@ -90,6 +166,8 @@ function ContactSection({ contactId }: { contactId: string }) {
           model="contact"
           id={c.id}
           values={c.customAttributes}
+          open={attributes}
+          onOpenChange={setAttributes}
           onSaved={() => void qc.invalidateQueries({ queryKey: [...CONTACTS_KEY, 'detail', c.id] })}
         />
       </div>
@@ -97,16 +175,16 @@ function ContactSection({ contactId }: { contactId: string }) {
   );
 }
 
-function ActionsSection({ c }: { c: Conversation }) {
+function ActionsSection({ c, user }: { c: Conversation; user: string }) {
   const { t } = useTranslation();
+  const [open, setOpen] = usePanelSection(user, 'actions');
   const setPriority = useSetPriority(c.id);
   const setTags = useSetTags(c.id);
   const setTeam = useSetTeam(c.id);
   const suggestions = useTagSuggestions().data ?? [];
   const error = setTeam.error ?? setPriority.error ?? setTags.error;
   return (
-    <section aria-label={t('conversations.panel.actions')} className="flex flex-col gap-3 p-4 text-sm">
-      <h3 className="text-sm font-semibold">{t('conversations.panel.actions')}</h3>
+    <PanelSection title={t('conversations.panel.actions')} open={open} onOpenChange={setOpen}>
       <TeamSelect
         c={c}
         busy={setTeam.isPending}
@@ -130,12 +208,13 @@ function ActionsSection({ c }: { c: Conversation }) {
         />
       </div>
       {error ? <FormError message={errorMessage(t, error)} /> : null}
-    </section>
+    </PanelSection>
   );
 }
 
-function InformationSection({ c }: { c: Conversation }) {
+function InformationSection({ c, user }: { c: Conversation; user: string }) {
   const { t } = useTranslation();
+  const [open, setOpen] = usePanelSection(user, 'information');
   const date = useDateText();
   const rows: [string, string][] = [
     [t('conversations.panel.reference'), `#${c.number}`],
@@ -147,8 +226,7 @@ function InformationSection({ c }: { c: Conversation }) {
   if (c.visitor?.pageUrl) rows.push([t('webchat.inbox.page'), c.visitor.pageUrl]);
   if (c.visitor?.browser) rows.push([t('webchat.inbox.browser'), c.visitor.browser]);
   return (
-    <section aria-label={t('conversations.panel.information')} className="flex flex-col gap-2 p-4 text-sm">
-      <h3 className="text-sm font-semibold">{t('conversations.panel.information')}</h3>
+    <PanelSection title={t('conversations.panel.information')} open={open} onOpenChange={setOpen}>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
         {rows.map(([k, v]) => (
           <div key={k} className="contents">
@@ -157,6 +235,6 @@ function InformationSection({ c }: { c: Conversation }) {
           </div>
         ))}
       </dl>
-    </section>
+    </PanelSection>
   );
 }

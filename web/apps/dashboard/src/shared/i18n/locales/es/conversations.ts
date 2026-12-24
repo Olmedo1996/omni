@@ -194,6 +194,9 @@ export const conversations = {
     remove: 'Quitar la etiqueta {{tag}}',
   },
   panel: {
+    previous: 'Conversaciones anteriores',
+    previousNone: 'Este contacto no tiene otras conversaciones que puedas ver.',
+    previousError: 'No se pudieron cargar sus otras conversaciones.',
     actions: 'Acciones de la conversación',
     priority: 'Prioridad',
     team: 'Equipo',

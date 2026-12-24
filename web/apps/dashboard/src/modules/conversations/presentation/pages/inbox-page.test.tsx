@@ -1,5 +1,5 @@
 import { getGetMeMockHandler } from '@omni/api-client/msw';
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
@@ -264,6 +264,43 @@ describe('/ (inbox)', () => {
     const panel = await screen.findByRole('region', { name: 'Contacto' });
     expect(panel).toHaveTextContent('Beto Ruiz');
     expect(screen.getByRole('link', { name: 'Abrir ficha del contacto' })).toBeInTheDocument();
+  });
+
+  it("lists the contact's other conversations and remembers a folded section (spec 0039)", async () => {
+    const asked: (string | null)[] = [];
+    server.use(
+      ...base(),
+      http.get('*/api/v1/conversations', ({ request }) => {
+        const contactId = new URL(request.url).searchParams.get('contact_id');
+        asked.push(contactId);
+        return HttpResponse.json({
+          items: contactId
+            ? [conv(), conv({ id: 'k0', number: 3, status: 'resolved', last_message_preview: 'La vez anterior' })]
+            : [conv()],
+        });
+      }),
+      http.get('*/api/v1/conversations/k1', () => HttpResponse.json(conv())),
+      http.get('*/api/v1/conversations/k1/messages', () => HttpResponse.json({ items: [], has_more: false })),
+    );
+    const user = userEvent.setup();
+    const first = renderApp('/c/k1');
+    const previous = await screen.findByRole('region', { name: 'Conversaciones anteriores' });
+    const link = await within(previous).findByRole('link', { name: /#3/ });
+    expect(link).toHaveTextContent('La vez anterior');
+    expect(link).toHaveAttribute('href', '/c/k0');
+    expect(within(previous).queryByRole('link', { name: /#7/ })).not.toBeInTheDocument();
+    expect(asked).toContain('p1');
+
+    const info = screen.getByRole('region', { name: 'Información' });
+    const details = info.querySelector('details') as HTMLDetailsElement;
+    expect(details.open).toBe(true);
+    await user.click(within(info).getByText('Información'));
+    await waitFor(() => expect(details.open).toBe(false));
+    first.queryClient.clear();
+    cleanup();
+    renderApp('/c/k1');
+    const again = await screen.findByRole('region', { name: 'Información' });
+    expect((again.querySelector('details') as HTMLDetailsElement).open).toBe(false);
   });
 
   it('runs an action from the command palette and moves with j and k', async () => {

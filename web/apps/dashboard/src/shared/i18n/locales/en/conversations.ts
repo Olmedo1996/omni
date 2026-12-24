@@ -197,6 +197,9 @@ export const conversations = {
     remove: 'Remove the tag {{tag}}',
   },
   panel: {
+    previous: 'Previous conversations',
+    previousNone: 'This contact has no other conversations you can see.',
+    previousError: 'Could not load their other conversations.',
     actions: 'Conversation actions',
     priority: 'Priority',
     team: 'Team',
