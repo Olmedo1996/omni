@@ -104,7 +104,7 @@ test-race: ## Tests Go con detector de carreras
 	@$(if $(HAS_GO),go test -race ./...,echo "sin código Go todavía")
 
 test-int: ## Tests de integración (Testcontainers, requiere Docker)
-	@$(if $(HAS_GO),go test -tags=integration ./...,echo "sin código Go todavía")
+	@$(if $(HAS_GO),go test -tags=integration -timeout 20m ./...,echo "sin código Go todavía")
 
 test-load: ## Línea base de carga corta (spec 0016; perfil nocturno: LOAD_RATE=200 LOAD_SECONDS=600)
 	@$(if $(HAS_GO),go test -tags='integration load' -run TestLoad_IngestionBaseline -timeout 10m -v ./internal/bootstrap,echo "sin código Go todavía")

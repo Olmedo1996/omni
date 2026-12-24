@@ -1,0 +1,295 @@
+webhooks:
+  get:
+    operationId: listWebhooks
+    summary: 'Webhooks of the company'
+    description: 'Requires integrations.manage (admins). With the newest delivery of each.'
+    tags:
+    - webhooks
+    responses:
+      '200':
+        description: 'The webhooks.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/webhooks.yaml#/WebhookList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/Conflict
+  post:
+    operationId: createWebhook
+    summary: 'Create a webhook'
+    description: 'Requires X-CSRF-Token and integrations.manage (admins). The answer holds the signing secret once. At most 20 webhooks (409 limit_reached).'
+    tags:
+    - webhooks
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/webhooks.yaml#/WebhookInput
+    responses:
+      '201':
+        description: 'The webhook and its secret.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/webhooks.yaml#/WebhookWithSecret
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/Conflict
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+webhook:
+  get:
+    operationId: getWebhook
+    summary: 'A webhook'
+    description: 'Requires integrations.manage (admins).'
+    tags:
+    - webhooks
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: 'The webhook.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/webhooks.yaml#/Webhook
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+  put:
+    operationId: updateWebhook
+    summary: 'Change a webhook'
+    description: 'Requires X-CSRF-Token and integrations.manage (admins). A version that is not the current one is 409 version_conflict.'
+    tags:
+    - webhooks
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/webhooks.yaml#/UpdateWebhookRequest
+    responses:
+      '200':
+        description: 'The webhook.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/webhooks.yaml#/Webhook
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/Conflict
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+  delete:
+    operationId: deleteWebhook
+    summary: 'Delete a webhook'
+    description: 'Requires X-CSRF-Token and integrations.manage (admins). Its deliveries go with it.'
+    tags:
+    - webhooks
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204':
+        description: 'Deleted.'
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+rotate:
+  post:
+    operationId: rotateWebhookSecret
+    summary: 'Rotate the signing secret'
+    description: 'Requires X-CSRF-Token and integrations.manage (admins). The previous secret keeps signing next to the new one for 24 hours. The answer holds the new secret once.'
+    tags:
+    - webhooks
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/webhooks.yaml#/VersionRequest
+    responses:
+      '200':
+        description: 'The webhook and its new secret.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/webhooks.yaml#/WebhookWithSecret
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/Conflict
+resume:
+  post:
+    operationId: resumeWebhook
+    summary: 'Resume a paused webhook'
+    description: 'Requires X-CSRF-Token and integrations.manage (admins). Its failures count again from zero.'
+    tags:
+    - webhooks
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: 'The webhook.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/webhooks.yaml#/Webhook
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+test:
+  post:
+    operationId: testWebhook
+    summary: 'Send a test event'
+    description: 'Requires X-CSRF-Token and integrations.manage (admins). Sends webhook.test now, waits for the answer (up to 10 seconds) and returns the delivery; a test is not retried.'
+    tags:
+    - webhooks
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: 'The test delivery.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/webhooks.yaml#/WebhookDeliveryDetail
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+deliveries:
+  get:
+    operationId: listWebhookDeliveries
+    summary: 'Deliveries of a webhook'
+    description: 'Requires integrations.manage (admins). Newest first, the last 7 days.'
+    tags:
+    - webhooks
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+    responses:
+      '200':
+        description: 'A page of deliveries.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/webhooks.yaml#/WebhookDeliveryList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+redeliver:
+  post:
+    operationId: redeliverWebhookDelivery
+    summary: 'Send a delivery again'
+    description: 'Requires X-CSRF-Token and integrations.manage (admins). Same id and body, new tries. A delivery still being tried is 409 delivery_pending.'
+    tags:
+    - webhooks
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: delivery
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: 'The delivery, pending again.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/webhooks.yaml#/WebhookDeliveryDetail
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/Conflict

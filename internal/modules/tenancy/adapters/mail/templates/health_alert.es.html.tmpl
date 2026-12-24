@@ -2,7 +2,9 @@
 <html lang="es">
 <body style="font-family: system-ui, sans-serif; color: #111; line-height: 1.5;">
 <p>Hola:</p>
-{{if eq .Kind "problem"}}<p>La conexión de la bandeja <strong>{{.InboxName}}</strong> de {{.TenantName}} tiene un problema y puede que no estén llegando o saliendo mensajes.</p>
+{{if eq .Kind "webhook_paused"}}<p>Las entregas del webhook <strong>{{.InboxName}}</strong> de {{.TenantName}} fallaron durante tres días seguidos, así que omni dejó de enviarlas. Revisa que la dirección responda y reanúdalo.</p>
+<p><a href="{{.Link}}" style="display: inline-block; padding: 10px 16px; background: #111; color: #fff; text-decoration: none; border-radius: 6px;">Ver el webhook</a></p>
+{{else if eq .Kind "problem"}}<p>La conexión de la bandeja <strong>{{.InboxName}}</strong> de {{.TenantName}} tiene un problema y puede que no estén llegando o saliendo mensajes.</p>
 <ul>{{range .Reasons}}<li>{{.}}</li>{{end}}</ul>
 <p><a href="{{.Link}}" style="display: inline-block; padding: 10px 16px; background: #111; color: #fff; text-decoration: none; border-radius: 6px;">Revisar la conexión</a></p>
 {{else}}<p>La conexión de la bandeja <strong>{{.InboxName}}</strong> de {{.TenantName}} volvió a funcionar. No hace falta que hagas nada.</p>

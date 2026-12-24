@@ -2,7 +2,9 @@
 <html lang="en">
 <body style="font-family: system-ui, sans-serif; color: #111; line-height: 1.5;">
 <p>Hello,</p>
-{{if eq .Kind "problem"}}<p>The connection of the inbox <strong>{{.InboxName}}</strong> of {{.TenantName}} has a problem, and messages may not be arriving or leaving.</p>
+{{if eq .Kind "webhook_paused"}}<p>The deliveries of the webhook <strong>{{.InboxName}}</strong> of {{.TenantName}} failed for three days in a row, so omni stopped sending them. Check that the address answers and resume it.</p>
+<p><a href="{{.Link}}" style="display: inline-block; padding: 10px 16px; background: #111; color: #fff; text-decoration: none; border-radius: 6px;">See the webhook</a></p>
+{{else if eq .Kind "problem"}}<p>The connection of the inbox <strong>{{.InboxName}}</strong> of {{.TenantName}} has a problem, and messages may not be arriving or leaving.</p>
 <ul>{{range .Reasons}}<li>{{.}}</li>{{end}}</ul>
 <p><a href="{{.Link}}" style="display: inline-block; padding: 10px 16px; background: #111; color: #fff; text-decoration: none; border-radius: 6px;">Check the connection</a></p>
 {{else}}<p>The connection of the inbox <strong>{{.InboxName}}</strong> of {{.TenantName}} is working again. There is nothing to do.</p>

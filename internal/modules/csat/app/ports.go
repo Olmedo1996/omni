@@ -157,7 +157,11 @@ type Deps struct {
 }
 
 // Service runs the use cases.
-type Service struct{ d Deps }
+type Service struct {
+	d Deps
+	// webhooks hears ratings (spec 0043); set with UseWebhooks.
+	webhooks Webhooks
+}
 
 // NewService builds the service.
 func NewService(d Deps) *Service {

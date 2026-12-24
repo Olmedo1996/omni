@@ -44,6 +44,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/tenancy"
 	"github.com/Olmedo1996/omni/internal/modules/views"
 	"github.com/Olmedo1996/omni/internal/modules/webchat"
+	outhooks "github.com/Olmedo1996/omni/internal/modules/webhooks"
 	"github.com/Olmedo1996/omni/internal/platform/auth"
 	"github.com/Olmedo1996/omni/internal/platform/config"
 	"github.com/Olmedo1996/omni/internal/platform/csrf"
@@ -165,6 +166,10 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	csm := csat.New(csat.Deps{Pool: pool, Logger: logger, Conversations: conv, Jobs: csatJobs(infra.Jobs),
 		PublicURL: cfg.Auth.PublicOrigin()})
 	conv.UseAutomator(csm.Automator(aut.Automator()))
+	// Outgoing webhooks (spec 0043): conversations, contacts and ratings publish their events
+	// in the transaction of each change.
+	whk := newWebhooks(cfg, pool, logger, infra.Jobs, ten, inb)
+	wireWebhooks(whk, conv, con, csm)
 	aut.UseClassifier(aim) // spec 0040: the ai_classify action
 	slas := wireSLA(pool, logger, aut, conv)
 	wireAttachments(att, conv, integ, cfg)
@@ -236,7 +241,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		// simulator sends many from one address); the token, the signature, the limit per
 		// connection and a generous limit per IP (it caps token probing) protect them.
 		Public: []func(chi.Router){webhooks, widgetRoutes(cfg, wc, rt, att, limiter), csm.Public(limiter, cfg.TrustedProxies)},
-	}, ident.Mount, ten.Mount, keys.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, attr.Mount, vws.Mount, aim.Mount, kb.Mount, aut.Mount, srch.Mount, rpt.Mount, slas.Mount, csm.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount, ntf.Mount,
+	}, ident.Mount, ten.Mount, keys.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, attr.Mount, vws.Mount, aim.Mount, kb.Mount, aut.Mount, srch.Mount, rpt.Mount, slas.Mount, csm.Mount, whk.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount, ntf.Mount,
 		att.Routes(attachmentAccess{conversations: conv}, limiter, cfg.Storage.MapTilesURL)), nil
 }
 
@@ -481,6 +486,11 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 		PublicURL: cfg.Auth.PublicOrigin()})
 	conv.UseAutomator(csw.Automator(aut.Automator()))
 	csw.AddWorkers(ws)
+	// Outgoing webhooks (spec 0043): changes processed here publish events too, and the jobs
+	// send the deliveries, retry them and purge the old ones.
+	whw := newWebhooks(cfg, pool, logger, inserter, ten, inb)
+	wireWebhooks(whw, conv, con, csw)
+	whw.AddWorkers(ws)
 	aut.UseClassifier(aiw) // spec 0040: the AI classification job of rules
 	aut.AddWorkers(ws)
 	// Reports (spec 0033): the rollup recomputes the daily aggregates, with the business
@@ -503,7 +513,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	periodic := slices.Concat(identity.PeriodicJobs(), channels.PeriodicJobs(), sso.PeriodicJobs(), replies.PeriodicJobs(), contacts.PeriodicJobs(),
 		conversations.PeriodicJobs(), assignments.PeriodicJobs(), webchat.PeriodicJobs(), attachments.PeriodicJobs(),
 		notifications.PeriodicJobs(), automations.PeriodicJobs(), analytics.PeriodicJobs(), sla.PeriodicJobs(), ai.PeriodicJobs(),
-		knowledge.PeriodicJobs(), csat.PeriodicJobs(), inboxes.PeriodicJobs())
+		knowledge.PeriodicJobs(), csat.PeriodicJobs(), outhooks.PeriodicJobs(), inboxes.PeriodicJobs())
 	if cfg.HealthChecksEnabled {
 		periodic = slices.Concat(periodic, integrations.PeriodicJobs())
 	}
@@ -595,6 +605,28 @@ func knowledgeJobs(c *jobs.Client) knowledge.Inserter {
 		return nil
 	}
 	return c
+}
+
+// newWebhooks builds the outgoing webhooks module (spec 0043). Without a keyring no webhook
+// can be created; without a jobs client no event is published.
+func newWebhooks(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger, j *jobs.Client, ten *tenancy.Module, inb *inboxes.Module) *outhooks.Module {
+	d := outhooks.Deps{Pool: pool, Logger: logger, Alerts: webhookAlerts{tenancy: ten}, Inboxes: webhookInboxes{inb},
+		AllowPrivateNetwork: cfg.Webhooks.AllowPrivateNetwork}
+	if cfg.Keyring != nil {
+		d.Keyring = cfg.Keyring
+	}
+	if j != nil {
+		d.Jobs = j
+	}
+	return outhooks.New(d)
+}
+
+// wireWebhooks connects the modules whose events webhooks hear.
+func wireWebhooks(w *outhooks.Module, conv *conversations.Module, con *contacts.Module, cs *csat.Module) {
+	p := w.Publisher()
+	conv.UseWebhooks(p)
+	con.UseWebhooks(p.Contacts())
+	cs.UseWebhooks(p)
 }
 
 // csatJobs is jobsInserter for the satisfaction surveys module (spec 0042).

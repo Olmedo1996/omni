@@ -349,6 +349,12 @@ func (m *Module) UseNotifier(n Notifier) { m.svc.UseNotifier(n) }
 // UseAutomator connects the automations module (spec 0031), which imports this one.
 func (m *Module) UseAutomator(a Automator) { m.svc.UseAutomator(a) }
 
+// Webhooks is the outgoing webhooks module (spec 0043): it hears conversation and message events.
+type Webhooks = app.Webhooks
+
+// UseWebhooks connects the outgoing webhooks module; call it before serving.
+func (m *Module) UseWebhooks(w Webhooks) { m.svc.UseWebhooks(w) }
+
 // UseSLA connects the SLA module (spec 0034), which imports this one.
 func (m *Module) UseSLA(r SLAReader) { m.svc.UseSLA(r) }
 

@@ -54,6 +54,16 @@ func TestRenderHealthAlert(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "The inbox Ventas WhatsApp is working again", msg.Subject)
 
+	e.Kind, e.InboxName, e.Link = app.HealthAlertWebhookPaused, "CRM", "https://app.example.com/settings/integrations?tab=webhooks"
+	msg, err = mail.RenderHealthAlert("es", e)
+	require.NoError(t, err)
+	require.Equal(t, "El webhook CRM se pausó", msg.Subject)
+	require.Contains(t, msg.Text, "fallaron durante tres días seguidos")
+	require.Contains(t, msg.HTML, "settings/integrations?tab=webhooks")
+	msg, err = mail.RenderHealthAlert("en", e)
+	require.NoError(t, err)
+	require.Equal(t, "The webhook CRM was paused", msg.Subject)
+
 	e.Kind = "other"
 	_, err = mail.RenderHealthAlert("en", e)
 	require.Error(t, err)

@@ -4,6 +4,7 @@
 
 import type { AiApiPort } from '@/modules/ai/ports/ai-api-port';
 import type { ApiKeysApiPort } from '@/modules/apikeys/ports/apikeys-api-port';
+import type { OutgoingWebhooksApiPort } from '@/modules/apikeys/ports/webhooks-api-port';
 import type { AssignmentsApiPort } from '@/modules/assignments/ports/assignments-api-port';
 import type { AttributesApiPort } from '@/modules/attributes/ports/attributes-api-port';
 import type { AutomationsApiPort } from '@/modules/automations/ports/automations-api-port';
@@ -204,6 +205,8 @@ export interface Container {
   /** SLA policies, the SLA of a conversation and its report (spec 0034): plain calls. */
   sla: SlaApiPort;
   apiKeys: ApiKeysApiPort;
+  /** Outgoing webhooks of the company (spec 0043): plain calls. */
+  outgoingWebhooks: OutgoingWebhooksApiPort;
   csat: CsatApiPort;
   /** Custom attributes and saved views (spec 0038). */
   attributes: AttributesApiPort;
@@ -322,6 +325,7 @@ export interface ContainerPorts {
   reportsApi: ReportsApiPort;
   slaApi: SlaApiPort;
   apiKeysApi: ApiKeysApiPort;
+  outgoingWebhooksApi: OutgoingWebhooksApiPort;
   csatApi: CsatApiPort;
   attributesApi: AttributesApiPort;
   aiApi: AiApiPort;
@@ -394,6 +398,13 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
       overrides.apiKeysApi ??
       lazyPort(() =>
         import('@/modules/apikeys/adapters/http-apikeys-api-adapter').then((m) => new m.HttpApiKeysApiAdapter()),
+      ),
+    outgoingWebhooksApi:
+      overrides.outgoingWebhooksApi ??
+      lazyPort(() =>
+        import('@/modules/apikeys/adapters/http-webhooks-api-adapter').then(
+          (m) => new m.HttpOutgoingWebhooksApiAdapter(),
+        ),
       ),
     csatApi:
       overrides.csatApi ??
@@ -468,6 +479,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
     reports: ports.reportsApi,
     sla: ports.slaApi,
     apiKeys: ports.apiKeysApi,
+    outgoingWebhooks: ports.outgoingWebhooksApi,
     csat: ports.csatApi,
     attributes: ports.attributesApi,
     ai: ports.aiApi,

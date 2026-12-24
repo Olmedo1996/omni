@@ -91,6 +91,8 @@ type Config struct {
 	SSO SSO
 	// AI configures how omni reaches the AI providers of the companies (spec 0040).
 	AI AI
+	// Webhooks configures the outgoing webhooks of the companies (spec 0043).
+	Webhooks Webhooks
 	// Widget configures the web chat widget (spec 0028).
 	Widget Widget
 	// Storage configures attachment files and location maps (spec 0029).
@@ -235,6 +237,9 @@ func LoadFrom(role Role, getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 	if err := loadAI(&cfg, getenv); err != nil {
+		return Config{}, err
+	}
+	if err := loadWebhooks(&cfg, getenv); err != nil {
 		return Config{}, err
 	}
 	if err := loadStorage(&cfg, getenv); err != nil {
@@ -460,6 +465,25 @@ type AI struct {
 	AllowPrivateNetwork bool
 	// Timeout bounds one call (AI_TIMEOUT, default 30s, 5s to 5m).
 	Timeout time.Duration
+}
+
+// Webhooks configures the outgoing webhooks (spec 0043). Each company's destinations and
+// secrets are kept in the database, never here.
+type Webhooks struct {
+	// AllowPrivateNetwork posts to destinations in a private network
+	// (WEBHOOK_ALLOW_PRIVATE_NETWORK, default false): a local receiver in development.
+	AllowPrivateNetwork bool
+}
+
+func loadWebhooks(cfg *Config, getenv func(string) string) error {
+	if v := strings.TrimSpace(getenv("WEBHOOK_ALLOW_PRIVATE_NETWORK")); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return fmt.Errorf("config: WEBHOOK_ALLOW_PRIVATE_NETWORK %q is not true or false", v)
+		}
+		cfg.Webhooks.AllowPrivateNetwork = b
+	}
+	return nil
 }
 
 func loadAI(cfg *Config, getenv func(string) string) error {

@@ -294,6 +294,8 @@ type Service struct {
 	// the filter (spec 0038); set with UseAttributes.
 	limiter customattrs.Limiter
 	types   customattrs.Types
+	// webhooks hears conversation and message events (spec 0043); set with UseWebhooks.
+	webhooks Webhooks
 }
 
 // NewService returns the service.

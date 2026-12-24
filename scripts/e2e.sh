@@ -87,6 +87,9 @@ if [ -d cmd/fakeai ]; then
   PIDS+=("$!")
 fi
 
+# Webhooks salientes (spec 0043): el E2E los manda a un receptor local.
+export WEBHOOK_ALLOW_PRIVATE_NETWORK=true
+
 # Proveedor OIDC falso (spec 0022), cuando el inicio de sesión por empresa está en el árbol.
 if [ -d cmd/fakeoidc ]; then
   export SSO_ENABLED=true
