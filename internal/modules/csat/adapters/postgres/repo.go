@@ -64,6 +64,7 @@ func toSettings(r sqlcgen.InboxCsatSetting) domain.Settings {
 		TagRule: domain.TagRule(r.TagRule), Tags: tags, Version: r.Version, UpdatedAt: r.UpdatedAt}
 }
 
+// Settings implements app.Repository.
 func (Repo) Settings(ctx context.Context, inbox uuid.UUID) (domain.Settings, error) {
 	ctx, cancel, qs, err := q(ctx)
 	defer cancel()
@@ -77,6 +78,7 @@ func (Repo) Settings(ctx context.Context, inbox uuid.UUID) (domain.Settings, err
 	return toSettings(r), nil
 }
 
+// SaveSettings implements app.Repository.
 func (Repo) SaveSettings(ctx context.Context, s domain.Settings, by uuid.UUID, now time.Time) (domain.Settings, error) {
 	t, err := tenant(ctx)
 	if err != nil {
@@ -90,10 +92,12 @@ func (Repo) SaveSettings(ctx context.Context, s domain.Settings, by uuid.UUID, n
 	var row sqlcgen.InboxCsatSetting
 	if s.Version == 0 {
 		row, err = qs.InsertSettings(ctx, sqlcgen.InsertSettingsParams{TenantID: t, InboxID: s.InboxID, Enabled: s.Enabled,
-			Message: s.Message, WindowDays: int32(s.WindowDays), TagRule: string(s.TagRule), Tags: s.Tags, UpdatedBy: &by, UpdatedAt: now})
+			Message: s.Message, WindowDays: int32(s.WindowDays), //nolint:gosec // 1 to 90, checked by the domain
+			TagRule: string(s.TagRule), Tags: s.Tags, UpdatedBy: &by, UpdatedAt: now})
 	} else {
 		row, err = qs.UpdateSettings(ctx, sqlcgen.UpdateSettingsParams{InboxID: s.InboxID, Enabled: s.Enabled,
-			Message: s.Message, WindowDays: int32(s.WindowDays), TagRule: string(s.TagRule), Tags: s.Tags, UpdatedBy: &by,
+			Message: s.Message, WindowDays: int32(s.WindowDays), //nolint:gosec // 1 to 90, checked by the domain
+			TagRule: string(s.TagRule), Tags: s.Tags, UpdatedBy: &by,
 			UpdatedAt: now, Version: s.Version})
 	}
 	var pe *pgconn.PgError
@@ -108,6 +112,7 @@ func (Repo) SaveSettings(ctx context.Context, s domain.Settings, by uuid.UUID, n
 	return toSettings(row), nil
 }
 
+// AnyEnabled implements app.Repository.
 func (Repo) AnyEnabled(ctx context.Context) (bool, error) {
 	ctx, cancel, qs, err := q(ctx)
 	defer cancel()
@@ -121,6 +126,7 @@ func (Repo) AnyEnabled(ctx context.Context) (bool, error) {
 	return ok, nil
 }
 
+// Resolution implements app.Repository.
 func (Repo) Resolution(ctx context.Context, conversation uuid.UUID) (domain.Resolution, error) {
 	ctx, cancel, qs, err := q(ctx)
 	defer cancel()
@@ -140,6 +146,7 @@ func (Repo) Resolution(ctx context.Context, conversation uuid.UUID) (domain.Reso
 	return out, nil
 }
 
+// InsertSurvey implements app.Repository.
 func (Repo) InsertSurvey(ctx context.Context, s app.NewSurvey) (bool, error) {
 	t, err := tenant(ctx)
 	if err != nil {
@@ -162,6 +169,7 @@ func (Repo) InsertSurvey(ctx context.Context, s app.NewSurvey) (bool, error) {
 	return true, nil
 }
 
+// DeleteSurvey implements app.Repository.
 func (Repo) DeleteSurvey(ctx context.Context, id uuid.UUID) error {
 	ctx, cancel, qs, err := q(ctx)
 	defer cancel()
@@ -200,6 +208,7 @@ func (r surveyRow) survey() domain.Survey {
 	return s
 }
 
+// SurveyByToken implements app.Repository.
 func (Repo) SurveyByToken(ctx context.Context, hash []byte) (domain.Survey, error) {
 	ctx, cancel, qs, err := q(ctx)
 	defer cancel()
@@ -213,6 +222,7 @@ func (Repo) SurveyByToken(ctx context.Context, hash []byte) (domain.Survey, erro
 	return surveyRow(r).survey(), nil
 }
 
+// SurveyByID implements app.Repository.
 func (Repo) SurveyByID(ctx context.Context, id uuid.UUID) (domain.Survey, error) {
 	ctx, cancel, qs, err := q(ctx)
 	defer cancel()
@@ -226,6 +236,7 @@ func (Repo) SurveyByID(ctx context.Context, id uuid.UUID) (domain.Survey, error)
 	return surveyRow(r).survey(), nil
 }
 
+// ConversationSurveys implements app.Repository.
 func (Repo) ConversationSurveys(ctx context.Context, conversation uuid.UUID) ([]domain.Survey, error) {
 	ctx, cancel, qs, err := q(ctx)
 	defer cancel()
@@ -243,13 +254,15 @@ func (Repo) ConversationSurveys(ctx context.Context, conversation uuid.UUID) ([]
 	return out, nil
 }
 
+// Answer implements app.Repository.
 func (Repo) Answer(ctx context.Context, survey uuid.UUID, a domain.Answer, now time.Time) (domain.Response, error) {
 	ctx, cancel, qs, err := q(ctx)
 	defer cancel()
 	if err != nil {
 		return domain.Response{}, err
 	}
-	r, err := qs.Answer(ctx, sqlcgen.AnswerParams{Rating: int16(a.Rating), Comment: a.Comment, Now: now, SurveyID: survey})
+	r, err := qs.Answer(ctx, sqlcgen.AnswerParams{Rating: int16(a.Rating), //nolint:gosec // 1 to 5, checked by the domain
+		Comment: a.Comment, Now: now, SurveyID: survey})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return domain.Response{}, domain.ErrClosed
 	}
@@ -259,6 +272,7 @@ func (Repo) Answer(ctx context.Context, survey uuid.UUID, a domain.Answer, now t
 	return domain.Response{Rating: int(r.Rating), Comment: r.Comment, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}, nil
 }
 
+// TenantName implements app.Repository.
 func (Repo) TenantName(ctx context.Context, t uuid.UUID) (string, error) {
 	ctx, cancel, qs, err := q(ctx)
 	defer cancel()
@@ -279,6 +293,7 @@ func ids(v []uuid.UUID) []uuid.UUID {
 	return v
 }
 
+// Figures implements app.Repository.
 func (Repo) Figures(ctx context.Context, f app.Filter) (domain.Figures, error) {
 	ctx, cancel, qs, err := q(ctx)
 	defer cancel()
@@ -309,6 +324,7 @@ func (Repo) Figures(ctx context.Context, f app.Filter) (domain.Figures, error) {
 	return out, nil
 }
 
+// Responses implements app.Repository.
 func (Repo) Responses(ctx context.Context, f app.Filter, after *app.Cursor, limit int) ([]app.ResponseLine, error) {
 	ctx, cancel, qs, err := q(ctx)
 	defer cancel()
@@ -317,10 +333,10 @@ func (Repo) Responses(ctx context.Context, f app.Filter, after *app.Cursor, limi
 	}
 	ratings := make([]int16, 0, len(f.Ratings))
 	for _, r := range f.Ratings {
-		ratings = append(ratings, int16(r))
+		ratings = append(ratings, int16(r)) //nolint:gosec // 1 to 5, checked by the handler
 	}
 	p := sqlcgen.ReportResponsesParams{Since: f.Since, Until: f.Until, InboxIds: ids(f.Inboxes), TeamIds: ids(f.Teams),
-		AgentIds: ids(f.Agents), Ratings: ratings, Lim: int32(limit)}
+		AgentIds: ids(f.Agents), Ratings: ratings, Lim: int32(limit)} //nolint:gosec // at most 1000, checked by the app
 	if after != nil {
 		at := after.SentAt
 		p.AfterSent, p.AfterID = &at, after.ID
@@ -338,6 +354,7 @@ func (Repo) Responses(ctx context.Context, f app.Filter, after *app.Cursor, limi
 	return out, nil
 }
 
+// PurgeUnanswered implements app.Repository.
 func (Repo) PurgeUnanswered(ctx context.Context, before time.Time) (int64, error) {
 	ctx, cancel, qs, err := q(ctx)
 	defer cancel()
@@ -351,6 +368,7 @@ func (Repo) PurgeUnanswered(ctx context.Context, before time.Time) (int64, error
 	return n, nil
 }
 
+// TenantIDs implements app.Repository.
 func (Repo) TenantIDs(ctx context.Context) ([]uuid.UUID, error) {
 	ctx, cancel, qs, err := q(ctx)
 	defer cancel()
@@ -364,6 +382,7 @@ func (Repo) TenantIDs(ctx context.Context) ([]uuid.UUID, error) {
 	return out, nil
 }
 
+// TenantLocale implements app.Repository.
 func (Repo) TenantLocale(ctx context.Context, t uuid.UUID) (string, error) {
 	ctx, cancel, qs, err := q(ctx)
 	defer cancel()
@@ -377,6 +396,7 @@ func (Repo) TenantLocale(ctx context.Context, t uuid.UUID) (string, error) {
 	return l, nil
 }
 
+// TenantTimeZone implements app.Repository.
 func (Repo) TenantTimeZone(ctx context.Context, t uuid.UUID) (string, error) {
 	ctx, cancel, qs, err := q(ctx)
 	defer cancel()
@@ -390,6 +410,7 @@ func (Repo) TenantTimeZone(ctx context.Context, t uuid.UUID) (string, error) {
 	return z, nil
 }
 
+// InboxExists implements app.Repository.
 func (Repo) InboxExists(ctx context.Context, inbox uuid.UUID) (bool, error) {
 	ctx, cancel, qs, err := q(ctx)
 	defer cancel()

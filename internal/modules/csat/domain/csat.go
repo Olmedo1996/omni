@@ -275,7 +275,7 @@ func (a Answer) Normalize() (Answer, error) {
 	return out, nil
 }
 
-// Satisfied: a rating of 4 or 5 (§5.4).
+// Satisfied tells whether a rating counts as satisfied: 4 or 5 (§5.4).
 func Satisfied(rating int) bool { return rating >= 4 }
 
 // Figures are the report's numbers for a range (§9): surveys sent in it and their answers.

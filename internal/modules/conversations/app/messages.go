@@ -267,7 +267,7 @@ func (s *Service) Send(ctx context.Context, conversation uuid.UUID, in SendInput
 // while it is open (spec 0020 §5.2).
 // It returns the capabilities of the channel (none for a template or without channels).
 func (s *Service) canAnswer(ctx context.Context, a Actor, c domain.Conversation, in SendInput) (ChannelCaps, error) {
-	if !c.Status.Active() && !(in.survey && a.Rule != nil) {
+	if !c.Status.Active() && (!in.survey || a.Rule == nil) {
 		return ChannelCaps{}, domain.ErrConversationResolved
 	}
 	ok, err := s.d.Contacts.Writable(ctx, c.ContactID)

@@ -20,8 +20,8 @@ func (s *Service) Resolved(ctx context.Context, conversation, event uuid.UUID) e
 		return ptenancy.ErrNoTenant
 	}
 	// Most companies send no survey: no job for their resolutions.
-	any, err := s.d.Repo.AnyEnabled(ctx)
-	if err != nil || !any {
+	on, err := s.d.Repo.AnyEnabled(ctx)
+	if err != nil || !on {
 		return err
 	}
 	return s.d.Enqueuer.EnqueueSend(ctx, SendJob{TenantID: tenant, ConversationID: conversation, EventID: event})

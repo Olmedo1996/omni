@@ -37,7 +37,7 @@ func csatModule() Module {
 			{ID: "getReportsCsat", Class: Tenant, Plain: map[string]string{"from": week, "to": today}, PathIDs: filters,
 				Rejections: map[string]Rejection{"inbox_id": zeros, "team_id": zeros, "agent_id": zeros}},
 			{ID: "getMyCsat", Class: Tenant, Plain: map[string]string{"from": week, "to": today}},
-			{ID: "listCsatResponses", Class: Tenant, Plain: map[string]string{"from": week, "to": today, "cursor": ""},
+			{ID: "listCsatResponses", Class: Tenant, Plain: map[string]string{"from": week, "to": today, "cursor": "", "rating": "5", "limit": "10"},
 				PathIDs: filters, Rejections: map[string]Rejection{"inbox_id": zeros, "team_id": zeros, "agent_id": zeros}},
 		},
 		Jobs: []Job{
