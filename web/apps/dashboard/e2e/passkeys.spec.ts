@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { logout, newAccount } from './helpers';
+import { createCompany, logout, newAccount } from './helpers';
 
 // Journey of spec 0046 (passkeys) against the real backend, with Chromium's virtual
 // authenticator standing in for the fingerprint reader: add a passkey in the profile, sign in
@@ -10,7 +10,7 @@ const PASSWORD = 'e2e-password-passkey';
 
 test('a person adds a passkey and signs in with it, with and without the password', async ({ page }) => {
   // A new account, three sign-ins and two logouts: more than the default 30 s on a busy CI
-  // runner (both tries of an earlier run ran out of time at the second logout).
+  // runner.
   test.setTimeout(90_000);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('WebAuthn.enable');
@@ -31,6 +31,9 @@ test('a person adds a passkey and signs in with it, with and without the passwor
   await page.getByLabel('Contraseña', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
   await expect(page).not.toHaveURL(/\/login/);
+  // With a company each sign-in lands on the inbox, whose menu has "Cerrar sesión" (without one
+  // it lands on /welcome, which has no menu).
+  await createCompany(page, `Pia ${Date.now()}`);
 
   // Profile: the password, then the browser creates the passkey.
   await page.goto('/settings/profile');
