@@ -33,12 +33,14 @@ import { useTranslation } from 'react-i18next';
 import type { Attachment, ContentType, Message } from '../../domain/conversation';
 import { type Inline, parseMarkdown } from '../../domain/markdown';
 import { splitMentions } from '../../domain/mentions';
+import type { ReactionMode } from '../../domain/reactions';
 import { type Activity, type ActivityKind, buildTimeline, dayName, type TimelineItem } from '../../domain/timeline';
 import { type ActivityNames, activityText } from '../view-models/activity';
 import { cx as cn } from '../view-models/classes';
 import { useDateText } from '../view-models/dates';
 import { LocationCard } from './location-card';
 import { MessageFiles } from './message-files';
+import { Reactions } from './reactions';
 import { VirtualList } from './virtual-list';
 
 // The viewer is only needed once someone opens an image (spec 0029 §9).
@@ -370,6 +372,14 @@ interface MessageActions {
   onCopy: (m: Message) => void;
   /** Opens "save as canned reply" with the message's text; absent when the person cannot. */
   onSaveReply?: (m: Message) => void;
+  /** What a reaction to the message is (spec 0045), and sending one; absent shows reactions read-only. */
+  reactions?: ThreadReactions;
+}
+
+/** Reactions in the thread (spec 0045): the page decides what a reaction to each message is. */
+export interface ThreadReactions {
+  mode: (m: Message) => ReactionMode;
+  onReact: (m: Message, emoji: string) => void;
 }
 
 function Bubble({
@@ -495,6 +505,14 @@ function Bubble({
           </fieldset>
         ) : null}
       </div>
+      <Reactions
+        reactions={m.reactions ?? []}
+        mode={actions.reactions ? actions.reactions.mode(m) : null}
+        me={me}
+        people={files.people}
+        mine={mine}
+        onReact={actions.reactions ? (emoji) => actions.reactions?.onReact(m, emoji) : undefined}
+      />
       <span className="flex items-center gap-2 px-1 text-[11px] text-muted-foreground">
         <time dateTime={m.createdAt.toISOString()} title={date(m.createdAt)}>
           {time}
@@ -526,6 +544,7 @@ export function Thread({
   focusId,
   emailOriginal,
   onSaveReply,
+  reactions,
 }: {
   messages: readonly Message[];
   loading: boolean;
@@ -552,6 +571,8 @@ export function Thread({
   emailOriginal?: (m: Message) => ReactNode;
   /** "Save as canned reply" on a message (spec 0039); absent hides the action. */
   onSaveReply?: (body: string) => void;
+  /** Reacting to messages (spec 0045); absent shows the reactions without the button. */
+  reactions?: ThreadReactions;
 }) {
   const { t } = useTranslation();
   const dayLabel = useDayLabel();
@@ -572,6 +593,7 @@ export function Thread({
       navigator.clipboard.writeText(m.body).then(done, failed);
     },
     onSaveReply: onSaveReply ? (m) => onSaveReply(m.body) : undefined,
+    reactions,
   };
   const names: ActivityNames = { people, teams, me };
   const items = useMemo(

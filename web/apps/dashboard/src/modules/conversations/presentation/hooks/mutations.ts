@@ -1,10 +1,10 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { type InfiniteData, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 
 import { useContainer } from '@/shared/di/container-context';
 
 import type { BulkRequest } from '../../domain/bulk';
-import type { Conversation, OutgoingMessage, Priority } from '../../domain/conversation';
+import type { Conversation, MessagePage, OutgoingMessage, Priority } from '../../domain/conversation';
 import { CONVERSATIONS_KEY } from './queries';
 
 /** What changes after an action: the detail is replaced, the lists and the thread refetch. */
@@ -127,4 +127,30 @@ export function useBulk() {
 export function useUploadFile(conversationId: string) {
   const c = useContainer();
   return useCallback((file: File) => c.conversations.upload(conversationId, file), [c, conversationId]);
+}
+
+/** Puts, changes or removes (emoji "") the person's reaction to a message (spec 0045). */
+export function useSetReaction(id: string) {
+  const c = useContainer();
+  const qc = useQueryClient();
+  const key = [...CONVERSATIONS_KEY, 'messages', id];
+  return useMutation({
+    mutationFn: ({ messageId, emoji }: { messageId: string; emoji: string }) =>
+      c.conversations.setReaction(id, messageId, emoji),
+    onSuccess: (reactions, { messageId }) => {
+      // The answer is the message's reactions: show them at once, the event refetches anyway.
+      qc.setQueryData<InfiniteData<MessagePage>>(key, (old) =>
+        old
+          ? {
+              ...old,
+              pages: old.pages.map((p) => ({
+                ...p,
+                items: p.items.map((m) => (m.id === messageId ? { ...m, reactions } : m)),
+              })),
+            }
+          : old,
+      );
+    },
+    onError: () => void qc.invalidateQueries({ queryKey: key }),
+  });
 }

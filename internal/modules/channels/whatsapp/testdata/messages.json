@@ -21,6 +21,7 @@
               {"from": "5491100000002", "id": "wamid.C1", "timestamp": "1765700004", "type": "contacts", "contacts": [{"name": {"formatted_name": "Carla"}}, {"name": {"formatted_name": "Dani"}}]},
               {"from": "5491100000002", "id": "wamid.B1", "timestamp": "1765700005", "type": "interactive", "interactive": {"type": "button_reply", "button_reply": {"id": "b1", "title": "Sí, confirmo"}}},
               {"from": "5491100000002", "id": "wamid.R1", "timestamp": "1765700006", "type": "reaction", "reaction": {"message_id": "wamid.X", "emoji": "x"}},
+              {"from": "5491100000002", "id": "wamid.R2", "timestamp": "1765700012", "type": "reaction", "reaction": {"message_id": "wamid.X"}},
               {"from": "5491100000002", "id": "wamid.U1", "timestamp": "1765700007", "type": "poll"},
               {"from": "5491100000002", "id": "wamid.A1", "timestamp": "1765700008", "type": "audio", "audio": {"id": "m3"}},
               {"from": "5491100000002", "id": "wamid.V1", "timestamp": "1765700009", "type": "audio", "audio": {"id": "m4", "mime_type": "audio/ogg; codecs=opus", "voice": true}},

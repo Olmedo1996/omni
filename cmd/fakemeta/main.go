@@ -8,6 +8,7 @@
 //	curl -X POST localhost:9099/_fake/inbound -d '{"from":"5491155550000","file":"image","caption":"la factura"}'
 //	curl -X POST localhost:9099/_fake/inbound -d '{"from":"5491155550000","file":"document"}'   # also audio, archive
 //	curl -X POST localhost:9099/_fake/inbound -d '{"from":"5491155550000","latitude":-34.6037,"longitude":-58.3816,"place":"Obelisco","address":"Av. 9 de Julio"}'
+//	curl -X POST localhost:9099/_fake/inbound -d '{"from":"5491155550000","react_to":"<wamid>","emoji":"👍"}'   # "" removes it
 //	curl localhost:9099/_fake/sent
 //	curl -X POST localhost:9099/_fake/token -d '{"ok":false}'   # the token "expires"
 //	curl -X POST localhost:9099/_fake/health -d '{"quality":"RED"}'          # quality drops
@@ -181,6 +182,9 @@ func (f *fake) inbound(w http.ResponseWriter, r *http.Request) {
 		Longitude *float64 `json:"longitude"`
 		Place     string   `json:"place"`
 		Address   string   `json:"address"`
+		// ReactTo and Emoji send a reaction to a message (spec 0045); an empty Emoji removes it.
+		ReactTo string `json:"react_to"`
+		Emoji   string `json:"emoji"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&b); err != nil || b.From == "" {
 		http.Error(w, `send {"from": "5491155550000", "name": "Beto", "text": "Hola"}`, http.StatusBadRequest)
@@ -207,6 +211,9 @@ func (f *fake) inbound(w http.ResponseWriter, r *http.Request) {
 	}
 	if b.Latitude != nil && b.Longitude != nil {
 		in.Type, in.Latitude, in.Longitude, in.Place, in.Address = "location", *b.Latitude, *b.Longitude, b.Place, b.Address
+	}
+	if b.ReactTo != "" {
+		in.Type, in.ReactTo, in.Text = "reaction", b.ReactTo, b.Emoji
 	}
 	body := whatsapptest.Webhook(f.number, []whatsapptest.Inbound{in}, nil)
 	status, err := f.post(r.Context(), body)

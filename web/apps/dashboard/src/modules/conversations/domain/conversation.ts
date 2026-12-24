@@ -1,4 +1,5 @@
 import type { WaitingReason } from '@/modules/assignments';
+import type { Reaction } from './reactions';
 
 // What the inbox screens work with (spec 0015). Plain data: no framework, no HTTP.
 
@@ -171,6 +172,10 @@ export interface ChannelFeatures {
   maxTextLength: number | null;
   /** A mailbox (spec 0035): the composer adds CC, BCC, subject and quoting. */
   email?: boolean;
+  /** The contact sees the company's reactions and reacts (spec 0045). */
+  reactions?: boolean;
+  /** How many days old a message of the contact can be to take a reaction; null for no limit. */
+  reactionMaxAgeDays?: number | null;
 }
 
 /** The window as it stands at `now`: an open one closes on its own at closesAt. */
@@ -256,6 +261,8 @@ export interface Message {
   mentionIds: string[];
   /** The mail side of a message of an email inbox (spec 0035); null or absent otherwise. */
   email?: MessageEmail | null;
+  /** The reactions shown on the message (spec 0045), oldest first; absent means none. */
+  reactions?: Reaction[];
 }
 
 /** Subject, addresses and flags of a mail (spec 0035). Its HTML is read apart. */

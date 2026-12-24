@@ -66,6 +66,12 @@ type ChannelCaps struct {
 	MaxDownloadBytes int64
 	// Email: replies carry a subject, CC, BCC and the thread headers (spec 0035).
 	Email bool
+	// Reactions: the contact sees the company's reactions and reacts (spec 0045);
+	// ReactionsLocal: they live in omni (the widget), nothing is sent; ReactionMaxAge
+	// bounds the age of a message that takes one (0: no limit).
+	Reactions      bool
+	ReactionsLocal bool
+	ReactionMaxAge time.Duration
 }
 
 // Channels is what conversations needs of the providers (integrations, adapted).
@@ -262,10 +268,15 @@ type Deps struct {
 	Assigner   Assigner          // spec 0027; set late with UseAssigner, nil until then
 	Enqueuer   Enqueuer
 	Deliverer  Deliverer
-	Publisher  Publisher
-	Inboxes    Inboxes
-	Contacts   Contacts
-	Teams      Teams // nil in processes that never list nor hand over (the worker)
+	// Reactions, ReactionJobs and Reactor are reactions to messages (spec 0045); with
+	// Reactions nil no message shows or takes one. The worker needs Reactor.
+	Reactions    ReactionRepository
+	ReactionJobs ReactionEnqueuer
+	Reactor      Reactor
+	Publisher    Publisher
+	Inboxes      Inboxes
+	Contacts     Contacts
+	Teams        Teams // nil in processes that never list nor hand over (the worker)
 	// Channels is nil in processes that never send nor show a conversation (the worker):
 	// then no channel has capabilities.
 	Channels Channels

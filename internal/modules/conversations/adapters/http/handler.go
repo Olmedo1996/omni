@@ -35,6 +35,7 @@ type UseCases interface {
 	Assign(ctx context.Context, id, assignee uuid.UUID, version int32) (app.View, error)
 	Send(ctx context.Context, conversation uuid.UUID, in app.SendInput) (domain.Message, bool, error)
 	EmailHTML(ctx context.Context, conversation, message uuid.UUID) (string, bool, error)
+	React(ctx context.Context, conversation, message uuid.UUID, emoji string) ([]domain.Reaction, error)
 	Messages(ctx context.Context, conversation uuid.UUID, before int64, limit int) ([]domain.Message, bool, error)
 	SetPriority(ctx context.Context, id uuid.UUID, p domain.Priority, version int32) (app.View, error)
 	SetTags(ctx context.Context, id uuid.UUID, tags []string) (app.View, error)
@@ -65,6 +66,12 @@ func ToHTTP(err error) error {
 		return e
 	}
 	if e, ok := listfilter.HTTPError(err); ok {
+		return e
+	}
+	var unavailable *domain.ReactionUnavailableError
+	if errors.As(err, &unavailable) {
+		e := httpx.NewError(http.StatusUnprocessableEntity, "reaction_unavailable", "This message cannot take a reaction now.")
+		e.Meta = map[string]string{"reason": unavailable.Reason}
 		return e
 	}
 	for _, m := range []struct {
@@ -99,6 +106,7 @@ func ToHTTP(err error) error {
 		{domain.ErrAttachmentNotAvailable, http.StatusConflict, "attachment_not_available", "A file is not one of your uploads here, or was already sent. Upload it again."},
 		{domain.ErrAttachmentNotSupported, http.StatusUnprocessableEntity, "attachment_not_supported_by_channel", "This channel cannot send one of the files (too large or of a type it does not take)."},
 		{domain.ErrInvalidMention, http.StatusUnprocessableEntity, "invalid_mention", "A note may mention at most 10 people who can see the conversation; other messages mention nobody."},
+		{domain.ErrInvalidReaction, http.StatusUnprocessableEntity, "invalid_reaction", "A reaction is one emoji."},
 		{domain.ErrEmailFieldsNotAllowed, http.StatusUnprocessableEntity, "email_fields_not_allowed", "CC, BCC and subject are only for replies in an email inbox."},
 	} {
 		if errors.Is(err, m.err) {
@@ -183,6 +191,13 @@ func toConversation(v app.View) Conversation {
 		if c.Email {
 			email := true
 			out.Channel.Email = &email
+		}
+		if c.Reactions {
+			reactions := true
+			out.Channel.Reactions = &reactions
+			if days := int(c.ReactionMaxAge.Hours() / 24); days > 0 {
+				out.Channel.ReactionMaxAgeDays = &days
+			}
 		}
 	}
 	if w := v.Visitor; w != nil {
@@ -389,7 +404,35 @@ func toMessage(m domain.Message) Message {
 		CreatedAt: m.CreatedAt, ContentType: MessageContentType(content), TemplateName: m.TemplateName,
 		TemplateLanguage: m.TemplateLanguage, Attachments: toAttachments(m.Attachments), Location: toLocation(m.Location),
 		MentionIds: toMentions(m.MentionIDs), SenderLabel: m.SenderLabel, Email: toMessageEmail(m.Email),
+		Reactions: toReactions(m.Reactions),
 	}
+}
+
+// toReactions is nil for none, so a message without reactions leaves the field out.
+func toReactions(rs []domain.Reaction) *[]MessageReaction {
+	if len(rs) == 0 {
+		return nil
+	}
+	out := ReactionsOut(rs)
+	return &out
+}
+
+// ReactionsOut is the reactions of a message as the API shows them (spec 0045).
+func ReactionsOut(rs []domain.Reaction) []MessageReaction {
+	out := make([]MessageReaction, 0, len(rs))
+	for _, r := range rs {
+		mr := MessageReaction{Emoji: r.Emoji, Actor: MessageReactionActor(r.Actor), ReactedAt: r.ReactedAt, UserId: r.UserID}
+		if r.Delivery != "" {
+			d := MessageReactionDelivery(r.Delivery)
+			mr.Delivery = &d
+		}
+		if r.FailureCode != "" {
+			c := r.FailureCode
+			mr.FailureCode = &c
+		}
+		out = append(out, mr)
+	}
+	return out
 }
 
 func toMessageEmail(e *domain.MessageEmail) *MessageEmail {
@@ -524,6 +567,18 @@ func (s *Server) GetConversationMessageEmail(ctx context.Context, req GetConvers
 		return nil, ToHTTP(err)
 	}
 	return GetConversationMessageEmail200JSONResponse{Html: html, HasRemoteImages: remote}, nil
+}
+
+// SetConversationMessageReaction implements PUT /api/v1/conversations/{id}/messages/{message_id}/reaction.
+func (s *Server) SetConversationMessageReaction(ctx context.Context, req SetConversationMessageReactionRequestObject) (SetConversationMessageReactionResponseObject, error) {
+	if req.Body == nil {
+		return nil, httpx.BadRequest("A JSON body is required.")
+	}
+	rs, err := s.uc.React(ctx, req.Id, req.MessageId, req.Body.Emoji)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return SetConversationMessageReaction200JSONResponse{Reactions: ReactionsOut(rs)}, nil
 }
 
 // ClaimConversation implements POST /api/v1/conversations/{id}/claim.

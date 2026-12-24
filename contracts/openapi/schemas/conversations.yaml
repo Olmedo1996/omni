@@ -159,6 +159,16 @@ ChannelFeatures:
         Spec 0035. A mailbox: a reply takes the email options (CC, BCC, subject, quote) and messages carry their mail
         side. Absent on other channels.
       x-omitempty: true
+    reactions:
+      type: boolean
+      description: >-
+        Spec 0045. The contact sees the company's reactions to its messages and reacts itself. Absent on other
+        channels, where reactions stay with the team.
+      x-omitempty: true
+    reaction_max_age_days:
+      type: integer
+      description: Spec 0045. How many days old a message of the contact can be to take a reaction; absent when unlimited.
+      x-omitempty: true
 ReplyWindow:
   type: object
   description: >-
@@ -452,6 +462,12 @@ Message:
       nullable: true
       x-omitempty: true
       description: Spec 0035. The mail side of a message of an email inbox.
+    reactions:
+      type: array
+      x-omitempty: true
+      description: Spec 0045. The reactions shown on the message, oldest first.
+      items:
+        $ref: '#/MessageReaction'
     created_at:
       type: string
       format: date-time
@@ -676,3 +692,51 @@ BulkResult:
       description: One per conversation, at the same position as in conversation_ids.
       items:
         $ref: '#/BulkItem'
+
+MessageReaction:
+  type: object
+  description: Spec 0045. One emoji on a message.
+  required: [emoji, actor, reacted_at]
+  properties:
+    emoji:
+      type: string
+    actor:
+      type: string
+      enum: [contact, business, user]
+      description: >-
+        contact is the contact's; business is the company's, sent to the contact (one per message); user is one
+        person's of the team, seen only in the panel.
+    user_id:
+      type: string
+      format: uuid
+      nullable: true
+      x-omitempty: true
+      description: Who of the team put it (business and user).
+    reacted_at:
+      type: string
+      format: date-time
+    delivery:
+      type: string
+      enum: [pending, sent, failed]
+      x-omitempty: true
+      description: The state of sending the company's reaction to the provider.
+    failure_code:
+      type: string
+      x-omitempty: true
+MessageReactions:
+  type: object
+  required: [reactions]
+  properties:
+    reactions:
+      type: array
+      items:
+        $ref: '#/MessageReaction'
+SetReactionRequest:
+  type: object
+  required: [emoji]
+  additionalProperties: false
+  properties:
+    emoji:
+      type: string
+      maxLength: 32
+      description: One emoji; "" removes the reaction.

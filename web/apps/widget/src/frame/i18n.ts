@@ -54,6 +54,10 @@ const es = {
   'files.notAccepted': 'Este tipo de archivo no se puede enviar.',
   'files.disabled': 'Este chat no acepta archivos.',
   'files.storage': 'No se pudo guardar el archivo. Inténtalo más tarde.',
+  'reactions.add': 'Reaccionar al mensaje',
+  'reactions.with': 'Reaccionar con {emoji}',
+  'reactions.yours': '{emoji}: tu reacción',
+  'reactions.agent': '{emoji}: reacción del equipo',
 } as const;
 
 export type MessageKey = keyof typeof es;
@@ -112,6 +116,10 @@ const en: Record<MessageKey, string> = {
   'files.notAccepted': 'This kind of file cannot be sent.',
   'files.disabled': 'This chat does not take files.',
   'files.storage': 'The file could not be saved. Try again later.',
+  'reactions.add': 'React to the message',
+  'reactions.with': 'React with {emoji}',
+  'reactions.yours': '{emoji}: your reaction',
+  'reactions.agent': '{emoji}: reaction from the team',
 };
 
 export type Locale = 'es' | 'en';

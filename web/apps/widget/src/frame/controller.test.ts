@@ -38,6 +38,7 @@ function setup(opts: { visible?: boolean } = {}) {
     identify: vi.fn<Api['identify']>(async () => ({ ...visitor, verified: true })),
     seen: vi.fn<Api['seen']>(async () => {}),
     typing: vi.fn<Api['typing']>(async () => {}),
+    react: vi.fn<Api['react']>(async () => {}),
     resolve: vi.fn<Api['resolve']>(async () => {}),
     revoke: vi.fn<Api['revoke']>(async () => {}),
     upload: vi.fn<Api['upload']>(async (f) => ({
@@ -133,6 +134,26 @@ describe('Controller', () => {
     expect(c.state.messages[0]?.local).toBeUndefined();
     expect(c.state.conversation).toEqual({ id: 'c1', resolved: false });
     expect(sockets).toHaveLength(1);
+  });
+
+  it('reacts to an agent message at once, and the same emoji takes it off (spec 0045)', async () => {
+    const { c, api, init } = setup();
+    api.thread.mockResolvedValue(
+      thread([{ ...message(1, 'visitor'), reactions: [{ emoji: '👍', from: 'agent' }] }, message(2, 'agent')]),
+    );
+    await init({}, { has_conversation: true });
+    await vi.waitFor(() => expect(c.state.messages).toHaveLength(2));
+    expect(c.state.messages[0]?.reactions).toEqual([{ emoji: '👍', from: 'agent' }]);
+
+    await c.react('id-1', '❤️');
+    expect(api.react).not.toHaveBeenCalled();
+
+    await c.react('id-2', '❤️');
+    expect(api.react).toHaveBeenLastCalledWith('id-2', '❤️');
+    expect(c.state.messages[1]?.reactions).toEqual([{ emoji: '❤️', from: 'visitor' }]);
+    await c.react('id-2', '❤️');
+    expect(api.react).toHaveBeenLastCalledWith('id-2', '');
+    expect(c.state.messages[1]?.reactions).toEqual([]);
   });
 
   it('marks a failed message and retries it with the same id', async () => {

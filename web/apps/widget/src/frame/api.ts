@@ -23,6 +23,14 @@ export interface ApiMessage {
   status: string;
   created_at: string;
   attachments?: ApiFile[];
+  /** Reactions to the message (spec 0045): the visitor's own and the company's. */
+  reactions?: ApiReaction[];
+}
+
+/** One reaction to a message, seen from the visitor's side (spec 0045). */
+export interface ApiReaction {
+  emoji: string;
+  from: 'visitor' | 'agent';
 }
 
 export interface ApiThread {
@@ -65,6 +73,8 @@ export interface Api {
   identify(user: { identifier: string; identifierHash: string } & ContactFields): Promise<VisitorState>;
   seen(seq: number): Promise<void>;
   typing(on: boolean): Promise<void>;
+  /** Puts the visitor's reaction on an agent's message; '' takes it off (spec 0045). */
+  react(messageId: string, emoji: string): Promise<void>;
   resolve(): Promise<void>;
   revoke(): Promise<void>;
 }
@@ -119,6 +129,7 @@ export function createApi(base: string, credentials: () => { key: string; token:
       }),
     seen: (seq) => call('POST', '/seen', { seq }),
     typing: (on) => call('POST', '/typing', { typing: on }),
+    react: (id, emoji) => call('PUT', `/messages/${encodeURIComponent(id)}/reaction`, { emoji }),
     resolve: () => call('POST', '/conversation/resolve'),
     revoke: () => call('POST', '/session/revoke'),
   };

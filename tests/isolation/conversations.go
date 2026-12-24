@@ -49,6 +49,10 @@ func conversationsModule() Module {
 			// Spec 0035: the HTML of a mail of another company is a 404, like a missing one.
 			{ID: "getConversationMessageEmail", Class: Tenant, PathIDs: map[string]Ref{
 				"id": conv, "message_id": Ref(func(c Company) uuid.UUID { return c.MessageID })}},
+			// Spec 0045: a reaction to a message of another company is a 404.
+			{ID: "setConversationMessageReaction", Class: Tenant, PathIDs: map[string]Ref{
+				"id": conv, "message_id": Ref(func(c Company) uuid.UUID { return c.ReactedNoteID })},
+				Body: func(Company) map[string]any { return map[string]any{"emoji": "🎉"} }},
 			{ID: "resolveConversation", Class: Tenant, PathIDs: map[string]Ref{"id": conv}, Headers: ifMatch},
 			{ID: "reopenConversation", Class: Tenant, PathIDs: map[string]Ref{"id": resolved}, Headers: ifMatch},
 			{ID: "markConversationRead", Class: Tenant, PathIDs: map[string]Ref{"id": conv},
@@ -88,6 +92,10 @@ func conversationsModule() Module {
 				Args: func(argsTenant uuid.UUID, object Company) river.JobArgs {
 					return cvjobs.DeliverArgs{Tenant: argsTenant, Message: object.MessageID}
 				}},
+			{Kind: "conversations.send_reaction", Class: TenantJob, NoEmail: true,
+				Args: func(argsTenant uuid.UUID, object Company) river.JobArgs {
+					return cvjobs.ReactArgs{Tenant: argsTenant, Message: object.MessageID}
+				}},
 			{Kind: "conversations.purge_bulk_operations", Class: SystemJob},
 			// Global: it lists the companies with snoozed conversations due, then wakes them
 			// inside each one (spec 0031).
@@ -113,7 +121,12 @@ func seedConversations(e *testkit.Env, c *Company) {
 		VALUES ($1, $2, $3, 1, 'outgoing', 'message', 'hello', 'user', 'iso-seed', 'pending')`, c.MessageID, c.ID, c.ConversationID)
 	e.Exec(`INSERT INTO message_emails (message_id, tenant_id, subject, to_addresses, html)
 		VALUES ($1, $2, $3, '{}', '<p>hello</p>')`, c.MessageID, c.ID, c.Mark+" subject")
-	e.Exec(`UPDATE conversations SET last_seq = 1 WHERE id = $1`, c.ConversationID)
+	c.ReactedNoteID = id.New()
+	e.Exec(`INSERT INTO messages (id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, delivery_status)
+		VALUES ($1, $2, $3, 2, 'outgoing', 'note', 'for the team', 'user', $4, 'iso-note-seed', 'none')`, c.ReactedNoteID, c.ID, c.ConversationID, c.AdminID)
+	e.Exec(`INSERT INTO message_reactions (id, tenant_id, message_id, conversation_id, actor, user_id, owner_id, emoji, reacted_at, updated_at)
+		VALUES ($1, $2, $3, $4, 'user', $5, $5, '👍', now(), now())`, id.New(), c.ID, c.ReactedNoteID, c.ConversationID, c.AdminID)
+	e.Exec(`UPDATE conversations SET last_seq = 2 WHERE id = $1`, c.ConversationID)
 	e.Exec(`INSERT INTO conversation_events (id, tenant_id, conversation_id, kind, actor_type) VALUES ($1, $2, $3, 'created', 'contact')`,
 		id.New(), c.ID, c.ConversationID)
 	e.Exec(`INSERT INTO conversation_tags (tenant_id, conversation_id, tag) VALUES ($1, $2, 'seed')`, c.ID, c.ConversationID)
