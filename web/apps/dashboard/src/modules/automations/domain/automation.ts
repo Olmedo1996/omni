@@ -151,6 +151,8 @@ export const ACTION_TYPES = [
   'snooze',
   // Spec 0034: applies an SLA policy.
   'apply_sla',
+  // Spec 0040: the AI chooses existing tags and a priority, in a job after the rule.
+  'ai_classify',
 ] as const;
 export type ActionType = (typeof ACTION_TYPES)[number];
 
@@ -220,7 +222,8 @@ export type Outcome = (typeof OUTCOMES)[number];
 export interface ActionResult {
   index: number;
   type: ActionType;
-  result: 'applied' | 'unchanged' | 'skipped';
+  /** queued: an AI classification waiting for its job (spec 0040). */
+  result: 'applied' | 'unchanged' | 'skipped' | 'queued';
   reason: string | null;
 }
 

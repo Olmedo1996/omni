@@ -63,6 +63,8 @@ export const automations = {
     teamNone: 'No team',
     user: 'Person',
     policy: 'SLA policy',
+    aiClassifyHint:
+      'The AI adds up to 3 tags the company already uses (without removing anyone’s) and a priority. It uses the classification model of Settings → AI and counts toward its budget.',
     snoozeFor: 'Snooze',
     hours: 'Hours',
     nextOpening: 'Until the inbox opens',
@@ -129,6 +131,7 @@ export const automations = {
     resolve: 'Resolve',
     snooze: 'Snooze',
     apply_sla: 'Apply SLA',
+    ai_classify: 'Classify with AI',
   },
   slaTargets: { first_response: 'First response', next_response: 'Next response', resolution: 'Resolution' },
   test: {
@@ -153,7 +156,7 @@ export const automations = {
       skipped_depth: 'Cut: too many rules in a chain',
       skipped_rate: 'Cut: it already acted 5 times this hour on the conversation',
     },
-    results: { applied: 'done', unchanged: 'already so', skipped: 'not possible' },
+    results: { applied: 'done', unchanged: 'already so', skipped: 'not possible', queued: 'in progress' },
     reasons: {
       forbidden: 'not allowed',
       not_assignable: 'the person cannot work this inbox',
@@ -165,6 +168,11 @@ export const automations = {
       invalid: 'invalid value',
       no_opening: 'the inbox has no opening hours',
       unknown_policy: 'the SLA policy does not exist or is archived',
+      ai_not_configured: 'the AI has no model to classify',
+      ai_disabled: 'the AI is turned off',
+      ai_budget_reached: 'the monthly AI budget is used up',
+      ai_provider_error: 'the AI provider did not answer',
+      ai_no_result: 'the AI chose nothing usable',
     },
     loadError: 'The history could not be loaded.',
   },

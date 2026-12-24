@@ -3520,6 +3520,7 @@ export const AutomationActionType = {
   resolve: 'resolve',
   snooze: 'snooze',
   apply_sla: 'apply_sla',
+  ai_classify: 'ai_classify',
 } as const;
 
 export type AutomationActionPriority = typeof AutomationActionPriority[keyof typeof AutomationActionPriority];
@@ -3541,7 +3542,7 @@ export const AutomationActionUntil = {
 } as const;
 
 /**
- * One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze; policy_id for apply_sla (spec 0034).
+ * One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze; policy_id for apply_sla (spec 0034). ai_classify takes nothing: the AI adds at most 3 of the company's tags and sets a priority, in a job after the rule (spec 0040).
  */
 export interface AutomationAction {
   type: AutomationActionType;
@@ -3674,6 +3675,9 @@ export interface AutomationTestResult {
   items: AutomationTestMatch[];
 }
 
+/**
+ * queued is an ai_classify waiting for its job (spec 0040).
+ */
 export type AutomationActionResultResult = typeof AutomationActionResultResult[keyof typeof AutomationActionResultResult];
 
 
@@ -3681,6 +3685,7 @@ export const AutomationActionResultResult = {
   applied: 'applied',
   unchanged: 'unchanged',
   skipped: 'skipped',
+  queued: 'queued',
 } as const;
 
 /**
@@ -3700,12 +3705,18 @@ export const AutomationActionResultReason = {
   invalid: 'invalid',
   no_opening: 'no_opening',
   unknown_policy: 'unknown_policy',
+  ai_not_configured: 'ai_not_configured',
+  ai_disabled: 'ai_disabled',
+  ai_budget_reached: 'ai_budget_reached',
+  ai_provider_error: 'ai_provider_error',
+  ai_no_result: 'ai_no_result',
 } as const;
 
 export interface AutomationActionResult {
   /** @minimum 0 */
   index: number;
   type: AutomationActionType;
+  /** queued is an ai_classify waiting for its job (spec 0040). */
   result: AutomationActionResultResult;
   /** Why a skipped action could not be applied. */
   reason?: AutomationActionResultReason;

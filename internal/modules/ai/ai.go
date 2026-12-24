@@ -221,3 +221,40 @@ type Knowledge = app.Knowledge
 // UseKnowledge sets the knowledge base the suggested replies read; the knowledge module is
 // wired after this one because it uses its embeddings. Call it before serving.
 func (m *Module) UseKnowledge(k Knowledge) { m.svc.UseKnowledge(k) }
+
+// Why a classification for a rule could not be made (spec 0040): the reasons the history of
+// the rule shows for its skipped step.
+const (
+	ClassifyNotConfigured = "ai_not_configured"
+	ClassifyDisabled      = "ai_disabled"
+	ClassifyBudget        = "ai_budget_reached"
+	ClassifyProvider      = "ai_provider_error"
+	ClassifyEmpty         = "ai_no_result"
+)
+
+// Classify chooses, for the rule, at most 3 of tags and a priority ("" or "none" = keep) for
+// the conversation, with the company of ctx (a job's). reason is set, with a nil error, when
+// the AI is not available or did not answer; other errors may be retried.
+func (m *Module) Classify(ctx context.Context, conversation, rule uuid.UUID, key string, tags []string) (chosen []string, priority, reason string, err error) {
+	c, err := m.svc.Classify(ctx, conversation, rule, key, tags)
+	var ve *domain.ValidationError
+	var pe *domain.ProviderError
+	switch {
+	case errors.Is(err, domain.ErrNotConfigured):
+		return nil, "", ClassifyNotConfigured, nil
+	case errors.Is(err, domain.ErrDisabled):
+		return nil, "", ClassifyDisabled, nil
+	case errors.Is(err, domain.ErrBudgetReached):
+		return nil, "", ClassifyBudget, nil
+	case errors.As(err, &pe):
+		return nil, "", ClassifyProvider, nil
+	case errors.As(err, &ve), errors.Is(err, domain.ErrNotFound):
+		return nil, "", ClassifyEmpty, nil
+	case err != nil:
+		return nil, "", "", err
+	}
+	if len(c.Tags) == 0 && (c.Priority == "" || c.Priority == "none") {
+		return nil, "", ClassifyEmpty, nil
+	}
+	return c.Tags, c.Priority, "", nil
+}

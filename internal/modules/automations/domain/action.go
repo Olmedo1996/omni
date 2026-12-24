@@ -27,6 +27,9 @@ const (
 	ActionSnooze      ActionType = "snooze"
 	// ActionApplySLA applies an SLA policy (spec 0034).
 	ActionApplySLA ActionType = "apply_sla"
+	// ActionAIClassify lets the AI choose existing tags and a priority (spec 0040). It runs in
+	// a job of its own after the rule: its result in the history starts as queued.
+	ActionAIClassify ActionType = "ai_classify"
 )
 
 // SnoozeNextOpening snoozes until the next opening of the inbox's business hours.
@@ -67,7 +70,7 @@ func NormalizeActions(in []Action) ([]Action, error) {
 	}
 	switch {
 	case counts[ActionSendMessage] > 1 || counts[ActionAddNote] > 1 || counts[ActionResolve] > 1 || counts[ActionSnooze] > 1 ||
-		counts[ActionApplySLA] > 1:
+		counts[ActionApplySLA] > 1 || counts[ActionAIClassify] > 1:
 		return nil, invalid("actions", "repeated")
 	case counts[ActionResolve] > 0 && counts[ActionSnooze] > 0:
 		return nil, invalid("actions", "resolve_and_snooze")
@@ -123,7 +126,7 @@ func normalizeAction(a Action) (Action, string) {
 			return Action{}, "required"
 		}
 		return Action{Type: a.Type, PolicyID: a.PolicyID}, ""
-	case ActionUnassign, ActionAutoAssign, ActionResolve:
+	case ActionUnassign, ActionAutoAssign, ActionResolve, ActionAIClassify:
 		return Action{Type: a.Type}, ""
 	case ActionSnooze:
 		switch {
@@ -165,6 +168,13 @@ const (
 	ReasonTooManyTags        = "too_many_tags"
 	ReasonInvalid            = "invalid"
 	ReasonNoOpeningScheduled = "no_opening"
+	// The AI classification (spec 0040): no model, AI off, budget used up, the provider
+	// failed, or nothing usable came back.
+	ReasonAINotConfigured = "ai_not_configured"
+	ReasonAIDisabled      = "ai_disabled"
+	ReasonAIBudget        = "ai_budget_reached"
+	ReasonAIProvider      = "ai_provider_error"
+	ReasonAINoResult      = "ai_no_result"
 )
 
 // Outcomes of a run (§8).
@@ -190,4 +200,6 @@ const (
 	ResultApplied   = "applied"
 	ResultUnchanged = "unchanged"
 	ResultSkipped   = "skipped"
+	// ResultQueued is an AI classification waiting for its job (spec 0040).
+	ResultQueued = "queued"
 )

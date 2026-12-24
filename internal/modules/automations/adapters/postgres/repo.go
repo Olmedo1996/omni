@@ -266,6 +266,36 @@ func (Repo) InsertRun(ctx context.Context, r app.RunRecord) (bool, error) {
 	return n == 1, err
 }
 
+// RunDetails implements app.Repository.
+func (Repo) RunDetails(ctx context.Context, id uuid.UUID) ([]domain.ActionResult, error) {
+	raw, err := run(ctx, "run details", func(ctx context.Context, q *sqlcgen.Queries, t uuid.UUID) ([]byte, error) {
+		return q.GetRunDetailsForUpdate(ctx, sqlcgen.GetRunDetailsForUpdateParams{TenantID: t, ID: id})
+	})
+	if err != nil {
+		return nil, err
+	}
+	var out []domain.ActionResult
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return nil, fmt.Errorf("automations: run details: %w", err)
+	}
+	return out, nil
+}
+
+// SetRunDetails implements app.Repository.
+func (Repo) SetRunDetails(ctx context.Context, id uuid.UUID, details []domain.ActionResult) error {
+	raw, err := json.Marshal(details)
+	if err != nil {
+		return err
+	}
+	n, err := run(ctx, "set run details", func(ctx context.Context, q *sqlcgen.Queries, t uuid.UUID) (int64, error) {
+		return q.SetRunDetails(ctx, sqlcgen.SetRunDetailsParams{TenantID: t, ID: id, Details: raw})
+	})
+	if err == nil && n == 0 {
+		return domain.ErrNotFound
+	}
+	return err
+}
+
 // ActedSince implements app.Repository.
 func (Repo) ActedSince(ctx context.Context, rule, conversation uuid.UUID, since time.Time) (int, error) {
 	n, err := run(ctx, "acted since", func(ctx context.Context, q *sqlcgen.Queries, t uuid.UUID) (int64, error) {

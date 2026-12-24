@@ -12,6 +12,41 @@ import (
 	"github.com/google/uuid"
 )
 
+const companyTags = `-- name: CompanyTags :many
+SELECT tag FROM conversation_tags
+WHERE tenant_id = $1
+GROUP BY tag
+ORDER BY count(*) DESC, tag
+LIMIT $2
+`
+
+type CompanyTagsParams struct {
+	TenantID uuid.UUID
+	Max      int32
+}
+
+// The most used tags of the company, over every inbox (spec 0040: what AI classification
+// may choose from).
+func (q *Queries) CompanyTags(ctx context.Context, arg CompanyTagsParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, companyTags, arg.TenantID, arg.Max)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var tag string
+		if err := rows.Scan(&tag); err != nil {
+			return nil, err
+		}
+		items = append(items, tag)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const countConversationAttribute = `-- name: CountConversationAttribute :one
 SELECT count(*) FROM conversations
 WHERE tenant_id = $1 AND custom_attributes @? ($2::text)::jsonpath

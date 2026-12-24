@@ -252,7 +252,7 @@ function toRun(res: Res, r: unknown): Run {
       isRec(a) &&
       num(a.index) &&
       oneOf<ActionType>(ACTION_TYPES, a.type) &&
-      (a.result === 'applied' || a.result === 'unchanged' || a.result === 'skipped')
+      (a.result === 'applied' || a.result === 'unchanged' || a.result === 'skipped' || a.result === 'queued')
         ? [{ index: a.index, type: a.type, result: a.result, reason: str(a.reason) ? a.reason : null }]
         : [],
     ),

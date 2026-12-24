@@ -62,6 +62,8 @@ export const automations = {
     teamNone: 'Sin equipo',
     user: 'Persona',
     policy: 'Política de SLA',
+    aiClassifyHint:
+      'La IA agrega hasta 3 etiquetas que la empresa ya usa (sin quitar las que puso alguien) y una prioridad. Usa el modelo de clasificar de Ajustes → IA y cuenta en su presupuesto.',
     snoozeFor: 'Posponer',
     hours: 'Horas',
     nextOpening: 'Hasta que abra la bandeja',
@@ -128,6 +130,7 @@ export const automations = {
     resolve: 'Resolver',
     snooze: 'Posponer',
     apply_sla: 'Aplicar SLA',
+    ai_classify: 'Clasificar con IA',
   },
   slaTargets: { first_response: 'Primera respuesta', next_response: 'Siguiente respuesta', resolution: 'Resolución' },
   test: {
@@ -152,7 +155,7 @@ export const automations = {
       skipped_depth: 'Cortada: demasiadas reglas en cadena',
       skipped_rate: 'Cortada: ya actuó 5 veces esta hora en la conversación',
     },
-    results: { applied: 'hecho', unchanged: 'ya estaba así', skipped: 'no se pudo' },
+    results: { applied: 'hecho', unchanged: 'ya estaba así', skipped: 'no se pudo', queued: 'en curso' },
     reasons: {
       forbidden: 'sin permiso',
       not_assignable: 'la persona no puede atender esta bandeja',
@@ -164,6 +167,11 @@ export const automations = {
       invalid: 'dato no válido',
       no_opening: 'la bandeja no tiene horario de apertura',
       unknown_policy: 'la política de SLA no existe o está archivada',
+      ai_not_configured: 'la IA no tiene un modelo para clasificar',
+      ai_disabled: 'la IA está apagada',
+      ai_budget_reached: 'se alcanzó el presupuesto de IA del mes',
+      ai_provider_error: 'el proveedor de IA no respondió',
+      ai_no_result: 'la IA no eligió nada que sirva',
     },
     loadError: 'No se pudo cargar el historial.',
   },

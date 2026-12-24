@@ -60,6 +60,11 @@ func (e AutomationActionUntil) Valid() bool {
 
 // Defines values for AutomationActionResultReason.
 const (
+	AutomationActionResultReasonAiBudgetReached      AutomationActionResultReason = "ai_budget_reached"
+	AutomationActionResultReasonAiDisabled           AutomationActionResultReason = "ai_disabled"
+	AutomationActionResultReasonAiNoResult           AutomationActionResultReason = "ai_no_result"
+	AutomationActionResultReasonAiNotConfigured      AutomationActionResultReason = "ai_not_configured"
+	AutomationActionResultReasonAiProviderError      AutomationActionResultReason = "ai_provider_error"
 	AutomationActionResultReasonContactBlocked       AutomationActionResultReason = "contact_blocked"
 	AutomationActionResultReasonConversationResolved AutomationActionResultReason = "conversation_resolved"
 	AutomationActionResultReasonForbidden            AutomationActionResultReason = "forbidden"
@@ -75,6 +80,16 @@ const (
 // Valid indicates whether the value is a known member of the AutomationActionResultReason enum.
 func (e AutomationActionResultReason) Valid() bool {
 	switch e {
+	case AutomationActionResultReasonAiBudgetReached:
+		return true
+	case AutomationActionResultReasonAiDisabled:
+		return true
+	case AutomationActionResultReasonAiNoResult:
+		return true
+	case AutomationActionResultReasonAiNotConfigured:
+		return true
+	case AutomationActionResultReasonAiProviderError:
+		return true
 	case AutomationActionResultReasonContactBlocked:
 		return true
 	case AutomationActionResultReasonConversationResolved:
@@ -103,6 +118,7 @@ func (e AutomationActionResultReason) Valid() bool {
 // Defines values for AutomationActionResultResult.
 const (
 	Applied   AutomationActionResultResult = "applied"
+	Queued    AutomationActionResultResult = "queued"
 	Skipped   AutomationActionResultResult = "skipped"
 	Unchanged AutomationActionResultResult = "unchanged"
 )
@@ -111,6 +127,8 @@ const (
 func (e AutomationActionResultResult) Valid() bool {
 	switch e {
 	case Applied:
+		return true
+	case Queued:
 		return true
 	case Skipped:
 		return true
@@ -125,6 +143,7 @@ func (e AutomationActionResultResult) Valid() bool {
 const (
 	AddNote     AutomationActionType = "add_note"
 	AddTags     AutomationActionType = "add_tags"
+	AiClassify  AutomationActionType = "ai_classify"
 	ApplySla    AutomationActionType = "apply_sla"
 	Assign      AutomationActionType = "assign"
 	AutoAssign  AutomationActionType = "auto_assign"
@@ -143,6 +162,8 @@ func (e AutomationActionType) Valid() bool {
 	case AddNote:
 		return true
 	case AddTags:
+		return true
+	case AiClassify:
 		return true
 	case ApplySla:
 		return true
@@ -370,7 +391,7 @@ func (e BusinessDayMode) Valid() bool {
 	}
 }
 
-// AutomationAction One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze; policy_id for apply_sla (spec 0034).
+// AutomationAction One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze; policy_id for apply_sla (spec 0034). ai_classify takes nothing: the AI adds at most 3 of the company's tags and sets a priority, in a job after the rule (spec 0040).
 type AutomationAction struct {
 	Body     *string                   `json:"body,omitempty"`
 	Hours    *int                      `json:"hours,omitempty"`
@@ -395,14 +416,16 @@ type AutomationActionResult struct {
 
 	// Reason Why a skipped action could not be applied.
 	Reason *AutomationActionResultReason `json:"reason,omitempty"`
-	Result AutomationActionResultResult  `json:"result"`
-	Type   AutomationActionType          `json:"type"`
+
+	// Result queued is an ai_classify waiting for its job (spec 0040).
+	Result AutomationActionResultResult `json:"result"`
+	Type   AutomationActionType         `json:"type"`
 }
 
 // AutomationActionResultReason Why a skipped action could not be applied.
 type AutomationActionResultReason string
 
-// AutomationActionResultResult defines model for AutomationActionResult.Result.
+// AutomationActionResultResult queued is an ai_classify waiting for its job (spec 0040).
 type AutomationActionResultResult string
 
 // AutomationActionType defines model for AutomationActionType.

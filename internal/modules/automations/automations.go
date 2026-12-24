@@ -62,6 +62,14 @@ type SLA interface {
 	PolicyExists(ctx context.Context, policy uuid.UUID) (bool, error)
 }
 
+// Classifier is the AI module (spec 0040), which may be wired after this one: set with
+// UseClassifier. It chooses at most 3 of tags and a priority for the conversation, with the
+// company of ctx and outside any transaction; reason is a skip reason (ai_not_configured,
+// ai_disabled, ai_budget_reached, ai_provider_error, ai_no_result) with a nil error.
+type Classifier interface {
+	Classify(ctx context.Context, conversation, rule uuid.UUID, key string, tags []string) (chosen []string, priority, reason string, err error)
+}
+
 // Module wires the use cases and adapters of automation.
 type Module struct {
 	svc    *app.Service
@@ -114,6 +122,9 @@ func (m *Module) UseSLA(s SLA) {
 	m.sla.s = s
 	m.svc.UseSLA(s)
 }
+
+// UseClassifier connects the AI module (spec 0040): the ai_classify action.
+func (m *Module) UseClassifier(c Classifier) { m.svc.UseClassifier(c) }
 
 // WorkingTime returns how to count the seconds of a span that fall in the business hours of
 // the inbox (spec 0033), in the transaction of ctx. Reports use it.
