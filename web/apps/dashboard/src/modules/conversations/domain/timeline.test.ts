@@ -18,6 +18,7 @@ const act = (id: string, at: number): Activity => ({
   actorLabel: null,
   targetId: null,
   reason: null,
+  rating: null,
   fields: [],
 });
 const shape = (items: ReturnType<typeof buildTimeline>) =>

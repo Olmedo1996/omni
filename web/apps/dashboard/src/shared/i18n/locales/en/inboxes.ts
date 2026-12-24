@@ -35,6 +35,7 @@ export const inboxes = {
     webhooks: 'Webhooks',
     assignment: 'Assignment',
     autoReplies: 'Hours',
+    survey: 'Survey',
     archivedNotice: 'This inbox is archived: its data is kept and it cannot be changed.',
   },
   general: {

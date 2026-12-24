@@ -82,6 +82,7 @@ export const automations = {
     conversation_resolved: 'Se resuelve una conversación',
     conversation_reopened: 'Se reabre una conversación',
     sla_missed: 'Se incumple un objetivo del SLA',
+    csat_received: 'Un cliente responde la encuesta de satisfacción',
   },
   fields: {
     'message.text': 'Texto del mensaje',
@@ -99,6 +100,7 @@ export const automations = {
     business_hours: 'Horario de la bandeja',
     first_conversation: 'Primera conversación del contacto',
     sla_target: 'Objetivo del SLA incumplido',
+    csat_rating: 'Calificación de la encuesta',
   },
   ops: {
     contains_any: 'contiene alguna de',
@@ -133,6 +135,7 @@ export const automations = {
     ai_classify: 'Clasificar con IA',
   },
   slaTargets: { first_response: 'Primera respuesta', next_response: 'Siguiente respuesta', resolution: 'Resolución' },
+  ratings: { r1: '1 · Muy mal', r2: '2 · Mal', r3: '3 · Regular', r4: '4 · Bien', r5: '5 · Excelente' },
   test: {
     run: 'Probar',
     running: 'Probando…',

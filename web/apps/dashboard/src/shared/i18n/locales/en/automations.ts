@@ -83,6 +83,7 @@ export const automations = {
     conversation_resolved: 'A conversation is resolved',
     conversation_reopened: 'A conversation is reopened',
     sla_missed: 'An SLA target is missed',
+    csat_received: 'A customer answers the satisfaction survey',
   },
   fields: {
     'message.text': 'Message text',
@@ -100,6 +101,7 @@ export const automations = {
     business_hours: 'Inbox business hours',
     first_conversation: 'First conversation of the contact',
     sla_target: 'Missed SLA target',
+    csat_rating: 'Survey rating',
   },
   ops: {
     contains_any: 'contains any of',
@@ -134,6 +136,7 @@ export const automations = {
     ai_classify: 'Classify with AI',
   },
   slaTargets: { first_response: 'First response', next_response: 'Next response', resolution: 'Resolution' },
+  ratings: { r1: '1 · Very bad', r2: '2 · Bad', r3: '3 · Okay', r4: '4 · Good', r5: '5 · Excellent' },
   test: {
     run: 'Test',
     running: 'Testing…',

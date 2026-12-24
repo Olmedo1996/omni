@@ -1672,6 +1672,9 @@ export const ConversationEventKind = {
   snoozed: 'snoozed',
   automation_applied: 'automation_applied',
   attributes_changed: 'attributes_changed',
+  csat_sent: 'csat_sent',
+  csat_not_sent: 'csat_not_sent',
+  csat_received: 'csat_received',
 } as const;
 
 export type ConversationEventActorType = typeof ConversationEventActorType[keyof typeof ConversationEventActorType];
@@ -1685,7 +1688,7 @@ export const ConversationEventActorType = {
 } as const;
 
 /**
- * Spec 0027. Why a returned_to_queue happened.
+ * Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5.
  */
 export type ConversationEventReason = typeof ConversationEventReason[keyof typeof ConversationEventReason];
 
@@ -1693,6 +1696,13 @@ export type ConversationEventReason = typeof ConversationEventReason[keyof typeo
 export const ConversationEventReason = {
   owner_unavailable: 'owner_unavailable',
   access_lost: 'access_lost',
+  window_closed: 'window_closed',
+  undeliverable: 'undeliverable',
+  NUMBER_1: '1',
+  NUMBER_2: '2',
+  NUMBER_3: '3',
+  NUMBER_4: '4',
+  NUMBER_5: '5',
 } as const;
 
 export interface ConversationEvent {
@@ -1714,7 +1724,7 @@ export interface ConversationEvent {
      * @nullable
      */
   target_id?: string | null;
-  /** Spec 0027. Why a returned_to_queue happened. */
+  /** Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. */
   reason?: ConversationEventReason;
   /** Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). */
   fields?: string[];

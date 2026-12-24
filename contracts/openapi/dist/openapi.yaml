@@ -11327,6 +11327,9 @@ components:
             - snoozed
             - automation_applied
             - attributes_changed
+            - csat_sent
+            - csat_not_sent
+            - csat_received
         actor_type:
           type: string
           enum:
@@ -11354,8 +11357,15 @@ components:
           enum:
             - owner_unavailable
             - access_lost
+            - window_closed
+            - undeliverable
+            - '1'
+            - '2'
+            - '3'
+            - '4'
+            - '5'
           x-omitempty: true
-          description: Spec 0027. Why a returned_to_queue happened.
+          description: 'Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5.'
         fields:
           type: array
           x-omitempty: true

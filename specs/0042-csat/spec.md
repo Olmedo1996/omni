@@ -113,3 +113,11 @@ Sin flag: cada bandeja empieza con la encuesta apagada. Un PR con backend, pági
 
 ## 15. Preguntas abiertas
 Ninguna.
+
+## 16. Decisiones de implementación
+- 2026-12-24 · La tarjeta para calificar dentro del chat web queda para después: todos los canales, chat web incluido, reciben el mismo mensaje con el enlace a la página pública. Así hay un solo camino que probar y el widget no crece.
+- 2026-12-24 · El mensaje de la encuesta sale como mensaje automático con remitente «csat» (la interfaz lo muestra como «Encuesta») y puede enviarse a una conversación ya resuelta; solo la encuesta tiene ese permiso.
+- 2026-12-24 · El token del enlace lleva la empresa (16 bytes) y 32 bytes al azar, en base64url (64 caracteres); en la base solo se guarda su SHA-256.
+- 2026-12-24 · Las líneas del hilo (`csat_sent`, `csat_not_sent`, `csat_received`) son eventos de la conversación; para `csat_received` el motivo guarda la calificación («1» a «5»), sin el comentario.
+- 2026-12-24 · El CSV de respuestas se arma en el navegador siguiendo el cursor (hasta 10 000 líneas), como el resto de informes.
+- 2026-12-24 · Las encuestas sin respuesta se borran a los 180 días (trabajo diario `csat.purge`); las respondidas se conservan para los informes.
