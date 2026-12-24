@@ -18,7 +18,7 @@ Luego `docker compose up -d`. Sin `OPS_ALERT_EMAIL` los chequeos corren igual y 
 | Chequeo | Falla cuando | Qué hacer |
 |---|---|---|
 | `jobs_discarded` | Un trabajo en segundo plano agotó sus reintentos en la última hora | El correo dice de qué tipo. Mira `docker compose logs worker` |
-| `jobs_stuck` | Hay trabajos esperando hace más de 10 minutos | El `worker` está caído o no da abasto: `docker compose ps` y `docker compose logs worker` |
+| `jobs_stuck` | Hay trabajos esperando hace más de 10 minutos | El `worker` no da abasto o está trabado: `docker compose logs worker` y `docker compose restart worker` |
 | `wal_archive` | Postgres no pudo archivar el WAL (por ejemplo, disco lleno) | Libera espacio y mira `docker compose logs postgres`; sin archivo no se puede volver a un minuto |
 | `backup_age` | La última copia falló, o la última correcta tiene más de 26 horas | Revisa el cron de `./scripts/backup.sh` y su log ([BACKUPS.md](BACKUPS.md)) |
 
@@ -42,4 +42,4 @@ Los objetivos de servicio de [03_ARQUITECTURA](../../plan/03_ARQUITECTURA_ESCALA
 ## Qué no cubre
 
 - **Espacio en disco**: Omni no lo ve desde la base. Ver [BACKUPS.md](BACKUPS.md#qué-no-cubre).
-- **La caída de la base o del servidor entero**: si no corre nada, nada puede avisar. Un monitor externo gratuito que pida `https://tu-dominio/healthz` cada pocos minutos cubre ese caso.
+- **La caída del `worker`, de la base o del servidor entero**: los chequeos corren en el `worker`, así que si no corre nada, nada puede avisar. El compose los reinicia solos (`restart: unless-stopped`); para enterarte de una caída del servidor, un monitor externo gratuito que pida `https://tu-dominio/healthz` cada pocos minutos cubre ese caso.

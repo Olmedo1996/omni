@@ -94,7 +94,7 @@ func stuck(n int) Result {
 		return Result{Name: CheckJobsStuck, State: StateOK}
 	}
 	return Result{Name: CheckJobsStuck, State: StateFailing,
-		Detail: fmt.Sprintf("%d esperan hace más de %d minutos: ¿está corriendo el worker?", n, int(StuckAfter.Minutes()))}
+		Detail: fmt.Sprintf("%d esperan hace más de %d minutos: el worker no da abasto o una cola no se atiende", n, int(StuckAfter.Minutes()))}
 }
 
 func wal(f Facts) Result {
