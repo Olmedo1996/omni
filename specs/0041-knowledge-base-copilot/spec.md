@@ -1,0 +1,118 @@
+# 0041 · Base de conocimiento y copiloto
+
+**Estado:** Approved · **Módulo dueño:** `knowledge` (nuevo); cambios en `ai` (embeddings, copiloto y contexto de las sugerencias) y en `conversations` (panel) · **Fecha:** 2026-12-24
+
+## 1. Problema
+La IA de la spec 0040 solo conoce la conversación: sugiere respuestas sin saber los precios, plazos o políticas de la empresa, y el agente sigue buscando en documentos sueltos. Chatwoot resuelve esto con dos bases que no se hablan (centro de ayuda para clientes y documentos de Captain para la IA), con una clave de la instalación y sin decir qué fuente usó la IA ([investigación](../../docs/research/chatwoot-knowledge-base-copilot.md)).
+
+## 2. Objetivos / No objetivos
+
+### Objetivos
+1. **Base de conocimiento** por empresa con tres tipos de fuente: **artículos** escritos en omni (título y cuerpo Markdown), **FAQ** (pregunta y respuesta) y **páginas web** por URL (se trae el texto principal de esa página).
+2. **Búsqueda** en la base, por significado (embeddings con el modelo de la spec 0040) y por palabras (texto completo de la spec 0032), combinadas.
+3. **Sugerir respuesta con la base**: la sugerencia de la spec 0040 usa los fragmentos más cercanos al último mensaje del cliente y dice qué fuentes usó.
+4. **Copiloto** en la conversación: un chat con la IA sobre esta conversación y la base; responde citando fuentes; «Usar» lleva el texto al cuadro de respuesta. Historial por persona y conversación.
+5. **FAQ desde una conversación**: en una conversación resuelta, «Crear FAQ con IA» propone una pregunta y respuesta que el admin revisa antes de guardar.
+6. **Uso y costo**: embeddings y copiloto cuentan en el presupuesto y en Uso (funciones `embedding` y `copilot`).
+
+### No objetivos
+- Centro de ayuda público (portales, categorías, idiomas, SEO): otra spec, sobre estos mismos artículos.
+- PDF y otros archivos como fuente (segunda etapa de esta spec, con su ADR de extracción de texto).
+- Rastrear un sitio entero: una URL es una página.
+- Que el copiloto haga cambios (etiquetar, asignar, enviar): queda para después, con aprobación.
+- Asistente que responde solo al cliente.
+
+## 3. Actores, tenant y permisos
+- **Admin y supervisor**: crean, editan, publican y borran artículos, FAQ y páginas (permiso nuevo `knowledge.manage`). El admin además elige el modelo de embeddings (spec 0040).
+- **Cualquier miembro**: busca en la base y lee los artículos publicados; usa el copiloto y la sugerencia en las conversaciones donde puede escribir.
+- Un borrador solo lo ven quienes tienen `knowledge.manage`, y la IA nunca lo usa.
+- Todo lleva `tenant_id`; la búsqueda nunca cruza empresas.
+
+## 4. Flujos
+
+### Principal
+1. El admin abre **Conocimiento**, crea el artículo «Envíos y plazos» y lo publica. omni lo divide en fragmentos y calcula sus embeddings en segundo plano; la fila dice «Listo para la IA».
+2. Agrega la página `https://tienda.com/devoluciones`: omni la trae, se queda con el texto principal y la deja «Lista», o «Falló: página no encontrada» con **Reintentar**.
+3. Agrega la FAQ «¿Hacen envíos a Córdoba?» → «Sí, en 48 h».
+4. Un agente abre una conversación donde el cliente pregunta por devoluciones y pulsa **IA → Sugerir respuesta**: la propuesta usa la página de devoluciones y debajo dice «Fuentes: Devoluciones».
+5. Abre **Copiloto** en el panel de la conversación y pregunta «¿Cuánto tarda un envío a Mendoza?»: responde con la FAQ y el artículo, citados con enlace. **Usar** lleva el texto al cuadro de respuesta.
+6. Busca «garantía» en **Conocimiento** y encuentra el artículo aunque diga «cobertura».
+7. En una conversación resuelta, el admin pulsa **Crear FAQ con IA**, revisa la propuesta y la guarda.
+
+### Alternativos y de fallo
+- **Sin modelo de embeddings**: la base funciona y la búsqueda es solo por palabras; la sugerencia y el copiloto usan los fragmentos que encuentre por palabras. Ajustes dice qué falta.
+- **Cambia el modelo de embeddings**: todos los fragmentos se recalculan en segundo plano; mientras tanto se busca por palabras en los que falten.
+- **Página que no responde, muy grande, que no es HTML o de una red privada**: falla con su motivo (`not_found`, `forbidden`, `timeout`, `too_large`, `not_html`, `empty`, `private_network`, `unavailable`).
+- **Presupuesto alcanzado**: los embeddings nuevos esperan (el fragmento queda «pendiente») y el copiloto responde «Se alcanzó el presupuesto de IA del mes».
+- **El copiloto no encuentra nada en la base**: lo dice y responde solo con la conversación.
+
+## 5. Reglas de negocio e invariantes
+- Un artículo tiene título (1–200) y cuerpo (hasta 100 000 caracteres); una FAQ pregunta (1–500) y respuesta (1–5 000); una página URL `https` (o `http` solo con `AI_ALLOW_PRIVATE_NETWORK`), hasta 2 MB de HTML y 100 000 caracteres de texto.
+- Estados de una fuente: `draft`, `published` (artículos y FAQ); las páginas además `fetching`, `ready`, `failed` con motivo.
+- Solo lo publicado o listo entra en la búsqueda de agentes y en la IA.
+- Fragmentos de unos 1 200 caracteres, cortados en párrafos, con 150 de solapamiento; cada uno con el título de su fuente.
+- Como mucho 2 000 fuentes y 20 000 fragmentos por empresa.
+- A la IA van como mucho 5 fragmentos y 6 000 caracteres de la base por llamada, además de la conversación (spec 0040 §5).
+- El copiloto guarda los últimos 20 turnos por persona y conversación, 30 días.
+- Nunca se mandan al proveedor datos del contacto más allá del nombre de pila (spec 0040).
+
+## 6. Concurrencia e idempotencia
+- Guardar un artículo cambia su `version` (409 si cambió) y encola con `InsertTx` el job que recalcula sus fragmentos; el job compara la `version` y deja de trabajar si hay una más nueva.
+- Los embeddings se calculan fuera de transacciones, en tandas de hasta 64 fragmentos, y se guardan solo si el fragmento sigue con el mismo texto (hash) y modelo.
+- La descarga de una página corre en un job único por fuente; dos «Reintentar» seguidos encolan uno.
+- El uso de embeddings registra una fila por tanda con clave `embedding:<fuente>:<version>:<tanda>`.
+
+## 7. Contratos
+- `GET/POST /api/v1/knowledge/sources?kind=&status=&q=`, `GET/PATCH/DELETE /api/v1/knowledge/sources/{id}`, `POST /api/v1/knowledge/sources/{id}/refresh` (páginas).
+- `GET /api/v1/knowledge/search?q=` → fragmentos con fuente, título, extracto y cómo se encontró (`semantic`, `text`, `both`).
+- `POST /api/v1/conversations/{id}/ai/reply` suma `sources` en la respuesta.
+- `GET /api/v1/conversations/{id}/copilot` (historial), `POST /api/v1/conversations/{id}/copilot` `{message, request_id}` → `{text, sources}`, `DELETE` (nuevo chat).
+- `POST /api/v1/conversations/{id}/ai/faq` → `{question, answer}` (propuesta; se guarda con `POST /knowledge/sources`).
+- Errores: los de la spec 0040 y `422 knowledge_limit`, `409 version_conflict`.
+- Realtime: `knowledge.source.changed` a quienes tienen `knowledge.manage` (estado de una página o de sus embeddings).
+
+## 8. Datos
+- Extensión `vector` (pgvector, ya en la imagen de PostgreSQL de omni).
+- `knowledge_sources`: `id, tenant_id, kind (article|faq|page), title, body, url, status, failure, fetched_at, version, created_by, updated_by, timestamps`.
+- `knowledge_chunks`: `id, tenant_id, source_id, position, content, content_hash, search tsvector, embedding vector NULL, embedding_model_id NULL, embedded_at`; índice GIN para texto y búsqueda exacta por coseno filtrada por empresa (sin índice aproximado mientras el tope sea 20 000 fragmentos).
+- `copilot_turns`: `id, tenant_id, conversation_id, user_id, role, content, sources jsonb, created_at`; purga diaria a 30 días.
+- RLS en las tres tablas.
+
+### Referencia Chatwoot y mejoras
+Una sola base en vez de dos; fuentes citadas en cada respuesta; motivo visible cuando una página falla; costo por empresa; búsqueda que funciona sin embeddings.
+
+## 9. UX
+- Menú **Conocimiento** con pestañas Artículos, FAQ y Páginas; buscador arriba; estado de cada fuente («Borrador», «Publicado», «Listo para la IA», «Falló: …»).
+- Editor de artículo con el mismo Markdown del redactor (spec 0039) y vista previa.
+- Panel de la conversación con pestaña **Copiloto**: propuestas de arranque (Resumir, Sugerir respuesta, Buscar en la base), respuestas con sus fuentes como enlaces, **Usar**, **Nuevo chat**, aviso «Hecho por IA: revísalo antes de usarlo».
+- La propuesta de **Sugerir respuesta** muestra «Fuentes: …».
+
+## 10. Observabilidad y auditoría
+Métricas `omni.knowledge.chunks`, `omni.knowledge.fetch` por resultado y `omni.ai.calls` con `copilot`/`embedding`. Nunca se registran textos de la base, preguntas ni respuestas.
+
+## 11. Tests
+Dominio (fragmentado, extracción de texto principal, mezcla de resultados), integración (artículo → fragmentos → embeddings con el proveedor falso → búsqueda; página con el servidor falso; sugerencia con fuentes; copiloto), aislamiento de cada operación y job, concurrencia (dos guardados seguidos no dejan fragmentos viejos), E2E.
+
+## 12. Criterios de aceptación
+- [ ] Dado un artículo publicado, cuando el agente busca un sinónimo, entonces lo encuentra (con modelo de embeddings) o encuentra por palabras (sin él).
+- [ ] Dada una página que no existe, cuando se agrega, entonces queda «Falló: página no encontrada» y **Reintentar** la vuelve a pedir.
+- [ ] Dada una FAQ publicada, cuando el copiloto responde una pregunta sobre ella, entonces la cita como fuente.
+- [ ] Dado un borrador, nunca aparece en la búsqueda de agentes ni en la IA.
+- [ ] Dado el presupuesto alcanzado, el copiloto lo dice y los embeddings esperan.
+
+## 13. Rollout
+Sin flag: aparece con la IA configurada. Tres PR: (1) base, búsqueda y sugerencia con fuentes; (2) copiloto y FAQ desde conversación; (3) PDF.
+
+## 14. Clarificaciones
+- P: ¿Quién aprueba las recomendaciones? → R: Diego pidió que las revise y apruebe yo y siga a desarrollo (2026-12-24). Revisadas el mismo día:
+  1. Una sola base para clientes y para la IA, en vez de las dos de Chatwoot.
+  2. Fuentes: artículos, FAQ y páginas web en esta etapa; PDF en la tercera, con su ADR.
+  3. Una URL es una página, sin rastrear el sitio: rastrear trae ruido y es el fallo más reportado.
+  4. Búsqueda combinada, que funciona sin modelo de embeddings.
+  5. Búsqueda exacta por coseno, sin índice aproximado, con tope de 20 000 fragmentos por empresa: más simple y exacta a este tamaño. **Ajustada:** se agrega el tope a la spec para que el costo de la búsqueda quede acotado.
+  6. El copiloto solo lee y propone texto; las acciones con aprobación quedan para otra spec.
+  7. Historial del copiloto 30 días.
+  8. Gestionan la base admin y supervisor (`knowledge.manage`); todos buscan.
+
+## 15. Preguntas abiertas
+Ninguna.
