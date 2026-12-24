@@ -48,7 +48,11 @@ const dateOrNull = (v: unknown): Date | null => (typeof v === 'string' && v !== 
 const oneOf = <T extends string>(list: readonly T[], v: unknown, fallback: T): T =>
   (list as readonly unknown[]).includes(v) ? (v as T) : fallback;
 
+// A file goes as multipart/form-data: the browser writes its Content-Type with the boundary.
+const send = (path: string, method: string, form: FormData) => customFetch<Res>(path, { method, body: form });
+
 const CODES: Record<string, () => Error> = {
+  payload_too_large: () => new ValidationError([{ field: 'file', code: 'too_large' }]),
   version_conflict: () => new VersionConflictError(),
   knowledge_url_taken: () => new UrlTakenError(),
   knowledge_limit_reached: () => new LimitError(),
@@ -87,6 +91,7 @@ export function toSource(s: unknown): Source {
     title: str(r.title),
     body: str(r.body),
     url: strOrNull(r.url),
+    fileName: strOrNull(r.file_name),
     status: oneOf<Status>(STATUSES, r.status, 'draft'),
     failure: r.failure === undefined || r.failure === null ? null : oneOf<Failure>(FAILURES, r.failure, 'unavailable'),
     fetchedAt: dateOrNull(r.fetched_at),
@@ -149,6 +154,21 @@ export class HttpKnowledgeApiAdapter implements KnowledgeApiPort {
 
   async refresh(id: string) {
     return toSource((await ok(call(`/api/v1/knowledge/sources/${id}/refresh`, 'POST'), 202)).data);
+  }
+
+  async uploadPdf(file: File, title: string, publish: boolean) {
+    const form = new FormData();
+    form.append('file', file);
+    if (title.trim()) form.append('title', title.trim());
+    form.append('publish', publish ? 'true' : 'false');
+    return toSource((await ok(send('/api/v1/knowledge/sources/pdf', 'POST', form), 201)).data);
+  }
+
+  async replacePdf(id: string, version: number, file: File) {
+    const form = new FormData();
+    form.append('file', file);
+    form.append('version', String(version));
+    return toSource((await ok(send(`/api/v1/knowledge/sources/${id}/pdf`, 'PUT', form))).data);
   }
 
   async search(query: string) {

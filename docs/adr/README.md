@@ -49,5 +49,6 @@
 | [0046](0046-email-imap-and-html-sanitizer.md) | Librerías del canal de correo: IMAP, MIME, saneador de HTML y SMTP de pruebas | Accepted |
 | [0047](0047-mfa-totp-and-qr.md) | Inicio de sesión en dos pasos: TOTP propio y QR dibujado en el servidor | Accepted |
 | [0048](0048-rich-composer-markdown-and-bundle-budget.md) | Editor con formato (Lexical), Markdown convertido por canal en el servidor, fuente Geist y presupuesto web de 300 KB | Accepted |
+| [0049](0049-knowledge-pdf-text.md) | Texto de los PDF de la base de conocimiento: `ledongthuc/pdf`, sin guardar el archivo | Accepted |
 
 Las ADR 0001–0015 vienen de `docs/DECISIONS.md`; 0016–0025 del plan (`docs/plan/03 §9`); 0026–0031 de las decisiones de Diego del 23/11/2026. Para crear una nueva: `/adr <título>`.

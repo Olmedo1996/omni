@@ -1,8 +1,8 @@
 // The knowledge base of a company (spec 0041): articles written in omni, questions with their
-// answers (FAQ) and web pages. Only published articles and FAQs, and pages that were read, reach
+// answers (FAQ), web pages and the text of PDF files. Only published articles and FAQs, and pages that were read, reach
 // the searches and the AI.
 
-export const KINDS = ['article', 'faq', 'page'] as const;
+export const KINDS = ['article', 'faq', 'page', 'pdf'] as const;
 export type Kind = (typeof KINDS)[number];
 
 export const STATUSES = ['draft', 'published', 'fetching', 'ready', 'failed'] as const;
@@ -26,6 +26,8 @@ export interface Source {
   title: string;
   body: string;
   url: string | null;
+  /** The name of the uploaded PDF (its text is the body; the file is not kept). */
+  fileName: string | null;
   status: Status;
   failure: Failure | null;
   fetchedAt: Date | null;
@@ -48,6 +50,29 @@ export interface WrittenFields {
   title: string;
   body: string;
   publish: boolean;
+}
+
+/** The largest PDF that can be uploaded (ADR-0049). */
+export const MAX_PDF_BYTES = 10 * 1024 * 1024;
+
+/** Why a PDF was refused, as the backend names it (field file). */
+export const PDF_PROBLEMS = [
+  'not_pdf',
+  'unreadable',
+  'encrypted',
+  'no_text',
+  'too_large',
+  'too_many_pages',
+  'too_long',
+] as const;
+export type PdfProblem = (typeof PDF_PROBLEMS)[number];
+
+/** Whether a file can be sent as a PDF: its type or name says PDF and it is under the limit. */
+export function checkPdf(file: File | null): 'required' | 'not_pdf' | 'too_large' | null {
+  if (!file) return 'required';
+  if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) return 'not_pdf';
+  if (file.size > MAX_PDF_BYTES) return 'too_large';
+  return null;
 }
 
 /** What the list of sources is narrowed to. */

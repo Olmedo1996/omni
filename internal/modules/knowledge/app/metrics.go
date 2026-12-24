@@ -10,6 +10,7 @@ var (
 	meter             = otel.Meter("github.com/Olmedo1996/omni/internal/modules/knowledge")
 	chunksEmbedded, _ = meter.Int64Counter("omni.knowledge.chunks", metric.WithDescription("Chunks of the knowledge base embedded."))
 	pageFetches, _    = meter.Int64Counter("omni.knowledge.fetch", metric.WithDescription("Web pages fetched for the knowledge base, by result."))
+	pdfReads, _       = meter.Int64Counter("omni.knowledge.pdf", metric.WithDescription("PDF files read for the knowledge base, by result."))
 	searches, _       = meter.Int64Counter("omni.knowledge.searches", metric.WithDescription("Searches of the knowledge base, by whether meaning counted."))
 )
 

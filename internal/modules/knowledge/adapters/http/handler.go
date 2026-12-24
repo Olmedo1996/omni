@@ -1,9 +1,14 @@
 package http
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"io"
+	"mime/multipart"
 	"net/http"
+	"strconv"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -24,6 +29,8 @@ type UseCases interface {
 	UpdateSource(ctx context.Context, id uuid.UUID, c app.Change) (domain.Source, error)
 	DeleteSource(ctx context.Context, id uuid.UUID) error
 	Refresh(ctx context.Context, id uuid.UUID) (domain.Source, error)
+	CreatePDF(ctx context.Context, in app.PDFInput) (domain.Source, error)
+	ReplacePDF(ctx context.Context, id uuid.UUID, version int32, in app.PDFInput) (domain.Source, error)
 	Search(ctx context.Context, query string) ([]domain.Match, error)
 }
 
@@ -35,8 +42,20 @@ func NewServer(uc UseCases) *Server { return &Server{uc: uc} }
 
 var _ StrictServerInterface = (*Server)(nil)
 
-// BodyLimit rejects request bodies over MaxBodyBytes.
-func BodyLimit(next http.Handler) http.Handler { return http.MaxBytesHandler(next, MaxBodyBytes) }
+// MaxUploadBytes is the largest body of a PDF upload: the file and the multipart overhead.
+const MaxUploadBytes = domain.MaxPDFBytes + 64<<10
+
+// BodyLimit rejects request bodies over MaxBodyBytes, or MaxUploadBytes for a PDF upload.
+func BodyLimit(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		limit := int64(MaxBodyBytes)
+		if strings.HasSuffix(r.URL.Path, "/pdf") {
+			limit = MaxUploadBytes
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
+		next.ServeHTTP(w, r)
+	})
+}
 
 // ToHTTP translates the domain errors of the use cases. An *httpx.Error passes as it is.
 func ToHTTP(err error) error {
@@ -79,6 +98,10 @@ func toSource(s domain.Source) KnowledgeSource {
 	if s.URL != "" {
 		u := s.URL
 		out.Url = &u
+	}
+	if s.FileName != "" {
+		n := s.FileName
+		out.FileName = &n
 	}
 	if s.Failure != "" {
 		f := KnowledgeSourceFailure(s.Failure)
@@ -184,4 +207,98 @@ func (s *Server) SearchKnowledge(ctx context.Context, req SearchKnowledgeRequest
 		}
 	}
 	return SearchKnowledge200JSONResponse(out), nil
+}
+
+// upload is a multipart form of a PDF: the file and its small fields.
+type upload struct {
+	name   string
+	file   []byte
+	fields map[string]string
+}
+
+var errNoFile = httpx.BadRequest("Send the PDF as multipart/form-data in a part named file.")
+
+// readUpload reads the parts of a PDF upload: the file part (named file) up to the limit of a
+// PDF, and the other fields up to 1 KB each.
+func readUpload(mr *multipart.Reader) (upload, error) {
+	if mr == nil {
+		return upload{}, errNoFile
+	}
+	out := upload{fields: map[string]string{}}
+	found := false
+	for {
+		p, err := mr.NextPart()
+		var mbe *http.MaxBytesError
+		switch {
+		case errors.Is(err, io.EOF):
+			if !found {
+				return upload{}, errNoFile
+			}
+			return out, nil
+		case errors.As(err, &mbe):
+			return upload{}, tooLarge()
+		case err != nil:
+			return upload{}, errNoFile
+		}
+		if p.FormName() == "file" {
+			found = true
+			out.name = p.FileName()
+			out.file, err = io.ReadAll(io.LimitReader(p, domain.MaxPDFBytes+1))
+		} else {
+			var b []byte
+			b, err = io.ReadAll(io.LimitReader(p, 1<<10))
+			out.fields[p.FormName()] = string(b)
+		}
+		_ = p.Close()
+		if errors.As(err, &mbe) {
+			return upload{}, tooLarge()
+		}
+		if err != nil {
+			return upload{}, errNoFile
+		}
+		if len(out.file) > domain.MaxPDFBytes {
+			return upload{}, tooLarge()
+		}
+	}
+}
+
+func tooLarge() error {
+	return httpx.NewError(http.StatusRequestEntityTooLarge, "payload_too_large", "A PDF may have up to 10 MB.")
+}
+
+func (u upload) input() app.PDFInput {
+	return app.PDFInput{
+		FileName: u.name, Title: strings.TrimSpace(u.fields["title"]), Publish: u.fields["publish"] != "false",
+		File: bytes.NewReader(u.file),
+	}
+}
+
+// UploadKnowledgePDF implements POST /api/v1/knowledge/sources/pdf.
+func (s *Server) UploadKnowledgePDF(ctx context.Context, req UploadKnowledgePDFRequestObject) (UploadKnowledgePDFResponseObject, error) {
+	u, err := readUpload(req.Body)
+	if err != nil {
+		return nil, err
+	}
+	src, err := s.uc.CreatePDF(ctx, u.input())
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return UploadKnowledgePDF201JSONResponse(toSource(src)), nil
+}
+
+// ReplaceKnowledgePDF implements PUT /api/v1/knowledge/sources/{id}/pdf.
+func (s *Server) ReplaceKnowledgePDF(ctx context.Context, req ReplaceKnowledgePDFRequestObject) (ReplaceKnowledgePDFResponseObject, error) {
+	u, err := readUpload(req.Body)
+	if err != nil {
+		return nil, err
+	}
+	v, err := strconv.ParseInt(strings.TrimSpace(u.fields["version"]), 10, 32)
+	if err != nil || v < 1 {
+		return nil, httpx.Validation(httpx.FieldError{Field: "version", Code: "invalid"})
+	}
+	src, err := s.uc.ReplacePDF(ctx, req.Id, int32(v), u.input())
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return ReplaceKnowledgePDF200JSONResponse(toSource(src)), nil
 }

@@ -7977,6 +7977,112 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+  /api/v1/knowledge/sources/pdf:
+    post:
+      operationId: uploadKnowledgePDF
+      summary: Add a PDF to the knowledge base
+      description: 'Requires X-CSRF-Token and knowledge.manage (admins and supervisors). Multipart form: file (the PDF, up to 10 MB), title (optional: the file name without .pdf otherwise) and publish (true or false, true by default). Its text is taken at once and kept as the body; the file is not stored (ADR-0049).'
+      tags:
+        - knowledge
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+                title:
+                  type: string
+                  maxLength: 200
+                publish:
+                  type: string
+                  enum:
+                    - 'true'
+                    - 'false'
+      responses:
+        '201':
+          description: The source.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeSource'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          description: The body is larger than the 10 MB of a PDF (payload_too_large).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: 'Invalid fields (validation_failed). The field file says why the text could not be taken: not_pdf, unreadable, encrypted, no_text (a scan without text), too_large, too_many_pages (more than 500) or too_long (more than 100 000 characters). Also knowledge_limit_reached.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/knowledge/sources/{id}/pdf:
+    put:
+      operationId: replaceKnowledgePDF
+      summary: Replace the file of a PDF source
+      description: 'Requires X-CSRF-Token and knowledge.manage. Multipart form: file (the new PDF) and version (the version read). Its title and status stay; the text is the new file''s. Codes: version_conflict (409).'
+      tags:
+        - knowledge
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+                - version
+              properties:
+                file:
+                  type: string
+                  format: binary
+                version:
+                  type: string
+      responses:
+        '200':
+          description: The source.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeSource'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: The body is larger than the 10 MB of a PDF (payload_too_large).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: 'Invalid fields (validation_failed). The field file says why the text could not be taken: not_pdf, unreadable, encrypted, no_text (a scan without text), too_large, too_many_pages (more than 500) or too_long (more than 100 000 characters). Also knowledge_limit_reached.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /api/v1/knowledge/search:
     get:
       operationId: searchKnowledge
@@ -13080,14 +13186,15 @@ components:
           description: The address of a web page; absent for articles and FAQs.
     KnowledgeKind:
       type: string
-      description: An article written in omni, a question with its answer, or one web page (spec 0041).
+      description: An article written in omni, a question with its answer, one web page, or the text of a PDF file (spec 0041). A PDF is uploaded with POST /knowledge/sources/pdf, never created as JSON.
       enum:
         - article
         - faq
         - page
+        - pdf
     KnowledgeStatus:
       type: string
-      description: Articles and FAQs are draft or published; pages are fetching, ready or failed. Only published and ready sources reach searches and the AI.
+      description: Articles, FAQs and PDFs are draft or published; pages are fetching, ready or failed. Only published and ready sources reach searches and the AI.
       enum:
         - draft
         - published
@@ -13122,6 +13229,9 @@ components:
         url:
           type: string
           description: The address of a page.
+        file_name:
+          type: string
+          description: The name of the uploaded PDF; its text is the body (the file itself is not kept).
         status:
           $ref: '#/components/schemas/KnowledgeStatus'
         failure:

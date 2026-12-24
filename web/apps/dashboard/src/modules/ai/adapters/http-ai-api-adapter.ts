@@ -200,7 +200,7 @@ function toSources(d: unknown): ReplySource[] {
   const sources = isRec(d) && Array.isArray(d.sources) ? d.sources.filter(isRec) : [];
   return sources.map((r) => ({
     sourceId: str(r.source_id),
-    kind: r.kind === 'faq' || r.kind === 'page' ? r.kind : 'article',
+    kind: r.kind === 'faq' || r.kind === 'page' || r.kind === 'pdf' ? r.kind : 'article',
     title: str(r.title),
     url: typeof r.url === 'string' && r.url !== '' ? r.url : null,
   }));

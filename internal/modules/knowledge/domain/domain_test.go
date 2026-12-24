@@ -147,7 +147,7 @@ func TestFields_Normalize(t *testing.T) {
 		{Fields{Kind: KindPage}, "url", "required"},
 		{Fields{Kind: KindPage, URL: "ftp://example.com/a"}, "url", "invalid"},
 		{Fields{Kind: KindPage, URL: "https://user:pw@example.com/"}, "url", "invalid"},
-		{Fields{Kind: "pdf"}, "kind", "invalid"},
+		{Fields{Kind: "video"}, "kind", "invalid"},
 	} {
 		_, err := c.f.Normalize()
 		var ve *ValidationError
@@ -164,5 +164,26 @@ func TestFields_Normalize(t *testing.T) {
 func TestHash(t *testing.T) {
 	if Hash("a") == Hash("b") || len(Hash("a")) != 64 {
 		t.Fatal("hash")
+	}
+}
+
+func TestPDFFields(t *testing.T) {
+	f, err := Fields{Kind: KindPDF, FileName: " lista_de-precios 2027.PDF ", Body: " texto ", Publish: true}.Normalize()
+	if err != nil || f.Title != "lista de precios 2027" || f.Body != "texto" || f.Initial() != StatusPublished {
+		t.Fatalf("pdf fields = %+v, %v", f, err)
+	}
+	f, err = Fields{Kind: KindPDF, FileName: "a.pdf", Title: "Manual", Body: "x"}.Normalize()
+	if err != nil || f.Title != "Manual" || f.Initial() != StatusDraft {
+		t.Fatalf("pdf with a title = %+v, %v", f, err)
+	}
+	var ve *ValidationError
+	if _, err = (Fields{Kind: KindPDF, FileName: "a.pdf"}).Normalize(); !errors.As(err, &ve) || ve.Fields[0] != (FieldError{"file", PDFNoText}) {
+		t.Fatalf("pdf without text: %v", err)
+	}
+	if _, err = (Fields{Kind: KindPDF, Body: "x"}).Normalize(); !errors.As(err, &ve) || ve.Fields[0].Field != "file" {
+		t.Fatalf("pdf without a file name: %v", err)
+	}
+	if !KindPDF.Valid() || KindPage.Written() {
+		t.Fatal("kinds")
 	}
 }

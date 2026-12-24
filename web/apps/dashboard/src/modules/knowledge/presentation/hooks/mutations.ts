@@ -49,6 +49,19 @@ export function useRemoveSource() {
   return useMutation({ mutationFn: (id: string) => c.knowledge.remove(id), onSettled: done });
 }
 
+/** Uploads a new PDF, or another file for a PDF source (id and version set). */
+export function useSavePdf() {
+  const c = useContainer();
+  const done = useDone();
+  return useMutation({
+    mutationFn: (v: { id: string | null; version: number; file: File; title: string; publish: boolean }) =>
+      v.id === null
+        ? c.knowledge.uploadPdf(v.file, v.title, v.publish)
+        : c.knowledge.replacePdf(v.id, v.version, v.file),
+    onSettled: done,
+  });
+}
+
 export function useRefreshPage() {
   const c = useContainer();
   const done = useDone();

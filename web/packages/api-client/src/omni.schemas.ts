@@ -2983,7 +2983,7 @@ export interface AIReply {
 }
 
 /**
- * An article written in omni, a question with its answer, or one web page (spec 0041).
+ * An article written in omni, a question with its answer, one web page, or the text of a PDF file (spec 0041). A PDF is uploaded with POST /knowledge/sources/pdf, never created as JSON.
  */
 export type KnowledgeKind = typeof KnowledgeKind[keyof typeof KnowledgeKind];
 
@@ -2992,10 +2992,11 @@ export const KnowledgeKind = {
   article: 'article',
   faq: 'faq',
   page: 'page',
+  pdf: 'pdf',
 } as const;
 
 /**
- * Articles and FAQs are draft or published; pages are fetching, ready or failed. Only published and ready sources reach searches and the AI.
+ * Articles, FAQs and PDFs are draft or published; pages are fetching, ready or failed. Only published and ready sources reach searches and the AI.
  */
 export type KnowledgeStatus = typeof KnowledgeStatus[keyof typeof KnowledgeStatus];
 
@@ -3034,6 +3035,8 @@ export interface KnowledgeSource {
   body: string;
   /** The address of a page. */
   url?: string;
+  /** The name of the uploaded PDF; its text is the body (the file itself is not kept). */
+  file_name?: string;
   status: KnowledgeStatus;
   /** Why a page could not be fetched. */
   failure?: KnowledgeSourceFailure;
@@ -4894,6 +4897,26 @@ export type ListKnowledgeSourcesParams = {
    * @maxLength 200
    */
   q?: string;
+};
+
+export type UploadKnowledgePDFBodyPublish = typeof UploadKnowledgePDFBodyPublish[keyof typeof UploadKnowledgePDFBodyPublish];
+
+
+export const UploadKnowledgePDFBodyPublish = {
+  true: 'true',
+  false: 'false',
+} as const;
+
+export type UploadKnowledgePDFBody = {
+  file: Blob | File;
+  /** @maxLength 200 */
+  title?: string;
+  publish?: UploadKnowledgePDFBodyPublish;
+};
+
+export type ReplaceKnowledgePDFBody = {
+  file: Blob | File;
+  version: string;
 };
 
 export type SearchKnowledgeParams = {

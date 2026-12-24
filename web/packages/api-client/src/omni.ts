@@ -179,6 +179,7 @@ import type {
   ReconnectInboxRequest,
   ReorderAutomationsRequest,
   ReplaceCredentialsRequest,
+  ReplaceKnowledgePDFBody,
   ReportLive,
   ReportLiveAgentList,
   ReportLiveTeamList,
@@ -249,6 +250,7 @@ import type {
   UpdateTenantRequest,
   UpdateViewRequest,
   UploadConversationFileBody,
+  UploadKnowledgePDFBody,
   UploadedAttachment,
   ValidationFailedResponse,
   WebchatInstall,
@@ -14357,6 +14359,146 @@ export const refreshKnowledgeSource = async (id: string, options?: Parameters<ty
     method: 'POST'
 
 
+  }
+);}
+
+
+
+export type uploadKnowledgePDFResponse201 = {
+  data: KnowledgeSource
+  status: 201
+}
+
+export type uploadKnowledgePDFResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type uploadKnowledgePDFResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type uploadKnowledgePDFResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type uploadKnowledgePDFResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type uploadKnowledgePDFResponseSuccess = (uploadKnowledgePDFResponse201) & {
+  headers: Headers;
+};
+export type uploadKnowledgePDFResponseError = (uploadKnowledgePDFResponse401 | uploadKnowledgePDFResponse403 | uploadKnowledgePDFResponse413 | uploadKnowledgePDFResponse422) & {
+  headers: Headers;
+};
+
+export type uploadKnowledgePDFResponse = (uploadKnowledgePDFResponseSuccess | uploadKnowledgePDFResponseError)
+
+export const getUploadKnowledgePDFUrl = () => {
+
+
+
+
+  return `/api/v1/knowledge/sources/pdf`
+}
+
+/**
+ * Requires X-CSRF-Token and knowledge.manage (admins and supervisors). Multipart form: file (the PDF, up to 10 MB), title (optional: the file name without .pdf otherwise) and publish (true or false, true by default). Its text is taken at once and kept as the body; the file is not stored (ADR-0049).
+ * @summary Add a PDF to the knowledge base
+ */
+export const uploadKnowledgePDF = async (uploadKnowledgePDFBody: UploadKnowledgePDFBody, options?: Parameters<typeof customFetch>[1]): Promise<uploadKnowledgePDFResponse> => {
+    const formData = new FormData();
+formData.append(`file`, uploadKnowledgePDFBody.file);
+if(uploadKnowledgePDFBody.title !== undefined) {
+ formData.append(`title`, uploadKnowledgePDFBody.title);
+ }
+if(uploadKnowledgePDFBody.publish !== undefined) {
+ formData.append(`publish`, uploadKnowledgePDFBody.publish);
+ }
+
+  return customFetch<uploadKnowledgePDFResponse>(getUploadKnowledgePDFUrl(),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+export type replaceKnowledgePDFResponse200 = {
+  data: KnowledgeSource
+  status: 200
+}
+
+export type replaceKnowledgePDFResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type replaceKnowledgePDFResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type replaceKnowledgePDFResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type replaceKnowledgePDFResponse409 = {
+  data: ConflictResponse
+  status: 409
+}
+
+export type replaceKnowledgePDFResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type replaceKnowledgePDFResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type replaceKnowledgePDFResponseSuccess = (replaceKnowledgePDFResponse200) & {
+  headers: Headers;
+};
+export type replaceKnowledgePDFResponseError = (replaceKnowledgePDFResponse401 | replaceKnowledgePDFResponse403 | replaceKnowledgePDFResponse404 | replaceKnowledgePDFResponse409 | replaceKnowledgePDFResponse413 | replaceKnowledgePDFResponse422) & {
+  headers: Headers;
+};
+
+export type replaceKnowledgePDFResponse = (replaceKnowledgePDFResponseSuccess | replaceKnowledgePDFResponseError)
+
+export const getReplaceKnowledgePDFUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/knowledge/sources/${id}/pdf`
+}
+
+/**
+ * Requires X-CSRF-Token and knowledge.manage. Multipart form: file (the new PDF) and version (the version read). Its title and status stay; the text is the new file's. Codes: version_conflict (409).
+ * @summary Replace the file of a PDF source
+ */
+export const replaceKnowledgePDF = async (id: string,
+    replaceKnowledgePDFBody: ReplaceKnowledgePDFBody, options?: Parameters<typeof customFetch>[1]): Promise<replaceKnowledgePDFResponse> => {
+    const formData = new FormData();
+formData.append(`file`, replaceKnowledgePDFBody.file);
+formData.append(`version`, replaceKnowledgePDFBody.version);
+
+  return customFetch<replaceKnowledgePDFResponse>(getReplaceKnowledgePDFUrl(id),
+  {
+    ...options,
+    method: 'PUT'
+    ,
+    body: formData
   }
 );}
 
