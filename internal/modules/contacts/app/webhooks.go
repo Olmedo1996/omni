@@ -70,7 +70,7 @@ func (r webhookRepo) InsertEvent(ctx context.Context, n NewEvent) error {
 	if err != nil || !want {
 		return err
 	}
-	c, err := r.Repository.GetContact(ctx, n.ContactID, LockNone)
+	c, err := r.GetContact(ctx, n.ContactID, LockNone)
 	if err != nil {
 		return err
 	}
