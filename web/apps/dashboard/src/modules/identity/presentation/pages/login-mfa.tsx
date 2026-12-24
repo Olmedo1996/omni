@@ -31,10 +31,11 @@ export function LoginMfa({ challenge, mode, onDone, onBack }: LoginMfaProps) {
   const [code, setCode] = useState('');
   const [backupCode, setBackupCode] = useState('');
   const [codes, setCodes] = useState<string[]>();
+  const [remember, setRemember] = useState(false);
 
   const submit = () =>
     step.mutate(
-      { challenge, factor: useBackup ? { backupCode } : { code } },
+      { challenge, factor: useBackup ? { backupCode } : { code }, remember: mode === 'verify' && remember },
       {
         onSuccess: (res) => (res.backupCodes ? setCodes(res.backupCodes) : onDone()),
         onError: () => setCode(''),
@@ -74,6 +75,8 @@ export function LoginMfa({ challenge, mode, onDone, onBack }: LoginMfaProps) {
       onCodeChange={setCode}
       backupCode={backupCode}
       onBackupCodeChange={setBackupCode}
+      remember={remember}
+      onRememberChange={setRemember}
       pending={step.isPending}
       error={translate(mfaErrorMessage(step.error ?? enrollStart.error))}
       onSubmit={submit}

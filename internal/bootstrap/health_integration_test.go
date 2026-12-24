@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/Olmedo1996/omni/internal/modules/channels/telegram/telegramtest"
@@ -182,7 +183,7 @@ func TestHealth_CheckNowAtOnce(t *testing.T) {
 	// Read the health without failing inside the wait: a fatal assertion there ends only the
 	// polling goroutine, so one bad answer used to hide every later good one.
 	var last string
-	waitFor(t, "the check", func() bool {
+	checked := func() bool {
 		rec := w.admin.Do(http.MethodGet, "/api/v1/inboxes/"+w.inbox.ID+"/health", "")
 		if rec.Code != http.StatusOK {
 			last = fmt.Sprintf("%d %s", rec.Code, rec.Body.String())
@@ -190,7 +191,16 @@ func TestHealth_CheckNowAtOnce(t *testing.T) {
 		}
 		var h healthBody
 		return json.Unmarshal(rec.Body.Bytes(), &h) == nil && h.CheckedAt != nil
-	})
+	}
+	if !assert.Eventually(t, checked, 30*time.Second, 50*time.Millisecond, "the check") {
+		// The workers log nothing in these tests: show where the job stands, so a failure in
+		// the CI says whether it never ran, failed or ran without storing the check.
+		var jobs string
+		require.NoError(t, w.e.DB.Pool.QueryRow(context.Background(),
+			`SELECT coalesce(string_agg(format('%s attempt=%s scheduled=%s errors=%s', state, attempt, scheduled_at, errors), '; '), 'none')
+			 FROM river_job WHERE kind = 'integrations.check_connection'`).Scan(&jobs))
+		t.Fatalf("no check stored; health answered %q; check jobs: %s", last, jobs)
+	}
 	if last != "" {
 		t.Logf("the health answered %s at least once before the check", last)
 	}

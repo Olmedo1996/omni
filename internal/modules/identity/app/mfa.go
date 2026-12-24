@@ -525,10 +525,19 @@ func (s *Service) loginMFA(ctx context.Context, challenge, code, backupCode stri
 				}
 			}
 		}
+		if c.Remember {
+			if out.DeviceToken, err = s.rememberDeviceTx(ctx, user.ID, c.UserAgent); err != nil {
+				return err
+			}
+		}
 		return s.d.Sessions.Insert(ctx, NewSession{ID: sessionID, TokenHash: tokenHash, UserID: user.ID, UserAgent: c.UserAgent, IP: c.IP}, s.now())
 	})
 	if err != nil {
 		return LoginMFAResult{User: domain.User{ID: ch.UserID}}, err
+	}
+	if out.DeviceToken != "" {
+		count(ctx, trustedDeviceTotal, attribute.String("result", "remembered"))
+		s.securityEvent(ctx, "trusted_device", "remembered", user.ID, sessionID, IPKey(s.d.LogKey, c.IP))
 	}
 	if usedBackup {
 		count(ctx, mfaBackupUsedTotal)
@@ -536,7 +545,7 @@ func (s *Service) loginMFA(ctx context.Context, challenge, code, backupCode stri
 	if enroll {
 		count(ctx, mfaEnrollTotal, attribute.String("source", "enforced"))
 	}
-	out.LoginResult = LoginResult{User: user, SessionID: sessionID, Token: token}
+	out.LoginResult = LoginResult{User: user, SessionID: sessionID, Token: token, DeviceToken: out.DeviceToken}
 	return out, nil
 }
 

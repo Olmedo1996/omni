@@ -15,6 +15,11 @@ import (
 type Client struct {
 	UserAgent string
 	IP        netip.Addr
+	// Device is the secret of the remembered-device cookie, if the browser has one, and
+	// Remember says that the person asked at the second step to remember this browser
+	// (spec 0046).
+	Device   string
+	Remember bool
 }
 
 // LoginResult is a new session: give Token to the browser in the session cookie. When
@@ -26,6 +31,12 @@ type LoginResult struct {
 	Token     string
 	Challenge string
 	Mode      domain.ChallengeMode
+	// TrustedDevice says that a remembered device skipped the second step (spec 0046).
+	TrustedDevice bool
+	// DeviceToken is a new remembered-device secret to give the browser in its cookie;
+	// ForgetDevice says to delete the cookie the browser sent, which no longer counts.
+	DeviceToken  string
+	ForgetDevice bool
 }
 
 // Login checks email and password and opens a new session (spec 0003 §4 "Login").
@@ -53,6 +64,10 @@ func (s *Service) Login(ctx context.Context, email, password string, c Client) (
 	}
 	count(ctx, loginTotal, attribute.String("result", result))
 	s.securityEvent(ctx, "login", result, res.User.ID, res.SessionID, IPKey(s.d.LogKey, c.IP))
+	if res.TrustedDevice {
+		count(ctx, trustedDeviceTotal, attribute.String("result", "used"))
+		s.securityEvent(ctx, "trusted_device", "used", res.User.ID, res.SessionID, IPKey(s.d.LogKey, c.IP))
+	}
 	return res, err
 }
 
@@ -127,6 +142,21 @@ func (s *Service) attemptLogin(ctx context.Context, email, password string, c Cl
 			mode = domain.ChallengeEnroll
 		}
 	}
+	// Spec 0046: a remembered device of this person skips the second step, never the
+	// enrolment a company requires.
+	var device domain.TrustedDevice
+	forget := false
+	if mode == domain.ChallengeVerify && c.Device != "" {
+		d, err := s.findDevice(ctx, c.Device)
+		switch {
+		case err == nil && d.UserID == user.ID:
+			device, mode = d, ""
+		case err == nil || errors.Is(err, domain.ErrDeviceNotFound):
+			forget = true
+		default:
+			return LoginResult{User: domain.User{ID: user.ID}}, err
+		}
+	}
 
 	newHash := ""
 	if rehash {
@@ -160,6 +190,11 @@ func (s *Service) attemptLogin(ctx context.Context, email, password string, c Cl
 			challenge, err = s.startChallengeTx(ctx, user.ID, bound, mode, c)
 			return err
 		}
+		if device.ID != uuid.Nil {
+			if err := s.d.MFA.TouchDevice(ctx, device.ID, s.now()); err != nil {
+				return err
+			}
+		}
 		return s.d.Sessions.Insert(ctx, NewSession{ID: sessionID, TokenHash: tokenHash, UserID: user.ID, UserAgent: c.UserAgent, IP: c.IP}, s.now())
 	})
 	if err != nil {
@@ -177,9 +212,9 @@ func (s *Service) attemptLogin(ctx context.Context, email, password string, c Cl
 		}
 	}
 	if mode != "" {
-		return LoginResult{User: user, Challenge: challenge, Mode: mode}, nil
+		return LoginResult{User: user, Challenge: challenge, Mode: mode, ForgetDevice: forget}, nil
 	}
-	return LoginResult{User: user, SessionID: sessionID, Token: token}, nil
+	return LoginResult{User: user, SessionID: sessionID, Token: token, TrustedDevice: device.ID != uuid.Nil}, nil
 }
 
 func required(field, v string) error {

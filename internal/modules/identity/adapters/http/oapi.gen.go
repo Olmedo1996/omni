@@ -134,6 +134,9 @@ type LoginMFARequest struct {
 
 	// Code The 6 digit code of the authenticator app.
 	Code *string `json:"code,omitempty"`
+
+	// RememberDevice Remember this browser for 30 days, so the password alone signs in on it (spec 0046). Sets the remembered-device cookie.
+	RememberDevice *bool `json:"remember_device,omitempty"`
 }
 
 // LoginMFAResult Logged in: the user, and the backup codes when the step set the app up (shown once).
@@ -296,6 +299,27 @@ type TokenRequest struct {
 	Token string `json:"token"`
 }
 
+// TrustedDevice A browser that skips the second step until expires_at (spec 0046).
+type TrustedDevice struct {
+	CreatedAt time.Time `json:"created_at"`
+
+	// Current True for the browser that made the request.
+	Current   bool               `json:"current"`
+	ExpiresAt time.Time          `json:"expires_at"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// Label Browser and system, such as "Chrome · macOS".
+	Label string `json:"label"`
+
+	// LastUsedAt The last login it skipped the code for; absent if none yet.
+	LastUsedAt *time.Time `json:"last_used_at,omitempty"`
+}
+
+// TrustedDeviceList defines model for TrustedDeviceList.
+type TrustedDeviceList struct {
+	Items []TrustedDevice `json:"items"`
+}
+
 // UpdateMeRequest Only the fields present change.
 type UpdateMeRequest struct {
 	DisplayName *string `json:"display_name,omitempty"`
@@ -422,6 +446,15 @@ type ServerInterface interface {
 	// UpdateMe Update profile
 	// (PATCH /api/v1/me)
 	UpdateMe(w http.ResponseWriter, r *http.Request)
+	// ForgetTrustedDevices Forget every remembered device
+	// (DELETE /api/v1/me/devices)
+	ForgetTrustedDevices(w http.ResponseWriter, r *http.Request)
+	// ListTrustedDevices Remembered devices
+	// (GET /api/v1/me/devices)
+	ListTrustedDevices(w http.ResponseWriter, r *http.Request)
+	// ForgetTrustedDevice Forget a remembered device
+	// (DELETE /api/v1/me/devices/{id})
+	ForgetTrustedDevice(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// GetMFA Two-step sign-in status
 	// (GET /api/v1/me/mfa)
 	GetMFA(w http.ResponseWriter, r *http.Request)
@@ -517,6 +550,24 @@ func (_ Unimplemented) GetMe(w http.ResponseWriter, r *http.Request) {
 // UpdateMe Update profile
 // (PATCH /api/v1/me)
 func (_ Unimplemented) UpdateMe(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ForgetTrustedDevices Forget every remembered device
+// (DELETE /api/v1/me/devices)
+func (_ Unimplemented) ForgetTrustedDevices(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListTrustedDevices Remembered devices
+// (GET /api/v1/me/devices)
+func (_ Unimplemented) ListTrustedDevices(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ForgetTrustedDevice Forget a remembered device
+// (DELETE /api/v1/me/devices/{id})
+func (_ Unimplemented) ForgetTrustedDevice(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -728,6 +779,60 @@ func (siw *ServerInterfaceWrapper) UpdateMe(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ForgetTrustedDevices operation middleware
+func (siw *ServerInterfaceWrapper) ForgetTrustedDevices(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ForgetTrustedDevices(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListTrustedDevices operation middleware
+func (siw *ServerInterfaceWrapper) ListTrustedDevices(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTrustedDevices(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ForgetTrustedDevice operation middleware
+func (siw *ServerInterfaceWrapper) ForgetTrustedDevice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ForgetTrustedDevice(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1006,6 +1111,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/api/v1/me/sessions/{id}", wrapper.RevokeSession)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/me/devices", wrapper.ForgetTrustedDevices)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/me/devices", wrapper.ListTrustedDevices)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/me/devices/{id}", wrapper.ForgetTrustedDevice)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/me/mfa", wrapper.GetMFA)
@@ -2116,6 +2230,275 @@ func (response UpdateMe503ApplicationProblemPlusJSONResponse) VisitUpdateMeRespo
 	return err
 }
 
+type ForgetTrustedDevicesRequestObject struct {
+}
+
+type ForgetTrustedDevicesResponseObject interface {
+	VisitForgetTrustedDevicesResponse(w http.ResponseWriter) error
+}
+
+type ForgetTrustedDevices204Response struct {
+}
+
+func (response ForgetTrustedDevices204Response) VisitForgetTrustedDevicesResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ForgetTrustedDevices401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ForgetTrustedDevices401ApplicationProblemPlusJSONResponse) VisitForgetTrustedDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgetTrustedDevices403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ForgetTrustedDevices403ApplicationProblemPlusJSONResponse) VisitForgetTrustedDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgetTrustedDevices429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ForgetTrustedDevices429ApplicationProblemPlusJSONResponse) VisitForgetTrustedDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgetTrustedDevices503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response ForgetTrustedDevices503ApplicationProblemPlusJSONResponse) VisitForgetTrustedDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTrustedDevicesRequestObject struct {
+}
+
+type ListTrustedDevicesResponseObject interface {
+	VisitListTrustedDevicesResponse(w http.ResponseWriter) error
+}
+
+type ListTrustedDevices200JSONResponse TrustedDeviceList
+
+func (response ListTrustedDevices200JSONResponse) VisitListTrustedDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTrustedDevices401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListTrustedDevices401ApplicationProblemPlusJSONResponse) VisitListTrustedDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTrustedDevices429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListTrustedDevices429ApplicationProblemPlusJSONResponse) VisitListTrustedDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListTrustedDevices503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response ListTrustedDevices503ApplicationProblemPlusJSONResponse) VisitListTrustedDevicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgetTrustedDeviceRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type ForgetTrustedDeviceResponseObject interface {
+	VisitForgetTrustedDeviceResponse(w http.ResponseWriter) error
+}
+
+type ForgetTrustedDevice204Response struct {
+}
+
+func (response ForgetTrustedDevice204Response) VisitForgetTrustedDeviceResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ForgetTrustedDevice401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ForgetTrustedDevice401ApplicationProblemPlusJSONResponse) VisitForgetTrustedDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgetTrustedDevice403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ForgetTrustedDevice403ApplicationProblemPlusJSONResponse) VisitForgetTrustedDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgetTrustedDevice404ApplicationProblemPlusJSONResponse Problem
+
+func (response ForgetTrustedDevice404ApplicationProblemPlusJSONResponse) VisitForgetTrustedDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgetTrustedDevice429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ForgetTrustedDevice429ApplicationProblemPlusJSONResponse) VisitForgetTrustedDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ForgetTrustedDevice503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response ForgetTrustedDevice503ApplicationProblemPlusJSONResponse) VisitForgetTrustedDeviceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMFARequestObject struct {
 }
 
@@ -3089,6 +3472,15 @@ type StrictServerInterface interface {
 	// UpdateMe Update profile
 	// (PATCH /api/v1/me)
 	UpdateMe(ctx context.Context, request UpdateMeRequestObject) (UpdateMeResponseObject, error)
+	// ForgetTrustedDevices Forget every remembered device
+	// (DELETE /api/v1/me/devices)
+	ForgetTrustedDevices(ctx context.Context, request ForgetTrustedDevicesRequestObject) (ForgetTrustedDevicesResponseObject, error)
+	// ListTrustedDevices Remembered devices
+	// (GET /api/v1/me/devices)
+	ListTrustedDevices(ctx context.Context, request ListTrustedDevicesRequestObject) (ListTrustedDevicesResponseObject, error)
+	// ForgetTrustedDevice Forget a remembered device
+	// (DELETE /api/v1/me/devices/{id})
+	ForgetTrustedDevice(ctx context.Context, request ForgetTrustedDeviceRequestObject) (ForgetTrustedDeviceResponseObject, error)
 	// GetMFA Two-step sign-in status
 	// (GET /api/v1/me/mfa)
 	GetMFA(ctx context.Context, request GetMFARequestObject) (GetMFAResponseObject, error)
@@ -3480,6 +3872,80 @@ func (sh *strictHandler) UpdateMe(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateMeResponseObject); ok {
 		if err := validResponse.VisitUpdateMeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ForgetTrustedDevices operation middleware
+func (sh *strictHandler) ForgetTrustedDevices(w http.ResponseWriter, r *http.Request) {
+	var request ForgetTrustedDevicesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ForgetTrustedDevices(ctx, request.(ForgetTrustedDevicesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ForgetTrustedDevices")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ForgetTrustedDevicesResponseObject); ok {
+		if err := validResponse.VisitForgetTrustedDevicesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListTrustedDevices operation middleware
+func (sh *strictHandler) ListTrustedDevices(w http.ResponseWriter, r *http.Request) {
+	var request ListTrustedDevicesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListTrustedDevices(ctx, request.(ListTrustedDevicesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListTrustedDevices")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListTrustedDevicesResponseObject); ok {
+		if err := validResponse.VisitListTrustedDevicesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ForgetTrustedDevice operation middleware
+func (sh *strictHandler) ForgetTrustedDevice(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request ForgetTrustedDeviceRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ForgetTrustedDevice(ctx, request.(ForgetTrustedDeviceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ForgetTrustedDevice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ForgetTrustedDeviceResponseObject); ok {
+		if err := validResponse.VisitForgetTrustedDeviceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

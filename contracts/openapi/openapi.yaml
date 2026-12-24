@@ -138,6 +138,10 @@ paths:
     $ref: "./paths/identity.yaml#/revokeOtherSessions"
   /api/v1/me/sessions/{id}:
     $ref: "./paths/identity.yaml#/session"
+  /api/v1/me/devices:
+    $ref: "./paths/identity.yaml#/trustedDevices"
+  /api/v1/me/devices/{id}:
+    $ref: "./paths/identity.yaml#/trustedDevice"
   /api/v1/me/mfa:
     $ref: "./paths/identity.yaml#/mfa"
   /api/v1/me/mfa/disable:

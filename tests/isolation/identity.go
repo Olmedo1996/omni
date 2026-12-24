@@ -29,6 +29,10 @@ func identityModule() Module {
 			user("listSessions", nil),
 			{ID: "revokeSession", Class: User, CompanyRef: NoCompanyRef, NotACompany: "the id is a session of the person"},
 			user("revokeOtherSessions", nil),
+			// Spec 0046: remembered devices are the person's, like the sessions.
+			user("listTrustedDevices", nil),
+			user("forgetTrustedDevices", nil),
+			{ID: "forgetTrustedDevice", Class: User, CompanyRef: NoCompanyRef, NotACompany: "the id is a remembered device of the person"},
 			public("signup", body(map[string]any{"email": "newcomer@example.com", "display_name": "Newcomer", "password": testkit.Password})),
 			public("verifyEmail", body(map[string]any{"token": token})),
 			public("resendVerification", func(c Company) map[string]any { return map[string]any{"email": c.AdminEmail} }),

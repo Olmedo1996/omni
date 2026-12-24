@@ -18,6 +18,18 @@ export interface MfaSetup {
 /** What the person types in the second step: a code of the app, or a backup code. */
 export type MfaFactor = { code: string } | { backupCode: string };
 
+/** A browser that skips the second step until expiresAt (spec 0046). */
+export interface TrustedDevice {
+  id: string;
+  /** Browser and system, such as "Chrome · macOS". */
+  label: string;
+  createdAt: Date;
+  lastUsedAt: Date | null;
+  expiresAt: Date;
+  /** The browser in use now. */
+  current: boolean;
+}
+
 /** The code of the app or the backup code is wrong or was already used. */
 export class InvalidMfaCodeError extends Error {
   constructor() {

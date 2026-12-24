@@ -107,7 +107,7 @@ func TestSessions_ListAndRevoke(t *testing.T) {
 	require.ErrorIs(t, e.svc.RevokeSession(ctx, a1, a2.SessionID), domain.ErrSessionNotFound, "already revoked")
 
 	e.login("ana@example.com", "ana original password")
-	require.NoError(t, e.svc.RevokeOtherSessions(ctx, a1))
+	require.NoError(t, e.svc.RevokeOtherSessions(ctx, a1, ""))
 	list, err = e.svc.ListSessions(ctx, a1)
 	require.NoError(t, err)
 	require.Len(t, list, 1)

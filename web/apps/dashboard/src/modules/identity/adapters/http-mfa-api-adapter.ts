@@ -10,6 +10,7 @@ import {
   type MfaSetup,
   MfaStateChangedError,
   type MfaStatus,
+  type TrustedDevice,
 } from '../domain/mfa';
 import type { MfaApiPort, MfaLoginResult } from '../ports/mfa-api-port';
 import { toError, toUser } from './http-identity-api-adapter';
@@ -39,14 +40,27 @@ function mfaError(res: Res): Error {
   return toError(res);
 }
 
-async function call(url: string, body?: unknown): Promise<Res> {
+async function call(url: string, body?: unknown, method = 'POST'): Promise<Res> {
   // customFetch keeps these calls out of the initial bundle (ADR-0023).
+  if (method === 'DELETE') return customFetch<Res>(url, { method });
   return customFetch<Res>(
     url,
-    body === undefined
-      ? {}
-      : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
+    body === undefined ? {} : { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
   );
+}
+
+const date = (v: unknown) => new Date(String(v));
+
+function toDevice(d: unknown): TrustedDevice {
+  const r = isRec(d) ? d : {};
+  return {
+    id: String(r.id ?? ''),
+    label: String(r.label ?? ''),
+    createdAt: date(r.created_at),
+    lastUsedAt: r.last_used_at ? date(r.last_used_at) : null,
+    expiresAt: date(r.expires_at),
+    current: r.current === true,
+  };
 }
 
 function ok(res: Res, status = 200): Rec {
@@ -90,11 +104,25 @@ export class HttpMfaApiAdapter implements MfaApiPort {
     return codes(ok(await call('/api/v1/me/mfa/backup-codes', { code })));
   }
 
-  async loginStep(challenge: string, factor: MfaFactor): Promise<MfaLoginResult> {
-    const d = ok(await call('/api/v1/auth/login/mfa', { challenge, ...factorBody(factor) }));
+  async loginStep(challenge: string, factor: MfaFactor, remember = false): Promise<MfaLoginResult> {
+    const body = { challenge, ...factorBody(factor), ...(remember ? { remember_device: true } : {}) };
+    const d = ok(await call('/api/v1/auth/login/mfa', body));
     const user = toUser(d.user);
     if (!user) throw new ApiError(200);
     return Array.isArray(d.backup_codes) ? { user, backupCodes: codes(d) } : { user };
+  }
+
+  async devices(): Promise<TrustedDevice[]> {
+    const d = ok(await call('/api/v1/me/devices'));
+    return Array.isArray(d.items) ? d.items.map(toDevice) : [];
+  }
+
+  async forgetDevice(id: string): Promise<void> {
+    ok(await call(`/api/v1/me/devices/${encodeURIComponent(id)}`, undefined, 'DELETE'), 204);
+  }
+
+  async forgetDevices(): Promise<void> {
+    ok(await call('/api/v1/me/devices', undefined, 'DELETE'), 204);
   }
 
   async enrollStart(challenge: string): Promise<MfaSetup> {

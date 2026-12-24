@@ -1,4 +1,4 @@
-import type { MfaFactor, MfaSetup, MfaStatus } from '../domain/mfa';
+import type { MfaFactor, MfaSetup, MfaStatus, TrustedDevice } from '../domain/mfa';
 import type { User } from '../domain/user';
 
 /** The session opened by the second step; backupCodes when it set the app up (shown once). */
@@ -19,8 +19,12 @@ export interface MfaApiPort {
   verify(code: string): Promise<string[]>;
   disable(password: string, factor: MfaFactor): Promise<void>;
   regenerateBackupCodes(code: string): Promise<string[]>;
-  /** The second step of a login. */
-  loginStep(challenge: string, factor: MfaFactor): Promise<MfaLoginResult>;
+  /** The second step of a login; remember keeps this browser for 30 days (spec 0046). */
+  loginStep(challenge: string, factor: MfaFactor, remember?: boolean): Promise<MfaLoginResult>;
+  /** The remembered devices of the person, latest use first (spec 0046). */
+  devices(): Promise<TrustedDevice[]>;
+  forgetDevice(id: string): Promise<void>;
+  forgetDevices(): Promise<void>;
   /** The QR code of a login a company requires the app for (mode enroll). */
   enrollStart(challenge: string): Promise<MfaSetup>;
 }

@@ -136,7 +136,7 @@ func (m *Module) ClearInvalidSessionCookies(next http.Handler) http.Handler {
 // Mount registers the identity HTTP routes on r.
 func (m *Module) Mount(r chi.Router) {
 	r.Group(func(r chi.Router) {
-		r.Use(identityhttp.RequestInfo(m.deps.TrustedProxies))
+		r.Use(identityhttp.RequestInfo(m.deps.TrustedProxies, m.cookies.DeviceName()))
 		identityhttp.HandlerWithOptions(identityhttp.NewStrictHandlerWithOptions(
 			identityhttp.NewServer(m.svc, m.cookies), nil, identityhttp.StrictHTTPServerOptions{
 				RequestErrorHandlerFunc:  httpx.RequestErrorHandler,

@@ -26,3 +26,5 @@ var (
 func count(ctx context.Context, c metric.Int64Counter, attrs ...attribute.KeyValue) {
 	c.Add(ctx, 1, metric.WithAttributes(attrs...))
 }
+
+func attributeResult(r string) attribute.KeyValue { return attribute.String("result", r) }

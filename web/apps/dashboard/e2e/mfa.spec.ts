@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 import { createCompany, logout, newAccount } from './helpers';
 
 // Journey of spec 0036 against the real backend: a new admin turns two-step sign-in on in the
-// profile, signs in again with a backup code, requires it for the company and sees it on the
+// profile, signs in again with a backup code (remembering the browser, spec 0046), requires it for the company and sees it on the
 // members page. It uses its own account, so the development user keeps signing in with only
 // a password in the other journeys.
 
@@ -49,6 +49,7 @@ test('an admin turns two-step sign-in on, signs in with a backup code and requir
   const codes = card.getByRole('list', { name: 'Guarda tus códigos de respaldo' }).getByRole('listitem');
   await expect(codes).toHaveCount(10);
   const backup = ((await codes.first().textContent()) ?? '').trim();
+  const another = ((await codes.nth(1).textContent()) ?? '').trim();
   await card.getByLabel('Los guardé en un lugar seguro').check();
   await card.getByRole('button', { name: 'Continuar' }).click();
   await expect(page.getByText('Verificación en dos pasos activada.')).toBeVisible();
@@ -63,6 +64,30 @@ test('an admin turns two-step sign-in on, signs in with a backup code and requir
   await expect(page.getByRole('heading', { name: 'Verificación en dos pasos' })).toBeVisible();
   await page.getByRole('button', { name: 'Usar un código de respaldo' }).click();
   await page.getByLabel('Código de respaldo').fill(backup);
+  // Spec 0046: remember this browser, so the next sign-in needs the password alone.
+  await page.getByLabel('Recordar este dispositivo durante 30 días').check();
+  await page.getByRole('button', { name: 'Verificar' }).click();
+  await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
+
+  await logout(page);
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Contraseña', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
+
+  // The profile lists it as this device, and forgetting it brings the code back.
+  await page.goto('/settings/profile');
+  const devices = page.getByRole('list', { name: 'Dispositivos recordados' });
+  await expect(devices.getByText('Este dispositivo')).toBeVisible();
+  await devices.getByRole('button', { name: /^Olvidar / }).click();
+  await expect(page.getByText('Ese dispositivo volverá a pedir el código.')).toBeVisible();
+  await logout(page);
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Contraseña', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await expect(page.getByRole('heading', { name: 'Verificación en dos pasos' })).toBeVisible();
+  await page.getByRole('button', { name: 'Usar un código de respaldo' }).click();
+  await page.getByLabel('Código de respaldo').fill(another);
   await page.getByRole('button', { name: 'Verificar' }).click();
   await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
 

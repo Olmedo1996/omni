@@ -92,6 +92,39 @@ Session:
     current:
       type: boolean
       description: True for the session that made the request.
+TrustedDevice:
+  type: object
+  description: A browser that skips the second step until expires_at (spec 0046).
+  required: [id, label, created_at, expires_at, current]
+  properties:
+    id:
+      type: string
+      format: uuid
+    label:
+      type: string
+      maxLength: 80
+      description: Browser and system, such as "Chrome · macOS".
+    created_at:
+      type: string
+      format: date-time
+    last_used_at:
+      type: string
+      format: date-time
+      description: The last login it skipped the code for; absent if none yet.
+    expires_at:
+      type: string
+      format: date-time
+    current:
+      type: boolean
+      description: True for the browser that made the request.
+TrustedDeviceList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/TrustedDevice"
 SessionList:
   type: object
   required: [items]
@@ -125,6 +158,10 @@ LoginMFARequest:
     backup_code:
       type: string
       description: A backup code instead of code (mode verify only).
+    remember_device:
+      type: boolean
+      description: Remember this browser for 30 days, so the password alone signs in on it (spec 0046). Sets the
+        remembered-device cookie.
 LoginMFAEnrollRequest:
   type: object
   required: [challenge]

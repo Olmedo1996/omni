@@ -48,6 +48,23 @@ export const mfa = {
     enrollHelp: 'Set it up now to sign in: scan the code with your app and type the code it shows.',
     start: 'Start',
     back: 'Back to sign in',
+    remember: 'Remember this device for 30 days',
+    rememberHelp:
+      'Whoever uses this browser signs in with your password alone. Leave it unticked on a shared computer.',
+  },
+  devices: {
+    title: 'Remembered devices',
+    help: 'On these browsers you sign in without the code for 30 days from when you remembered them.',
+    thisDevice: 'This device',
+    remembered: 'Remembered on {{date}}',
+    lastUsed: 'last used on {{date}}',
+    notUsed: 'not used yet',
+    expires: 'expires on {{date}}',
+    forget: 'Forget',
+    forgetOf: 'Forget {{device}}',
+    forgetAll: 'Forget all',
+    forgotten: 'That device will ask for the code again.',
+    forgottenAll: 'Every device will ask for the code again.',
   },
   errors: {
     invalidCode: 'The code is wrong or was already used.',

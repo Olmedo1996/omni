@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/Olmedo1996/omni/internal/modules/identity/domain"
 	"github.com/Olmedo1996/omni/internal/platform/csrf"
 )
 
@@ -19,6 +20,9 @@ const (
 	sessionCookieDev    = "omni_session"
 	csrfCookieDev       = "omni_csrf"
 	cookieMaxAge        = 30 * 24 * time.Hour
+	// Spec 0046: the remembered device, for domain.TrustedDeviceTTL.
+	deviceCookieSecure = "__Host-omni_device"
+	deviceCookieDev    = "omni_device"
 )
 
 // Cookies writes and reads the session and CSRF cookies.
@@ -41,6 +45,24 @@ func (c Cookies) CSRFName() string {
 		return csrfCookieSecure
 	}
 	return csrfCookieDev
+}
+
+// DeviceName is the name of the remembered-device cookie (spec 0046).
+func (c Cookies) DeviceName() string {
+	if c.Secure {
+		return deviceCookieSecure
+	}
+	return deviceCookieDev
+}
+
+// setDevice adds the remembered-device cookie, HttpOnly, for its 30 days; an empty token
+// deletes it.
+func (c Cookies) setDevice(w http.ResponseWriter, token string) {
+	if token == "" {
+		http.SetCookie(w, c.cookie(c.DeviceName(), "", true, -1))
+		return
+	}
+	http.SetCookie(w, c.cookie(c.DeviceName(), token, true, int(domain.TrustedDeviceTTL.Seconds())))
 }
 
 // SessionToken returns the session token of the request, if any.
@@ -92,16 +114,59 @@ func (r loginOK) VisitLoginResponse(w http.ResponseWriter) error {
 	return writeJSON(w, http.StatusOK, r.me)
 }
 
+// loginChallenge is the 202 of a login that needs the second step; forget deletes a
+// remembered-device cookie that no longer counts (spec 0046).
+type loginChallenge struct {
+	body    LoginChallenge
+	cookies Cookies
+	forget  bool
+}
+
+func (r loginChallenge) VisitLoginResponse(w http.ResponseWriter) error {
+	if r.forget {
+		r.cookies.setDevice(w, "")
+	}
+	return writeJSON(w, http.StatusAccepted, r.body)
+}
+
 type loginMFAOK struct {
 	body    LoginMFAResult
 	cookies Cookies
 	token   string
 	session uuid.UUID
+	// device is the secret of a newly remembered device (spec 0046).
+	device string
 }
 
 func (r loginMFAOK) VisitLoginMFAResponse(w http.ResponseWriter) error {
 	r.cookies.set(w, r.token, r.session)
+	if r.device != "" {
+		r.cookies.setDevice(w, r.device)
+	}
 	return writeJSON(w, http.StatusOK, r.body)
+}
+
+// forgetDeviceOK deletes the remembered-device cookie when the device forgotten was this
+// browser's.
+type forgetDeviceOK struct {
+	cookies Cookies
+	current bool
+}
+
+func (r forgetDeviceOK) VisitForgetTrustedDeviceResponse(w http.ResponseWriter) error {
+	if r.current {
+		r.cookies.setDevice(w, "")
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+type forgetDevicesOK struct{ cookies Cookies }
+
+func (r forgetDevicesOK) VisitForgetTrustedDevicesResponse(w http.ResponseWriter) error {
+	r.cookies.setDevice(w, "")
+	w.WriteHeader(http.StatusNoContent)
+	return nil
 }
 
 type logoutOK struct{ cookies Cookies }

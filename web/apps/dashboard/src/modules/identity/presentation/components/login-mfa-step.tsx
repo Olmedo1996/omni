@@ -1,4 +1,5 @@
 import { Button } from '@omni/ui/components/button';
+import { CheckboxField } from '@omni/ui/components/checkbox-field';
 import { FieldGroup } from '@omni/ui/components/field';
 import { FormError } from '@omni/ui/components/form-alert';
 import { PageHeader } from '@omni/ui/components/page-header';
@@ -18,6 +19,9 @@ export interface LoginMfaStepProps {
   onCodeChange: (code: string) => void;
   backupCode: string;
   onBackupCodeChange: (code: string) => void;
+  /** Remember this browser for 30 days (spec 0046). */
+  remember: boolean;
+  onRememberChange: (remember: boolean) => void;
   pending: boolean;
   error?: string;
   onSubmit: () => void;
@@ -69,6 +73,15 @@ export function LoginMfaStep(props: LoginMfaStepProps) {
                 autoFocus
               />
             )}
+            <div className="flex flex-col gap-1">
+              <CheckboxField
+                id="mfa-login-remember"
+                label={t('mfa.login.remember')}
+                checked={props.remember}
+                onCheckedChange={props.onRememberChange}
+              />
+              <p className="text-xs text-muted-foreground">{t('mfa.login.rememberHelp')}</p>
+            </div>
             <FormError message={props.error} />
             <Button type="submit" disabled={props.pending || !ready}>
               {props.pending ? t('mfa.verifying') : t('mfa.verify')}

@@ -989,6 +989,16 @@ type TenantAuthSetting struct {
 	MfaRequired          bool
 }
 
+type TrustedDevice struct {
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	TokenHash  []byte
+	Label      string
+	CreatedAt  time.Time
+	LastUsedAt *time.Time
+	ExpiresAt  time.Time
+}
+
 type User struct {
 	ID              uuid.UUID
 	Email           string

@@ -66,7 +66,16 @@ go run ./cmd/omni mfa reset --email agente@example.com
 
 En una instalación con Docker Compose: `docker compose run --rm cli mfa reset --email agente@example.com`. Cierra sus sesiones y le avisa por correo.
 
+## Paso 7 · Recordar este dispositivo (spec 0046)
+
+1. Cierra sesión y vuelve a entrar. En el segundo paso marca **Recordar este dispositivo durante 30 días** antes de **Verificar**.
+2. Cierra sesión otra vez y entra con tu contraseña: pasas directo a la bandeja, sin código.
+3. En otro navegador (o una ventana privada) el código se sigue pidiendo.
+4. **Perfil → Dispositivos recordados** muestra «Chrome · macOS» (o tu navegador), cuándo lo recordaste, el último uso y cuándo vence, con «Este dispositivo» marcado. **Olvidar** lo saca y el próximo inicio vuelve a pedir el código; **Olvidar todos** aparece cuando hay más de uno.
+5. Se olvidan solos al cambiar o restablecer la contraseña, al desactivar o restablecer la verificación, y **Cerrar las demás sesiones** olvida todos menos este navegador.
+6. Para probar el vencimiento sin esperar 30 días: `psql` y `UPDATE trusted_devices SET expires_at = now() - interval '1 minute';` (y lo borra la limpieza diaria).
+
 ## Qué no trae (todavía)
 
-- «Recordar este dispositivo»: el código se pide en cada inicio de sesión (no en cada visita).
-- Códigos por SMS o correo, y passkeys.
+- Códigos por SMS o correo.
+- Passkeys: llegan en el segundo PR de la spec 0046.
