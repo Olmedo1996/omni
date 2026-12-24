@@ -100,6 +100,12 @@ func TestFilterAndSums(t *testing.T) {
 	if avg := s.Average(true); avg == nil || *avg != 40 {
 		t.Errorf("business average %v", avg)
 	}
+	// Sums added in another order differ in the last digit; the average does not.
+	x := Sums{Count: 3, Seconds: 0.1 + 0.2 + 0.058199}
+	y := Sums{Count: 3, Seconds: 0.058199 + 0.2 + 0.1}
+	if *x.Average(false) != *y.Average(false) || *x.Average(false) != 0.1194 {
+		t.Errorf("averages %v and %v, want 0.1194", *x.Average(false), *y.Average(false))
+	}
 	if (Sums{}).Average(false) != nil {
 		t.Error("an empty average is not nil")
 	}
