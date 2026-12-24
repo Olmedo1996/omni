@@ -24,7 +24,7 @@ test('an admin creates an API key, it reads the inboxes and stops working once r
   await dialog.getByRole('button', { name: 'Crear clave' }).click();
   await expect(dialog.getByText('Copia la clave ahora')).toBeVisible();
   const secret = await dialog.getByLabel('Clave de API').inputValue();
-  expect(secret).toMatch(/^omni_[A-Za-z0-9_-]{59}$/);
+  expect(secret).toMatch(/^omni_[A-Za-z0-9_-]{64}$/);
   await dialog.getByRole('button', { name: 'Listo, la guardé' }).click();
 
   const row = page.getByRole('row', { name: new RegExp(name) });

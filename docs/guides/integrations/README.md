@@ -49,7 +49,7 @@ curl -s -X POST -H "Authorization: Bearer $OMNI_KEY" -H 'Content-Type: applicati
 
 ## Qué mirar si algo falla
 
-- `401` con una clave recién creada: revisa que copiaste la clave completa (64 caracteres, empieza con `omni_`).
+- `401` con una clave recién creada: revisa que copiaste la clave completa (69 caracteres, empieza con `omni_`).
 - `403` en una ruta de lectura: la API pública solo abre las rutas listadas arriba; la configuración de la empresa queda para el panel.
 - Las pruebas automáticas: `go test -tags integration -run 'TestAPIKeys|TestWebhooks' ./internal/bootstrap/` (con PostgreSQL de prueba) y `npx vitest run src/modules/apikeys` en `web/apps/dashboard`.
 
