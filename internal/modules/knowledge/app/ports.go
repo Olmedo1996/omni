@@ -6,6 +6,7 @@ package app
 
 import (
 	"context"
+	"io"
 	"log/slog"
 	"time"
 
@@ -118,6 +119,18 @@ type Fetcher interface {
 	Fetch(ctx context.Context, url string) (Page, error)
 }
 
+// PDFText is the text taken from a PDF and how many pages it has.
+type PDFText struct {
+	Text  string
+	Pages int
+}
+
+// PDFReader takes the text of an uploaded PDF (ADR-0049), outside any transaction. failure is
+// set, with a nil error, when the file is not a readable PDF with text (domain.PDF...).
+type PDFReader interface {
+	Text(ctx context.Context, r io.Reader) (text PDFText, failure string, err error)
+}
+
 // Enqueuer queues jobs in the transaction of ctx (River InsertTx).
 type Enqueuer interface {
 	EnqueueIndex(ctx context.Context, tenant, source uuid.UUID, version int32) error
@@ -139,6 +152,7 @@ type Deps struct {
 	Repo      Repository
 	Embedder  Embedder
 	Fetcher   Fetcher
+	PDF       PDFReader
 	Enqueuer  Enqueuer
 	Publisher Publisher
 	Clock     clock.Clock

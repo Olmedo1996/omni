@@ -22,10 +22,15 @@ const (
 	KindArticle Kind = "article"
 	KindFAQ     Kind = "faq"
 	KindPage    Kind = "page"
+	// KindPDF is the text taken from a PDF file (ADR-0049); the file itself is not kept.
+	KindPDF Kind = "pdf"
 )
 
 // Valid reports whether k is a kind.
-func (k Kind) Valid() bool { return k == KindArticle || k == KindFAQ || k == KindPage }
+func (k Kind) Valid() bool { return k == KindArticle || k == KindFAQ || k == KindPage || k == KindPDF }
+
+// Written reports whether k is kept as a draft or published (everything but a page).
+func (k Kind) Written() bool { return k != KindPage }
 
 // Status is where a source stands. Articles and FAQs are drafts or published; pages are being
 // fetched, ready or failed.
@@ -55,6 +60,17 @@ const (
 	FailUnavailable    = "unavailable"
 )
 
+// Why the text of a PDF could not be taken (field "file" of a ValidationError).
+const (
+	PDFUnreadable   = "unreadable"
+	PDFEncrypted    = "encrypted"
+	PDFNoText       = "no_text"
+	PDFTooLarge     = "too_large"
+	PDFTooManyPages = "too_many_pages"
+	PDFTooLong      = "too_long"
+	PDFNotPDF       = "not_pdf"
+)
+
 // Limits of spec 0041 §5.
 const (
 	MaxArticleTitle = 200
@@ -63,8 +79,12 @@ const (
 	MaxAnswer       = 5_000
 	MaxURL          = 2_000
 	MaxPageBytes    = 2 << 20
-	MaxSources      = 2_000
-	MaxChunks       = 20_000
+	// MaxPDFBytes and MaxPDFPages bound an uploaded PDF; its text has the limit of an article.
+	MaxPDFBytes = 10 << 20
+	MaxPDFPages = 500
+	MaxFileName = 255
+	MaxSources  = 2_000
+	MaxChunks   = 20_000
 	// ChunkSize is the length a chunk aims for, Overlap how much of the previous one it repeats.
 	ChunkSize = 1_200
 	Overlap   = 150
@@ -78,11 +98,13 @@ const (
 // Source is an article, a FAQ (Title the question, Body the answer) or a web page (Body the
 // text taken from it).
 type Source struct {
-	ID        uuid.UUID
-	Kind      Kind
-	Title     string
-	Body      string
-	URL       string
+	ID    uuid.UUID
+	Kind  Kind
+	Title string
+	Body  string
+	URL   string
+	// FileName is the name of the uploaded PDF.
+	FileName  string
 	Status    Status
 	Failure   string
 	FetchedAt *time.Time
@@ -120,6 +142,8 @@ type Fields struct {
 	Body    string
 	URL     string
 	Publish bool
+	// FileName is the name of a PDF; its Body is the text taken from it.
+	FileName string
 }
 
 // Normalize checks f for a new source (or a change, when kind is the stored one) and returns it
@@ -146,6 +170,26 @@ func (f Fields) Normalize() (Fields, error) {
 			bad = append(bad, FieldError{"body", "required"})
 		case n > maxBody:
 			bad = append(bad, FieldError{"body", "too_long"})
+		}
+	case KindPDF:
+		out.Title = strings.TrimSpace(f.Title)
+		out.Body = strings.TrimSpace(f.Body)
+		out.FileName = strings.TrimSpace(f.FileName)
+		switch n := utf8.RuneCountInString(out.FileName); {
+		case n == 0 || n > MaxFileName || hasControl(out.FileName):
+			bad = append(bad, FieldError{"file", "invalid"})
+		}
+		if out.Title == "" {
+			out.Title = TitleOfFile(out.FileName)
+		}
+		if n := utf8.RuneCountInString(out.Title); n == 0 || n > MaxArticleTitle || hasControl(out.Title) {
+			bad = append(bad, FieldError{"title", "invalid"})
+		}
+		switch n := utf8.RuneCountInString(out.Body); {
+		case n == 0:
+			bad = append(bad, FieldError{"file", PDFNoText})
+		case n > MaxBody:
+			bad = append(bad, FieldError{"file", PDFTooLong})
 		}
 	case KindPage:
 		u, code := NormalizeURL(f.URL)
@@ -179,6 +223,20 @@ func NormalizeURL(raw string) (string, string) {
 	u.Fragment, u.RawFragment = "", ""
 	u.Host = strings.ToLower(u.Host)
 	return u.String(), ""
+}
+
+// TitleOfFile is the title a PDF gets from its file name: without the extension, with spaces
+// for dashes and underscores, cut to the limit of a title.
+func TitleOfFile(name string) string {
+	t := strings.TrimSpace(name)
+	if i := strings.LastIndex(t, "."); i > 0 && strings.EqualFold(t[i:], ".pdf") {
+		t = t[:i]
+	}
+	t = strings.Join(strings.Fields(strings.NewReplacer("_", " ", "-", " ").Replace(t)), " ")
+	if r := []rune(t); len(r) > MaxArticleTitle {
+		t = strings.TrimSpace(string(r[:MaxArticleTitle]))
+	}
+	return t
 }
 
 // Initial is the status of a new source.

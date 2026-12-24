@@ -1,11 +1,11 @@
 KnowledgeKind:
   type: string
-  description: 'An article written in omni, a question with its answer, or one web page (spec 0041).'
-  enum: [article, faq, page]
+  description: 'An article written in omni, a question with its answer, one web page, or the text of a PDF file (spec 0041). A PDF is uploaded with POST /knowledge/sources/pdf, never created as JSON.'
+  enum: [article, faq, page, pdf]
 
 KnowledgeStatus:
   type: string
-  description: 'Articles and FAQs are draft or published; pages are fetching, ready or failed. Only published and ready sources reach searches and the AI.'
+  description: 'Articles, FAQs and PDFs are draft or published; pages are fetching, ready or failed. Only published and ready sources reach searches and the AI.'
   enum: [draft, published, fetching, ready, failed]
 
 KnowledgeSource:
@@ -26,6 +26,9 @@ KnowledgeSource:
     url:
       type: string
       description: 'The address of a page.'
+    file_name:
+      type: string
+      description: 'The name of the uploaded PDF; its text is the body (the file itself is not kept).'
     status:
       $ref: '#/KnowledgeStatus'
     failure:

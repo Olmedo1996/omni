@@ -86,12 +86,22 @@ func (s *Service) CreateSource(ctx context.Context, f domain.Fields) (domain.Sou
 	if err != nil {
 		return domain.Source{}, err
 	}
-	if f, err = f.Normalize(); err != nil {
+	if f.Kind == domain.KindPDF {
+		// A PDF is uploaded as a file (CreatePDF), never sent as text.
+		return domain.Source{}, &domain.ValidationError{Fields: []domain.FieldError{{Field: "kind", Code: "upload"}}}
+	}
+	return s.create(ctx, a, f)
+}
+
+// create checks f and adds the source of a, with its job, in one transaction.
+func (s *Service) create(ctx context.Context, a Actor, f domain.Fields) (domain.Source, error) {
+	f, err := f.Normalize()
+	if err != nil {
 		return domain.Source{}, err
 	}
 	now := s.now()
 	src := domain.Source{
-		ID: s.d.IDs.New(), Kind: f.Kind, Title: f.Title, Body: f.Body, URL: f.URL, Status: f.Initial(),
+		ID: s.d.IDs.New(), Kind: f.Kind, Title: f.Title, Body: f.Body, URL: f.URL, FileName: f.FileName, Status: f.Initial(),
 		Version: 1, CreatedBy: &a.UserID, UpdatedBy: &a.UserID, CreatedAt: now, UpdatedAt: now,
 	}
 	if src.Kind == domain.KindPage {
@@ -139,10 +149,14 @@ func (s *Service) UpdateSource(ctx context.Context, id uuid.UUID, c Change) (dom
 		if cur.Kind == domain.KindPage {
 			return &domain.ValidationError{Fields: []domain.FieldError{{Field: "kind", Code: "page"}}}
 		}
+		if cur.Kind == domain.KindPDF && c.Body != nil {
+			// The text of a PDF comes from its file: another file replaces it (ReplacePDF).
+			return &domain.ValidationError{Fields: []domain.FieldError{{Field: "body", Code: "pdf"}}}
+		}
 		if cur.Version != c.Version {
 			return domain.ErrVersionConflict
 		}
-		f := domain.Fields{Kind: cur.Kind, Title: cur.Title, Body: cur.Body, Publish: cur.Status == domain.StatusPublished}
+		f := domain.Fields{Kind: cur.Kind, Title: cur.Title, Body: cur.Body, FileName: cur.FileName, Publish: cur.Status == domain.StatusPublished}
 		if c.Title != nil {
 			f.Title = *c.Title
 		}
@@ -156,7 +170,7 @@ func (s *Service) UpdateSource(ctx context.Context, id uuid.UUID, c Change) (dom
 			return err
 		}
 		next := cur
-		next.Title, next.Body, next.Status = f.Title, f.Body, f.Initial()
+		next.Title, next.Body, next.FileName, next.Status = f.Title, f.Body, f.FileName, f.Initial()
 		next.UpdatedBy, next.UpdatedAt = &a.UserID, s.now()
 		if err := s.checkChunks(ctx, next); err != nil {
 			return err

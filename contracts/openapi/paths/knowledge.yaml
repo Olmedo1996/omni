@@ -216,3 +216,104 @@ search:
         $ref: ../responses/errors.yaml#/ActiveTenantChanged
       '422':
         $ref: ../responses/errors.yaml#/ValidationFailed
+sourcesPDF:
+  post:
+    operationId: uploadKnowledgePDF
+    summary: 'Add a PDF to the knowledge base'
+    description: 'Requires X-CSRF-Token and knowledge.manage (admins and supervisors). Multipart form: file (the PDF, up to 10 MB), title (optional: the file name without .pdf otherwise) and publish (true or false, true by default). Its text is taken at once and kept as the body; the file is not stored (ADR-0049).'
+    tags:
+    - knowledge
+    requestBody:
+      required: true
+      content:
+        multipart/form-data:
+          schema:
+            type: object
+            required: [file]
+            properties:
+              file:
+                type: string
+                format: binary
+              title:
+                type: string
+                maxLength: 200
+              publish:
+                type: string
+                enum: ['true', 'false']
+    responses:
+      '201':
+        description: 'The source.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/knowledge.yaml#/KnowledgeSource
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '413':
+        description: 'The body is larger than the 10 MB of a PDF (payload_too_large).'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        description: 'Invalid fields (validation_failed). The field file says why the text could not be taken: not_pdf, unreadable, encrypted, no_text (a scan without text), too_large, too_many_pages (more than 500) or too_long (more than 100 000 characters). Also knowledge_limit_reached.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+sourcePDF:
+  put:
+    operationId: replaceKnowledgePDF
+    summary: 'Replace the file of a PDF source'
+    description: 'Requires X-CSRF-Token and knowledge.manage. Multipart form: file (the new PDF) and version (the version read). Its title and status stay; the text is the new file''s. Codes: version_conflict (409).'
+    tags:
+    - knowledge
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        multipart/form-data:
+          schema:
+            type: object
+            required: [file, version]
+            properties:
+              file:
+                type: string
+                format: binary
+              version:
+                type: string
+    responses:
+      '200':
+        description: 'The source.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/knowledge.yaml#/KnowledgeSource
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/Conflict
+      '413':
+        description: 'The body is larger than the 10 MB of a PDF (payload_too_large).'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        description: 'Invalid fields (validation_failed). The field file says why the text could not be taken: not_pdf, unreadable, encrypted, no_text (a scan without text), too_large, too_many_pages (more than 500) or too_long (more than 100 000 characters). Also knowledge_limit_reached.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
