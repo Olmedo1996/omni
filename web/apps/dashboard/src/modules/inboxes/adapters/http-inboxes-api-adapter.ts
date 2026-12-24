@@ -4,6 +4,7 @@ import {
   createInbox,
   disconnectInbox,
   getInbox,
+  listEmailOAuthProviders,
   listInboxes,
   listInboxMembers,
   listProviders,
@@ -11,11 +12,14 @@ import {
   registerInboxWebhook,
   removeInboxMember,
   replaceInboxCredentials,
+  startEmailOAuth,
   updateInbox,
   updateInboxMember,
 } from '@omni/api-client';
 
 import { ApiError, UnauthenticatedError } from '@/shared/http/api-error';
+
+import { type EmailOAuthProvider, isEmailOAuthProvider } from '../domain/email';
 
 import {
   ActiveTenantChangedError,
@@ -354,5 +358,19 @@ export class HttpInboxesApiAdapter implements InboxesApiPort {
 
   async archive(id: string): Promise<void> {
     ensureStatus(await archiveInbox(id), 204);
+  }
+
+  async listEmailOAuthProviders(): Promise<EmailOAuthProvider[]> {
+    const res = await listEmailOAuthProviders();
+    ensureStatus(res, 200);
+    if (!isRec(res.data) || !Array.isArray(res.data.providers)) throw bad(res);
+    return (res.data.providers as unknown[]).filter(isEmailOAuthProvider);
+  }
+
+  async startEmailOAuth(provider: EmailOAuthProvider, inboxId?: string): Promise<string> {
+    const res = await startEmailOAuth(provider, inboxId ? { inbox_id: inboxId } : {});
+    ensureStatus(res, 200);
+    if (!isRec(res.data) || !str(res.data.url)) throw bad(res);
+    return res.data.url;
   }
 }

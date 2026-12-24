@@ -2,7 +2,7 @@ import { Button } from '@omni/ui/components/button';
 import { FormError } from '@omni/ui/components/form-alert';
 import { PageContainer, PageHeader } from '@omni/ui/components/page-header';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -11,7 +11,7 @@ import { useContainer } from '@/shared/di/container-context';
 import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
 import { useTranslateMessage } from '@/shared/i18n/message';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
-
+import { type EmailOAuthProvider, emailOAuthError } from '../../domain/email';
 import {
   AlreadyConnectedError,
   CredentialsRejectedError,
@@ -23,9 +23,10 @@ import {
   ValidationError,
 } from '../../domain/errors';
 import { ChannelStep, MembersStep, SettingsStep, type SettingsValues } from '../components/create-inbox-steps';
+import { EmailOAuthButtons } from '../components/email-oauth-buttons';
 import { ProviderFields } from '../components/provider-fields';
 import { usePrivateAction } from '../hooks/private-action';
-import { INBOXES_KEY, useProviders } from '../hooks/queries';
+import { INBOXES_KEY, useEmailOAuthProviders, useProviders } from '../hooks/queries';
 import { errorMessage, existingInboxId, fieldErrors } from '../view-models/messages';
 
 loadLazyTexts();
@@ -78,8 +79,26 @@ export function CreateInboxPage() {
   const providers = useProviders(isAdmin);
   const company = useCompanyMembers();
 
-  const [step, setStep] = useState<Step>('channel');
-  const [providerKey, setProviderKey] = useState('');
+  // Back from a sign-in at Google or Microsoft that did not connect (spec 0044): the mailbox step.
+  const search = useSearch({ strict: false }) as { channel?: string; oauth_error?: string };
+  const back0 = search.channel === 'email';
+  const [step, setStep] = useState<Step>(back0 ? 'account' : 'channel');
+  const [providerKey, setProviderKey] = useState(back0 ? 'email' : '');
+  const [oauthError, setOAuthError] = useState(emailOAuthError(search.oauth_error));
+  const oauthProviders = useEmailOAuthProviders(isAdmin && providerKey === 'email');
+  const [opening, setOpening] = useState<EmailOAuthProvider>();
+  const [startError, setStartError] = useState<unknown>();
+  const connectWith = async (p: EmailOAuthProvider) => {
+    setOpening(p);
+    setStartError(undefined);
+    setOAuthError(null);
+    try {
+      window.location.assign(await c.inboxes.startEmailOAuth(p));
+    } catch (e) {
+      setStartError(e);
+      setOpening(undefined);
+    }
+  };
   const [fields, setFields] = useState<Record<string, string>>({});
   const [settings, setSettings] = useState<SettingsValues>(EMPTY_SETTINGS);
   const [members, setMembers] = useState<string[]>([]);
@@ -201,6 +220,17 @@ export function CreateInboxPage() {
           ) : null}
           {step === 'account' && provider ? (
             <>
+              {provider.key === 'email' ? (
+                <>
+                  {oauthError ? <FormError message={t(`inboxes.oauth.errors.${oauthError}`)} /> : null}
+                  {startError ? <FormError message={translate(errorMessage(startError))} /> : null}
+                  <EmailOAuthButtons
+                    providers={oauthProviders.data ?? []}
+                    pending={opening}
+                    onConnect={(p) => void connectWith(p)}
+                  />
+                </>
+              ) : null}
               <p className="text-muted-foreground text-sm">{t('inboxes.wizard.account.goneBack')}</p>
               <ProviderFields
                 provider={provider}

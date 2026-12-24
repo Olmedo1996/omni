@@ -1,7 +1,7 @@
 # Correo: configuración paso a paso
 
 > Coste: **gratis** (usas tu buzón de siempre). Tiempo: ~5 minutos con Gmail, 2 minutos con el servidor falso.
-> Estado en omni: spec 0035. Activado por defecto (`EMAIL_ENABLED=true`).
+> Estado en omni: spec 0035 (usuario y contraseña) y spec 0044 (Conectar con Google o Microsoft). Activado por defecto (`EMAIL_ENABLED=true`).
 
 Omni lee un buzón por **IMAP** y responde por **SMTP**, con la misma cuenta. No hace falta ningún webhook ni URL pública: omni revisa el buzón cada `EMAIL_POLL_INTERVAL` (60 s por defecto). Lee sin marcar nada como leído, sin mover ni borrar correos: tu programa de correo sigue viendo lo mismo.
 
@@ -25,7 +25,21 @@ Omni lee un buzón por **IMAP** y responde por **SMTP**, con la misma cuenta. No
 6. Responde desde omni: arriba del texto verás **Para**, **CC** (con el CC del cliente), **Añadir CCO**, el **Asunto** («Re: …») y **Citar el correo anterior**. Mira lo que salió: `curl localhost:9096/_fake/sent` (cabeceras `In-Reply-To`, `References`, `Message-ID` y el texto citado).
 7. Simula que cambian la contraseña: `curl -X POST localhost:9096/_fake/password -d '{"password":"otra"}'`. Tras tres intentos rechazados seguidos omni deja de leer (para que el proveedor no bloquee la cuenta) y la pestaña **Conexión** pide credenciales nuevas: escribe `otra` en **Actualizar credenciales**.
 
+### Paso 0b · Probar «Conectar con Google / Microsoft» con el servidor falso
+
+El mismo `make email-fake` hace de Google y de Microsoft falsos.
+
+1. En `.env`, además de `EMAIL_ALLOW_PRIVATE_NETWORK=true`: `EMAIL_OAUTH_DEV_URL=http://127.0.0.1:9096`. Reinicia `make dev`.
+2. En omni: **Ajustes → Bandejas → Nueva → Correo → Siguiente**. Arriba aparecen **Conectar con Google** y **Conectar con Microsoft**.
+3. Pulsa **Conectar con Google**: se abre la página del Google falso. Pulsa **Permitir**. Vuelves a la bandeja nueva `soporte@empresa.test` con el aviso «Buzón conectado». Si ya tenías esa dirección conectada con contraseña, el aviso dice que la abras y uses Volver a conectar: archívala antes para probar.
+4. Manda un correo con el `curl` del paso 0 y respóndelo: entra y sale igual, pero omni entra con el token, sin contraseña.
+5. Renovación: `curl -X POST localhost:9096/_fake/oauth -d '{"expires_in":60}'`, vuelve a conectar y espera unos minutos: omni renueva el token solo antes de cada lectura.
+6. El dueño quita el acceso: `curl -X POST localhost:9096/_fake/oauth -d '{"revoke":true}'`. Tras unos intentos la pestaña **Conexión** dice que el canal rechazó el acceso. Pulsa **Volver a conectar con Google** y **Permitir**: vuelve a leer, con las mismas conversaciones.
+7. **Cancelar** en la página falsa te devuelve al formulario con «Cancelaste el inicio de sesión».
+
 ## Paso 1 · Gmail o Google Workspace
+
+> Si la instalación tiene la app de Google configurada (paso 6), usa **Conectar con Google**: no hace falta contraseña de aplicación. Lo de abajo es para conectar con contraseña.
 
 1. Activa la **verificación en dos pasos** en la cuenta de Google del buzón.
 2. Crea una **contraseña de aplicación** (Cuenta de Google → Seguridad → Contraseñas de aplicaciones). Google muestra 16 letras: esa es la contraseña para omni, no la de siempre.
@@ -35,12 +49,31 @@ Omni lee un buzón por **IMAP** y responde por **SMTP**, con la misma cuenta. No
 ## Paso 2 · Outlook, Yahoo, iCloud u otro servidor
 
 - **Yahoo** e **iCloud**: igual que Gmail, con una contraseña de aplicación creada en la seguridad de la cuenta. Elige el proveedor y los servidores se completan solos.
-- **Outlook o Microsoft 365**: Microsoft dejó de aceptar contraseñas en IMAP y SMTP para la mayoría de las cuentas. Solo funciona si el administrador de Microsoft 365 dejó la autenticación básica activa para ese buzón. La conexión con Microsoft por OAuth llegará en un PR siguiente de esta spec.
+- **Outlook o Microsoft 365**: Microsoft dejó de aceptar contraseñas en IMAP y SMTP para la mayoría de las cuentas. Solo funciona si el administrador de Microsoft 365 dejó la autenticación básica activa para ese buzón. Si la instalación tiene la app de Microsoft configurada (paso 6), usa **Conectar con Microsoft**.
 - **Tu propio servidor** (cPanel, Zimbra, Dovecot…): proveedor «Otro servidor» y los datos que te dé tu hosting. Usa siempre SSL/TLS (puerto 993 para IMAP, 465 para SMTP) o STARTTLS (587). Si el servidor está en tu red interna, la instalación necesita `EMAIL_ALLOW_PRIVATE_NETWORK=true`.
 - **Usuario distinto de la dirección**: algunos servidores piden otro usuario; está en **Servidores → Usuario IMAP / Usuario SMTP**. Si el SMTP usa otra contraseña, escríbela en **Contraseña SMTP**.
 - **Correo a importar al conectar**: «Solo el correo que llegue desde ahora» (por defecto) o también el de los últimos 7 días.
 
 Al guardar, omni entra en los dos servidores. Si algo falla te dice cuál: «El servidor de entrada (IMAP) rechazó el usuario o la contraseña», «El servidor de salida (SMTP)…», «No se pudo conectar con el servidor de correo» o «necesita SSL/TLS o STARTTLS». No se guarda nada hasta que los dos respondan.
+
+## Paso 6 · Conectar con Google o Microsoft (OAuth)
+
+Quien instala omni crea una app en cada proveedor una sola vez; después cualquier administrador conecta buzones con un clic. Sin estas variables los botones no aparecen.
+
+**Google** (Google Cloud Console):
+1. Crea un proyecto (no hace falta activar la Gmail API: omni usa IMAP y SMTP). En **APIs y servicios → Pantalla de consentimiento** elige «Externo» (o «Interno» si todos los buzones son de tu Workspace) y agrega el permiso `https://mail.google.com/`.
+2. **Credenciales → Crear credenciales → ID de cliente de OAuth → Aplicación web**. En **URI de redireccionamiento autorizados**: `https://<tu dominio>/api/v1/email-oauth/google/callback` (es `APP_PUBLIC_URL` + esa ruta).
+3. En `.env`: `EMAIL_OAUTH_GOOGLE_CLIENT_ID` y `EMAIL_OAUTH_GOOGLE_CLIENT_SECRET`.
+4. Mientras la app esté «en pruebas», solo entran las cuentas que agregues como usuarios de prueba, y Google pide volver a conectar cada 7 días. Para buzones de fuera de tu organización Google exige verificar la app por el permiso de correo.
+
+**Microsoft** (Microsoft Entra, Registros de aplicaciones):
+1. **Nuevo registro**, cuentas de «cualquier directorio y cuentas personales» (o solo tu organización). URI de redirección **Web**: `https://<tu dominio>/api/v1/email-oauth/microsoft/callback`.
+2. **Permisos de API → Agregar → API que usa mi organización → Office 365 Exchange Online**: delegados `IMAP.AccessAsUser.All` y `SMTP.Send`; y de Microsoft Graph `offline_access`, `openid`, `email`, `profile`.
+3. **Certificados y secretos → Nuevo secreto de cliente**.
+4. En `.env`: `EMAIL_OAUTH_MICROSOFT_CLIENT_ID`, `EMAIL_OAUTH_MICROSOFT_CLIENT_SECRET` y, para limitarlo a tu organización, `EMAIL_OAUTH_MICROSOFT_TENANT` (el id o dominio del inquilino).
+5. El buzón tiene que tener **SMTP autenticado** activo (Centro de administración de Microsoft 365 → usuario → Correo → Aplicaciones de correo).
+
+Qué hace omni: pide los permisos con PKCE, guarda el token de renovación cifrado como cualquier credencial, renueva el de acceso antes de que venza y, si el proveedor lo revoca, marca la bandeja como «credenciales rechazadas» con el botón **Volver a conectar**. Si esa dirección ya tiene una bandeja, no crea otra.
 
 ## Cómo se ve y cómo responde
 

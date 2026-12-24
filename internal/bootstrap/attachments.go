@@ -51,6 +51,7 @@ func wireAttachments(att *attachments.Module, conv *conversations.Module, integ 
 	att.UseNotifier(attachmentNotifier{conversations: conv})
 	att.UseFetcher(attachmentFetcher{
 		integrations: integ, maxBytes: att.MaxBytes(), graph: graphClient(cfg), telegram: telegramClient(cfg), email: emailNetwork(cfg),
+		tokens: newEmailTokens(cfg, integ),
 	})
 	conv.UseFiles(conversationFiles{attachments: att})
 }
@@ -153,6 +154,7 @@ type attachmentFetcher struct {
 	graph        *whatsapp.Client
 	telegram     *telegram.Client
 	email        email.Network
+	tokens       email.Tokens // renews the token of an OAuth mailbox (spec 0044)
 }
 
 var _ attachments.Fetcher = attachmentFetcher{}
@@ -172,7 +174,13 @@ func (f attachmentFetcher) Fetch(ctx context.Context, connection uuid.UUID, ref 
 	case telegram.Key:
 		dl, err = f.telegram.Download(ctx, s.Credentials[telegram.FieldBotToken], ref, f.maxBytes)
 	case email.Key:
-		dl, err = f.email.Download(ctx, email.FromAccount(s.Connection.Config, s.Credentials).IMAP, ref, f.maxBytes)
+		creds := s.Credentials
+		if f.tokens != nil {
+			if creds, err = f.tokens.Fresh(ctx, connection, s.Connection.Config, creds); err != nil {
+				return attachments.Media{}, err
+			}
+		}
+		dl, err = f.email.Download(ctx, email.FromAccount(s.Connection.Config, creds).IMAP, ref, f.maxBytes)
 	default:
 		return attachments.Media{}, attachments.ErrMediaGone // a provider without files
 	}

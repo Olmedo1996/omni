@@ -209,3 +209,54 @@ func (s *Service) PrepareReplacement(ctx context.Context, id uuid.UUID, credenti
 	}
 	return Prepared{provider: c.Provider, account: acct}, nil
 }
+
+// RenewCredentials stores renewed OAuth tokens of an active connection of the company in
+// ctx (spec 0044 §6). In one transaction it locks the connection and opens what it holds:
+// if keep says those credentials are still the ones the renewal started from, next is
+// sealed in their place (same version, same state) and returned; otherwise another
+// renewal or a reconnection got there first, nothing is written and the stored ones are
+// returned. It opens its own transaction; ctx must have none, and the renewal at the
+// provider happens before, outside it. domain.ErrNotFound when the connection is not
+// active.
+func (s *Service) RenewCredentials(ctx context.Context, id uuid.UUID, keep func(stored map[string]string) bool, next map[string]string) (map[string]string, error) {
+	tenant, ok := ptenancy.TenantID(ctx)
+	if !ok {
+		return nil, ptenancy.ErrNoTenant
+	}
+	var out map[string]string
+	err := s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+		sealed, err := s.d.Repo.LockSealed(ctx, tenant, id)
+		if err != nil {
+			return err
+		}
+		stored, err := s.open(tenant, id, sealed)
+		if err != nil {
+			return err
+		}
+		if !keep(stored) {
+			out = stored
+			return nil
+		}
+		plain, err := json.Marshal(next)
+		if err != nil {
+			return errors.New("integrations: cannot encode credentials")
+		}
+		enc, keyID, err := s.d.Keyring.Seal(plain, credcrypt.AAD(tenant, id, purposeCredentials))
+		if err != nil {
+			return fmt.Errorf("integrations: %w", err)
+		}
+		ok, err := s.d.Repo.RenewCredentials(ctx, tenant, id, sealed.Version, enc, keyID, s.now())
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return domain.ErrNotFound
+		}
+		out = next
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}

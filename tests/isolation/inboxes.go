@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/riverqueue/river"
@@ -33,7 +34,7 @@ func inboxesModule() Module {
 
 	return Module{
 		Name: "inboxes",
-		Seed: seedInboxes,
+		Seed: func(e *testkit.Env, c *Company) { seedInboxes(e, c); seedEmailOAuth(e, c) },
 		Operations: []Operation{
 			{ID: "listProviders", Class: Tenant},
 			{ID: "listInboxes", Class: Tenant, Plain: map[string]string{"include_archived": "true"}},
@@ -71,6 +72,14 @@ func inboxesModule() Module {
 			{ID: "getInboxHealth", Class: Tenant, PathIDs: map[string]Ref{"id": inbox}},
 			{ID: "checkInboxHealth", Class: Tenant, PathIDs: map[string]Ref{"id": inbox}},
 			{ID: "rotateInboxWebhookToken", Class: Tenant, PathIDs: map[string]Ref{"id": inbox}},
+			// Spec 0044: the providers are the installation's; a sign-in is kept for the person
+			// and company of the session, and the callback finds only attempts of that company.
+			{ID: "listEmailOAuthProviders", Class: Tenant},
+			{ID: "startEmailOAuth", Class: Tenant, Plain: map[string]string{"provider": "google"},
+				Body:    func(Company) map[string]any { return map[string]any{} },
+				BodyIDs: map[string]Ref{"inbox_id": Ref(func(c Company) uuid.UUID { return c.OAuthInboxID })}},
+			{ID: "finishEmailOAuth", Class: Tenant, Plain: map[string]string{
+				"provider": "google", "state": "iso-state", "code": "iso-code", "error": "access_denied"}},
 		},
 		Jobs: []Job{
 			{Kind: "integrations.check_connection", Class: TenantJob, NoEmail: true,
@@ -80,6 +89,7 @@ func inboxesModule() Module {
 			// Global: they list the companies and visit each in its own transaction.
 			{Kind: "integrations.schedule_health_checks", Class: SystemJob},
 			{Kind: "integrations.reencrypt_credentials", Class: SystemJob},
+			{Kind: "inboxes.purge_oauth_attempts", Class: SystemJob},
 		},
 	}
 }
@@ -127,4 +137,35 @@ func seedInboxes(e *testkit.Env, c *Company) {
 		VALUES ($1, $2, 'problem', jsonb_build_array(jsonb_build_object('code', 'receipts_failing', 'since', now() - interval '1 hour')),
 			now() - interval '1 hour', now() - interval '1 hour', now() + interval '5 hours', 'problem', true)`,
 		c.ConnectionID, c.ID)
+}
+
+// seedEmailOAuth adds a mailbox connected with Google (spec 0044), to reconnect, with its
+// reading cursor, and a sign-in attempt of the company's admin.
+func seedEmailOAuth(e *testkit.Env, c *Company) {
+	conn := id.New()
+	c.OAuthInboxID = id.New()
+	creds, keyID, err := e.Cfg.Keyring.Seal([]byte(`{"oauth_refresh_token":"iso"}`), credcrypt.AAD(c.ID, conn, "credentials"))
+	if err != nil {
+		panic(err)
+	}
+	token := "iso-webhook-" + conn.String()
+	webhook, _, err := e.Cfg.Keyring.Seal([]byte(token), credcrypt.AAD(c.ID, conn, "webhook_token"))
+	if err != nil {
+		panic(err)
+	}
+	sum := sha256.Sum256([]byte(token))
+	address := fmt.Sprintf("iso-%s@mail.test", conn)
+	e.Exec(`INSERT INTO channel_connections
+		(id, tenant_id, provider, external_id, status, config, credentials_enc, webhook_token_enc, webhook_token_hash, key_id, connected_at)
+		VALUES ($1, $2, 'email', $3, 'active', jsonb_build_object('address', $3::text, 'auth', 'google'), $4, $5, $6, $7, now())`,
+		conn, c.ID, address, creds, webhook, sum[:], keyID)
+	// Its reading cursor, not due: without it a poll that runs during the check adds one.
+	e.Exec(`INSERT INTO email_mailboxes (connection_id, tenant_id, uid_validity, next_uid, next_poll_at)
+		VALUES ($1, $2, 7, 3, now() + interval '1 day')`, conn, c.ID)
+	e.Exec(`INSERT INTO inboxes (id, tenant_id, connection_id, name, created_by) VALUES ($1, $2, $3, $4, $5)`,
+		c.OAuthInboxID, c.ID, conn, fmt.Sprintf("%s mailbox %s", c.Mark, c.OAuthInboxID), c.AdminID)
+	hash := sha256.Sum256([]byte("iso-attempt-" + c.ID.String()))
+	e.Exec(`INSERT INTO email_oauth_attempts (state_hash, tenant_id, user_id, provider, inbox_id, verifier, expires_at, created_at)
+		VALUES ($1, $2, $3, 'google', $4, $5, now() + interval '1 hour', now())`,
+		hash[:], c.ID, c.AdminID, c.OAuthInboxID, strings.Repeat("v", 43))
 }

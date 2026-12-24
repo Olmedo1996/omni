@@ -16,6 +16,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/Olmedo1996/omni/internal/modules/integrations"
 )
 
@@ -38,7 +40,26 @@ const (
 	// FieldImportDays is how many days back the first reading goes: "0" (only mail that
 	// arrives after connecting) or "7" (§15 P3).
 	FieldImportDays = "import_days"
+	// FieldAuth is how omni logs in (spec 0044): AuthPassword (empty too), AuthGoogle or
+	// AuthMicrosoft. With OAuth the servers are the provider's and the credentials are its
+	// tokens, never a password.
+	FieldAuth = "auth"
+	// FieldOAuthRefresh, FieldOAuthAccess and FieldOAuthExpiry are the OAuth tokens and the
+	// unix second the access token expires at.
+	FieldOAuthRefresh = "oauth_refresh_token"
+	FieldOAuthAccess  = "oauth_access_token"
+	FieldOAuthExpiry  = "oauth_expires_at"
 )
+
+// Ways to log in (FieldAuth).
+const (
+	AuthPassword  = "password"
+	AuthGoogle    = "google"
+	AuthMicrosoft = "microsoft"
+)
+
+// IsOAuth reports whether auth is one of the OAuth providers.
+func IsOAuth(auth string) bool { return auth == AuthGoogle || auth == AuthMicrosoft }
 
 // Security of a connection to a mail server.
 const (
@@ -74,6 +95,36 @@ var hostname = regexp.MustCompile(`^(?i:[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)(\.(?
 // Provider is email as an integrations.Provider.
 type Provider struct {
 	Net Network
+	// OAuth are the mail servers of each OAuth provider this installation offers (spec
+	// 0044): a mailbox with such an auth always uses them, whatever its config says. A
+	// provider missing here is refused.
+	OAuth map[string]OAuthServers
+	// Tokens renews the token of an OAuth mailbox before a health check.
+	Tokens Tokens
+}
+
+// Tokens renews the OAuth access token of a stored mailbox connection before it is used
+// (spec 0044): it returns the credentials to use, renewed and saved when the access
+// token was about to expire, or as they are. ErrLoginFailed when the provider refused the
+// grant. It uses the network and must not run inside a transaction. A nil Tokens never
+// renews.
+type Tokens interface {
+	Fresh(ctx context.Context, connection uuid.UUID, config, credentials map[string]string) (map[string]string, error)
+}
+
+// fresh is t.Fresh, or the credentials as they are when t is nil or the connection is
+// not stored yet.
+func fresh(ctx context.Context, t Tokens, connection uuid.UUID, config, credentials map[string]string) (map[string]string, error) {
+	if t == nil || connection == uuid.Nil {
+		return credentials, nil
+	}
+	return t.Fresh(ctx, connection, config, credentials)
+}
+
+// OAuthServers are the IMAP and SMTP servers of an OAuth provider (no username: the
+// mailbox's own).
+type OAuthServers struct {
+	IMAP, SMTP Server
 }
 
 var (
@@ -102,11 +153,18 @@ func (Provider) Fields() []integrations.Field {
 	}
 	return []integrations.Field{
 		c(FieldAddress, true),
-		c(FieldIMAPHost, true), c(FieldIMAPPort, true), c(FieldIMAPSecurity, true), c(FieldIMAPUsername, false),
-		{Key: FieldIMAPPassword, Kind: integrations.KindSecret, Required: true},
-		c(FieldSMTPHost, true), c(FieldSMTPPort, true), c(FieldSMTPSecurity, true), c(FieldSMTPUsername, false),
+		// The servers are required for a password mailbox only: with OAuth they are the
+		// provider's (Normalize and parse check them).
+		c(FieldIMAPHost, false), c(FieldIMAPPort, false), c(FieldIMAPSecurity, false), c(FieldIMAPUsername, false),
+		{Key: FieldIMAPPassword, Kind: integrations.KindSecret},
+		c(FieldSMTPHost, false), c(FieldSMTPPort, false), c(FieldSMTPSecurity, false), c(FieldSMTPUsername, false),
 		{Key: FieldSMTPPassword, Kind: integrations.KindSecret},
 		c(FieldImportDays, false),
+		// Spec 0044: written by the sign-in at Google or Microsoft, never typed.
+		{Key: FieldAuth, Kind: integrations.KindConfig, Generated: true},
+		{Key: FieldOAuthRefresh, Kind: integrations.KindSecret, Generated: true},
+		{Key: FieldOAuthAccess, Kind: integrations.KindSecret, Generated: true},
+		{Key: FieldOAuthExpiry, Kind: integrations.KindSecret, Generated: true},
 	}
 }
 
@@ -115,6 +173,11 @@ type Mailbox struct {
 	Address    string
 	IMAP, SMTP Server
 	ImportDays int
+	// Auth is AuthPassword or an OAuth provider; with OAuth, Refresh is the refresh token
+	// and Expiry when IMAP.Token (and SMTP.Token) expires.
+	Auth    string
+	Refresh string
+	Expiry  time.Time
 }
 
 // Server is how to reach and log in to one mail server.
@@ -124,13 +187,23 @@ type Server struct {
 	Security string
 	Username string
 	Password string
+	// Token is the OAuth access token: when set, the login is SASL XOAUTH2 with Username
+	// and Token instead of the password (spec 0044).
+	Token string
 }
 
 // Addr is host:port.
 func (s Server) Addr() string { return net.JoinHostPort(s.Host, strconv.Itoa(s.Port)) }
 
 // Normalize implements integrations.Provider. The account is the mailbox address.
-func (Provider) Normalize(config, credentials map[string]string) (integrations.Account, error) {
+func (p Provider) Normalize(config, credentials map[string]string) (integrations.Account, error) {
+	if auth := strings.TrimSpace(config[FieldAuth]); IsOAuth(auth) {
+		srv, ok := p.OAuth[auth]
+		if !ok {
+			return integrations.Account{}, &integrations.ValidationError{Fields: []integrations.FieldError{{Field: "config." + FieldAuth, Code: "invalid"}}}
+		}
+		config = withServers(config, srv)
+	}
 	m, bad := parse(config, credentials)
 	if len(bad) > 0 {
 		return integrations.Account{}, &integrations.ValidationError{Fields: bad}
@@ -141,11 +214,29 @@ func (Provider) Normalize(config, credentials map[string]string) (integrations.A
 		FieldSMTPHost: m.SMTP.Host, FieldSMTPPort: strconv.Itoa(m.SMTP.Port), FieldSMTPSecurity: m.SMTP.Security, FieldSMTPUsername: m.SMTP.Username,
 		FieldImportDays: strconv.Itoa(m.ImportDays),
 	}
+	if IsOAuth(m.Auth) {
+		cfg[FieldAuth] = m.Auth
+		creds := map[string]string{FieldOAuthRefresh: m.Refresh, FieldOAuthAccess: m.IMAP.Token,
+			FieldOAuthExpiry: strconv.FormatInt(m.Expiry.Unix(), 10)}
+		return integrations.Account{ExternalID: m.Address, Config: cfg, Credentials: creds}, nil
+	}
 	creds := map[string]string{FieldIMAPPassword: m.IMAP.Password}
-	if p := credentials[FieldSMTPPassword]; p != "" {
-		creds[FieldSMTPPassword] = p
+	if pw := credentials[FieldSMTPPassword]; pw != "" {
+		creds[FieldSMTPPassword] = pw
 	}
 	return integrations.Account{ExternalID: m.Address, Config: cfg, Credentials: creds}, nil
+}
+
+// withServers is config with the servers of an OAuth provider in place of its own.
+func withServers(config map[string]string, srv OAuthServers) map[string]string {
+	out := make(map[string]string, len(config)+6)
+	for k, v := range config {
+		out[k] = v
+	}
+	for prefix, s := range map[string]Server{"imap": srv.IMAP, "smtp": srv.SMTP} {
+		out[prefix+"_host"], out[prefix+"_port"], out[prefix+"_security"] = s.Host, strconv.Itoa(s.Port), s.Security
+	}
+	return out
 }
 
 // FromAccount reads the settings of a normalized account (or of a connection's config and
@@ -170,18 +261,27 @@ func parse(config, credentials map[string]string) (Mailbox, []integrations.Field
 			Security: strings.ToLower(strings.TrimSpace(config[prefix+"_security"])),
 			Username: strings.TrimSpace(config[prefix+"_username"]),
 		}
-		if s.Host == "" || len(s.Host) > MaxHostLen || (!hostname.MatchString(s.Host) && net.ParseIP(s.Host) == nil) {
+		empty := func(k string) bool {
+			if strings.TrimSpace(config[prefix+k]) == "" {
+				fail("config."+prefix+k, "required")
+				return true
+			}
+			return false
+		}
+		if !empty("_host") && (len(s.Host) > MaxHostLen || (!hostname.MatchString(s.Host) && net.ParseIP(s.Host) == nil)) {
 			fail("config."+prefix+"_host", "invalid")
 		}
 		p, err := strconv.Atoi(strings.TrimSpace(config[prefix+"_port"]))
-		if err != nil || p < 1 || p > 65535 {
+		if !empty("_port") && (err != nil || p < 1 || p > 65535) {
 			fail("config."+prefix+"_port", "invalid")
 		}
 		s.Port = p
 		switch s.Security {
 		case SecurityTLS, SecurityStartTLS, SecurityNone:
 		default:
-			fail("config."+prefix+"_security", "invalid")
+			if !empty("_security") {
+				fail("config."+prefix+"_security", "invalid")
+			}
 		}
 		if s.Username == "" {
 			s.Username = defUser
@@ -193,13 +293,31 @@ func parse(config, credentials map[string]string) (Mailbox, []integrations.Field
 	}
 	m.IMAP = server("imap", addr)
 	m.SMTP = server("smtp", m.IMAP.Username)
-	m.IMAP.Password = credentials[FieldIMAPPassword]
-	m.SMTP.Password = credentials[FieldSMTPPassword]
-	if m.SMTP.Password == "" {
-		m.SMTP.Password = m.IMAP.Password
-	}
-	if strings.ContainsAny(m.IMAP.Password, "\r\n") || strings.ContainsAny(m.SMTP.Password, "\r\n") {
-		fail("credentials."+FieldIMAPPassword, "invalid")
+	switch m.Auth = strings.TrimSpace(config[FieldAuth]); m.Auth {
+	case "", AuthPassword:
+		m.Auth = AuthPassword
+		m.IMAP.Password = credentials[FieldIMAPPassword]
+		m.SMTP.Password = credentials[FieldSMTPPassword]
+		if m.SMTP.Password == "" {
+			m.SMTP.Password = m.IMAP.Password
+		}
+		if m.IMAP.Password == "" {
+			fail("credentials."+FieldIMAPPassword, "required")
+		}
+		if strings.ContainsAny(m.IMAP.Password, "\r\n") || strings.ContainsAny(m.SMTP.Password, "\r\n") {
+			fail("credentials."+FieldIMAPPassword, "invalid")
+		}
+	case AuthGoogle, AuthMicrosoft:
+		m.Refresh, m.IMAP.Token = credentials[FieldOAuthRefresh], credentials[FieldOAuthAccess]
+		m.SMTP.Token = m.IMAP.Token
+		if m.Refresh == "" || strings.ContainsAny(m.Refresh+m.IMAP.Token, "\r\n\x01") {
+			fail("credentials."+FieldOAuthRefresh, "invalid")
+		}
+		if sec, err := strconv.ParseInt(credentials[FieldOAuthExpiry], 10, 64); err == nil {
+			m.Expiry = time.Unix(sec, 0)
+		}
+	default:
+		fail("config."+FieldAuth, "invalid")
 	}
 	switch d := strings.TrimSpace(config[FieldImportDays]); d {
 	case "", "0":
@@ -259,6 +377,14 @@ func (p Provider) verify(ctx context.Context, a integrations.Account) (InboxStat
 
 // CheckHealth implements integrations.HealthChecker with the same logins as Verify.
 func (p Provider) CheckHealth(ctx context.Context, a integrations.Account, _ string) (integrations.HealthReport, error) {
+	creds, err := fresh(ctx, p.Tokens, a.ConnectionID, a.Config, a.Credentials)
+	if errors.Is(err, ErrLoginFailed) {
+		return integrations.HealthReport{}, &integrations.RejectedError{Code: RejectIMAPLogin}
+	}
+	if err != nil {
+		return integrations.HealthReport{}, fmt.Errorf("email: %w", integrations.ErrUnavailable)
+	}
+	a.Credentials = creds
 	if err := p.Verify(ctx, a); err != nil {
 		var rej *integrations.RejectedError
 		if errors.As(err, &rej) && (rej.Code == RejectIMAPUnreachable || rej.Code == RejectSMTPUnreachable) {

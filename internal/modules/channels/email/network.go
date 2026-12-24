@@ -137,7 +137,11 @@ func (n Network) OpenIMAP(ctx context.Context, s Server) (*Reader, error) {
 		r.Close()
 		return nil, fmt.Errorf("email: imap greeting: %w", err)
 	}
-	if err := c.Login(s.Username, s.Password).Wait(); err != nil {
+	login := func() error { return c.Login(s.Username, s.Password).Wait() }
+	if s.Token != "" {
+		login = func() error { return c.Authenticate(XOAuth2Client(s.Username, s.Token)) }
+	}
+	if err := login(); err != nil {
 		r.Close()
 		var ie *imap.Error
 		if errors.As(err, &ie) {
@@ -289,7 +293,9 @@ func (n Network) smtpClient(s Server) (*gomail.Client, error) {
 		}
 		opts = append(opts, gomail.WithTLSPolicy(gomail.NoTLS))
 	}
-	if s.Username != "" && s.Password != "" {
+	if s.Token != "" {
+		opts = append(opts, gomail.WithSMTPAuth(gomail.SMTPAuthXOAUTH2), gomail.WithUsername(s.Username), gomail.WithPassword(s.Token))
+	} else if s.Username != "" && s.Password != "" {
 		auth := gomail.SMTPAuthAutoDiscover
 		if s.Security == SecurityNone {
 			auth = gomail.SMTPAuthPlainNoEnc // development servers without TLS only (AllowPrivate)
