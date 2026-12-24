@@ -42,7 +42,7 @@ func CopilotMessages(prompt string, t Transcript, snippets []Snippet, history []
 		if h.Role != RoleUser && h.Role != RoleAssistant {
 			continue
 		}
-		msgs = append(msgs, Message{Role: h.Role, Content: h.Content})
+		msgs = append(msgs, Message(h))
 	}
 	return append(msgs, Message{Role: "user", Content: question})
 }

@@ -131,6 +131,13 @@ export interface AiMenuSlot {
   onError: (message: string) => void;
 }
 
+/** A text offered to the composer from outside it (the copilot's «Usar», spec 0041): a new key is a new offer. */
+export interface ComposerOffer {
+  key: number;
+  text: string;
+  sources: AiSource[];
+}
+
 /** What `/` opens: the start of the `/` and what follows it up to the caret. */
 interface Slash {
   start: number;
@@ -190,6 +197,7 @@ export function Composer({
   emailDefaults,
   draftKey,
   formatting = false,
+  offer,
 }: {
   lastSeenSeq: number;
   disabledHint: string | null;
@@ -217,6 +225,8 @@ export function Composer({
   draftKey?: string;
   /** The channel can show formatting: replies are written in Markdown (spec 0039). */
   formatting?: boolean;
+  /** A text to propose, as the AI menu's results are: the person uses it or not. */
+  offer?: ComposerOffer | null;
 }) {
   const { t } = useTranslation();
   const [saved] = useState(() => (draftKey ? readDraft(draftKey) : { message: '', note: '' }));
@@ -251,6 +261,14 @@ export function Composer({
   // What the AI proposed, waiting for the person to use it or not (spec 0040 §4).
   const [proposal, setProposal] = useState<string | null>(null);
   const [sources, setSources] = useState<AiSource[]>([]);
+  const offered = useRef(offer?.key);
+  useEffect(() => {
+    if (!offer || offer.key === offered.current) return;
+    offered.current = offer.key;
+    setNotice(null);
+    setProposal(offer.text);
+    setSources(offer.sources);
+  }, [offer]);
 
   // The palette's "Insert reply…": a `/` on a new line and the menu open.
   const asked = useRef(openReplies);

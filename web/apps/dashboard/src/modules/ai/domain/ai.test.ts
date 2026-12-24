@@ -19,7 +19,7 @@ const SUMMARY: UsageSummary = {
   spentUsd: 1,
   monthlyBudgetUsd: 10,
   budgetReached: false,
-  features: { rewrite: true, summary: false, reply: true, classify: false, embedding: false },
+  features: { rewrite: true, summary: false, reply: true, copilot: false, classify: false, embedding: false },
   dailyCap: 200,
   usedToday: 3,
 };
@@ -56,8 +56,16 @@ describe('AI domain (spec 0040)', () => {
     expect(unavailable({ ...SUMMARY, budgetReached: true })).toBe('budget');
     expect(unavailable({ ...SUMMARY, usedToday: 200 })).toBe('daily');
     expect(unavailable({ ...SUMMARY, dailyCap: 0, usedToday: 999 })).toBeNull();
-    expect(agentActions(SUMMARY)).toEqual({ rewrite: true, reply: true, summary: false });
-    expect(agentActions({ ...SUMMARY, enabled: false })).toEqual({ rewrite: false, reply: false, summary: false });
+    expect(agentActions(SUMMARY)).toEqual({ rewrite: true, reply: true, summary: false, copilot: true });
+    expect(agentActions({ ...SUMMARY, enabled: false })).toEqual({
+      rewrite: false,
+      reply: false,
+      summary: false,
+      copilot: false,
+    });
+    const noReply = { ...SUMMARY.features, reply: false };
+    expect(agentActions({ ...SUMMARY, features: noReply }).copilot).toBe(false);
+    expect(agentActions({ ...SUMMARY, features: { ...noReply, copilot: true } }).copilot).toBe(true);
     expect(agentActions(undefined).rewrite).toBe(false);
   });
 

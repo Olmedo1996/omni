@@ -100,3 +100,38 @@ export function useAiAction(conversationId: string) {
     onSettled: () => qc.invalidateQueries({ queryKey: [...AI_KEY, 'summary'] }),
   });
 }
+
+/** Asks the copilot; the chat and the usage are read again after it (spec 0041). */
+export function useAskCopilot(conversationId: string) {
+  const c = useContainer();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ message, signal }: { message: string; signal?: AbortSignal }) =>
+      c.ai.askCopilot(conversationId, message, requestId(), signal),
+    onSettled: () =>
+      Promise.all([
+        qc.invalidateQueries({ queryKey: [...AI_KEY, 'copilot', conversationId] }),
+        qc.invalidateQueries({ queryKey: [...AI_KEY, 'summary'] }),
+      ]),
+  });
+}
+
+/** «Nuevo chat»: forgets the person's chat about the conversation. */
+export function useClearCopilot(conversationId: string) {
+  const c = useContainer();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => c.ai.clearCopilot(conversationId),
+    onSettled: () => qc.invalidateQueries({ queryKey: [...AI_KEY, 'copilot', conversationId] }),
+  });
+}
+
+/** A FAQ written from a resolved conversation (nothing is saved). */
+export function useProposeFaq(conversationId: string) {
+  const c = useContainer();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ signal }: { signal?: AbortSignal }) => c.ai.proposeFaq(conversationId, requestId(), signal),
+    onSettled: () => qc.invalidateQueries({ queryKey: [...AI_KEY, 'summary'] }),
+  });
+}

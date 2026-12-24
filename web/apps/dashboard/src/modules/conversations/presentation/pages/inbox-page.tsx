@@ -46,6 +46,7 @@ import { neighbor, shortcutFor } from '../../domain/shortcuts';
 import { Composer } from '../components/composer';
 import { ShortcutsHelp } from '../components/shortcuts-help';
 import { Thread } from '../components/thread';
+import { useComposerOffer } from '../hooks/composer-offer';
 import { useMentionables, usePeopleNames } from '../hooks/mentionables';
 import { useMarkRead, useSendMessage, useUploadFile } from '../hooks/mutations';
 import { useActivity, useConversation, useConversationList, useFileSettings, useThread } from '../hooks/queries';
@@ -93,6 +94,7 @@ function ReplyingComposer({
   const fileSettings = useFileSettings().data;
   const upload = useUploadFile(c.id);
   const mentionables = useMentionables(c.inboxId);
+  const offer = useComposerOffer(c.id);
   const values = buildReplyValues({
     contactName: contact?.name,
     contactEmail: contact?.email,
@@ -122,6 +124,7 @@ function ReplyingComposer({
       emailDefaults={emailDefaults}
       draftKey={me ? `${me.id}:${c.id}` : undefined}
       formatting={FORMATTING_PROVIDERS.includes(inbox?.connection.provider ?? '')}
+      offer={offer}
     />
   );
 }

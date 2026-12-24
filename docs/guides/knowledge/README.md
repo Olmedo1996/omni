@@ -1,6 +1,6 @@
 # Base de conocimiento: cómo probarla en local
 
-> Estado en omni: spec 0041, parte 1. Sin flag. **Ajustes → Conocimiento** la ven todos; la cambian administradores y supervisores. La IA la usa en **Sugerir respuesta**.
+> Estado en omni: spec 0041, partes 1 y 2. Sin flag. **Ajustes → Conocimiento** la ven todos; la cambian administradores y supervisores. La IA la usa en **Sugerir respuesta** y en el **Copiloto** de cada conversación.
 
 Qué trae:
 
@@ -8,6 +8,8 @@ Qué trae:
 - Omni corta cada fuente en fragmentos y, si la empresa eligió un **modelo de embeddings** en Ajustes de IA, calcula sus embeddings en segundo plano. La lista muestra cuántos fragmentos ya los tienen.
 - **Probar la búsqueda**: encuentra por palabras y, con embeddings, también por significado («despacho» encuentra el artículo de «envíos»).
 - **Sugerir respuesta** lee lo que la base dice sobre la última pregunta del cliente y muestra debajo de la propuesta las **Fuentes** que usó; una página es un enlace.
+- **Copiloto**, en el panel derecho de la conversación: un chat con la IA sobre esa conversación y la base. Responde con sus fuentes, **Usar** lleva la respuesta al cuadro de respuesta (no envía nada) y **Nuevo chat** empieza de cero. Cada persona ve solo su chat; se guardan las últimas 20 entradas, 30 días.
+- **Crear FAQ con IA**, en una conversación resuelta: la IA propone una pregunta y su respuesta, la revisas y la guardas como pregunta frecuente.
 
 ## Paso 0 · Preparar
 
@@ -26,7 +28,7 @@ Qué trae:
 
 1. **Ajustes → IA**: agrega el proveedor «IA falsa» como en la guía de IA (pasos 1 y 2), con el modelo `fake-chat` de uso **Texto**.
 2. Agrega otro modelo: `fake-embedding`, uso **Embeddings**, entrada `0.02`.
-3. **Funciones y límites**: `fake-chat` para **Sugerir respuestas** y `fake-embedding` para **Embeddings**. **Guardar**.
+3. **Funciones y límites**: `fake-chat` para **Sugerir respuestas** y `fake-embedding` para **Embeddings**. **Guardar**. El **Copiloto** puede tener su propio modelo; sin él usa el de Sugerir respuestas.
 
 ## Paso 2 · Escribir la base
 
@@ -51,13 +53,28 @@ Qué trae:
 2. Abre la conversación, **Tomar y responder**, botón **IA** → **Sugerir respuesta**. Debajo de la propuesta aparece **Fuentes: ¿Qué hago si mi pedido no llegó?**.
 3. En **Ajustes → IA → Uso**, la función **Embeddings** suma las llamadas de los fragmentos y de las preguntas.
 
-## Paso 5 · Permisos y aislamiento
+## Paso 5 · Copiloto
 
-1. Entra como un agente: ve **Conocimiento** con lo publicado, sin botones para cambiarlo, y puede probar la búsqueda.
-2. Otra empresa no ve nada de esta base: ni la lista, ni la búsqueda, ni las fuentes de sus sugerencias.
+1. En la misma conversación, el panel derecho muestra **Copiloto** con «Hecho por IA: revísalo antes de usarlo.» y tres propuestas: **Resumir**, **Sugerir respuesta** y **Buscar en la base**.
+2. **Sugerir respuesta**: el proveedor falso contesta «Copilot: Sugiere una respuesta para el cliente. (from ¿Qué hago si mi pedido no llegó?)» y debajo aparece **Fuentes: ¿Qué hago si mi pedido no llegó?**.
+3. **Usar**: el cuadro de respuesta muestra la propuesta con **Usar**, **Insertar debajo** o **Descartar**, como el menú IA. Nada se envía solo.
+4. Escribe otra pregunta («¿Y si no tiene el número de pedido?») y **Enviar** (o Enter). Recarga la página: el chat sigue ahí. Entra con otra persona en la misma conversación: su copiloto está vacío.
+5. **Nuevo chat** borra tu chat de esa conversación.
+6. En **Ajustes → IA → Uso** aparece la función **Copiloto** con su costo.
+
+## Paso 6 · FAQ desde una conversación
+
+1. Resuelve la conversación. Como administrador o supervisor aparece **Crear FAQ con IA** arriba, junto a **Resumir**.
+2. La IA propone la pregunta (el proveedor falso usa la primera línea del cliente) y una respuesta. Cámbialas si quieres, deja **Publicarla ya** marcado y **Guardar FAQ**.
+3. **Ajustes → Conocimiento → Preguntas frecuentes** la muestra. Un agente no ve el botón.
+
+## Paso 7 · Permisos y aislamiento
+
+1. Entra como un agente: ve **Conocimiento** con lo publicado, sin botones para cambiarlo, y puede probar la búsqueda y usar el copiloto.
+2. Otra empresa no ve nada de esta base: ni la lista, ni la búsqueda, ni las fuentes de sus sugerencias, ni el copiloto de esta conversación.
 
 ## Pruebas automáticas
 
 - `go test ./internal/modules/knowledge/...`: fragmentado, mezcla de resultados, búsqueda por palabras, lectura de páginas.
-- `OMNI_TEST_PG_URL=… go test -tags integration -run TestKnowledge ./internal/bootstrap/`: de punta a punta con el proveedor falso.
-- `npx vitest run src/modules/knowledge` en `web/apps/dashboard`, y el E2E `e2e/knowledge.spec.ts` en el CI.
+- `OMNI_TEST_PG_URL=… go test -tags integration -run 'TestKnowledge|TestCopilot' ./internal/bootstrap/`: de punta a punta con el proveedor falso, el copiloto incluido (reintentos, dos pedidos iguales a la vez, 20 entradas, nuevo chat, FAQ).
+- `npx vitest run src/modules/knowledge src/modules/conversations/presentation/components/composer-copilot.test.tsx` en `web/apps/dashboard`, y los E2E `e2e/knowledge.spec.ts` y `e2e/ai.spec.ts` en el CI.

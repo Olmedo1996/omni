@@ -15,12 +15,23 @@ export const PROVIDER_KINDS = [
 export type ProviderKind = (typeof PROVIDER_KINDS)[number];
 
 /** The features with a model setting, in the order the settings show them. */
-export const FEATURES = ['rewrite', 'summary', 'reply', 'classify', 'embedding'] as const;
+export const FEATURES = ['rewrite', 'summary', 'reply', 'copilot', 'classify', 'embedding'] as const;
 export type Feature = (typeof FEATURES)[number];
 
 export type Purpose = 'chat' | 'embedding';
 
-export const PROMPT_KEYS = ['improve', 'fix', 'friendly', 'formal', 'shorter', 'reply', 'summary', 'classify'] as const;
+export const PROMPT_KEYS = [
+  'improve',
+  'fix',
+  'friendly',
+  'formal',
+  'shorter',
+  'reply',
+  'summary',
+  'copilot',
+  'faq',
+  'classify',
+] as const;
 export type PromptKey = (typeof PROMPT_KEYS)[number];
 
 /** The ways to rewrite a draft, in the order the composer's menu shows them. */
@@ -152,6 +163,24 @@ export interface SuggestedReply {
   sources: ReplySource[];
 }
 
+/** The longest question the copilot takes (spec 0041). */
+export const MAX_COPILOT_CHARS = 2000;
+
+/** One message of the copilot chat: the person's question or the copilot's answer. */
+export interface CopilotTurn {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  sources: ReplySource[];
+  createdAt: Date;
+}
+
+/** A FAQ the AI wrote from a resolved conversation, for the person to review. */
+export interface FaqProposal {
+  question: string;
+  answer: string;
+}
+
 export interface TestResult {
   ok: boolean;
   reason: FailureReason | null;
@@ -193,11 +222,25 @@ export function unavailable(s: UsageSummary): Unavailable | null {
   return null;
 }
 
-/** The actions an agent sees: those whose feature has a model. */
-export function agentActions(s: UsageSummary | undefined): { rewrite: boolean; reply: boolean; summary: boolean } {
-  if (!s?.enabled) return { rewrite: false, reply: false, summary: false };
-  return { rewrite: s.features.rewrite, reply: s.features.reply, summary: s.features.summary };
+/** The actions an agent sees: those whose feature has a model (the copilot also with the reply model). */
+export function agentActions(s: UsageSummary | undefined): {
+  rewrite: boolean;
+  reply: boolean;
+  summary: boolean;
+  copilot: boolean;
+} {
+  if (!s?.enabled) return { rewrite: false, reply: false, summary: false, copilot: false };
+  return {
+    rewrite: s.features.rewrite,
+    reply: s.features.reply,
+    summary: s.features.summary,
+    copilot: s.features.copilot || s.features.reply,
+  };
 }
+
+/** The question a starter of the copilot sends, from its text; the answer of «Sugerir respuesta» is a reply to use. */
+export const COPILOT_STARTERS = ['summary', 'reply', 'search'] as const;
+export type CopilotStarter = (typeof COPILOT_STARTERS)[number];
 
 /** Parses a price typed by the admin: a non-negative number with up to 6 decimals, or null. */
 export function parsePrice(raw: string): number | null {

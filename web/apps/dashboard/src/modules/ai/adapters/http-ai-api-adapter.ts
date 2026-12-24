@@ -3,8 +3,10 @@ import { customFetch } from '@omni/api-client/custom-fetch';
 import { ApiError, UnauthenticatedError } from '@/shared/http/api-error';
 
 import {
+  type CopilotTurn,
   FAILURE_REASONS,
   type FailureReason,
+  type FaqProposal,
   FEATURES,
   type Feature,
   type FieldProblem,
@@ -17,6 +19,7 @@ import {
   type Provider,
   type ProviderFields,
   type ProviderKind,
+  type ReplySource,
   type RewriteStyle,
   type Settings,
   type SuggestedReply,
@@ -193,6 +196,27 @@ export function toSummary(d: unknown): UsageSummary {
 
 const text = (d: unknown) => (isRec(d) ? str(d.text) : '');
 
+function toSources(d: unknown): ReplySource[] {
+  const sources = isRec(d) && Array.isArray(d.sources) ? d.sources.filter(isRec) : [];
+  return sources.map((r) => ({
+    sourceId: str(r.source_id),
+    kind: r.kind === 'faq' || r.kind === 'page' ? r.kind : 'article',
+    title: str(r.title),
+    url: typeof r.url === 'string' && r.url !== '' ? r.url : null,
+  }));
+}
+
+export function toTurn(d: unknown): CopilotTurn {
+  const r = isRec(d) ? d : {};
+  return {
+    id: str(r.id),
+    role: r.role === 'assistant' ? 'assistant' : 'user',
+    content: str(r.content),
+    sources: toSources(r),
+    createdAt: new Date(str(r.created_at)),
+  };
+}
+
 /** The AI API over HTTP (spec 0040 §7). */
 export class HttpAiApiAdapter implements AiApiPort {
   async listProviders() {
@@ -312,20 +336,32 @@ export class HttpAiApiAdapter implements AiApiPort {
   async suggestReply(conversationId: string, requestId: string, signal?: AbortSignal): Promise<SuggestedReply> {
     const body = { request_id: requestId };
     const d = (await ok(call(`/api/v1/conversations/${conversationId}/ai/reply`, 'POST', body, signal))).data;
-    const sources = isRec(d) && Array.isArray(d.sources) ? d.sources.filter(isRec) : [];
-    return {
-      text: text(d),
-      sources: sources.map((r) => ({
-        sourceId: str(r.source_id),
-        kind: r.kind === 'faq' || r.kind === 'page' ? r.kind : 'article',
-        title: str(r.title),
-        url: typeof r.url === 'string' && r.url !== '' ? r.url : null,
-      })),
-    };
+    return { text: text(d), sources: toSources(d) };
   }
 
   async summarize(conversationId: string, requestId: string, signal?: AbortSignal) {
     const body = { request_id: requestId };
     return text((await ok(call(`/api/v1/conversations/${conversationId}/ai/summary`, 'POST', body, signal))).data);
+  }
+
+  async copilotHistory(conversationId: string) {
+    return items((await ok(call(`/api/v1/conversations/${conversationId}/copilot`, 'GET'))).data).map(toTurn);
+  }
+
+  async askCopilot(conversationId: string, message: string, requestId: string, signal?: AbortSignal) {
+    const body = { message, request_id: requestId };
+    const d = (await ok(call(`/api/v1/conversations/${conversationId}/copilot`, 'POST', body, signal))).data;
+    return { text: text(d), sources: toSources(d) };
+  }
+
+  async clearCopilot(conversationId: string) {
+    await ok(call(`/api/v1/conversations/${conversationId}/copilot`, 'DELETE'), 204);
+  }
+
+  async proposeFaq(conversationId: string, requestId: string, signal?: AbortSignal): Promise<FaqProposal> {
+    const body = { request_id: requestId };
+    const d = (await ok(call(`/api/v1/conversations/${conversationId}/ai/faq`, 'POST', body, signal))).data;
+    const r = isRec(d) ? d : {};
+    return { question: str(r.question), answer: str(r.answer) };
   }
 }

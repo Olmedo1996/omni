@@ -49,3 +49,14 @@ export function useAiSummary(enabled = true) {
     enabled,
   });
 }
+
+/** The person's chat with the copilot about a conversation (spec 0041). */
+export function useCopilotHistory(conversationId: string, enabled = true) {
+  const c = useContainer();
+  return useQuery({
+    queryKey: [...AI_KEY, 'copilot', conversationId],
+    queryFn: () => c.ai.copilotHistory(conversationId),
+    staleTime: 60_000,
+    enabled,
+  });
+}
