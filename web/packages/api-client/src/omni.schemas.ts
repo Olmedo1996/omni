@@ -3813,6 +3813,28 @@ export interface InboxAutoReplies {
   version: number;
 }
 
+/**
+ * A browser that skips the second step until expires_at (spec 0046).
+ */
+export interface TrustedDevice {
+  id: string;
+  /**
+     * Browser and system, such as "Chrome · macOS".
+     * @maxLength 80
+     */
+  label: string;
+  created_at: string;
+  /** The last login it skipped the code for; absent if none yet. */
+  last_used_at?: string;
+  expires_at: string;
+  /** True for the browser that made the request. */
+  current: boolean;
+}
+
+export interface TrustedDeviceList {
+  items: TrustedDevice[];
+}
+
 export interface MFAStatus {
   enabled: boolean;
   /** A setup was started and no code confirmed it yet. */
@@ -3876,6 +3898,8 @@ export interface LoginMFARequest {
   code?: string;
   /** A backup code instead of code (mode verify only). */
   backup_code?: string;
+  /** Remember this browser for 30 days, so the password alone signs in on it (spec 0046). Sets the remembered-device cookie. */
+  remember_device?: boolean;
 }
 
 /**

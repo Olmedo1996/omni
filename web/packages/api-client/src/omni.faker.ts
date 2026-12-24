@@ -168,6 +168,7 @@ import type {
   TeamMemberList,
   Tenant,
   TenantMembershipList,
+  TrustedDeviceList,
   UndoMergeResult,
   UnreadCount,
   UploadedAttachment,
@@ -192,6 +193,8 @@ export const getGetMeResponseMock = (overrideResponse: Partial<Extract<Me, objec
 export const getUpdateMeResponseMock = (overrideResponse: Partial<Extract<Me, object>> = {}): Me => ({id: faker.string.uuid(), email: faker.string.alpha({length: {min: 10, max: 20}}), display_name: faker.string.alpha({length: {min: 10, max: 20}}), locale: faker.helpers.arrayElement(Object.values(Locale)), time_zone: faker.string.alpha({length: {min: 10, max: 20}}), email_verified: faker.datatype.boolean(), ...overrideResponse})
 
 export const getListSessionsResponseMock = (overrideResponse: Partial<Extract<SessionList, object>> = {}): SessionList => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), user_agent: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), ip: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), created_at: faker.date.past().toISOString().slice(0, 19) + 'Z', last_seen_at: faker.date.past().toISOString().slice(0, 19) + 'Z', current: faker.datatype.boolean()})), ...overrideResponse})
+
+export const getListTrustedDevicesResponseMock = (overrideResponse: Partial<Extract<TrustedDeviceList, object>> = {}): TrustedDeviceList => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), label: faker.string.alpha({length: {min: 10, max: 80}}), created_at: faker.date.past().toISOString().slice(0, 19) + 'Z', last_used_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', undefined]), expires_at: faker.date.past().toISOString().slice(0, 19) + 'Z', current: faker.datatype.boolean()})), ...overrideResponse})
 
 export const getGetMFAResponseMock = (overrideResponse: Partial<Extract<MFAStatus, object>> = {}): MFAStatus => ({enabled: faker.datatype.boolean(), pending: faker.datatype.boolean(), backup_codes_left: faker.number.int(), required_by: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.uuid())), ...overrideResponse})
 

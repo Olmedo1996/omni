@@ -28,7 +28,11 @@ type UseCases interface {
 	ChangePassword(ctx context.Context, a app.Authenticated, current, next string) error
 	ListSessions(ctx context.Context, a app.Authenticated) ([]domain.Session, error)
 	RevokeSession(ctx context.Context, a app.Authenticated, sessionID uuid.UUID) error
-	RevokeOtherSessions(ctx context.Context, a app.Authenticated) error
+	RevokeOtherSessions(ctx context.Context, a app.Authenticated, device string) error
+	// Spec 0046.
+	ListDevices(ctx context.Context, a app.Authenticated, device string) ([]domain.TrustedDevice, error)
+	ForgetDevice(ctx context.Context, a app.Authenticated, id uuid.UUID, device string) (bool, error)
+	ForgetDevices(ctx context.Context, a app.Authenticated) error
 	// Spec 0036.
 	LoginMFA(ctx context.Context, challenge, code, backupCode string, c app.Client) (app.LoginMFAResult, error)
 	StartMFAEnrollment(ctx context.Context, challenge string, c app.Client) (domain.MFASetup, error)
@@ -62,13 +66,17 @@ type requestInfo struct {
 }
 
 // RequestInfo returns a middleware that keeps the client of each request (User-Agent,
-// IP behind trusted proxies, Accept-Language) for the handlers.
-func RequestInfo(trusted []netip.Prefix) func(http.Handler) http.Handler {
+// IP behind trusted proxies, Accept-Language, the remembered-device cookie named device)
+// for the handlers.
+func RequestInfo(trusted []netip.Prefix, device string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			info := requestInfo{
 				client:         app.Client{UserAgent: r.UserAgent(), IP: httpx.ClientIP(r, trusted)},
 				acceptLanguage: r.Header.Get("Accept-Language"),
+			}
+			if ck, err := r.Cookie(device); err == nil {
+				info.client.Device = ck.Value
 			}
 			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), requestInfoKey{}, info)))
 		})
@@ -108,6 +116,8 @@ func toHTTP(err error) error {
 		return httpx.NewError(http.StatusForbidden, "signup_disabled", "Sign-up is disabled.")
 	case errors.Is(err, domain.ErrSSORequired):
 		return httpx.NewError(http.StatusConflict, "sso_required", "Your company signs you in with its own provider: use Sign in with SSO.")
+	case errors.Is(err, domain.ErrDeviceNotFound):
+		return httpx.NotFound()
 	case errors.Is(err, domain.ErrSessionNotFound):
 		return httpx.NotFound()
 	case errors.Is(err, domain.ErrUserNotFound):
@@ -163,7 +173,7 @@ func (s *Server) Login(ctx context.Context, req LoginRequestObject) (LoginRespon
 		return nil, toHTTP(err)
 	}
 	if res.Challenge != "" {
-		return Login202JSONResponse(LoginChallenge{Challenge: res.Challenge, Mode: LoginChallengeMode(res.Mode)}), nil
+		return loginChallenge{body: LoginChallenge{Challenge: res.Challenge, Mode: LoginChallengeMode(res.Mode)}, cookies: s.cookies, forget: res.ForgetDevice}, nil
 	}
 	return loginOK{me: toMe(res.User), cookies: s.cookies, token: res.Token, session: res.SessionID}, nil
 }
@@ -305,10 +315,52 @@ func (s *Server) RevokeOtherSessions(ctx context.Context, _ RevokeOtherSessionsR
 	if err != nil {
 		return nil, err
 	}
-	if err := s.uc.RevokeOtherSessions(ctx, a); err != nil {
+	if err := s.uc.RevokeOtherSessions(ctx, a, info(ctx).client.Device); err != nil {
 		return nil, toHTTP(err)
 	}
 	return RevokeOtherSessions204Response{}, nil
+}
+
+// ListTrustedDevices lists the remembered devices of the user (spec 0046).
+func (s *Server) ListTrustedDevices(ctx context.Context, _ ListTrustedDevicesRequestObject) (ListTrustedDevicesResponseObject, error) {
+	a, err := authenticated(ctx)
+	if err != nil {
+		return nil, err
+	}
+	list, err := s.uc.ListDevices(ctx, a, info(ctx).client.Device)
+	if err != nil {
+		return nil, toHTTP(err)
+	}
+	items := make([]TrustedDevice, len(list))
+	for i, d := range list {
+		items[i] = TrustedDevice{Id: d.ID, Label: d.Label, CreatedAt: d.CreatedAt, LastUsedAt: d.LastUsedAt, ExpiresAt: d.ExpiresAt, Current: d.Current}
+	}
+	return ListTrustedDevices200JSONResponse(TrustedDeviceList{Items: items}), nil
+}
+
+// ForgetTrustedDevice forgets one remembered device; this browser's also loses its cookie.
+func (s *Server) ForgetTrustedDevice(ctx context.Context, req ForgetTrustedDeviceRequestObject) (ForgetTrustedDeviceResponseObject, error) {
+	a, err := authenticated(ctx)
+	if err != nil {
+		return nil, err
+	}
+	current, err := s.uc.ForgetDevice(ctx, a, req.Id, info(ctx).client.Device)
+	if err != nil {
+		return nil, toHTTP(err)
+	}
+	return forgetDeviceOK{cookies: s.cookies, current: current}, nil
+}
+
+// ForgetTrustedDevices forgets every remembered device of the user, this browser's too.
+func (s *Server) ForgetTrustedDevices(ctx context.Context, _ ForgetTrustedDevicesRequestObject) (ForgetTrustedDevicesResponseObject, error) {
+	a, err := authenticated(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.uc.ForgetDevices(ctx, a); err != nil {
+		return nil, toHTTP(err)
+	}
+	return forgetDevicesOK{cookies: s.cookies}, nil
 }
 
 func deref(s *string) string {
@@ -324,7 +376,9 @@ func toSetup(m domain.MFASetup) MFASetup {
 
 // LoginMFA finishes a login with the second step and sets the session cookies.
 func (s *Server) LoginMFA(ctx context.Context, req LoginMFARequestObject) (LoginMFAResponseObject, error) {
-	res, err := s.uc.LoginMFA(ctx, req.Body.Challenge, deref(req.Body.Code), deref(req.Body.BackupCode), info(ctx).client)
+	c := info(ctx).client
+	c.Remember = req.Body.RememberDevice != nil && *req.Body.RememberDevice
+	res, err := s.uc.LoginMFA(ctx, req.Body.Challenge, deref(req.Body.Code), deref(req.Body.BackupCode), c)
 	if err != nil {
 		return nil, toHTTP(err)
 	}
@@ -332,7 +386,7 @@ func (s *Server) LoginMFA(ctx context.Context, req LoginMFARequestObject) (Login
 	if res.BackupCodes != nil {
 		body.BackupCodes = &res.BackupCodes
 	}
-	return loginMFAOK{body: body, cookies: s.cookies, token: res.Token, session: res.SessionID}, nil
+	return loginMFAOK{body: body, cookies: s.cookies, token: res.Token, session: res.SessionID, device: res.DeviceToken}, nil
 }
 
 // LoginMFAEnroll returns the QR code of a login that a company requires the app for.

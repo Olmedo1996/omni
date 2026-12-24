@@ -325,11 +325,79 @@ session:
         $ref: ../responses/errors.yaml#/TooManyRequests
       '503':
         $ref: ../responses/errors.yaml#/ServiceUnavailable
+trustedDevices:
+  get:
+    operationId: listTrustedDevices
+    summary: Remembered devices
+    description: The browsers of the current user that skip the second step (spec 0046), latest use first.
+    tags:
+    - identity
+    responses:
+      '200':
+        description: The remembered devices.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/auth.yaml#/TrustedDeviceList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  delete:
+    operationId: forgetTrustedDevices
+    summary: Forget every remembered device
+    description: Every browser of the current user asks the second step again, this one included. Requires
+      X-CSRF-Token.
+    tags:
+    - identity
+    responses:
+      '204': *id003
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+trustedDevice:
+  delete:
+    operationId: forgetTrustedDevice
+    summary: Forget a remembered device
+    description: That browser asks the second step again. Requires X-CSRF-Token.
+    tags:
+    - identity
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204': *id003
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '404':
+        description: No remembered device of the current user with this id (code not_found).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
 revokeOtherSessions:
   post:
     operationId: revokeOtherSessions
     summary: Revoke the other sessions
-    description: Revokes every session of the current user except the current one. Requires X-CSRF-Token.
+    description: Revokes every session of the current user except the current one, and forgets every remembered
+      device but this browser (spec 0046). Requires X-CSRF-Token.
     tags:
     - identity
     responses:

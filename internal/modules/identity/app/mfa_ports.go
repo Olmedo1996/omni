@@ -30,6 +30,15 @@ type NewMFAChallenge struct {
 	ExpiresAt           time.Time
 }
 
+// NewTrustedDevice is a device to remember (spec 0046).
+type NewTrustedDevice struct {
+	ID        uuid.UUID
+	UserID    uuid.UUID
+	TokenHash []byte
+	Label     string
+	ExpiresAt time.Time
+}
+
 // MFAChallenge is a stored second step.
 type MFAChallenge struct {
 	UserID              uuid.UUID
@@ -49,7 +58,8 @@ type MFAStore interface {
 	UseStep(ctx context.Context, userID uuid.UUID, step int64, enabled bool, now time.Time) (bool, error)
 	// Enable turns a pending record on. false if it was not pending.
 	Enable(ctx context.Context, userID uuid.UUID, now time.Time) (bool, error)
-	// Delete removes the record, the backup codes and the challenges. false if none.
+	// Delete removes the record, the backup codes, the challenges and the remembered
+	// devices (spec 0046). false if none.
 	Delete(ctx context.Context, userID uuid.UUID) (bool, error)
 	// ReplaceBackupCodes stores hashes as the only codes of userID.
 	ReplaceBackupCodes(ctx context.Context, userID uuid.UUID, hashes [][]byte, ids []uuid.UUID, now time.Time) error
@@ -66,6 +76,21 @@ type MFAStore interface {
 	DeleteChallenge(ctx context.Context, tokenHash []byte) (bool, error)
 	DeleteUserChallenges(ctx context.Context, userID uuid.UUID) error
 	DeleteExpiredChallenges(ctx context.Context, now time.Time) (int64, error)
+
+	// Spec 0046: remembered devices.
+
+	// InsertDevice stores a device and keeps only the newest keep of the person, under a
+	// lock of the person's row.
+	InsertDevice(ctx context.Context, d NewTrustedDevice, keep int, now time.Time) error
+	// FindDevice returns the unexpired device of tokenHash, or domain.ErrDeviceNotFound.
+	FindDevice(ctx context.Context, tokenHash []byte, now time.Time) (domain.TrustedDevice, error)
+	TouchDevice(ctx context.Context, id uuid.UUID, now time.Time) error
+	ListDevices(ctx context.Context, userID uuid.UUID, now time.Time) ([]domain.TrustedDevice, error)
+	// DeleteDevice forgets one device of userID. false if there is none.
+	DeleteDevice(ctx context.Context, userID, id uuid.UUID) (bool, error)
+	// DeleteDevices forgets every device of userID but keep (uuid.Nil: all).
+	DeleteDevices(ctx context.Context, userID, keep uuid.UUID) (int64, error)
+	DeleteExpiredDevices(ctx context.Context, now time.Time) (int64, error)
 	// EnabledAmong returns which of ids have it on.
 	EnabledAmong(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, error)
 	// ListToReencrypt and ReplaceSecret re-seal secrets of old keys (spec 0023 §4).

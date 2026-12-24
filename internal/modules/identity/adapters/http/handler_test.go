@@ -67,7 +67,7 @@ func serve(t *testing.T, uc identityhttp.UseCases, p *auth.Principal, secure boo
 	t.Helper()
 	discard := slog.New(slog.NewTextHandler(io.Discard, nil))
 	r := chi.NewRouter()
-	r.Use(auth.Middleware(fixed{p: p}, discard), identityhttp.RequestInfo(nil))
+	r.Use(auth.Middleware(fixed{p: p}, discard), identityhttp.RequestInfo(nil, "omni_device"))
 	identityhttp.HandlerFromMux(identityhttp.NewStrictHandlerWithOptions(identityhttp.NewServer(uc, identityhttp.Cookies{Secure: secure, Secret: secret}), nil,
 		identityhttp.StrictHTTPServerOptions{
 			RequestErrorHandlerFunc:  httpx.RequestErrorHandler,

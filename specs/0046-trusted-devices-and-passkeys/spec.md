@@ -116,3 +116,10 @@ Ninguna pendiente.
 4. Passkeys descubribles con verificación del usuario obligatoria, para que cuenten como dos pasos y se pueda entrar sin correo.
 5. La passkey cumple la exigencia de la empresa: es más fuerte que el código de la app.
 6. Las empresas sin inicio con contraseña tampoco aceptan passkeys: la passkey reemplaza a la contraseña, no al SSO.
+
+## 16. Notas de implementación (primer PR: dispositivos recordados)
+- La cookie solo se lee en las rutas de identidad (`RequestInfo`), y nunca sale en una respuesta: el servidor guarda su hash.
+- Una cookie que ya no sirve (vencida, olvidada o de otra persona) se borra en la respuesta del inicio que pide el código.
+- La lista del perfil se pide solo con la verificación activa, y la sección no aparece si está vacía.
+- `MFA.Delete` (desactivar o restablecer) borra también los dispositivos; cambiar o restablecer la contraseña, el reclamo de una cuenta por SSO o por invitación, también.
+- Endpoints: `GET|DELETE /api/v1/me/devices` y `DELETE /api/v1/me/devices/{id}`; `remember_device` en `POST /api/v1/auth/login/mfa`.

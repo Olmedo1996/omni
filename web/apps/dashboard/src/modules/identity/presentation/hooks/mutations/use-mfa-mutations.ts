@@ -29,7 +29,8 @@ export function useMfaLogin() {
   return {
     enrollStart: useMutation({ mutationFn: (challenge: string) => mfa.enrollStart(challenge) }),
     step: useMutation({
-      mutationFn: ({ challenge, factor }: { challenge: string; factor: MfaFactor }) => mfa.loginStep(challenge, factor),
+      mutationFn: ({ challenge, factor, remember }: { challenge: string; factor: MfaFactor; remember?: boolean }) =>
+        mfa.loginStep(challenge, factor, remember),
       onSuccess: async ({ user }) => {
         await queryClient.cancelQueries({ queryKey: CURRENT_USER_QUERY_KEY });
         queryClient.setQueryData(CURRENT_USER_QUERY_KEY, user);

@@ -1,6 +1,6 @@
 import { PageContainer, PageHeader } from '@omni/ui/components/page-header';
 import { useNavigate } from '@tanstack/react-router';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { SsoLinksSection } from '@/modules/sso';
 import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
@@ -12,6 +12,7 @@ import type { User } from '../../domain/user';
 import { ChangePasswordForm } from '../components/change-password-form';
 import { ProfileForm, type ProfileValues } from '../components/profile-form';
 import { SessionsList } from '../components/sessions-list';
+import { type TrustedDeviceRow, TrustedDevicesList } from '../components/trusted-devices-list';
 import { useChangePasswordForm, useProfileForm } from '../hooks/forms/use-profile-forms';
 import {
   useChangePassword,
@@ -20,7 +21,9 @@ import {
   useUpdateProfile,
 } from '../hooks/mutations/use-profile-mutations';
 import { useCurrentUser } from '../hooks/queries/use-current-user';
+import { useMfaStatus } from '../hooks/queries/use-mfa-status';
 import { useSessions } from '../hooks/queries/use-sessions';
+import { useForgetDevices, useTrustedDevices } from '../hooks/queries/use-trusted-devices';
 import { formErrorMessage, toFieldMessages } from '../view-models/auth-error';
 import { timeZoneOptions, toSessionRows } from '../view-models/profile';
 import { MfaSection } from './mfa-section';
@@ -134,6 +137,38 @@ function SessionsSection({ timeZone }: { timeZone: string }) {
   );
 }
 
+/** Remembered devices (spec 0046): shown once there is one. */
+function TrustedDevicesSection({ timeZone }: { timeZone: string }) {
+  const { t, i18n } = useTranslation();
+  const translate = useTranslateMessage();
+  const devices = useTrustedDevices(useMfaStatus().data?.enabled === true);
+  const forget = useForgetDevices();
+  const [notice, setNotice] = useState('');
+  const rows = useMemo<TrustedDeviceRow[]>(() => {
+    const day = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeZone });
+    return (devices.data ?? []).map((d) => ({
+      id: d.id,
+      label: d.label,
+      remembered: day.format(d.createdAt),
+      lastUsed: d.lastUsedAt ? day.format(d.lastUsedAt) : null,
+      expires: day.format(d.expiresAt),
+      current: d.current,
+    }));
+  }, [devices.data, i18n.language, timeZone]);
+  if (rows.length === 0 && !notice) return null;
+  const error = forget.one.error ?? forget.all.error;
+  return (
+    <TrustedDevicesList
+      rows={rows}
+      error={error ? translate(formErrorMessage(error)) : undefined}
+      notice={notice || undefined}
+      pending={forget.one.isPending || forget.all.isPending}
+      onForget={(row) => forget.one.mutate(row.id, { onSuccess: () => setNotice(t('mfa.devices.forgotten')) })}
+      onForgetAll={() => forget.all.mutate(undefined, { onSuccess: () => setNotice(t('mfa.devices.forgottenAll')) })}
+    />
+  );
+}
+
 export function ProfilePage() {
   // The guard already loaded the user; this reads the cache.
   const { data: user } = useCurrentUser();
@@ -147,6 +182,7 @@ export function ProfilePage() {
       <PasswordSection />
       <MfaSection />
       <SsoLinksSection />
+      <TrustedDevicesSection timeZone={user.timeZone} />
       <SessionsSection timeZone={user.timeZone} />
     </PageContainer>
   );

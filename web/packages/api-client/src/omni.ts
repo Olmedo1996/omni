@@ -233,6 +233,7 @@ import type {
   TenantMembershipList,
   TokenRequest,
   TooManyRequestsResponse,
+  TrustedDeviceList,
   TypingRequest,
   UnauthorizedResponse,
   UndoMergeResult,
@@ -653,7 +654,7 @@ export const getRevokeOtherSessionsUrl = () => {
 }
 
 /**
- * Revokes every session of the current user except the current one. Requires X-CSRF-Token.
+ * Revokes every session of the current user except the current one, and forgets every remembered device but this browser (spec 0046). Requires X-CSRF-Token.
  * @summary Revoke the other sessions
  */
 export const revokeOtherSessions = async ( options?: Parameters<typeof customFetch>[1]): Promise<revokeOtherSessionsResponse> => {
@@ -723,6 +724,183 @@ export const getRevokeSessionUrl = (id: string,) => {
 export const revokeSession = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<revokeSessionResponse> => {
 
   return customFetch<revokeSessionResponse>(getRevokeSessionUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type listTrustedDevicesResponse200 = {
+  data: TrustedDeviceList
+  status: 200
+}
+
+export type listTrustedDevicesResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listTrustedDevicesResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listTrustedDevicesResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listTrustedDevicesResponseSuccess = (listTrustedDevicesResponse200) & {
+  headers: Headers;
+};
+export type listTrustedDevicesResponseError = (listTrustedDevicesResponse401 | listTrustedDevicesResponse429 | listTrustedDevicesResponse503) & {
+  headers: Headers;
+};
+
+export type listTrustedDevicesResponse = (listTrustedDevicesResponseSuccess | listTrustedDevicesResponseError)
+
+export const getListTrustedDevicesUrl = () => {
+
+
+
+
+  return `/api/v1/me/devices`
+}
+
+/**
+ * The browsers of the current user that skip the second step (spec 0046), latest use first.
+ * @summary Remembered devices
+ */
+export const listTrustedDevices = async ( options?: Parameters<typeof customFetch>[1]): Promise<listTrustedDevicesResponse> => {
+
+  return customFetch<listTrustedDevicesResponse>(getListTrustedDevicesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type forgetTrustedDevicesResponse204 = {
+  data: void
+  status: 204
+}
+
+export type forgetTrustedDevicesResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type forgetTrustedDevicesResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type forgetTrustedDevicesResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type forgetTrustedDevicesResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type forgetTrustedDevicesResponseSuccess = (forgetTrustedDevicesResponse204) & {
+  headers: Headers;
+};
+export type forgetTrustedDevicesResponseError = (forgetTrustedDevicesResponse401 | forgetTrustedDevicesResponse403 | forgetTrustedDevicesResponse429 | forgetTrustedDevicesResponse503) & {
+  headers: Headers;
+};
+
+export type forgetTrustedDevicesResponse = (forgetTrustedDevicesResponseSuccess | forgetTrustedDevicesResponseError)
+
+export const getForgetTrustedDevicesUrl = () => {
+
+
+
+
+  return `/api/v1/me/devices`
+}
+
+/**
+ * Every browser of the current user asks the second step again, this one included. Requires X-CSRF-Token.
+ * @summary Forget every remembered device
+ */
+export const forgetTrustedDevices = async ( options?: Parameters<typeof customFetch>[1]): Promise<forgetTrustedDevicesResponse> => {
+
+  return customFetch<forgetTrustedDevicesResponse>(getForgetTrustedDevicesUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type forgetTrustedDeviceResponse204 = {
+  data: void
+  status: 204
+}
+
+export type forgetTrustedDeviceResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type forgetTrustedDeviceResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type forgetTrustedDeviceResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type forgetTrustedDeviceResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type forgetTrustedDeviceResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type forgetTrustedDeviceResponseSuccess = (forgetTrustedDeviceResponse204) & {
+  headers: Headers;
+};
+export type forgetTrustedDeviceResponseError = (forgetTrustedDeviceResponse401 | forgetTrustedDeviceResponse403 | forgetTrustedDeviceResponse404 | forgetTrustedDeviceResponse429 | forgetTrustedDeviceResponse503) & {
+  headers: Headers;
+};
+
+export type forgetTrustedDeviceResponse = (forgetTrustedDeviceResponseSuccess | forgetTrustedDeviceResponseError)
+
+export const getForgetTrustedDeviceUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/me/devices/${id}`
+}
+
+/**
+ * That browser asks the second step again. Requires X-CSRF-Token.
+ * @summary Forget a remembered device
+ */
+export const forgetTrustedDevice = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<forgetTrustedDeviceResponse> => {
+
+  return customFetch<forgetTrustedDeviceResponse>(getForgetTrustedDeviceUrl(id),
   {
     ...options,
     method: 'DELETE'
