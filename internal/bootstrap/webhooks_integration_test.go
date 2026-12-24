@@ -241,9 +241,12 @@ func TestWebhooks_DeliverRetryPauseAndRedeliver(t *testing.T) {
 	assert.Nil(t, bad.NextAt)
 
 	// Only the inboxes chosen: a message of another inbox finds no webhook.
+	// An inbox of no one is refused; one that is not this message's (the filter stored, as
+	// for an inbox archived later) keeps the message away.
 	cur = testkit.Decode[webhookOut](t, w.admin.Do(http.MethodGet, "/api/v1/webhooks/"+hook.ID, ""), http.StatusOK)
-	testkit.Decode[webhookOut](t, w.admin.Do(http.MethodPut, "/api/v1/webhooks/"+hook.ID, `{"name":"CRM","url":"`+rcv.srv.URL+
-		`/hook","events":["message.created"],"inbox_ids":["0193a6a4-0000-7000-8000-000000000099"],"version":`+itoa(int(cur.Version))+`}`), http.StatusOK)
+	require.Equal(t, "validation_failed", testkit.Code(t, w.admin.Do(http.MethodPut, "/api/v1/webhooks/"+hook.ID, `{"name":"CRM","url":"`+rcv.srv.URL+
+		`/hook","events":["message.created"],"inbox_ids":["0193a6a4-0000-7000-8000-000000000099"],"version":`+itoa(int(cur.Version))+`}`), http.StatusUnprocessableEntity))
+	w.e.Exec(`UPDATE webhooks SET inbox_ids = ARRAY['0193a6a4-0000-7000-8000-000000000099'::uuid] WHERE id = $1`, hook.ID)
 	before = w.e.Count(`SELECT count(*) FROM webhook_deliveries WHERE webhook_id = $1`, hook.ID)
 	w.write("c1", "cuarto")
 	assert.Equal(t, before, w.e.Count(`SELECT count(*) FROM webhook_deliveries WHERE webhook_id = $1`, hook.ID))

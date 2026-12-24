@@ -28,14 +28,15 @@ CREATE TABLE webhooks (
     version         integer     NOT NULL DEFAULT 1,
     created_by      uuid        NULL REFERENCES users (id) ON DELETE SET NULL,
     created_at      timestamptz NOT NULL,
-    updated_at      timestamptz NOT NULL
+    updated_at      timestamptz NOT NULL,
+    UNIQUE (tenant_id, id)
 );
 CREATE INDEX webhooks_tenant ON webhooks (tenant_id, created_at);
 
 CREATE TABLE webhook_deliveries (
     id               uuid        PRIMARY KEY,
     tenant_id        uuid        NOT NULL REFERENCES tenants (id) ON DELETE CASCADE,
-    webhook_id       uuid        NOT NULL REFERENCES webhooks (id) ON DELETE CASCADE,
+    webhook_id       uuid        NOT NULL,
     event            text        NOT NULL,
     body             text        NOT NULL,
     status           text        NOT NULL CHECK (status IN ('pending', 'delivered', 'failed')),
@@ -47,7 +48,8 @@ CREATE TABLE webhook_deliveries (
     next_attempt_at  timestamptz NULL,
     created_at       timestamptz NOT NULL,
     updated_at       timestamptz NOT NULL,
-    delivered_at     timestamptz NULL
+    delivered_at     timestamptz NULL,
+    FOREIGN KEY (tenant_id, webhook_id) REFERENCES webhooks (tenant_id, id) ON DELETE CASCADE
 );
 CREATE INDEX webhook_deliveries_list ON webhook_deliveries (tenant_id, webhook_id, created_at DESC, id DESC);
 CREATE INDEX webhook_deliveries_purge ON webhook_deliveries (created_at);
