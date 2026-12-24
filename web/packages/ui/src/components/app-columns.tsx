@@ -33,7 +33,9 @@ export function AppColumns({
         {children}
       </section>
       {panel ? (
-        <aside className="hidden min-h-0 w-80 shrink-0 flex-col overflow-y-auto rounded-lg border bg-background shadow-sm lg:flex">{panel}</aside>
+        <aside className="hidden min-h-0 w-80 shrink-0 flex-col overflow-y-auto rounded-lg border bg-background shadow-sm lg:flex">
+          {panel}
+        </aside>
       ) : null}
     </div>
   );
