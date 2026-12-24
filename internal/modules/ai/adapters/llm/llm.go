@@ -273,7 +273,7 @@ func (c *Client) do(ctx context.Context, t app.Target, method, path string, in, 
 	if err != nil {
 		return transportError(ctx, err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
 	if err != nil {
 		return transportError(ctx, err)

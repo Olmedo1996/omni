@@ -24,7 +24,7 @@ omni no tiene IA. Diego pidió (2026-12-24) proveedores con clave propia (OpenAI
 
 ## 3. Actores, tenant y permisos
 - **Admin** de la empresa: proveedores, modelos y precios, presupuesto y topes, prompts, pantalla de uso. Permiso nuevo `ai.manage` (solo admin).
-- **Cualquier miembro** con acceso a la conversación: acciones del agente (`ai.use`, que tienen todos los roles). Sin acceso a la conversación, 404 como hoy.
+- **Cualquier miembro** que puede escribir en la conversación: acciones del agente. No hay un permiso `ai.use` aparte: usar la IA en una conversación es lo mismo que poder responder en ella. Sin acceso a la conversación, 404 como hoy.
 - Una **automatización** usa la IA a nombre de la empresa: su uso queda sin persona, con la regla.
 - Todo dato (proveedores, modelos, prompts, uso) lleva `tenant_id`; la clave de una empresa nunca sirve a otra.
 
@@ -73,8 +73,9 @@ omni no tiene IA. Diego pidió (2026-12-24) proveedores con clave propia (OpenAI
 - `GET/PUT /api/v1/ai/settings`: modelo por función, presupuesto mensual, tope diario por persona, encendido general.
 - `GET /api/v1/ai/prompts`, `PUT /api/v1/ai/prompts/{key}`, `DELETE /api/v1/ai/prompts/{key}` (vuelve al original).
 - `GET /api/v1/ai/usage?month=YYYY-MM&group=provider|model|feature|user` y `GET /api/v1/ai/usage/summary` (lo gastado del mes y el presupuesto, también para agentes: para saber si la IA está disponible).
-- `POST /api/v1/conversations/{id}/ai/rewrite` `{text, style}` → `{text}`; `POST .../ai/reply` → `{text}`; `POST .../ai/summary` → `{text}` (`ai.use`).
-- Errores: `422 ai_not_configured` (la función no tiene modelo), `402 ai_budget_reached`, `429 ai_daily_limit`, `502 ai_provider_error` con `reason` (`invalid_key`, `quota`, `model_not_found`, `rate_limited`, `timeout`, `bad_response`).
+- `POST /api/v1/conversations/{id}/ai/rewrite` `{text, style, request_id}` → `{text}`; `POST .../ai/reply` → `{text}`; `POST .../ai/summary` → `{text}` (quien puede escribir en la conversación).
+- `POST /api/v1/ai/models/{id}/test`: una llamada mínima con el modelo (cuenta como uso de la función `test`, fuera del presupuesto y del tope).
+- Errores: `422 ai_not_configured` (la función no tiene modelo), `402 ai_budget_reached`, `429 ai_daily_limit`, `424 ai_provider_error` con `meta.reason` (`invalid_key`, `quota`, `model_not_found`, `rate_limited`, `timeout`, `bad_response`, `unavailable`, `private_network`), y `422 ai_disabled` con la IA apagada.
 - Automatizaciones: acción nueva `ai_classify` sin parámetros.
 - Realtime: `ai.usage.changed` a los admins cuando cruza el 80 % y el 100 %.
 
@@ -139,6 +140,12 @@ omni no tiene IA. Diego pidió (2026-12-24) proveedores con clave propia (OpenAI
   6. Prompts: por defecto en el código, editables por empresa.
   7. IA ante un mensaje entrante: como acción de automatización, no como interruptor aparte, para reusar condiciones y horarios de la spec 0031.
   8. Embeddings: solo configuración y prueba en esta spec; su uso llega con la base de conocimiento (0041).
+
+- P: ¿Qué cambió al implementar? → R: (2026-12-24)
+  1. No hay permiso `ai.use`: alcanza con poder escribir en la conversación.
+  2. El error del proveedor es 424 y no 502, porque un 5xx esconde el motivo que el agente necesita ver.
+  3. Se agrega «Probar» por modelo, además de por proveedor, para confirmar el nombre del modelo y el precio con una llamada mínima.
+  4. El tope diario cuenta solo las llamadas que salieron bien; las fallidas se registran sin costo.
 
 ## 15. Preguntas abiertas
 Ninguna.

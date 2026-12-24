@@ -3,6 +3,7 @@ package domain
 // PromptKey names a prompt a company may change (spec 0040 §2.5).
 type PromptKey string
 
+// Prompts a company may change.
 const (
 	PromptImprove  PromptKey = "improve"
 	PromptFix      PromptKey = "fix"

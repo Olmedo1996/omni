@@ -17,6 +17,7 @@ const KeyPurpose = "ai.provider_key"
 // Kind is the kind of an AI provider. Every kind but Anthropic speaks the chat API of OpenAI.
 type Kind string
 
+// Kinds of provider.
 const (
 	KindOpenAI           Kind = "openai"
 	KindDeepSeek         Kind = "deepseek"
@@ -80,6 +81,7 @@ func (k Kind) BaseURL(given string) string {
 // Feature is what the AI is used for. Each feature uses at most one model.
 type Feature string
 
+// Features of the AI.
 const (
 	FeatureRewrite   Feature = "rewrite"
 	FeatureSummary   Feature = "summary"
@@ -96,6 +98,7 @@ var Features = []Feature{FeatureRewrite, FeatureSummary, FeatureReply, FeatureCl
 // Purpose is what a model is for: chat (text) or embeddings.
 type Purpose string
 
+// Purposes of a model.
 const (
 	PurposeChat      Purpose = "chat"
 	PurposeEmbedding Purpose = "embedding"
