@@ -49,6 +49,14 @@ GROUP BY rule_id;
 -- name: RunOutcome :one
 SELECT outcome FROM automation_runs WHERE tenant_id = @tenant_id AND rule_id = @rule_id AND event_id = @event_id;
 
+-- name: GetRunDetailsForUpdate :one
+-- The results of a run's actions, locked until the transaction ends (spec 0040: the AI
+-- classification writes its result later).
+SELECT details FROM automation_runs WHERE tenant_id = @tenant_id AND id = @id FOR UPDATE;
+
+-- name: SetRunDetails :execrows
+UPDATE automation_runs SET details = @details WHERE tenant_id = @tenant_id AND id = @id;
+
 -- name: InsertRun :execrows
 INSERT INTO automation_runs (id, tenant_id, rule_id, rule_name, rule_version, rule_snapshot, event_id, event,
                              conversation_id, depth, outcome, details, created_at)

@@ -13064,9 +13064,10 @@ components:
         - resolve
         - snooze
         - apply_sla
+        - ai_classify
     AutomationAction:
       type: object
-      description: 'One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze; policy_id for apply_sla (spec 0034).'
+      description: 'One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze; policy_id for apply_sla (spec 0034). ai_classify takes nothing: the AI adds at most 3 of the company''s tags and sets a priority, in a job after the rule (spec 0040).'
       required:
         - type
       properties:
@@ -13310,10 +13311,12 @@ components:
           $ref: '#/components/schemas/AutomationActionType'
         result:
           type: string
+          description: queued is an ai_classify waiting for its job (spec 0040).
           enum:
             - applied
             - unchanged
             - skipped
+            - queued
         reason:
           type: string
           description: Why a skipped action could not be applied.
@@ -13328,6 +13331,11 @@ components:
             - invalid
             - no_opening
             - unknown_policy
+            - ai_not_configured
+            - ai_disabled
+            - ai_budget_reached
+            - ai_provider_error
+            - ai_no_result
     AutomationRun:
       type: object
       description: One evaluation of the rule for one event (kept 30 days).

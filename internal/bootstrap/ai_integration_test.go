@@ -4,6 +4,7 @@ package bootstrap_test
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -11,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/Olmedo1996/omni/internal/modules/ai/aitest"
@@ -318,4 +320,69 @@ func TestAI_ConcurrentRetriesCountOnce(t *testing.T) {
 	require.Equal(t, []int{200, 200, 200, 200}, codes)
 	require.Equal(t, 1, a.e.Count(`SELECT count(*) FROM ai_usage WHERE feature = 'rewrite'`))
 	require.Equal(t, 4, a.fake.Calls(), "each retry reached the provider; only the ledger dedupes")
+}
+
+// runAction is the result of one action of a rule's run in its history.
+func runAction(t *testing.T, w *automationWorld, rule string, index int) (result, reason string) {
+	t.Helper()
+	var raw []byte
+	require.NoError(t, w.e.DB.Pool.QueryRow(context.Background(),
+		`SELECT details FROM automation_runs WHERE tenant_id = $1 AND rule_id = $2 ORDER BY created_at DESC LIMIT 1`, w.tenant, rule).Scan(&raw))
+	var details []struct {
+		Result string `json:"result"`
+		Reason string `json:"reason"`
+	}
+	require.NoError(t, json.Unmarshal(raw, &details))
+	require.Greater(t, len(details), index)
+	return details[index].Result, details[index].Reason
+}
+
+// TestAI_ClassifyRule covers the ai_classify action of spec 0040: the rule records the step
+// as queued, its job asks the AI outside the rule's transaction, adds only tags the company
+// already uses (keeping the ones people set) and the priority, as the rule, and writes the
+// result into the history; without a model the step is skipped with its reason.
+func TestAI_ClassifyRule(t *testing.T) {
+	fake := aitest.New()
+	srv := httptest.NewServer(fake)
+	t.Cleanup(srv.Close)
+	w := newAutomationWorld(t, func(c *config.Config) { c.AI = config.AI{AllowPrivateNetwork: true, Timeout: 2 * time.Second} })
+
+	p := testkit.Decode[aiProvider](t, w.admin.Do(http.MethodPost, "/api/v1/ai/providers",
+		`{"kind":"openai_compatible","name":"Fake","base_url":"`+srv.URL+`/v1","api_key":"`+aitest.Key+`"}`), http.StatusCreated)
+	m := testkit.Decode[aiModel](t, w.admin.Do(http.MethodPost, "/api/v1/ai/models",
+		`{"provider_id":"`+p.ID+`","model":"fake-chat","purpose":"chat","input_price_per_mtok":1,"output_price_per_mtok":2}`), http.StatusCreated)
+	require.Equal(t, http.StatusOK, w.admin.Do(http.MethodPut, "/api/v1/ai/settings",
+		`{"enabled":true,"models":{"classify":"`+m.ID+`"},"monthly_budget_usd":null,"daily_calls_per_user":200,"version":0}`).Code)
+
+	// The company already uses the tag "envios"; an agent tagged the first conversation "vip".
+	first := w.write("cliente-1", "Hola")
+	require.Equal(t, http.StatusOK, w.admin.Do(http.MethodPut, "/api/v1/conversations/"+first+"/tags", `{"tags":["envios","vip"]}`).Code)
+
+	rule := w.rule(`{"name":"Clasificar","event":"message_received","conditions":{"match":"all","conditions":[{"field":"message.text","op":"contains_any","values":["pedido"]}]},"actions":[{"type":"ai_classify"}]}`)
+	conv := w.write("cliente-1", "¿Dónde está mi pedido?")
+	w.wait("classification applied", func() bool {
+		r, _ := runAction(t, w, rule, 0)
+		return r == "applied"
+	})
+	var tags []string
+	var priority string
+	require.NoError(t, w.e.DB.Pool.QueryRow(context.Background(), `SELECT coalesce(array_agg(tag ORDER BY tag), '{}') FROM conversation_tags WHERE tenant_id = $1 AND conversation_id = $2`, w.tenant, conv).Scan(&tags))
+	require.NoError(t, w.e.DB.Pool.QueryRow(context.Background(), `SELECT priority FROM conversations WHERE tenant_id = $1 AND id = $2`, w.tenant, conv).Scan(&priority))
+	require.Equal(t, conv, first, "the contact writes in the same conversation")
+	assert.Equal(t, []string{"envios", "vip"}, tags, "the chosen tag is added, a tag the company does not use is dropped, and vip stays")
+	assert.Equal(t, "high", priority)
+	assert.Equal(t, 1, w.e.Count(`SELECT count(*) FROM ai_usage WHERE tenant_id = $1 AND feature = 'classify' AND rule_id = $2 AND user_id IS NULL AND result = 'ok'`, w.tenant, rule),
+		"the call is the company's, with the rule and no person")
+	assert.Equal(t, 1, w.e.Count(`SELECT count(*) FROM conversation_events WHERE tenant_id = $1 AND conversation_id = $2 AND kind = 'automation_applied' AND actor_type = 'automation' AND actor_id = $3`, w.tenant, conv, rule),
+		"the thread shows it as activity of the rule")
+
+	// Without a model for classification the step is skipped, with its reason, and nothing changes.
+	require.Equal(t, http.StatusOK, w.admin.Do(http.MethodPut, "/api/v1/ai/settings",
+		`{"enabled":true,"models":{},"monthly_budget_usd":null,"daily_calls_per_user":200,"version":1}`).Code)
+	other := w.write("cliente-2", "Mi pedido llegó roto")
+	w.wait("classification skipped", func() bool {
+		r, reason := runAction(t, w, rule, 0)
+		return r == "skipped" && reason == "ai_not_configured"
+	})
+	assert.Equal(t, 0, w.e.Count(`SELECT count(*) FROM conversation_tags WHERE tenant_id = $1 AND conversation_id = $2`, w.tenant, other))
 }

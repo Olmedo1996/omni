@@ -39,6 +39,15 @@ GROUP BY ct.tag
 ORDER BY uses DESC, ct.tag
 LIMIT 50;
 
+-- name: CompanyTags :many
+-- The most used tags of the company, over every inbox (spec 0040: what AI classification
+-- may choose from).
+SELECT tag FROM conversation_tags
+WHERE tenant_id = @tenant_id
+GROUP BY tag
+ORDER BY count(*) DESC, tag
+LIMIT sqlc.arg(max);
+
 -- name: SetConversationAttributes :one
 -- Spec 0038 §6: only the keys sent change, under the row lock; the version does not move.
 UPDATE conversations

@@ -13,6 +13,7 @@ import (
 	"go.opentelemetry.io/otel/metric"
 
 	"github.com/Olmedo1996/omni/internal/modules/ai/domain"
+	ptenancy "github.com/Olmedo1996/omni/internal/platform/tenancy"
 )
 
 var (
@@ -340,3 +341,47 @@ func (s *Service) TestModel(ctx context.Context, id uuid.UUID) (TestResult, erro
 	s.audit(ctx, a, "ai.model_tested", slog.String("model_id", id.String()), slog.String("result", "ok"))
 	return TestResult{OK: true}, nil
 }
+
+// Classify asks the classification model which of the company's tags and which priority fit
+// the conversation, for a rule (spec 0040 §4). It runs with the company of ctx and no person:
+// the usage counts for the budget, not for anybody's daily cap. key makes a retry count once.
+func (s *Service) Classify(ctx context.Context, conversation, rule uuid.UUID, key string, tags []string) (domain.Classification, error) {
+	tenant, ok := ptenancy.TenantID(ctx)
+	if !ok {
+		return domain.Classification{}, ptenancy.ErrNoTenant
+	}
+	c := call{Feature: domain.FeatureClassify, TenantID: tenant, RuleID: &rule, ConversationID: &conversation, IdempotencyKey: string(domain.FeatureClassify) + ":rule:" + key}
+	var p plan
+	var msgs []domain.Message
+	if err := s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+		var err error
+		if p, err = s.prepare(ctx, c, nil); err != nil {
+			return err
+		}
+		t, err := s.d.Conversations.Transcript(ctx, conversation, domain.MaxContextMessages*2)
+		if err != nil {
+			return err
+		}
+		if strings.TrimSpace(domain.Render(domain.Transcript{Lines: t.Lines}, false)) == "" {
+			return &domain.ValidationError{Fields: []domain.FieldError{{Field: "conversation", Code: "empty"}}}
+		}
+		prompt, err := s.prompt(ctx, domain.PromptClassify)
+		if err != nil {
+			return err
+		}
+		msgs = domain.ClassifyMessages(prompt, t, tags)
+		return nil
+	}); err != nil {
+		return domain.Classification{}, err
+	}
+	ans, err := s.run(ctx, c, p, chatText(msgs), func(ctx context.Context, t Target) (Answer, error) {
+		return s.d.LLM.Chat(ctx, t, msgs, classifyTokens)
+	})
+	if err != nil {
+		return domain.Classification{}, err
+	}
+	return domain.ParseClassification(ans.Text, tags), nil
+}
+
+// classifyTokens bounds the answer of a classification: a small JSON object.
+const classifyTokens = 200

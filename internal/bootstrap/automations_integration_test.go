@@ -31,9 +31,9 @@ type automationWorld struct {
 	sent       int
 }
 
-func newAutomationWorld(t *testing.T) *automationWorld {
+func newAutomationWorld(t *testing.T, opts ...testkit.Option) *automationWorld {
 	t.Helper()
-	e := testkit.New(t)
+	e := testkit.New(t, opts...)
 	e.WithWorker()
 	tenant := e.Company("Acme", nil)
 	w := &automationWorld{e: e, tenant: tenant}

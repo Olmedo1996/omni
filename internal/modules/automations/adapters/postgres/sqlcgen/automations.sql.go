@@ -195,6 +195,24 @@ func (q *Queries) GetRule(ctx context.Context, arg GetRuleParams) (AutomationRul
 	return i, err
 }
 
+const getRunDetailsForUpdate = `-- name: GetRunDetailsForUpdate :one
+SELECT details FROM automation_runs WHERE tenant_id = $1 AND id = $2 FOR UPDATE
+`
+
+type GetRunDetailsForUpdateParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+// The results of a run's actions, locked until the transaction ends (spec 0040: the AI
+// classification writes its result later).
+func (q *Queries) GetRunDetailsForUpdate(ctx context.Context, arg GetRunDetailsForUpdateParams) ([]byte, error) {
+	row := q.db.QueryRow(ctx, getRunDetailsForUpdate, arg.TenantID, arg.ID)
+	var details []byte
+	err := row.Scan(&details)
+	return details, err
+}
+
 const hasWork = `-- name: HasWork :one
 SELECT EXISTS (SELECT 1 FROM automation_rules r WHERE r.tenant_id = $1 AND r.event = $2 AND r.active)
     OR ($3::boolean AND EXISTS (
@@ -650,6 +668,24 @@ func (q *Queries) SetRulePosition(ctx context.Context, arg SetRulePositionParams
 		arg.ID,
 	)
 	return err
+}
+
+const setRunDetails = `-- name: SetRunDetails :execrows
+UPDATE automation_runs SET details = $1 WHERE tenant_id = $2 AND id = $3
+`
+
+type SetRunDetailsParams struct {
+	Details  []byte
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+func (q *Queries) SetRunDetails(ctx context.Context, arg SetRunDetailsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setRunDetails, arg.Details, arg.TenantID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateAutoReplies = `-- name: UpdateAutoReplies :one

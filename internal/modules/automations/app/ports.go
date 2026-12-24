@@ -121,6 +121,8 @@ type Conversations interface {
 	// Apply runs the steps as the rule (or automatic reply) of r; a step that cannot be
 	// applied comes back with its Problem and the others still run.
 	Apply(ctx context.Context, r Run, id uuid.UUID, steps []Step) ([]StepResult, error)
+	// CompanyTags are the most used tags of the company (what AI classification chooses from).
+	CompanyTags(ctx context.Context, limit int) ([]string, error)
 }
 
 // Texts are the variables of replies and macros (spec 0024), shared by the texts of rules.
@@ -155,9 +157,30 @@ type SLA interface {
 	ApplyByRule(ctx context.Context, conversation, policy, rule uuid.UUID, ruleName string) (applied bool, problem string, err error)
 }
 
-// Enqueuer queues the evaluation of an event in the transaction of ctx (River InsertTx).
+// Classifier is the AI module (spec 0040, set late with UseClassifier). It runs outside any
+// transaction, with the company of ctx: it chooses at most 3 of tags and a priority ("" or
+// "none" = keep). reason is a skip reason (domain.ReasonAI...) with a nil error when the AI
+// is not available or gave nothing usable; any other error may be retried. key makes a
+// retry count once in the AI usage.
+type Classifier interface {
+	Classify(ctx context.Context, conversation, rule uuid.UUID, key string, tags []string) (chosen []string, priority, reason string, err error)
+}
+
+// ClassifyJob is one AI classification of a rule's run (spec 0040), as its job carries it.
+type ClassifyJob struct {
+	TenantID       uuid.UUID
+	RunID          uuid.UUID
+	Index          int
+	ConversationID uuid.UUID
+	RuleID         uuid.UUID
+	RuleName       string
+	Depth          int
+}
+
+// Enqueuer queues jobs in the transaction of ctx (River InsertTx).
 type Enqueuer interface {
 	EnqueueEvaluate(ctx context.Context, t Trigger) error
+	EnqueueClassify(ctx context.Context, j ClassifyJob) error
 }
 
 // RunRecord is one evaluation of a rule (§8).
@@ -210,6 +233,11 @@ type Repository interface {
 	RunOutcome(ctx context.Context, rule, event uuid.UUID) (string, error)
 	// InsertRun returns false when the rule already ran for the event.
 	InsertRun(ctx context.Context, r RunRecord) (bool, error)
+	// RunDetails reads the results of a run's actions under its row lock; domain.ErrNotFound
+	// once the run is gone (purged with its conversation).
+	RunDetails(ctx context.Context, run uuid.UUID) ([]domain.ActionResult, error)
+	// SetRunDetails replaces the results of a run's actions.
+	SetRunDetails(ctx context.Context, run uuid.UUID, details []domain.ActionResult) error
 	// ActedSince counts the runs that acted on the conversation since t.
 	ActedSince(ctx context.Context, rule, conversation uuid.UUID, t time.Time) (int, error)
 	ListRuns(ctx context.Context, rule uuid.UUID, after *RunCursor, limit int) ([]RunRecord, error)
@@ -238,10 +266,12 @@ type Deps struct {
 	Texts         Texts
 	Enqueuer      Enqueuer
 	// SLA is the SLA module, nil until UseSLA (then apply_sla is skipped).
-	SLA    SLA
-	Clock  clock.Clock
-	IDs    id.Generator
-	Logger *slog.Logger
+	SLA SLA
+	// Classifier is the AI module, nil until UseClassifier (then ai_classify is skipped).
+	Classifier Classifier
+	Clock      clock.Clock
+	IDs        id.Generator
+	Logger     *slog.Logger
 }
 
 // Service holds the use cases.
@@ -249,6 +279,9 @@ type Service struct{ d Deps }
 
 // UseSLA connects the SLA module (spec 0034).
 func (s *Service) UseSLA(x SLA) { s.d.SLA = x }
+
+// UseClassifier connects the AI module (spec 0040).
+func (s *Service) UseClassifier(c Classifier) { s.d.Classifier = c }
 
 // NewService returns the use cases over d.
 func NewService(d Deps) *Service {

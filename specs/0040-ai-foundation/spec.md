@@ -146,6 +146,7 @@ omni no tiene IA. Diego pidió (2026-12-24) proveedores con clave propia (OpenAI
   2. El error del proveedor es 424 y no 502, porque un 5xx esconde el motivo que el agente necesita ver.
   3. Se agrega «Probar» por modelo, además de por proveedor, para confirmar el nombre del modelo y el precio con una llamada mínima.
   4. El tope diario cuenta solo las llamadas que salieron bien; las fallidas se registran sin costo.
+  5. «Clasificar con IA» (segundo PR): la regla deja el paso «en curso» en su historial y encola el job en su misma transacción; el job escribe el resultado final (hecho, ya estaba así u omitido con su motivo: sin modelo, IA apagada, presupuesto, falla del proveedor o nada útil). Elige entre las 100 etiquetas más usadas de la empresa. Prioridad «none» no cambia la que tenga la conversación. Una falla del proveedor no se reintenta, para no pagar dos veces.
 
 ## 15. Preguntas abiertas
 Ninguna.

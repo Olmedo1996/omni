@@ -81,6 +81,13 @@ func automationsModule() Module {
 				Args: func(argsTenant uuid.UUID, object Company) river.JobArgs {
 					return ajobs.EvaluateArgs{Tenant: argsTenant, Event: "message_received", ConversationID: object.ConversationID, EventID: id.New()}
 				}},
+			// Spec 0040: the AI classification of a run's step; it reads and writes only the
+			// company of its metadata.
+			{Kind: "automations.ai_classify", Class: TenantJob, NoEmail: true,
+				Args: func(argsTenant uuid.UUID, object Company) river.JobArgs {
+					return ajobs.ClassifyArgs{Tenant: argsTenant, RunID: id.New(), ConversationID: object.ConversationID,
+						RuleID: object.AutomationID, RuleName: "rule"}
+				}},
 			// Global: the retention lists the companies, then works inside each one.
 			{Kind: "automations.purge", Class: SystemJob},
 		},

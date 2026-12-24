@@ -149,7 +149,7 @@ func (s *Service) decide(ctx context.Context, t Trigger, r domain.Rule, rec *Run
 		rec.Outcome = domain.OutcomeSkippedRate
 		return nil
 	}
-	details, err := s.act(ctx, t, r, cf)
+	details, err := s.act(ctx, t, r, cf, rec.ID)
 	if err != nil {
 		return err
 	}
@@ -191,7 +191,7 @@ func (s *Service) facts(ctx context.Context, cf ConversationFacts, r domain.Rule
 
 // act renders the actions of r and applies them as the rule; a snooze until the next opening
 // of an inbox that never opens is skipped here.
-func (s *Service) act(ctx context.Context, t Trigger, r domain.Rule, cf ConversationFacts) ([]domain.ActionResult, error) {
+func (s *Service) act(ctx context.Context, t Trigger, r domain.Rule, cf ConversationFacts, run uuid.UUID) ([]domain.ActionResult, error) {
 	results := make([]domain.ActionResult, len(r.Actions))
 	steps := make([]Step, 0, len(r.Actions))
 	index := make([]int, 0, len(r.Actions))
@@ -227,6 +227,20 @@ func (s *Service) act(ctx context.Context, t Trigger, r domain.Rule, cf Conversa
 			}
 			results[i].Result, results[i].Reason = res.Result, res.Reason
 			actionsApplied.Add(ctx, 1, metricAttrs(string(a.Type), res.Result))
+			continue
+		case domain.ActionAIClassify:
+			// The AI is called by a job of its own after this transaction: a provider call
+			// never runs inside one (spec 0040 §6).
+			results[i].Result = domain.ResultQueued
+			if s.d.Classifier == nil {
+				results[i].Result, results[i].Reason = domain.ResultSkipped, domain.ReasonAINotConfigured
+			} else if err := s.d.Enqueuer.EnqueueClassify(ctx, ClassifyJob{
+				TenantID: t.TenantID, RunID: run, Index: i, ConversationID: t.ConversationID,
+				RuleID: r.ID, RuleName: r.Name, Depth: t.Depth,
+			}); err != nil {
+				return nil, err
+			}
+			actionsApplied.Add(ctx, 1, metricAttrs(string(a.Type), results[i].Result))
 			continue
 		case domain.ActionSnooze:
 			until, ok, err := s.snoozeUntil(ctx, a, cf.InboxID)

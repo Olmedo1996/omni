@@ -204,6 +204,8 @@ type Repository interface {
 	CountForContact(ctx context.Context, contact uuid.UUID) (int64, error)
 	// RecentIDs are the latest conversations of the company by activity.
 	RecentIDs(ctx context.Context, limit int) ([]uuid.UUID, error)
+	// CompanyTags are the most used tags of the company, over every inbox.
+	CompanyTags(ctx context.Context, limit int) ([]string, error)
 }
 
 // TagUse is a tag and how many conversations carry it.
