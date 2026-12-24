@@ -155,6 +155,11 @@ func (w *World) newCompany(mark string) Company {
 			m.Seed(e, &c)
 		}
 	}
+	// The worker's periodic rollup (spec 0033) takes report facts at any moment and would
+	// change the company while a test compares its rows before and after a job. A seed of
+	// any module can add facts (a message is one), so they are marked rolled after all of
+	// them: the rollup then has nothing to do.
+	e.Exec(`UPDATE report_events SET rolled = true WHERE tenant_id = $1`, c.ID)
 	return c
 }
 
