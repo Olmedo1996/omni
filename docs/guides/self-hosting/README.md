@@ -71,24 +71,33 @@ Para apagar un canal en toda la instalación, pon `TELEGRAM_ENABLED`, `WHATSAPP_
 ./scripts/backup.sh
 ```
 
-Guarda `backups/omni-<fecha>.dump` (formato de `pg_dump -Fc`) con su suma SHA-256 y conserva las `BACKUP_KEEP` más nuevas (7 por defecto). Para una copia diaria a las 03:15, añade con `crontab -e`:
+Hace tres cosas y conserva las `BACKUP_KEEP` más nuevas de cada una (7 por defecto):
+
+- `backups/omni-<fecha>.dump`: la base entera (`pg_dump -Fc`), para restaurarla o moverla a otro servidor.
+- `backups/base-<fecha>.tar.gz`: una copia base. Junto con el WAL que Postgres archiva cada minuto, permite volver a **cualquier minuto** de los últimos `BACKUP_KEEP` días (paso 6).
+- `backups/attachments/`: los adjuntos del servicio `s3` incluido, archivo por archivo. Si usas tu propio S3 (AWS, R2, B2), sus copias son las de tu proveedor.
+
+Para una copia diaria a las 03:15, y para subir el WAL nuevo cada 15 minutos si configuraste la copia externa, añade con `crontab -e`:
 
 ```cron
-15 3 * * * /ruta/a/omni/deploy/compose/scripts/backup.sh >> /var/log/omni-backup.log 2>&1
+15 3 * * *   /ruta/a/omni/deploy/compose/scripts/backup.sh >> /var/log/omni-backup.log 2>&1
+*/15 * * * * /ruta/a/omni/deploy/compose/scripts/backup.sh --sync >> /var/log/omni-backup.log 2>&1
 ```
 
-Copia la carpeta `backups/` a otro lugar (otro servidor, almacenamiento de objetos) con la herramienta que ya uses: una copia que solo vive en el mismo disco no sirve si el disco falla. **La copia no incluye `.env`**; guárdalo aparte, como dice el paso 2.
-
-**La copia tampoco incluye los archivos adjuntos** (imágenes, documentos, audios), que viven en el volumen `omni_s3data` del servicio `s3`. Cópialo aparte, por ejemplo junto a la de la base:
-
-```bash
-docker run --rm -v omni_s3data:/data:ro -v "$PWD/backups:/out" alpine \
-  tar czf "/out/omni-s3-$(date -u +%Y%m%d-%H%M%S).tgz" -C /data .
-```
-
-Para restaurarlo, con todo parado (`docker compose stop`): `docker run --rm -v omni_s3data:/data -v "$PWD/backups:/in" alpine sh -c 'rm -rf /data/* && tar xzf /in/omni-s3-<fecha>.tgz -C /data'` y luego `docker compose up -d`. Si usas tu propio S3 (AWS, R2, B2), sus copias son las de tu proveedor.
+Una copia que solo vive en el mismo disco no sirve si el disco falla. Con `BACKUP_S3_BUCKET` en `.env` (y su endpoint y claves), `backup.sh` sube todo a ese bucket: copias, WAL y adjuntos. Detalles, costos y cómo restaurar desde el bucket: [BACKUPS.md](BACKUPS.md). **La copia no incluye `.env`**; guárdalo aparte, como dice el paso 2.
 
 ## 6. Restaurar
+
+A un minuto, por ejemplo justo antes de un borrado por error:
+
+```bash
+./scripts/restore.sh --at "2026-12-24 16:59"        # hora del servidor
+./scripts/restore.sh --at "2026-12-24 16:59 -03:00" # o con su zona
+```
+
+Elige la copia base anterior a ese momento, para `web`, `api` y `worker`, **aparta** los datos actuales (no los borra), reproduce el WAL hasta ese minuto y arranca todo. Al terminar dice cómo borrar los datos apartados cuando estés seguro.
+
+La base entera desde una copia lógica:
 
 ```bash
 ./scripts/restore.sh backups/omni-20261215-031500.dump
@@ -96,7 +105,7 @@ Para restaurarlo, con todo parado (`docker compose stop`): `docker run --rm -v o
 
 El script comprueba la suma, pide escribir `restaurar`, para `web`, `api` y `worker`, **borra la base de datos actual**, la recrea desde la copia y vuelve a arrancar todo (las migraciones corren otra vez, así que una copia de una versión anterior queda al día).
 
-Para mover Omni a un servidor nuevo: instala Docker, copia el repositorio, tu `.env` guardado y la copia, ejecuta `docker compose up -d` y luego `restore.sh`.
+Para mover Omni a un servidor nuevo: instala Docker, copia el repositorio, tu `.env` guardado y la copia, ejecuta `docker compose up -d` y luego `restore.sh` con la copia lógica. Los adjuntos se devuelven como dice [BACKUPS.md](BACKUPS.md).
 
 ## 7. Actualizar y volver atrás
 
@@ -221,7 +230,8 @@ Todas van en `deploy/compose/.env`. Las marcadas con * son obligatorias; `init-e
 | `EMAIL_ENABLED`, `EMAIL_POLL_INTERVAL`, `EMAIL_ALLOW_PRIVATE_NETWORK` | Canal de correo, cada cuánto se lee cada buzón y si se aceptan servidores en tu red interna | `true`, `60s`, `false` |
 | `SIGNUP_ENABLED`, `TENANT_CREATION_ENABLED` | Registro abierto y creación de empresas por cualquiera | `false` |
 | `POSTGRES_USER`, `POSTGRES_DB`, `APP_DB_USER` | Nombres de la base de datos y sus usuarios | `omni`, `omni`, `omni_api` |
-| `BACKUP_KEEP` | Copias que conserva `backup.sh` | `7` |
+| `BACKUP_KEEP` | Copias que conserva `backup.sh` (y días de restauración a un minuto) | `7` |
+| `BACKUP_S3_BUCKET`, `BACKUP_S3_ENDPOINT`, `BACKUP_S3_REGION`, `BACKUP_S3_ACCESS_KEY`, `BACKUP_S3_SECRET_KEY` | Bucket externo donde `backup.sh` sube las copias, el WAL y los adjuntos ([BACKUPS.md](BACKUPS.md)) | vacío: sin copia externa |
 | `LOG_LEVEL` | `debug`, `info`, `warn` o `error` | `info` |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | Envía trazas y métricas a un colector OpenTelemetry | vacío (no envía) |
 | `AUTH_HASH_CONCURRENCY` | Cálculos de contraseña a la vez (memoria) | `4` |

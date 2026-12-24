@@ -1,0 +1,17 @@
+# Licencias permitidas en las dependencias (ADR-0027). Todas son compatibles con AGPL-3.0
+# y con el MIT del widget. Una licencia nueva se agrega aquí solo tras revisarla.
+MIT
+MIT-0
+Apache-2.0
+BSD-2-Clause
+BSD-3-Clause
+0BSD
+ISC
+MPL-2.0
+Unlicense
+CC0-1.0
+OFL-1.1
+BlueOak-1.0.0
+
+# Módulos cuya licencia no se detecta sola: módulo, licencia y de dónde se sacó.
+# module github.com/ejemplo/x BSD-3-Clause  # LICENSE con texto propio, revisado a mano

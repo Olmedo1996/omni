@@ -81,4 +81,6 @@ infrastructure/ configuración de la infraestructura local
 
 ## Licencia
 
-Open source. Licencia concreta pendiente de confirmar (propuesta: AGPL-3.0 para el servidor y MIT para el widget, ver [ADR-0027](docs/adr/0027-license.md)).
+- Servidor y panel: [AGPL-3.0](LICENSE). Puedes usarlo, cambiarlo e instalarlo en tu empresa sin obligaciones extra; si ofreces una versión modificada como servicio en red, publica tus cambios con la misma licencia.
+- Widget web que se pega en los sitios (`web/apps/widget`): [MIT](web/apps/widget/LICENSE).
+- Las dependencias se revisan con `make licenses` ([ADR-0027](docs/adr/0027-license.md)).

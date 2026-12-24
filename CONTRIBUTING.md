@@ -6,4 +6,5 @@
 4. Commits con [Conventional Commits](https://www.conventionalcommits.org/).
 5. `make check` debe pasar; si tocas persistencia, también `make test-int`.
 6. Cambios de contratos (`contracts/`) y migraciones van en PR propios y se revisan antes de la implementación.
-7. Al aceptar contribuciones externas se pedirá firmar un CLA (ver ADR-0027).
+7. Lo que aportes se publica con la licencia de la carpeta: AGPL-3.0 en general y MIT en `web/apps/widget`. Al aceptar contribuciones externas se pedirá firmar un CLA (ver ADR-0027).
+8. Una dependencia nueva tiene que pasar `make licenses`; si su licencia no está en `scripts/licenses/allowed.txt`, se revisa antes de agregarla.

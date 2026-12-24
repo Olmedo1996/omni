@@ -60,7 +60,7 @@ chatwoot-ref: ## Clona/actualiza Chatwoot en ../chatwoot como referencia de solo
 	@bash scripts/reference/chatwoot.sh
 
 # ---------- Desarrollo ----------
-.PHONY: dev gen lint test test-race test-int e2e migrate check bundle-check
+.PHONY: dev gen lint test test-race test-int e2e migrate check bundle-check licenses
 dev: infra-up ## Infra + migraciones + usuario de BD de la app + backend + frontend en modo desarrollo
 ifneq ($(HAS_GO),)
 	go run ./cmd/omni migrate up
@@ -137,6 +137,11 @@ ifneq ($(HAS_WEB),)
 	pnpm -C web check:bundle
 endif
 
-check: gen lint test bundle-check ## Lo que ejecuta el CI. Una tarea no está terminada si falla
+licenses: ## Falla si una dependencia usa una licencia no permitida (ADR-0027)
+ifneq ($(HAS_GO),)
+	go run ./scripts/licenses
+endif
+
+check: gen lint test bundle-check licenses ## Lo que ejecuta el CI. Una tarea no está terminada si falla
 	@if [ -n "$$(git status --porcelain -- $(GENERATED) 2>/dev/null)" ]; then git status --short -- $(GENERATED); echo "ERROR: el código generado no está al día; ejecuta 'make gen' y haz commit"; exit 1; fi
 	@echo "check: ok"

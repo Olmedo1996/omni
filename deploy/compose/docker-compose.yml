@@ -65,12 +65,27 @@ services:
   postgres:
     image: pgvector/pgvector:0.8.7-pg18-trixie
     restart: unless-stopped
+    # Archivo continuo del WAL (spec 0047): cada minuto con actividad, comprimido, en
+    # pgdata/walarchive. Con la copia base de backup.sh se restaura a cualquier minuto.
+    command:
+      - postgres
+      - -c
+      - wal_level=replica
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_timeout=60
+      - -c
+      - archive_command=sh /omni-pg/archive-wal.sh %p %f
+      - -c
+      - restore_command=sh /omni-pg/restore-wal.sh %f %p
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-omni}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env}
       POSTGRES_DB: ${POSTGRES_DB:-omni}
     volumes:
-      - pgdata:/var/lib/postgresql          # PG18: el directorio padre
+      - pgdata:/var/lib/postgresql          # PG18: el directorio padre (datos y walarchive)
+      - ./scripts/postgres:/omni-pg:ro
     networks: [data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
@@ -211,6 +226,31 @@ services:
       MIGRATION_DATABASE_URL: postgres://${POSTGRES_USER:-omni}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-omni}?sslmode=disable
       APP_DB_USER: ${APP_DB_USER:-omni_api}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD}
+    networks: [data, edge]
+    logging: *logging
+
+  # Copias fuera del servidor y de los adjuntos (spec 0047). Lo usa backup.sh; no corre solo.
+  backup-s3:
+    image: amazon/aws-cli:2.42.1
+    profiles: ["tools"]
+    restart: "no"
+    entrypoint: ["/bin/sh", "-c"]
+    environment:
+      # El S3 de los adjuntos (el servicio s3 incluido, o el tuyo).
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-omni}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-}
+      AWS_DEFAULT_REGION: ${S3_REGION:-us-east-1}
+      ATTACHMENTS_ENDPOINT: ${S3_ENDPOINT:-http://s3:9000}
+      ATTACHMENTS_BUCKET: ${S3_BUCKET:-omni-attachments}
+      # El bucket externo de las copias (Backblaze B2, Cloudflare R2, AWS S3...).
+      BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      BACKUP_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      BACKUP_S3_REGION: ${BACKUP_S3_REGION:-us-east-1}
+      BACKUP_S3_ACCESS_KEY: ${BACKUP_S3_ACCESS_KEY:-}
+      BACKUP_S3_SECRET_KEY: ${BACKUP_S3_SECRET_KEY:-}
+    volumes:
+      - ./backups:/backups
+      - pgdata:/pgdata:ro
     networks: [data, edge]
     logging: *logging
 

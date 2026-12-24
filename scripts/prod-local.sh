@@ -27,7 +27,7 @@ build() {
 
 # smoke: lo que una persona haría la primera vez, contra la instalación levantada con `up`:
 # HTTPS, primera empresa con el código del log, login, tiempo real por Caddy, un email,
-# copia, restauración en una instalación vacía y login de nuevo.
+# copia, restauración a un minuto, restauración en una instalación vacía y login de nuevo.
 smoke() {
   local base=https://localhost:8443 jar code tenant csrf status
   jar="$(mktemp)"
@@ -84,6 +84,20 @@ smoke() {
     [[ "${status:-0}" -gt 0 ]] && break; sleep 1
   done
   check "email en Mailpit" "$([[ "${status:-0}" -gt 0 ]] && echo si)" si
+
+  # Restauración a un minuto (spec 0047): copia base, una marca antes y otra después del
+  # momento elegido; al restaurar a ese momento queda solo la primera.
+  local pg=(compose exec -T postgres psql -U omni -d omni -v ON_ERROR_STOP=1 -Atq)
+  scripts/backup.sh >/dev/null
+  check "copia base" "$(compgen -G 'backups/base-*.tar.gz' >/dev/null && echo si)" si
+  "${pg[@]}" -c "create table smoke_pitr (v text); insert into smoke_pitr values ('antes')"
+  sleep 2; local at; at="$(date -u '+%Y-%m-%d %H:%M:%S') UTC"; sleep 2
+  "${pg[@]}" -c "insert into smoke_pitr values ('despues')"
+  OMNI_RESTORE_CONFIRM=restaurar scripts/restore.sh --at "$at" >/dev/null
+  check "restaurar a un minuto" "$("${pg[@]}" -c "select string_agg(v, ',') from smoke_pitr")" antes
+  "${pg[@]}" -c "drop table smoke_pitr"
+  : > "$jar"
+  check "login tras restaurar a un minuto" "$(login)" 200
 
   scripts/backup.sh
   local dump; dump="$(printf '%s\n' backups/omni-*.dump | sort -r | head -1)"

@@ -87,6 +87,8 @@ jobs:
       - name: Integración (Testcontainers)
         run: go test -race -tags=integration -timeout 20m ./...
       - run: govulncheck ./...
+      - name: Licencias de dependencias (ADR-0027)
+        run: go run ./scripts/licenses
       - name: Imagen Docker (se construye, no se publica)
         run: docker build --build-arg VERSION=${{ github.sha }} -t omni:ci .
 
