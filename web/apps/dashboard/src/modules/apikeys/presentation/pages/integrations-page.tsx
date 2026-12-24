@@ -21,8 +21,8 @@ import { useDocumentTitle } from '@/shared/i18n/use-document-title';
 import { type ApiKey, EXPIRY_CHOICES, type Expiry, nameProblem } from '../../domain/apikeys';
 import { LimitReachedError, NameTakenError } from '../../domain/errors';
 import { SecretView } from '../components/secret-view';
-import { WebhooksTab } from '../components/webhooks-tab';
 import { useApiKeys, useCreateApiKey, useRevokeApiKey } from '../hooks/queries';
+import { WebhooksTab } from './webhooks-tab';
 
 loadLazyTexts();
 

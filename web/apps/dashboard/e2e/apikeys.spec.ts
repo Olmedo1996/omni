@@ -55,6 +55,9 @@ test('an admin creates an API key, it reads the inboxes and stops working once r
 const RECEIVER_PORT = 4597;
 
 test('an admin creates a webhook, tests it and the receiver verifies the signature', async ({ page }) => {
+  await login(page);
+  await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
+  await useDemoCompany(page);
   const got: { signature: string; body: string; event: string }[] = [];
   const server = createServer((req, res) => {
     let body = '';
@@ -74,9 +77,6 @@ test('an admin creates a webhook, tests it and the receiver verifies the signatu
   await new Promise<void>((resolve) => server.listen(RECEIVER_PORT, '127.0.0.1', () => resolve()));
   try {
     const name = `Hook ${Date.now().toString(36)}`;
-    await login(page);
-    await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
-    await useDemoCompany(page);
 
     await page.goto('/settings/integrations?tab=webhooks');
     await page.getByRole('button', { name: 'Nuevo webhook' }).click();

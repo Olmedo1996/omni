@@ -33,7 +33,13 @@ const INBOX = {
   member_count: 1,
   my_access: 'admin',
   created_at: '2026-12-01T10:00:00Z',
-  connection: { provider: 'webchat', status: 'active', config: {}, credentials_set: true, connected_at: '2026-12-01T10:00:00Z' },
+  connection: {
+    provider: 'webchat',
+    status: 'active',
+    config: {},
+    credentials_set: true,
+    connected_at: '2026-12-01T10:00:00Z',
+  },
 };
 const now = new Date().toISOString();
 const DELIVERY = {
@@ -69,15 +75,23 @@ function base() {
     realtimeHandler,
     getGetMeMockHandler(ME),
     http.get('*/api/v1/me/tenants', () =>
-      HttpResponse.json({ items: [{ id: ACME, name: 'Acme', role: 'admin', last_used_at: null }], active_tenant_id: ACME }),
+      HttpResponse.json({
+        items: [{ id: ACME, name: 'Acme', role: 'admin', last_used_at: null }],
+        active_tenant_id: ACME,
+      }),
     ),
     http.get('*/api/v1/tenant', () =>
-      HttpResponse.json({ id: ACME, name: 'Acme', default_locale: 'es', time_zone: 'UTC', version: 1, my_role: 'admin' }),
+      HttpResponse.json({
+        id: ACME,
+        name: 'Acme',
+        default_locale: 'es',
+        time_zone: 'UTC',
+        version: 1,
+        my_role: 'admin',
+      }),
     ),
     http.get('*/api/v1/tenant/members', () => HttpResponse.json({ items: [] })),
-    http.get('*/api/v1/inboxes', () =>
-      HttpResponse.json({ items: [INBOX] }),
-    ),
+    http.get('*/api/v1/inboxes', () => HttpResponse.json({ items: [INBOX] })),
     http.get('*/api/v1/teams', () => HttpResponse.json({ items: [] })),
     http.get('*/api/v1/notifications/unread-count', () => HttpResponse.json({ count: 0 })),
   ];
@@ -155,7 +169,14 @@ describe('Webhooks tab (spec 0043 §9)', () => {
       http.get('*/api/v1/webhooks', () => HttpResponse.json({ items: [hook] })),
       http.get('*/api/v1/webhooks/:id/deliveries', () => HttpResponse.json({ items: [DELIVERY], next_cursor: null })),
       http.post('*/api/v1/webhooks/:id/test', () =>
-        HttpResponse.json({ ...DELIVERY, id: 'test', event: 'webhook.test', status: 'delivered', last_status_code: 200, last_error: null }),
+        HttpResponse.json({
+          ...DELIVERY,
+          id: 'test',
+          event: 'webhook.test',
+          status: 'delivered',
+          last_status_code: 200,
+          last_error: null,
+        }),
       ),
       http.post('*/api/v1/webhooks/:id/deliveries/:delivery/redeliver', ({ params }) => {
         redelivered = String(params.delivery);

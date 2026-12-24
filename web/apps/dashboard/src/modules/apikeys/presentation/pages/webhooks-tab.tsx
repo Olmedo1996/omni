@@ -24,6 +24,7 @@ import {
   type WebhookInput,
   webhookProblems,
 } from '../../domain/webhooks';
+import { SecretView } from '../components/secret-view';
 import {
   useCreateWebhook,
   useDeleteWebhook,
@@ -35,7 +36,6 @@ import {
   useUpdateWebhook,
   useWebhooks,
 } from '../hooks/webhooks';
-import { SecretView } from './secret-view';
 
 type Field = 'name' | 'url' | 'events';
 type ErrorCode = 'name_required' | 'name_too_long' | 'url_invalid' | 'private_network' | 'events_required';
@@ -120,7 +120,6 @@ function WebhookForm(props: {
         value={url}
         type="url"
         inputMode="url"
-        placeholder="https://"
         onChange={(e) => setUrl(e.target.value)}
         error={msg('url')}
       />
