@@ -1,0 +1,212 @@
+// The AI foundation of a company (spec 0040): providers with their own keys, models with prices,
+// which model each feature uses, limits, prompts and usage. Pure: no React, no fetch.
+
+export const PROVIDER_KINDS = [
+  'openai',
+  'deepseek',
+  'anthropic',
+  'gemini',
+  'groq',
+  'mistral',
+  'openrouter',
+  'ollama',
+  'openai_compatible',
+] as const;
+export type ProviderKind = (typeof PROVIDER_KINDS)[number];
+
+/** The features with a model setting, in the order the settings show them. */
+export const FEATURES = ['rewrite', 'summary', 'reply', 'classify', 'embedding'] as const;
+export type Feature = (typeof FEATURES)[number];
+
+export type Purpose = 'chat' | 'embedding';
+
+export const PROMPT_KEYS = ['improve', 'fix', 'friendly', 'formal', 'shorter', 'reply', 'summary', 'classify'] as const;
+export type PromptKey = (typeof PROMPT_KEYS)[number];
+
+/** The ways to rewrite a draft, in the order the composer's menu shows them. */
+export const REWRITE_STYLES = ['improve', 'fix', 'friendly', 'formal', 'shorter'] as const;
+export type RewriteStyle = (typeof REWRITE_STYLES)[number];
+
+export const USAGE_GROUPS = ['provider', 'model', 'feature', 'user'] as const;
+export type UsageGroupBy = (typeof USAGE_GROUPS)[number];
+
+/** Why a provider failed, as the backend names it. */
+export type FailureReason =
+  | 'invalid_key'
+  | 'quota'
+  | 'model_not_found'
+  | 'rate_limited'
+  | 'timeout'
+  | 'bad_response'
+  | 'unavailable'
+  | 'private_network';
+
+export const FAILURE_REASONS: readonly FailureReason[] = [
+  'invalid_key',
+  'quota',
+  'model_not_found',
+  'rate_limited',
+  'timeout',
+  'bad_response',
+  'unavailable',
+  'private_network',
+];
+
+export interface Provider {
+  id: string;
+  kind: ProviderKind;
+  name: string;
+  baseUrl: string;
+  hasKey: boolean;
+  keyLast4: string;
+  lastError: FailureReason | null;
+  lastErrorAt: Date | null;
+  lastOkAt: Date | null;
+  version: number;
+}
+
+/** What the admin gives for a provider. `apiKey` undefined keeps the stored key; '' removes it. */
+export interface ProviderFields {
+  kind: ProviderKind;
+  name: string;
+  baseUrl: string;
+  apiKey?: string;
+}
+
+export interface Model {
+  id: string;
+  providerId: string;
+  model: string;
+  purpose: Purpose;
+  /** USD per million tokens. */
+  inputPrice: number;
+  outputPrice: number;
+  features: Feature[];
+  version: number;
+}
+
+export interface ModelFields {
+  providerId: string;
+  model: string;
+  purpose: Purpose;
+  inputPrice: number;
+  outputPrice: number;
+}
+
+export interface Settings {
+  enabled: boolean;
+  models: Partial<Record<Feature, string>>;
+  monthlyBudgetUsd: number | null;
+  dailyCallsPerUser: number;
+  /** 0 while the company never saved them. */
+  version: number;
+}
+
+export interface Prompt {
+  key: PromptKey;
+  content: string;
+  defaultContent: string;
+  custom: boolean;
+}
+
+export interface UsageSummary {
+  enabled: boolean;
+  month: string;
+  spentUsd: number;
+  monthlyBudgetUsd: number | null;
+  budgetReached: boolean;
+  features: Record<Feature, boolean>;
+  dailyCap: number;
+  usedToday: number;
+}
+
+export interface UsageGroup {
+  /** Provider name, "provider · model", feature, or a person's id ("automation", "deleted"). */
+  key: string;
+  calls: number;
+  failed: number;
+  inputTokens: number;
+  outputTokens: number;
+  costUsd: number;
+  estimated: number;
+}
+
+export interface UsageReport {
+  month: string;
+  group: UsageGroupBy;
+  items: UsageGroup[];
+  total: UsageGroup;
+}
+
+export interface TestResult {
+  ok: boolean;
+  reason: FailureReason | null;
+  models: string[];
+}
+
+export interface FieldProblem {
+  field: string;
+  code: string;
+}
+
+/** Only a local Ollama works without a key. */
+export const needsKey = (k: ProviderKind) => k !== 'ollama';
+/** The compatible kind has no address of its own. */
+export const needsUrl = (k: ProviderKind) => k === 'openai_compatible';
+/** Every kind takes an address (a proxy or a gateway); only these show the field from the start. */
+export const showsUrl = (k: ProviderKind) => k === 'openai_compatible' || k === 'ollama';
+/** The kinds that make embeddings. */
+export const makesEmbeddings = (k: ProviderKind) =>
+  k === 'openai' || k === 'gemini' || k === 'mistral' || k === 'ollama' || k === 'openai_compatible';
+
+/** The purpose a feature's model needs. */
+export const purposeOf = (f: Feature): Purpose => (f === 'embedding' ? 'embedding' : 'chat');
+
+/** What part of the budget was spent, as a fraction; null without a budget. */
+export function budgetShare(spent: number, budget: number | null): number | null {
+  if (budget === null) return null;
+  if (budget <= 0) return 1;
+  return spent / budget;
+}
+
+/** Why the person cannot use the AI now, or null when they can. */
+export type Unavailable = 'disabled' | 'budget' | 'daily';
+
+export function unavailable(s: UsageSummary): Unavailable | null {
+  if (!s.enabled) return 'disabled';
+  if (s.budgetReached) return 'budget';
+  if (s.dailyCap > 0 && s.usedToday >= s.dailyCap) return 'daily';
+  return null;
+}
+
+/** The actions an agent sees: those whose feature has a model. */
+export function agentActions(s: UsageSummary | undefined): { rewrite: boolean; reply: boolean; summary: boolean } {
+  if (!s?.enabled) return { rewrite: false, reply: false, summary: false };
+  return { rewrite: s.features.rewrite, reply: s.features.reply, summary: s.features.summary };
+}
+
+/** Parses a price typed by the admin: a non-negative number with up to 6 decimals, or null. */
+export function parsePrice(raw: string): number | null {
+  const v = raw.trim().replace(',', '.');
+  if (v === '') return 0;
+  if (!/^\d{1,6}(\.\d{1,6})?$/.test(v)) return null;
+  return Number(v);
+}
+
+/** Parses a budget in USD: empty is no budget; null when invalid. */
+export function parseBudget(raw: string): number | null | undefined {
+  const v = raw.trim().replace(',', '.');
+  if (v === '') return null;
+  if (!/^\d{1,7}(\.\d{1,2})?$/.test(v)) return undefined;
+  return Number(v);
+}
+
+/** The month before or after a YYYY-MM month. */
+export function shiftMonth(month: string, by: number): string {
+  const [y, m] = month.split('-').map(Number);
+  const d = new Date(Date.UTC(y ?? 2000, (m ?? 1) - 1 + by, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+/** A new id for a request, so a retry counts once. */
+export const requestId = () => crypto.randomUUID();

@@ -13,6 +13,7 @@ import { FormError } from '@omni/ui/components/form-alert';
 import { ActivityIcon, ArrowLeftIcon, CheckIcon, ChevronDownIcon, RotateCcwIcon, UserCheckIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import { ConversationSummaryButton } from '@/modules/ai';
 import { useCurrentUser } from '@/modules/identity';
 import { ConversationSlaMenu } from '@/modules/sla';
 import { useTeamMembers, useTeams } from '@/modules/teams';
@@ -20,7 +21,7 @@ import { useActiveTenant, useCompanyMembers } from '@/modules/tenancy';
 
 import { type Conversation, slaUrgency } from '../../domain/conversation';
 import { SlaChip } from '../components/sla-chip';
-import { useAssign, useClaim, useSetResolved } from '../hooks/mutations';
+import { useAssign, useClaim, useSendMessage, useSetResolved } from '../hooks/mutations';
 import { errorMessage } from '../view-models/messages';
 import { useMinuteClock } from '../view-models/sla';
 import { ContactName } from './conversation-list';
@@ -47,6 +48,7 @@ export function ConversationHeader({
   const claim = useClaim(c.id);
   const assign = useAssign(c.id);
   const resolve = useSetResolved(c.id);
+  const send = useSendMessage(c.id);
   // The team's members come first in the owner picker, in their own group (spec 0019 §8).
   const teamName = useTeams().data?.find((team) => team.id === c.teamId)?.name;
   const inTeam = new Set((useTeamMembers(c.teamId ?? '').data ?? []).map((m) => m.userId));
@@ -107,6 +109,17 @@ export function ConversationHeader({
             {t('conversations.thread.showActivity')}
           </Button>
         ) : null}
+        <ConversationSummaryButton
+          conversationId={c.id}
+          onSaveNote={(text) =>
+            send.mutateAsync({
+              kind: 'note',
+              body: text,
+              clientMessageId: crypto.randomUUID(),
+              lastSeenSeq: c.lastSeq,
+            })
+          }
+        />
         <ConversationSlaMenu
           conversationId={c.id}
           sla={c.sla}

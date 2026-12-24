@@ -1,0 +1,101 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+
+import { useContainer } from '@/shared/di/container-context';
+
+import {
+  type ModelFields,
+  type PromptKey,
+  type ProviderFields,
+  type RewriteStyle,
+  requestId,
+  type Settings,
+} from '../../domain/ai';
+import { AI_KEY } from './queries';
+
+function useInvalidate() {
+  const qc = useQueryClient();
+  return () => qc.invalidateQueries({ queryKey: AI_KEY });
+}
+
+export function useSaveProvider() {
+  const c = useContainer();
+  const done = useInvalidate();
+  return useMutation({
+    mutationFn: (v: { id: string | null; version: number; fields: ProviderFields }) =>
+      v.id === null ? c.ai.createProvider(v.fields) : c.ai.updateProvider(v.id, v.version, v.fields),
+    onSettled: done,
+  });
+}
+
+export function useDeleteProvider() {
+  const c = useContainer();
+  const done = useInvalidate();
+  return useMutation({ mutationFn: (id: string) => c.ai.deleteProvider(id), onSettled: done });
+}
+
+export function useTestProvider() {
+  const c = useContainer();
+  const done = useInvalidate();
+  return useMutation({ mutationFn: (id: string) => c.ai.testProvider(id), onSettled: done });
+}
+
+export function useSaveModel() {
+  const c = useContainer();
+  const done = useInvalidate();
+  return useMutation({
+    mutationFn: (v: { id: string | null; version: number; fields: ModelFields }) =>
+      v.id === null
+        ? c.ai.createModel(v.fields)
+        : c.ai.updateModel(v.id, v.version, {
+            model: v.fields.model,
+            inputPrice: v.fields.inputPrice,
+            outputPrice: v.fields.outputPrice,
+          }),
+    onSettled: done,
+  });
+}
+
+export function useDeleteModel() {
+  const c = useContainer();
+  const done = useInvalidate();
+  return useMutation({ mutationFn: (id: string) => c.ai.deleteModel(id), onSettled: done });
+}
+
+export function useTestModel() {
+  const c = useContainer();
+  const done = useInvalidate();
+  return useMutation({ mutationFn: (id: string) => c.ai.testModel(id), onSettled: done });
+}
+
+export function useSaveSettings() {
+  const c = useContainer();
+  const done = useInvalidate();
+  return useMutation({ mutationFn: (s: Settings) => c.ai.saveSettings(s), onSettled: done });
+}
+
+export function useSavePrompt() {
+  const c = useContainer();
+  const done = useInvalidate();
+  return useMutation({
+    mutationFn: (v: { key: PromptKey; content: string | null }) =>
+      v.content === null ? c.ai.resetPrompt(v.key) : c.ai.savePrompt(v.key, v.content),
+    onSettled: done,
+  });
+}
+
+/** One AI action of a conversation; the summary of usage is read again after it. */
+export type AiAction = { kind: 'rewrite'; text: string; style: RewriteStyle } | { kind: 'reply' } | { kind: 'summary' };
+
+export function useAiAction(conversationId: string) {
+  const c = useContainer();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ action, signal }: { action: AiAction; signal: AbortSignal }) => {
+      const id = requestId();
+      if (action.kind === 'rewrite') return c.ai.rewrite(conversationId, action.text, action.style, id, signal);
+      if (action.kind === 'reply') return c.ai.suggestReply(conversationId, id, signal);
+      return c.ai.summarize(conversationId, id, signal);
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: [...AI_KEY, 'summary'] }),
+  });
+}

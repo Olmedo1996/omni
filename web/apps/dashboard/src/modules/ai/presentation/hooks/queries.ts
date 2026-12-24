@@ -1,0 +1,51 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+
+import { useContainer } from '@/shared/di/container-context';
+
+import type { UsageGroupBy } from '../../domain/ai';
+
+/** Every AI query starts with this key; realtime ai.usage.changed makes them stale. */
+export const AI_KEY = ['ai'] as const;
+
+export function useAiProviders() {
+  const c = useContainer();
+  return useQuery({ queryKey: [...AI_KEY, 'providers'], queryFn: () => c.ai.listProviders(), staleTime: 30_000 });
+}
+
+export function useAiModels() {
+  const c = useContainer();
+  return useQuery({ queryKey: [...AI_KEY, 'models'], queryFn: () => c.ai.listModels(), staleTime: 30_000 });
+}
+
+export function useAiSettings() {
+  const c = useContainer();
+  return useQuery({ queryKey: [...AI_KEY, 'settings'], queryFn: () => c.ai.getSettings(), staleTime: 30_000 });
+}
+
+export function useAiPrompts() {
+  const c = useContainer();
+  return useQuery({ queryKey: [...AI_KEY, 'prompts'], queryFn: () => c.ai.listPrompts(), staleTime: 60_000 });
+}
+
+/** The usage of a month (null: this month), grouped. */
+export function useAiUsage(month: string | null, group: UsageGroupBy) {
+  const c = useContainer();
+  return useQuery({
+    queryKey: [...AI_KEY, 'usage', month, group],
+    queryFn: () => c.ai.usage(month, group),
+    staleTime: 30_000,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Whether the AI is available to the person and which actions have a model (every member). */
+export function useAiSummary(enabled = true) {
+  const c = useContainer();
+  return useQuery({
+    queryKey: [...AI_KEY, 'summary'],
+    queryFn: () => c.ai.summary(),
+    staleTime: 60_000,
+    retry: false,
+    enabled,
+  });
+}

@@ -1,0 +1,235 @@
+import { getGetMeMockHandler } from '@omni/api-client/msw';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
+import { setupServer } from 'msw/node';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+
+import { realtimeHandler } from '@/test/realtime-handler';
+import { renderApp } from '@/test/render-app';
+
+// Spec 0040 in the panel: an admin connects a provider whose key never comes back, adds a priced
+// model, picks it per feature with a budget, and sees what the month cost.
+
+const ME = {
+  id: '0193a6a4-0000-7000-8000-000000000002',
+  email: 'bruno@example.com',
+  display_name: 'Bruno Díaz',
+  locale: 'es' as const,
+  time_zone: 'UTC',
+  email_verified: true,
+};
+const ACME = '0193a6a4-0000-7000-8000-00000000ac00';
+const PROVIDER = {
+  id: '0193a6a4-0000-7000-8000-0000000a1001',
+  kind: 'openai',
+  name: 'OpenAI',
+  base_url: '',
+  has_key: true,
+  key_last4: 'wxyz',
+  last_error: 'invalid_key',
+  last_error_at: new Date().toISOString(),
+  version: 1,
+  created_at: new Date().toISOString(),
+  updated_at: new Date().toISOString(),
+};
+const MODEL = {
+  id: '0193a6a4-0000-7000-8000-0000000a2001',
+  provider_id: PROVIDER.id,
+  model: 'gpt-4.1-mini',
+  purpose: 'chat',
+  input_price_per_mtok: 0.4,
+  output_price_per_mtok: 1.6,
+  features: [],
+  version: 1,
+};
+const SUMMARY = {
+  enabled: true,
+  month: '2026-12',
+  spent_usd: 4.5,
+  monthly_budget_usd: null,
+  budget_reached: false,
+  features: { rewrite: false, summary: false, reply: false, classify: false, embedding: false },
+  daily_cap: 200,
+  used_today: 0,
+};
+
+function base() {
+  return [
+    realtimeHandler,
+    getGetMeMockHandler(ME),
+    http.get('*/api/v1/me/tenants', () =>
+      HttpResponse.json({
+        items: [{ id: ACME, name: 'Acme', role: 'admin', last_used_at: null }],
+        active_tenant_id: ACME,
+      }),
+    ),
+    http.get('*/api/v1/tenant', () =>
+      HttpResponse.json({
+        id: ACME,
+        name: 'Acme',
+        default_locale: 'es',
+        time_zone: 'UTC',
+        version: 1,
+        my_role: 'admin',
+      }),
+    ),
+    http.get('*/api/v1/tenant/members', () => HttpResponse.json({ items: [] })),
+    http.get('*/api/v1/inboxes', () => HttpResponse.json({ items: [] })),
+    http.get('*/api/v1/teams', () => HttpResponse.json({ items: [] })),
+    http.get('*/api/v1/notifications/unread-count', () => HttpResponse.json({ count: 0 })),
+    http.get('*/api/v1/ai/usage/summary', () => HttpResponse.json(SUMMARY)),
+  ];
+}
+
+const server = setupServer();
+beforeAll(() => server.listen());
+afterEach(() => {
+  server.resetHandlers();
+  localStorage.clear();
+});
+afterAll(() => server.close());
+
+describe('AI settings (spec 0040 §9)', () => {
+  it('lists providers with their last error and adds one without showing the key', async () => {
+    const created: Record<string, unknown>[] = [];
+    server.use(
+      ...base(),
+      http.get('*/api/v1/ai/providers', () => HttpResponse.json({ items: [PROVIDER] })),
+      http.post('*/api/v1/ai/providers', async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        created.push(body);
+        return HttpResponse.json(
+          { ...PROVIDER, id: 'x', name: body.name, kind: body.kind, last_error: null },
+          { status: 201 },
+        );
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/settings/ai');
+    const row = (await screen.findByText('OpenAI', { selector: 'span.font-medium' })).closest('tr') as HTMLElement;
+    expect(within(row).getByText('…wxyz')).toBeInTheDocument();
+    expect(within(row).getByText(/Error: la clave del proveedor no es válida/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Agregar proveedor' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Agregar proveedor' });
+    await user.click(within(dialog).getByRole('combobox', { name: 'Proveedor' }));
+    await user.click(await screen.findByRole('option', { name: 'DeepSeek' }));
+    await user.type(within(dialog).getByLabelText('Nombre'), 'DeepSeek');
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+    expect(created).toHaveLength(0);
+    expect(within(dialog).getByLabelText('Clave de API')).toHaveAttribute('type', 'password');
+    await user.type(within(dialog).getByLabelText('Clave de API'), 'sk-secret-1234');
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(created).toHaveLength(1));
+    expect(created[0]).toMatchObject({ kind: 'deepseek', name: 'DeepSeek', api_key: 'sk-secret-1234' });
+    expect(await screen.findByText('Proveedor agregado.')).toBeInTheDocument();
+  });
+
+  it('adds a model with its prices and picks it for a feature with a budget', async () => {
+    const models: Record<string, unknown>[] = [];
+    const saved: Record<string, unknown>[] = [];
+    server.use(
+      ...base(),
+      http.get('*/api/v1/ai/providers', () => HttpResponse.json({ items: [PROVIDER] })),
+      http.get('*/api/v1/ai/models', () => HttpResponse.json({ items: [MODEL] })),
+      http.post('*/api/v1/ai/models', async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        models.push(body);
+        return HttpResponse.json({ ...MODEL, ...body, id: 'm2' }, { status: 201 });
+      }),
+      http.get('*/api/v1/ai/settings', () =>
+        HttpResponse.json({
+          enabled: true,
+          models: {},
+          monthly_budget_usd: null,
+          daily_calls_per_user: 200,
+          version: 0,
+        }),
+      ),
+      http.put('*/api/v1/ai/settings', async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        saved.push(body);
+        return HttpResponse.json({ ...body, version: 1 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/settings/ai');
+    await user.click(await screen.findByRole('tab', { name: 'Modelos' }));
+    const row = (await screen.findByText('gpt-4.1-mini')).closest('tr') as HTMLElement;
+    expect(within(row).getByText(/0,4.*entrada.*1,6.*salida/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Agregar modelo' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Agregar modelo' });
+    await user.type(within(dialog).getByLabelText('Modelo'), 'gpt-4.1');
+    await user.type(within(dialog).getByLabelText('Entrada (USD por millón de tokens)'), 'abc');
+    expect(within(dialog).getByText('Escribe un número, como 0,40.')).toBeInTheDocument();
+    await user.clear(within(dialog).getByLabelText('Entrada (USD por millón de tokens)'));
+    await user.type(within(dialog).getByLabelText('Entrada (USD por millón de tokens)'), '2');
+    await user.type(within(dialog).getByLabelText('Salida (USD por millón de tokens)'), '8');
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(models).toHaveLength(1));
+    expect(models[0]).toMatchObject({
+      model: 'gpt-4.1',
+      purpose: 'chat',
+      input_price_per_mtok: 2,
+      output_price_per_mtok: 8,
+    });
+
+    await user.click(screen.getByRole('tab', { name: 'Funciones y límites' }));
+    await user.click(await screen.findByRole('combobox', { name: 'Reescribir borradores' }));
+    await user.click(await screen.findByRole('option', { name: 'gpt-4.1-mini · OpenAI' }));
+    await user.type(screen.getByLabelText('Presupuesto del mes (USD)', { selector: 'input' }), '20');
+    expect(screen.getByText(/diciembre de 2026.*4,50.*20,00/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]).toMatchObject({
+      enabled: true,
+      models: { rewrite: MODEL.id, summary: null },
+      monthly_budget_usd: 20,
+      daily_calls_per_user: 200,
+      version: 0,
+    });
+  });
+
+  it('shows the cost of the month by provider and by feature', async () => {
+    const asked: string[] = [];
+    server.use(
+      ...base(),
+      http.get('*/api/v1/ai/providers', () => HttpResponse.json({ items: [] })),
+      http.get('*/api/v1/ai/usage', ({ request }) => {
+        const group = new URL(request.url).searchParams.get('group') ?? '';
+        asked.push(group);
+        const item =
+          group === 'feature'
+            ? {
+                key: 'rewrite',
+                calls: 3,
+                failed: 1,
+                input_tokens: 900,
+                output_tokens: 300,
+                cost_usd: 0.0012,
+                estimated: 0,
+              }
+            : {
+                key: 'OpenAI',
+                calls: 3,
+                failed: 1,
+                input_tokens: 900,
+                output_tokens: 300,
+                cost_usd: 0.0012,
+                estimated: 1,
+              };
+        return HttpResponse.json({ month: '2026-12', group, items: [item], total: item });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/settings/ai');
+    await user.click(await screen.findByRole('tab', { name: 'Uso' }));
+    expect(await screen.findByTestId('ai-usage-total')).toHaveTextContent(/0,0012/);
+    expect(screen.getByText('Incluye 1 con tokens estimados: el proveedor no los informó.')).toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Función' }));
+    expect(await screen.findByText('Reescribir')).toBeInTheDocument();
+    expect(asked).toEqual(['provider', 'feature']);
+  });
+});

@@ -119,6 +119,13 @@ export const conversations = {
     members: 'Miembros',
   },
   composer: {
+    ai: {
+      proposal: 'Propuesta de la IA',
+      replace: 'Reemplazar',
+      use: 'Usar',
+      below: 'Insertar debajo',
+      discard: 'Descartar',
+    },
     formatting: 'Formato',
     format: {
       bold: 'Negrita',

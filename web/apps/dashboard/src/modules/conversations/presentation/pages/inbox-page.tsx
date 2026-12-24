@@ -6,6 +6,7 @@ import { AlertTriangleIcon, MessageSquareIcon } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { ComposerAiMenu } from '@/modules/ai';
 import { useContact } from '@/modules/contacts';
 import { useCurrentUser } from '@/modules/identity';
 import { useInbox } from '@/modules/inboxes';
@@ -108,6 +109,7 @@ function ReplyingComposer({
       channel={c.channel}
       templatePicker={(p) => <TemplatePicker inboxId={c.inboxId} {...p} />}
       replyMenu={(p) => <ComposerReplyMenu values={values} {...p} />}
+      aiMenu={(p) => <ComposerAiMenu conversationId={c.id} {...p} />}
       unresolved={unresolved}
       openReplies={openReplies}
       send={(m) => {
