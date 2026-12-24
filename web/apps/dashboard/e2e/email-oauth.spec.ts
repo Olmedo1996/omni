@@ -19,6 +19,8 @@ async function archiveOpenInbox(page: Page) {
 test('an admin connects a mailbox with Google and reads its mail without a password', async ({ page }) => {
   const up = await page.request.get(`${MAIL}/_fake/sent`).catch(() => null);
   test.skip(!up?.ok(), 'the fake mail server is not running (make email-fake)');
+  // The first read of a new mailbox waits for the next poll (15 s in the E2E run).
+  test.setTimeout(120_000);
 
   await login(page);
   await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
@@ -54,8 +56,17 @@ test('an admin connects a mailbox with Google and reads its mail without a passw
     data: { from: `oauth${stamp}@cliente.test`, subject, text: `Hola por OAuth ${stamp}` },
   });
   expect(inbound.ok()).toBeTruthy();
-  await page.goto('/inbox');
-  await expect(page.getByText(`Hola por OAuth ${stamp}`).or(page.getByText(subject)).first()).toBeVisible(READ);
+  await page.goto('/');
+  const row = page
+    .getByRole('link')
+    .filter({ hasText: `oauth${stamp}` })
+    .first();
+  await expect(async () => {
+    await page.reload();
+    await expect(row).toBeVisible({ timeout: 2_000 });
+  }).toPass(READ);
+  await row.click();
+  await expect(page.getByRole('log').getByText(`Hola por OAuth ${stamp}`)).toBeVisible();
 
   // Leave the address free for the password journey (spec 0035).
   await page.goto('/settings/inboxes');
