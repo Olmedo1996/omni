@@ -28,6 +28,13 @@ export const conversations = {
     team: 'Team {{name}}',
     answered: 'Answered by you or your team',
     noMessages: 'No messages yet',
+    unreadCount_one: '{{count}} unread message',
+    unreadCount_other: '{{count}} unread messages',
+    unreadMany: 'More than 99 unread messages',
+    typing: 'Typing…',
+    awaiting: 'Waiting for a reply since {{age}}',
+    menu: 'Actions for conversation #{{number}}',
+    open: 'Open',
   },
   status: { open: 'Open', pending: 'Pending', snoozed: 'Snoozed', resolved: 'Resolved' },
   thread: {

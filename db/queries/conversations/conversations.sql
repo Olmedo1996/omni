@@ -178,3 +178,12 @@ SELECT count(*) FROM conversations WHERE tenant_id = @tenant_id AND contact_id =
 -- name: RecentConversationIDs :many
 -- Spec 0031: the latest conversations of the company, to test a rule.
 SELECT id FROM conversations WHERE tenant_id = @tenant_id ORDER BY last_activity_at DESC, id DESC LIMIT @max;
+
+-- name: EmailSubjects :many
+-- The subject of the newest email of each conversation that has one (spec 0039 §9): the list
+-- shows it as the second line of an email conversation.
+SELECT DISTINCT ON (m.conversation_id) m.conversation_id, e.subject
+FROM messages AS m
+JOIN message_emails AS e ON e.tenant_id = m.tenant_id AND e.message_id = m.id
+WHERE m.tenant_id = @tenant_id AND m.conversation_id = ANY(@ids::uuid[]) AND m.kind = 'message' AND e.subject <> ''
+ORDER BY m.conversation_id, m.seq DESC;

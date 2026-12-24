@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 const dist = process.argv[2] ?? 'dist';
-const limitKB = Number(process.argv[3] ?? 250);
+const limitKB = Number(process.argv[3] ?? 300);
 const manifest = JSON.parse(readFileSync(join(dist, '.vite', 'manifest.json'), 'utf8'));
 
 const files = new Set();
@@ -30,7 +30,7 @@ if (files.size === 0) {
 const kb = [...files].reduce((sum, file) => sum + gzipSync(readFileSync(join(dist, file))).length, 0) / 1024;
 const summary = `initial load: ${kb.toFixed(1)} KB gzip in ${files.size} files`;
 if (kb > limitKB) {
-  console.error(`check-bundle: ${summary}, over the ${limitKB} KB limit (ADR-0023)`);
+  console.error(`check-bundle: ${summary}, over the ${limitKB} KB limit (ADR-0023, ADR-0048)`);
   process.exit(1);
 }
 console.log(`check-bundle: ${summary} (limit ${limitKB} KB)`);

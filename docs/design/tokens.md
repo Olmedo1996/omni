@@ -21,15 +21,20 @@ Nombres de shadcn/ui. Valores en OKLCH. Los componentes usan siempre el nombre s
 | `input` | `oklch(0.62 0 0)` | `oklch(0.52 0 0)` | Borde de campos (contraste ≥ 3:1) |
 | `ring` | `oklch(0.585 0.233 277.117)` | `oklch(0.673 0.182 276.935)` | Foco visible |
 | `sidebar` | `oklch(0.985 0 0)` | `oklch(0.205 0 0)` | Menú lateral |
+| `canvas` | `oklch(0.965 0.003 277)` | `oklch(0.12 0.003 277)` | Fondo detrás de los paneles de la bandeja (spec 0039) |
+| `private` | `oklch(0.97 0.045 88)` | `oklch(0.28 0.05 85)` | Fondo de las notas internas (spec 0039) |
+| `private-foreground` | `oklch(0.42 0.09 70)` | `oklch(0.88 0.08 88)` | Texto e icono sobre `private` |
+| `success` | `oklch(0.52 0.13 150)` | `oklch(0.72 0.14 150)` | Estado correcto (entregado, en plazo) |
+| `warning` | `oklch(0.50 0.13 65)` | `oklch(0.78 0.13 75)` | Aviso (espera larga, SLA cerca) |
 
 Las variantes `*-foreground` que falten (`card`, `popover`, `secondary`, `sidebar`) igualan a `foreground`; las `sidebar-*` igualan a sus equivalentes generales.
 
-**Contraste comprobado (2026-12-08):** el texto cumple AA (≥ 4,5:1) y los bordes de campo y el foco cumplen ≥ 3:1 en los dos temas.
+**Contraste comprobado (2026-12-08, y 2026-12-24 para los tokens de la spec 0039):** el texto cumple AA (≥ 4,5:1) y los bordes de campo y el foco cumplen ≥ 3:1 en los dos temas. `warning` y `success` sobre `background` superan 5:1; `private-foreground` sobre `private`, 7:1.
 
 Colores de estado de entrega, canal y SLA: se definen en las specs que los usan (0012, 0015, 0029).
 
 ## 2. Tipografía
-- Fuente del sistema: `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`. No se descargan fuentes.
+- Geist (licencia OFL), servida por la propia app desde `@fontsource-variable/geist` (ADR-0048): ningún pedido sale a otro dominio. Si no carga, la del sistema: `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`.
 - Monoespaciada: `ui-monospace, SFMono-Regular, Menlo, monospace`.
 
 | Uso | Tamaño / interlínea | Peso |
@@ -45,7 +50,7 @@ Los tamaños se declaran en `rem` para respetar el zoom y el tamaño de letra de
 - Espaciado: escala de 4 px de Tailwind.
 - Altura de controles: 32 px; 40 px en las pantallas de acceso.
 - Radio base `--radius: 0.5rem`.
-- Sombras solo en elementos flotantes (menús, cajón).
+- Sombras en elementos flotantes (menús, cajón) y una sombra mínima (`shadow-sm`) en los paneles de la bandeja sobre `canvas` (spec 0039).
 
 ## 4. Layout
 | Zona | Ancho |

@@ -818,6 +818,9 @@ type Conversation struct {
 	SnoozedUntil *time.Time         `json:"snoozed_until,omitempty"`
 	Status       ConversationStatus `json:"status"`
 
+	// Subject Spec 0039. Subject of the newest email of the conversation; absent outside email inboxes.
+	Subject *string `json:"subject,omitempty"`
+
 	// Tags Free-form tags (spec 0018), lowercase.
 	Tags []string `json:"tags"`
 

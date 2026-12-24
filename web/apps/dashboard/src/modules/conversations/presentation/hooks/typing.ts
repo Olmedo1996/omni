@@ -38,8 +38,11 @@ export function heardTyping(qc: QueryClient, f: TypingFrame, now = Date.now()): 
   qc.setQueryData(typingKey(f.conversationId), f.typing ? now + VISITOR_TYPING_FOR : 0);
 }
 
-/** Whether the web chat visitor of the conversation is writing now. */
-export function useVisitorTyping(id: string): boolean {
+/**
+ * Whether the web chat visitor of the conversation is writing now. The open conversation
+ * forgets it when it closes (`forget`); a row of the list only reads it (spec 0039).
+ */
+export function useVisitorTyping(id: string, forget = true): boolean {
   const qc = useQueryClient();
   const until =
     useQuery({ queryKey: typingKey(id), queryFn: () => 0, enabled: false, initialData: 0, staleTime: Infinity }).data ??
@@ -52,7 +55,10 @@ export function useVisitorTyping(id: string): boolean {
     return () => clearTimeout(timer);
   }, [until]);
   // A conversation left behind forgets its visitor's typing.
-  useEffect(() => () => qc.removeQueries({ queryKey: typingKey(id), exact: true }), [qc, id]);
+  useEffect(() => {
+    if (!forget) return;
+    return () => qc.removeQueries({ queryKey: typingKey(id), exact: true });
+  }, [qc, id, forget]);
   return until > Date.now();
 }
 

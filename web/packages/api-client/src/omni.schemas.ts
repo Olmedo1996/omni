@@ -1516,6 +1516,11 @@ export interface Conversation {
      */
   unread_count: number;
   /**
+     * Spec 0039. Subject of the newest email of the conversation; absent outside email inboxes.
+     * @maxLength 998
+     */
+  subject?: string;
+  /**
      * Spec 0039. Since when the contact waits for a reply of a person; absent when nobody is waiting.
      * @nullable
      */

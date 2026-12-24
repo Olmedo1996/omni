@@ -5,7 +5,8 @@ import { Checkbox } from '@omni/ui/components/checkbox';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@omni/ui/components/empty';
 import { Skeleton } from '@omni/ui/components/skeleton';
 import { Link } from '@tanstack/react-router';
-import { CornerUpLeftIcon, InboxIcon } from 'lucide-react';
+import { CornerUpLeftIcon, HourglassIcon, InboxIcon } from 'lucide-react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { contactDisplayName, useContact } from '@/modules/contacts';
@@ -25,9 +26,11 @@ import { PriorityMark } from '../components/priority-mark';
 import { SlaChip } from '../components/sla-chip';
 import { VirtualList } from '../components/virtual-list';
 import { useConversationList, useCounts } from '../hooks/queries';
+import { useVisitorTyping } from '../hooks/typing';
 import { ageText } from '../view-models/age';
 import { cx as cn } from '../view-models/classes';
 import { useMinuteClock } from '../view-models/sla';
+import { RowMenu } from './row-menu';
 
 export const FILTERS: ConversationFilter[] = ['mine', 'unassigned', 'open', 'resolved', 'at_risk'];
 
@@ -102,9 +105,16 @@ function initials(name: string): string {
   return letters.toUpperCase() || '?';
 }
 
+/** "99+" once the server's count reaches its cap; the number otherwise. */
+export function unreadBadge(count: number): string {
+  return count >= 99 ? '99+' : String(count);
+}
+
 /**
- * One conversation of the list: who, how long ago, the start of the last message (with an arrow
- * when we wrote it), the priority and the tags. Everything comes with the list: no request per row.
+ * One conversation of the list (spec 0039 §9): who, how long ago, the subject of an email, the
+ * start of the last message (or "typing…") with how many are unread, then its chips. The open
+ * one has a bar at its left; the box takes the avatar's place on hover or while selecting.
+ * Everything comes with the list: no request per row.
  */
 function Row({
   c,
@@ -130,83 +140,136 @@ function Row({
   const name = contact ? contactDisplayName(contact) : '';
   const answered = c.lastMessageDirection === 'outgoing';
   const urgency = c.status === 'resolved' ? null : slaUrgency(c.sla, now);
+  const typing = useVisitorTyping(c.id, false);
+  const [menu, setMenu] = useState(false);
+  const boxShown = selecting || selected;
+  const waiting = c.status !== 'resolved' ? c.awaitingReplySince : null;
+  const longWait = waiting !== null && now.getTime() - waiting.getTime() >= 3_600_000;
   return (
     <div
       data-conversation-id={c.id}
-      className={cn('group flex border-b hover:bg-muted/60', (active || selected) && 'bg-muted')}
+      className={cn(
+        'group relative flex border-b transition-colors hover:bg-muted/60',
+        active ? 'bg-accent/60' : selected && 'bg-muted',
+      )}
     >
-      <span className="flex items-start pt-4 pl-3">
-        <Checkbox
-          checked={selected}
-          aria-label={t('bulk.select', { number: c.number })}
-          className={cn(
-            'transition-opacity focus-visible:opacity-100 group-hover:opacity-100',
-            selecting || selected ? 'opacity-100' : 'opacity-0',
-          )}
-          onClick={(e) => {
-            // Controlled: the list decides, and Shift marks the range from the last one clicked.
-            e.preventDefault();
-            onToggle(c.id, e.shiftKey);
-          }}
-        />
+      {active ? <span aria-hidden="true" className="absolute inset-y-0 left-0 w-0.5 bg-primary" /> : null}
+      <span className="relative flex size-12 shrink-0 items-start justify-center pt-3 pl-3">
+        <Avatar
+          size="lg"
+          aria-hidden="true"
+          className={cn('transition-opacity group-hover:opacity-0', boxShown && 'opacity-0')}
+        >
+          <AvatarFallback>{initials(name)}</AvatarFallback>
+        </Avatar>
+        <span className="absolute inset-0 flex items-start justify-center pt-5 pl-3">
+          <Checkbox
+            checked={selected}
+            aria-label={t('bulk.select', { number: c.number })}
+            className={cn(
+              'transition-opacity focus-visible:opacity-100 group-hover:opacity-100',
+              boxShown ? 'opacity-100' : 'opacity-0',
+            )}
+            onClick={(e) => {
+              // Controlled: the list decides, and Shift marks the range from the last one clicked.
+              e.preventDefault();
+              onToggle(c.id, e.shiftKey);
+            }}
+          />
+        </span>
       </span>
       <Link
         to="/c/$conversationId"
         params={{ conversationId: c.id }}
         search={search}
         aria-current={active ? 'true' : undefined}
-        className="flex min-w-0 flex-1 gap-3 px-3 py-3 text-sm"
+        className="flex min-w-0 flex-1 flex-col gap-1 py-3 pr-2 pl-3 text-sm"
+        onContextMenu={(e) => {
+          // A right click opens the row's actions, as in a mail client (spec 0039 §9).
+          e.preventDefault();
+          setMenu(true);
+        }}
       >
         {/* The row is named by what it shows, after its number: an aria-label would hide the contact and the message. */}
         <span className="sr-only">{t('conversations.row.number', { number: c.number })}, </span>
-        <Avatar size="lg" aria-hidden="true">
-          <AvatarFallback>{initials(name)}</AvatarFallback>
-        </Avatar>
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="flex items-center gap-2">
-            <RowChannel inboxId={c.inboxId} />
-            <span className={cn('min-w-0 flex-1 truncate', c.unread ? 'font-semibold' : 'font-medium')}>
-              <ContactName id={c.contactId} />
-            </span>
-            <PriorityMark priority={c.priority} />
-            <time dateTime={c.lastActivityAt.toISOString()} className="shrink-0 text-xs text-muted-foreground">
-              {ageText(c.lastActivityAt, new Date(), i18n.language)}
-            </time>
+        <span className="flex items-center gap-2">
+          <RowChannel inboxId={c.inboxId} />
+          <span className={cn('min-w-0 flex-1 truncate', c.unread ? 'font-semibold' : 'font-medium')}>
+            <ContactName id={c.contactId} />
           </span>
-          <span
-            className={cn('flex items-center gap-1 text-xs', c.unread ? 'text-foreground' : 'text-muted-foreground')}
+          <PriorityMark priority={c.priority} />
+          <time
+            dateTime={c.lastActivityAt.toISOString()}
+            className="shrink-0 text-xs tabular-nums text-muted-foreground"
           >
-            {answered ? (
-              <CornerUpLeftIcon className="size-3 shrink-0" aria-label={t('conversations.row.answered')} />
-            ) : null}
-            <span className="truncate">{c.lastMessagePreview || t('conversations.row.noMessages')}</span>
-            {c.unread ? (
-              <span
-                role="img"
-                aria-label={t('conversations.row.unread')}
-                className="ml-auto size-2 shrink-0 rounded-full bg-primary"
-              />
-            ) : null}
-          </span>
-          <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
-            <span>#{c.number}</span>
-            {urgency ? <SlaChip urgency={urgency} now={now} /> : null}
-            {c.teamId ? <TeamLabel id={c.teamId} /> : null}
-            {c.status === 'resolved' ? <Badge variant="outline">{t(`conversations.status.${c.status}`)}</Badge> : null}
-            {c.tags.slice(0, 3).map((tag) => (
-              <Badge key={tag} variant="secondary">
-                {tag}
-              </Badge>
-            ))}
-            {c.tags.length > 3 ? <span>+{c.tags.length - 3}</span> : null}
-          </span>
-          {c.assigneeId === null && c.status === 'open' && c.waitingReason ? (
-            <span className="text-xs text-muted-foreground">
-              {t('assignment.waiting.label', { reason: t(`assignment.waiting.${c.waitingReason}`) })}
+            {ageText(c.lastActivityAt, now, i18n.language)}
+          </time>
+        </span>
+        {c.subject ? <span className="truncate text-xs font-medium text-foreground/80">{c.subject}</span> : null}
+        <span className={cn('flex items-center gap-1 text-xs', c.unread ? 'text-foreground' : 'text-muted-foreground')}>
+          {typing ? (
+            <span className="truncate italic text-primary">{t('conversations.row.typing')}</span>
+          ) : (
+            <>
+              {answered ? (
+                <CornerUpLeftIcon className="size-3 shrink-0" aria-label={t('conversations.row.answered')} />
+              ) : null}
+              <span className="truncate">{c.lastMessagePreview || t('conversations.row.noMessages')}</span>
+            </>
+          )}
+          {c.unreadCount > 0 ? (
+            <span
+              role="img"
+              aria-label={
+                c.unreadCount >= 99
+                  ? t('conversations.row.unreadMany')
+                  : t('conversations.row.unreadCount', { count: c.unreadCount })
+              }
+              className="ml-auto inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-semibold tabular-nums text-primary-foreground"
+            >
+              {unreadBadge(c.unreadCount)}
             </span>
+          ) : c.unread ? (
+            <span
+              role="img"
+              aria-label={t('conversations.row.unread')}
+              className="ml-auto size-2 shrink-0 rounded-full bg-primary"
+            />
           ) : null}
         </span>
+        <span className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+          <span className="tabular-nums">#{c.number}</span>
+          {waiting ? (
+            <span
+              className={cn('inline-flex items-center gap-0.5', longWait && 'font-medium text-warning')}
+              title={t('conversations.row.awaiting', { age: ageText(waiting, now, i18n.language) })}
+            >
+              <HourglassIcon className="size-3" aria-hidden="true" />
+              <span className="sr-only">
+                {t('conversations.row.awaiting', { age: ageText(waiting, now, i18n.language) })}
+              </span>
+              <span aria-hidden="true">{ageText(waiting, now, i18n.language)}</span>
+            </span>
+          ) : null}
+          {urgency ? <SlaChip urgency={urgency} now={now} /> : null}
+          {c.teamId ? <TeamLabel id={c.teamId} /> : null}
+          {c.status === 'resolved' ? <Badge variant="outline">{t(`conversations.status.${c.status}`)}</Badge> : null}
+          {c.tags.slice(0, 3).map((tag) => (
+            <Badge key={tag} variant="secondary">
+              {tag}
+            </Badge>
+          ))}
+          {c.tags.length > 3 ? <span>+{c.tags.length - 3}</span> : null}
+        </span>
+        {c.assigneeId === null && c.status === 'open' && c.waitingReason ? (
+          <span className="text-xs text-muted-foreground">
+            {t('assignment.waiting.label', { reason: t(`assignment.waiting.${c.waitingReason}`) })}
+          </span>
+        ) : null}
       </Link>
+      <span className="flex shrink-0 items-start pt-2 pr-2">
+        <RowMenu c={c} search={search} open={menu} onOpenChange={setMenu} />
+      </span>
     </div>
   );
 }
@@ -280,7 +343,7 @@ export function ConversationList({
     <VirtualList
       items={items}
       itemKey={(c) => c.id}
-      estimate={92}
+      estimate={100}
       label={t('conversations.inbox.title')}
       render={(c) => (
         <Row

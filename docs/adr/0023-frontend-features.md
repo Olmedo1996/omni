@@ -20,7 +20,7 @@ El panel lo usan agentes durante horas, con muchas conversaciones abiertas. Dieg
 - Listas y timeline **virtualizados** (TanStack Virtual) y paginados por cursor: el DOM solo contiene lo visible.
 - Caché de TanStack Query con `gcTime` acotado y límite de conversaciones en memoria; los eventos WS parchean la caché, no recargan listas.
 - Code splitting por ruta (lazy routes); dependencias nuevas pesadas requieren justificación en el PR.
-- Objetivos orientativos a medir en E2E/CI: bundle inicial < 250 KB gzip; heap de la pestaña < 200 MB tras 1 h con 50 conversaciones abiertas; interacción < 100 ms (INP).
+- Objetivos orientativos a medir en E2E/CI: bundle inicial < 250 KB gzip (300 KB desde la ADR-0048); heap de la pestaña < 200 MB tras 1 h con 50 conversaciones abiertas; interacción < 100 ms (INP).
 
 ## Alternativas consideradas
 | Opción | Pros | Contras |

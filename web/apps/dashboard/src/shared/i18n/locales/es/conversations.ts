@@ -25,6 +25,13 @@ export const conversations = {
     team: 'Equipo {{name}}',
     answered: 'Respondiste tú o tu equipo',
     noMessages: 'Sin mensajes todavía',
+    unreadCount_one: '{{count}} mensaje sin leer',
+    unreadCount_other: '{{count}} mensajes sin leer',
+    unreadMany: 'Más de 99 mensajes sin leer',
+    typing: 'Escribiendo…',
+    awaiting: 'Espera respuesta desde {{age}}',
+    menu: 'Acciones de la conversación n.º {{number}}',
+    open: 'Abrir',
   },
   status: { open: 'Abierta', pending: 'Pendiente', snoozed: 'Pospuesta', resolved: 'Resuelta' },
   thread: {

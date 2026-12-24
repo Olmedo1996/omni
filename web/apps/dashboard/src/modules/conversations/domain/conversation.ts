@@ -46,6 +46,12 @@ export interface Conversation {
   assigneeId: string | null;
   lastSeq: number;
   unread: boolean;
+  /** Messages of the contact after this person's read position, at most 99 (spec 0039). */
+  unreadCount: number;
+  /** Since when the contact waits for a reply of a person (spec 0039); null when nobody waits. */
+  awaitingReplySince: Date | null;
+  /** Subject of the newest email (spec 0039); empty outside email inboxes. */
+  subject: string;
   version: number;
   lastActivityAt: Date;
   createdAt: Date | null;

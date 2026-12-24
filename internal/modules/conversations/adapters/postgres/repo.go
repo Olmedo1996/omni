@@ -457,6 +457,24 @@ func (Repo) TagsFor(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]strin
 	return out, nil
 }
 
+// EmailSubjects implements app.Repository.
+func (Repo) EmailSubjects(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer cancel()
+	rows, err := q.EmailSubjects(ctx, sqlcgen.EmailSubjectsParams{TenantID: tenant, Ids: ids})
+	if err != nil {
+		return nil, fmt.Errorf("conversations: email subjects: %w", err)
+	}
+	out := make(map[uuid.UUID]string, len(rows))
+	for _, r := range rows {
+		out[r.ConversationID] = r.Subject
+	}
+	return out, nil
+}
+
 // ReplaceTags implements app.Repository: the tags become exactly the given set.
 func (Repo) ReplaceTags(ctx context.Context, id uuid.UUID, tags []string) error {
 	q, tenant, ctx, cancel, err := querier(ctx)

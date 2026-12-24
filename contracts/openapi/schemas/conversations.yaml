@@ -49,6 +49,11 @@ Conversation:
       minimum: 0
       maximum: 99
       description: Spec 0039. Messages of the contact after the position the person last read, at most 99.
+    subject:
+      type: string
+      maxLength: 998
+      x-omitempty: true
+      description: Spec 0039. Subject of the newest email of the conversation; absent outside email inboxes.
     awaiting_reply_since:
       type: string
       format: date-time

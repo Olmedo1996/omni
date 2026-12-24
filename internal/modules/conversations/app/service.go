@@ -183,6 +183,8 @@ type Repository interface {
 	// SetLastMessage records the preview of the message just stored, under the row lock.
 	SetLastMessage(ctx context.Context, id uuid.UUID, preview, direction string, isReply bool, now time.Time) error
 	TagsFor(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]string, error)
+	// EmailSubjects gives the subject of the newest email of each conversation that has one (spec 0039).
+	EmailSubjects(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error)
 	// ReplaceTags makes the tags of a locked conversation exactly the given set.
 	ReplaceTags(ctx context.Context, id uuid.UUID, tags []string) error
 	// Spec 0038. SetAttributes merges set into the values of a locked conversation and removes

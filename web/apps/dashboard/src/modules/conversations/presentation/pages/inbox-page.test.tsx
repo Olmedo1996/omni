@@ -97,14 +97,14 @@ describe('/ (inbox)', () => {
       ...base(),
       http.get('*/api/v1/conversations', ({ request }) => {
         urls.push(new URL(request.url));
-        return HttpResponse.json({ items: [conv({ unread: true })] });
+        return HttpResponse.json({ items: [conv({ unread: true, unread_count: 3 })] });
       }),
     );
     const user = userEvent.setup();
     renderApp('/');
     const row = await screen.findByRole('link', { name: /^Conversación n\.º 7\b/ });
     await waitFor(() => expect(row).toHaveTextContent('Beto Ruiz'));
-    expect(screen.getByRole('img', { name: 'Sin leer' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: '3 mensajes sin leer' })).toHaveTextContent('3');
     expect(urls[0]?.searchParams.get('status')).toBe('open');
 
     expect(await screen.findByRole('button', { name: /^Sin asignar\s*5$/ })).toBeInTheDocument();
@@ -326,6 +326,38 @@ describe('/ (inbox)', () => {
     const answered = screen.getByRole('link', { name: /^Conversación n\.º 8\b/ });
     expect(within(answered).getByLabelText('Respondiste tú o tu equipo')).toBeInTheDocument();
     expect(within(answered).queryByRole('img', { name: /Prioridad/ })).not.toBeInTheDocument();
+  });
+
+  it('shows the subject, the wait, the unread count and opens the row actions with a right click (spec 0039)', async () => {
+    let resolvedWith: string | null = null;
+    server.use(
+      ...base(),
+      http.get('*/api/v1/conversations', () =>
+        HttpResponse.json({
+          items: [
+            conv({
+              unread: true,
+              unread_count: 99,
+              subject: 'Pedido 42',
+              awaiting_reply_since: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+            }),
+          ],
+        }),
+      ),
+      http.post('*/api/v1/conversations/k1/resolve', ({ request }) => {
+        resolvedWith = request.headers.get('if-match');
+        return HttpResponse.json(conv({ status: 'resolved', version: 4 }));
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/');
+    const row = await screen.findByRole('link', { name: /^Conversación n\.º 7\b/ });
+    expect(row).toHaveTextContent('Pedido 42');
+    expect(within(row).getByRole('img', { name: 'Más de 99 mensajes sin leer' })).toHaveTextContent('99+');
+    expect(row).toHaveTextContent(/Espera respuesta desde hace \d+ h/);
+    await user.pointer({ keys: '[MouseRight]', target: row });
+    await user.click(await screen.findByRole('menuitem', { name: 'Resolver' }));
+    await waitFor(() => expect(resolvedWith).not.toBeNull());
   });
 
   it('changes the priority with the version it read and edits the tags as a whole set', async () => {

@@ -150,6 +150,46 @@ func (q *Queries) DueSnoozed(ctx context.Context, arg DueSnoozedParams) ([]uuid.
 	return items, nil
 }
 
+const emailSubjects = `-- name: EmailSubjects :many
+SELECT DISTINCT ON (m.conversation_id) m.conversation_id, e.subject
+FROM messages AS m
+JOIN message_emails AS e ON e.tenant_id = m.tenant_id AND e.message_id = m.id
+WHERE m.tenant_id = $1 AND m.conversation_id = ANY($2::uuid[]) AND m.kind = 'message' AND e.subject <> ''
+ORDER BY m.conversation_id, m.seq DESC
+`
+
+type EmailSubjectsParams struct {
+	TenantID uuid.UUID
+	Ids      []uuid.UUID
+}
+
+type EmailSubjectsRow struct {
+	ConversationID uuid.UUID
+	Subject        string
+}
+
+// The subject of the newest email of each conversation that has one (spec 0039 §9): the list
+// shows it as the second line of an email conversation.
+func (q *Queries) EmailSubjects(ctx context.Context, arg EmailSubjectsParams) ([]EmailSubjectsRow, error) {
+	rows, err := q.db.Query(ctx, emailSubjects, arg.TenantID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []EmailSubjectsRow
+	for rows.Next() {
+		var i EmailSubjectsRow
+		if err := rows.Scan(&i.ConversationID, &i.Subject); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getConversation = `-- name: GetConversation :one
 SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes FROM conversations WHERE tenant_id = $1 AND id = $2
 `

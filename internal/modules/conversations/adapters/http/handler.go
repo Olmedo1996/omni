@@ -150,6 +150,9 @@ func toConversation(v app.View) Conversation {
 	if out.CustomAttributes == nil {
 		out.CustomAttributes = AttributeValues{}
 	}
+	if v.Subject != "" {
+		out.Subject = &v.Subject
+	}
 	if out.Tags == nil {
 		out.Tags = []string{}
 	}
