@@ -353,6 +353,12 @@ func (m *Module) MarkCredentialsInvalid(ctx context.Context, id uuid.UUID, versi
 	return m.svc.MarkCredentialsInvalid(ctx, id, version)
 }
 
+// RenewCredentials stores renewed OAuth tokens of the same grant (spec 0044 §6); see
+// app.Service.RenewCredentials.
+func (m *Module) RenewCredentials(ctx context.Context, id uuid.UUID, keep func(stored map[string]string) bool, next map[string]string) (map[string]string, error) {
+	return m.svc.RenewCredentials(ctx, id, keep, next)
+}
+
 // ReplaceCredentialsTx stores new verified credentials of the same account for an active
 // connection, in the transaction of ctx. The webhook token does not change.
 func (m *Module) ReplaceCredentialsTx(ctx context.Context, id uuid.UUID, p Prepared) (Connection, error) {

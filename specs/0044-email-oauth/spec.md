@@ -27,7 +27,7 @@ El canal de correo (spec 0035) solo conecta buzones con usuario y contraseña de
 ## 4. Flujos
 ### Principal: nueva bandeja
 1. **Ajustes → Bandejas → Nueva → Correo**: arriba los botones de los proveedores configurados y abajo el formulario de siempre.
-2. `POST /api/v1/email-oauth/{provider}/start` guarda el intento (state, verificador PKCE sellado, persona, empresa, bandeja si reconecta; 10 minutos) y devuelve la URL del proveedor. El navegador va ahí.
+2. `POST /api/v1/email-oauth/{provider}/start` guarda el intento (hash del state, verificador PKCE, persona, empresa, bandeja si reconecta; 10 minutos) y devuelve la URL del proveedor. El navegador va ahí.
 3. El proveedor vuelve a `GET /api/v1/email-oauth/{provider}/callback?code&state`. Omni borra el intento (un solo uso), cambia el código por tokens fuera de toda transacción, lee el correo del id_token y prueba IMAP y SMTP con el token.
 4. Crea la bandeja «Correo · <dirección>» con los servidores del proveedor, la persona como miembro y redirige a la bandeja (`/settings/inboxes/<id>?connected=1`).
 
@@ -61,7 +61,7 @@ Desde la pestaña Conexión de una bandeja OAuth: el mismo flujo con la bandeja 
 - Solo desarrollo: `EMAIL_OAUTH_DEV_URL` apunta los dos proveedores al servidor falso (y sus servidores IMAP y SMTP a `EMAIL_OAUTH_DEV_IMAP` / `EMAIL_OAUTH_DEV_SMTP`); exige `EMAIL_ALLOW_PRIVATE_NETWORK=true` y se rechaza con `APP_ENV=production`.
 
 ## 8. Datos
-Tabla `email_oauth_attempts`: `state_hash` (PK), `tenant_id`, `user_id`, `provider`, `inbox_id` (nulo si es nueva), `verifier_enc`, `key_id`, `expires_at`, `created_at`. RLS por empresa. Un trabajo diario borra los vencidos.
+Tabla `email_oauth_attempts`: `state_hash` (PK), `tenant_id`, `user_id`, `provider`, `inbox_id` (nulo si es nueva), `verifier`, `expires_at`, `created_at`. El verificador no se sella: sin el código (que solo recibe el navegador) y el secreto de la app no sirve, y dura 10 minutos. RLS por empresa. Un trabajo diario borra los vencidos.
 
 ### Referencia Chatwoot y mejoras
 | Concepto | Chatwoot @v4.21.0 | omni | Por qué cambia |
@@ -108,3 +108,11 @@ Sin flag: aparece cuando la instalación configura una app. Migración nueva com
 4. **P4 · Firma del id_token.** → Leerlo sin verificar la firma porque llega del endpoint de token por TLS, y usarlo solo para la dirección.
 5. **P5 · Microsoft inquilino.** → `common` por defecto, con `EMAIL_OAUTH_MICROSOFT_TENANT` para limitarlo a una organización.
 6. **P6 · Pasar de contraseña a OAuth.** → Fuera de este alcance; se crea una bandeja nueva.
+
+## 16. Decisiones de implementación
+- El flujo vive en el módulo inboxes (`app/oauth.go`): crea con `Create` y reconecta con `ReplaceCredentials`, así hereda bloqueos, límite de bandejas, verificación de IMAP y SMTP y la revisión de salud. Los clientes de Google y Microsoft están en `channels/email/oauth` y bootstrap los adapta.
+- Los campos `auth` y `oauth_*` del proveedor de correo son *generated*: las pantallas no los piden y el formulario de credenciales nuevas no los muestra. Host, puerto y seguridad dejan de ser obligatorios en la lista de campos (con OAuth son los del proveedor) y el proveedor sigue respondiendo `required` para una bandeja con contraseña.
+- `Normalize` fija siempre los servidores del proveedor para `auth` google o microsoft, aunque la configuración traiga otros.
+- La renovación (`email.Tokens`) corre antes de leer, enviar, descargar un adjunto y revisar la salud; guarda con `integrations.RenewCredentials`, que bloquea la conexión y no cambia la versión ni el estado de las credenciales.
+- `invalid_grant` cuenta como contraseña rechazada: la lectura suma intentos fallidos y el envío marca las credenciales inválidas, como en la spec 0035.
+- El servidor falso de correo (`cmd/fakeemail`, `emailtest.OAuth`) es también Google y Microsoft: página Permitir/Cancelar, PKCE, rotación del token de renovación en Microsoft y `/_fake/oauth` para vencer o revocar.

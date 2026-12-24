@@ -39,6 +39,8 @@ type Authorizer interface {
 // TxRunner opens the transaction of the company of ctx (*tx.Runner).
 type TxRunner interface {
 	WithTenant(ctx context.Context, fn func(ctx context.Context) error) error
+	// WithoutTenant runs a global read (the companies a job visits).
+	WithoutTenant(ctx context.Context, op string, fn func(ctx context.Context) error) error
 }
 
 // Tenants is what the module needs from tenancy.
@@ -104,6 +106,13 @@ type MemberRow struct {
 // Repository is the persistence of inboxes and members. Every method runs in the
 // transaction of ctx, which belongs to one company.
 type Repository interface {
+	// InsertOAuthAttempt, TakeOAuthAttempt (domain.ErrNotFound) and PurgeOAuthAttempts
+	// keep the sign-ins of spec 0044.
+	InsertOAuthAttempt(ctx context.Context, a OAuthAttempt) error
+	TakeOAuthAttempt(ctx context.Context, tenant uuid.UUID, stateHash []byte) (OAuthAttempt, error)
+	PurgeOAuthAttempts(ctx context.Context, tenant uuid.UUID, now time.Time) (int64, error)
+	// TenantIDs are every company (global).
+	TenantIDs(ctx context.Context) ([]uuid.UUID, error)
 	// Insert returns domain.ErrNameTaken for a repeated name among non archived inboxes.
 	Insert(ctx context.Context, tenant uuid.UUID, n NewInbox) error
 	// Get returns domain.ErrNotFound. GetForUpdate, GetForShare and GetForAssignment also

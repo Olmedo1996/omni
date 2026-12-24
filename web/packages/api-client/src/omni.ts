@@ -92,8 +92,12 @@ import type {
   CsatReport,
   CsatResponseList,
   CsatSurveyList,
+  EmailOAuthProvider,
+  EmailOAuthProviders,
+  EmailOAuthStart,
   EmailRequest,
   EraseContactRequest,
+  FinishEmailOAuthParams,
   ForbiddenResponse,
   GetAIUsageParams,
   GetMyCsatParams,
@@ -219,6 +223,7 @@ import type {
   SlaReport,
   SsoCallbackParams,
   StartConversationRequest,
+  StartEmailOAuthRequest,
   StartSSOLoginParams,
   TagList,
   Team,
@@ -3672,6 +3677,176 @@ export const replaceInboxCredentials = async (id: string,
     method: 'PUT',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(replaceCredentialsRequest)
+  }
+);}
+
+
+
+export type listEmailOAuthProvidersResponse200 = {
+  data: EmailOAuthProviders
+  status: 200
+}
+
+export type listEmailOAuthProvidersResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listEmailOAuthProvidersResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listEmailOAuthProvidersResponseSuccess = (listEmailOAuthProvidersResponse200) & {
+  headers: Headers;
+};
+export type listEmailOAuthProvidersResponseError = (listEmailOAuthProvidersResponse401 | listEmailOAuthProvidersResponse403) & {
+  headers: Headers;
+};
+
+export type listEmailOAuthProvidersResponse = (listEmailOAuthProvidersResponseSuccess | listEmailOAuthProvidersResponseError)
+
+export const getListEmailOAuthProvidersUrl = () => {
+
+
+
+
+  return `/api/v1/email-oauth/providers`
+}
+
+/**
+ * Spec 0044. The OAuth apps the installation configured. Permission inboxes.manage.
+ * @summary Providers a mailbox can connect with
+ */
+export const listEmailOAuthProviders = async ( options?: Parameters<typeof customFetch>[1]): Promise<listEmailOAuthProvidersResponse> => {
+
+  return customFetch<listEmailOAuthProvidersResponse>(getListEmailOAuthProvidersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type startEmailOAuthResponse200 = {
+  data: EmailOAuthStart
+  status: 200
+}
+
+export type startEmailOAuthResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type startEmailOAuthResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type startEmailOAuthResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type startEmailOAuthResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type startEmailOAuthResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type startEmailOAuthResponseSuccess = (startEmailOAuthResponse200) & {
+  headers: Headers;
+};
+export type startEmailOAuthResponseError = (startEmailOAuthResponse401 | startEmailOAuthResponse403 | startEmailOAuthResponse404 | startEmailOAuthResponse409 | startEmailOAuthResponse422) & {
+  headers: Headers;
+};
+
+export type startEmailOAuthResponse = (startEmailOAuthResponseSuccess | startEmailOAuthResponseError)
+
+export const getStartEmailOAuthUrl = (provider: EmailOAuthProvider,) => {
+
+
+
+
+  return `/api/v1/email-oauth/${provider}/start`
+}
+
+/**
+ * Spec 0044. Keeps a sign-in attempt for 10 minutes (state and PKCE) and returns the provider's URL. With inbox_id the mailbox is reconnected: it must be connected with the same provider. Permission inboxes.manage. Requires X-CSRF-Token.
+ * @summary Start connecting a mailbox at Google or Microsoft
+ */
+export const startEmailOAuth = async (provider: EmailOAuthProvider,
+    startEmailOAuthRequest?: StartEmailOAuthRequest, options?: Parameters<typeof customFetch>[1]): Promise<startEmailOAuthResponse> => {
+
+  return customFetch<startEmailOAuthResponse>(getStartEmailOAuthUrl(provider),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(startEmailOAuthRequest)
+  }
+);}
+
+
+
+export type finishEmailOAuthResponse302 = {
+  data: void
+  status: 302
+}
+
+export type finishEmailOAuthResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type finishEmailOAuthResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+;
+export type finishEmailOAuthResponseError = (finishEmailOAuthResponse302 | finishEmailOAuthResponse401 | finishEmailOAuthResponse403) & {
+  headers: Headers;
+};
+
+export type finishEmailOAuthResponse = (finishEmailOAuthResponseError)
+
+export const getFinishEmailOAuthUrl = (provider: EmailOAuthProvider,
+    params?: FinishEmailOAuthParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/email-oauth/${provider}/callback?${stringifiedParams}` : `/api/v1/email-oauth/${provider}/callback`
+}
+
+/**
+ * Spec 0044. The provider sends the browser here, with the session of the person who started. omni takes the attempt (once), trades the code, checks IMAP and SMTP and creates or reconnects the inbox. Then the browser goes to /settings/inboxes/<id>?connected=1 (or reconnected=1), or back to where it started with oauth_error=<code>: denied, expired, wrong_session, exchange_failed, no_refresh_token, no_email, already_connected, other_account, imap_login_failed, smtp_login_failed, limit_reached, rate_limited, inbox_gone, connect_failed.
+ * @summary Finish connecting a mailbox
+ */
+export const finishEmailOAuth = async (provider: EmailOAuthProvider,
+    params?: FinishEmailOAuthParams, options?: Parameters<typeof customFetch>[1]): Promise<finishEmailOAuthResponse> => {
+
+  return customFetch<finishEmailOAuthResponse>(getFinishEmailOAuthUrl(provider,params),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

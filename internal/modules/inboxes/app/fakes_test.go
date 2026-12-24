@@ -89,6 +89,7 @@ type fakeRepo struct {
 	// companyMembers are the people who may be added (the composite foreign key).
 	companyMembers map[uuid.UUID]bool
 	log            *[]string
+	oauth          map[string]app.OAuthAttempt
 }
 
 func newRepo(log *[]string) *fakeRepo {
@@ -377,4 +378,44 @@ func (r *fakeRepo) AutoAssignInboxIDs(_ context.Context, _ uuid.UUID) ([]uuid.UU
 		}
 	}
 	return out, nil
+}
+
+func (r *fakeRepo) InsertOAuthAttempt(_ context.Context, a app.OAuthAttempt) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.oauth == nil {
+		r.oauth = map[string]app.OAuthAttempt{}
+	}
+	r.oauth[string(a.StateHash)] = a
+	return nil
+}
+
+func (r *fakeRepo) TakeOAuthAttempt(_ context.Context, tenant uuid.UUID, hash []byte) (app.OAuthAttempt, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	a, ok := r.oauth[string(hash)]
+	if !ok || a.TenantID != tenant {
+		return app.OAuthAttempt{}, domain.ErrNotFound
+	}
+	delete(r.oauth, string(hash))
+	return a, nil
+}
+
+func (r *fakeRepo) PurgeOAuthAttempts(_ context.Context, tenant uuid.UUID, now time.Time) (int64, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var n int64
+	for k, a := range r.oauth {
+		if a.TenantID == tenant && a.ExpiresAt.Before(now) {
+			delete(r.oauth, k)
+			n++
+		}
+	}
+	return n, nil
+}
+
+func (r *fakeRepo) TenantIDs(context.Context) ([]uuid.UUID, error) { return nil, nil }
+
+func (f *fakeTx) WithoutTenant(ctx context.Context, _ string, fn func(ctx context.Context) error) error {
+	return fn(ctx)
 }

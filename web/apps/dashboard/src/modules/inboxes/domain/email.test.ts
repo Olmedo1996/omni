@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { presetForAddress, presetOf, presetValues } from './email';
+import { emailAuthOf, emailOAuthError, presetForAddress, presetOf, presetValues } from './email';
 
 describe('mail presets', () => {
   it('fills the servers of a provider and recognises them again', () => {
@@ -16,5 +16,18 @@ describe('mail presets', () => {
     expect(presetForAddress('ana@Hotmail.com')).toBe('outlook');
     expect(presetForAddress('ana@yahoo.com.ar')).toBe('yahoo');
     expect(presetForAddress('ana@empresa.test')).toBeUndefined();
+  });
+});
+
+describe('email oauth (spec 0044)', () => {
+  it('reads the provider of a mailbox from its config', () => {
+    expect(emailAuthOf({ auth: 'google' })).toBe('google');
+    expect(emailAuthOf({ auth: 'password' })).toBeNull();
+    expect(emailAuthOf(undefined)).toBeNull();
+  });
+  it('turns an unknown callback error into connect_failed', () => {
+    expect(emailOAuthError('denied')).toBe('denied');
+    expect(emailOAuthError('weird')).toBe('connect_failed');
+    expect(emailOAuthError(undefined)).toBeNull();
   });
 });

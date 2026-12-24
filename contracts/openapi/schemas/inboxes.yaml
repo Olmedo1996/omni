@@ -554,3 +554,30 @@ UpdateInboxMemberRequest:
     auto_assign:
       type: boolean
       description: Spec 0027. Whether this person receives conversations of this inbox automatically.
+EmailOAuthProvider:
+  type: string
+  description: A provider a mailbox connects with (spec 0044).
+  enum: [google, microsoft]
+EmailOAuthProviders:
+  type: object
+  required: [providers]
+  properties:
+    providers:
+      type: array
+      description: The providers the installation offers; empty when none is configured.
+      items:
+        $ref: "#/EmailOAuthProvider"
+StartEmailOAuthRequest:
+  type: object
+  properties:
+    inbox_id:
+      type: string
+      format: uuid
+      description: The mailbox to reconnect, connected with the same provider. Without it, a new inbox is created.
+EmailOAuthStart:
+  type: object
+  required: [url]
+  properties:
+    url:
+      type: string
+      description: Where the browser goes to sign in at the provider.

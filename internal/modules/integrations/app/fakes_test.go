@@ -127,6 +127,21 @@ func (r *fakeRepo) Sealed(_ context.Context, tenant, id uuid.UUID) (app.Sealed, 
 	return app.Sealed{CredentialsEnc: x.CredentialsEnc, WebhookTokenEnc: x.WebhookTokenEnc, KeyID: x.KeyID, State: x.state(), Version: x.version}, nil
 }
 
+func (r *fakeRepo) LockSealed(ctx context.Context, tenant, id uuid.UUID) (app.Sealed, error) {
+	return r.Sealed(ctx, tenant, id)
+}
+
+func (r *fakeRepo) RenewCredentials(_ context.Context, tenant, id uuid.UUID, version int32, enc []byte, keyID int16, _ time.Time) (bool, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	x, ok := r.rows[id]
+	if !ok || x.TenantID != tenant || x.status != domain.StatusActive || x.version != version {
+		return false, nil
+	}
+	x.CredentialsEnc, x.KeyID = enc, keyID
+	return true, nil
+}
+
 func (r *fakeRepo) ActiveByAccount(_ context.Context, tenant uuid.UUID, provider, ext string) (uuid.UUID, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

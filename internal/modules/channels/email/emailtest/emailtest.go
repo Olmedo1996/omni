@@ -22,6 +22,8 @@ import (
 	"github.com/emersion/go-imap/v2/imapserver/imapmemserver"
 	"github.com/emersion/go-sasl"
 	"github.com/emersion/go-smtp"
+
+	"github.com/Olmedo1996/omni/internal/modules/channels/email"
 )
 
 // Sent is a mail the SMTP server accepted.
@@ -40,6 +42,7 @@ type Server struct {
 
 	mu        sync.Mutex
 	password  string
+	tokens    map[string]bool // OAuth access tokens accepted with XOAUTH2 (spec 0044)
 	sent      []Sent
 	failSends int
 	rejectAll bool
@@ -104,6 +107,54 @@ func (s *Server) SetPassword(p string) {
 	s.mu.Unlock()
 }
 
+// AcceptToken makes token a valid OAuth access token for XOAUTH2 logins.
+func (s *Server) AcceptToken(token string) {
+	s.mu.Lock()
+	if s.tokens == nil {
+		s.tokens = map[string]bool{}
+	}
+	s.tokens[token] = true
+	s.mu.Unlock()
+}
+
+// RefuseTokens forgets every access token: XOAUTH2 logins fail until new ones are accepted.
+func (s *Server) RefuseTokens() {
+	s.mu.Lock()
+	s.tokens = nil
+	s.mu.Unlock()
+}
+
+func (s *Server) checkToken(user, token string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return strings.EqualFold(user, s.Username) && s.tokens[token]
+}
+
+// xoauth2Server checks an XOAUTH2 initial response with check.
+type xoauth2Server struct {
+	check  func(user, token string) error
+	failed bool
+}
+
+func (x *xoauth2Server) Next(resp []byte) ([]byte, bool, error) {
+	if x.failed {
+		// The client answered the error challenge: now the login fails.
+		return nil, true, errors.New("invalid token")
+	}
+	if resp == nil {
+		return []byte{}, false, nil
+	}
+	user, token, err := email.ParseXOAuth2(resp)
+	if err == nil {
+		err = x.check(user, token)
+	}
+	if err != nil {
+		x.failed = true
+		return []byte(`{"status":"401","schemes":"Bearer","scope":"https://mail.google.com/"}`), false, nil
+	}
+	return nil, true, nil
+}
+
 func (s *Server) checkPassword(user, pass string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -160,6 +211,27 @@ func (sess *imapSession) Login(username, password string) error {
 	return sess.Session.Login(username, internalPassword)
 }
 
+// AuthenticateMechanisms implements imapserver.SessionSASL.
+func (sess *imapSession) AuthenticateMechanisms() []string {
+	return []string{sasl.Plain, email.XOAuth2}
+}
+
+// Authenticate implements imapserver.SessionSASL.
+func (sess *imapSession) Authenticate(mech string) (sasl.Server, error) {
+	switch mech {
+	case sasl.Plain:
+		return sasl.NewPlainServer(func(_, username, password string) error { return sess.Login(username, password) }), nil
+	case email.XOAuth2:
+		return &xoauth2Server{check: func(user, token string) error {
+			if !sess.s.checkToken(user, token) {
+				return imapserver.ErrAuthFailed
+			}
+			return sess.Session.Login(sess.s.Username, internalPassword)
+		}}, nil
+	}
+	return nil, &imap.Error{Type: imap.StatusResponseTypeNo, Text: "SASL mechanism not supported"}
+}
+
 // internalPassword is the memory server's own password: the fake checks the account's
 // (changeable) password first and then logs the memory session in with this one.
 const internalPassword = "fake-internal"
@@ -171,9 +243,18 @@ type smtpSession struct {
 	to     []string
 }
 
-func (ss *smtpSession) AuthMechanisms() []string { return []string{sasl.Plain} }
+func (ss *smtpSession) AuthMechanisms() []string { return []string{sasl.Plain, email.XOAuth2} }
 
-func (ss *smtpSession) Auth(string) (sasl.Server, error) {
+func (ss *smtpSession) Auth(mech string) (sasl.Server, error) {
+	if mech == email.XOAuth2 {
+		return &xoauth2Server{check: func(user, token string) error {
+			if !ss.s.checkToken(user, token) {
+				return errors.New("invalid token")
+			}
+			ss.authed = true
+			return nil
+		}}, nil
+	}
 	return sasl.NewPlainServer(func(_, username, password string) error {
 		if !ss.s.checkPassword(username, password) {
 			return errors.New("invalid credentials")

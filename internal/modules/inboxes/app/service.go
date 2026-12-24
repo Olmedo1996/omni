@@ -26,7 +26,12 @@ type Deps struct {
 }
 
 // Service holds the inbox use cases, one file each.
-type Service struct{ d Deps }
+type Service struct {
+	d Deps
+	// oauth and oauthOrigin are set by UseEmailOAuth (spec 0044).
+	oauth       EmailOAuth
+	oauthOrigin string
+}
 
 // NewService returns the use cases over d.
 func NewService(d Deps) *Service { return &Service{d: d} }

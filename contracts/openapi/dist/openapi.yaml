@@ -1782,6 +1782,111 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /api/v1/email-oauth/providers:
+    get:
+      operationId: listEmailOAuthProviders
+      summary: Providers a mailbox can connect with
+      description: Spec 0044. The OAuth apps the installation configured. Permission inboxes.manage.
+      tags:
+        - inboxes
+      responses:
+        '200':
+          description: The providers.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailOAuthProviders'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+  /api/v1/email-oauth/{provider}/start:
+    post:
+      operationId: startEmailOAuth
+      summary: Start connecting a mailbox at Google or Microsoft
+      description: 'Spec 0044. Keeps a sign-in attempt for 10 minutes (state and PKCE) and returns the provider''s URL. With inbox_id the mailbox is reconnected: it must be connected with the same provider. Permission inboxes.manage. Requires X-CSRF-Token.'
+      tags:
+        - inboxes
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/EmailOAuthProvider'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartEmailOAuthRequest'
+      responses:
+        '200':
+          description: Where to send the browser.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailOAuthStart'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: inbox_archived, not_connected.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: 'Code: not_oauth_inbox (the inbox is not a mailbox connected with that provider).'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/email-oauth/{provider}/callback:
+    get:
+      operationId: finishEmailOAuth
+      summary: Finish connecting a mailbox
+      description: 'Spec 0044. The provider sends the browser here, with the session of the person who started. omni takes the attempt (once), trades the code, checks IMAP and SMTP and creates or reconnects the inbox. Then the browser goes to /settings/inboxes/<id>?connected=1 (or reconnected=1), or back to where it started with oauth_error=<code>: denied, expired, wrong_session, exchange_failed, no_refresh_token, no_email, already_connected, other_account, imap_login_failed, smtp_login_failed, limit_reached, rate_limited, inbox_gone, connect_failed.'
+      tags:
+        - inboxes
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/EmailOAuthProvider'
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 512
+        - name: code
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 4096
+        - name: error
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 256
+      responses:
+        '302':
+          description: To the inbox, or back with oauth_error.
+          headers:
+            Location:
+              description: Where the browser goes next.
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
   /api/v1/inboxes/{id}/webhook-registration:
     post:
       operationId: registerInboxWebhook
@@ -14626,6 +14731,37 @@ components:
       properties:
         credentials:
           $ref: '#/components/schemas/StringMap'
+    EmailOAuthProvider:
+      type: string
+      description: A provider a mailbox connects with (spec 0044).
+      enum:
+        - google
+        - microsoft
+    EmailOAuthProviders:
+      type: object
+      required:
+        - providers
+      properties:
+        providers:
+          type: array
+          description: The providers the installation offers; empty when none is configured.
+          items:
+            $ref: '#/components/schemas/EmailOAuthProvider'
+    StartEmailOAuthRequest:
+      type: object
+      properties:
+        inbox_id:
+          type: string
+          format: uuid
+          description: The mailbox to reconnect, connected with the same provider. Without it, a new inbox is created.
+    EmailOAuthStart:
+      type: object
+      required:
+        - url
+      properties:
+        url:
+          type: string
+          description: Where the browser goes to sign in at the provider.
     HealthReasonCode:
       type: string
       enum:

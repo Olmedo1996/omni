@@ -312,3 +312,40 @@ func kindsParam(k []string) []string {
 	}
 	return k
 }
+
+// InsertOAuthAttempt implements app.Repository.
+func (Repo) InsertOAuthAttempt(ctx context.Context, a app.OAuthAttempt) error {
+	_, err := run(ctx, "insert oauth attempt", func(ctx context.Context, q *sqlcgen.Queries) (struct{}, error) {
+		return struct{}{}, q.InsertOAuthAttempt(ctx, sqlcgen.InsertOAuthAttemptParams{
+			StateHash: a.StateHash, TenantID: a.TenantID, UserID: a.UserID, Provider: a.Provider, InboxID: a.InboxID,
+			Verifier: a.Verifier, ExpiresAt: a.ExpiresAt, CreatedAt: a.CreatedAt,
+		})
+	})
+	return err
+}
+
+// TakeOAuthAttempt implements app.Repository.
+func (Repo) TakeOAuthAttempt(ctx context.Context, tenant uuid.UUID, hash []byte) (app.OAuthAttempt, error) {
+	r, err := run(ctx, "take oauth attempt", func(ctx context.Context, q *sqlcgen.Queries) (sqlcgen.TakeOAuthAttemptRow, error) {
+		return q.TakeOAuthAttempt(ctx, sqlcgen.TakeOAuthAttemptParams{TenantID: tenant, StateHash: hash})
+	})
+	if err != nil {
+		return app.OAuthAttempt{}, err
+	}
+	return app.OAuthAttempt{StateHash: hash, TenantID: tenant, UserID: r.UserID, Provider: r.Provider, InboxID: r.InboxID,
+		Verifier: r.Verifier, ExpiresAt: r.ExpiresAt}, nil
+}
+
+// PurgeOAuthAttempts implements app.Repository.
+func (Repo) PurgeOAuthAttempts(ctx context.Context, tenant uuid.UUID, now time.Time) (int64, error) {
+	return run(ctx, "purge oauth attempts", func(ctx context.Context, q *sqlcgen.Queries) (int64, error) {
+		return q.PurgeOAuthAttempts(ctx, sqlcgen.PurgeOAuthAttemptsParams{TenantID: tenant, Now: now})
+	})
+}
+
+// TenantIDs implements app.Repository.
+func (Repo) TenantIDs(ctx context.Context) ([]uuid.UUID, error) {
+	return run(ctx, "list tenants", func(ctx context.Context, q *sqlcgen.Queries) ([]uuid.UUID, error) {
+		return q.ListTenantIDs(ctx)
+	})
+}

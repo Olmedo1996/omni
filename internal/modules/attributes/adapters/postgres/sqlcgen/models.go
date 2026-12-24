@@ -486,6 +486,17 @@ type EmailMailbox struct {
 	UpdatedAt     time.Time
 }
 
+type EmailOauthAttempt struct {
+	StateHash []byte
+	TenantID  uuid.UUID
+	UserID    uuid.UUID
+	Provider  string
+	InboxID   *uuid.UUID
+	Verifier  string
+	ExpiresAt time.Time
+	CreatedAt time.Time
+}
+
 type Inbox struct {
 	ID                    uuid.UUID
 	TenantID              uuid.UUID

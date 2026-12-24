@@ -17,7 +17,9 @@ import (
 // UIDs after the cursor and turns each message into an inbound event. It never marks mail
 // as read, moves or deletes it.
 type Puller struct {
-	Net Network
+	// Tokens renews the token of an OAuth mailbox before it is read (spec 0044).
+	Tokens Tokens
+	Net    Network
 }
 
 var _ channels.Puller = Puller{}
@@ -27,7 +29,14 @@ func (Puller) Key() string { return Key }
 
 // Pull implements channels.Puller.
 func (p Puller) Pull(ctx context.Context, in channels.PullInput) (channels.PullResult, error) {
-	m := FromAccount(in.Config, in.Credentials)
+	creds, err := fresh(ctx, p.Tokens, in.Connection.ID, in.Config, in.Credentials)
+	if errors.Is(err, ErrLoginFailed) {
+		return channels.PullResult{}, channels.ErrPullLogin
+	}
+	if err != nil {
+		return channels.PullResult{}, err
+	}
+	m := FromAccount(in.Config, creds)
 	r, err := p.Net.OpenIMAP(ctx, m.IMAP)
 	if err != nil {
 		if errors.Is(err, ErrLoginFailed) {

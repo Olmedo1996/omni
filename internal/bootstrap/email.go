@@ -31,7 +31,7 @@ func wirePull(cfg config.Config, chn *channels.Module, integ *integrations.Modul
 	if !cfg.Email.Enabled {
 		return nil
 	}
-	if err := chn.RegisterPuller(email.Puller{Net: emailNetwork(cfg)}); err != nil {
+	if err := chn.RegisterPuller(email.Puller{Net: emailNetwork(cfg), Tokens: newEmailTokens(cfg, integ)}); err != nil {
 		return err
 	}
 	chn.UsePull(pullSource{integrations: integ}, jobs, cfg.Email.PollInterval)
@@ -81,6 +81,7 @@ type emailDeliverer struct {
 	net          email.Network
 	files        *attachments.Module // nil sends no files
 	clock        func() time.Time
+	tokens       email.Tokens // renews the token of an OAuth mailbox (spec 0044)
 }
 
 var _ conversations.Deliverer = emailDeliverer{}
@@ -98,7 +99,20 @@ func (d emailDeliverer) Deliver(ctx context.Context, r conversations.DeliveryReq
 	case s.Connection.CredentialsState == integrations.CredentialsInvalid:
 		return "", &conversations.PermanentError{Code: "credentials_invalid"}
 	}
-	box := email.FromAccount(s.Connection.Config, s.Credentials)
+	creds := s.Credentials
+	if d.tokens != nil {
+		creds, err = d.tokens.Fresh(ctx, r.ConnectionID, s.Connection.Config, s.Credentials)
+		if errors.Is(err, email.ErrLoginFailed) {
+			if _, merr := d.integrations.MarkCredentialsInvalid(ctx, r.ConnectionID, s.Connection.CredentialsVersion); merr != nil {
+				return "", merr
+			}
+			return "", &conversations.PermanentError{Code: "credentials_invalid"}
+		}
+		if err != nil {
+			return "", err
+		}
+	}
+	box := email.FromAccount(s.Connection.Config, creds)
 	id := email.MessageIDFor(r.MessageID.String(), box.Address)
 	if sentBefore(r.Files) {
 		return id, nil // the mail went out and only recording its files failed

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/netip"
 	"net/url"
 	"os"
@@ -367,7 +368,63 @@ type Email struct {
 	// (EMAIL_ALLOW_PRIVATE_NETWORK, default false): the fake server of local runs, or an
 	// on-premises server of a self-hosted installation.
 	AllowPrivateNetwork bool
+	// OAuth are the installation's Google and Microsoft apps for mailboxes (spec 0044).
+	OAuth EmailOAuth
 }
+
+// EmailOAuth are the OAuth apps of the installation (spec 0044 §7): a provider without a
+// client id is not offered. The DevURL, DevIMAP and DevSMTP fields point both providers at
+// the fake mail server, outside production and with private networks allowed only.
+type EmailOAuth struct {
+	GoogleClientID, GoogleClientSecret       string
+	MicrosoftClientID, MicrosoftClientSecret string
+	MicrosoftTenant                          string
+	DevURL, DevIMAP, DevSMTP                 string
+}
+
+func loadEmailOAuth(cfg *Config, getenv func(string) string) error {
+	o := &cfg.Email.OAuth
+	for name, dst := range map[string]*string{
+		"EMAIL_OAUTH_GOOGLE_CLIENT_ID": &o.GoogleClientID, "EMAIL_OAUTH_GOOGLE_CLIENT_SECRET": &o.GoogleClientSecret,
+		"EMAIL_OAUTH_MICROSOFT_CLIENT_ID": &o.MicrosoftClientID, "EMAIL_OAUTH_MICROSOFT_CLIENT_SECRET": &o.MicrosoftClientSecret,
+		"EMAIL_OAUTH_MICROSOFT_TENANT": &o.MicrosoftTenant, "EMAIL_OAUTH_DEV_URL": &o.DevURL,
+		"EMAIL_OAUTH_DEV_IMAP": &o.DevIMAP, "EMAIL_OAUTH_DEV_SMTP": &o.DevSMTP,
+	} {
+		*dst = strings.TrimSpace(getenv(name))
+	}
+	for _, p := range [][2]string{{o.GoogleClientID, o.GoogleClientSecret}, {o.MicrosoftClientID, o.MicrosoftClientSecret}} {
+		if (p[0] == "") != (p[1] == "") {
+			return errors.New("config: an EMAIL_OAUTH_*_CLIENT_ID needs its EMAIL_OAUTH_*_CLIENT_SECRET, and the other way round")
+		}
+	}
+	if o.MicrosoftTenant != "" && !emailOAuthTenant.MatchString(o.MicrosoftTenant) {
+		return fmt.Errorf("config: EMAIL_OAUTH_MICROSOFT_TENANT %q is not a tenant id or domain", o.MicrosoftTenant)
+	}
+	if o.DevURL == "" {
+		o.DevIMAP, o.DevSMTP = "", ""
+		return nil
+	}
+	if cfg.Env == Production || !cfg.Email.AllowPrivateNetwork {
+		return errors.New("config: EMAIL_OAUTH_DEV_URL is for development only: it needs EMAIL_ALLOW_PRIVATE_NETWORK=true and APP_ENV other than production")
+	}
+	if u, err := url.Parse(o.DevURL); err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return fmt.Errorf("config: EMAIL_OAUTH_DEV_URL %q must be an absolute http(s) URL", o.DevURL)
+	}
+	if o.DevIMAP == "" {
+		o.DevIMAP = "127.0.0.1:1143"
+	}
+	if o.DevSMTP == "" {
+		o.DevSMTP = "127.0.0.1:2525"
+	}
+	for name, v := range map[string]string{"EMAIL_OAUTH_DEV_IMAP": o.DevIMAP, "EMAIL_OAUTH_DEV_SMTP": o.DevSMTP} {
+		if _, port, err := net.SplitHostPort(v); err != nil || port == "" {
+			return fmt.Errorf("config: %s %q must be host:port", name, v)
+		}
+	}
+	return nil
+}
+
+var emailOAuthTenant = regexp.MustCompile(`^[A-Za-z0-9.-]{1,100}$`)
 
 func loadEmail(cfg *Config, getenv func(string) string) error {
 	cfg.Email = Email{Enabled: true, PollInterval: time.Minute}
@@ -392,7 +449,7 @@ func loadEmail(cfg *Config, getenv func(string) string) error {
 		}
 		cfg.Email.PollInterval = d
 	}
-	return nil
+	return loadEmailOAuth(cfg, getenv)
 }
 
 // AI configures the calls to the AI providers (spec 0040). Each company's providers and keys

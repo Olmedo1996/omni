@@ -73,6 +73,7 @@ import {
   createCreateInbox,
   createDisconnectInbox,
   createGetInbox,
+  createListEmailOAuthProviders,
   createListInboxes,
   createListInboxMembers,
   createListProviders,
@@ -80,10 +81,12 @@ import {
   createRegisterInboxWebhook,
   createRemoveInboxMember,
   createReplaceInboxCredentials,
+  createStartEmailOAuth,
   createUpdateInbox,
   createUpdateInboxMember,
   type DisconnectInbox,
   type GetInbox,
+  type ListEmailOAuthProviders,
   type ListInboxes,
   type ListInboxMembers,
   type ListProviders,
@@ -91,6 +94,7 @@ import {
   type RegisterInboxWebhook,
   type RemoveInboxMember,
   type ReplaceInboxCredentials,
+  type StartEmailOAuth,
   type UpdateInbox,
   type UpdateInboxMember,
 } from '@/modules/inboxes/application/use-cases/inboxes';
@@ -247,6 +251,8 @@ export interface Container {
     replaceCredentials: ReplaceInboxCredentials;
     registerWebhook: RegisterInboxWebhook;
     archive: ArchiveInbox;
+    listEmailOAuthProviders: ListEmailOAuthProviders;
+    startEmailOAuth: StartEmailOAuth;
   };
   sso: SsoApiPort;
   teams: {
@@ -497,6 +503,8 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
       replaceCredentials: createReplaceInboxCredentials(inboxes),
       registerWebhook: createRegisterInboxWebhook(inboxes),
       archive: createArchiveInbox(inboxes),
+      listEmailOAuthProviders: createListEmailOAuthProviders(inboxes),
+      startEmailOAuth: createStartEmailOAuth(inboxes),
     },
     teams: {
       listTeams: createListTeams(teams),
