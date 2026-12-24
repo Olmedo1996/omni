@@ -141,6 +141,7 @@ import type {
   ListRepliesParams,
   ListSLAPoliciesParams,
   ListViewsParams,
+  ListWebhookDeliveriesParams,
   ListWebhookReceiptsParams,
   LoginChallenge,
   LoginMFAEnrollRequest,
@@ -252,14 +253,22 @@ import type {
   UpdateTeamRequest,
   UpdateTenantRequest,
   UpdateViewRequest,
+  UpdateWebhookRequest,
   UploadConversationFileBody,
   UploadKnowledgePDFBody,
   UploadedAttachment,
   ValidationFailedResponse,
+  VersionRequest,
   WebchatInstall,
   WebchatSettings,
+  Webhook,
+  WebhookDeliveryDetail,
+  WebhookDeliveryList,
   WebhookDiagnostics,
-  WebhookTokenRotation
+  WebhookInput,
+  WebhookList,
+  WebhookTokenRotation,
+  WebhookWithSecret
 } from './omni.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -16255,6 +16264,584 @@ export const revokeAPIKey = async (id: string, options?: Parameters<typeof custo
   {
     ...options,
     method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type listWebhooksResponse200 = {
+  data: WebhookList
+  status: 200
+}
+
+export type listWebhooksResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listWebhooksResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listWebhooksResponse409 = {
+  data: ConflictResponse
+  status: 409
+}
+
+export type listWebhooksResponseSuccess = (listWebhooksResponse200) & {
+  headers: Headers;
+};
+export type listWebhooksResponseError = (listWebhooksResponse401 | listWebhooksResponse403 | listWebhooksResponse409) & {
+  headers: Headers;
+};
+
+export type listWebhooksResponse = (listWebhooksResponseSuccess | listWebhooksResponseError)
+
+export const getListWebhooksUrl = () => {
+
+
+
+
+  return `/api/v1/webhooks`
+}
+
+/**
+ * Requires integrations.manage (admins). With the newest delivery of each.
+ * @summary Webhooks of the company
+ */
+export const listWebhooks = async ( options?: Parameters<typeof customFetch>[1]): Promise<listWebhooksResponse> => {
+
+  return customFetch<listWebhooksResponse>(getListWebhooksUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createWebhookResponse201 = {
+  data: WebhookWithSecret
+  status: 201
+}
+
+export type createWebhookResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type createWebhookResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type createWebhookResponse409 = {
+  data: ConflictResponse
+  status: 409
+}
+
+export type createWebhookResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type createWebhookResponseSuccess = (createWebhookResponse201) & {
+  headers: Headers;
+};
+export type createWebhookResponseError = (createWebhookResponse401 | createWebhookResponse403 | createWebhookResponse409 | createWebhookResponse422) & {
+  headers: Headers;
+};
+
+export type createWebhookResponse = (createWebhookResponseSuccess | createWebhookResponseError)
+
+export const getCreateWebhookUrl = () => {
+
+
+
+
+  return `/api/v1/webhooks`
+}
+
+/**
+ * Requires X-CSRF-Token and integrations.manage (admins). The answer holds the signing secret once. At most 20 webhooks (409 limit_reached).
+ * @summary Create a webhook
+ */
+export const createWebhook = async (webhookInput: WebhookInput, options?: Parameters<typeof customFetch>[1]): Promise<createWebhookResponse> => {
+
+  return customFetch<createWebhookResponse>(getCreateWebhookUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(webhookInput)
+  }
+);}
+
+
+
+export type getWebhookResponse200 = {
+  data: Webhook
+  status: 200
+}
+
+export type getWebhookResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getWebhookResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getWebhookResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getWebhookResponseSuccess = (getWebhookResponse200) & {
+  headers: Headers;
+};
+export type getWebhookResponseError = (getWebhookResponse401 | getWebhookResponse403 | getWebhookResponse404) & {
+  headers: Headers;
+};
+
+export type getWebhookResponse = (getWebhookResponseSuccess | getWebhookResponseError)
+
+export const getGetWebhookUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/webhooks/${id}`
+}
+
+/**
+ * Requires integrations.manage (admins).
+ * @summary A webhook
+ */
+export const getWebhook = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<getWebhookResponse> => {
+
+  return customFetch<getWebhookResponse>(getGetWebhookUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type updateWebhookResponse200 = {
+  data: Webhook
+  status: 200
+}
+
+export type updateWebhookResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateWebhookResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type updateWebhookResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type updateWebhookResponse409 = {
+  data: ConflictResponse
+  status: 409
+}
+
+export type updateWebhookResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type updateWebhookResponseSuccess = (updateWebhookResponse200) & {
+  headers: Headers;
+};
+export type updateWebhookResponseError = (updateWebhookResponse401 | updateWebhookResponse403 | updateWebhookResponse404 | updateWebhookResponse409 | updateWebhookResponse422) & {
+  headers: Headers;
+};
+
+export type updateWebhookResponse = (updateWebhookResponseSuccess | updateWebhookResponseError)
+
+export const getUpdateWebhookUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/webhooks/${id}`
+}
+
+/**
+ * Requires X-CSRF-Token and integrations.manage (admins). A version that is not the current one is 409 version_conflict.
+ * @summary Change a webhook
+ */
+export const updateWebhook = async (id: string,
+    updateWebhookRequest: UpdateWebhookRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateWebhookResponse> => {
+
+  return customFetch<updateWebhookResponse>(getUpdateWebhookUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateWebhookRequest)
+  }
+);}
+
+
+
+export type deleteWebhookResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteWebhookResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type deleteWebhookResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type deleteWebhookResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type deleteWebhookResponseSuccess = (deleteWebhookResponse204) & {
+  headers: Headers;
+};
+export type deleteWebhookResponseError = (deleteWebhookResponse401 | deleteWebhookResponse403 | deleteWebhookResponse404) & {
+  headers: Headers;
+};
+
+export type deleteWebhookResponse = (deleteWebhookResponseSuccess | deleteWebhookResponseError)
+
+export const getDeleteWebhookUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/webhooks/${id}`
+}
+
+/**
+ * Requires X-CSRF-Token and integrations.manage (admins). Its deliveries go with it.
+ * @summary Delete a webhook
+ */
+export const deleteWebhook = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<deleteWebhookResponse> => {
+
+  return customFetch<deleteWebhookResponse>(getDeleteWebhookUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type rotateWebhookSecretResponse200 = {
+  data: WebhookWithSecret
+  status: 200
+}
+
+export type rotateWebhookSecretResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type rotateWebhookSecretResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type rotateWebhookSecretResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type rotateWebhookSecretResponse409 = {
+  data: ConflictResponse
+  status: 409
+}
+
+export type rotateWebhookSecretResponseSuccess = (rotateWebhookSecretResponse200) & {
+  headers: Headers;
+};
+export type rotateWebhookSecretResponseError = (rotateWebhookSecretResponse401 | rotateWebhookSecretResponse403 | rotateWebhookSecretResponse404 | rotateWebhookSecretResponse409) & {
+  headers: Headers;
+};
+
+export type rotateWebhookSecretResponse = (rotateWebhookSecretResponseSuccess | rotateWebhookSecretResponseError)
+
+export const getRotateWebhookSecretUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/webhooks/${id}/rotate-secret`
+}
+
+/**
+ * Requires X-CSRF-Token and integrations.manage (admins). The previous secret keeps signing next to the new one for 24 hours. The answer holds the new secret once.
+ * @summary Rotate the signing secret
+ */
+export const rotateWebhookSecret = async (id: string,
+    versionRequest: VersionRequest, options?: Parameters<typeof customFetch>[1]): Promise<rotateWebhookSecretResponse> => {
+
+  return customFetch<rotateWebhookSecretResponse>(getRotateWebhookSecretUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(versionRequest)
+  }
+);}
+
+
+
+export type resumeWebhookResponse200 = {
+  data: Webhook
+  status: 200
+}
+
+export type resumeWebhookResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type resumeWebhookResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type resumeWebhookResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type resumeWebhookResponseSuccess = (resumeWebhookResponse200) & {
+  headers: Headers;
+};
+export type resumeWebhookResponseError = (resumeWebhookResponse401 | resumeWebhookResponse403 | resumeWebhookResponse404) & {
+  headers: Headers;
+};
+
+export type resumeWebhookResponse = (resumeWebhookResponseSuccess | resumeWebhookResponseError)
+
+export const getResumeWebhookUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/webhooks/${id}/resume`
+}
+
+/**
+ * Requires X-CSRF-Token and integrations.manage (admins). Its failures count again from zero.
+ * @summary Resume a paused webhook
+ */
+export const resumeWebhook = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<resumeWebhookResponse> => {
+
+  return customFetch<resumeWebhookResponse>(getResumeWebhookUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type testWebhookResponse200 = {
+  data: WebhookDeliveryDetail
+  status: 200
+}
+
+export type testWebhookResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type testWebhookResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type testWebhookResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type testWebhookResponseSuccess = (testWebhookResponse200) & {
+  headers: Headers;
+};
+export type testWebhookResponseError = (testWebhookResponse401 | testWebhookResponse403 | testWebhookResponse404) & {
+  headers: Headers;
+};
+
+export type testWebhookResponse = (testWebhookResponseSuccess | testWebhookResponseError)
+
+export const getTestWebhookUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/webhooks/${id}/test`
+}
+
+/**
+ * Requires X-CSRF-Token and integrations.manage (admins). Sends webhook.test now, waits for the answer (up to 10 seconds) and returns the delivery; a test is not retried.
+ * @summary Send a test event
+ */
+export const testWebhook = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<testWebhookResponse> => {
+
+  return customFetch<testWebhookResponse>(getTestWebhookUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type listWebhookDeliveriesResponse200 = {
+  data: WebhookDeliveryList
+  status: 200
+}
+
+export type listWebhookDeliveriesResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listWebhookDeliveriesResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listWebhookDeliveriesResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type listWebhookDeliveriesResponseSuccess = (listWebhookDeliveriesResponse200) & {
+  headers: Headers;
+};
+export type listWebhookDeliveriesResponseError = (listWebhookDeliveriesResponse401 | listWebhookDeliveriesResponse403 | listWebhookDeliveriesResponse404) & {
+  headers: Headers;
+};
+
+export type listWebhookDeliveriesResponse = (listWebhookDeliveriesResponseSuccess | listWebhookDeliveriesResponseError)
+
+export const getListWebhookDeliveriesUrl = (id: string,
+    params?: ListWebhookDeliveriesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/webhooks/${id}/deliveries?${stringifiedParams}` : `/api/v1/webhooks/${id}/deliveries`
+}
+
+/**
+ * Requires integrations.manage (admins). Newest first, the last 7 days.
+ * @summary Deliveries of a webhook
+ */
+export const listWebhookDeliveries = async (id: string,
+    params?: ListWebhookDeliveriesParams, options?: Parameters<typeof customFetch>[1]): Promise<listWebhookDeliveriesResponse> => {
+
+  return customFetch<listWebhookDeliveriesResponse>(getListWebhookDeliveriesUrl(id,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type redeliverWebhookDeliveryResponse200 = {
+  data: WebhookDeliveryDetail
+  status: 200
+}
+
+export type redeliverWebhookDeliveryResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type redeliverWebhookDeliveryResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type redeliverWebhookDeliveryResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type redeliverWebhookDeliveryResponse409 = {
+  data: ConflictResponse
+  status: 409
+}
+
+export type redeliverWebhookDeliveryResponseSuccess = (redeliverWebhookDeliveryResponse200) & {
+  headers: Headers;
+};
+export type redeliverWebhookDeliveryResponseError = (redeliverWebhookDeliveryResponse401 | redeliverWebhookDeliveryResponse403 | redeliverWebhookDeliveryResponse404 | redeliverWebhookDeliveryResponse409) & {
+  headers: Headers;
+};
+
+export type redeliverWebhookDeliveryResponse = (redeliverWebhookDeliveryResponseSuccess | redeliverWebhookDeliveryResponseError)
+
+export const getRedeliverWebhookDeliveryUrl = (id: string,
+    delivery: string,) => {
+
+
+
+
+  return `/api/v1/webhooks/${id}/deliveries/${delivery}/redeliver`
+}
+
+/**
+ * Requires X-CSRF-Token and integrations.manage (admins). Same id and body, new tries. A delivery still being tried is 409 delivery_pending.
+ * @summary Send a delivery again
+ */
+export const redeliverWebhookDelivery = async (id: string,
+    delivery: string, options?: Parameters<typeof customFetch>[1]): Promise<redeliverWebhookDeliveryResponse> => {
+
+  return customFetch<redeliverWebhookDeliveryResponse>(getRedeliverWebhookDeliveryUrl(id,delivery),
+  {
+    ...options,
+    method: 'POST'
 
 
   }

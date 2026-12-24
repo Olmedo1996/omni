@@ -195,6 +195,12 @@ func PeriodicJobs() []*river.PeriodicJob {
 // (spec 0038). Bootstrap calls it once the attributes module exists.
 func (m *Module) UseAttributes(c customattrs.Checker, t customattrs.Types) { m.svc.UseAttributes(c, t) }
 
+// Webhooks is the outgoing webhooks module (spec 0043): it hears created and changed contacts.
+type Webhooks = app.Webhooks
+
+// UseWebhooks connects the outgoing webhooks module; call it before serving.
+func (m *Module) UseWebhooks(w Webhooks) { m.svc.UseWebhooks(w) }
+
 // CountAttributeTx counts the rows of the company with a value for a custom attribute, in the
 // transaction of ctx (spec 0038).
 func (m *Module) CountAttributeTx(ctx context.Context, key string) (int64, error) {

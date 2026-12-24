@@ -176,7 +176,11 @@ func TestList_CursorsAreSignedAndBoundToCompanyAndSort(t *testing.T) {
 		require.Equal(t, "invalid_cursor", testkit.Code(t, rec, http.StatusUnprocessableEntity), q.Encode())
 	}
 	bad(url.Values{"sort": {"recent"}, "cursor": {cursor}}) // another order
-	bad(url.Values{"sort": {"name"}, "cursor": {cursor[:len(cursor)-2] + "xx"}})
+	tampered := "xx"
+	if strings.HasSuffix(cursor, tampered) {
+		tampered = "yy"
+	}
+	bad(url.Values{"sort": {"name"}, "cursor": {cursor[:len(cursor)-2] + tampered}})
 	bad(url.Values{"sort": {"name"}, "cursor": {"not-a-cursor"}})
 	bad(url.Values{"sort": {"name"}, "cursor": {strings.Repeat("a", 5000)}})
 

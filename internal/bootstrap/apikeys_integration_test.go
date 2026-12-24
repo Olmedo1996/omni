@@ -74,7 +74,9 @@ func TestAPIKeys_CreateUseAndRevoke(t *testing.T) {
 	assert.Len(t, testkit.Decode[struct {
 		Items []apiKeyOut `json:"items"`
 	}](t, list, http.StatusOK).Items, 2)
-	require.Equal(t, 0, w.e.Count(`SELECT count(*) FROM api_keys WHERE convert_from(secret_hash, 'LATIN1') LIKE '%omni_%'`))
+	// The stored value is the 32-byte hash of the secret (a hash can hold any byte, so it is
+	// compared, never read as text).
+	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM api_keys WHERE octet_length(secret_hash) = 32 AND secret_hash = sha256(convert_to($1, 'UTF8'))`, rw.Secret))
 
 	// The key reads conversations and writes contacts and messages.
 	got := keyDo(w.e, rw.Secret, http.MethodGet, "/api/v1/conversations/"+conv, "")

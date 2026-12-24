@@ -96,6 +96,16 @@ tags:
       and read and write contacts and conversations; a read-only key only reads (403
       read_only_key). Everything else answers 403. A key that is revoked, expired or unknown
       answers 401 invalid_api_key. At most 600 requests a minute per key (429).
+  - name: webhooks
+    description: |
+      Outgoing webhooks (spec 0043, part 2). Each delivery is a POST with the body
+      `{"version":"omni.v1","event":…,"id":<delivery>,"created_at":…,"tenant_id":…,"data":{…}}`
+      and the headers X-Omni-Event, X-Omni-Delivery (the same on every retry) and
+      `X-Omni-Signature: t=<unix>,v1=<hex HMAC-SHA256 of "t.body" with the secret>`, with a
+      second v1 for a day after a rotation. A destination should check the signature and refuse
+      a t older than five minutes. A delivery that does not get a 2xx within 10 seconds is
+      retried after 1 min, 5 min, 30 min, 2 h, 6 h and 12 h; a webhook whose deliveries fail
+      for three days is paused and its administrators get an email.
   - name: knowledge
     description: |
       Knowledge base (spec 0041): articles written in omni, questions with their answers and web
@@ -472,6 +482,20 @@ paths:
     $ref: "./paths/apikeys.yaml#/keys"
   /api/v1/api-keys/{id}:
     $ref: "./paths/apikeys.yaml#/key"
+  /api/v1/webhooks:
+    $ref: "./paths/webhooks.yaml#/webhooks"
+  /api/v1/webhooks/{id}:
+    $ref: "./paths/webhooks.yaml#/webhook"
+  /api/v1/webhooks/{id}/rotate-secret:
+    $ref: "./paths/webhooks.yaml#/rotate"
+  /api/v1/webhooks/{id}/resume:
+    $ref: "./paths/webhooks.yaml#/resume"
+  /api/v1/webhooks/{id}/test:
+    $ref: "./paths/webhooks.yaml#/test"
+  /api/v1/webhooks/{id}/deliveries:
+    $ref: "./paths/webhooks.yaml#/deliveries"
+  /api/v1/webhooks/{id}/deliveries/{delivery}/redeliver:
+    $ref: "./paths/webhooks.yaml#/redeliver"
   /api/v1/inboxes/{id}/csat:
     $ref: "./paths/csat.yaml#/inboxCsat"
   /api/v1/conversations/{id}/csat:

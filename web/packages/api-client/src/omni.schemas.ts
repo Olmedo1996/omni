@@ -4348,6 +4348,135 @@ export interface CreatedAPIKey {
   secret: string;
 }
 
+/**
+ * An event a webhook can hear (spec 0043 §5.5).
+ */
+export type WebhookEvent = typeof WebhookEvent[keyof typeof WebhookEvent];
+
+
+export const WebhookEvent = {
+  conversationcreated: 'conversation.created',
+  conversationstatus_changed: 'conversation.status_changed',
+  conversationassigned: 'conversation.assigned',
+  messagecreated: 'message.created',
+  contactcreated: 'contact.created',
+  contactupdated: 'contact.updated',
+  csatreceived: 'csat.received',
+} as const;
+
+export type WebhookDeliveryStatus = typeof WebhookDeliveryStatus[keyof typeof WebhookDeliveryStatus];
+
+
+export const WebhookDeliveryStatus = {
+  pending: 'pending',
+  delivered: 'delivered',
+  failed: 'failed',
+} as const;
+
+/**
+ * One event sent to the webhook. A redelivery keeps its id and body.
+ */
+export interface WebhookDelivery {
+  id: string;
+  /** The event, or webhook.test for a test. */
+  event: string;
+  status: WebhookDeliveryStatus;
+  /** Tries of the current round. */
+  attempts: number;
+  /** @nullable */
+  last_status_code: number | null;
+  /** @nullable */
+  last_duration_ms: number | null;
+  /**
+     * A fixed code: http_status, timeout, connection_failed, dns, tls, private_network, invalid_url or webhook_paused.
+     * @nullable
+     */
+  last_error: string | null;
+  /** @nullable */
+  next_attempt_at: string | null;
+  created_at: string;
+  /** @nullable */
+  delivered_at: string | null;
+}
+
+export type WebhookStatus = typeof WebhookStatus[keyof typeof WebhookStatus];
+
+
+export const WebhookStatus = {
+  active: 'active',
+  paused: 'paused',
+} as const;
+
+/**
+ * A destination of the company for some events (spec 0043). The signing secret is shown only when it is created or rotated.
+ */
+export interface Webhook {
+  id: string;
+  name: string;
+  url: string;
+  events: WebhookEvent[];
+  /** The inboxes whose events it hears; empty for all. Contact events have no inbox and always go. */
+  inbox_ids: string[];
+  status: WebhookStatus;
+  /** @nullable */
+  paused_at: string | null;
+  /**
+     * After a rotation, the previous secret also signs until then.
+     * @nullable
+     */
+  rotated_until: string | null;
+  version: number;
+  created_at: string;
+  updated_at: string;
+  last_delivery: WebhookDelivery | null;
+}
+
+export interface WebhookList {
+  items: Webhook[];
+}
+
+export interface WebhookInput {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  name: string;
+  /**
+     * http or https; an address of a private network is refused (422 url private_network).
+     * @maxLength 2048
+     */
+  url: string;
+  /** @minItems 1 */
+  events: WebhookEvent[];
+  /** @maxItems 50 */
+  inbox_ids?: string[];
+}
+
+export interface WebhookWithSecret {
+  webhook: Webhook;
+  /** The signing secret (whsec_…). It is not shown again. */
+  secret: string;
+}
+
+export type UpdateWebhookRequest = WebhookInput & {
+  version: number;
+};
+
+export interface VersionRequest {
+  version: number;
+}
+
+export type WebhookDeliveryDetail = WebhookDelivery & {
+  /** The exact body that was signed and sent. */
+  body: string;
+};
+
+export interface WebhookDeliveryList {
+  items: WebhookDeliveryDetail[];
+  /** @nullable */
+  next_cursor: string | null;
+}
+
 export type InboxCsatTagRule = typeof InboxCsatTagRule[keyof typeof InboxCsatTagRule];
 
 
@@ -5008,6 +5137,15 @@ export type ListAutomationRunsParams = {
   /**
    * @minimum 1
    * @maximum 100
+   */
+  limit?: number;
+};
+
+export type ListWebhookDeliveriesParams = {
+  cursor?: string;
+  /**
+   * @minimum 1
+   * @maximum 50
    */
   limit?: number;
 };

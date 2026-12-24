@@ -16,6 +16,9 @@ import (
 const (
 	HealthAlertProblem   = "problem"
 	HealthAlertRecovered = "recovered"
+	// HealthAlertWebhookPaused: an outgoing webhook was paused after three days of failures
+	// (spec 0043). InboxID and InboxName are then the webhook's id and name.
+	HealthAlertWebhookPaused = "webhook_paused"
 )
 
 // HealthAlert is a change of the health of an inbox's connection that the administrators
@@ -55,7 +58,7 @@ func (s *Service) EnqueueHealthAlertsTx(ctx context.Context, a HealthAlert) erro
 	if !ok {
 		return ptenancy.ErrNoTenant
 	}
-	if a.Kind != HealthAlertProblem && a.Kind != HealthAlertRecovered {
+	if a.Kind != HealthAlertProblem && a.Kind != HealthAlertRecovered && a.Kind != HealthAlertWebhookPaused {
 		return errors.New("tenancy: unknown health alert")
 	}
 	if s.d.HealthEnqueuer == nil {
@@ -129,9 +132,12 @@ func (s *Service) sendHealthAlert(ctx context.Context, tenantID, userID uuid.UUI
 		if locale == "" {
 			locale = t.DefaultLocale
 		}
+		link := s.d.PublicURL + "/settings/inboxes/" + url.PathEscape(a.InboxID.String()) + "?tab=health"
+		if a.Kind == HealthAlertWebhookPaused {
+			link = s.d.PublicURL + "/settings/integrations?tab=webhooks"
+		}
 		email = HealthAlertEmail{
-			To: u.Email, TenantName: t.Name, InboxName: a.InboxName, Kind: a.Kind, Reasons: a.Reasons,
-			Link: s.d.PublicURL + "/settings/inboxes/" + url.PathEscape(a.InboxID.String()) + "?tab=health",
+			To: u.Email, TenantName: t.Name, InboxName: a.InboxName, Kind: a.Kind, Reasons: a.Reasons, Link: link,
 		}
 		return nil
 	})

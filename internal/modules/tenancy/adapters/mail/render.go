@@ -126,7 +126,7 @@ func RenderHealthAlert(locale string, e app.HealthAlertEmail) (mail.Message, err
 	if locale != domain.LocaleEN {
 		locale = domain.LocaleES
 	}
-	if e.Kind != app.HealthAlertProblem && e.Kind != app.HealthAlertRecovered {
+	if e.Kind != app.HealthAlertProblem && e.Kind != app.HealthAlertRecovered && e.Kind != app.HealthAlertWebhookPaused {
 		return mail.Message{}, fmt.Errorf("tenancy: unknown health alert %q", e.Kind)
 	}
 	d := healthData{TenantName: oneLine(e.TenantName), InboxName: oneLine(e.InboxName), Kind: e.Kind, Link: e.Link}
