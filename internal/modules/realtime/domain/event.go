@@ -34,10 +34,16 @@ const (
 	// carry nothing else: the client refetches.
 	AttributesChanged = "attributes.changed"
 	ViewsChanged      = "views.changed"
+	// AIUsageChanged: the AI spending of the company crossed 80 % or 100 % of its monthly budget,
+	// or the budget changed (spec 0040). It goes to every member and carries nothing else: the
+	// client refetches the usage summary, which says whether the AI is available.
+	AIUsageChanged = "ai.usage.changed"
 )
 
 // CompanyWide reports whether an event type goes to every member of the company.
-func CompanyWide(t string) bool { return t == AttributesChanged || t == ViewsChanged }
+func CompanyWide(t string) bool {
+	return t == AttributesChanged || t == ViewsChanged || t == AIUsageChanged
+}
 
 // Who is writing in a ConversationTyping event.
 const (
@@ -90,7 +96,7 @@ func (e Event) Validate() error {
 			return ErrInvalid
 		}
 		return nil
-	case AttributesChanged, ViewsChanged:
+	case AttributesChanged, ViewsChanged, AIUsageChanged:
 		if e.TenantID == uuid.Nil || e.InboxID != uuid.Nil || e.ConversationID != uuid.Nil || e.MessageID != nil || e.UserID != uuid.Nil {
 			return ErrInvalid
 		}
@@ -124,7 +130,7 @@ func (e Event) ClientJSON() []byte {
 		w.Actor, w.Typing = e.Actor, &typing
 	}
 	switch e.Type {
-	case Resync, NotificationChanged, AttributesChanged, ViewsChanged:
+	case Resync, NotificationChanged, AttributesChanged, ViewsChanged, AIUsageChanged:
 	case InboxHealthChanged:
 		w.InboxID = &e.InboxID
 	default:

@@ -1,0 +1,179 @@
+// Package ai is the public API of the AI foundation module (spec 0040): each company's
+// providers and models, the features that use them, the monthly budget and daily cap, the
+// prompts, the usage and cost ledger, and the actions an agent runs in a conversation. Other
+// modules import only this package.
+package ai
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/riverqueue/river"
+
+	aihttp "github.com/Olmedo1996/omni/internal/modules/ai/adapters/http"
+	aijobs "github.com/Olmedo1996/omni/internal/modules/ai/adapters/jobs"
+	"github.com/Olmedo1996/omni/internal/modules/ai/adapters/llm"
+	"github.com/Olmedo1996/omni/internal/modules/ai/adapters/postgres"
+	"github.com/Olmedo1996/omni/internal/modules/ai/app"
+	"github.com/Olmedo1996/omni/internal/modules/ai/domain"
+	"github.com/Olmedo1996/omni/internal/modules/contacts"
+	"github.com/Olmedo1996/omni/internal/modules/conversations"
+	"github.com/Olmedo1996/omni/internal/modules/realtime"
+	"github.com/Olmedo1996/omni/internal/modules/tenancy"
+	"github.com/Olmedo1996/omni/internal/platform/clock"
+	"github.com/Olmedo1996/omni/internal/platform/credcrypt"
+	"github.com/Olmedo1996/omni/internal/platform/httpx"
+	"github.com/Olmedo1996/omni/internal/platform/id"
+	"github.com/Olmedo1996/omni/internal/platform/jobs"
+	ptenancy "github.com/Olmedo1996/omni/internal/platform/tenancy"
+	"github.com/Olmedo1996/omni/internal/platform/tx"
+)
+
+// Deps are what the module needs.
+type Deps struct {
+	Pool          *pgxpool.Pool
+	Logger        *slog.Logger
+	Tenancy       *tenancy.Module
+	Conversations *conversations.Module
+	Contacts      *contacts.Module
+	// Keyring seals the API keys (the credentials keyring, ADR-0040).
+	Keyring *credcrypt.Keyring
+	// AllowPrivateNetwork is AI_ALLOW_PRIVATE_NETWORK; Timeout is AI_TIMEOUT.
+	AllowPrivateNetwork bool
+	Timeout             time.Duration
+	// LLM replaces the provider client (tests); nil uses the real one.
+	LLM   app.LLM
+	Clock clock.Clock
+}
+
+// Module wires the use cases and adapters of the AI foundation.
+type Module struct {
+	svc    *app.Service
+	logger *slog.Logger
+}
+
+// New wires the module.
+func New(d Deps) *Module {
+	if d.Clock == nil {
+		d.Clock = clock.System{}
+	}
+	if d.Logger == nil {
+		d.Logger = slog.Default()
+	}
+	if d.LLM == nil {
+		d.LLM = llm.New(llm.Options{AllowPrivate: d.AllowPrivateNetwork, Timeout: d.Timeout})
+	}
+	return &Module{logger: d.Logger, svc: app.NewService(app.Deps{
+		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{},
+		Conversations: conversationsAdapter{conversations: d.Conversations, contacts: d.Contacts},
+		Tenants:       tenantsAdapter{d.Tenancy}, Keyring: d.Keyring, LLM: d.LLM, Publisher: publisher{},
+		Clock: d.Clock, IDs: id.Random{}, Logger: d.Logger,
+	})}
+}
+
+// Mount registers the AI HTTP routes on r, behind the API middlewares.
+func (m *Module) Mount(r chi.Router) {
+	r.Group(func(r chi.Router) {
+		r.Use(aihttp.BodyLimit)
+		aihttp.HandlerWithOptions(aihttp.NewStrictHandlerWithOptions(
+			aihttp.NewServer(m.svc), nil, aihttp.StrictHTTPServerOptions{
+				RequestErrorHandlerFunc:  httpx.RequestErrorHandler,
+				ResponseErrorHandlerFunc: httpx.ResponseErrorHandler(m.logger),
+			}), aihttp.ChiServerOptions{BaseRouter: r, ErrorHandlerFunc: httpx.RequestErrorHandler})
+	})
+}
+
+// AddWorkers registers the daily purge of old usage.
+func (m *Module) AddWorkers(ws *jobs.Workers) { aijobs.AddPurgeWorker(ws, m.svc, m.logger) }
+
+// PeriodicJobs are the module's scheduled jobs: the daily purge of usage older than 13 months.
+func PeriodicJobs() []*river.PeriodicJob { return []*river.PeriodicJob{aijobs.PurgePeriodicJob()} }
+
+// PurgeUsage deletes the usage older than 13 months of every company (the daily job).
+func (m *Module) PurgeUsage(ctx context.Context) (int64, error) { return m.svc.PurgeUsage(ctx) }
+
+// authAdapter checks the permissions of the AI over tenancy.
+type authAdapter struct{}
+
+var _ app.Authorizer = authAdapter{}
+
+func (authAdapter) Manage(ctx context.Context) (app.Actor, error) {
+	m, err := tenancy.Authorize(ctx, tenancy.PermAIManage) // returns an *httpx.Error as is
+	if err != nil {
+		return app.Actor{}, err
+	}
+	return app.Actor{TenantID: m.TenantID, UserID: m.UserID, Admin: true}, nil
+}
+
+func (authAdapter) Member(ctx context.Context) (app.Actor, error) {
+	m, err := tenancy.Authorize(ctx, tenancy.PermConversationsRead)
+	if err != nil {
+		return app.Actor{}, err
+	}
+	return app.Actor{TenantID: m.TenantID, UserID: m.UserID, Admin: m.Role.Can(tenancy.PermAIManage)}, nil
+}
+
+// tenantsAdapter reads the company's time zone.
+type tenantsAdapter struct{ m *tenancy.Module }
+
+func (a tenantsAdapter) TimeZoneTx(ctx context.Context, tenant uuid.UUID) (*time.Location, error) {
+	name, err := a.m.TenantTimeZoneTx(ctx, tenant)
+	if err != nil {
+		return nil, err
+	}
+	loc, err := time.LoadLocation(name)
+	if err != nil {
+		return time.UTC, nil //nolint:nilerr // a zone the server does not know counts as UTC
+	}
+	return loc, nil
+}
+
+// conversationsAdapter checks access and reads transcripts with the conversations module.
+type conversationsAdapter struct {
+	conversations *conversations.Module
+	contacts      *contacts.Module
+}
+
+var _ app.Conversations = conversationsAdapter{}
+
+func (a conversationsAdapter) Access(ctx context.Context, id uuid.UUID) (uuid.UUID, uuid.UUID, error) {
+	tenant, user, err := a.conversations.Access(ctx, id, true)
+	if errors.Is(err, conversations.ErrNotFound) {
+		return uuid.Nil, uuid.Nil, domain.ErrNotFound
+	}
+	return tenant, user, err
+}
+
+func (a conversationsAdapter) Transcript(ctx context.Context, id uuid.UUID, limit int) (domain.Transcript, error) {
+	t, err := a.conversations.Transcript(ctx, id, limit)
+	if errors.Is(err, conversations.ErrNotFound) {
+		return domain.Transcript{}, domain.ErrNotFound
+	}
+	if err != nil {
+		return domain.Transcript{}, err
+	}
+	out := domain.Transcript{Channel: t.Provider}
+	if c, err := a.contacts.Get(ctx, t.ContactID); err == nil && c.ErasedAt == nil && c.Name != nil {
+		out.FirstName = domain.FirstName(*c.Name)
+	}
+	for _, l := range t.Lines {
+		out.Lines = append(out.Lines, domain.Line{Author: l.Author, Text: l.Text, At: l.At})
+	}
+	return out, nil
+}
+
+// publisher announces ai.usage.changed to every member of the company of ctx at commit.
+type publisher struct{}
+
+func (publisher) UsageChanged(ctx context.Context) error {
+	tenant, ok := ptenancy.TenantID(ctx)
+	if !ok {
+		return ptenancy.ErrNoTenant
+	}
+	return realtime.Publish(ctx, realtime.Event{Type: realtime.AIUsageChanged, TenantID: tenant})
+}

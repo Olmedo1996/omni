@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
+	"github.com/Olmedo1996/omni/internal/modules/ai"
 	"github.com/Olmedo1996/omni/internal/modules/analytics"
 	"github.com/Olmedo1996/omni/internal/modules/assignments"
 	"github.com/Olmedo1996/omni/internal/modules/attachments"
@@ -135,6 +136,10 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	})
 	con.UseAttributes(attr.Checker(), attr.Types())
 	vws := views.New(views.Deps{Pool: pool, Logger: logger, Tenancy: ten, Limiter: limiter})
+	aim := ai.New(ai.Deps{
+		Pool: pool, Logger: logger, Tenancy: ten, Conversations: conv, Contacts: con, Keyring: cfg.Keyring,
+		AllowPrivateNetwork: cfg.AI.AllowPrivateNetwork, Timeout: cfg.AI.Timeout,
+	})
 	conv.UseAttributes(attr.Checker(), attr.Types(), limiter)
 	srch := search.New(search.Deps{Pool: pool, Logger: logger, Inboxes: inb, Limiter: limiter, Timeout: cfg.SearchTimeout})
 	rpt := analytics.New(analytics.Deps{Pool: pool, Logger: logger, Limiter: limiter})
@@ -212,7 +217,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		// simulator sends many from one address); the token, the signature, the limit per
 		// connection and a generous limit per IP (it caps token probing) protect them.
 		Public: []func(chi.Router){webhooks, widgetRoutes(cfg, wc, rt, att, limiter)},
-	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, attr.Mount, vws.Mount, aut.Mount, srch.Mount, rpt.Mount, slas.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount, ntf.Mount,
+	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, attr.Mount, vws.Mount, aim.Mount, aut.Mount, srch.Mount, rpt.Mount, slas.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount, ntf.Mount,
 		att.Routes(attachmentAccess{conversations: conv}, limiter, cfg.Storage.MapTilesURL)), nil
 }
 
@@ -427,6 +432,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	}, notifications.NewMailer(sender), pusher).AddWorkers(ws)
 	newSSO(cfg, pool, logger, ident, ten, nil).AddWorkers(ws)
 	replies.New(replies.Deps{Pool: pool, Logger: logger}).AddWorkers(ws) // the purge needs only the database
+	ai.New(ai.Deps{Pool: pool, Logger: logger}).AddWorkers(ws)           // spec 0040: the daily purge of old usage
 	con.AddWorkers(ws)                                                   // spec 0037: the daily purge of merge undo data
 	// Custom attributes (spec 0038): the cleaning of the values of deleted attributes.
 	attributes.New(attributes.Deps{
@@ -459,7 +465,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	integ.AddWorkers(ws)
 	periodic := slices.Concat(identity.PeriodicJobs(), channels.PeriodicJobs(), sso.PeriodicJobs(), replies.PeriodicJobs(), contacts.PeriodicJobs(),
 		conversations.PeriodicJobs(), assignments.PeriodicJobs(), webchat.PeriodicJobs(), attachments.PeriodicJobs(),
-		notifications.PeriodicJobs(), automations.PeriodicJobs(), analytics.PeriodicJobs(), sla.PeriodicJobs())
+		notifications.PeriodicJobs(), automations.PeriodicJobs(), analytics.PeriodicJobs(), sla.PeriodicJobs(), ai.PeriodicJobs())
 	if cfg.HealthChecksEnabled {
 		periodic = slices.Concat(periodic, integrations.PeriodicJobs())
 	}

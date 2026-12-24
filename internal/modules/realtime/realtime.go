@@ -37,6 +37,7 @@ const (
 	NotificationChanged = domain.NotificationChanged
 	AttributesChanged   = domain.AttributesChanged
 	ViewsChanged        = domain.ViewsChanged
+	AIUsageChanged      = domain.AIUsageChanged
 	ActorAgent          = domain.ActorAgent
 	ActorVisitor        = domain.ActorVisitor
 )

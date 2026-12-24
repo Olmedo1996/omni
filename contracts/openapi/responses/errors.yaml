@@ -97,3 +97,12 @@ IfMatchParameter:
     generated binder, answers 428 with a problem+json.
   schema:
     type: string
+AIUnavailable:
+  description: |
+    The AI cannot answer (spec 0040). Codes: ai_budget_reached (402: the monthly budget is used
+    up), ai_provider_error (424, with meta.reason: invalid_key, quota, model_not_found,
+    rate_limited, timeout, bad_response, unavailable or private_network). Nothing is charged.
+  content:
+    application/problem+json:
+      schema:
+        $ref: "../schemas/problem.yaml#/Problem"

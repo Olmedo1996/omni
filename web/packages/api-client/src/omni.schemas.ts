@@ -2647,6 +2647,297 @@ export interface AttributeValuesChange {
 }
 
 /**
+ * The kind of an AI provider (spec 0040). Every kind but anthropic speaks the chat API of OpenAI; openai_compatible needs its address.
+ */
+export type AIProviderKind = typeof AIProviderKind[keyof typeof AIProviderKind];
+
+
+export const AIProviderKind = {
+  openai: 'openai',
+  deepseek: 'deepseek',
+  anthropic: 'anthropic',
+  gemini: 'gemini',
+  groq: 'groq',
+  mistral: 'mistral',
+  openrouter: 'openrouter',
+  ollama: 'ollama',
+  openai_compatible: 'openai_compatible',
+} as const;
+
+/**
+ * What the AI is used for. test is the Test button of a model.
+ */
+export type AIFeature = typeof AIFeature[keyof typeof AIFeature];
+
+
+export const AIFeature = {
+  rewrite: 'rewrite',
+  summary: 'summary',
+  reply: 'reply',
+  classify: 'classify',
+  embedding: 'embedding',
+  test: 'test',
+} as const;
+
+export type AIModelPurpose = typeof AIModelPurpose[keyof typeof AIModelPurpose];
+
+
+export const AIModelPurpose = {
+  chat: 'chat',
+  embedding: 'embedding',
+} as const;
+
+/**
+ * Where a company's AI runs. The key never comes back: only whether there is one and its last 4 characters.
+ */
+export interface AIProvider {
+  id: string;
+  kind: AIProviderKind;
+  name: string;
+  /** The address given by the admin; empty uses the kind's own. */
+  base_url: string;
+  has_key: boolean;
+  key_last4: string;
+  /** Why the last call failed: invalid_key, quota, model_not_found, rate_limited, timeout, bad_response, unavailable or private_network. */
+  last_error?: string;
+  last_error_at?: string;
+  last_ok_at?: string;
+  version: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AIProviderList {
+  items: AIProvider[];
+}
+
+export interface CreateAIProviderRequest {
+  kind: AIProviderKind;
+  /** @maxLength 60 */
+  name: string;
+  /** @maxLength 300 */
+  base_url?: string;
+  /**
+     * Required for every kind but ollama.
+     * @maxLength 500
+     */
+  api_key?: string;
+}
+
+export interface UpdateAIProviderRequest {
+  /** @maxLength 60 */
+  name?: string;
+  /** @maxLength 300 */
+  base_url?: string;
+  /**
+     * A new key; empty removes it (only ollama works without one). Left out keeps it.
+     * @maxLength 500
+     */
+  api_key?: string;
+  version: number;
+}
+
+export interface AITestResult {
+  ok: boolean;
+  /** Why it failed (see AIProvider.last_error). */
+  reason?: string;
+  /** The models the provider offers to the key (at most 200), for a provider test. */
+  models?: string[];
+}
+
+export interface AIModel {
+  id: string;
+  provider_id: string;
+  model: string;
+  purpose: AIModelPurpose;
+  /** USD per million tokens of input (6 decimals). 0 counts the model as free. */
+  input_price_per_mtok: number;
+  output_price_per_mtok: number;
+  /** The features that use it. */
+  features: AIFeature[];
+  version: number;
+}
+
+export interface AIModelList {
+  items: AIModel[];
+}
+
+export interface CreateAIModelRequest {
+  provider_id: string;
+  /** @maxLength 120 */
+  model: string;
+  purpose: AIModelPurpose;
+  /** @minimum 0 */
+  input_price_per_mtok?: number;
+  /** @minimum 0 */
+  output_price_per_mtok?: number;
+}
+
+export interface UpdateAIModelRequest {
+  /** @maxLength 120 */
+  model?: string;
+  /** @minimum 0 */
+  input_price_per_mtok?: number;
+  /** @minimum 0 */
+  output_price_per_mtok?: number;
+  version: number;
+}
+
+/**
+ * The model each feature uses; a feature left out or null has none.
+ */
+export interface AIFeatureModels {
+  /** @nullable */
+  rewrite?: string | null;
+  /** @nullable */
+  summary?: string | null;
+  /** @nullable */
+  reply?: string | null;
+  /** @nullable */
+  classify?: string | null;
+  /** @nullable */
+  embedding?: string | null;
+}
+
+export interface AISettings {
+  /** Off pauses every AI action of the company. */
+  enabled: boolean;
+  models: AIFeatureModels;
+  /**
+     * At 100 % of it the AI pauses until next month; null has no budget.
+     * @nullable
+     */
+  monthly_budget_usd?: number | null;
+  /**
+     * Successful calls a person may make per day; 0 has no cap.
+     * @minimum 0
+     * @maximum 100000
+     */
+  daily_calls_per_user: number;
+  /** 0 while the company never saved them. */
+  version: number;
+}
+
+export type AIPromptKey = typeof AIPromptKey[keyof typeof AIPromptKey];
+
+
+export const AIPromptKey = {
+  improve: 'improve',
+  fix: 'fix',
+  friendly: 'friendly',
+  formal: 'formal',
+  shorter: 'shorter',
+  reply: 'reply',
+  summary: 'summary',
+  classify: 'classify',
+} as const;
+
+export interface AIPrompt {
+  key: AIPromptKey;
+  content: string;
+  default_content: string;
+  /** The company changed it. */
+  custom: boolean;
+}
+
+export interface AIPromptList {
+  items: AIPrompt[];
+}
+
+export interface PutAIPromptRequest {
+  /** @maxLength 8000 */
+  content: string;
+}
+
+/**
+ * Which features have a model.
+ */
+export type AIUsageSummaryFeatures = {
+  rewrite: boolean;
+  summary: boolean;
+  reply: boolean;
+  classify: boolean;
+  embedding: boolean;
+};
+
+/**
+ * What every member needs to know of the AI this month.
+ */
+export interface AIUsageSummary {
+  enabled: boolean;
+  /** YYYY-MM in the company's time zone. */
+  month: string;
+  spent_usd: number;
+  /** @nullable */
+  monthly_budget_usd?: number | null;
+  budget_reached: boolean;
+  /** Which features have a model. */
+  features: AIUsageSummaryFeatures;
+  daily_cap: number;
+  used_today: number;
+}
+
+export interface AIUsageGroup {
+  /** The provider's name, "provider · model", the feature, or a person's id ("automation" for rules, "deleted" for deleted people). */
+  key: string;
+  calls: number;
+  failed: number;
+  input_tokens: number;
+  output_tokens: number;
+  cost_usd: number;
+  /** Calls whose tokens the provider did not report and were estimated. */
+  estimated: number;
+}
+
+export type AIUsageReportGroup = typeof AIUsageReportGroup[keyof typeof AIUsageReportGroup];
+
+
+export const AIUsageReportGroup = {
+  provider: 'provider',
+  model: 'model',
+  feature: 'feature',
+  user: 'user',
+} as const;
+
+export interface AIUsageReport {
+  month: string;
+  group: AIUsageReportGroup;
+  items: AIUsageGroup[];
+  total: AIUsageGroup;
+}
+
+export type AIRewriteStyle = typeof AIRewriteStyle[keyof typeof AIRewriteStyle];
+
+
+export const AIRewriteStyle = {
+  improve: 'improve',
+  fix: 'fix',
+  friendly: 'friendly',
+  formal: 'formal',
+  shorter: 'shorter',
+} as const;
+
+export interface AIRewriteRequest {
+  /** @maxLength 8000 */
+  text: string;
+  style: AIRewriteStyle;
+  /**
+     * Sent again on a retry, so the call counts once.
+     * @maxLength 64
+     */
+  request_id?: string;
+}
+
+export interface AIActionRequest {
+  /** @maxLength 64 */
+  request_id?: string;
+}
+
+export interface AIText {
+  text: string;
+}
+
+/**
  * The list a view filters (spec 0038).
  */
 export type ViewType = typeof ViewType[keyof typeof ViewType];
@@ -3755,6 +4046,13 @@ export interface PushUnsubscribeRequest {
 export type PreconditionRequiredResponse = Problem;
 
 /**
+ * The AI cannot answer (spec 0040). Codes: ai_budget_reached (402: the monthly budget is used
+ * up), ai_provider_error (424, with meta.reason: invalid_key, quota, model_not_found,
+ * rate_limited, timeout, bad_response, unavailable or private_network). Nothing is charged.
+ */
+export type AIUnavailableResponse = Problem;
+
+/**
  * Rate limit exceeded (code rate_limited). Retry after the given seconds.
  */
 export type TooManyRequestsResponse = Problem;
@@ -4220,6 +4518,25 @@ export type GetReportsSLAParams = {
 export type ListAttributesParams = {
   model?: AttributeModel;
 };
+
+export type GetAIUsageParams = {
+  /**
+   * YYYY-MM; this month when left out.
+   * @pattern ^[0-9]{4}-[0-9]{2}$
+   */
+  month?: string;
+  group?: GetAIUsageGroup;
+};
+
+export type GetAIUsageGroup = typeof GetAIUsageGroup[keyof typeof GetAIUsageGroup];
+
+
+export const GetAIUsageGroup = {
+  provider: 'provider',
+  model: 'model',
+  feature: 'feature',
+  user: 'user',
+} as const;
 
 export type ListViewsParams = {
   type: ViewType;

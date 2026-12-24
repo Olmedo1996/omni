@@ -21,6 +21,81 @@ type AgentAvailability struct {
 	UpdatedAt          time.Time
 }
 
+type AiModel struct {
+	ID                 uuid.UUID
+	TenantID           uuid.UUID
+	ProviderID         uuid.UUID
+	Model              string
+	Purpose            string
+	InputPricePerMtok  pgtype.Numeric
+	OutputPricePerMtok pgtype.Numeric
+	Version            int32
+	CreatedAt          time.Time
+	UpdatedAt          time.Time
+}
+
+type AiPrompt struct {
+	TenantID  uuid.UUID
+	Key       string
+	Content   string
+	UpdatedBy *uuid.UUID
+	UpdatedAt time.Time
+}
+
+type AiProvider struct {
+	ID            uuid.UUID
+	TenantID      uuid.UUID
+	Kind          string
+	Name          string
+	BaseUrl       string
+	KeyCiphertext []byte
+	KeyKeyID      pgtype.Int2
+	KeyLast4      string
+	LastError     *string
+	LastErrorAt   *time.Time
+	LastOkAt      *time.Time
+	Version       int32
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+type AiSetting struct {
+	TenantID          uuid.UUID
+	Enabled           bool
+	RewriteModelID    *uuid.UUID
+	SummaryModelID    *uuid.UUID
+	ReplyModelID      *uuid.UUID
+	ClassifyModelID   *uuid.UUID
+	EmbeddingModelID  *uuid.UUID
+	MonthlyBudgetUsd  pgtype.Numeric
+	DailyCallsPerUser int32
+	Warned80Month     *string
+	Warned100Month    *string
+	Version           int32
+	UpdatedAt         time.Time
+}
+
+type AiUsage struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	CreatedAt      time.Time
+	Feature        string
+	ProviderID     *uuid.UUID
+	ProviderName   string
+	ProviderKind   string
+	Model          string
+	UserID         *uuid.UUID
+	RuleID         *uuid.UUID
+	ConversationID *uuid.UUID
+	InputTokens    int32
+	OutputTokens   int32
+	Estimated      bool
+	CostUsd        pgtype.Numeric
+	Result         string
+	DurationMs     int32
+	IdempotencyKey string
+}
+
 type Attachment struct {
 	ID                uuid.UUID
 	TenantID          uuid.UUID

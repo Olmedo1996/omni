@@ -30,6 +30,7 @@ func Configure(c *config.Config) {
 		MaxBytes: config.DefaultAttachmentsMaxMB << 20, MapTilesURL: config.DefaultMapTilesURL,
 	}
 	configureNotifications(c)
+	configureAI(c)
 }
 
 var (

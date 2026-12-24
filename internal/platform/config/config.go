@@ -88,6 +88,8 @@ type Config struct {
 	Email Email
 	// SSO configures company sign-in with OpenID Connect (spec 0022).
 	SSO SSO
+	// AI configures how omni reaches the AI providers of the companies (spec 0040).
+	AI AI
 	// Widget configures the web chat widget (spec 0028).
 	Widget Widget
 	// Storage configures attachment files and location maps (spec 0029).
@@ -229,6 +231,9 @@ func LoadFrom(role Role, getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 	if err := loadSSO(&cfg, getenv); err != nil {
+		return Config{}, err
+	}
+	if err := loadAI(&cfg, getenv); err != nil {
 		return Config{}, err
 	}
 	if err := loadStorage(&cfg, getenv); err != nil {
@@ -386,6 +391,35 @@ func loadEmail(cfg *Config, getenv func(string) string) error {
 			return fmt.Errorf("config: EMAIL_POLL_INTERVAL %q is not a duration between 15s and 1h", v)
 		}
 		cfg.Email.PollInterval = d
+	}
+	return nil
+}
+
+// AI configures the calls to the AI providers (spec 0040). Each company's providers and keys
+// are kept in the database, never here.
+type AI struct {
+	// AllowPrivateNetwork accepts providers in a private network (AI_ALLOW_PRIVATE_NETWORK,
+	// default false): a local Ollama or the fake provider of local runs.
+	AllowPrivateNetwork bool
+	// Timeout bounds one call (AI_TIMEOUT, default 30s, 5s to 5m).
+	Timeout time.Duration
+}
+
+func loadAI(cfg *Config, getenv func(string) string) error {
+	cfg.AI = AI{Timeout: 30 * time.Second}
+	if v := strings.TrimSpace(getenv("AI_ALLOW_PRIVATE_NETWORK")); v != "" {
+		b, err := strconv.ParseBool(v)
+		if err != nil {
+			return fmt.Errorf("config: AI_ALLOW_PRIVATE_NETWORK %q is not true or false", v)
+		}
+		cfg.AI.AllowPrivateNetwork = b
+	}
+	if v := strings.TrimSpace(getenv("AI_TIMEOUT")); v != "" {
+		d, err := time.ParseDuration(v)
+		if err != nil || d < 5*time.Second || d > 5*time.Minute {
+			return fmt.Errorf("config: AI_TIMEOUT %q is not a duration between 5s and 5m", v)
+		}
+		cfg.AI.Timeout = d
 	}
 	return nil
 }

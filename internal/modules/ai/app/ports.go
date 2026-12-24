@@ -1,0 +1,210 @@
+// Package app holds the use cases of the AI foundation (spec 0040): the settings of a company
+// (providers, models, features, limits, prompts), its usage and cost, and the actions an agent
+// runs in a conversation. A call to a provider never runs inside a database transaction.
+package app
+
+import (
+	"context"
+	"log/slog"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/Olmedo1996/omni/internal/modules/ai/domain"
+	"github.com/Olmedo1996/omni/internal/platform/clock"
+	"github.com/Olmedo1996/omni/internal/platform/id"
+)
+
+// Actor is the person of a request in their active company.
+type Actor struct {
+	TenantID, UserID uuid.UUID
+	Admin            bool
+}
+
+// Authorizer checks a request.
+type Authorizer interface {
+	// Manage needs ai.manage (admins).
+	Manage(ctx context.Context) (Actor, error)
+	// Member is any member of the company.
+	Member(ctx context.Context) (Actor, error)
+}
+
+// Conversations is what the actions need of the conversations module.
+type Conversations interface {
+	// Access confirms that the signed-in person may write in the conversation and returns
+	// their company and user; domain.ErrNotFound when they may not see it.
+	Access(ctx context.Context, conversation uuid.UUID) (tenant, user uuid.UUID, err error)
+	// Transcript reads the newest messages of a conversation in the transaction of ctx,
+	// without checking any permission.
+	Transcript(ctx context.Context, conversation uuid.UUID, limit int) (domain.Transcript, error)
+}
+
+// Tenants is what the module needs of tenancy.
+type Tenants interface {
+	// TimeZoneTx is the time zone of the company, in the transaction of ctx.
+	TimeZoneTx(ctx context.Context, tenant uuid.UUID) (*time.Location, error)
+}
+
+// TxRunner opens the transaction of the company of ctx (*tx.Runner).
+type TxRunner interface {
+	WithTenant(ctx context.Context, fn func(ctx context.Context) error) error
+	WithoutTenant(ctx context.Context, reason string, fn func(ctx context.Context) error) error
+}
+
+// Keyring seals the API keys at rest (*credcrypt.Keyring).
+type Keyring interface {
+	Seal(plaintext, aad []byte) ([]byte, int16, error)
+	Open(blob, aad []byte, keyID int16) ([]byte, error)
+}
+
+// Target is where a call goes: the provider, its key and the model.
+type Target struct {
+	Kind    domain.Kind
+	BaseURL string
+	Key     string
+	Model   string
+}
+
+// Answer is what a provider returned. Reported says the provider gave the tokens; otherwise
+// they are estimated.
+type Answer struct {
+	Text                      string
+	InputTokens, OutputTokens int
+	Reported                  bool
+	// Dimensions is the length of an embedding.
+	Dimensions int
+}
+
+// LLM calls the providers. Failures are a *domain.ProviderError or context.Canceled.
+type LLM interface {
+	Chat(ctx context.Context, t Target, msgs []domain.Message, maxTokens int) (Answer, error)
+	Embed(ctx context.Context, t Target, text string) (Answer, error)
+	Models(ctx context.Context, t Target) ([]string, error)
+}
+
+// Publisher announces in the transaction of ctx that the AI spending of the company changed
+// (it crossed a warning, or the budget changed).
+type Publisher interface {
+	UsageChanged(ctx context.Context) error
+}
+
+// SealedKey is the stored form of an API key.
+type SealedKey struct {
+	Ciphertext []byte
+	KeyID      int16
+}
+
+// Usage is one row of the ledger.
+type Usage struct {
+	ID             uuid.UUID
+	Feature        domain.Feature
+	ProviderID     *uuid.UUID
+	ProviderName   string
+	ProviderKind   domain.Kind
+	Model          string
+	UserID         *uuid.UUID
+	RuleID         *uuid.UUID
+	ConversationID *uuid.UUID
+	InputTokens    int
+	OutputTokens   int
+	Estimated      bool
+	CostE8         int64
+	Result         string
+	Duration       time.Duration
+	IdempotencyKey string
+	CreatedAt      time.Time
+}
+
+// UsageGroup is the total of a month for one provider, model, feature or person.
+type UsageGroup struct {
+	Key          string
+	Calls        int64
+	Failed       int64
+	InputTokens  int64
+	OutputTokens int64
+	CostE8       int64
+	Estimated    int64
+}
+
+// Group of the usage screen.
+const (
+	GroupProvider = "provider"
+	GroupModel    = "model"
+	GroupFeature  = "feature"
+	GroupUser     = "user"
+)
+
+// Prompt is a prompt a company changed.
+type Prompt struct {
+	Key       domain.PromptKey
+	Content   string
+	UpdatedBy *uuid.UUID
+	UpdatedAt time.Time
+}
+
+// Repository is the persistence of the module, in the transaction of ctx.
+type Repository interface {
+	ListProviders(ctx context.Context) ([]domain.Provider, error)
+	GetProvider(ctx context.Context, id uuid.UUID) (domain.Provider, *SealedKey, error)
+	// InsertProvider and UpdateProvider return domain.ErrNameTaken when the name is taken.
+	InsertProvider(ctx context.Context, tenant uuid.UUID, p domain.Provider, key *SealedKey, now time.Time) (domain.Provider, error)
+	// UpdateProvider saves p at version; setKey replaces the key with key (nil removes it).
+	// domain.ErrVersion when it changed.
+	UpdateProvider(ctx context.Context, p domain.Provider, setKey bool, key *SealedKey, version int32, now time.Time) (domain.Provider, error)
+	DeleteProvider(ctx context.Context, id uuid.UUID) error
+	// MarkProvider keeps the result of the last call: reason "" is a success.
+	MarkProvider(ctx context.Context, id uuid.UUID, reason string, now time.Time) error
+
+	ListModels(ctx context.Context) ([]domain.Model, error)
+	GetModel(ctx context.Context, id uuid.UUID) (domain.Model, error)
+	// InsertModel and UpdateModel return domain.ErrModelTaken when the provider has it.
+	InsertModel(ctx context.Context, tenant uuid.UUID, m domain.Model, now time.Time) (domain.Model, error)
+	UpdateModel(ctx context.Context, m domain.Model, version int32, now time.Time) (domain.Model, error)
+	DeleteModel(ctx context.Context, id uuid.UUID) error
+
+	// Settings returns the settings of the company, the defaults when it has none.
+	Settings(ctx context.Context, tenant uuid.UUID) (domain.Settings, error)
+	// SaveSettings writes them at version (0 the first time); domain.ErrVersion when it
+	// changed. It forgets the warnings sent, so a raised budget warns again.
+	SaveSettings(ctx context.Context, tenant uuid.UUID, s domain.Settings, version int32, now time.Time) (domain.Settings, error)
+	// MarkWarned records that the warning of a level (80 or 100) of month was sent; false
+	// when it already was.
+	MarkWarned(ctx context.Context, tenant uuid.UUID, level int, month string) (bool, error)
+
+	Prompts(ctx context.Context) ([]Prompt, error)
+	PutPrompt(ctx context.Context, tenant uuid.UUID, p Prompt) error
+	DeletePrompt(ctx context.Context, key domain.PromptKey) error
+
+	// SpentSince is the cost of the company's calls since a time, in 1e-8 USD.
+	SpentSince(ctx context.Context, since time.Time) (int64, error)
+	// CallsSince counts the successful calls of a person since a time.
+	CallsSince(ctx context.Context, user uuid.UUID, since time.Time) (int64, error)
+	// InsertUsage adds a row; false when its idempotency key was already used.
+	InsertUsage(ctx context.Context, tenant uuid.UUID, u Usage) (bool, error)
+	UsageByGroup(ctx context.Context, group string, from, to time.Time) ([]UsageGroup, error)
+	// TenantIDs lists every company (outside any company).
+	TenantIDs(ctx context.Context) ([]uuid.UUID, error)
+	// PurgeUsage deletes the company's rows older than before, at most limit.
+	PurgeUsage(ctx context.Context, before time.Time, limit int) (int64, error)
+}
+
+// Deps are the ports of the use cases.
+type Deps struct {
+	Auth          Authorizer
+	Tx            TxRunner
+	Repo          Repository
+	Conversations Conversations
+	Tenants       Tenants
+	Keyring       Keyring
+	LLM           LLM
+	Publisher     Publisher
+	Clock         clock.Clock
+	IDs           id.Generator
+	Logger        *slog.Logger
+}
+
+// Service holds the use cases.
+type Service struct{ d Deps }
+
+// NewService returns the use cases over d.
+func NewService(d Deps) *Service { return &Service{d: d} }
