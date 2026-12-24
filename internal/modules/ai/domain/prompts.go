@@ -13,10 +13,12 @@ const (
 	PromptReply    PromptKey = "reply"
 	PromptSummary  PromptKey = "summary"
 	PromptClassify PromptKey = "classify"
+	PromptCopilot  PromptKey = "copilot"
+	PromptFAQ      PromptKey = "faq"
 )
 
 // PromptKeys lists the prompts in the order the settings show them.
-var PromptKeys = []PromptKey{PromptImprove, PromptFix, PromptFriendly, PromptFormal, PromptShorter, PromptReply, PromptSummary, PromptClassify}
+var PromptKeys = []PromptKey{PromptImprove, PromptFix, PromptFriendly, PromptFormal, PromptShorter, PromptReply, PromptSummary, PromptCopilot, PromptFAQ, PromptClassify}
 
 // RewriteStyles are the prompt keys a rewrite of a draft takes.
 var RewriteStyles = []PromptKey{PromptImprove, PromptFix, PromptFriendly, PromptFormal, PromptShorter}
@@ -63,4 +65,10 @@ Write in the language of the conversation, in at most 6 short lines: what the cu
 Lines marked as internal notes are for the team only. Do not invent anything that is not in the conversation.`,
 	PromptClassify: `You classify a support conversation. Choose from the given tags only (at most 3, possibly none) the ones that describe what the customer wants, and a priority: none, low, medium, high or urgent.
 Answer only with JSON like {"tags":["billing"],"priority":"medium"}.`,
+	PromptCopilot: `You are the copilot of a support agent. The agent asks you about one customer conversation and the company's knowledge base, and you help them answer the customer.
+Answer the agent in the language the agent writes in, briefly and concretely. Base what you say about the company on the excerpts of the knowledge base and on the conversation only: when they do not have the answer, say so instead of guessing. Never invent prices, dates, links or policies.
+When the agent asks for a reply to the customer, write it ready to send, in the customer's language, with nothing around it. You may use simple Markdown (**bold**, lists).`,
+	PromptFAQ: `From this resolved support conversation, write one frequently asked question and its answer for the company's knowledge base, so other agents and the AI can reuse it.
+The question is what the customer wanted, in general terms and without their name or personal data. The answer is what solved it, as a short, general explanation that would help another customer. Write in the language of the conversation. Do not invent anything that is not in the conversation.
+Answer only with JSON like {"question":"...","answer":"..."}.`,
 }

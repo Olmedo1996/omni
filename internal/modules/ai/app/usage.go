@@ -60,6 +60,7 @@ func (s *Service) UsageSummary(ctx context.Context) (Summary, error) {
 			_, ok := st.Models[f]
 			out.Features[f] = ok
 		}
+		out.Features[domain.FeatureCopilot] = out.Features[domain.FeatureCopilot] || out.Features[domain.FeatureReply]
 		return nil
 	})
 	return out, err

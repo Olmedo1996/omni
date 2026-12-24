@@ -13,7 +13,7 @@ import { FormError } from '@omni/ui/components/form-alert';
 import { ActivityIcon, ArrowLeftIcon, CheckIcon, ChevronDownIcon, RotateCcwIcon, UserCheckIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { ConversationSummaryButton } from '@/modules/ai';
+import { ConversationFaqButton, ConversationSummaryButton } from '@/modules/ai';
 import { useCurrentUser } from '@/modules/identity';
 import { ConversationSlaMenu } from '@/modules/sla';
 import { useTeamMembers, useTeams } from '@/modules/teams';
@@ -119,6 +119,10 @@ export function ConversationHeader({
               lastSeenSeq: c.lastSeq,
             })
           }
+        />
+        <ConversationFaqButton
+          conversationId={c.id}
+          canCreate={resolved && (role === 'admin' || role === 'supervisor')}
         />
         <ConversationSlaMenu
           conversationId={c.id}

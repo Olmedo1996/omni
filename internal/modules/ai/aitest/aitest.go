@@ -114,9 +114,32 @@ type chatMessage struct {
 	Content string `json:"content"`
 }
 
-// answer writes what the fake replies to a system prompt and a user text.
-func answer(system, user string) string {
+// answer writes what the fake replies to a system prompt, the user text and the last message.
+func answer(system, user, last string) string {
 	switch {
+	case strings.Contains(system, "You are the copilot of a support agent"):
+		out := "Copilot: " + last
+		if i := strings.Index(system, "\n[1] "); i >= 0 {
+			title := system[i+len("\n[1] "):]
+			if j := strings.Index(title, "\n"); j >= 0 {
+				title = title[:j]
+			}
+			out += " (from " + title + ")"
+		}
+		return out
+	case strings.Contains(system, "From this resolved support conversation"):
+		q := "How can I get help?"
+		for _, l := range strings.Split(user, "\n") {
+			if strings.HasPrefix(l, "Customer") {
+				if k := strings.Index(l, ": "); k >= 0 {
+					q = strings.TrimSpace(l[k+2:])
+					break
+				}
+			}
+		}
+		b, _ := json.Marshal(map[string]any{"question": q, "answer": "This is how we solved it."})
+		return "```json\n" + string(b) + "\n```"
+
 	case strings.Contains(system, "You rewrite a draft"):
 		return "Rewritten: " + user
 	case strings.Contains(system, "Summarize this support conversation"):
@@ -175,15 +198,17 @@ func (f *Fake) openAIChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var system, user, all strings.Builder
+	last := ""
 	for _, m := range req.Messages {
 		all.WriteString(m.Content)
 		if m.Role == "system" {
 			system.WriteString(m.Content)
 		} else {
 			user.WriteString(m.Content)
+			last = m.Content
 		}
 	}
-	text := answer(system.String(), user.String())
+	text := answer(system.String(), user.String(), last)
 	out := map[string]any{"choices": []any{map[string]any{"message": map[string]any{"role": "assistant", "content": text}}}}
 	if !f.record(user.String()) {
 		out["usage"] = map[string]any{"prompt_tokens": tokens(all.String()), "completion_tokens": tokens(text)}
@@ -205,10 +230,12 @@ func (f *Fake) anthropic(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var user strings.Builder
+	last := ""
 	for _, m := range req.Messages {
 		user.WriteString(m.Content)
+		last = m.Content
 	}
-	text := answer(req.System, user.String())
+	text := answer(req.System, user.String(), last)
 	out := map[string]any{"content": []any{map[string]any{"type": "text", "text": text}}}
 	if !f.record(user.String()) {
 		out["usage"] = map[string]any{"input_tokens": tokens(req.System + user.String()), "output_tokens": tokens(text)}

@@ -4,7 +4,7 @@ import { expect, type Frame, type Page, test } from '@playwright/test';
 
 import { login, turnOffAutoAssign, uniqueEmail, useDemoCompany } from './helpers';
 
-// Journey of spec 0040 against the real backend and the fake AI provider of cmd/fakeai
+// Journey of specs 0040 and 0041 (copilot) against the real backend and the fake AI provider of cmd/fakeai
 // (make ai-fake), which answers like OpenAI. The backend runs with AI_ALLOW_PRIVATE_NETWORK=true.
 // A visitor of a small site starts a web chat so the agent has a conversation to work on.
 // Without the fake the journey is skipped.
@@ -35,7 +35,7 @@ async function choose(page: Page, label: string, option: string) {
   await page.getByRole('option', { name: option }).click();
 }
 
-test('an admin connects an AI provider, and an agent rewrites a draft, summarizes and sees the cost', async ({
+test('an admin connects an AI provider, and an agent rewrites a draft, summarizes, asks the copilot and sees the cost', async ({
   page,
   browser,
 }) => {
@@ -83,6 +83,7 @@ test('an admin connects an AI provider, and an agent rewrites a draft, summarize
   await page.getByRole('tab', { name: 'Funciones y límites' }).click();
   await choose(page, 'Reescribir borradores', `${model} · ${provider}`);
   await choose(page, 'Resumir conversaciones', `${model} · ${provider}`);
+  await choose(page, 'Copiloto', `${model} · ${provider}`);
   await page.getByRole('button', { name: 'Guardar' }).click();
   await expect(page.getByText('Cambios guardados.')).toBeVisible();
 
@@ -146,6 +147,19 @@ test('an admin connects an AI provider, and an agent rewrites a draft, summarize
     await expect(summary).toBeHidden();
     // The note's text shares its bubble with the «Nota interna» label.
     await expect(page.getByRole('log').getByText(/Summary: \d+ lines/)).toBeVisible();
+
+    // The copilot of the panel (spec 0041): a starter, then «Usar» proposes the answer in the
+    // composer, which still sends nothing by itself.
+    const copilot = page.getByRole('region', { name: 'Copiloto' });
+    await copilot.getByRole('button', { name: 'Sugerir respuesta' }).click();
+    const answer = copilot.getByTestId('copilot-answer');
+    await expect(answer).toContainText('Copilot: Sugiere una respuesta para el cliente.');
+    await answer.getByRole('button', { name: 'Usar' }).click();
+    await expect(page.getByTestId('ai-proposal')).toContainText('Copilot:');
+    await page.getByRole('button', { name: 'Reemplazar' }).click();
+    await expect(composer).toHaveValue(/^Copilot:/);
+    await copilot.getByRole('button', { name: 'Nuevo chat' }).click();
+    await expect(copilot.getByText('Pregúntale sobre esta conversación o la base de conocimiento.')).toBeVisible();
   } finally {
     await visitorContext.close();
     await new Promise((resolve) => server.close(resolve));
@@ -157,5 +171,6 @@ test('an admin connects an AI provider, and an agent rewrites a draft, summarize
   await page.getByRole('tab', { name: 'Función' }).click();
   await expect(page.getByRole('row', { name: /Reescribir/ })).toBeVisible();
   await expect(page.getByRole('row', { name: /Resumir/ })).toBeVisible();
+  await expect(page.getByRole('row', { name: /Copiloto/ })).toBeVisible();
   await expect(page.getByTestId('ai-usage-total')).not.toHaveText(/US\$\s?0,00\b|0,00\s?US\$/);
 });

@@ -89,10 +89,15 @@ func (m *Module) Mount(r chi.Router) {
 }
 
 // AddWorkers registers the daily purge of old usage.
-func (m *Module) AddWorkers(ws *jobs.Workers) { aijobs.AddPurgeWorker(ws, m.svc, m.logger) }
+func (m *Module) AddWorkers(ws *jobs.Workers) {
+	aijobs.AddPurgeWorker(ws, m.svc, m.logger)
+	aijobs.AddPurgeCopilotWorker(ws, m.svc, m.logger)
+}
 
 // PeriodicJobs are the module's scheduled jobs: the daily purge of usage older than 13 months.
-func PeriodicJobs() []*river.PeriodicJob { return []*river.PeriodicJob{aijobs.PurgePeriodicJob()} }
+func PeriodicJobs() []*river.PeriodicJob {
+	return []*river.PeriodicJob{aijobs.PurgePeriodicJob(), aijobs.PurgeCopilotPeriodicJob()}
+}
 
 // PurgeUsage deletes the usage older than 13 months of every company (the daily job).
 func (m *Module) PurgeUsage(ctx context.Context) (int64, error) { return m.svc.PurgeUsage(ctx) }
@@ -112,6 +117,14 @@ func (authAdapter) Manage(ctx context.Context) (app.Actor, error) {
 
 func (authAdapter) Member(ctx context.Context) (app.Actor, error) {
 	m, err := tenancy.Authorize(ctx, tenancy.PermConversationsRead)
+	if err != nil {
+		return app.Actor{}, err
+	}
+	return app.Actor{TenantID: m.TenantID, UserID: m.UserID, Admin: m.Role.Can(tenancy.PermAIManage)}, nil
+}
+
+func (authAdapter) ManageKnowledge(ctx context.Context) (app.Actor, error) {
+	m, err := tenancy.Authorize(ctx, tenancy.PermKnowledgeManage)
 	if err != nil {
 		return app.Actor{}, err
 	}
@@ -157,7 +170,7 @@ func (a conversationsAdapter) Transcript(ctx context.Context, id uuid.UUID, limi
 	if err != nil {
 		return domain.Transcript{}, err
 	}
-	out := domain.Transcript{Channel: t.Provider}
+	out := domain.Transcript{Channel: t.Provider, Resolved: t.Resolved}
 	if c, err := a.contacts.Get(ctx, t.ContactID); err == nil && c.ErasedAt == nil && c.Name != nil {
 		out.FirstName = domain.FirstName(*c.Name)
 	}

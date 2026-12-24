@@ -4,6 +4,7 @@ package postgres
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -257,6 +258,7 @@ func (Repo) Settings(ctx context.Context, tenant uuid.UUID) (domain.Settings, er
 		for f, id := range map[domain.Feature]*uuid.UUID{
 			domain.FeatureRewrite: r.RewriteModelID, domain.FeatureSummary: r.SummaryModelID, domain.FeatureReply: r.ReplyModelID,
 			domain.FeatureClassify: r.ClassifyModelID, domain.FeatureEmbedding: r.EmbeddingModelID,
+			domain.FeatureCopilot: r.CopilotModelID,
 		} {
 			if id != nil {
 				s.Models[f] = *id
@@ -293,14 +295,16 @@ func (Repo) SaveSettings(ctx context.Context, tenant uuid.UUID, s domain.Setting
 				TenantID: tenant, Enabled: s.Enabled, RewriteModelID: modelPtr(s.Models, domain.FeatureRewrite),
 				SummaryModelID: modelPtr(s.Models, domain.FeatureSummary), ReplyModelID: modelPtr(s.Models, domain.FeatureReply),
 				ClassifyModelID: modelPtr(s.Models, domain.FeatureClassify), EmbeddingModelID: modelPtr(s.Models, domain.FeatureEmbedding),
-				BudgetCents: budget, DailyCallsPerUser: s.DailyCallsPerUser, Now: now,
+				CopilotModelID: modelPtr(s.Models, domain.FeatureCopilot),
+				BudgetCents:    budget, DailyCallsPerUser: s.DailyCallsPerUser, Now: now,
 			})
 		}
 		return q.UpdateSettings(ctx, sqlcgen.UpdateSettingsParams{
 			Enabled: s.Enabled, RewriteModelID: modelPtr(s.Models, domain.FeatureRewrite),
 			SummaryModelID: modelPtr(s.Models, domain.FeatureSummary), ReplyModelID: modelPtr(s.Models, domain.FeatureReply),
 			ClassifyModelID: modelPtr(s.Models, domain.FeatureClassify), EmbeddingModelID: modelPtr(s.Models, domain.FeatureEmbedding),
-			BudgetCents: budget, DailyCallsPerUser: s.DailyCallsPerUser, Now: now, TenantID: tenant, Version: version,
+			CopilotModelID: modelPtr(s.Models, domain.FeatureCopilot),
+			BudgetCents:    budget, DailyCallsPerUser: s.DailyCallsPerUser, Now: now, TenantID: tenant, Version: version,
 		})
 	})
 	if errors.Is(err, domain.ErrNotFound) {
@@ -422,5 +426,99 @@ func (Repo) TenantIDs(ctx context.Context) ([]uuid.UUID, error) {
 func (Repo) PurgeUsage(ctx context.Context, before time.Time, limit int) (int64, error) {
 	return run(ctx, "purge usage", func(ctx context.Context, q *sqlcgen.Queries) (int64, error) {
 		return q.PurgeUsage(ctx, sqlcgen.PurgeUsageParams{Before: before, Lim: int32(limit)}) //nolint:gosec // a small constant
+	})
+}
+
+// sourceRef is how a source of a copilot answer is kept.
+type sourceRef struct {
+	ID    uuid.UUID `json:"id"`
+	Kind  string    `json:"kind"`
+	Title string    `json:"title"`
+	URL   string    `json:"url,omitempty"`
+}
+
+func encodeSources(s []app.Source) ([]byte, error) {
+	refs := make([]sourceRef, len(s))
+	for i, x := range s {
+		refs[i] = sourceRef{ID: x.ID, Kind: x.Kind, Title: x.Title, URL: x.URL}
+	}
+	return json.Marshal(refs)
+}
+
+func decodeSources(b []byte) []app.Source {
+	var refs []sourceRef
+	if len(b) == 0 || json.Unmarshal(b, &refs) != nil {
+		return nil
+	}
+	out := make([]app.Source, len(refs))
+	for i, r := range refs {
+		out[i] = app.Source{ID: r.ID, Kind: r.Kind, Title: r.Title, URL: r.URL}
+	}
+	return out
+}
+
+// CopilotAnswer implements app.Repository.
+func (Repo) CopilotAnswer(ctx context.Context, key string) (app.CopilotAnswer, error) {
+	return run(ctx, "copilot answer", func(ctx context.Context, q *sqlcgen.Queries) (app.CopilotAnswer, error) {
+		r, err := q.CopilotAnswer(ctx, key)
+		if err != nil {
+			return app.CopilotAnswer{}, err
+		}
+		return app.CopilotAnswer{Text: r.Content, Sources: decodeSources(r.Sources)}, nil
+	})
+}
+
+// CopilotTurns implements app.Repository.
+func (Repo) CopilotTurns(ctx context.Context, conversation, user uuid.UUID, limit int) ([]app.CopilotTurn, error) {
+	return run(ctx, "copilot turns", func(ctx context.Context, q *sqlcgen.Queries) ([]app.CopilotTurn, error) {
+		rows, err := q.ListCopilotTurns(ctx, sqlcgen.ListCopilotTurnsParams{ConversationID: conversation, UserID: user, Lim: int32(limit)}) //nolint:gosec // a small constant
+		if err != nil {
+			return nil, err
+		}
+		out := make([]app.CopilotTurn, len(rows))
+		for i, r := range rows {
+			out[i] = app.CopilotTurn{ID: r.ID, Role: r.Role, Content: r.Content, Sources: decodeSources(r.Sources), CreatedAt: r.CreatedAt}
+		}
+		return out, nil
+	})
+}
+
+// SaveCopilot implements app.Repository.
+func (Repo) SaveCopilot(ctx context.Context, tenant uuid.UUID, ex app.CopilotExchange, keep int) (bool, error) {
+	sources, err := encodeSources(ex.Answer.Sources)
+	if err != nil {
+		return false, err
+	}
+	return run(ctx, "save copilot", func(ctx context.Context, q *sqlcgen.Queries) (bool, error) {
+		n, err := q.InsertCopilotTurn(ctx, sqlcgen.InsertCopilotTurnParams{
+			ID: ex.QuestionID, TenantID: tenant, ConversationID: ex.ConversationID, UserID: ex.UserID,
+			Role: domain.RoleUser, Content: ex.Question, Sources: []byte("[]"), RequestKey: ex.RequestKey, CreatedAt: ex.AskedAt,
+		})
+		if err != nil || n == 0 {
+			return false, err
+		}
+		if _, err := q.InsertCopilotTurn(ctx, sqlcgen.InsertCopilotTurnParams{
+			ID: ex.AnswerID, TenantID: tenant, ConversationID: ex.ConversationID, UserID: ex.UserID,
+			Role: domain.RoleAssistant, Content: ex.Answer.Text, Sources: sources, RequestKey: ex.RequestKey, CreatedAt: ex.AnsweredAt,
+		}); err != nil {
+			return false, err
+		}
+		_, err = q.TrimCopilotTurns(ctx, sqlcgen.TrimCopilotTurnsParams{ConversationID: ex.ConversationID, UserID: ex.UserID, Keep: int32(keep)}) //nolint:gosec // a small constant
+		return err == nil, err
+	})
+}
+
+// ClearCopilot implements app.Repository.
+func (Repo) ClearCopilot(ctx context.Context, conversation, user uuid.UUID) error {
+	_, err := run(ctx, "clear copilot", func(ctx context.Context, q *sqlcgen.Queries) (int64, error) {
+		return q.ClearCopilotTurns(ctx, sqlcgen.ClearCopilotTurnsParams{ConversationID: conversation, UserID: user})
+	})
+	return err
+}
+
+// PurgeCopilot implements app.Repository.
+func (Repo) PurgeCopilot(ctx context.Context, before time.Time, limit int) (int64, error) {
+	return run(ctx, "purge copilot", func(ctx context.Context, q *sqlcgen.Queries) (int64, error) {
+		return q.PurgeCopilotTurns(ctx, sqlcgen.PurgeCopilotTurnsParams{Before: before, Lim: int32(limit)}) //nolint:gosec // a small constant
 	})
 }

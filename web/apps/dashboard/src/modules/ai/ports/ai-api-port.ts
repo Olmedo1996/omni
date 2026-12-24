@@ -1,4 +1,6 @@
 import type {
+  CopilotTurn,
+  FaqProposal,
   Model,
   ModelFields,
   Prompt,
@@ -46,4 +48,11 @@ export interface AiApiPort {
   ): Promise<string>;
   suggestReply(conversationId: string, requestId: string, signal?: AbortSignal): Promise<SuggestedReply>;
   summarize(conversationId: string, requestId: string, signal?: AbortSignal): Promise<string>;
+  /** The person's chat with the copilot about the conversation, oldest first (spec 0041). */
+  copilotHistory(conversationId: string): Promise<CopilotTurn[]>;
+  askCopilot(conversationId: string, message: string, requestId: string, signal?: AbortSignal): Promise<SuggestedReply>;
+  /** «Nuevo chat»: forgets the person's chat about the conversation. */
+  clearCopilot(conversationId: string): Promise<void>;
+  /** A FAQ written from a resolved conversation; nothing is saved. */
+  proposeFaq(conversationId: string, requestId: string, signal?: AbortSignal): Promise<FaqProposal>;
 }

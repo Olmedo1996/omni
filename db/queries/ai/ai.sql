@@ -70,22 +70,22 @@ DELETE FROM ai_models WHERE id = @id;
 
 -- name: GetSettings :one
 SELECT enabled, rewrite_model_id, summary_model_id, reply_model_id, classify_model_id, embedding_model_id,
-       (monthly_budget_usd IS NOT NULL)::boolean AS has_budget,
+       copilot_model_id, (monthly_budget_usd IS NOT NULL)::boolean AS has_budget,
        COALESCE(monthly_budget_usd * 100, 0)::bigint AS budget_cents, daily_calls_per_user, version
 FROM ai_settings WHERE tenant_id = @tenant_id;
 
 -- name: InsertSettings :one
 INSERT INTO ai_settings (tenant_id, enabled, rewrite_model_id, summary_model_id, reply_model_id, classify_model_id,
-                         embedding_model_id, monthly_budget_usd, daily_calls_per_user, updated_at)
+                         embedding_model_id, copilot_model_id, monthly_budget_usd, daily_calls_per_user, updated_at)
 VALUES (@tenant_id, @enabled, @rewrite_model_id, @summary_model_id, @reply_model_id, @classify_model_id,
-        @embedding_model_id, (sqlc.narg(budget_cents)::bigint)::numeric / 100, @daily_calls_per_user, @now)
+        @embedding_model_id, @copilot_model_id, (sqlc.narg(budget_cents)::bigint)::numeric / 100, @daily_calls_per_user, @now)
 ON CONFLICT (tenant_id) DO NOTHING
 RETURNING version;
 
 -- name: UpdateSettings :one
 UPDATE ai_settings SET enabled = @enabled, rewrite_model_id = @rewrite_model_id, summary_model_id = @summary_model_id,
     reply_model_id = @reply_model_id, classify_model_id = @classify_model_id, embedding_model_id = @embedding_model_id,
-    monthly_budget_usd = (sqlc.narg(budget_cents)::bigint)::numeric / 100, daily_calls_per_user = @daily_calls_per_user,
+    copilot_model_id = @copilot_model_id, monthly_budget_usd = (sqlc.narg(budget_cents)::bigint)::numeric / 100, daily_calls_per_user = @daily_calls_per_user,
     warned_80_month = NULL, warned_100_month = NULL, version = version + 1, updated_at = @now
 WHERE tenant_id = @tenant_id AND version = @version
 RETURNING version;
@@ -151,4 +151,38 @@ SELECT id FROM tenants ORDER BY id;
 -- name: PurgeUsage :execrows
 DELETE FROM ai_usage u WHERE u.id IN (
     SELECT o.id FROM ai_usage o WHERE o.created_at < @before ORDER BY o.created_at LIMIT @lim
+);
+
+-- name: CopilotAnswer :one
+-- The answer a request already got (a retry of the request).
+SELECT content, sources FROM copilot_turns
+WHERE request_key = @request_key AND role = 'assistant';
+
+-- name: ListCopilotTurns :many
+-- The newest turns of a person about a conversation, oldest first.
+SELECT t.id, t.role, t.content, t.sources, t.created_at FROM (
+    SELECT o.id, o.role, o.content, o.sources, o.created_at FROM copilot_turns o
+    WHERE o.conversation_id = @conversation_id AND o.user_id = @user_id
+    ORDER BY o.created_at DESC LIMIT @lim
+) t ORDER BY t.created_at;
+
+-- name: InsertCopilotTurn :execrows
+INSERT INTO copilot_turns (id, tenant_id, conversation_id, user_id, role, content, sources, request_key, created_at)
+VALUES (@id, @tenant_id, @conversation_id, @user_id, @role, @content, @sources, @request_key, @created_at)
+ON CONFLICT (tenant_id, request_key, role) DO NOTHING;
+
+-- name: TrimCopilotTurns :execrows
+-- Keeps the newest turns of a person about a conversation.
+DELETE FROM copilot_turns c WHERE c.id IN (
+    SELECT o.id FROM copilot_turns o
+    WHERE o.conversation_id = @conversation_id AND o.user_id = @user_id
+    ORDER BY o.created_at DESC OFFSET @keep
+);
+
+-- name: ClearCopilotTurns :execrows
+DELETE FROM copilot_turns WHERE conversation_id = @conversation_id AND user_id = @user_id;
+
+-- name: PurgeCopilotTurns :execrows
+DELETE FROM copilot_turns c WHERE c.id IN (
+    SELECT o.id FROM copilot_turns o WHERE o.created_at < @before ORDER BY o.created_at LIMIT @lim
 );

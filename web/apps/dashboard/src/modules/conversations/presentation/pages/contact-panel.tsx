@@ -8,6 +8,7 @@ import { Link } from '@tanstack/react-router';
 import { MailIcon, PhoneIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import { ConversationCopilot } from '@/modules/ai';
 import { AttributesSection } from '@/modules/attributes';
 import { CONTACTS_KEY, contactDisplayName, useContact } from '@/modules/contacts';
 import { useCurrentUser } from '@/modules/identity';
@@ -17,6 +18,7 @@ import { usePanelSection } from '@/shared/preferences/panel-sections';
 import { type Conversation, PRIORITIES, type Priority } from '../../domain/conversation';
 import { PanelSection } from '../components/panel-section';
 import { TagsEditor } from '../components/tags-editor';
+import { offerToComposer } from '../hooks/composer-offer';
 import { useSetPriority, useSetTags, useSetTeam } from '../hooks/mutations';
 import { CONVERSATIONS_KEY, useContactConversations, useTagSuggestions } from '../hooks/queries';
 import { ageText } from '../view-models/age';
@@ -25,9 +27,9 @@ import { errorMessage } from '../view-models/messages';
 import { TeamSelect } from './team-select';
 
 /**
- * The right column of the open conversation (spec 0015 §9, specs 0018, 0019 and 0039): the
- * contact, the actions on the conversation (team, priority, tags), its attributes, macros, the
- * contact's other conversations and its information. Each section folds, and the panel remembers
+ * The right column of the open conversation (spec 0015 §9, specs 0018, 0019, 0039 and 0041): the
+ * contact, the copilot, the actions on the conversation (team, priority, tags), its attributes,
+ * macros, the contact's other conversations and its information. Each section folds, and the panel remembers
  * it for the person on this device.
  */
 export function ContactPanel({ conversation, onResolved }: { conversation: Conversation; onResolved?: () => void }) {
@@ -35,12 +37,30 @@ export function ContactPanel({ conversation, onResolved }: { conversation: Conve
   return (
     <div className="flex flex-col divide-y">
       <ContactSection contactId={conversation.contactId} user={user} />
+      <CopilotSection key={conversation.id} c={conversation} user={user} />
       <ActionsSection c={conversation} user={user} />
       <ConversationAttributes c={conversation} user={user} />
       <ConversationMacros key={conversation.id} conversationId={conversation.id} onResolved={onResolved} />
       <PreviousSection c={conversation} user={user} />
       <InformationSection c={conversation} user={user} />
     </div>
+  );
+}
+
+/** The copilot (spec 0041 §9): «Usar» proposes its answer in the composer of this conversation. */
+function CopilotSection({ c, user }: { c: Conversation; user: string }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = usePanelSection(user, 'copilot');
+  return (
+    <ConversationCopilot
+      conversationId={c.id}
+      onUse={(text, sources) => offerToComposer(c.id, text, sources)}
+      frame={(body) => (
+        <PanelSection title={t('conversations.panel.copilot')} open={open} onOpenChange={setOpen}>
+          {body}
+        </PanelSection>
+      )}
+    />
   );
 }
 

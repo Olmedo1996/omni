@@ -37,7 +37,7 @@ func aiModule() Module {
 	model := Ref(func(c Company) uuid.UUID { return c.AIModelID })
 	conversation := Ref(func(c Company) uuid.UUID { return c.ConversationID })
 	featureModels, featureRejections := map[string]Ref{}, map[string]Rejection{}
-	for _, f := range []string{"rewrite", "summary", "reply", "classify", "embedding"} {
+	for _, f := range []string{"rewrite", "summary", "reply", "copilot", "classify", "embedding"} {
 		featureModels["models."+f] = model
 		if f == "embedding" {
 			featureModels["models."+f] = Ref(func(c Company) uuid.UUID { return c.AIEmbeddingModelID })
@@ -84,13 +84,21 @@ func aiModule() Module {
 			}},
 			{ID: "aiSuggestReply", Class: Tenant, PathIDs: map[string]Ref{"id": conversation}, Body: request},
 			{ID: "aiSummarize", Class: Tenant, PathIDs: map[string]Ref{"id": conversation}, Body: request},
+			{ID: "aiCopilotHistory", Class: Tenant, PathIDs: map[string]Ref{"id": conversation}},
+			{ID: "aiCopilotAsk", Class: Tenant, PathIDs: map[string]Ref{"id": conversation}, Body: func(c Company) map[string]any {
+				return map[string]any{"message": "What does the customer want? " + c.Mark, "request_id": id.New().String()}
+			}},
+			{ID: "aiCopilotClear", Class: Tenant, PathIDs: map[string]Ref{"id": conversation}},
+			{ID: "aiProposeFAQ", Class: Tenant, PathIDs: map[string]Ref{"id": Ref(func(c Company) uuid.UUID { return c.ResolvedConversationID })}, Body: request},
 		},
-		Jobs: []Job{{Kind: "ai.purge_usage", Class: SystemJob}},
+		Jobs: []Job{{Kind: "ai.purge_usage", Class: SystemJob}, {Kind: "ai.purge_copilot", Class: SystemJob}},
 	}
 }
 
 // seedAI gives the company a provider with its key sealed, a chat model with prices that the
-// writing features use, an embedding model, a changed prompt and one call of usage.
+// writing features use, an embedding model, a changed prompt, one call of usage, a question
+// of the administrator to the copilot with its answer, and a customer line in the resolved
+// conversation (a FAQ is made from it).
 func seedAI(e *testkit.Env, c *Company) {
 	c.AIProviderID, c.AIModelID, c.AIEmbeddingModelID = id.New(), id.New(), id.New()
 	key, keyID, err := e.Cfg.Keyring.Seal([]byte(aitest.Key), credcrypt.AAD(c.ID, c.AIProviderID, domain.KeyPurpose))
@@ -111,4 +119,13 @@ func seedAI(e *testkit.Env, c *Company) {
 		conversation_id, input_tokens, output_tokens, cost_usd, result, idempotency_key)
 		VALUES ($1, $2, now(), 'rewrite', $3, $4, 'openai_compatible', 'fake-chat', $5, $6, 10, 5, 0.000012, 'ok', $7)`,
 		id.New(), c.ID, c.AIProviderID, c.Mark+" provider", c.AdminID, c.ConversationID, "seed-"+c.Mark)
+	key2 := "copilot:seed-" + c.Mark
+	e.Exec(`INSERT INTO copilot_turns (id, tenant_id, conversation_id, user_id, role, content, request_key, created_at)
+		VALUES ($1, $2, $3, $4, 'user', $5, $6, now() - interval '1 minute')`, id.New(), c.ID, c.ConversationID, c.AdminID, "Question "+c.Mark, key2)
+	e.Exec(`INSERT INTO copilot_turns (id, tenant_id, conversation_id, user_id, role, content, sources, request_key, created_at)
+		VALUES ($1, $2, $3, $4, 'assistant', $5, $6, $7, now())`, id.New(), c.ID, c.ConversationID, c.AdminID, "Answer "+c.Mark,
+		`[{"id":"`+id.New().String()+`","kind":"faq","title":"`+c.Mark+` faq"}]`, key2)
+	e.Exec(`INSERT INTO messages (id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, client_message_id, delivery_status)
+		VALUES ($1, $2, $3, 1, 'incoming', 'message', $4, 'contact', $5, 'none')`, id.New(), c.ID, c.ResolvedConversationID, "How do I pay? "+c.Mark, "iso-ai-"+c.Mark)
+	e.Exec(`UPDATE conversations SET last_seq = 1 WHERE id = $1`, c.ResolvedConversationID)
 }

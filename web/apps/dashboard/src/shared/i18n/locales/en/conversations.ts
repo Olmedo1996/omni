@@ -217,6 +217,7 @@ export const conversations = {
   },
   panel: {
     previous: 'Previous conversations',
+    copilot: 'Copilot',
     previousNone: 'This contact has no other conversations you can see.',
     previousError: 'Could not load their other conversations.',
     actions: 'Conversation actions',

@@ -5,8 +5,8 @@ AIProviderKind:
 
 AIFeature:
   type: string
-  description: 'What the AI is used for. test is the Test button of a model.'
-  enum: [rewrite, summary, reply, classify, embedding, test]
+  description: 'What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041).'
+  enum: [rewrite, summary, reply, copilot, classify, embedding, test]
 
 AIModelPurpose:
   type: string
@@ -204,6 +204,11 @@ AIFeatureModels:
       type: string
       format: uuid
       nullable: true
+    copilot:
+      type: string
+      format: uuid
+      nullable: true
+      description: 'Without it the copilot uses the model of reply.'
     classify:
       type: string
       format: uuid
@@ -240,7 +245,7 @@ AISettings:
 
 AIPromptKey:
   type: string
-  enum: [improve, fix, friendly, formal, shorter, reply, summary, classify]
+  enum: [improve, fix, friendly, formal, shorter, reply, summary, copilot, faq, classify]
 
 AIPrompt:
   type: object
@@ -294,14 +299,16 @@ AIUsageSummary:
       type: boolean
     features:
       type: object
-      description: 'Which features have a model.'
-      required: [rewrite, summary, reply, classify, embedding]
+      description: 'Which features have a model (copilot also when only reply has one).'
+      required: [rewrite, summary, reply, copilot, classify, embedding]
       properties:
         rewrite:
           type: boolean
         summary:
           type: boolean
         reply:
+          type: boolean
+        copilot:
           type: boolean
         classify:
           type: boolean
@@ -417,3 +424,70 @@ AIText:
   properties:
     text:
       type: string
+
+AICopilotRequest:
+  type: object
+  required: [message]
+  properties:
+    message:
+      type: string
+      minLength: 1
+      maxLength: 2000
+    request_id:
+      type: string
+      maxLength: 64
+
+AICopilotAnswer:
+  type: object
+  description: 'What the copilot answered and the pieces of the knowledge base it used (spec 0041).'
+  required: [text, sources]
+  properties:
+    text:
+      type: string
+    sources:
+      type: array
+      maxItems: 8
+      items:
+        $ref: '#/AIReplySource'
+
+AICopilotTurn:
+  type: object
+  required: [id, role, content, sources, created_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    role:
+      type: string
+      enum: [user, assistant]
+    content:
+      type: string
+    sources:
+      type: array
+      items:
+        $ref: '#/AIReplySource'
+    created_at:
+      type: string
+      format: date-time
+
+AICopilotHistory:
+  type: object
+  description: 'The newest 20 turns of the signed-in person about the conversation, oldest first; kept 30 days.'
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/AICopilotTurn'
+
+AIFAQProposal:
+  type: object
+  description: 'A FAQ the AI wrote from a resolved conversation; nothing is saved until the person saves it as a FAQ of the knowledge base.'
+  required: [question, answer]
+  properties:
+    question:
+      type: string
+      maxLength: 500
+    answer:
+      type: string
+      maxLength: 5000

@@ -27,6 +27,9 @@ type Authorizer interface {
 	Manage(ctx context.Context) (Actor, error)
 	// Member is any member of the company.
 	Member(ctx context.Context) (Actor, error)
+	// ManageKnowledge needs knowledge.manage (admins and supervisors), to make a FAQ from a
+	// conversation (spec 0041).
+	ManageKnowledge(ctx context.Context) (Actor, error)
 }
 
 // Conversations is what the actions need of the conversations module.
@@ -188,6 +191,44 @@ type Repository interface {
 	TenantIDs(ctx context.Context) ([]uuid.UUID, error)
 	// PurgeUsage deletes the company's rows older than before, at most limit.
 	PurgeUsage(ctx context.Context, before time.Time, limit int) (int64, error)
+
+	// CopilotAnswer is the answer a request of the copilot already got; domain.ErrNotFound
+	// when it got none.
+	CopilotAnswer(ctx context.Context, key string) (CopilotAnswer, error)
+	// CopilotTurns are the newest turns of a person about a conversation, oldest first.
+	CopilotTurns(ctx context.Context, conversation, user uuid.UUID, limit int) ([]CopilotTurn, error)
+	// SaveCopilot keeps a question and its answer and drops the person's turns beyond keep;
+	// false when the request was already saved.
+	SaveCopilot(ctx context.Context, tenant uuid.UUID, ex CopilotExchange, keep int) (bool, error)
+	// ClearCopilot deletes the person's turns about a conversation.
+	ClearCopilot(ctx context.Context, conversation, user uuid.UUID) error
+	// PurgeCopilot deletes the company's turns older than before, at most limit.
+	PurgeCopilot(ctx context.Context, before time.Time, limit int) (int64, error)
+}
+
+// CopilotAnswer is what the copilot answered and the sources it used (never their text).
+type CopilotAnswer struct {
+	Text    string
+	Sources []Source
+}
+
+// CopilotTurn is one kept message of the copilot chat.
+type CopilotTurn struct {
+	ID        uuid.UUID
+	Role      string
+	Content   string
+	Sources   []Source
+	CreatedAt time.Time
+}
+
+// CopilotExchange is a question of a person to the copilot and its answer.
+type CopilotExchange struct {
+	QuestionID, AnswerID   uuid.UUID
+	ConversationID, UserID uuid.UUID
+	Question               string
+	Answer                 CopilotAnswer
+	RequestKey             string
+	AskedAt, AnsweredAt    time.Time
 }
 
 // Deps are the ports of the use cases.

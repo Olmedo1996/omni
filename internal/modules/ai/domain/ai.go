@@ -88,12 +88,15 @@ const (
 	FeatureReply     Feature = "reply"
 	FeatureClassify  Feature = "classify"
 	FeatureEmbedding Feature = "embedding"
+	// FeatureCopilot is the copilot of a conversation and the FAQ made from one (spec 0041).
+	// Without its own model it uses the model of suggested replies.
+	FeatureCopilot Feature = "copilot"
 	// FeatureTest is the "Test" button of a provider; it is recorded but has no model setting.
 	FeatureTest Feature = "test"
 )
 
 // Features are the features with a model setting, in the order the settings show them.
-var Features = []Feature{FeatureRewrite, FeatureSummary, FeatureReply, FeatureClassify, FeatureEmbedding}
+var Features = []Feature{FeatureRewrite, FeatureSummary, FeatureReply, FeatureCopilot, FeatureClassify, FeatureEmbedding}
 
 // Purpose is what a model is for: chat (text) or embeddings.
 type Purpose string

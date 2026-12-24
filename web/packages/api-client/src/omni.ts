@@ -9,6 +9,10 @@
  */
 import type {
   AIActionRequest,
+  AICopilotAnswer,
+  AICopilotHistory,
+  AICopilotRequest,
+  AIFAQProposal,
   AIModel,
   AIModelList,
   AIPromptKey,
@@ -13706,6 +13710,284 @@ export const aiSummarize = async (id: string,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(aIActionRequest)
+  }
+);}
+
+
+
+export type aiProposeFAQResponse200 = {
+  data: AIFAQProposal
+  status: 200
+}
+
+export type aiProposeFAQResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type aiProposeFAQResponse402 = {
+  data: AIUnavailableResponse
+  status: 402
+}
+
+export type aiProposeFAQResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type aiProposeFAQResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type aiProposeFAQResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type aiProposeFAQResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type aiProposeFAQResponse424 = {
+  data: AIUnavailableResponse
+  status: 424
+}
+
+export type aiProposeFAQResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type aiProposeFAQResponseSuccess = (aiProposeFAQResponse200) & {
+  headers: Headers;
+};
+export type aiProposeFAQResponseError = (aiProposeFAQResponse401 | aiProposeFAQResponse402 | aiProposeFAQResponse403 | aiProposeFAQResponse404 | aiProposeFAQResponse409 | aiProposeFAQResponse422 | aiProposeFAQResponse424 | aiProposeFAQResponse429) & {
+  headers: Headers;
+};
+
+export type aiProposeFAQResponse = (aiProposeFAQResponseSuccess | aiProposeFAQResponseError)
+
+export const getAiProposeFAQUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/ai/faq`
+}
+
+/**
+ * Needs knowledge.manage (admins and supervisors) and access to the conversation. Uses the model of the copilot. Nothing is saved: the person reviews the proposal and saves it with POST /knowledge/sources. Requires X-CSRF-Token.
+ * @summary Write a FAQ from a resolved conversation with AI
+ */
+export const aiProposeFAQ = async (id: string,
+    aIActionRequest?: AIActionRequest, options?: Parameters<typeof customFetch>[1]): Promise<aiProposeFAQResponse> => {
+
+  return customFetch<aiProposeFAQResponse>(getAiProposeFAQUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(aIActionRequest)
+  }
+);}
+
+
+
+export type aiCopilotHistoryResponse200 = {
+  data: AICopilotHistory
+  status: 200
+}
+
+export type aiCopilotHistoryResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type aiCopilotHistoryResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type aiCopilotHistoryResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type aiCopilotHistoryResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type aiCopilotHistoryResponseSuccess = (aiCopilotHistoryResponse200) & {
+  headers: Headers;
+};
+export type aiCopilotHistoryResponseError = (aiCopilotHistoryResponse401 | aiCopilotHistoryResponse403 | aiCopilotHistoryResponse404 | aiCopilotHistoryResponse409) & {
+  headers: Headers;
+};
+
+export type aiCopilotHistoryResponse = (aiCopilotHistoryResponseSuccess | aiCopilotHistoryResponseError)
+
+export const getAiCopilotHistoryUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/copilot`
+}
+
+/**
+ * Any person who may write in the conversation; each person sees only their own chat.
+ * @summary The copilot chat of a conversation
+ */
+export const aiCopilotHistory = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<aiCopilotHistoryResponse> => {
+
+  return customFetch<aiCopilotHistoryResponse>(getAiCopilotHistoryUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type aiCopilotAskResponse200 = {
+  data: AICopilotAnswer
+  status: 200
+}
+
+export type aiCopilotAskResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type aiCopilotAskResponse402 = {
+  data: AIUnavailableResponse
+  status: 402
+}
+
+export type aiCopilotAskResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type aiCopilotAskResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type aiCopilotAskResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type aiCopilotAskResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type aiCopilotAskResponse424 = {
+  data: AIUnavailableResponse
+  status: 424
+}
+
+export type aiCopilotAskResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type aiCopilotAskResponseSuccess = (aiCopilotAskResponse200) & {
+  headers: Headers;
+};
+export type aiCopilotAskResponseError = (aiCopilotAskResponse401 | aiCopilotAskResponse402 | aiCopilotAskResponse403 | aiCopilotAskResponse404 | aiCopilotAskResponse409 | aiCopilotAskResponse422 | aiCopilotAskResponse424 | aiCopilotAskResponse429) & {
+  headers: Headers;
+};
+
+export type aiCopilotAskResponse = (aiCopilotAskResponseSuccess | aiCopilotAskResponseError)
+
+export const getAiCopilotAskUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/copilot`
+}
+
+/**
+ * Any person who may write in the conversation. The copilot reads the last 40 messages (internal notes included), the person's earlier turns and what the knowledge base says (spec 0041); it only answers: nothing is sent or changed. A retry with the same request_id returns the same answer. Requires X-CSRF-Token.
+ * @summary Ask the copilot about a conversation
+ */
+export const aiCopilotAsk = async (id: string,
+    aICopilotRequest: AICopilotRequest, options?: Parameters<typeof customFetch>[1]): Promise<aiCopilotAskResponse> => {
+
+  return customFetch<aiCopilotAskResponse>(getAiCopilotAskUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(aICopilotRequest)
+  }
+);}
+
+
+
+export type aiCopilotClearResponse204 = {
+  data: void
+  status: 204
+}
+
+export type aiCopilotClearResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type aiCopilotClearResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type aiCopilotClearResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type aiCopilotClearResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type aiCopilotClearResponseSuccess = (aiCopilotClearResponse204) & {
+  headers: Headers;
+};
+export type aiCopilotClearResponseError = (aiCopilotClearResponse401 | aiCopilotClearResponse403 | aiCopilotClearResponse404 | aiCopilotClearResponse409) & {
+  headers: Headers;
+};
+
+export type aiCopilotClearResponse = (aiCopilotClearResponseSuccess | aiCopilotClearResponseError)
+
+export const getAiCopilotClearUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/copilot`
+}
+
+/**
+ * Forgets the signed-in person's chat about the conversation. Requires X-CSRF-Token.
+ * @summary Start a new copilot chat
+ */
+export const aiCopilotClear = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<aiCopilotClearResponse> => {
+
+  return customFetch<aiCopilotClearResponse>(getAiCopilotClearUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
   }
 );}
 

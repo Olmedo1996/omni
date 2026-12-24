@@ -20,7 +20,9 @@ type Line struct {
 type Transcript struct {
 	Channel   string
 	FirstName string
-	Lines     []Line
+	// Resolved says the conversation is resolved.
+	Resolved bool
+	Lines    []Line
 }
 
 // Message is one message of a chat request.
