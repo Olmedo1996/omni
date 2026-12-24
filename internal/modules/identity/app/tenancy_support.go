@@ -130,6 +130,9 @@ func (s *Service) CreateOrClaimUserTx(ctx context.Context, nu NewUser, p Prepare
 	if err := s.d.Sessions.RevokeAllExcept(ctx, got.ID, uuid.Nil, now); err != nil {
 		return uuid.Nil, err
 	}
+	if _, err := s.d.MFA.DeleteDevices(ctx, got.ID, uuid.Nil); err != nil {
+		return uuid.Nil, err
+	}
 	return got.ID, s.d.Tokens.InvalidateUnused(ctx, got.ID, domain.PurposePasswordReset, now)
 }
 

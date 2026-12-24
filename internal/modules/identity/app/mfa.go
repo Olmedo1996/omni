@@ -65,6 +65,12 @@ func (s *Service) MFAStatus(ctx context.Context, a Authenticated) (domain.MFASta
 		}
 		return err
 	})
+	if err == nil && s.d.Passkeys != nil {
+		err = s.global(ctx, "mfa.status.passkeys", func(ctx context.Context) (err error) {
+			st.Passkeys, err = s.d.Passkeys.Count(ctx, a.UserID)
+			return err
+		})
+	}
 	if err != nil {
 		return st, err
 	}
@@ -321,7 +327,20 @@ func (s *Service) DisableMFA(ctx context.Context, a Authenticated, password, cod
 		return err
 	}
 	if len(req) > 0 {
-		return domain.ErrMFARequiredByTenant
+		// Spec 0046: a passkey also gives the two steps a company requires.
+		n := 0
+		if s.d.Passkeys != nil {
+			err = s.global(ctx, "mfa.disable.passkeys", func(ctx context.Context) (err error) {
+				n, err = s.d.Passkeys.Count(ctx, a.UserID)
+				return err
+			})
+		}
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return domain.ErrMFARequiredByTenant
+		}
 	}
 	step, backupHash, err := s.checkFactor(ctx, a.UserID, code, backupCode)
 	if err != nil {
@@ -425,9 +444,39 @@ type LoginMFAResult struct {
 // Errors: domain.ErrMFAChallengeExpired (401: sign in again), domain.ErrInvalidMFACode
 // (401), *domain.RateLimitedError (429).
 func (s *Service) LoginMFA(ctx context.Context, challenge, code, backupCode string, c Client) (LoginMFAResult, error) {
-	res, err := s.loginMFA(ctx, challenge, code, backupCode, c)
+	return s.finishLoginMFA(ctx, challenge, mfaAnswer{code: code, backupCode: backupCode}, c)
+}
+
+// LoginMFAPasskey finishes a login with a passkey of the person (spec 0046): token and
+// response are the ceremony StartPasskeyLogin began for this challenge and the browser's
+// answer. Errors as LoginMFA, plus domain.ErrPasskeyInvalid (401) and
+// domain.ErrUserVerificationRequired (422).
+func (s *Service) LoginMFAPasskey(ctx context.Context, challenge, token string, response []byte, c Client) (LoginMFAResult, error) {
+	res, err := s.finishLoginMFA(ctx, challenge, mfaAnswer{passkeyToken: token, passkeyResponse: response}, c)
+	if errors.Is(err, domain.ErrPasskeyCloned) {
+		err = domain.ErrPasskeyInvalid
+	}
+	return res, err
+}
+
+// mfaAnswer is what the person gave at the second step: a code of the app, a backup code
+// or a passkey.
+type mfaAnswer struct {
+	code, backupCode string
+	passkeyToken     string
+	passkeyResponse  []byte
+}
+
+func (a mfaAnswer) passkey() bool { return a.passkeyToken != "" || a.passkeyResponse != nil }
+
+func (s *Service) finishLoginMFA(ctx context.Context, challenge string, ans mfaAnswer, c Client) (LoginMFAResult, error) {
+	res, err := s.loginMFA(ctx, challenge, ans, c)
 	result := "ok"
 	switch {
+	case errors.Is(err, domain.ErrPasskeyCloned):
+		result = "passkey_counter_went_back"
+	case errors.Is(err, domain.ErrPasskeyInvalid), errors.Is(err, domain.ErrUserVerificationRequired):
+		result = "passkey_invalid"
 	case errors.Is(err, domain.ErrMFAChallengeExpired):
 		result = "expired"
 	case errors.Is(err, domain.ErrInvalidMFACode):
@@ -442,7 +491,7 @@ func (s *Service) LoginMFA(ctx context.Context, challenge, code, backupCode stri
 	return res, err
 }
 
-func (s *Service) loginMFA(ctx context.Context, challenge, code, backupCode string, c Client) (LoginMFAResult, error) {
+func (s *Service) loginMFA(ctx context.Context, challenge string, ans mfaAnswer, c Client) (LoginMFAResult, error) {
 	if err := s.limit(ctx, [2]string{PolicyMFAVerifyIP, ipValue(c.IP)}); err != nil {
 		return LoginMFAResult{}, err
 	}
@@ -463,13 +512,22 @@ func (s *Service) loginMFA(ctx context.Context, challenge, code, backupCode stri
 	enroll := ch.Mode == domain.ChallengeEnroll
 	var step int64
 	var backupHash []byte
-	if enroll {
-		if code == "" {
+	var pk verifiedLogin
+	switch {
+	case ans.passkey() && enroll:
+		// Nothing to check a passkey against: the person has no second step yet.
+		err = domain.ErrPasskeyInvalid
+	case ans.passkey():
+		if err = s.passkeysReady(); err == nil {
+			pk, err = s.verifyPasskeyLogin(ctx, ans.passkeyToken, ans.passkeyResponse, domain.PurposeSecondStep, ch.UserID)
+		}
+	case enroll:
+		if ans.code == "" {
 			return LoginMFAResult{}, domain.FieldErr("code", domain.CodeRequired)
 		}
-		step, err = s.matchCode(ctx, ch.UserID, code, false)
-	} else {
-		step, backupHash, err = s.checkFactor(ctx, ch.UserID, code, backupCode)
+		step, err = s.matchCode(ctx, ch.UserID, ans.code, false)
+	default:
+		step, backupHash, err = s.checkFactor(ctx, ch.UserID, ans.code, ans.backupCode)
 	}
 	if errors.Is(err, domain.ErrMFANotPending) || errors.Is(err, domain.ErrMFANotEnabled) || errors.Is(err, domain.ErrMFAAlreadyEnabled) {
 		err = domain.ErrMFAChallengeExpired // the state changed since the password: start over
@@ -511,11 +569,16 @@ func (s *Service) loginMFA(ctx context.Context, challenge, code, backupCode stri
 		if user, err = s.d.Users.GetByID(ctx, ch.UserID); err != nil {
 			return err
 		}
-		if enroll {
+		switch {
+		case enroll:
 			if out.BackupCodes, err = s.enableTx(ctx, user, step); err != nil {
 				return err
 			}
-		} else {
+		case ans.passkey():
+			if err := s.usePasskeyTx(ctx, pk); err != nil {
+				return err
+			}
+		default:
 			if usedBackup, err = s.useFactorTx(ctx, ch.UserID, step, backupHash); err != nil {
 				return err
 			}
@@ -525,10 +588,19 @@ func (s *Service) loginMFA(ctx context.Context, challenge, code, backupCode stri
 				}
 			}
 		}
+		if c.Remember {
+			if out.DeviceToken, err = s.rememberDeviceTx(ctx, user.ID, c.UserAgent); err != nil {
+				return err
+			}
+		}
 		return s.d.Sessions.Insert(ctx, NewSession{ID: sessionID, TokenHash: tokenHash, UserID: user.ID, UserAgent: c.UserAgent, IP: c.IP}, s.now())
 	})
 	if err != nil {
 		return LoginMFAResult{User: domain.User{ID: ch.UserID}}, err
+	}
+	if out.DeviceToken != "" {
+		count(ctx, trustedDeviceTotal, attribute.String("result", "remembered"))
+		s.securityEvent(ctx, "trusted_device", "remembered", user.ID, sessionID, IPKey(s.d.LogKey, c.IP))
 	}
 	if usedBackup {
 		count(ctx, mfaBackupUsedTotal)
@@ -536,7 +608,7 @@ func (s *Service) loginMFA(ctx context.Context, challenge, code, backupCode stri
 	if enroll {
 		count(ctx, mfaEnrollTotal, attribute.String("source", "enforced"))
 	}
-	out.LoginResult = LoginResult{User: user, SessionID: sessionID, Token: token}
+	out.LoginResult = LoginResult{User: user, SessionID: sessionID, Token: token, DeviceToken: out.DeviceToken}
 	return out, nil
 }
 
@@ -550,8 +622,19 @@ func (s *Service) ResetMFATx(ctx context.Context, userID uuid.UUID) (bool, error
 		return false, err
 	}
 	had, err := s.d.MFA.Delete(ctx, userID)
-	if err != nil || !had {
-		return had, err
+	if err != nil {
+		return false, err
+	}
+	if s.d.Passkeys != nil {
+		// Spec 0046 §5: a reset also removes the passkeys.
+		n, err := s.d.Passkeys.DeleteAll(ctx, userID)
+		if err != nil {
+			return false, err
+		}
+		had = had || n > 0
+	}
+	if !had {
+		return false, nil
 	}
 	if err := s.d.Sessions.RevokeAllExcept(ctx, userID, uuid.Nil, s.now()); err != nil {
 		return false, err

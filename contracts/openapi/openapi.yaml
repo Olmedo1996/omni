@@ -138,6 +138,18 @@ paths:
     $ref: "./paths/identity.yaml#/revokeOtherSessions"
   /api/v1/me/sessions/{id}:
     $ref: "./paths/identity.yaml#/session"
+  /api/v1/me/devices:
+    $ref: "./paths/identity.yaml#/trustedDevices"
+  /api/v1/me/devices/{id}:
+    $ref: "./paths/identity.yaml#/trustedDevice"
+  /api/v1/me/passkeys:
+    $ref: "./paths/identity.yaml#/passkeys"
+  /api/v1/me/passkeys/options:
+    $ref: "./paths/identity.yaml#/passkeyRegistrationOptions"
+  /api/v1/me/passkeys/{id}:
+    $ref: "./paths/identity.yaml#/passkey"
+  /api/v1/me/passkeys/{id}/remove:
+    $ref: "./paths/identity.yaml#/removePasskey"
   /api/v1/me/mfa:
     $ref: "./paths/identity.yaml#/mfa"
   /api/v1/me/mfa/disable:
@@ -158,6 +170,10 @@ paths:
     $ref: "./paths/identity.yaml#/loginMFA"
   /api/v1/auth/login/mfa/enroll:
     $ref: "./paths/identity.yaml#/loginMFAEnroll"
+  /api/v1/auth/passkey:
+    $ref: "./paths/identity.yaml#/loginPasskey"
+  /api/v1/auth/passkey/options:
+    $ref: "./paths/identity.yaml#/passkeyLoginOptions"
   /api/v1/auth/logout:
     $ref: "./paths/identity.yaml#/logout"
   /api/v1/auth/password/forgot:

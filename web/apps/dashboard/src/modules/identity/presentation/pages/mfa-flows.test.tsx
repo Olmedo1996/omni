@@ -90,6 +90,20 @@ describe('login second step', () => {
     ]);
   });
 
+  it('remembers this browser when the person ticks the box (spec 0046)', async () => {
+    const steps = mfaLoginBackend('verify');
+    renderApp('/login');
+    const user = await fillLogin();
+
+    const remember = await screen.findByRole('checkbox', { name: 'Recordar este dispositivo durante 30 días' });
+    expect(remember).not.toBeChecked();
+    await user.click(remember);
+    await user.type(screen.getByLabelText('Código de 6 dígitos'), '123456');
+    await user.keyboard('{Enter}');
+    await waitFor(() => expect(window.location.pathname).not.toBe('/login'));
+    expect(steps).toEqual([{ challenge: 'ch-1', code: '123456', remember_device: true }]);
+  });
+
   it('sets it up when the company requires it and shows the backup codes once', async () => {
     mfaLoginBackend('enroll');
     renderApp('/login');
@@ -118,6 +132,7 @@ describe('profile card', () => {
     let enabled = false;
     server.use(
       getGetMeMockHandler(ME),
+      http.get('*/api/v1/me/devices', () => HttpResponse.json({ items: [] })),
       http.get('*/api/v1/me/sessions', () => HttpResponse.json({ items: [] })),
       http.get('*/api/v1/me/mfa', () =>
         HttpResponse.json({
@@ -174,6 +189,143 @@ describe('profile card', () => {
     expect(
       await card.findByText('Tu empresa exige la verificación en dos pasos. Configúrala para seguir trabajando.'),
     ).toBeInTheDocument();
-    expect(card.getByLabelText('Contraseña actual')).toBeInTheDocument();
+    // The setup opens right after the status arrives, in the next render.
+    expect(await card.findByLabelText('Contraseña actual')).toBeInTheDocument();
+  });
+});
+
+describe('remembered devices (spec 0046)', () => {
+  it('lists them on the profile and forgets one', async () => {
+    let items = [
+      {
+        id: 'd1',
+        label: 'Chrome · macOS',
+        created_at: '2026-12-01T10:00:00Z',
+        last_used_at: '2026-12-20T10:00:00Z',
+        expires_at: '2026-12-31T10:00:00Z',
+        current: true,
+      },
+      {
+        id: 'd2',
+        label: 'Firefox · Linux',
+        created_at: '2026-12-02T10:00:00Z',
+        expires_at: '2027-01-01T10:00:00Z',
+        current: false,
+      },
+    ];
+    const forgotten: string[] = [];
+    server.use(
+      getGetMeMockHandler(ME),
+      http.get('*/api/v1/me/mfa', () =>
+        HttpResponse.json({ enabled: true, pending: false, backup_codes_left: 10, required_by: [] }),
+      ),
+      http.get('*/api/v1/me/sessions', () => HttpResponse.json({ items: [] })),
+      http.get('*/api/v1/me/sso-links', () => HttpResponse.json({ items: [] })),
+      http.get('*/api/v1/me/devices', () => HttpResponse.json({ items })),
+      http.delete('*/api/v1/me/devices/:id', ({ params }) => {
+        forgotten.push(String(params.id));
+        items = items.filter((d) => d.id !== params.id);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderApp('/settings/profile');
+    const user = userEvent.setup();
+
+    const list = await screen.findByRole('list', { name: 'Dispositivos recordados' });
+    expect(within(list).getByText('Chrome · macOS')).toBeInTheDocument();
+    expect(within(list).getByText('Este dispositivo')).toBeInTheDocument();
+    expect(within(list).getByText(/todavía sin usar/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Olvidar todos' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Olvidar Firefox · Linux' }));
+    expect(await screen.findByText('Ese dispositivo volverá a pedir el código.')).toBeInTheDocument();
+    expect(forgotten).toEqual(['d2']);
+    await waitFor(() => expect(within(list).queryByText('Firefox · Linux')).not.toBeInTheDocument());
+  });
+});
+
+describe('passkeys (spec 0046)', () => {
+  it('offers only the passkey to someone without the app', async () => {
+    server.use(
+      http.get('*/api/v1/me', () => problem(401, 'unauthorized')),
+      http.post('*/api/v1/auth/login', () =>
+        HttpResponse.json({ challenge: 'ch-1', mode: 'verify', has_app: false, has_passkey: true }, { status: 202 }),
+      ),
+      http.post('*/api/v1/auth/passkey/options', () =>
+        HttpResponse.json({ token: 't', options: { publicKey: { challenge: 'AQID' } } }),
+      ),
+    );
+    renderApp('/login');
+    const user = await fillLogin();
+
+    const passkey = await screen.findByRole('button', { name: 'Usar una passkey' });
+    expect(screen.queryByLabelText('Código de 6 dígitos')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Usar un código de respaldo' })).not.toBeInTheDocument();
+    // This test browser has no passkeys: the person is told so instead of a silent failure.
+    await user.click(passkey);
+    expect(await screen.findByText('Este navegador no puede usar passkeys.')).toBeInTheDocument();
+  });
+
+  it('lists, renames and removes passkeys in the profile', async () => {
+    let items = [
+      { id: 'p1', name: 'Passkey', created_at: '2026-12-20T10:00:00Z', synced: true },
+      {
+        id: 'p2',
+        name: 'Llave USB',
+        created_at: '2026-12-21T10:00:00Z',
+        last_used_at: '2026-12-22T10:00:00Z',
+        synced: false,
+      },
+    ];
+    const calls: unknown[] = [];
+    server.use(
+      getGetMeMockHandler(ME),
+      http.get('*/api/v1/me/mfa', () =>
+        HttpResponse.json({ enabled: false, pending: false, backup_codes_left: 0, passkeys: 2, required_by: [] }),
+      ),
+      http.get('*/api/v1/me/sessions', () => HttpResponse.json({ items: [] })),
+      http.get('*/api/v1/me/sso-links', () => HttpResponse.json({ items: [] })),
+      http.get('*/api/v1/me/devices', () => HttpResponse.json({ items: [] })),
+      http.get('*/api/v1/me/passkeys', () => HttpResponse.json({ items })),
+      http.patch('*/api/v1/me/passkeys/:id', async ({ params, request }) => {
+        const body = (await request.json()) as { name: string };
+        calls.push(['rename', params.id, body]);
+        items = items.map((p) => (p.id === params.id ? { ...p, name: body.name } : p));
+        return HttpResponse.json(items.find((p) => p.id === params.id));
+      }),
+      http.post('*/api/v1/me/passkeys/:id/remove', async ({ params, request }) => {
+        const body = await request.json();
+        calls.push(['remove', params.id, body]);
+        if (params.id === 'p2') return problem(409, 'last_factor');
+        items = items.filter((p) => p.id !== params.id);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    renderApp('/settings/profile');
+    const user = userEvent.setup();
+
+    const list = await screen.findByRole('list', { name: 'Passkeys' });
+    expect(within(list).getByText('Sincronizada')).toBeInTheDocument();
+    expect(within(list).getByText('Llave USB')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Renombrar Passkey' }));
+    const name = screen.getByLabelText('Nombre de la passkey');
+    await user.clear(name);
+    await user.type(name, 'Teléfono{Enter}');
+    expect(await screen.findByText('Nombre guardado.')).toBeInTheDocument();
+    await waitFor(() => expect(within(list).getByText('Teléfono')).toBeInTheDocument());
+
+    await user.click(screen.getByRole('button', { name: 'Borrar Llave USB' }));
+    await user.type(within(list).getByLabelText('Contraseña actual'), 'omni-dev-password{Enter}');
+    expect(await screen.findByText(/esta es tu única forma de darlos/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Borrar Teléfono' }));
+    await user.type(within(list).getByLabelText('Contraseña actual'), 'omni-dev-password{Enter}');
+    expect(await screen.findByText('Passkey borrada.')).toBeInTheDocument();
+    expect(calls).toEqual([
+      ['rename', 'p1', { name: 'Teléfono' }],
+      ['remove', 'p2', { password: 'omni-dev-password' }],
+      ['remove', 'p1', { password: 'omni-dev-password' }],
+    ]);
   });
 });

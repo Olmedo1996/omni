@@ -5,6 +5,7 @@ import { useContainer } from '@/shared/di/container-context';
 import type { UpdateProfile } from '../../../application/use-cases/update-profile';
 import { CURRENT_USER_QUERY_KEY } from '../queries/use-current-user';
 import { SESSIONS_QUERY_KEY } from '../queries/use-sessions';
+import { TRUSTED_DEVICES_QUERY_KEY } from '../queries/use-trusted-devices';
 import { PROFILE_SCOPE } from './use-change-locale';
 
 export function useUpdateProfile() {
@@ -46,6 +47,11 @@ export function useRevokeOtherSessions() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => identity.revokeOtherSessions(),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: SESSIONS_QUERY_KEY }),
+    // Spec 0046: closing the other sessions also forgets the other remembered devices.
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: SESSIONS_QUERY_KEY }),
+        queryClient.invalidateQueries({ queryKey: TRUSTED_DEVICES_QUERY_KEY }),
+      ]),
   });
 }

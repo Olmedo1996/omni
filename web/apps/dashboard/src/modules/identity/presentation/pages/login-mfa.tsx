@@ -16,6 +16,8 @@ function CodesStep({ codes, onDone }: { codes: string[]; onDone: () => void }) {
 export interface LoginMfaProps {
   challenge: string;
   mode: 'verify' | 'enroll';
+  /** Which second steps the person has (spec 0046). */
+  methods: { app: boolean; passkey: boolean };
   /** The session is open. */
   onDone: () => void;
   /** Back to email and password (the challenge is dropped). */
@@ -23,7 +25,7 @@ export interface LoginMfaProps {
 }
 
 /** The second step of a login, or the setup a company requires (spec 0036 §4). */
-export function LoginMfa({ challenge, mode, onDone, onBack }: LoginMfaProps) {
+export function LoginMfa({ challenge, mode, methods, onDone, onBack }: LoginMfaProps) {
   const { t } = useTranslation();
   const translate = useTranslateMessage();
   const { enrollStart, step } = useMfaLogin();
@@ -31,14 +33,21 @@ export function LoginMfa({ challenge, mode, onDone, onBack }: LoginMfaProps) {
   const [code, setCode] = useState('');
   const [backupCode, setBackupCode] = useState('');
   const [codes, setCodes] = useState<string[]>();
+  const [remember, setRemember] = useState(false);
 
   const submit = () =>
     step.mutate(
-      { challenge, factor: useBackup ? { backupCode } : { code } },
+      { challenge, factor: useBackup ? { backupCode } : { code }, remember: mode === 'verify' && remember },
       {
         onSuccess: (res) => (res.backupCodes ? setCodes(res.backupCodes) : onDone()),
         onError: () => setCode(''),
       },
+    );
+
+  const submitPasskey = () =>
+    step.mutate(
+      { challenge, factor: 'passkey', remember },
+      { onSuccess: (res) => (res.backupCodes ? setCodes(res.backupCodes) : onDone()) },
     );
 
   let enroll: React.ReactNode;
@@ -65,6 +74,9 @@ export function LoginMfa({ challenge, mode, onDone, onBack }: LoginMfaProps) {
   return (
     <LoginMfaStep
       mode={mode}
+      hasApp={methods.app}
+      hasPasskey={methods.passkey}
+      onUsePasskey={submitPasskey}
       useBackup={useBackup}
       onToggleBackup={() => {
         setUseBackup(!useBackup);
@@ -74,6 +86,8 @@ export function LoginMfa({ challenge, mode, onDone, onBack }: LoginMfaProps) {
       onCodeChange={setCode}
       backupCode={backupCode}
       onBackupCodeChange={setBackupCode}
+      remember={remember}
+      onRememberChange={setRemember}
       pending={step.isPending}
       error={translate(mfaErrorMessage(step.error ?? enrollStart.error))}
       onSubmit={submit}

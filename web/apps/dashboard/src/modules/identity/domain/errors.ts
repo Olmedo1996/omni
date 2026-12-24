@@ -60,12 +60,15 @@ export class SsoRequiredError extends Error {
 export class MfaRequiredError extends Error {
   readonly challenge: string;
   readonly mode: 'verify' | 'enroll';
+  /** In mode verify, which second steps the person has (spec 0046). */
+  readonly methods: { app: boolean; passkey: boolean };
 
-  constructor(challenge: string, mode: 'verify' | 'enroll') {
+  constructor(challenge: string, mode: 'verify' | 'enroll', methods = { app: true, passkey: false }) {
     super('second step required');
     this.name = 'MfaRequiredError';
     this.challenge = challenge;
     this.mode = mode;
+    this.methods = methods;
   }
 }
 

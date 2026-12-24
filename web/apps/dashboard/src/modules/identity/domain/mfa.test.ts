@@ -6,6 +6,7 @@ const status = (over: Partial<MfaStatus> = {}): MfaStatus => ({
   enabled: true,
   pending: false,
   backupCodesLeft: 10,
+  passkeys: 0,
   requiredBy: [],
   ...over,
 });

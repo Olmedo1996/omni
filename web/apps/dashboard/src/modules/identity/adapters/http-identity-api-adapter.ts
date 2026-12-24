@@ -136,7 +136,11 @@ export class HttpIdentityApiAdapter implements IdentityApiPort {
     const res = await login({ email, password });
     // 202: the password was right and a second step is needed (spec 0036).
     if (res.status === 202 && isRec(res.data) && typeof res.data.challenge === 'string')
-      throw new MfaRequiredError(res.data.challenge, res.data.mode === 'enroll' ? 'enroll' : 'verify');
+      throw new MfaRequiredError(res.data.challenge, res.data.mode === 'enroll' ? 'enroll' : 'verify', {
+        // Spec 0046: which second steps the person has; an older server sends neither (the app).
+        app: res.data.has_app !== false,
+        passkey: res.data.has_passkey === true,
+      });
     return userOrThrow(res);
   }
 

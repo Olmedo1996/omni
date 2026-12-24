@@ -325,11 +325,79 @@ session:
         $ref: ../responses/errors.yaml#/TooManyRequests
       '503':
         $ref: ../responses/errors.yaml#/ServiceUnavailable
+trustedDevices:
+  get:
+    operationId: listTrustedDevices
+    summary: Remembered devices
+    description: The browsers of the current user that skip the second step (spec 0046), latest use first.
+    tags:
+    - identity
+    responses:
+      '200':
+        description: The remembered devices.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/auth.yaml#/TrustedDeviceList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  delete:
+    operationId: forgetTrustedDevices
+    summary: Forget every remembered device
+    description: Every browser of the current user asks the second step again, this one included. Requires
+      X-CSRF-Token.
+    tags:
+    - identity
+    responses:
+      '204': *id003
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+trustedDevice:
+  delete:
+    operationId: forgetTrustedDevice
+    summary: Forget a remembered device
+    description: That browser asks the second step again. Requires X-CSRF-Token.
+    tags:
+    - identity
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204': *id003
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '404':
+        description: No remembered device of the current user with this id (code not_found).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
 revokeOtherSessions:
   post:
     operationId: revokeOtherSessions
     summary: Revoke the other sessions
-    description: Revokes every session of the current user except the current one. Requires X-CSRF-Token.
+    description: Revokes every session of the current user except the current one, and forgets every remembered
+      device but this browser (spec 0046). Requires X-CSRF-Token.
     tags:
     - identity
     responses:
@@ -346,9 +414,9 @@ loginMFA:
   post:
     operationId: loginMFA
     summary: Second step of a login
-    description: Finishes a login with the code of the authenticator app or a backup code, and sets the
-      session cookies like login. In mode enroll the code confirms the app just set up and the backup
-      codes come back once (spec 0036).
+    description: Finishes a login with the code of the authenticator app, a backup code or a passkey (spec
+      0046, the answer to startPasskeyLogin with this challenge), and sets the session cookies like login.
+      In mode enroll the code confirms the app just set up and the backup codes come back once (spec 0036).
     tags:
     - identity
     requestBody:
@@ -365,8 +433,9 @@ loginMFA:
             schema:
               $ref: ../schemas/auth.yaml#/LoginMFAResult
       '401':
-        description: Wrong code (code invalid_mfa_code), or the challenge is unknown, used, expired, out
-          of tries or of a password that changed (code mfa_challenge_expired), so sign in again.
+        description: Wrong code (code invalid_mfa_code), a passkey answer that does not verify (code
+          passkey_invalid), or the challenge is unknown, used, expired, out of tries or of a password that
+          changed (code mfa_challenge_expired), so sign in again.
         content:
           application/problem+json:
             schema:
@@ -587,6 +656,271 @@ regenerateBackupCodes:
               $ref: ../schemas/problem.yaml#/Problem
       '422':
         $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+passkeys:
+  get:
+    operationId: listPasskeys
+    summary: Passkeys
+    description: The passkeys of the current user (spec 0046), oldest first.
+    tags:
+    - identity
+    responses:
+      '200':
+        description: The passkeys.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/auth.yaml#/PasskeyList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  post:
+    operationId: addPasskey
+    summary: Add a passkey
+    description: Stores the credential the browser created for the options of startPasskeyRegistration, and emails
+      a notice. Requires X-CSRF-Token.
+    tags:
+    - identity
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/auth.yaml#/AddPasskeyRequest
+    responses:
+      '201':
+        description: The new passkey.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/auth.yaml#/Passkey
+      '401':
+        description: Not signed in, or the answer does not verify or its token expired (code passkey_invalid).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '422':
+        description: The authenticator did not verify the person (code user_verification_required), or an invalid
+          field.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+passkeyRegistrationOptions:
+  post:
+    operationId: startPasskeyRegistration
+    summary: Start adding a passkey
+    description: Checks the current password and returns the options for navigator.credentials.create, excluding the
+      passkeys the user has. Requires X-CSRF-Token.
+    tags:
+    - identity
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/auth.yaml#/PasskeyRegistrationRequest
+    responses:
+      '200':
+        description: The options and their token.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/auth.yaml#/PasskeyOptions
+      '401':
+        description: Not signed in, or wrong password (code invalid_credentials).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+passkey:
+  patch:
+    operationId: renamePasskey
+    summary: Rename a passkey
+    description: Requires X-CSRF-Token.
+    tags:
+    - identity
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/auth.yaml#/RenamePasskeyRequest
+    responses:
+      '200':
+        description: The renamed passkey.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/auth.yaml#/Passkey
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '404':
+        description: No passkey of the current user with this id (code not_found).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+removePasskey:
+  post:
+    operationId: removePasskey
+    summary: Remove a passkey
+    description: Needs the current password. Requires X-CSRF-Token.
+    tags:
+    - identity
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/auth.yaml#/RemovePasskeyRequest
+    responses:
+      '204': *id003
+      '401':
+        description: Not signed in, or wrong password (code invalid_credentials).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '404':
+        description: No passkey of the current user with this id (code not_found).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '409':
+        description: A company of the user requires two steps and this passkey is the last way to give them (code
+          last_factor).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+passkeyLoginOptions:
+  post:
+    operationId: startPasskeyLogin
+    summary: Start signing in with a passkey
+    description: Returns the options for navigator.credentials.get. Without a challenge any passkey of this site
+      works (loginPasskey); with the challenge of a second step only the person's (loginMFA with passkey).
+    tags:
+    - identity
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/auth.yaml#/PasskeyLoginOptionsRequest
+    responses:
+      '200':
+        description: The options and their token.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/auth.yaml#/PasskeyOptions
+      '401':
+        description: The challenge is unknown, expired or not in mode verify (code mfa_challenge_expired).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '404':
+        description: The person of the challenge has no passkey (code not_found).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+loginPasskey:
+  post:
+    operationId: loginPasskey
+    summary: Sign in with a passkey
+    description: Opens a session with the passkey the browser returned, without email nor password; it counts as two
+      steps. Sets the cookies like login.
+    tags:
+    - identity
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/auth.yaml#/PasskeyAnswer
+    responses:
+      '200':
+        description: 'Logged in: the user, with the session and CSRF cookies.'
+        content: *id001
+      '401':
+        description: The answer does not verify, its token expired, or the passkey is unknown (code passkey_invalid).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '403':
+        description: The email is not verified (code email_not_verified), or the CSRF check failed (code csrf_failed).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        description: The authenticator did not verify the person (code user_verification_required).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
       '429':
         $ref: ../responses/errors.yaml#/TooManyRequests
       '503':

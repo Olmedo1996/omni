@@ -105,6 +105,9 @@ func (s *Service) ChangePassword(ctx context.Context, a Authenticated, current, 
 		if !changed {
 			return wrongCurrent // a reset or another change won in between
 		}
+		if _, err := s.d.MFA.DeleteDevices(ctx, a.UserID, uuid.Nil); err != nil {
+			return err
+		}
 		return s.d.Sessions.RevokeAllExcept(ctx, a.UserID, a.SessionID, now)
 	})
 	if err == nil {
@@ -143,9 +146,18 @@ func (s *Service) RevokeSession(ctx context.Context, a Authenticated, sessionID 
 	return err
 }
 
-// RevokeOtherSessions revokes every session of the user except the current one.
-func (s *Service) RevokeOtherSessions(ctx context.Context, a Authenticated) error {
+// RevokeOtherSessions revokes every session of the user except the current one, and
+// forgets every remembered device but the one of device, the cookie of this browser
+// (spec 0046).
+func (s *Service) RevokeOtherSessions(ctx context.Context, a Authenticated, device string) error {
 	return s.global(ctx, "revoke_other_sessions", func(ctx context.Context) error {
+		keep, err := s.currentDeviceTx(ctx, a.UserID, device)
+		if err != nil {
+			return err
+		}
+		if _, err := s.d.MFA.DeleteDevices(ctx, a.UserID, keep); err != nil {
+			return err
+		}
 		return s.d.Sessions.RevokeAllExcept(ctx, a.UserID, a.SessionID, s.now())
 	})
 }
@@ -161,8 +173,20 @@ func (s *Service) Cleanup(ctx context.Context) (sessions, tokens int64, err erro
 			return err
 		}
 		challenges, err := s.d.MFA.DeleteExpiredChallenges(ctx, now)
-		tokens += challenges
-		return err
+		if err != nil {
+			return err
+		}
+		devices, err := s.d.MFA.DeleteExpiredDevices(ctx, now)
+		if err != nil {
+			return err
+		}
+		tokens += challenges + devices
+		if s.d.Passkeys != nil {
+			ceremonies, err := s.d.Passkeys.DeleteExpiredChallenges(ctx, now)
+			tokens += ceremonies
+			return err
+		}
+		return nil
 	})
 	return sessions, tokens, err
 }

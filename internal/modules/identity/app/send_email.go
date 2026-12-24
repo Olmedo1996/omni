@@ -80,6 +80,7 @@ func (s *Service) link(kind EmailKind, token string) string {
 		EmailVerification: "/verify-email", EmailPasswordReset: "/reset-password", EmailFinishSignup: "/reset-password",
 		EmailAccountExists: "/login", EmailMFAEnabled: "/settings/profile", EmailMFADisabled: "/settings/profile",
 		EmailMFAReset: "/settings/profile", EmailMFABackupCodeUsed: "/settings/profile",
+		EmailPasskeyAdded: "/settings/profile", EmailPasskeyRejected: "/settings/profile",
 	}[kind]
 	if token == "" {
 		return s.d.PublicURL + path

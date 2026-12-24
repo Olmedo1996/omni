@@ -100,6 +100,9 @@ func (s *Service) resetPassword(ctx context.Context, token, password string, c C
 		if err := s.d.Sessions.RevokeAllExcept(ctx, id, uuid.Nil, now); err != nil {
 			return err
 		}
+		if _, err := s.d.MFA.DeleteDevices(ctx, id, uuid.Nil); err != nil {
+			return err
+		}
 		return s.d.Tokens.InvalidateUnused(ctx, id, domain.PurposePasswordReset, now)
 	})
 	return userID, err

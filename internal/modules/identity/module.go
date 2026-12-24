@@ -21,6 +21,7 @@ import (
 	identitymail "github.com/Olmedo1996/omni/internal/modules/identity/adapters/mail"
 	"github.com/Olmedo1996/omni/internal/modules/identity/adapters/postgres"
 	"github.com/Olmedo1996/omni/internal/modules/identity/adapters/qr"
+	identitywebauthn "github.com/Olmedo1996/omni/internal/modules/identity/adapters/webauthn"
 	"github.com/Olmedo1996/omni/internal/modules/identity/app"
 	"github.com/Olmedo1996/omni/internal/platform/auth"
 	"github.com/Olmedo1996/omni/internal/platform/clock"
@@ -111,11 +112,26 @@ func New(d Deps) *Module {
 		LogKey:          d.LogKey,
 		MFA:             postgres.MFA{},
 		QR:              qr.SVG,
+		Passkeys:        postgres.Passkeys{},
+		WebAuthn:        ceremonies(d),
 	})
 	if d.Keyring != nil {
 		svc.SetKeyring(d.Keyring)
 	}
 	return &Module{svc: svc, cookies: identityhttp.Cookies{Secure: d.Auth.SecureCookies(), Secret: d.Auth.Secret}, deps: d}
+}
+
+// ceremonies binds the passkeys to the dashboard address (spec 0046, ADR-0050); nil
+// without one, and the passkey use cases answer that they are unavailable.
+func ceremonies(d Deps) app.WebAuthn {
+	c, err := identitywebauthn.New(d.Auth.PublicURL)
+	if err != nil || c == nil {
+		if err != nil && d.Logger != nil {
+			d.Logger.Warn("passkeys unavailable", "err", err)
+		}
+		return nil
+	}
+	return c
 }
 
 // Authenticator authenticates requests by their session cookie.
@@ -136,7 +152,7 @@ func (m *Module) ClearInvalidSessionCookies(next http.Handler) http.Handler {
 // Mount registers the identity HTTP routes on r.
 func (m *Module) Mount(r chi.Router) {
 	r.Group(func(r chi.Router) {
-		r.Use(identityhttp.RequestInfo(m.deps.TrustedProxies))
+		r.Use(identityhttp.RequestInfo(m.deps.TrustedProxies, m.cookies.DeviceName()))
 		identityhttp.HandlerWithOptions(identityhttp.NewStrictHandlerWithOptions(
 			identityhttp.NewServer(m.svc, m.cookies), nil, identityhttp.StrictHTTPServerOptions{
 				RequestErrorHandlerFunc:  httpx.RequestErrorHandler,

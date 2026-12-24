@@ -29,6 +29,10 @@ func identityModule() Module {
 			user("listSessions", nil),
 			{ID: "revokeSession", Class: User, CompanyRef: NoCompanyRef, NotACompany: "the id is a session of the person"},
 			user("revokeOtherSessions", nil),
+			// Spec 0046: remembered devices are the person's, like the sessions.
+			user("listTrustedDevices", nil),
+			user("forgetTrustedDevices", nil),
+			{ID: "forgetTrustedDevice", Class: User, CompanyRef: NoCompanyRef, NotACompany: "the id is a remembered device of the person"},
 			public("signup", body(map[string]any{"email": "newcomer@example.com", "display_name": "Newcomer", "password": testkit.Password})),
 			public("verifyEmail", body(map[string]any{"token": token})),
 			public("resendVerification", func(c Company) map[string]any { return map[string]any{"email": c.AdminEmail} }),
@@ -46,6 +50,14 @@ func identityModule() Module {
 			user("regenerateBackupCodes", body(map[string]any{"code": "000000"})),
 			public("loginMFA", body(map[string]any{"challenge": token, "code": "000000"})),
 			public("loginMFAEnroll", body(map[string]any{"challenge": token})),
+			// Spec 0046: passkeys are the person's; signing in with one names no company.
+			user("listPasskeys", nil),
+			user("startPasskeyRegistration", body(map[string]any{"password": testkit.Password})),
+			user("addPasskey", body(map[string]any{"token": token, "credential": map[string]any{}})),
+			{ID: "renamePasskey", Class: User, CompanyRef: NoCompanyRef, NotACompany: "the id is a passkey of the person", Body: body(map[string]any{"name": "Phone"})},
+			{ID: "removePasskey", Class: User, CompanyRef: NoCompanyRef, NotACompany: "the id is a passkey of the person", Body: body(map[string]any{"password": testkit.Password})},
+			public("startPasskeyLogin", body(map[string]any{})),
+			public("loginPasskey", body(map[string]any{"token": token, "credential": map[string]any{}})),
 		},
 		Jobs: []Job{
 			{Kind: "identity.send_verification_email", Class: SystemJob},
@@ -56,6 +68,8 @@ func identityModule() Module {
 			{Kind: "identity.send_mfa_disabled", Class: SystemJob},
 			{Kind: "identity.send_mfa_reset", Class: SystemJob},
 			{Kind: "identity.send_mfa_backup_code_used", Class: SystemJob},
+			{Kind: "identity.send_passkey_added", Class: SystemJob},
+			{Kind: "identity.send_passkey_rejected", Class: SystemJob},
 			{Kind: "identity.cleanup_auth", Class: SystemJob},
 		},
 	}

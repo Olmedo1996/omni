@@ -1003,6 +1003,16 @@ type TenantAuthSetting struct {
 	MfaRequired          bool
 }
 
+type TrustedDevice struct {
+	ID         uuid.UUID
+	UserID     uuid.UUID
+	TokenHash  []byte
+	Label      string
+	CreatedAt  time.Time
+	LastUsedAt *time.Time
+	ExpiresAt  time.Time
+}
+
 type User struct {
 	ID              uuid.UUID
 	Email           string
@@ -1030,6 +1040,30 @@ type UserMfaBackupCode struct {
 	CodeHash  []byte
 	UsedAt    *time.Time
 	CreatedAt time.Time
+}
+
+type UserPasskey struct {
+	ID             uuid.UUID
+	UserID         uuid.UUID
+	CredentialID   []byte
+	Record         []byte
+	SignCount      int64
+	Aaguid         *uuid.UUID
+	BackupEligible bool
+	BackupState    bool
+	Name           string
+	CreatedAt      time.Time
+	LastUsedAt     *time.Time
+}
+
+type WebauthnChallenge struct {
+	ID        uuid.UUID
+	TokenHash []byte
+	UserID    *uuid.UUID
+	Purpose   string
+	Session   []byte
+	CreatedAt time.Time
+	ExpiresAt time.Time
 }
 
 type WebchatConversation struct {

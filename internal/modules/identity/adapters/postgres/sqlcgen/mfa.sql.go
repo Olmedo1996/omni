@@ -208,6 +208,8 @@ func (q *Queries) InsertMFAChallenge(ctx context.Context, arg InsertMFAChallenge
 
 const listMFAEnabled = `-- name: ListMFAEnabled :many
 SELECT user_id FROM user_mfa WHERE user_id = ANY($1::uuid[]) AND enabled_at IS NOT NULL
+UNION
+SELECT DISTINCT user_id FROM user_passkeys WHERE user_id = ANY($1::uuid[])
 `
 
 // Which of ids have two-step sign-in on (the members list of an admin).

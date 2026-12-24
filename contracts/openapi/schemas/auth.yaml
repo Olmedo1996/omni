@@ -92,6 +92,39 @@ Session:
     current:
       type: boolean
       description: True for the session that made the request.
+TrustedDevice:
+  type: object
+  description: A browser that skips the second step until expires_at (spec 0046).
+  required: [id, label, created_at, expires_at, current]
+  properties:
+    id:
+      type: string
+      format: uuid
+    label:
+      type: string
+      maxLength: 80
+      description: Browser and system, such as "Chrome · macOS".
+    created_at:
+      type: string
+      format: date-time
+    last_used_at:
+      type: string
+      format: date-time
+      description: The last login it skipped the code for; absent if none yet.
+    expires_at:
+      type: string
+      format: date-time
+    current:
+      type: boolean
+      description: True for the browser that made the request.
+TrustedDeviceList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/TrustedDevice"
 SessionList:
   type: object
   required: [items]
@@ -111,8 +144,15 @@ LoginChallenge:
     mode:
       type: string
       enum: [verify, enroll]
-      description: verify asks a code of the app; enroll sets the app up first because a company of the
-        person requires two-step sign-in.
+      description: verify asks a code of the app or a passkey; enroll sets the app up first because a company
+        of the person requires two-step sign-in.
+    has_app:
+      type: boolean
+      description: In mode verify, the person has the authenticator app (a code or a backup code works).
+    has_passkey:
+      type: boolean
+      description: In mode verify, the person has a passkey (spec 0046); ask one with startPasskeyLogin and the
+        challenge.
 LoginMFARequest:
   type: object
   required: [challenge]
@@ -125,6 +165,12 @@ LoginMFARequest:
     backup_code:
       type: string
       description: A backup code instead of code (mode verify only).
+    remember_device:
+      type: boolean
+      description: Remember this browser for 30 days, so the password alone signs in on it (spec 0046). Sets the
+        remembered-device cookie.
+    passkey:
+      $ref: '#/PasskeyAnswer'
 LoginMFAEnrollRequest:
   type: object
   required: [challenge]
@@ -153,6 +199,9 @@ MFAStatus:
       description: A setup was started and no code confirmed it yet.
     backup_codes_left:
       type: integer
+    passkeys:
+      type: integer
+      description: How many passkeys the person has (spec 0046); one gives the two steps a company requires.
     required_by:
       type: array
       description: Ids of the person's companies that require two-step sign-in.
@@ -202,3 +251,93 @@ BackupCodes:
       type: array
       items:
         type: string
+Passkey:
+  type: object
+  description: A passkey of the current user (spec 0046).
+  required: [id, name, created_at, synced]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+      maxLength: 60
+    created_at:
+      type: string
+      format: date-time
+    last_used_at:
+      type: string
+      format: date-time
+    synced:
+      type: boolean
+      description: The passkey lives in a password manager or a phone account that copies it to other devices.
+PasskeyList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/Passkey'
+PasskeyOptions:
+  type: object
+  description: What navigator.credentials needs, and the token to send back with the browser's answer (valid 5
+    minutes, once).
+  required: [token, options]
+  properties:
+    token:
+      type: string
+    options:
+      type: object
+      additionalProperties: true
+      description: PublicKeyCredentialCreationOptions or PublicKeyCredentialRequestOptions as JSON (binary fields in
+        base64url), under publicKey.
+PasskeyAnswer:
+  type: object
+  description: The browser's answer to a ceremony (PublicKeyCredential.toJSON()) with its token.
+  required: [token, credential]
+  properties:
+    token:
+      type: string
+    credential:
+      type: object
+      additionalProperties: true
+PasskeyLoginOptionsRequest:
+  type: object
+  properties:
+    challenge:
+      type: string
+      description: The challenge of a second step, to ask a passkey of that person; empty asks a passkey of anyone
+        (sign in without email).
+PasskeyRegistrationRequest:
+  type: object
+  required: [password]
+  properties:
+    password:
+      type: string
+      description: The current password.
+AddPasskeyRequest:
+  type: object
+  required: [token, credential]
+  properties:
+    token:
+      type: string
+    credential:
+      type: object
+      additionalProperties: true
+    name:
+      type: string
+      maxLength: 60
+RenamePasskeyRequest:
+  type: object
+  required: [name]
+  properties:
+    name:
+      type: string
+      maxLength: 60
+RemovePasskeyRequest:
+  type: object
+  required: [password]
+  properties:
+    password:
+      type: string

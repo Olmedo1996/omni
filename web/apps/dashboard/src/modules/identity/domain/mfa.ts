@@ -5,6 +5,8 @@ export interface MfaStatus {
   enabled: boolean;
   pending: boolean;
   backupCodesLeft: number;
+  /** How many passkeys the person has (spec 0046): one gives the two steps a company requires. */
+  passkeys: number;
   requiredBy: string[];
 }
 
@@ -15,8 +17,23 @@ export interface MfaSetup {
   qrSvg: string;
 }
 
-/** What the person types in the second step: a code of the app, or a backup code. */
-export type MfaFactor = { code: string } | { backupCode: string };
+/** What the person gives at the second step: a code of the app, a backup code or a passkey (spec 0046). */
+export type MfaFactor =
+  | { code: string }
+  | { backupCode: string }
+  | { passkey: { token: string; credential: Record<string, unknown> } };
+
+/** A browser that skips the second step until expiresAt (spec 0046). */
+export interface TrustedDevice {
+  id: string;
+  /** Browser and system, such as "Chrome · macOS". */
+  label: string;
+  createdAt: Date;
+  lastUsedAt: Date | null;
+  expiresAt: Date;
+  /** The browser in use now. */
+  current: boolean;
+}
 
 /** The code of the app or the backup code is wrong or was already used. */
 export class InvalidMfaCodeError extends Error {

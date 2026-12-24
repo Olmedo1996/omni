@@ -100,6 +100,9 @@ func (s *Service) ClaimUnconfirmedForSSOTx(ctx context.Context, userID uuid.UUID
 	if err := s.d.Sessions.RevokeAllExcept(ctx, userID, uuid.Nil, now); err != nil {
 		return err
 	}
+	if _, err := s.d.MFA.DeleteDevices(ctx, userID, uuid.Nil); err != nil {
+		return err
+	}
 	return s.d.Tokens.InvalidateUnused(ctx, userID, domain.PurposePasswordReset, now)
 }
 
