@@ -144,7 +144,8 @@ test('an admin connects an AI provider, and an agent rewrites a draft, summarize
     // The dialog hides the rest of the page from the accessibility tree until it closes.
     await summary.getByRole('button', { name: 'Cerrar' }).first().click();
     await expect(summary).toBeHidden();
-    await expect(page.getByRole('log').getByText(/^Summary: \d+ lines$/)).toBeVisible();
+    // The note's text shares its bubble with the «Nota interna» label.
+    await expect(page.getByRole('log').getByText(/Summary: \d+ lines/)).toBeVisible();
   } finally {
     await visitorContext.close();
     await new Promise((resolve) => server.close(resolve));
