@@ -1,6 +1,5 @@
 import type { BulkRequest, BulkResult } from '../domain/bulk';
 import type {
-  AutomationLine,
   Conversation,
   ConversationCounts,
   ConversationFilter,
@@ -16,6 +15,7 @@ import type {
   TemplatePage,
   UploadedFile,
 } from '../domain/conversation';
+import type { Activity } from '../domain/timeline';
 
 /**
  * What the inbox needs from the backend, one method per endpoint (spec 0015 §7). Failures reject
@@ -35,7 +35,8 @@ export interface ConversationsApiPort {
   /** The newest messages first page; `beforeSeq` asks for older ones. */
   messages(id: string, beforeSeq: number | null): Promise<MessagePage>;
   /** The rules that acted on the conversation, oldest first (spec 0031). */
-  automationLines(id: string): Promise<AutomationLine[]>;
+  /** What happened to the conversation (spec 0011), for the thread (spec 0039). */
+  activity(id: string): Promise<Activity[]>;
   /** The sanitized HTML of a mail of the conversation (spec 0035). */
   messageEmail(id: string, messageId: string): Promise<EmailBody>;
   send(id: string, message: OutgoingMessage): Promise<Message>;

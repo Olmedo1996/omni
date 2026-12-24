@@ -176,6 +176,70 @@ describe('/ (inbox)', () => {
     expect(sent[1]?.client_message_id).not.toBe(sent[0]?.client_message_id);
   });
 
+  it('separates the days, groups by author, draws Markdown and shows or hides the activity (spec 0039)', async () => {
+    const today = new Date();
+    today.setHours(12, 0, 0, 0);
+    const old = new Date(today.getTime() - 3 * 86_400_000);
+    server.use(
+      ...base(),
+      http.get('*/api/v1/conversations', () => HttpResponse.json({ items: [conv()] })),
+      http.get('*/api/v1/conversations/k1', () => HttpResponse.json(conv({ assignee_id: ME.id }))),
+      http.get('*/api/v1/conversations/k1/messages', () =>
+        HttpResponse.json({
+          items: [
+            message({ id: 'm1', seq: 1, created_at: old.toISOString(), body: 'Hace días' }),
+            message({ id: 'm2', seq: 2, created_at: today.toISOString(), body: 'Primero de hoy' }),
+            message({
+              id: 'm3',
+              seq: 3,
+              created_at: new Date(today.getTime() + 60_000).toISOString(),
+              body: 'Seguido',
+            }),
+            message({
+              id: 'm4',
+              seq: 4,
+              direction: 'outgoing',
+              sender_type: 'user',
+              sender_id: ME.id,
+              format: 'markdown',
+              body: '**Listo** y\n- uno\n- dos',
+              created_at: new Date(today.getTime() + 120_000).toISOString(),
+            }),
+          ],
+          has_more: false,
+        }),
+      ),
+      http.get('*/api/v1/conversations/k1/events', () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: 'e1',
+              kind: 'claimed',
+              actor_type: 'user',
+              actor_id: ME.id,
+              created_at: new Date(today.getTime() + 90_000).toISOString(),
+            },
+          ],
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp('/c/k1');
+    const log = await screen.findByRole('log', { name: 'Mensajes' });
+    await within(log).findByText('Seguido');
+    expect(within(log).getByText('Hoy')).toBeInTheDocument();
+    // One contact name above the two messages of the same minute: they are one group.
+    expect(within(log).getAllByText('Contacto', { selector: 'span:not(.sr-only)' })).toHaveLength(2);
+    expect(within(log).getByText('Listo').closest('strong')).not.toBeNull();
+    expect(within(log).getByText('dos').closest('li')).not.toBeNull();
+    expect(await within(log).findByText(/Tú tomó la conversación/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Mostrar actividad' }));
+    await waitFor(() => expect(within(log).queryByText(/tomó la conversación/)).not.toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: 'Mostrar actividad' }));
+    expect(await within(log).findByText(/tomó la conversación/)).toBeInTheDocument();
+  });
+
   it('shows who took it when the claim loses the race', async () => {
     server.use(
       ...base(),

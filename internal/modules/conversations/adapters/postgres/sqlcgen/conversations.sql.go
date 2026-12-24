@@ -543,10 +543,13 @@ func (q *Queries) ListConversationsByIDs(ctx context.Context, arg ListConversati
 }
 
 const listEvents = `-- name: ListEvents :many
-SELECT id, tenant_id, conversation_id, kind, actor_type, actor_id, created_at, target_id, reason, active_count, actor_label, fields FROM conversation_events
-WHERE tenant_id = $1 AND conversation_id = $2
-ORDER BY created_at, id
-LIMIT 500
+SELECT e.id, e.tenant_id, e.conversation_id, e.kind, e.actor_type, e.actor_id, e.created_at, e.target_id, e.reason, e.active_count, e.actor_label, e.fields FROM (
+    SELECT id, tenant_id, conversation_id, kind, actor_type, actor_id, created_at, target_id, reason, active_count, actor_label, fields FROM conversation_events
+    WHERE tenant_id = $1 AND conversation_id = $2
+    ORDER BY created_at DESC, id DESC
+    LIMIT 500
+) AS e
+ORDER BY e.created_at, e.id
 `
 
 type ListEventsParams struct {
@@ -554,6 +557,7 @@ type ListEventsParams struct {
 	ConversationID uuid.UUID
 }
 
+// The newest 500, oldest first (spec 0039): a long conversation keeps its latest activity.
 func (q *Queries) ListEvents(ctx context.Context, arg ListEventsParams) ([]ConversationEvent, error) {
 	rows, err := q.db.Query(ctx, listEvents, arg.TenantID, arg.ConversationID)
 	if err != nil {

@@ -111,10 +111,14 @@ INSERT INTO conversation_events (id, tenant_id, conversation_id, kind, actor_typ
 VALUES (@id, @tenant_id, @conversation_id, @kind, @actor_type, @actor_id, @target_id, @now, sqlc.narg(reason), sqlc.narg(active_count), sqlc.narg(actor_label)::text, sqlc.narg(fields)::text[]);
 
 -- name: ListEvents :many
-SELECT * FROM conversation_events
-WHERE tenant_id = @tenant_id AND conversation_id = @conversation_id
-ORDER BY created_at, id
-LIMIT 500;
+-- The newest 500, oldest first (spec 0039): a long conversation keeps its latest activity.
+SELECT e.* FROM (
+    SELECT * FROM conversation_events
+    WHERE tenant_id = @tenant_id AND conversation_id = @conversation_id
+    ORDER BY created_at DESC, id DESC
+    LIMIT 500
+) AS e
+ORDER BY e.created_at, e.id;
 
 -- name: MarkRead :exec
 -- Monotonic: the position only moves forward, so two tabs or a late request never mark

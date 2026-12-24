@@ -8,6 +8,7 @@ import { type ReactNode, type UIEvent, useEffect, useRef } from 'react';
  * `footer` sits after the rows, inside the scroll area.
  * `revealEnd` brings the newest row back into view each time it changes, even after the person
  * scrolled up (the message they just sent).
+ * `overlay` sits over the top of the list and does not scroll with it.
  */
 export function VirtualList<T>({
   items,
@@ -21,6 +22,7 @@ export function VirtualList<T>({
   footer,
   focusKey,
   revealEnd,
+  overlay,
 }: {
   items: readonly T[];
   itemKey: (item: T) => string;
@@ -34,6 +36,8 @@ export function VirtualList<T>({
   /** The key of an item to bring to the middle of the view once it is in the list. */
   focusKey?: string;
   revealEnd?: string;
+  /** Drawn over the top of the list, from the index of the first row in view (a thread's day, spec 0039). */
+  overlay?: (firstIndex: number) => ReactNode;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
@@ -107,13 +111,26 @@ export function VirtualList<T>({
       {footer}
     </>
   );
-  return role === 'log' ? (
-    <div {...props} role="log" aria-live="polite" aria-label={label}>
-      {rows}
+  const list =
+    role === 'log' ? (
+      <div {...props} role="log" aria-live="polite" aria-label={label}>
+        {rows}
+      </div>
+    ) : (
+      <section {...props} aria-label={label}>
+        {rows}
+      </section>
+    );
+  if (!overlay) return list;
+  const top = overlay(v.range?.startIndex ?? 0);
+  return (
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      {list}
+      {top ? (
+        <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-2 flex justify-center">
+          {top}
+        </div>
+      ) : null}
     </div>
-  ) : (
-    <section {...props} aria-label={label}>
-      {rows}
-    </section>
   );
 }

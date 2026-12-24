@@ -21,16 +21,13 @@ import {
 } from '@omni/api-client';
 import { customFetch } from '@omni/api-client/custom-fetch';
 import type { BulkAction as ApiBulkAction } from '@omni/api-client/schemas';
-
 import { isWaitingReason } from '@/modules/assignments';
 import { ApiError, UnauthenticatedError } from '@/shared/http/api-error';
-
 import { BULK_REASONS, type BulkAction, type BulkItem, type BulkRequest, type BulkResult } from '../domain/bulk';
 import {
   ATTACHMENT_FAILURES,
   ATTACHMENT_KINDS,
   type Attachment,
-  type AutomationLine,
   CONTENT_TYPES,
   type Conversation,
   type ConversationCounts,
@@ -83,6 +80,7 @@ import {
   UnknownTeamError,
   VersionConflictError,
 } from '../domain/errors';
+import { ACTIVITY_KINDS, type Activity, type ActivityKind } from '../domain/timeline';
 import type { ConversationsApiPort } from '../ports/conversations-api-port';
 
 interface Res {
@@ -317,6 +315,7 @@ function toMessage(res: Res, m: unknown): Message {
     senderType: m.sender_type,
     senderId: nullableStr(m.sender_id),
     senderLabel: nullableStr(m.sender_label),
+    format: m.format === 'markdown' ? 'markdown' : 'text',
     deliveryStatus: m.delivery_status as DeliveryStatus,
     failureCode: nullableStr(m.failure_code),
     createdAt: new Date(m.created_at),
@@ -444,17 +443,29 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
     return { items: d.items.map((m) => toMessage(res, m)), hasMore: d.has_more === true };
   }
 
-  async automationLines(id: string): Promise<AutomationLine[]> {
+  async activity(id: string): Promise<Activity[]> {
     // customFetch keeps this call out of the initial bundle (ADR-0023): see the automations adapter.
     const res = await customFetch<Res>(`/api/v1/conversations/${id}/events`);
     ensure(res, 200);
     const d = res.data as unknown;
     if (!isRec(d) || !Array.isArray(d.items)) throw bad(res);
-    return d.items.flatMap((e): AutomationLine[] =>
-      isRec(e) && e.kind === 'automation_applied' && str(e.id) && str(e.created_at)
-        ? [{ id: e.id, rule: str(e.actor_label) ? e.actor_label : '', at: new Date(e.created_at) }]
-        : [],
-    );
+    return d.items.flatMap((e): Activity[] => {
+      if (!isRec(e) || !str(e.id) || !str(e.created_at) || !ACTIVITY_KINDS.some((k) => k === e.kind)) return [];
+      const actor = e.actor_type;
+      return [
+        {
+          id: e.id,
+          kind: e.kind as ActivityKind,
+          at: new Date(e.created_at),
+          actorType: actor === 'contact' || actor === 'system' || actor === 'automation' ? actor : 'user',
+          actorId: nullableStr(e.actor_id),
+          actorLabel: str(e.actor_label) ? e.actor_label : null,
+          targetId: nullableStr(e.target_id),
+          reason: e.reason === 'owner_unavailable' || e.reason === 'access_lost' ? e.reason : null,
+          fields: Array.isArray(e.fields) ? e.fields.filter(str) : [],
+        },
+      ];
+    });
   }
 
   async messageEmail(id: string, messageId: string): Promise<EmailBody> {

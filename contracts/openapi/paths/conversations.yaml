@@ -372,7 +372,7 @@ conversationEvents:
   get:
     operationId: listConversationEvents
     summary: Timeline of a conversation
-    description: Permission conversations.read. What happened to the conversation, oldest first (at most 500).
+    description: Permission conversations.read. What happened to the conversation, oldest first; at most the newest 500.
     tags:
     - conversations
     parameters:

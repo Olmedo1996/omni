@@ -6,6 +6,7 @@ import { type ComponentProps, lazy, Suspense } from 'react';
 
 const Menu = lazy(() => import('./pages/composer-reply-menu').then((m) => ({ default: m.ComposerReplyMenu })));
 const Macros = lazy(() => import('./pages/conversation-macros').then((m) => ({ default: m.ConversationMacros })));
+const SaveReply = lazy(() => import('./pages/save-reply-dialog').then((m) => ({ default: m.SaveReplyDialog })));
 const Preview = lazy(() => import('./pages/macro-preview-dialog').then((m) => ({ default: m.MacroPreviewDialog })));
 
 export function ComposerReplyMenu(props: ComponentProps<typeof Menu>) {
@@ -28,6 +29,14 @@ export function MacroPreviewDialog(props: ComponentProps<typeof Preview>) {
   return (
     <Suspense fallback={null}>
       <Preview {...props} />
+    </Suspense>
+  );
+}
+
+export function SaveReplyDialog(props: ComponentProps<typeof SaveReply>) {
+  return (
+    <Suspense fallback={null}>
+      <SaveReply {...props} />
     </Suspense>
   );
 }

@@ -6,6 +6,7 @@ export type ConversationStatus = 'open' | 'pending' | 'snoozed' | 'resolved';
 export type DeliveryStatus = 'none' | 'pending' | 'sent' | 'delivered' | 'read' | 'failed' | 'unknown';
 export type MessageKind = 'message' | 'note';
 export type SenderType = 'contact' | 'user' | 'system' | 'automation';
+export type BodyFormat = 'text' | 'markdown';
 export type Priority = 'none' | 'low' | 'medium' | 'high' | 'urgent';
 /** What a message carries (spec 0020); attachments are shown as a card, not downloaded yet. */
 export type ContentType =
@@ -231,6 +232,8 @@ export interface Message {
   direction: 'incoming' | 'outgoing';
   kind: MessageKind;
   body: string;
+  /** How the body is written (spec 0039): plain text, or the composer's limited Markdown. */
+  format: BodyFormat;
   senderType: SenderType;
   senderId: string | null;
   /**
@@ -293,13 +296,6 @@ export const MAX_EMAIL_RECIPIENTS = 50;
 /** Whether s looks like one bare address (what the composer accepts as a CC or BCC chip). */
 export function isEmailAddress(s: string): boolean {
   return s.length <= 254 && /^[^\s<>,;"()@]+@[^\s<>,;"()@]+\.[^\s<>,;"()@]+$/.test(s);
-}
-
-/** A rule acting on the conversation (spec 0031): a line of the thread that names it. */
-export interface AutomationLine {
-  id: string;
-  rule: string;
-  at: Date;
 }
 
 /** The kind of a file (spec 0029): what decides how it is shown and whether an inbox accepts it. */

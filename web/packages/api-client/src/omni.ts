@@ -8323,7 +8323,7 @@ export const getListConversationEventsUrl = (id: string,) => {
 }
 
 /**
- * Permission conversations.read. What happened to the conversation, oldest first (at most 500).
+ * Permission conversations.read. What happened to the conversation, oldest first; at most the newest 500.
  * @summary Timeline of a conversation
  */
 export const listConversationEvents = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<listConversationEventsResponse> => {
