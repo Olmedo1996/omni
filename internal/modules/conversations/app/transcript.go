@@ -31,7 +31,9 @@ type TranscriptLine struct {
 type Transcript struct {
 	InboxID, ContactID uuid.UUID
 	Provider           string
-	Lines              []TranscriptLine
+	// Resolved says the conversation is resolved (a FAQ may be made from it, spec 0041).
+	Resolved bool
+	Lines    []TranscriptLine
 }
 
 // Transcript reads the newest messages of a conversation in the transaction of ctx, without
@@ -45,7 +47,7 @@ func (s *Service) Transcript(ctx context.Context, id uuid.UUID, limit int) (Tran
 	if err != nil {
 		return Transcript{}, err
 	}
-	out := Transcript{InboxID: c.InboxID, ContactID: c.ContactID}
+	out := Transcript{InboxID: c.InboxID, ContactID: c.ContactID, Resolved: c.Status == domain.StatusResolved}
 	if _, provider, err := s.d.Inboxes.Channel(ctx, c.InboxID); err == nil {
 		out.Provider = provider
 	}

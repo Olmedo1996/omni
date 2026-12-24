@@ -607,3 +607,157 @@ summary:
           application/problem+json:
             schema:
               $ref: ../schemas/problem.yaml#/Problem
+copilot:
+  get:
+    operationId: aiCopilotHistory
+    summary: The copilot chat of a conversation
+    description: 'Any person who may write in the conversation; each person sees only their own chat.'
+    tags:
+    - ai
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The chat.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AICopilotHistory
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+  post:
+    operationId: aiCopilotAsk
+    summary: Ask the copilot about a conversation
+    description: 'Any person who may write in the conversation. The copilot reads the last 40 messages (internal notes included), the person''s earlier turns and what the knowledge base says (spec 0041); it only answers: nothing is sent or changed. A retry with the same request_id returns the same answer. Requires X-CSRF-Token.'
+    tags:
+    - ai
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/ai.yaml#/AICopilotRequest
+    responses:
+      '200':
+        description: The answer.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AICopilotAnswer
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '402':
+        $ref: ../responses/errors.yaml#/AIUnavailable
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        description: Invalid fields (validation_failed; message), the feature has no model (ai_not_configured) or the AI is off (ai_disabled).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '424':
+        $ref: ../responses/errors.yaml#/AIUnavailable
+      '429':
+        description: The person reached their daily AI calls (ai_daily_limit).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+  delete:
+    operationId: aiCopilotClear
+    summary: Start a new copilot chat
+    description: 'Forgets the signed-in person''s chat about the conversation. Requires X-CSRF-Token.'
+    tags:
+    - ai
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204':
+        description: Forgotten.
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+faq:
+  post:
+    operationId: aiProposeFAQ
+    summary: Write a FAQ from a resolved conversation with AI
+    description: 'Needs knowledge.manage (admins and supervisors) and access to the conversation. Uses the model of the copilot. Nothing is saved: the person reviews the proposal and saves it with POST /knowledge/sources. Requires X-CSRF-Token.'
+    tags:
+    - ai
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/ai.yaml#/AIActionRequest
+    responses:
+      '200':
+        description: The proposal.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AIFAQProposal
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '402':
+        $ref: ../responses/errors.yaml#/AIUnavailable
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        description: Invalid fields (validation_failed; conversation empty or not_resolved), the feature has no model (ai_not_configured) or the AI is off (ai_disabled).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '424':
+        $ref: ../responses/errors.yaml#/AIUnavailable
+      '429':
+        description: The person reached their daily AI calls (ai_daily_limit).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem

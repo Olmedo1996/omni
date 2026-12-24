@@ -412,6 +412,10 @@ paths:
     $ref: "./paths/ai.yaml#/reply"
   /api/v1/conversations/{id}/ai/summary:
     $ref: "./paths/ai.yaml#/summary"
+  /api/v1/conversations/{id}/ai/faq:
+    $ref: "./paths/ai.yaml#/faq"
+  /api/v1/conversations/{id}/copilot:
+    $ref: "./paths/ai.yaml#/copilot"
   /api/v1/knowledge/sources:
     $ref: "./paths/knowledge.yaml#/sources"
   /api/v1/knowledge/sources/{id}:

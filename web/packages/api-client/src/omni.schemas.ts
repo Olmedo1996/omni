@@ -2665,7 +2665,7 @@ export const AIProviderKind = {
 } as const;
 
 /**
- * What the AI is used for. test is the Test button of a model.
+ * What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041).
  */
 export type AIFeature = typeof AIFeature[keyof typeof AIFeature];
 
@@ -2674,6 +2674,7 @@ export const AIFeature = {
   rewrite: 'rewrite',
   summary: 'summary',
   reply: 'reply',
+  copilot: 'copilot',
   classify: 'classify',
   embedding: 'embedding',
   test: 'test',
@@ -2793,6 +2794,11 @@ export interface AIFeatureModels {
   summary?: string | null;
   /** @nullable */
   reply?: string | null;
+  /**
+     * Without it the copilot uses the model of reply.
+     * @nullable
+     */
+  copilot?: string | null;
   /** @nullable */
   classify?: string | null;
   /** @nullable */
@@ -2829,6 +2835,8 @@ export const AIPromptKey = {
   shorter: 'shorter',
   reply: 'reply',
   summary: 'summary',
+  copilot: 'copilot',
+  faq: 'faq',
   classify: 'classify',
 } as const;
 
@@ -2850,12 +2858,13 @@ export interface PutAIPromptRequest {
 }
 
 /**
- * Which features have a model.
+ * Which features have a model (copilot also when only reply has one).
  */
 export type AIUsageSummaryFeatures = {
   rewrite: boolean;
   summary: boolean;
   reply: boolean;
+  copilot: boolean;
   classify: boolean;
   embedding: boolean;
 };
@@ -2871,7 +2880,7 @@ export interface AIUsageSummary {
   /** @nullable */
   monthly_budget_usd?: number | null;
   budget_reached: boolean;
-  /** Which features have a model. */
+  /** Which features have a model (copilot also when only reply has one). */
   features: AIUsageSummaryFeatures;
   daily_cap: number;
   used_today: number;
@@ -4203,6 +4212,58 @@ export interface PushSubscriptionRequest {
 export interface PushUnsubscribeRequest {
   /** @maxLength 1024 */
   endpoint: string;
+}
+
+/**
+ * A FAQ the AI wrote from a resolved conversation; nothing is saved until the person saves it as a FAQ of the knowledge base.
+ */
+export interface AIFAQProposal {
+  /** @maxLength 500 */
+  question: string;
+  /** @maxLength 5000 */
+  answer: string;
+}
+
+export type AICopilotTurnRole = typeof AICopilotTurnRole[keyof typeof AICopilotTurnRole];
+
+
+export const AICopilotTurnRole = {
+  user: 'user',
+  assistant: 'assistant',
+} as const;
+
+export interface AICopilotTurn {
+  id: string;
+  role: AICopilotTurnRole;
+  content: string;
+  sources: AIReplySource[];
+  created_at: string;
+}
+
+/**
+ * The newest 20 turns of the signed-in person about the conversation, oldest first; kept 30 days.
+ */
+export interface AICopilotHistory {
+  items: AICopilotTurn[];
+}
+
+export interface AICopilotRequest {
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
+  message: string;
+  /** @maxLength 64 */
+  request_id?: string;
+}
+
+/**
+ * What the copilot answered and the pieces of the knowledge base it used (spec 0041).
+ */
+export interface AICopilotAnswer {
+  text: string;
+  /** @maxItems 8 */
+  sources: AIReplySource[];
 }
 
 /**

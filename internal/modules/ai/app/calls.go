@@ -70,6 +70,9 @@ func (s *Service) prepare(ctx context.Context, c call, modelID *uuid.UUID) (plan
 			return plan{}, domain.ErrDisabled
 		}
 		id, ok := p.settings.Models[c.Feature]
+		if !ok && c.Feature == domain.FeatureCopilot {
+			id, ok = p.settings.Models[domain.FeatureReply]
+		}
 		if !ok {
 			return plan{}, domain.ErrNotConfigured
 		}
@@ -268,21 +271,8 @@ func (s *Service) SuggestReply(ctx context.Context, conversation uuid.UUID, requ
 			return s.messagesOf(ctx, t, domain.PromptReply, false)
 		},
 		func(ctx context.Context, key string, msgs []domain.Message) []domain.Message {
-			if s.d.Knowledge == nil || question == "" {
-				return msgs
-			}
-			found, err := s.d.Knowledge.Retrieve(ctx, question, key)
-			if err != nil && s.d.Logger != nil {
-				s.d.Logger.LogAttrs(ctx, slog.LevelWarn, "knowledge base not searched for a reply", slog.String("error", err.Error()))
-			}
-			if err != nil {
-				return msgs
-			}
-			sources = found
-			snippets := make([]domain.Snippet, len(found))
-			for i, f := range found {
-				snippets[i] = domain.Snippet{Title: f.Title, URL: f.URL, Content: f.Content}
-			}
+			var snippets []domain.Snippet
+			sources, snippets = s.retrieve(ctx, question, key)
 			return domain.WithKnowledge(msgs, snippets)
 		})
 	if err != nil {

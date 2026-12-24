@@ -29,6 +29,41 @@ func (q *Queries) CallsSince(ctx context.Context, arg CallsSinceParams) (int64, 
 	return count, err
 }
 
+const clearCopilotTurns = `-- name: ClearCopilotTurns :execrows
+DELETE FROM copilot_turns WHERE conversation_id = $1 AND user_id = $2
+`
+
+type ClearCopilotTurnsParams struct {
+	ConversationID uuid.UUID
+	UserID         uuid.UUID
+}
+
+func (q *Queries) ClearCopilotTurns(ctx context.Context, arg ClearCopilotTurnsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, clearCopilotTurns, arg.ConversationID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const copilotAnswer = `-- name: CopilotAnswer :one
+SELECT content, sources FROM copilot_turns
+WHERE request_key = $1 AND role = 'assistant'
+`
+
+type CopilotAnswerRow struct {
+	Content string
+	Sources []byte
+}
+
+// The answer a request already got (a retry of the request).
+func (q *Queries) CopilotAnswer(ctx context.Context, requestKey string) (CopilotAnswerRow, error) {
+	row := q.db.QueryRow(ctx, copilotAnswer, requestKey)
+	var i CopilotAnswerRow
+	err := row.Scan(&i.Content, &i.Sources)
+	return i, err
+}
+
 const deleteModel = `-- name: DeleteModel :execrows
 DELETE FROM ai_models WHERE id = $1
 `
@@ -139,7 +174,7 @@ func (q *Queries) GetProvider(ctx context.Context, id uuid.UUID) (GetProviderRow
 
 const getSettings = `-- name: GetSettings :one
 SELECT enabled, rewrite_model_id, summary_model_id, reply_model_id, classify_model_id, embedding_model_id,
-       (monthly_budget_usd IS NOT NULL)::boolean AS has_budget,
+       copilot_model_id, (monthly_budget_usd IS NOT NULL)::boolean AS has_budget,
        COALESCE(monthly_budget_usd * 100, 0)::bigint AS budget_cents, daily_calls_per_user, version
 FROM ai_settings WHERE tenant_id = $1
 `
@@ -151,6 +186,7 @@ type GetSettingsRow struct {
 	ReplyModelID      *uuid.UUID
 	ClassifyModelID   *uuid.UUID
 	EmbeddingModelID  *uuid.UUID
+	CopilotModelID    *uuid.UUID
 	HasBudget         bool
 	BudgetCents       int64
 	DailyCallsPerUser int32
@@ -167,12 +203,49 @@ func (q *Queries) GetSettings(ctx context.Context, tenantID uuid.UUID) (GetSetti
 		&i.ReplyModelID,
 		&i.ClassifyModelID,
 		&i.EmbeddingModelID,
+		&i.CopilotModelID,
 		&i.HasBudget,
 		&i.BudgetCents,
 		&i.DailyCallsPerUser,
 		&i.Version,
 	)
 	return i, err
+}
+
+const insertCopilotTurn = `-- name: InsertCopilotTurn :execrows
+INSERT INTO copilot_turns (id, tenant_id, conversation_id, user_id, role, content, sources, request_key, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+ON CONFLICT (tenant_id, request_key, role) DO NOTHING
+`
+
+type InsertCopilotTurnParams struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	ConversationID uuid.UUID
+	UserID         uuid.UUID
+	Role           string
+	Content        string
+	Sources        []byte
+	RequestKey     string
+	CreatedAt      time.Time
+}
+
+func (q *Queries) InsertCopilotTurn(ctx context.Context, arg InsertCopilotTurnParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertCopilotTurn,
+		arg.ID,
+		arg.TenantID,
+		arg.ConversationID,
+		arg.UserID,
+		arg.Role,
+		arg.Content,
+		arg.Sources,
+		arg.RequestKey,
+		arg.CreatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const insertModel = `-- name: InsertModel :one
@@ -252,9 +325,9 @@ func (q *Queries) InsertProvider(ctx context.Context, arg InsertProviderParams) 
 
 const insertSettings = `-- name: InsertSettings :one
 INSERT INTO ai_settings (tenant_id, enabled, rewrite_model_id, summary_model_id, reply_model_id, classify_model_id,
-                         embedding_model_id, monthly_budget_usd, daily_calls_per_user, updated_at)
+                         embedding_model_id, copilot_model_id, monthly_budget_usd, daily_calls_per_user, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6,
-        $7, ($8::bigint)::numeric / 100, $9, $10)
+        $7, $8, ($9::bigint)::numeric / 100, $10, $11)
 ON CONFLICT (tenant_id) DO NOTHING
 RETURNING version
 `
@@ -267,6 +340,7 @@ type InsertSettingsParams struct {
 	ReplyModelID      *uuid.UUID
 	ClassifyModelID   *uuid.UUID
 	EmbeddingModelID  *uuid.UUID
+	CopilotModelID    *uuid.UUID
 	BudgetCents       pgtype.Int8
 	DailyCallsPerUser int32
 	Now               time.Time
@@ -281,6 +355,7 @@ func (q *Queries) InsertSettings(ctx context.Context, arg InsertSettingsParams) 
 		arg.ReplyModelID,
 		arg.ClassifyModelID,
 		arg.EmbeddingModelID,
+		arg.CopilotModelID,
 		arg.BudgetCents,
 		arg.DailyCallsPerUser,
 		arg.Now,
@@ -346,6 +421,55 @@ func (q *Queries) InsertUsage(ctx context.Context, arg InsertUsageParams) (int64
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const listCopilotTurns = `-- name: ListCopilotTurns :many
+SELECT t.id, t.role, t.content, t.sources, t.created_at FROM (
+    SELECT o.id, o.role, o.content, o.sources, o.created_at FROM copilot_turns o
+    WHERE o.conversation_id = $1 AND o.user_id = $2
+    ORDER BY o.created_at DESC LIMIT $3
+) t ORDER BY t.created_at
+`
+
+type ListCopilotTurnsParams struct {
+	ConversationID uuid.UUID
+	UserID         uuid.UUID
+	Lim            int32
+}
+
+type ListCopilotTurnsRow struct {
+	ID        uuid.UUID
+	Role      string
+	Content   string
+	Sources   []byte
+	CreatedAt time.Time
+}
+
+// The newest turns of a person about a conversation, oldest first.
+func (q *Queries) ListCopilotTurns(ctx context.Context, arg ListCopilotTurnsParams) ([]ListCopilotTurnsRow, error) {
+	rows, err := q.db.Query(ctx, listCopilotTurns, arg.ConversationID, arg.UserID, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCopilotTurnsRow
+	for rows.Next() {
+		var i ListCopilotTurnsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Role,
+			&i.Content,
+			&i.Sources,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listModels = `-- name: ListModels :many
@@ -581,6 +705,25 @@ func (q *Queries) MarkWarned80(ctx context.Context, arg MarkWarned80Params) (int
 	return result.RowsAffected(), nil
 }
 
+const purgeCopilotTurns = `-- name: PurgeCopilotTurns :execrows
+DELETE FROM copilot_turns c WHERE c.id IN (
+    SELECT o.id FROM copilot_turns o WHERE o.created_at < $1 ORDER BY o.created_at LIMIT $2
+)
+`
+
+type PurgeCopilotTurnsParams struct {
+	Before time.Time
+	Lim    int32
+}
+
+func (q *Queries) PurgeCopilotTurns(ctx context.Context, arg PurgeCopilotTurnsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeCopilotTurns, arg.Before, arg.Lim)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const purgeUsage = `-- name: PurgeUsage :execrows
 DELETE FROM ai_usage u WHERE u.id IN (
     SELECT o.id FROM ai_usage o WHERE o.created_at < $1 ORDER BY o.created_at LIMIT $2
@@ -635,6 +778,29 @@ func (q *Queries) SpentSince(ctx context.Context, since time.Time) (int64, error
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
+}
+
+const trimCopilotTurns = `-- name: TrimCopilotTurns :execrows
+DELETE FROM copilot_turns c WHERE c.id IN (
+    SELECT o.id FROM copilot_turns o
+    WHERE o.conversation_id = $1 AND o.user_id = $2
+    ORDER BY o.created_at DESC OFFSET $3
+)
+`
+
+type TrimCopilotTurnsParams struct {
+	ConversationID uuid.UUID
+	UserID         uuid.UUID
+	Keep           int32
+}
+
+// Keeps the newest turns of a person about a conversation.
+func (q *Queries) TrimCopilotTurns(ctx context.Context, arg TrimCopilotTurnsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, trimCopilotTurns, arg.ConversationID, arg.UserID, arg.Keep)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateModel = `-- name: UpdateModel :one
@@ -730,9 +896,9 @@ func (q *Queries) UpdateProvider(ctx context.Context, arg UpdateProviderParams) 
 const updateSettings = `-- name: UpdateSettings :one
 UPDATE ai_settings SET enabled = $1, rewrite_model_id = $2, summary_model_id = $3,
     reply_model_id = $4, classify_model_id = $5, embedding_model_id = $6,
-    monthly_budget_usd = ($7::bigint)::numeric / 100, daily_calls_per_user = $8,
-    warned_80_month = NULL, warned_100_month = NULL, version = version + 1, updated_at = $9
-WHERE tenant_id = $10 AND version = $11
+    copilot_model_id = $7, monthly_budget_usd = ($8::bigint)::numeric / 100, daily_calls_per_user = $9,
+    warned_80_month = NULL, warned_100_month = NULL, version = version + 1, updated_at = $10
+WHERE tenant_id = $11 AND version = $12
 RETURNING version
 `
 
@@ -743,6 +909,7 @@ type UpdateSettingsParams struct {
 	ReplyModelID      *uuid.UUID
 	ClassifyModelID   *uuid.UUID
 	EmbeddingModelID  *uuid.UUID
+	CopilotModelID    *uuid.UUID
 	BudgetCents       pgtype.Int8
 	DailyCallsPerUser int32
 	Now               time.Time
@@ -758,6 +925,7 @@ func (q *Queries) UpdateSettings(ctx context.Context, arg UpdateSettingsParams) 
 		arg.ReplyModelID,
 		arg.ClassifyModelID,
 		arg.EmbeddingModelID,
+		arg.CopilotModelID,
 		arg.BudgetCents,
 		arg.DailyCallsPerUser,
 		arg.Now,

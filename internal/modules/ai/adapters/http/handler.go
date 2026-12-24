@@ -134,7 +134,7 @@ func toSettings(s domain.Settings) AISettings {
 	}
 	out.Models = AIFeatureModels{
 		Rewrite: pick(domain.FeatureRewrite), Summary: pick(domain.FeatureSummary), Reply: pick(domain.FeatureReply),
-		Classify: pick(domain.FeatureClassify), Embedding: pick(domain.FeatureEmbedding),
+		Copilot: pick(domain.FeatureCopilot), Classify: pick(domain.FeatureClassify), Embedding: pick(domain.FeatureEmbedding),
 	}
 	if s.BudgetCents != nil {
 		b := float64(*s.BudgetCents) / 100
@@ -307,7 +307,7 @@ func (s *Server) PutAISettings(ctx context.Context, req PutAISettingsRequestObje
 	in := domain.Settings{Enabled: b.Enabled, DailyCallsPerUser: b.DailyCallsPerUser, Models: map[domain.Feature]uuid.UUID{}}
 	for f, id := range map[domain.Feature]*uuid.UUID{
 		domain.FeatureRewrite: b.Models.Rewrite, domain.FeatureSummary: b.Models.Summary, domain.FeatureReply: b.Models.Reply,
-		domain.FeatureClassify: b.Models.Classify, domain.FeatureEmbedding: b.Models.Embedding,
+		domain.FeatureCopilot: b.Models.Copilot, domain.FeatureClassify: b.Models.Classify, domain.FeatureEmbedding: b.Models.Embedding,
 	} {
 		if id != nil {
 			in.Models[f] = *id
@@ -403,6 +403,7 @@ func (s *Server) GetAIUsageSummary(ctx context.Context, _ GetAIUsageSummaryReque
 	out.Features.Rewrite = sum.Features[domain.FeatureRewrite]
 	out.Features.Summary = sum.Features[domain.FeatureSummary]
 	out.Features.Reply = sum.Features[domain.FeatureReply]
+	out.Features.Copilot = sum.Features[domain.FeatureCopilot]
 	out.Features.Classify = sum.Features[domain.FeatureClassify]
 	out.Features.Embedding = sum.Features[domain.FeatureEmbedding]
 	return out, nil
@@ -437,14 +438,7 @@ func (s *Server) AiSuggestReply(ctx context.Context, req AiSuggestReplyRequestOb
 	if err != nil {
 		return nil, ToHTTP(err)
 	}
-	sources := make([]AIReplySource, len(reply.Sources))
-	for i, src := range reply.Sources {
-		sources[i] = AIReplySource{SourceId: src.ID, Kind: AIReplySourceKind(src.Kind), Title: src.Title}
-		if src.URL != "" {
-			u := src.URL
-			sources[i].Url = &u
-		}
-	}
+	sources := toSources(reply.Sources)
 	return AiSuggestReply200JSONResponse{Text: reply.Text, Sources: sources}, nil
 }
 
@@ -459,4 +453,62 @@ func (s *Server) AiSummarize(ctx context.Context, req AiSummarizeRequestObject) 
 		return nil, ToHTTP(err)
 	}
 	return AiSummarize200JSONResponse{Text: text}, nil
+}
+
+func toSources(src []app.Source) []AIReplySource {
+	out := make([]AIReplySource, len(src))
+	for i, x := range src {
+		out[i] = AIReplySource{SourceId: x.ID, Kind: AIReplySourceKind(x.Kind), Title: x.Title}
+		if x.URL != "" {
+			u := x.URL
+			out[i].Url = &u
+		}
+	}
+	return out
+}
+
+// AiCopilotHistory implements StrictServerInterface.
+func (s *Server) AiCopilotHistory(ctx context.Context, req AiCopilotHistoryRequestObject) (AiCopilotHistoryResponseObject, error) {
+	turns, err := s.svc.CopilotHistory(ctx, req.Id)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	items := make([]AICopilotTurn, len(turns))
+	for i, t := range turns {
+		items[i] = AICopilotTurn{Id: t.ID, Role: AICopilotTurnRole(t.Role), Content: t.Content, Sources: toSources(t.Sources), CreatedAt: t.CreatedAt}
+	}
+	return AiCopilotHistory200JSONResponse{Items: items}, nil
+}
+
+// AiCopilotAsk implements StrictServerInterface.
+func (s *Server) AiCopilotAsk(ctx context.Context, req AiCopilotAskRequestObject) (AiCopilotAskResponseObject, error) {
+	if req.Body == nil {
+		return nil, httpx.BadRequest("missing body")
+	}
+	ans, err := s.svc.Copilot(ctx, req.Id, req.Body.Message, requestID(req.Body.RequestId))
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return AiCopilotAsk200JSONResponse{Text: ans.Text, Sources: toSources(ans.Sources)}, nil
+}
+
+// AiCopilotClear implements StrictServerInterface.
+func (s *Server) AiCopilotClear(ctx context.Context, req AiCopilotClearRequestObject) (AiCopilotClearResponseObject, error) {
+	if err := s.svc.ClearCopilot(ctx, req.Id); err != nil {
+		return nil, ToHTTP(err)
+	}
+	return AiCopilotClear204Response{}, nil
+}
+
+// AiProposeFAQ implements StrictServerInterface.
+func (s *Server) AiProposeFAQ(ctx context.Context, req AiProposeFAQRequestObject) (AiProposeFAQResponseObject, error) {
+	var id *string
+	if req.Body != nil {
+		id = req.Body.RequestId
+	}
+	f, err := s.svc.ProposeFAQ(ctx, req.Id, requestID(id))
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return AiProposeFAQ200JSONResponse{Question: f.Question, Answer: f.Answer}, nil
 }

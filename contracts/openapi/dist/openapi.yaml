@@ -7638,6 +7638,160 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+  /api/v1/conversations/{id}/ai/faq:
+    post:
+      operationId: aiProposeFAQ
+      summary: Write a FAQ from a resolved conversation with AI
+      description: 'Needs knowledge.manage (admins and supervisors) and access to the conversation. Uses the model of the copilot. Nothing is saved: the person reviews the proposal and saves it with POST /knowledge/sources. Requires X-CSRF-Token.'
+      tags:
+        - ai
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AIActionRequest'
+      responses:
+        '200':
+          description: The proposal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIFAQProposal'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/AIUnavailable'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          description: Invalid fields (validation_failed; conversation empty or not_resolved), the feature has no model (ai_not_configured) or the AI is off (ai_disabled).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '424':
+          $ref: '#/components/responses/AIUnavailable'
+        '429':
+          description: The person reached their daily AI calls (ai_daily_limit).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+  /api/v1/conversations/{id}/copilot:
+    get:
+      operationId: aiCopilotHistory
+      summary: The copilot chat of a conversation
+      description: Any person who may write in the conversation; each person sees only their own chat.
+      tags:
+        - ai
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The chat.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AICopilotHistory'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+    post:
+      operationId: aiCopilotAsk
+      summary: Ask the copilot about a conversation
+      description: 'Any person who may write in the conversation. The copilot reads the last 40 messages (internal notes included), the person''s earlier turns and what the knowledge base says (spec 0041); it only answers: nothing is sent or changed. A retry with the same request_id returns the same answer. Requires X-CSRF-Token.'
+      tags:
+        - ai
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AICopilotRequest'
+      responses:
+        '200':
+          description: The answer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AICopilotAnswer'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/AIUnavailable'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          description: Invalid fields (validation_failed; message), the feature has no model (ai_not_configured) or the AI is off (ai_disabled).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '424':
+          $ref: '#/components/responses/AIUnavailable'
+        '429':
+          description: The person reached their daily AI calls (ai_daily_limit).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    delete:
+      operationId: aiCopilotClear
+      summary: Start a new copilot chat
+      description: Forgets the signed-in person's chat about the conversation. Requires X-CSRF-Token.
+      tags:
+        - ai
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Forgotten.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
   /api/v1/knowledge/sources:
     get:
       operationId: listKnowledgeSources
@@ -12138,11 +12292,12 @@ components:
         - openai_compatible
     AIFeature:
       type: string
-      description: What the AI is used for. test is the Test button of a model.
+      description: What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041).
       enum:
         - rewrite
         - summary
         - reply
+        - copilot
         - classify
         - embedding
         - test
@@ -12361,6 +12516,11 @@ components:
           type: string
           format: uuid
           nullable: true
+        copilot:
+          type: string
+          format: uuid
+          nullable: true
+          description: Without it the copilot uses the model of reply.
         classify:
           type: string
           format: uuid
@@ -12407,6 +12567,8 @@ components:
         - shorter
         - reply
         - summary
+        - copilot
+        - faq
         - classify
     AIPrompt:
       type: object
@@ -12470,11 +12632,12 @@ components:
           type: boolean
         features:
           type: object
-          description: Which features have a model.
+          description: Which features have a model (copilot also when only reply has one).
           required:
             - rewrite
             - summary
             - reply
+            - copilot
             - classify
             - embedding
           properties:
@@ -12483,6 +12646,8 @@ components:
             summary:
               type: boolean
             reply:
+              type: boolean
+            copilot:
               type: boolean
             classify:
               type: boolean
@@ -14782,6 +14947,81 @@ components:
         endpoint:
           type: string
           maxLength: 1024
+    AIFAQProposal:
+      type: object
+      description: A FAQ the AI wrote from a resolved conversation; nothing is saved until the person saves it as a FAQ of the knowledge base.
+      required:
+        - question
+        - answer
+      properties:
+        question:
+          type: string
+          maxLength: 500
+        answer:
+          type: string
+          maxLength: 5000
+    AICopilotTurn:
+      type: object
+      required:
+        - id
+        - role
+        - content
+        - sources
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum:
+            - user
+            - assistant
+        content:
+          type: string
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/AIReplySource'
+        created_at:
+          type: string
+          format: date-time
+    AICopilotHistory:
+      type: object
+      description: The newest 20 turns of the signed-in person about the conversation, oldest first; kept 30 days.
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AICopilotTurn'
+    AICopilotRequest:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        request_id:
+          type: string
+          maxLength: 64
+    AICopilotAnswer:
+      type: object
+      description: What the copilot answered and the pieces of the knowledge base it used (spec 0041).
+      required:
+        - text
+        - sources
+      properties:
+        text:
+          type: string
+        sources:
+          type: array
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/AIReplySource'
   parameters:
     IfMatch:
       $ref: '#/components/parameters/IfMatchParameter'

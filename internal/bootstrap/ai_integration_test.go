@@ -221,7 +221,7 @@ func TestAI_ProvidersUsageAndActions(t *testing.T) {
 			Custom bool   `json:"custom"`
 		} `json:"items"`
 	}](t, a.admin.Do(http.MethodGet, "/api/v1/ai/prompts", ""), http.StatusOK).Items
-	require.Len(t, prompts, 8)
+	require.Len(t, prompts, 10)
 	require.True(t, prompts[2].Custom)
 	require.Equal(t, http.StatusNoContent, a.admin.Do(http.MethodDelete, "/api/v1/ai/prompts/friendly", "").Code)
 	require.Zero(t, a.e.Count(`SELECT count(*) FROM ai_prompts`))

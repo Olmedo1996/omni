@@ -17,9 +17,28 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AICopilotTurnRole.
+const (
+	AICopilotTurnRoleAssistant AICopilotTurnRole = "assistant"
+	AICopilotTurnRoleUser      AICopilotTurnRole = "user"
+)
+
+// Valid indicates whether the value is a known member of the AICopilotTurnRole enum.
+func (e AICopilotTurnRole) Valid() bool {
+	switch e {
+	case AICopilotTurnRoleAssistant:
+		return true
+	case AICopilotTurnRoleUser:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AIFeature.
 const (
 	AIFeatureClassify  AIFeature = "classify"
+	AIFeatureCopilot   AIFeature = "copilot"
 	AIFeatureEmbedding AIFeature = "embedding"
 	AIFeatureReply     AIFeature = "reply"
 	AIFeatureRewrite   AIFeature = "rewrite"
@@ -31,6 +50,8 @@ const (
 func (e AIFeature) Valid() bool {
 	switch e {
 	case AIFeatureClassify:
+		return true
+	case AIFeatureCopilot:
 		return true
 	case AIFeatureEmbedding:
 		return true
@@ -68,6 +89,8 @@ func (e AIModelPurpose) Valid() bool {
 // Defines values for AIPromptKey.
 const (
 	AIPromptKeyClassify AIPromptKey = "classify"
+	AIPromptKeyCopilot  AIPromptKey = "copilot"
+	AIPromptKeyFaq      AIPromptKey = "faq"
 	AIPromptKeyFix      AIPromptKey = "fix"
 	AIPromptKeyFormal   AIPromptKey = "formal"
 	AIPromptKeyFriendly AIPromptKey = "friendly"
@@ -81,6 +104,10 @@ const (
 func (e AIPromptKey) Valid() bool {
 	switch e {
 	case AIPromptKeyClassify:
+		return true
+	case AIPromptKeyCopilot:
+		return true
+	case AIPromptKeyFaq:
 		return true
 	case AIPromptKeyFix:
 		return true
@@ -142,19 +169,19 @@ func (e AIProviderKind) Valid() bool {
 
 // Defines values for AIReplySourceKind.
 const (
-	Article AIReplySourceKind = "article"
-	Faq     AIReplySourceKind = "faq"
-	Page    AIReplySourceKind = "page"
+	AIReplySourceKindArticle AIReplySourceKind = "article"
+	AIReplySourceKindFaq     AIReplySourceKind = "faq"
+	AIReplySourceKindPage    AIReplySourceKind = "page"
 )
 
 // Valid indicates whether the value is a known member of the AIReplySourceKind enum.
 func (e AIReplySourceKind) Valid() bool {
 	switch e {
-	case Article:
+	case AIReplySourceKindArticle:
 		return true
-	case Faq:
+	case AIReplySourceKindFaq:
 		return true
-	case Page:
+	case AIReplySourceKindPage:
 		return true
 	default:
 		return false
@@ -241,12 +268,50 @@ type AIActionRequest struct {
 	RequestId *string `json:"request_id,omitempty"`
 }
 
-// AIFeature What the AI is used for. test is the Test button of a model.
+// AICopilotAnswer What the copilot answered and the pieces of the knowledge base it used (spec 0041).
+type AICopilotAnswer struct {
+	Sources []AIReplySource `json:"sources"`
+	Text    string          `json:"text"`
+}
+
+// AICopilotHistory The newest 20 turns of the signed-in person about the conversation, oldest first; kept 30 days.
+type AICopilotHistory struct {
+	Items []AICopilotTurn `json:"items"`
+}
+
+// AICopilotRequest defines model for AICopilotRequest.
+type AICopilotRequest struct {
+	Message   string  `json:"message"`
+	RequestId *string `json:"request_id,omitempty"`
+}
+
+// AICopilotTurn defines model for AICopilotTurn.
+type AICopilotTurn struct {
+	Content   string             `json:"content"`
+	CreatedAt time.Time          `json:"created_at"`
+	Id        openapi_types.UUID `json:"id"`
+	Role      AICopilotTurnRole  `json:"role"`
+	Sources   []AIReplySource    `json:"sources"`
+}
+
+// AICopilotTurnRole defines model for AICopilotTurn.Role.
+type AICopilotTurnRole string
+
+// AIFAQProposal A FAQ the AI wrote from a resolved conversation; nothing is saved until the person saves it as a FAQ of the knowledge base.
+type AIFAQProposal struct {
+	Answer   string `json:"answer"`
+	Question string `json:"question"`
+}
+
+// AIFeature What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041).
 type AIFeature string
 
 // AIFeatureModels The model each feature uses; a feature left out or null has none.
 type AIFeatureModels struct {
-	Classify  *openapi_types.UUID `json:"classify"`
+	Classify *openapi_types.UUID `json:"classify"`
+
+	// Copilot Without it the copilot uses the model of reply.
+	Copilot   *openapi_types.UUID `json:"copilot"`
 	Embedding *openapi_types.UUID `json:"embedding"`
 	Reply     *openapi_types.UUID `json:"reply"`
 	Rewrite   *openapi_types.UUID `json:"rewrite"`
@@ -418,9 +483,10 @@ type AIUsageSummary struct {
 	DailyCap      int32 `json:"daily_cap"`
 	Enabled       bool  `json:"enabled"`
 
-	// Features Which features have a model.
+	// Features Which features have a model (copilot also when only reply has one).
 	Features struct {
 		Classify  bool `json:"classify"`
+		Copilot   bool `json:"copilot"`
 		Embedding bool `json:"embedding"`
 		Reply     bool `json:"reply"`
 		Rewrite   bool `json:"rewrite"`
@@ -620,6 +686,9 @@ type UpdateAIProviderJSONRequestBody = UpdateAIProviderRequest
 // PutAISettingsJSONRequestBody defines body for PutAISettings for application/json ContentType.
 type PutAISettingsJSONRequestBody = AISettings
 
+// AiProposeFAQJSONRequestBody defines body for AiProposeFAQ for application/json ContentType.
+type AiProposeFAQJSONRequestBody = AIActionRequest
+
 // AiSuggestReplyJSONRequestBody defines body for AiSuggestReply for application/json ContentType.
 type AiSuggestReplyJSONRequestBody = AIActionRequest
 
@@ -628,6 +697,9 @@ type AiRewriteJSONRequestBody = AIRewriteRequest
 
 // AiSummarizeJSONRequestBody defines body for AiSummarize for application/json ContentType.
 type AiSummarizeJSONRequestBody = AIActionRequest
+
+// AiCopilotAskJSONRequestBody defines body for AiCopilotAsk for application/json ContentType.
+type AiCopilotAskJSONRequestBody = AICopilotRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -682,6 +754,9 @@ type ServerInterface interface {
 	// GetAIUsageSummary Whether the AI is available
 	// (GET /api/v1/ai/usage/summary)
 	GetAIUsageSummary(w http.ResponseWriter, r *http.Request)
+	// AiProposeFAQ Write a FAQ from a resolved conversation with AI
+	// (POST /api/v1/conversations/{id}/ai/faq)
+	AiProposeFAQ(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// AiSuggestReply Suggest a reply with AI
 	// (POST /api/v1/conversations/{id}/ai/reply)
 	AiSuggestReply(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -691,6 +766,15 @@ type ServerInterface interface {
 	// AiSummarize Summarize a conversation with AI
 	// (POST /api/v1/conversations/{id}/ai/summary)
 	AiSummarize(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// AiCopilotClear Start a new copilot chat
+	// (DELETE /api/v1/conversations/{id}/copilot)
+	AiCopilotClear(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// AiCopilotHistory The copilot chat of a conversation
+	// (GET /api/v1/conversations/{id}/copilot)
+	AiCopilotHistory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// AiCopilotAsk Ask the copilot about a conversation
+	// (POST /api/v1/conversations/{id}/copilot)
+	AiCopilotAsk(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -798,6 +882,12 @@ func (_ Unimplemented) GetAIUsageSummary(w http.ResponseWriter, r *http.Request)
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// AiProposeFAQ Write a FAQ from a resolved conversation with AI
+// (POST /api/v1/conversations/{id}/ai/faq)
+func (_ Unimplemented) AiProposeFAQ(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // AiSuggestReply Suggest a reply with AI
 // (POST /api/v1/conversations/{id}/ai/reply)
 func (_ Unimplemented) AiSuggestReply(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
@@ -813,6 +903,24 @@ func (_ Unimplemented) AiRewrite(w http.ResponseWriter, r *http.Request, id open
 // AiSummarize Summarize a conversation with AI
 // (POST /api/v1/conversations/{id}/ai/summary)
 func (_ Unimplemented) AiSummarize(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AiCopilotClear Start a new copilot chat
+// (DELETE /api/v1/conversations/{id}/copilot)
+func (_ Unimplemented) AiCopilotClear(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AiCopilotHistory The copilot chat of a conversation
+// (GET /api/v1/conversations/{id}/copilot)
+func (_ Unimplemented) AiCopilotHistory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AiCopilotAsk Ask the copilot about a conversation
+// (POST /api/v1/conversations/{id}/copilot)
+func (_ Unimplemented) AiCopilotAsk(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1191,6 +1299,32 @@ func (siw *ServerInterfaceWrapper) GetAIUsageSummary(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// AiProposeFAQ operation middleware
+func (siw *ServerInterfaceWrapper) AiProposeFAQ(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AiProposeFAQ(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // AiSuggestReply operation middleware
 func (siw *ServerInterfaceWrapper) AiSuggestReply(w http.ResponseWriter, r *http.Request) {
 
@@ -1260,6 +1394,84 @@ func (siw *ServerInterfaceWrapper) AiSummarize(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AiSummarize(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AiCopilotClear operation middleware
+func (siw *ServerInterfaceWrapper) AiCopilotClear(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AiCopilotClear(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AiCopilotHistory operation middleware
+func (siw *ServerInterfaceWrapper) AiCopilotHistory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AiCopilotHistory(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AiCopilotAsk operation middleware
+func (siw *ServerInterfaceWrapper) AiCopilotAsk(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AiCopilotAsk(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1442,6 +1654,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/conversations/{id}/ai/summary", wrapper.AiSummarize)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/conversations/{id}/ai/faq", wrapper.AiProposeFAQ)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/conversations/{id}/copilot", wrapper.AiCopilotClear)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/conversations/{id}/copilot", wrapper.AiCopilotHistory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/conversations/{id}/copilot", wrapper.AiCopilotAsk)
 	})
 
 	return r
@@ -2863,6 +3087,151 @@ func (response GetAIUsageSummary409ApplicationProblemPlusJSONResponse) VisitGetA
 	return err
 }
 
+type AiProposeFAQRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *AiProposeFAQJSONRequestBody
+}
+
+type AiProposeFAQResponseObject interface {
+	VisitAiProposeFAQResponse(w http.ResponseWriter) error
+}
+
+type AiProposeFAQ200JSONResponse AIFAQProposal
+
+func (response AiProposeFAQ200JSONResponse) VisitAiProposeFAQResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AiProposeFAQ401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response AiProposeFAQ401ApplicationProblemPlusJSONResponse) VisitAiProposeFAQResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AiProposeFAQ402ApplicationProblemPlusJSONResponse struct {
+	AIUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response AiProposeFAQ402ApplicationProblemPlusJSONResponse) VisitAiProposeFAQResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AIUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(402)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AiProposeFAQ403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response AiProposeFAQ403ApplicationProblemPlusJSONResponse) VisitAiProposeFAQResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AiProposeFAQ404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response AiProposeFAQ404ApplicationProblemPlusJSONResponse) VisitAiProposeFAQResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AiProposeFAQ409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response AiProposeFAQ409ApplicationProblemPlusJSONResponse) VisitAiProposeFAQResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AiProposeFAQ422ApplicationProblemPlusJSONResponse Problem
+
+func (response AiProposeFAQ422ApplicationProblemPlusJSONResponse) VisitAiProposeFAQResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AiProposeFAQ424ApplicationProblemPlusJSONResponse Problem
+
+func (response AiProposeFAQ424ApplicationProblemPlusJSONResponse) VisitAiProposeFAQResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(424)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AiProposeFAQ429ApplicationProblemPlusJSONResponse Problem
+
+func (response AiProposeFAQ429ApplicationProblemPlusJSONResponse) VisitAiProposeFAQResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type AiSuggestReplyRequestObject struct {
 	Id   openapi_types.UUID `json:"id"`
 	Body *AiSuggestReplyJSONRequestBody
@@ -3298,6 +3667,317 @@ func (response AiSummarize429ApplicationProblemPlusJSONResponse) VisitAiSummariz
 	return err
 }
 
+type AiCopilotClearRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type AiCopilotClearResponseObject interface {
+	VisitAiCopilotClearResponse(w http.ResponseWriter) error
+}
+
+type AiCopilotClear204Response struct {
+}
+
+func (response AiCopilotClear204Response) VisitAiCopilotClearResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type AiCopilotClear401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response AiCopilotClear401ApplicationProblemPlusJSONResponse) VisitAiCopilotClearResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AiCopilotClear403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response AiCopilotClear403ApplicationProblemPlusJSONResponse) VisitAiCopilotClearResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AiCopilotClear404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response AiCopilotClear404ApplicationProblemPlusJSONResponse) VisitAiCopilotClearResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AiCopilotClear409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response AiCopilotClear409ApplicationProblemPlusJSONResponse) VisitAiCopilotClearResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AiCopilotHistoryRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type AiCopilotHistoryResponseObject interface {
+	VisitAiCopilotHistoryResponse(w http.ResponseWriter) error
+}
+
+type AiCopilotHistory200JSONResponse AICopilotHistory
+
+func (response AiCopilotHistory200JSONResponse) VisitAiCopilotHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AiCopilotHistory401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response AiCopilotHistory401ApplicationProblemPlusJSONResponse) VisitAiCopilotHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AiCopilotHistory403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response AiCopilotHistory403ApplicationProblemPlusJSONResponse) VisitAiCopilotHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AiCopilotHistory404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response AiCopilotHistory404ApplicationProblemPlusJSONResponse) VisitAiCopilotHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AiCopilotHistory409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response AiCopilotHistory409ApplicationProblemPlusJSONResponse) VisitAiCopilotHistoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AiCopilotAskRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *AiCopilotAskJSONRequestBody
+}
+
+type AiCopilotAskResponseObject interface {
+	VisitAiCopilotAskResponse(w http.ResponseWriter) error
+}
+
+type AiCopilotAsk200JSONResponse AICopilotAnswer
+
+func (response AiCopilotAsk200JSONResponse) VisitAiCopilotAskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AiCopilotAsk401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response AiCopilotAsk401ApplicationProblemPlusJSONResponse) VisitAiCopilotAskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AiCopilotAsk402ApplicationProblemPlusJSONResponse struct {
+	AIUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response AiCopilotAsk402ApplicationProblemPlusJSONResponse) VisitAiCopilotAskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AIUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(402)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AiCopilotAsk403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response AiCopilotAsk403ApplicationProblemPlusJSONResponse) VisitAiCopilotAskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AiCopilotAsk404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response AiCopilotAsk404ApplicationProblemPlusJSONResponse) VisitAiCopilotAskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AiCopilotAsk409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response AiCopilotAsk409ApplicationProblemPlusJSONResponse) VisitAiCopilotAskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AiCopilotAsk422ApplicationProblemPlusJSONResponse Problem
+
+func (response AiCopilotAsk422ApplicationProblemPlusJSONResponse) VisitAiCopilotAskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AiCopilotAsk424ApplicationProblemPlusJSONResponse Problem
+
+func (response AiCopilotAsk424ApplicationProblemPlusJSONResponse) VisitAiCopilotAskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(424)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AiCopilotAsk429ApplicationProblemPlusJSONResponse Problem
+
+func (response AiCopilotAsk429ApplicationProblemPlusJSONResponse) VisitAiCopilotAskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// ListAIModels AI models
@@ -3351,6 +4031,9 @@ type StrictServerInterface interface {
 	// GetAIUsageSummary Whether the AI is available
 	// (GET /api/v1/ai/usage/summary)
 	GetAIUsageSummary(ctx context.Context, request GetAIUsageSummaryRequestObject) (GetAIUsageSummaryResponseObject, error)
+	// AiProposeFAQ Write a FAQ from a resolved conversation with AI
+	// (POST /api/v1/conversations/{id}/ai/faq)
+	AiProposeFAQ(ctx context.Context, request AiProposeFAQRequestObject) (AiProposeFAQResponseObject, error)
 	// AiSuggestReply Suggest a reply with AI
 	// (POST /api/v1/conversations/{id}/ai/reply)
 	AiSuggestReply(ctx context.Context, request AiSuggestReplyRequestObject) (AiSuggestReplyResponseObject, error)
@@ -3360,6 +4043,15 @@ type StrictServerInterface interface {
 	// AiSummarize Summarize a conversation with AI
 	// (POST /api/v1/conversations/{id}/ai/summary)
 	AiSummarize(ctx context.Context, request AiSummarizeRequestObject) (AiSummarizeResponseObject, error)
+	// AiCopilotClear Start a new copilot chat
+	// (DELETE /api/v1/conversations/{id}/copilot)
+	AiCopilotClear(ctx context.Context, request AiCopilotClearRequestObject) (AiCopilotClearResponseObject, error)
+	// AiCopilotHistory The copilot chat of a conversation
+	// (GET /api/v1/conversations/{id}/copilot)
+	AiCopilotHistory(ctx context.Context, request AiCopilotHistoryRequestObject) (AiCopilotHistoryResponseObject, error)
+	// AiCopilotAsk Ask the copilot about a conversation
+	// (POST /api/v1/conversations/{id}/copilot)
+	AiCopilotAsk(ctx context.Context, request AiCopilotAskRequestObject) (AiCopilotAskResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -3872,6 +4564,42 @@ func (sh *strictHandler) GetAIUsageSummary(w http.ResponseWriter, r *http.Reques
 	}
 }
 
+// AiProposeFAQ operation middleware
+func (sh *strictHandler) AiProposeFAQ(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request AiProposeFAQRequestObject
+
+	request.Id = id
+
+	var body AiProposeFAQJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AiProposeFAQ(ctx, request.(AiProposeFAQRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AiProposeFAQ")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AiProposeFAQResponseObject); ok {
+		if err := validResponse.VisitAiProposeFAQResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // AiSuggestReply operation middleware
 func (sh *strictHandler) AiSuggestReply(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	var request AiSuggestReplyRequestObject
@@ -3970,6 +4698,91 @@ func (sh *strictHandler) AiSummarize(w http.ResponseWriter, r *http.Request, id 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AiSummarizeResponseObject); ok {
 		if err := validResponse.VisitAiSummarizeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AiCopilotClear operation middleware
+func (sh *strictHandler) AiCopilotClear(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request AiCopilotClearRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AiCopilotClear(ctx, request.(AiCopilotClearRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AiCopilotClear")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AiCopilotClearResponseObject); ok {
+		if err := validResponse.VisitAiCopilotClearResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AiCopilotHistory operation middleware
+func (sh *strictHandler) AiCopilotHistory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request AiCopilotHistoryRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AiCopilotHistory(ctx, request.(AiCopilotHistoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AiCopilotHistory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AiCopilotHistoryResponseObject); ok {
+		if err := validResponse.VisitAiCopilotHistoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AiCopilotAsk operation middleware
+func (sh *strictHandler) AiCopilotAsk(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request AiCopilotAskRequestObject
+
+	request.Id = id
+
+	var body AiCopilotAskJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AiCopilotAsk(ctx, request.(AiCopilotAskRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AiCopilotAsk")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AiCopilotAskResponseObject); ok {
+		if err := validResponse.VisitAiCopilotAskResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

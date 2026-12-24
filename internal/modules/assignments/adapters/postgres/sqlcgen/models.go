@@ -73,6 +73,7 @@ type AiSetting struct {
 	Warned100Month    pgtype.Text
 	Version           int32
 	UpdatedAt         time.Time
+	CopilotModelID    *uuid.UUID
 }
 
 type AiUsage struct {
@@ -434,6 +435,18 @@ type ConversationTag struct {
 	TenantID       uuid.UUID
 	ConversationID uuid.UUID
 	Tag            string
+}
+
+type CopilotTurn struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	ConversationID uuid.UUID
+	UserID         uuid.UUID
+	Role           string
+	Content        string
+	Sources        []byte
+	RequestKey     string
+	CreatedAt      time.Time
 }
 
 type EmailMailbox struct {
