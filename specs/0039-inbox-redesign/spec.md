@@ -19,7 +19,7 @@ Diego pidió (2026-12-24) un diseño como libredesk (fork `pdf3rn/libredesk`) co
 1. **Sistema visual:** fondo `canvas` detrás de los paneles, roles tipográficos, ritmo de 4 px, radios y sombras como en `DESIGN.md` de libredesk, en claro y oscuro.
 2. **Lista:** fila activa con barra a la izquierda, número de no leídos, tiempo esperando, "escribiendo…" en la vista previa, asunto en correo, menú contextual con las acciones de la fila y la casilla de selección en el lugar del avatar.
 3. **Hilo:** separadores de día fijos al hacer scroll, mensajes agrupados por autor (5 minutos), avatar en el primero del grupo, eventos de la conversación en línea, notas internas con su tinte, acciones al pasar el ratón (copiar, guardar como respuesta predefinida).
-4. **Cuadro de respuesta:** editor con formato (negrita, cursiva, tachado, código, listas, enlaces), limitado a lo que el canal puede enviar; borrador por conversación; barra con adjuntos, emoji, respuestas predefinidas y un hueco para la IA.
+4. **Cuadro de respuesta:** formato (negrita, cursiva, tachado, código, listas, enlaces), limitado a lo que el canal puede enviar; borrador por conversación; barra con adjuntos y respuestas predefinidas. El selector de emoji y el hueco para la IA quedan para la spec 0040.
 5. **Panel:** secciones plegables (contacto, atributos, conversación, conversaciones anteriores, participantes, notas) cuyo estado se recuerda por persona.
 6. **Estados:** vacío, cargando, error y sin conexión con el mismo diseño en todas las pantallas de la bandeja.
 7. **Formato por canal en el servidor:** el mensaje se guarda en Markdown y se convierte al enviar (WhatsApp, Telegram, correo, chat web).
@@ -55,7 +55,7 @@ Sin permisos nuevos. Cada acción del menú contextual y del hilo usa el permiso
 - Solo un mensaje entrante marca la conversación como no leída; asignar, etiquetar o resolver no (evita chatwoot#14445).
 - El número de no leídos sale del servidor (`unread_count`), nunca de sumar en el cliente (evita chatwoot#16379). Es por persona: los mensajes entrantes posteriores a su posición de lectura (0014), con un tope de 99.
 - Los eventos del hilo nunca muestran contenido de mensajes ni datos que la persona no podría ver en la conversación.
-- El borrador guarda solo texto y la lista de adjuntos ya subidos; vive en el navegador de esa persona y se borra al enviar.
+- El borrador guarda solo el texto (de la respuesta o de la nota); vive en el navegador de esa persona y se borra al enviar. Los adjuntos subidos no se guardan: hay que volver a elegirlos.
 
 ## 6. Concurrencia e idempotencia
 - El envío conserva el `client_message_id` del borrador (0012): enviar dos veces el mismo borrador produce un mensaje.
@@ -85,9 +85,9 @@ Sin permisos nuevos. Cada acción del menú contextual y del hilo usa el permiso
 | Borrador | Guardado en el servidor | En el navegador | Sin carga ni datos extra en el servidor; Chatwoot deja borradores sin caducar (chatwoot#16263) |
 
 ## 9. UX
-- **Lista:** fila de 3 líneas como máximo (nombre e indicadores; asunto en correo; vista previa y no leídos). Fila activa con barra `primary` de 2 px. Casilla en el lugar del avatar al pasar el ratón o con selección activa. Clic derecho o tecla de menú abre las acciones de la fila.
+- **Lista:** fila de 3 líneas de contenido (nombre e indicadores; asunto en correo; vista previa y no leídos) más una línea de etiquetas, número y espera cuando las hay. Fila activa con barra `primary` de 2 px. Casilla en el lugar del avatar al pasar el ratón o con selección activa. Clic derecho o tecla de menú abre las acciones de la fila.
 - **Hilo:** separador de día fijo arriba al hacer scroll ("Hoy", "Ayer", fecha). Grupo por autor si pasan menos de 5 minutos. Hora en cada burbuja, fecha completa en el tooltip. Eventos como una línea centrada pequeña con icono. Acciones al pasar el ratón y con el foco del teclado.
-- **Cuadro de respuesta:** pestañas Responder / Nota. Barra de formato que aparece al seleccionar texto o con el botón "Aa". Atajos: Ctrl/Cmd+B, I, K, Shift+X; Enter envía y Shift+Enter salta línea (como hoy). Deshacer funciona después de insertar una respuesta predefinida o una mención (evita chatwoot#10667).
+- **Cuadro de respuesta:** pestañas Responder / Nota. Barra de formato con el botón "Aa", solo en canales que muestran formato (WhatsApp, Telegram, correo) y en respuestas, no en notas. Atajos: Ctrl/Cmd+B, I, K, Shift+X; Ctrl/Cmd+Enter envía y Enter salta línea (como hoy). Deshacer funciona después de insertar una respuesta predefinida o una mención (evita chatwoot#10667).
 - **Panel:** secciones con encabezado plegable; estado guardado en el navegador por persona.
 - **Vacío y error:** ilustración simple con icono de `lucide`, una frase y una acción.
 - Accesibilidad: AA en los dos temas, foco visible, sin animaciones con movimiento reducido (como 0006).
@@ -123,7 +123,7 @@ Sin permisos nuevos. Cada acción del menú contextual y del hilo usa el permiso
 - P: ¿Orden? → R: rediseño de la bandeja antes que la IA (Diego, 2026-12-24).
 - P: ¿Quién aprueba las preguntas abiertas? → R: Diego pidió que revise y apruebe yo mis recomendaciones y siga a desarrollo (2026-12-24). Revisadas el mismo día:
   1. Límite del paquete inicial: se sube a 300 KB con la ADR 0048, y el editor con formato se carga solo al abrir una conversación.
-  2. Editor: Lexical 0.54 (MIT), cargado a demanda (ADR 0048).
+  2. Editor: **ajustada al implementar**. El mismo cuadro de texto con barra de formato y atajos que escriben el Markdown; el hilo dibuja el resultado. Lexical obligaba a rehacer menciones, el menú `/`, la inserción en el cursor y deshacer (ADR 0048).
   3. Formato guardado: Markdown limitado (negrita, cursiva, tachado, código, bloque de código, listas, enlaces; sin encabezados, imágenes ni tablas). La conversión por canal se hace en el servidor con goldmark (MIT, ADR 0048).
   4. Fuente: Geist (OFL-1.1) servida por nosotros como archivo aparte.
   5. Avatares: **ajustada**. Iniciales con un color estable por contacto. La foto de Telegram queda fuera: obliga a descargar y guardar imágenes, y no hay equivalente en WhatsApp Cloud API.

@@ -39,6 +39,7 @@ import {
   teamScopeParam,
 } from '../../domain/conversation';
 import { NotFoundError } from '../../domain/errors';
+import { FORMATTING_PROVIDERS } from '../../domain/format';
 import { neighbor, shortcutFor } from '../../domain/shortcuts';
 import { Composer } from '../components/composer';
 import { ShortcutsHelp } from '../components/shortcuts-help';
@@ -116,6 +117,8 @@ function ReplyingComposer({
       files={fileSettings?.enabled ? { maxBytes: fileSettings.maxBytes, upload } : undefined}
       mentionables={mentionables}
       emailDefaults={emailDefaults}
+      draftKey={me ? `${me.id}:${c.id}` : undefined}
+      formatting={FORMATTING_PROVIDERS.includes(inbox?.connection.provider ?? '')}
     />
   );
 }

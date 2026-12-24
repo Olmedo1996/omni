@@ -1,7 +1,21 @@
 import { Button } from '@omni/ui/components/button';
 import { FormError } from '@omni/ui/components/form-alert';
+import { Input } from '@omni/ui/components/input';
 import { Textarea } from '@omni/ui/components/textarea';
-import { ClockIcon, FileTextIcon, MessageSquareTextIcon, PaperclipIcon } from 'lucide-react';
+import {
+  BoldIcon,
+  ClockIcon,
+  CodeIcon,
+  FileTextIcon,
+  ItalicIcon,
+  LinkIcon,
+  ListIcon,
+  ListOrderedIcon,
+  MessageSquareTextIcon,
+  PaperclipIcon,
+  StrikethroughIcon,
+  TypeIcon,
+} from 'lucide-react';
 import { lazy, type ReactNode, Suspense, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -16,9 +30,11 @@ import {
   windowAt,
 } from '../../domain/conversation';
 import { AttachmentNotSupportedError, NewMessagesError } from '../../domain/errors';
+import { type Edit, insertLink, type Mark, shortcutMark, toggleList, toggleMark } from '../../domain/format';
 import { filterMentionables, type Mentionable, type MentionQuery, mentionAt, mentionIds } from '../../domain/mentions';
 import { cx as cn } from '../view-models/classes';
 import { useDateText } from '../view-models/dates';
+import { readDraft, writeDraft } from '../view-models/draft-store';
 import { addDrafts, canSend, type DraftFile, draftIds, markUnsupported, settleDraft } from '../view-models/drafts';
 import { useBytesText } from '../view-models/files';
 import { errorMessage } from '../view-models/messages';
@@ -30,6 +46,8 @@ const EmailReplyFields = lazy(() => import('./email-reply-fields').then((m) => (
 
 /** Longest text the composer takes when the channel sets no limit (messages.body). */
 const MAX_BODY = 20000;
+/** The keys of the link shortcut, shown in its button's tooltip. */
+const LINK_KEYS = 'Ctrl+K';
 /** setTimeout cannot wait longer than this. */
 const MAX_TIMER = 2 ** 31 - 1;
 
@@ -110,6 +128,29 @@ export interface ComposerFilesSlot {
   upload: (file: File) => Promise<UploadedFile>;
 }
 
+/**
+ * Applies a change to the box so that Ctrl+Z takes it back (spec 0039, chatwoot#10667): the
+ * browser's own "insert text" keeps its undo history. Where it is missing (tests, old browsers)
+ * the value is set and React is told through the input event.
+ */
+function applyEdit(area: HTMLTextAreaElement | null, e: Edit, fallback: (next: (v: string) => string) => void) {
+  if (area) {
+    area.focus();
+    area.setSelectionRange(e.start, e.end);
+    const inserted =
+      typeof document.execCommand === 'function' && e.text !== '' && document.execCommand('insertText', false, e.text);
+    if (inserted) {
+      area.setSelectionRange(e.selStart, e.selEnd);
+      return;
+    }
+  }
+  fallback((v) => v.slice(0, e.start) + e.text + v.slice(e.end));
+  requestAnimationFrame(() => {
+    area?.focus();
+    area?.setSelectionRange(e.selStart, e.selEnd);
+  });
+}
+
 function slashAt(text: string, caret: number): Slash | null {
   const start = text.lastIndexOf('\n', caret - 1) + 1;
   const m = /^\/([a-z0-9_-]*)$/i.exec(text.slice(start, caret));
@@ -130,6 +171,8 @@ export function Composer({
   files: filesSlot,
   mentionables,
   emailDefaults,
+  draftKey,
+  formatting = false,
 }: {
   lastSeenSeq: number;
   disabledHint: string | null;
@@ -151,10 +194,18 @@ export function Composer({
   mentionables?: readonly Mentionable[];
   /** In an email inbox (channel.email): To, subject and CC of the contact's last mail (spec 0035). */
   emailDefaults?: EmailDefaults | null;
+  /** Where this conversation's draft is kept in the browser (spec 0039); without it, nowhere. */
+  draftKey?: string;
+  /** The channel can show formatting: replies are written in Markdown (spec 0039). */
+  formatting?: boolean;
 }) {
   const { t } = useTranslation();
-  const [kind, setKind] = useState<MessageKind>('message');
-  const [body, setBody] = useState('');
+  const [saved] = useState(() => (draftKey ? readDraft(draftKey) : { message: '', note: '' }));
+  const [kind, setKind] = useState<MessageKind>(saved.note !== '' && saved.message === '' ? 'note' : 'message');
+  const [body, setBody] = useState(saved.message || saved.note);
+  const [toolbar, setToolbar] = useState(false);
+  const [linking, setLinking] = useState<{ start: number; end: number } | null>(null);
+  const [linkUrl, setLinkUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [picker, setPicker] = useState(false);
@@ -187,6 +238,11 @@ export function Composer({
     if (!disabledHint) startReply();
   });
 
+  // The draft follows every change, so another conversation or a reload finds it (spec 0039).
+  useEffect(() => {
+    if (draftKey) writeDraft(draftKey, kind === 'note' ? { message: '', note: body } : { message: body, note: '' });
+  }, [draftKey, kind, body]);
+
   if (disabledHint) {
     return <p className="border-t p-4 text-sm text-muted-foreground">{disabledHint}</p>;
   }
@@ -197,6 +253,32 @@ export function Composer({
 
   const menuOpen = replyMenu !== undefined && slash !== null && !closed;
   const mailing = channel?.email === true && kind === 'message';
+  const rich = formatting && kind === 'message';
+
+  const selection = () => {
+    const el = area.current;
+    return { start: el?.selectionStart ?? body.length, end: el?.selectionEnd ?? body.length };
+  };
+  const edit = (e: Edit) => applyEdit(area.current, e, (f) => setBody((v) => f(v).slice(0, maxLength)));
+  const mark = (m: Mark) => {
+    const { start, end } = selection();
+    edit(toggleMark(body, start, end, m));
+  };
+  const list = (ordered: boolean) => {
+    const { start, end } = selection();
+    edit(toggleList(body, start, end, ordered));
+  };
+  const askLink = () => {
+    setLinking(selection());
+    setLinkUrl('');
+  };
+  const putLink = () => {
+    const url = linkUrl.trim();
+    if (!linking) return;
+    setLinking(null);
+    if (!/^(https?:\/\/|mailto:|tel:)\S+$/i.test(url)) return;
+    edit(insertLink(body, linking.start, linking.end, url));
+  };
 
   const mentionOpen = kind === 'note' && mentionables !== undefined && mention !== null;
   const mentionMatches = mentionOpen ? filterMentionables(mentionables, mention.query) : [];
@@ -213,15 +295,11 @@ export function Composer({
     if (!mention) return;
     const caret = area.current?.selectionStart ?? body.length;
     const text = `@${p.displayName} `;
-    const next = (body.slice(0, mention.start) + text + body.slice(Math.max(caret, mention.start))).slice(0, maxLength);
+    const end = Math.max(caret, mention.start);
     const at = mention.start + text.length;
-    setBody(next);
     setMention(null);
     setPicked((cur) => (cur.some((x) => x.userId === p.userId) ? cur : [...cur, p]));
-    requestAnimationFrame(() => {
-      area.current?.focus();
-      area.current?.setSelectionRange(at, at);
-    });
+    edit({ start: mention.start, end, text, selStart: at, selEnd: at });
   };
 
   /** Arrow keys, Enter, Tab and Escape while the `@` list is open; true when it used the key. */
@@ -294,15 +372,11 @@ export function Composer({
   const insert = (text: string, missing: string[]) => {
     if (!slash) return;
     const caret = area.current?.selectionStart ?? body.length;
-    const next = body.slice(0, slash.start) + text + body.slice(Math.max(caret, slash.start));
     const at = slash.start + text.length;
-    setBody(next.slice(0, maxLength));
     setSlash(null);
     setInserted(missing);
-    requestAnimationFrame(() => {
-      area.current?.focus();
-      area.current?.setSelectionRange(at, at);
-    });
+    // Undo takes the inserted reply back and leaves what was written before it (spec 0039 §9).
+    edit({ start: slash.start, end: Math.max(caret, slash.start), text, selStart: at, selEnd: at });
   };
 
   const submit = async (anyway = false) => {
@@ -324,6 +398,7 @@ export function Composer({
         body: text,
         ...(attachmentIds.length > 0 ? { attachmentIds } : {}),
         ...(mentioned.length > 0 ? { mentionIds: mentioned } : {}),
+        ...(rich ? { format: 'markdown' as const } : {}),
         ...(mailing && mail ? { email: mail } : {}),
         clientMessageId: draftId.current,
         lastSeenSeq,
@@ -438,6 +513,105 @@ export function Composer({
                 onHover={setMentionActive}
               />
             ) : null}
+            {rich && toolbar ? (
+              <div
+                role="toolbar"
+                aria-label={t('conversations.composer.formatting')}
+                className="flex flex-wrap items-center gap-0.5 rounded-md border bg-muted/40 p-0.5"
+              >
+                {(
+                  [
+                    ['bold', BoldIcon, 'Ctrl+B'],
+                    ['italic', ItalicIcon, 'Ctrl+I'],
+                    ['strike', StrikethroughIcon, 'Ctrl+Shift+X'],
+                    ['code', CodeIcon, ''],
+                  ] as const
+                ).map(([m, Icon, keys]) => (
+                  <Button
+                    key={m}
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-7"
+                    aria-label={t(`conversations.composer.format.${m}`)}
+                    title={
+                      keys
+                        ? `${t(`conversations.composer.format.${m}`)} (${keys})`
+                        : t(`conversations.composer.format.${m}`)
+                    }
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => mark(m)}
+                  >
+                    <Icon aria-hidden="true" />
+                  </Button>
+                ))}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-7"
+                  aria-label={t('conversations.composer.format.list')}
+                  title={t('conversations.composer.format.list')}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => list(false)}
+                >
+                  <ListIcon aria-hidden="true" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-7"
+                  aria-label={t('conversations.composer.format.ordered')}
+                  title={t('conversations.composer.format.ordered')}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => list(true)}
+                >
+                  <ListOrderedIcon aria-hidden="true" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-7"
+                  aria-label={t('conversations.composer.format.link')}
+                  title={`${t('conversations.composer.format.link')} (${LINK_KEYS})`}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={askLink}
+                >
+                  <LinkIcon aria-hidden="true" />
+                </Button>
+              </div>
+            ) : null}
+            {linking ? (
+              <div className="flex items-center gap-2">
+                <Input
+                  autoFocus
+                  type="url"
+                  aria-label={t('conversations.composer.format.linkUrl')}
+                  placeholder={t('conversations.composer.format.linkPlaceholder')}
+                  value={linkUrl}
+                  onChange={(e) => setLinkUrl(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      putLink();
+                    }
+                    if (e.key === 'Escape') {
+                      e.preventDefault();
+                      setLinking(null);
+                      area.current?.focus();
+                    }
+                  }}
+                />
+                <Button type="button" size="sm" onClick={putLink}>
+                  {t('conversations.composer.format.addLink')}
+                </Button>
+                <Button type="button" size="sm" variant="ghost" onClick={() => setLinking(null)}>
+                  {t('conversations.composer.format.cancel')}
+                </Button>
+              </div>
+            ) : null}
             <Textarea
               ref={area}
               aria-label={t('conversations.composer.label')}
@@ -484,6 +658,13 @@ export function Composer({
                 if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
                   e.preventDefault();
                   void submit();
+                  return;
+                }
+                const short = rich && (e.ctrlKey || e.metaKey) && !e.altKey ? shortcutMark(e.key, e.shiftKey) : null;
+                if (short) {
+                  e.preventDefault();
+                  if (short === 'link') askLink();
+                  else mark(short);
                 }
               }}
             />
@@ -542,6 +723,19 @@ export function Composer({
                   <PaperclipIcon aria-hidden="true" />
                 </Button>
               </>
+            ) : null}
+            {rich ? (
+              <Button
+                type="button"
+                variant={toolbar ? 'secondary' : 'ghost'}
+                aria-pressed={toolbar}
+                aria-label={t('conversations.composer.formatting')}
+                title={t('conversations.composer.formatting')}
+                className={filesSlot ? undefined : 'mr-auto'}
+                onClick={() => setToolbar((on) => !on)}
+              >
+                <TypeIcon aria-hidden="true" />
+              </Button>
             ) : null}
             {replyMenu ? (
               <Button type="button" variant="ghost" onClick={startReply}>

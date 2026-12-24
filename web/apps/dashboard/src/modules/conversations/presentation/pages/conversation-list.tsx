@@ -105,6 +105,23 @@ function initials(name: string): string {
   return letters.toUpperCase() || '?';
 }
 
+// Avatar colours (spec 0039 §14.5): one per contact, always the same, light enough for dark text.
+const TONES = [
+  'bg-sky-100 text-sky-900 dark:bg-sky-900/60 dark:text-sky-100',
+  'bg-emerald-100 text-emerald-900 dark:bg-emerald-900/60 dark:text-emerald-100',
+  'bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-100',
+  'bg-rose-100 text-rose-900 dark:bg-rose-900/60 dark:text-rose-100',
+  'bg-violet-100 text-violet-900 dark:bg-violet-900/60 dark:text-violet-100',
+  'bg-teal-100 text-teal-900 dark:bg-teal-900/60 dark:text-teal-100',
+];
+
+/** The avatar colour of a contact: the same id gives the same colour everywhere. */
+export function avatarTone(id: string): string {
+  let h = 0;
+  for (const ch of id) h = (h * 31 + (ch.codePointAt(0) ?? 0)) >>> 0;
+  return TONES[h % TONES.length] as string;
+}
+
 /** "99+" once the server's count reaches its cap; the number otherwise. */
 export function unreadBadge(count: number): string {
   return count >= 99 ? '99+' : String(count);
@@ -160,7 +177,7 @@ function Row({
           aria-hidden="true"
           className={cn('transition-opacity group-hover:opacity-0', boxShown && 'opacity-0')}
         >
-          <AvatarFallback>{initials(name)}</AvatarFallback>
+          <AvatarFallback className={avatarTone(c.contactId)}>{initials(name)}</AvatarFallback>
         </Avatar>
         <span className="absolute inset-0 flex items-start justify-center pt-5 pl-3">
           <Checkbox

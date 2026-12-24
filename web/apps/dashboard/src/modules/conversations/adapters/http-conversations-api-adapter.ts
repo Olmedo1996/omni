@@ -496,6 +496,7 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
             ...(message.body !== '' || !message.attachmentIds?.length ? { body: message.body } : {}),
             ...(message.attachmentIds?.length ? { attachment_ids: message.attachmentIds } : {}),
             ...(message.mentionIds?.length ? { mention_ids: message.mentionIds } : {}),
+            ...(message.format === 'markdown' ? { format: 'markdown' as const } : {}),
             ...(message.email
               ? {
                   email: {

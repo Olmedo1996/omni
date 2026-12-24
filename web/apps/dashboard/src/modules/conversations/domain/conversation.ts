@@ -396,6 +396,8 @@ export interface OutgoingMessage {
   kind: MessageKind | 'template';
   /** Empty for a template: the backend writes the body from it. */
   body: string;
+  /** How the body is written (spec 0039); plain text when absent. */
+  format?: BodyFormat;
   /** Required when kind is template. */
   template?: TemplateToSend;
   /** Uploads of the person in this conversation, in the order to send them (spec 0029). */
