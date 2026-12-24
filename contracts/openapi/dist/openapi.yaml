@@ -96,6 +96,8 @@ tags:
     description: |
       SLA (spec 0034): policies with first response, next response and resolution targets,
       applying one to a conversation by hand or by a rule, and the SLA report.
+  - name: csat
+    description: Satisfaction surveys (spec 0042).
   - name: sso
     description: |
       Single sign-on per company with OpenID Connect (spec 0022): providers (Google
@@ -8782,6 +8784,286 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/inboxes/{id}/csat:
+    get:
+      operationId: getInboxCsat
+      summary: Satisfaction survey of an inbox
+      description: Spec 0042. Any person of the company.
+      tags:
+        - csat
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The survey.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InboxCsat'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    put:
+      operationId: saveInboxCsat
+      summary: Save the satisfaction survey of an inbox
+      description: At the version the person read (0 the first time); another version is a 409 version_conflict. Permission inboxes.manage (admins). Requires X-CSRF-Token.
+      tags:
+        - csat
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InboxCsat'
+      responses:
+        '200':
+          description: The survey.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InboxCsat'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/conversations/{id}/csat:
+    get:
+      operationId: getConversationCsat
+      summary: Satisfaction surveys of a conversation
+      description: Newest first, with their answers (spec 0042 §9). Whoever may see the conversation.
+      tags:
+        - csat
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The surveys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CsatSurveyList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/reports/csat:
+    get:
+      operationId: getReportsCsat
+      summary: Satisfaction report
+      description: Surveys sent in the range of days (company time zone, both included) and their answers (spec 0042 §9). Permission reports.read.
+      tags:
+        - csat
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: inbox_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: team_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: agent_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CsatReport'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/reports/csat/me:
+    get:
+      operationId: getMyCsat
+      summary: Satisfaction of my resolutions
+      description: The report of the surveys of the conversations the person resolved as assignee (spec 0042 §9). Any person of the company.
+      tags:
+        - csat
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CsatReport'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/reports/csat/responses:
+    get:
+      operationId: listCsatResponses
+      summary: Answers of satisfaction surveys
+      description: Answers to the surveys sent in the range, newest survey first (spec 0042 §9). Up to 1000 a page, for the CSV. A cursor of another query is a 422 invalid_cursor. Permission reports.read.
+      tags:
+        - csat
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: inbox_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: team_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: agent_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: rating
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 5
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 200
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+            default: 50
+      responses:
+        '200':
+          description: A page of answers.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CsatResponseList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 components:
   schemas:
     AttachmentKind:
@@ -13551,6 +13833,7 @@ components:
         - conversation_resolved
         - conversation_reopened
         - sla_missed
+        - csat_received
     AutomationMatch:
       type: string
       description: all = every part must hold; any = one is enough.
@@ -13582,6 +13865,7 @@ components:
             - business_hours
             - first_conversation
             - sla_target
+            - csat_rating
         op:
           type: string
           enum:
@@ -15022,6 +15306,204 @@ components:
           maxItems: 8
           items:
             $ref: '#/components/schemas/AIReplySource'
+    InboxCsat:
+      type: object
+      description: The satisfaction survey of an inbox (spec 0042). An inbox that never saved one reads off, at version 0. message empty uses the default text in the company language; tags only count with tag_rule any or none_of.
+      required:
+        - enabled
+        - message
+        - window_days
+        - tag_rule
+        - tags
+        - version
+      properties:
+        enabled:
+          type: boolean
+        message:
+          type: string
+          maxLength: 500
+        window_days:
+          type: integer
+          minimum: 1
+          maximum: 90
+        tag_rule:
+          type: string
+          enum:
+            - none
+            - any
+            - none_of
+        tags:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            maxLength: 50
+        version:
+          type: integer
+          format: int32
+          minimum: 0
+    CsatResponse:
+      type: object
+      required:
+        - rating
+        - comment
+        - created_at
+        - updated_at
+      properties:
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+    CsatSurvey:
+      type: object
+      description: A survey sent when a cycle of the conversation was resolved, with its answer once the customer gave one.
+      required:
+        - id
+        - sent_at
+        - expires_at
+        - assignee_id
+        - team_id
+      properties:
+        id:
+          type: string
+          format: uuid
+        sent_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: string
+          format: date-time
+        assignee_id:
+          type: string
+          format: uuid
+          nullable: true
+        team_id:
+          type: string
+          format: uuid
+          nullable: true
+        response:
+          $ref: '#/components/schemas/CsatResponse'
+    CsatSurveyList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CsatSurvey'
+    CsatReport:
+      type: object
+      description: Surveys sent in the range and the answers to them (spec 0042 §9). score is the share of answers rated 4 or 5 and response_rate the share of surveys answered, both 0 to 100, null without data. by_rating counts the answers of ratings 1 to 5, in order.
+      required:
+        - range
+        - time_zone
+        - sent
+        - responses
+        - satisfied
+        - score
+        - response_rate
+        - by_rating
+      properties:
+        range:
+          $ref: '#/components/schemas/ReportRange'
+        time_zone:
+          type: string
+        sent:
+          type: integer
+          format: int64
+        responses:
+          type: integer
+          format: int64
+        satisfied:
+          type: integer
+          format: int64
+        score:
+          type: number
+          format: double
+          nullable: true
+        response_rate:
+          type: number
+          format: double
+          nullable: true
+        by_rating:
+          type: array
+          minItems: 5
+          maxItems: 5
+          items:
+            type: integer
+            format: int64
+    CsatResponseLine:
+      type: object
+      required:
+        - survey_id
+        - conversation_id
+        - conversation_number
+        - contact_name
+        - inbox_id
+        - team_id
+        - assignee_id
+        - sent_at
+        - rating
+        - comment
+        - responded_at
+      properties:
+        survey_id:
+          type: string
+          format: uuid
+        conversation_id:
+          type: string
+          format: uuid
+        conversation_number:
+          type: integer
+          format: int64
+        contact_name:
+          type: string
+        inbox_id:
+          type: string
+          format: uuid
+        team_id:
+          type: string
+          format: uuid
+          nullable: true
+        assignee_id:
+          type: string
+          format: uuid
+          nullable: true
+        sent_at:
+          type: string
+          format: date-time
+        rating:
+          type: integer
+          minimum: 1
+          maximum: 5
+        comment:
+          type: string
+        responded_at:
+          type: string
+          format: date-time
+    CsatResponseList:
+      type: object
+      description: A page of answers, newest survey first. next_cursor is null on the last page.
+      required:
+        - items
+        - next_cursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CsatResponseLine'
+        next_cursor:
+          type: string
+          nullable: true
   parameters:
     IfMatch:
       $ref: '#/components/parameters/IfMatchParameter'

@@ -52,6 +52,8 @@ const (
 	FieldFirstForContact = "first_conversation"
 	// FieldSLATarget is the missed target of an SLA (spec 0034), only with sla_missed.
 	FieldSLATarget = "sla_target"
+	// FieldCSATRating is the rating of a survey (spec 0042), only with csat_received.
+	FieldCSATRating = "csat_rating"
 )
 
 // The operators.
@@ -100,6 +102,7 @@ var (
 	statuses   = []string{"open", "pending", "snoozed", "resolved"}
 	priorities = []string{"none", "low", "medium", "high", "urgent"}
 	slaTargets = []string{"first_response", "next_response", "resolution"}
+	ratings    = []string{"1", "2", "3", "4", "5"}
 	contactOps = map[string]opSpec{OpContains: {values: kindOne}, OpStartsWith: {values: kindOne}, OpPresent: {}, OpAbsent: {}}
 )
 
@@ -121,6 +124,7 @@ var fields = map[string]fieldSpec{
 	FieldBusinessHours:   {ops: map[string]opSpec{OpIs: {values: kindHours}}},
 	FieldFirstForContact: {ops: map[string]opSpec{OpIs: {values: kindBool}}},
 	FieldSLATarget:       {only: EventSLAMissed, ops: map[string]opSpec{OpIn: {values: kindEnum, enum: slaTargets}}},
+	FieldCSATRating:      {only: EventCSATReceived, ops: map[string]opSpec{OpIn: {values: kindEnum, enum: ratings}}},
 }
 
 // normalize validates the group at depth (0 = the root), counting conditions in total.
@@ -311,6 +315,8 @@ type Facts struct {
 	FirstForContact bool
 	// SLATarget is the missed target of an sla_missed event, "" otherwise.
 	SLATarget string
+	// CSATRating is the rating of a csat_received event ("1" to "5"), "" otherwise.
+	CSATRating string
 	// Missing holds the references that no longer exist in the company: a condition that
 	// names one never matches (§5.2).
 	Missing map[uuid.UUID]bool
@@ -391,6 +397,8 @@ func (c Condition) Matches(f Facts) bool {
 		return f.FirstForContact == (c.Values[0] == "true")
 	case FieldSLATarget:
 		return f.SLATarget != "" && slices.Contains(c.Values, f.SLATarget)
+	case FieldCSATRating:
+		return f.CSATRating != "" && slices.Contains(c.Values, f.CSATRating)
 	}
 	return false
 }

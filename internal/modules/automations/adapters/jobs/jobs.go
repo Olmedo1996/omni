@@ -36,6 +36,8 @@ type EvaluateArgs struct {
 	Depth          int        `json:"depth,omitempty"`
 	// SLATarget is the missed target of an sla_missed event (spec 0034).
 	SLATarget string `json:"sla_target,omitempty"`
+	// CSATRating is the rating of a csat_received event (spec 0042).
+	CSATRating int `json:"csat_rating,omitempty"`
 }
 
 var _ jobs.TenantArgs = EvaluateArgs{}
@@ -55,7 +57,7 @@ func (EvaluateArgs) InsertOpts() river.InsertOpts {
 func (a EvaluateArgs) trigger() app.Trigger {
 	return app.Trigger{
 		TenantID: a.Tenant, Event: domain.Event(a.Event), ConversationID: a.ConversationID, EventID: a.EventID,
-		MessageID: a.MessageID, OriginRule: a.OriginRule, Depth: a.Depth, SLATarget: a.SLATarget,
+		MessageID: a.MessageID, OriginRule: a.OriginRule, Depth: a.Depth, SLATarget: a.SLATarget, CSATRating: a.CSATRating,
 	}
 }
 
@@ -78,7 +80,7 @@ func (e Enqueuer) EnqueueEvaluate(ctx context.Context, t app.Trigger) error {
 	}
 	_, err := e.Jobs.InsertTx(ctx, EvaluateArgs{
 		Tenant: t.TenantID, Event: string(t.Event), ConversationID: t.ConversationID, EventID: t.EventID,
-		MessageID: t.MessageID, OriginRule: t.OriginRule, Depth: t.Depth, SLATarget: t.SLATarget,
+		MessageID: t.MessageID, OriginRule: t.OriginRule, Depth: t.Depth, SLATarget: t.SLATarget, CSATRating: t.CSATRating,
 	}, nil)
 	return err
 }

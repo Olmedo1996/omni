@@ -1,7 +1,7 @@
 AutomationEvent:
   type: string
   description: What a rule reacts to (spec 0031 §5.1).
-  enum: [conversation_created, message_received, conversation_assigned, conversation_resolved, conversation_reopened, sla_missed]
+  enum: [conversation_created, message_received, conversation_assigned, conversation_resolved, conversation_reopened, sla_missed, csat_received]
 AutomationMatch:
   type: string
   description: all = every part must hold; any = one is enough.
@@ -17,7 +17,7 @@ AutomationCondition:
   properties:
     field:
       type: string
-      enum: [message.text, message.has_files, inbox, channel, status, priority, tags, assignee, team, contact.name, contact.email, contact.phone, business_hours, first_conversation, sla_target]
+      enum: [message.text, message.has_files, inbox, channel, status, priority, tags, assignee, team, contact.name, contact.email, contact.phone, business_hours, first_conversation, sla_target, csat_rating]
     op:
       type: string
       enum: [contains_any, contains_none, starts_with, contains, is, in, not_in, has_any, has_none, none, present, absent]

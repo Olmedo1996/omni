@@ -149,6 +149,8 @@ type Trigger struct {
 	Depth      int
 	// SLATarget is the missed target of an sla_missed event (spec 0034).
 	SLATarget string
+	// CSATRating is the rating (1 to 5) of a csat_received event (spec 0042).
+	CSATRating int
 }
 
 // SLA applies an SLA policy as a rule, in the transaction of ctx (spec 0034; the SLA module,

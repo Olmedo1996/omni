@@ -513,6 +513,19 @@ type SLALine = app.SLALine
 // missed target also notifies and lets rules react (spec 0034 §7).
 func (m *Module) SLAEvent(ctx context.Context, l SLALine) error { return m.svc.SLAEvent(ctx, l) }
 
+// CSATLine is a survey line of a conversation's history (spec 0042).
+type CSATLine = app.CSATLine
+
+// CSATEvent records a survey line in the transaction of ctx and announces the conversation; a
+// rating lets rules react.
+func (m *Module) CSATEvent(ctx context.Context, l CSATLine) error { return m.svc.CSATEvent(ctx, l) }
+
+// SendSurvey sends the survey of a resolution to the customer, in the transaction of ctx
+// (spec 0042): sent false, with a problem, when it cannot go.
+func (m *Module) SendSurvey(ctx context.Context, conversation uuid.UUID, text, clientID string) (bool, string, error) {
+	return m.svc.SendSurvey(ctx, conversation, text, clientID)
+}
+
 // CanSee reports whether the person of ctx may see the conversation, in the transaction of ctx.
 func (m *Module) CanSee(ctx context.Context, conversation uuid.UUID) (bool, error) {
 	return m.svc.CanSee(ctx, conversation)

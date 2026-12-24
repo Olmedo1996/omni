@@ -1,0 +1,158 @@
+InboxCsat:
+  type: object
+  description: 'The satisfaction survey of an inbox (spec 0042). An inbox that never saved one reads off, at version 0. message empty uses the default text in the company language; tags only count with tag_rule any or none_of.'
+  required: [enabled, message, window_days, tag_rule, tags, version]
+  properties:
+    enabled:
+      type: boolean
+    message:
+      type: string
+      maxLength: 500
+    window_days:
+      type: integer
+      minimum: 1
+      maximum: 90
+    tag_rule:
+      type: string
+      enum: [none, any, none_of]
+    tags:
+      type: array
+      maxItems: 20
+      items:
+        type: string
+        maxLength: 50
+    version:
+      type: integer
+      format: int32
+      minimum: 0
+CsatResponse:
+  type: object
+  required: [rating, comment, created_at, updated_at]
+  properties:
+    rating:
+      type: integer
+      minimum: 1
+      maximum: 5
+    comment:
+      type: string
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+CsatSurvey:
+  type: object
+  description: 'A survey sent when a cycle of the conversation was resolved, with its answer once the customer gave one.'
+  required: [id, sent_at, expires_at, assignee_id, team_id]
+  properties:
+    id:
+      type: string
+      format: uuid
+    sent_at:
+      type: string
+      format: date-time
+    expires_at:
+      type: string
+      format: date-time
+    assignee_id:
+      type: string
+      format: uuid
+      nullable: true
+    team_id:
+      type: string
+      format: uuid
+      nullable: true
+    response:
+      $ref: '#/CsatResponse'
+CsatSurveyList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/CsatSurvey'
+CsatReport:
+  type: object
+  description: 'Surveys sent in the range and the answers to them (spec 0042 §9). score is the share of answers rated 4 or 5 and response_rate the share of surveys answered, both 0 to 100, null without data. by_rating counts the answers of ratings 1 to 5, in order.'
+  required: [range, time_zone, sent, responses, satisfied, score, response_rate, by_rating]
+  properties:
+    range:
+      $ref: './reports.yaml#/ReportRange'
+    time_zone:
+      type: string
+    sent:
+      type: integer
+      format: int64
+    responses:
+      type: integer
+      format: int64
+    satisfied:
+      type: integer
+      format: int64
+    score:
+      type: number
+      format: double
+      nullable: true
+    response_rate:
+      type: number
+      format: double
+      nullable: true
+    by_rating:
+      type: array
+      minItems: 5
+      maxItems: 5
+      items:
+        type: integer
+        format: int64
+CsatResponseLine:
+  type: object
+  required: [survey_id, conversation_id, conversation_number, contact_name, inbox_id, team_id, assignee_id, sent_at, rating, comment, responded_at]
+  properties:
+    survey_id:
+      type: string
+      format: uuid
+    conversation_id:
+      type: string
+      format: uuid
+    conversation_number:
+      type: integer
+      format: int64
+    contact_name:
+      type: string
+    inbox_id:
+      type: string
+      format: uuid
+    team_id:
+      type: string
+      format: uuid
+      nullable: true
+    assignee_id:
+      type: string
+      format: uuid
+      nullable: true
+    sent_at:
+      type: string
+      format: date-time
+    rating:
+      type: integer
+      minimum: 1
+      maximum: 5
+    comment:
+      type: string
+    responded_at:
+      type: string
+      format: date-time
+CsatResponseList:
+  type: object
+  description: 'A page of answers, newest survey first. next_cursor is null on the last page.'
+  required: [items, next_cursor]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/CsatResponseLine'
+    next_cursor:
+      type: string
+      nullable: true
