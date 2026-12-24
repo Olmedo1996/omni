@@ -71,6 +71,8 @@ fi
 if [ -d cmd/fakeemail ]; then
   export EMAIL_ALLOW_PRIVATE_NETWORK=true
   export EMAIL_POLL_INTERVAL=15s
+  # Spec 0044: the same fake is Google and Microsoft.
+  export EMAIL_OAUTH_DEV_URL=http://127.0.0.1:9096
   go build -o "$WORK/fakeemail" ./cmd/fakeemail
   "$WORK/fakeemail" >"$WORK/fakeemail.log" 2>&1 &
   PIDS+=("$!")

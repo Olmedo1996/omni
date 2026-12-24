@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"time"
 
@@ -46,6 +47,24 @@ func (e ConnectionStatus) Valid() bool {
 	case Active:
 		return true
 	case Disconnected:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EmailOAuthProvider.
+const (
+	Google    EmailOAuthProvider = "google"
+	Microsoft EmailOAuthProvider = "microsoft"
+)
+
+// Valid indicates whether the value is a known member of the EmailOAuthProvider enum.
+func (e EmailOAuthProvider) Valid() bool {
+	switch e {
+	case Google:
+		return true
+	case Microsoft:
 		return true
 	default:
 		return false
@@ -355,6 +374,21 @@ type CreateInboxRequest struct {
 	SenderNameStyle *SenderNameStyle `json:"sender_name_style,omitempty"`
 }
 
+// EmailOAuthProvider A provider a mailbox connects with (spec 0044).
+type EmailOAuthProvider string
+
+// EmailOAuthProviders defines model for EmailOAuthProviders.
+type EmailOAuthProviders struct {
+	// Providers The providers the installation offers; empty when none is configured.
+	Providers []EmailOAuthProvider `json:"providers"`
+}
+
+// EmailOAuthStart defines model for EmailOAuthStart.
+type EmailOAuthStart struct {
+	// Url Where the browser goes to sign in at the provider.
+	Url string `json:"url"`
+}
+
 // FieldError defines model for FieldError.
 type FieldError struct {
 	// Code Stable snake_case code of the field error.
@@ -637,6 +671,12 @@ type Role string
 // SenderNameStyle defines model for SenderNameStyle.
 type SenderNameStyle string
 
+// StartEmailOAuthRequest defines model for StartEmailOAuthRequest.
+type StartEmailOAuthRequest struct {
+	// InboxId The mailbox to reconnect, connected with the same provider. Without it, a new inbox is created.
+	InboxId *openapi_types.UUID `json:"inbox_id,omitempty"`
+}
+
 // StringMap defines model for StringMap.
 type StringMap map[string]string
 
@@ -756,6 +796,13 @@ type Unauthorized = Problem
 // (for example identity.email_taken).
 type ValidationFailed = Problem
 
+// FinishEmailOAuthParams defines parameters for FinishEmailOAuth.
+type FinishEmailOAuthParams struct {
+	State *string `form:"state,omitempty" json:"state,omitempty"`
+	Code  *string `form:"code,omitempty" json:"code,omitempty"`
+	Error *string `form:"error,omitempty" json:"error,omitempty"`
+}
+
 // ListInboxesParams defines parameters for ListInboxes.
 type ListInboxesParams struct {
 	IncludeArchived *bool `form:"include_archived,omitempty" json:"include_archived,omitempty"`
@@ -765,6 +812,9 @@ type ListInboxesParams struct {
 type ListInboxTemplatesParams struct {
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
+
+// StartEmailOAuthJSONRequestBody defines body for StartEmailOAuth for application/json ContentType.
+type StartEmailOAuthJSONRequestBody = StartEmailOAuthRequest
 
 // CreateInboxJSONRequestBody defines body for CreateInbox for application/json ContentType.
 type CreateInboxJSONRequestBody = CreateInboxRequest
@@ -786,6 +836,15 @@ type ReconnectInboxJSONRequestBody = ReconnectInboxRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ListEmailOAuthProviders Providers a mailbox can connect with
+	// (GET /api/v1/email-oauth/providers)
+	ListEmailOAuthProviders(w http.ResponseWriter, r *http.Request)
+	// FinishEmailOAuth Finish connecting a mailbox
+	// (GET /api/v1/email-oauth/{provider}/callback)
+	FinishEmailOAuth(w http.ResponseWriter, r *http.Request, provider EmailOAuthProvider, params FinishEmailOAuthParams)
+	// StartEmailOAuth Start connecting a mailbox at Google or Microsoft
+	// (POST /api/v1/email-oauth/{provider}/start)
+	StartEmailOAuth(w http.ResponseWriter, r *http.Request, provider EmailOAuthProvider)
 	// ListInboxes Inboxes
 	// (GET /api/v1/inboxes)
 	ListInboxes(w http.ResponseWriter, r *http.Request, params ListInboxesParams)
@@ -844,6 +903,24 @@ type ServerInterface interface {
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 type Unimplemented struct{}
+
+// ListEmailOAuthProviders Providers a mailbox can connect with
+// (GET /api/v1/email-oauth/providers)
+func (_ Unimplemented) ListEmailOAuthProviders(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// FinishEmailOAuth Finish connecting a mailbox
+// (GET /api/v1/email-oauth/{provider}/callback)
+func (_ Unimplemented) FinishEmailOAuth(w http.ResponseWriter, r *http.Request, provider EmailOAuthProvider, params FinishEmailOAuthParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StartEmailOAuth Start connecting a mailbox at Google or Microsoft
+// (POST /api/v1/email-oauth/{provider}/start)
+func (_ Unimplemented) StartEmailOAuth(w http.ResponseWriter, r *http.Request, provider EmailOAuthProvider) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // ListInboxes Inboxes
 // (GET /api/v1/inboxes)
@@ -961,6 +1038,114 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ListEmailOAuthProviders operation middleware
+func (siw *ServerInterfaceWrapper) ListEmailOAuthProviders(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListEmailOAuthProviders(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FinishEmailOAuth operation middleware
+func (siw *ServerInterfaceWrapper) FinishEmailOAuth(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "provider" -------------
+	var provider EmailOAuthProvider
+
+	err = runtime.BindStyledParameterWithOptions("simple", "provider", chi.URLParam(r, "provider"), &provider, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "provider", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params FinishEmailOAuthParams
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "code" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "code", r.URL.Query(), &params.Code, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "code"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "code", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "error" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "error", r.URL.Query(), &params.Error, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "error"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "error", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FinishEmailOAuth(w, r, provider, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartEmailOAuth operation middleware
+func (siw *ServerInterfaceWrapper) StartEmailOAuth(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "provider" -------------
+	var provider EmailOAuthProvider
+
+	err = runtime.BindStyledParameterWithOptions("simple", "provider", chi.URLParam(r, "provider"), &provider, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "provider", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartEmailOAuth(w, r, provider)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // ListInboxes operation middleware
 func (siw *ServerInterfaceWrapper) ListInboxes(w http.ResponseWriter, r *http.Request) {
@@ -1598,6 +1783,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Put(options.BaseURL+"/api/v1/inboxes/{id}/credentials", wrapper.ReplaceInboxCredentials)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/email-oauth/providers", wrapper.ListEmailOAuthProviders)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/email-oauth/{provider}/start", wrapper.StartEmailOAuth)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/email-oauth/{provider}/callback", wrapper.FinishEmailOAuth)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/inboxes/{id}/webhook-registration", wrapper.RegisterInboxWebhook)
 	})
 	r.Group(func(r chi.Router) {
@@ -1639,6 +1833,221 @@ type TooManyRequestsApplicationProblemPlusJSONResponse struct {
 type UnauthorizedApplicationProblemPlusJSONResponse Problem
 
 type ValidationFailedApplicationProblemPlusJSONResponse Problem
+
+type ListEmailOAuthProvidersRequestObject struct {
+}
+
+type ListEmailOAuthProvidersResponseObject interface {
+	VisitListEmailOAuthProvidersResponse(w http.ResponseWriter) error
+}
+
+type ListEmailOAuthProviders200JSONResponse EmailOAuthProviders
+
+func (response ListEmailOAuthProviders200JSONResponse) VisitListEmailOAuthProvidersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListEmailOAuthProviders401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListEmailOAuthProviders401ApplicationProblemPlusJSONResponse) VisitListEmailOAuthProvidersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListEmailOAuthProviders403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListEmailOAuthProviders403ApplicationProblemPlusJSONResponse) VisitListEmailOAuthProvidersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishEmailOAuthRequestObject struct {
+	Provider EmailOAuthProvider `json:"provider"`
+	Params   FinishEmailOAuthParams
+}
+
+type FinishEmailOAuthResponseObject interface {
+	VisitFinishEmailOAuthResponse(w http.ResponseWriter) error
+}
+
+type FinishEmailOAuth302ResponseHeaders struct {
+	Location *string
+}
+
+type FinishEmailOAuth302Response struct {
+	Headers FinishEmailOAuth302ResponseHeaders
+}
+
+func (response FinishEmailOAuth302Response) VisitFinishEmailOAuthResponse(w http.ResponseWriter) error {
+	if response.Headers.Location != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Location", *response.Headers.Location, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Location: %w", err)
+			}
+			w.Header().Set("Location", v)
+		}
+	}
+	w.WriteHeader(302)
+	return nil
+}
+
+type FinishEmailOAuth401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response FinishEmailOAuth401ApplicationProblemPlusJSONResponse) VisitFinishEmailOAuthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type FinishEmailOAuth403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response FinishEmailOAuth403ApplicationProblemPlusJSONResponse) VisitFinishEmailOAuthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartEmailOAuthRequestObject struct {
+	Provider EmailOAuthProvider `json:"provider"`
+	Body     *StartEmailOAuthJSONRequestBody
+}
+
+type StartEmailOAuthResponseObject interface {
+	VisitStartEmailOAuthResponse(w http.ResponseWriter) error
+}
+
+type StartEmailOAuth200JSONResponse EmailOAuthStart
+
+func (response StartEmailOAuth200JSONResponse) VisitStartEmailOAuthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartEmailOAuth401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response StartEmailOAuth401ApplicationProblemPlusJSONResponse) VisitStartEmailOAuthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartEmailOAuth403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response StartEmailOAuth403ApplicationProblemPlusJSONResponse) VisitStartEmailOAuthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartEmailOAuth404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response StartEmailOAuth404ApplicationProblemPlusJSONResponse) VisitStartEmailOAuthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartEmailOAuth409ApplicationProblemPlusJSONResponse Problem
+
+func (response StartEmailOAuth409ApplicationProblemPlusJSONResponse) VisitStartEmailOAuthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartEmailOAuth422ApplicationProblemPlusJSONResponse Problem
+
+func (response StartEmailOAuth422ApplicationProblemPlusJSONResponse) VisitStartEmailOAuthResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type ListInboxesRequestObject struct {
 	Params ListInboxesParams
@@ -3924,6 +4333,15 @@ func (response ListProviders503ApplicationProblemPlusJSONResponse) VisitListProv
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// ListEmailOAuthProviders Providers a mailbox can connect with
+	// (GET /api/v1/email-oauth/providers)
+	ListEmailOAuthProviders(ctx context.Context, request ListEmailOAuthProvidersRequestObject) (ListEmailOAuthProvidersResponseObject, error)
+	// FinishEmailOAuth Finish connecting a mailbox
+	// (GET /api/v1/email-oauth/{provider}/callback)
+	FinishEmailOAuth(ctx context.Context, request FinishEmailOAuthRequestObject) (FinishEmailOAuthResponseObject, error)
+	// StartEmailOAuth Start connecting a mailbox at Google or Microsoft
+	// (POST /api/v1/email-oauth/{provider}/start)
+	StartEmailOAuth(ctx context.Context, request StartEmailOAuthRequestObject) (StartEmailOAuthResponseObject, error)
 	// ListInboxes Inboxes
 	// (GET /api/v1/inboxes)
 	ListInboxes(ctx context.Context, request ListInboxesRequestObject) (ListInboxesResponseObject, error)
@@ -4020,6 +4438,93 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// ListEmailOAuthProviders operation middleware
+func (sh *strictHandler) ListEmailOAuthProviders(w http.ResponseWriter, r *http.Request) {
+	var request ListEmailOAuthProvidersRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListEmailOAuthProviders(ctx, request.(ListEmailOAuthProvidersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListEmailOAuthProviders")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListEmailOAuthProvidersResponseObject); ok {
+		if err := validResponse.VisitListEmailOAuthProvidersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// FinishEmailOAuth operation middleware
+func (sh *strictHandler) FinishEmailOAuth(w http.ResponseWriter, r *http.Request, provider EmailOAuthProvider, params FinishEmailOAuthParams) {
+	var request FinishEmailOAuthRequestObject
+
+	request.Provider = provider
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.FinishEmailOAuth(ctx, request.(FinishEmailOAuthRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "FinishEmailOAuth")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(FinishEmailOAuthResponseObject); ok {
+		if err := validResponse.VisitFinishEmailOAuthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartEmailOAuth operation middleware
+func (sh *strictHandler) StartEmailOAuth(w http.ResponseWriter, r *http.Request, provider EmailOAuthProvider) {
+	var request StartEmailOAuthRequestObject
+
+	request.Provider = provider
+
+	var body StartEmailOAuthJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartEmailOAuth(ctx, request.(StartEmailOAuthRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartEmailOAuth")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartEmailOAuthResponseObject); ok {
+		if err := validResponse.VisitStartEmailOAuthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // ListInboxes operation middleware

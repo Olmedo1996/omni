@@ -184,7 +184,9 @@ func (r request) send(t *testing.T, c *testkit.Client) *httptest.ResponseRecorde
 	return c.Do(r.method, path, body)
 }
 
-func is2xx(status int) bool { return status >= 200 && status < 300 }
+// is2xx is a success: a 2xx, or a redirect of an operation that answers with one (the
+// mailbox sign-in callback, spec 0044).
+func is2xx(status int) bool { return status >= 200 && status < 400 }
 
 // newWorld is a world over a new database.
 func newWorld(t *testing.T) *isolation.World {

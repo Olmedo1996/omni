@@ -37,6 +37,9 @@ type UseCases interface {
 	Health(ctx context.Context, id uuid.UUID) (app.HealthView, error)
 	CheckHealth(ctx context.Context, id uuid.UUID) error
 	RotateWebhookToken(ctx context.Context, id uuid.UUID) (app.Rotation, error)
+	OAuthProviders(ctx context.Context) ([]string, error)
+	StartOAuth(ctx context.Context, provider string, inbox *uuid.UUID) (string, error)
+	FinishOAuth(ctx context.Context, provider string, in app.OAuthCallback) (app.OAuthOutcome, error)
 }
 
 // Server implements the generated StrictServerInterface for the inboxes tag.
@@ -112,6 +115,7 @@ func ToHTTP(err error) error {
 		{domain.ErrCapabilityUnsupported, http.StatusConflict, "capability_unsupported", "This channel does not support it."},
 		{domain.ErrCredentialsInvalid, http.StatusConflict, "credentials_invalid", "The channel rejected the credentials. Update them in the inbox settings."},
 		{domain.ErrStaleConnection, http.StatusConflict, "stale_connection", "The connection changed meanwhile. Reload."},
+		{domain.ErrNotOAuthInbox, http.StatusUnprocessableEntity, "not_oauth_inbox", "This inbox is not a mailbox connected with that provider."},
 	} {
 		if errors.Is(err, m.err) {
 			return httpx.NewError(m.status, m.code, m.detail)
@@ -471,4 +475,70 @@ func (s *Server) RotateInboxWebhookToken(ctx context.Context, req RotateInboxWeb
 		out.WebhookRegistration = toRegistration(*r.Webhook)
 	}
 	return out, nil
+}
+
+// ---- spec 0044: mailboxes connected with Google and Microsoft ----
+
+// ListEmailOAuthProviders implements GET /api/v1/email-oauth/providers.
+func (s *Server) ListEmailOAuthProviders(ctx context.Context, _ ListEmailOAuthProvidersRequestObject) (ListEmailOAuthProvidersResponseObject, error) {
+	ps, err := s.uc.OAuthProviders(ctx)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := ListEmailOAuthProviders200JSONResponse{Providers: make([]EmailOAuthProvider, len(ps))}
+	for i, p := range ps {
+		out.Providers[i] = EmailOAuthProvider(p)
+	}
+	return out, nil
+}
+
+// StartEmailOAuth implements POST /api/v1/email-oauth/{provider}/start.
+func (s *Server) StartEmailOAuth(ctx context.Context, req StartEmailOAuthRequestObject) (StartEmailOAuthResponseObject, error) {
+	var inbox *uuid.UUID
+	if req.Body != nil {
+		inbox = req.Body.InboxId
+	}
+	u, err := s.uc.StartOAuth(ctx, string(req.Provider), inbox)
+	if errors.Is(err, domain.ErrUnknownProvider) {
+		return nil, httpx.NewError(http.StatusNotFound, "not_found", "That provider is not configured.")
+	}
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return StartEmailOAuth200JSONResponse{Url: u}, nil
+}
+
+// FinishEmailOAuth implements GET /api/v1/email-oauth/{provider}/callback: the browser
+// always goes somewhere in the app.
+func (s *Server) FinishEmailOAuth(ctx context.Context, req FinishEmailOAuthRequestObject) (FinishEmailOAuthResponseObject, error) {
+	in := app.OAuthCallback{State: deref(req.Params.State), Code: deref(req.Params.Code), Error: deref(req.Params.Error)}
+	o, err := s.uc.FinishOAuth(ctx, string(req.Provider), in)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	loc := OAuthLocation(o)
+	return FinishEmailOAuth302Response{Headers: FinishEmailOAuth302ResponseHeaders{Location: &loc}}, nil
+}
+
+// OAuthLocation is where the browser goes after a callback: the inbox, or the screen it
+// started from, with the outcome in the query.
+func OAuthLocation(o app.OAuthOutcome) string {
+	switch {
+	case o.Code == "" && o.Reconnected:
+		return "/settings/inboxes/" + o.InboxID.String() + "?reconnected=1"
+	case o.Code == "":
+		return "/settings/inboxes/" + o.InboxID.String() + "?connected=1"
+	case o.ReconnectInbox != nil:
+		return "/settings/inboxes/" + o.ReconnectInbox.String() + "?oauth_error=" + o.Code
+	case o.Code == "already_connected" && o.InboxID != uuid.Nil:
+		return "/settings/inboxes/" + o.InboxID.String() + "?oauth_error=" + o.Code
+	}
+	return "/settings/inboxes/new?channel=email&oauth_error=" + o.Code
+}
+
+func deref(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
 }

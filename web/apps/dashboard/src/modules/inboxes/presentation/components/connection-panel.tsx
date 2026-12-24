@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { formatDateTime } from '@/shared/i18n/format';
 import { type Message, useTranslateMessage } from '@/shared/i18n/message';
 
-import { EMAIL_INTERNAL_CONFIG } from '../../domain/email';
+import { EMAIL_INTERNAL_CONFIG, type EmailOAuthProvider } from '../../domain/email';
 import type { Inbox, Provider } from '../../domain/inbox';
 import { useProviderText } from '../view-models/provider-text';
 import { CopyField } from './copy-field';
@@ -40,6 +40,13 @@ export interface ConnectionPanelProps {
   registerError?: Message;
   /** Registers the webhook URL at the provider again (spec 0021). */
   onRegisterWebhook: () => void;
+  /** A mailbox connected with Google or Microsoft (spec 0044): reconnect by signing in again. */
+  oauth?: {
+    provider: EmailOAuthProvider;
+    pending: boolean;
+    error?: Message;
+    onReconnect: () => void;
+  };
 }
 
 /** The account the inbox listens on, its webhook URL, and disconnect / reconnect. */
@@ -142,7 +149,8 @@ export function ConnectionPanel(props: ConnectionPanelProps) {
         </SectionCard>
       ) : null}
 
-      {canManage && live && c.status === 'active' && provider && secrets.length > 0 ? (
+      {canManage && live && c.status === 'active' && props.oauth ? <OAuthSection {...props.oauth} /> : null}
+      {canManage && live && c.status === 'active' && provider && secrets.length > 0 && !props.oauth ? (
         <ReplaceCredentialsForm {...props} provider={{ ...provider, fields: secrets }} />
       ) : null}
       {props.replaced ? <FormStatus>{t('inboxes.connection.credentialsReplaced')}</FormStatus> : null}
@@ -308,6 +316,23 @@ function ReplaceCredentialsForm({
           </div>
         </div>
       </form>
+    </SectionCard>
+  );
+}
+
+/** The provider a mailbox signed in with, and signing in again (spec 0044). */
+function OAuthSection({ provider, pending, error, onReconnect }: NonNullable<ConnectionPanelProps['oauth']>) {
+  const { t } = useTranslation();
+  const translate = useTranslateMessage();
+  return (
+    <SectionCard title={t(`inboxes.oauth.connectedWith.${provider}`)}>
+      <p className="text-muted-foreground text-sm">{t('inboxes.oauth.reconnectHelp')}</p>
+      <FormError message={translate(error)} />
+      <div>
+        <Button type="button" variant="outline" disabled={pending} onClick={onReconnect}>
+          {pending ? t('inboxes.oauth.opening') : t(`inboxes.oauth.reconnect.${provider}`)}
+        </Button>
+      </div>
     </SectionCard>
   );
 }

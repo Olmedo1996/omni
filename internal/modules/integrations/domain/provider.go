@@ -10,6 +10,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 // Kind says where the value of a Field goes: Config is stored as is and may be shown;
@@ -40,6 +42,9 @@ type Account struct {
 	ExternalID  string
 	Config      map[string]string
 	Credentials map[string]string
+	// ConnectionID is the stored connection, for a health check (zero for an account
+	// being connected): a provider that renews its credentials needs it (spec 0044).
+	ConnectionID uuid.UUID
 }
 
 // Provider is implemented by every channel (spec 0009 onward). Verify is the only method

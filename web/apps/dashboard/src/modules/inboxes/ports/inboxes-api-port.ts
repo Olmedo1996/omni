@@ -1,3 +1,4 @@
+import type { EmailOAuthProvider } from '../domain/email';
 import type { Inbox, InboxChanges, InboxMember, NewInbox, Provider, Reconnection } from '../domain/inbox';
 
 /**
@@ -22,4 +23,8 @@ export interface InboxesApiPort {
   /** Registers the webhook URL at the provider again (spec 0021); the result is on the connection. */
   registerWebhook(id: string): Promise<Inbox>;
   archive(id: string): Promise<void>;
+  /** The providers the installation offers to connect a mailbox with (spec 0044). */
+  listEmailOAuthProviders(): Promise<EmailOAuthProvider[]>;
+  /** Starts the sign-in at the provider, for a new mailbox or to reconnect inboxId; the URL to go to. */
+  startEmailOAuth(provider: EmailOAuthProvider, inboxId?: string): Promise<string>;
 }

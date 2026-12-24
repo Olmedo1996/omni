@@ -114,6 +114,31 @@ func (Repo) Sealed(ctx context.Context, tenant, id uuid.UUID) (app.Sealed, error
 	}, nil
 }
 
+// LockSealed implements app.Repository.
+func (Repo) LockSealed(ctx context.Context, tenant, id uuid.UUID) (app.Sealed, error) {
+	r, err := run(ctx, "lock connection secrets", func(ctx context.Context, q *sqlcgen.Queries) (sqlcgen.LockConnectionSecretsRow, error) {
+		return q.LockConnectionSecrets(ctx, sqlcgen.LockConnectionSecretsParams{TenantID: tenant, ID: id})
+	})
+	if err != nil {
+		return app.Sealed{}, err
+	}
+	return app.Sealed{
+		CredentialsEnc: r.CredentialsEnc, WebhookTokenEnc: r.WebhookTokenEnc, KeyID: r.KeyID.Int16,
+		State: domain.CredentialsState(r.CredentialsState), Version: r.CredentialsVersion,
+	}, nil
+}
+
+// RenewCredentials implements app.Repository.
+func (Repo) RenewCredentials(ctx context.Context, tenant, id uuid.UUID, version int32, enc []byte, keyID int16, now time.Time) (bool, error) {
+	n, err := run(ctx, "renew credentials", func(ctx context.Context, q *sqlcgen.Queries) (int64, error) {
+		return q.RenewCredentials(ctx, sqlcgen.RenewCredentialsParams{
+			TenantID: tenant, ID: id, Version: version, CredentialsEnc: enc,
+			KeyID: pgtype.Int2{Int16: keyID, Valid: true}, Now: now,
+		})
+	})
+	return n == 1, err
+}
+
 // ActiveByAccount implements app.Repository.
 func (Repo) ActiveByAccount(ctx context.Context, tenant uuid.UUID, provider, externalID string) (uuid.UUID, error) {
 	return run(ctx, "get active by account", func(ctx context.Context, q *sqlcgen.Queries) (uuid.UUID, error) {

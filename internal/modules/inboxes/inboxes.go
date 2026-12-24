@@ -4,9 +4,14 @@
 package inboxes
 
 import (
+	"github.com/riverqueue/river"
+
 	"context"
 	"log/slog"
 	"time"
+
+	inboxjobs "github.com/Olmedo1996/omni/internal/modules/inboxes/adapters/jobs"
+	"github.com/Olmedo1996/omni/internal/platform/jobs"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -144,6 +149,32 @@ func (m *Module) AutoAssignInboxIDs(ctx context.Context) ([]uuid.UUID, error) {
 // UseAssignment sets who is told about changes that matter to automatic assignment.
 // Bootstrap calls it once the modules that react exist.
 func (m *Module) UseAssignment(a Assignment) { m.svc.UseAssignment(a) }
+
+// Spec 0044: mailboxes connected with Google and Microsoft.
+type (
+	// EmailOAuth is the installation's OAuth apps for mailboxes (bootstrap adapts it).
+	EmailOAuth = app.EmailOAuth
+	// OAuthGrant is what a person allowed at the provider.
+	OAuthGrant = app.OAuthGrant
+)
+
+// Errors an EmailOAuth.Exchange returns.
+var (
+	ErrOAuthNoRefresh = app.ErrOAuthNoRefresh
+	ErrOAuthNoEmail   = app.ErrOAuthNoEmail
+)
+
+// UseEmailOAuth sets the OAuth apps and the public origin of the app (APP_PUBLIC_URL),
+// where the provider sends the browser back.
+func (m *Module) UseEmailOAuth(o EmailOAuth, publicOrigin string) {
+	m.svc.UseEmailOAuth(o, publicOrigin)
+}
+
+// AddWorkers registers the module's jobs (the daily purge of sign-in attempts).
+func (m *Module) AddWorkers(ws *jobs.Workers) { inboxjobs.AddWorkers(ws, m.svc, m.logger) }
+
+// PeriodicJobs are the module's scheduled jobs.
+func PeriodicJobs() []*river.PeriodicJob { return inboxjobs.PeriodicJobs() }
 
 // RateLimits are the rate limit policies of the module (spec 0008 decision 13): creating
 // and reconnecting call the provider, 10 per hour and company.
