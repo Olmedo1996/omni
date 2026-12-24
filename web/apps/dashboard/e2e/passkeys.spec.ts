@@ -9,6 +9,9 @@ import { logout, newAccount } from './helpers';
 const PASSWORD = 'e2e-password-passkey';
 
 test('a person adds a passkey and signs in with it, with and without the password', async ({ page }) => {
+  // A new account, three sign-ins and two logouts: more than the default 30 s on a busy CI
+  // runner (both tries of an earlier run ran out of time at the second logout).
+  test.setTimeout(90_000);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('WebAuthn.enable');
   await cdp.send('WebAuthn.addVirtualAuthenticator', {
