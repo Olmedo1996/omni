@@ -16,7 +16,9 @@ func knowledgeModule() Module {
 	source := Ref(func(c Company) uuid.UUID { return c.KnowledgeSourceID })
 	page := Ref(func(c Company) uuid.UUID { return c.KnowledgePageID })
 	pdf := Ref(func(c Company) uuid.UUID { return c.KnowledgePDFID })
-	file := func(c Company) (string, []byte) { return c.Mark + ".pdf", pdftest.Build(c.Mark + " politica de cambios") }
+	file := func(c Company) (string, []byte) {
+		return c.Mark + ".pdf", pdftest.Build(c.Mark + " politica de cambios")
+	}
 	return Module{
 		Name: "knowledge",
 		Seed: seedKnowledge,
