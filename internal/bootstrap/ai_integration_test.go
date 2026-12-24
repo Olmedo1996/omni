@@ -5,6 +5,7 @@ package bootstrap_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -12,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -322,18 +324,25 @@ func TestAI_ConcurrentRetriesCountOnce(t *testing.T) {
 	require.Equal(t, 4, a.fake.Calls(), "each retry reached the provider; only the ledger dedupes")
 }
 
-// runAction is the result of one action of a rule's run in its history.
+// runAction is the result of one action of a rule's latest run in its history, or "" while
+// the rule has no run yet (the evaluation job may not have run when the wait first looks).
 func runAction(t *testing.T, w *automationWorld, rule string, index int) (result, reason string) {
 	t.Helper()
 	var raw []byte
-	require.NoError(t, w.e.DB.Pool.QueryRow(context.Background(),
-		`SELECT details FROM automation_runs WHERE tenant_id = $1 AND rule_id = $2 ORDER BY created_at DESC LIMIT 1`, w.tenant, rule).Scan(&raw))
+	err := w.e.DB.Pool.QueryRow(context.Background(),
+		`SELECT details FROM automation_runs WHERE tenant_id = $1 AND rule_id = $2 ORDER BY created_at DESC LIMIT 1`, w.tenant, rule).Scan(&raw)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", ""
+	}
+	require.NoError(t, err)
 	var details []struct {
 		Result string `json:"result"`
 		Reason string `json:"reason"`
 	}
 	require.NoError(t, json.Unmarshal(raw, &details))
-	require.Greater(t, len(details), index)
+	if len(details) <= index {
+		return "", ""
+	}
 	return details[index].Result, details[index].Reason
 }
 
