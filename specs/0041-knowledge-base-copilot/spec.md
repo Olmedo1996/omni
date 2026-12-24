@@ -134,3 +134,11 @@ Ninguna.
 - **Panel**: sus botones no repiten los nombres de la cabecera ni del cuadro de respuesta («Resumen» y «Preguntar», no «Resumir» y «Enviar»). El copiloto es una sección plegable del panel derecho, debajo del contacto (en vez de una pestaña: el panel de la spec 0039 es de secciones). «Usar» lleva la respuesta al cuadro de respuesta como una propuesta del menú IA: la persona decide reemplazar, insertar debajo o descartar.
 - **FAQ desde una conversación**: solo con `knowledge.manage` y una conversación resuelta; lee la conversación sin notas internas y propone pregunta (hasta 500) y respuesta (hasta 5 000). No guarda nada: la persona la revisa y la guarda con el alta normal de la base.
 
+
+## 18. Decisiones de implementación (parte 3: PDF)
+- **Lector**: ADR-0049. El texto se lee en el pedido de subida, fuera de la transacción, con 10 MB, 500 páginas, 100 000 caracteres y 20 segundos como límites. El archivo no se guarda: la fuente guarda su texto como cuerpo y el nombre del archivo.
+- **Estados**: un PDF es borrador o publicado, como un artículo; no hay lectura en segundo plano ni estado «Leyendo». Sin título, toma el nombre del archivo sin «.pdf» y con espacios en lugar de guiones.
+- **Motivos de rechazo** (campo `file`): no es PDF, no se pudo leer, tiene contraseña, sin texto (escaneado: sin OCR en esta etapa), más de 10 MB (413), más de 500 páginas, demasiado texto. Cada uno con su mensaje en la pantalla.
+- **Reemplazar**: subir otro archivo a la misma fuente, con su versión; cambia el texto y el nombre del archivo y vuelve a fragmentar. El texto de un PDF no se edita a mano (PATCH con `body` responde `pdf`); el título y publicar sí.
+- **Contrato**: `POST /api/v1/knowledge/sources/pdf` y `PUT /api/v1/knowledge/sources/{id}/pdf`, `multipart/form-data`. El alta JSON con `kind: pdf` responde `upload`.
+- **Pantalla**: pestaña **PDF** en Conocimiento con **Subir PDF** (archivo, título opcional, publicar) y **Reemplazar PDF** en cada fila, que muestra el nombre del archivo.

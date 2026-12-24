@@ -30,8 +30,20 @@ export function errorMessage(err: unknown): Message {
   return { key: MESSAGES.find(([type]) => err instanceof type)?.[1] ?? msg('common.errors.offline') };
 }
 
+const PDF: Record<string, PlainMessageKey> = {
+  required: msg('knowledge.pdf.required'),
+  not_pdf: msg('knowledge.pdf.problems.not_pdf'),
+  unreadable: msg('knowledge.pdf.problems.unreadable'),
+  encrypted: msg('knowledge.pdf.problems.encrypted'),
+  no_text: msg('knowledge.pdf.problems.no_text'),
+  too_large: msg('knowledge.pdf.problems.too_large'),
+  too_many_pages: msg('knowledge.pdf.problems.too_many_pages'),
+  too_long: msg('knowledge.pdf.problems.too_long'),
+};
+
 /** The message of a field's problem. */
 export function fieldMessage(field: string, problem: FieldProblem | string): PlainMessageKey {
+  if (field === 'file') return PDF[problem] ?? msg('knowledge.pdf.problems.unreadable');
   if (field === 'url')
     return problem === 'required' ? msg('common.fieldErrors.required') : msg('knowledge.fields.urlInvalid');
   if (problem === 'required') return msg('common.fieldErrors.required');
