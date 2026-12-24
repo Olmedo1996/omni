@@ -147,7 +147,7 @@ func (m *Module) Gate() func(http.Handler) http.Handler {
 				}
 			}
 			reads := under(path, keyReadPaths) && safe(r.Method)
-			if denied || !(reads || under(path, keyWritePaths)) {
+			if denied || (!reads && !under(path, keyWritePaths)) {
 				httpx.WriteError(w, r, m.logger, httpx.Forbidden())
 				return
 			}
