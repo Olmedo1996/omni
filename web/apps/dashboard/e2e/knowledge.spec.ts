@@ -121,7 +121,8 @@ test('an admin writes the knowledge base, adds a web page and a PDF and searches
     });
     await dialog.getByRole('button', { name: 'Subir' }).click();
     await expect(dialog.getByText('El archivo no es un PDF.')).toBeVisible();
-    await dialog.getByRole('button', { name: 'Cancelar' }).click();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
 
     // The search finds the article, the page and the PDF by their words, never the draft.
     await page.getByLabel('Pregunta').fill(word);
