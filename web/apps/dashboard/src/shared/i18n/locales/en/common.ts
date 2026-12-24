@@ -22,6 +22,7 @@ export const common = {
     macros: 'Macros',
     automations: 'Automations',
     sla: 'SLA',
+    integrations: 'Integrations',
     attributes: 'Attributes',
     ai: 'AI',
     knowledge: 'Knowledge',

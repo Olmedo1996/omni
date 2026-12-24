@@ -116,7 +116,7 @@ var permissions = map[Role]map[Permission]bool{
 		PermConversationsRead: true, PermConversationsWrite: true,
 		PermTeamsRead: true, PermTeamsManage: true,
 		PermAuthSettingsManage: true, PermAutomationsManage: true, PermReportsRead: true,
-		PermSLAManage: true, PermSLAApply: true, PermAttributesManage: true, PermAIManage: true, PermKnowledgeManage: true,
+		PermSLAManage: true, PermSLAApply: true, PermAttributesManage: true, PermAIManage: true, PermKnowledgeManage: true, PermIntegrationsManage: true,
 		PermRepliesRead: true, PermRepliesWriteOwn: true, PermRepliesManage: true,
 	},
 	RoleSupervisor: {
@@ -144,4 +144,20 @@ func (r Role) Can(p Permission) bool { return permissions[r][p] }
 // admins counted while the company row is locked (spec 0004 §5).
 func LeavesNoAdmin(current, next Role, admins int64) bool {
 	return current == RoleAdmin && next != RoleAdmin && admins <= 1
+}
+
+// PermIntegrationsManage is the permission of spec 0043: the company's API keys and outgoing
+// webhooks. Administrators only.
+const PermIntegrationsManage Permission = "integrations.manage"
+
+// What a company API key may do (spec 0043 §3): read the company, its people, inboxes, teams
+// and replies, and read and write contacts and conversations. A read-only key only reads.
+var (
+	apiKeyReads  = map[Permission]bool{PermTenantRead: true, PermMembersRead: true, PermInboxesRead: true, PermContactsRead: true, PermConversationsRead: true, PermTeamsRead: true, PermRepliesRead: true}
+	apiKeyWrites = map[Permission]bool{PermContactsWrite: true, PermConversationsWrite: true}
+)
+
+// APIKeyMay reports whether a company API key may use permission p.
+func APIKeyMay(p Permission, readOnly bool) bool {
+	return apiKeyReads[p] || (!readOnly && apiKeyWrites[p])
 }

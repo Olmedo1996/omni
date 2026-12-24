@@ -47,6 +47,12 @@ func Protect(secret []byte, allowedOrigin string, public func(*http.Request) boo
 				next.ServeHTTP(w, r)
 				return
 			}
+			// Spec 0043: an API key travels in a header a browser never adds by itself, so
+			// another site cannot make a browser send it: neither check applies.
+			if p, ok := auth.PrincipalFrom(r.Context()); ok && p.IsAPIKey() {
+				next.ServeHTTP(w, r)
+				return
+			}
 			if !sameOrigin(r, allowedOrigin) {
 				httpx.WriteError(w, r, logger, httpx.NewError(http.StatusForbidden, Code, "Origin is not allowed."))
 				return

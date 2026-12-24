@@ -1,0 +1,72 @@
+keys:
+  get:
+    operationId: listAPIKeys
+    summary: 'API keys of the company'
+    description: 'Requires integrations.manage (admins). Never returns a secret (spec 0043).'
+    tags:
+    - apikeys
+    responses:
+      '200':
+        description: 'The keys.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/apikeys.yaml#/APIKeyList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+  post:
+    operationId: createAPIKey
+    summary: 'Create an API key'
+    description: 'Requires X-CSRF-Token and integrations.manage (admins). The answer holds the whole key once. At most 20 active keys (409 limit_reached); a name in use by an active key is 409 name_taken.'
+    tags:
+    - apikeys
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/apikeys.yaml#/CreateAPIKeyRequest
+    responses:
+      '201':
+        description: 'The key and its secret.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/apikeys.yaml#/CreatedAPIKey
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/Conflict
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+key:
+  delete:
+    operationId: revokeAPIKey
+    summary: 'Revoke an API key'
+    description: 'Requires X-CSRF-Token and integrations.manage (admins). The key stops working at once; revoking one already revoked answers 204.'
+    tags:
+    - apikeys
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204':
+        description: 'Revoked.'
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged

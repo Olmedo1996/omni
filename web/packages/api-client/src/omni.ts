@@ -27,6 +27,7 @@ import type {
   AIUnavailableResponse,
   AIUsageReport,
   AIUsageSummary,
+  APIKeyList,
   AcceptNewRequest,
   Accepted,
   ActiveTenant,
@@ -78,6 +79,7 @@ import type {
   ConversationSla,
   CreateAIModelRequest,
   CreateAIProviderRequest,
+  CreateAPIKeyRequest,
   CreateAttributeRequest,
   CreateAuthProviderRequest,
   CreateContactRequest,
@@ -89,6 +91,7 @@ import type {
   CreateTeamRequest,
   CreateTenantRequest,
   CreateViewRequest,
+  CreatedAPIKey,
   CsatReport,
   CsatResponseList,
   CsatSurveyList,
@@ -16257,6 +16260,178 @@ export const saveInboxAutoReplies = async (id: string,
     method: 'PUT',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(inboxAutoReplies)
+  }
+);}
+
+
+
+export type listAPIKeysResponse200 = {
+  data: APIKeyList
+  status: 200
+}
+
+export type listAPIKeysResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listAPIKeysResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listAPIKeysResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listAPIKeysResponseSuccess = (listAPIKeysResponse200) & {
+  headers: Headers;
+};
+export type listAPIKeysResponseError = (listAPIKeysResponse401 | listAPIKeysResponse403 | listAPIKeysResponse409) & {
+  headers: Headers;
+};
+
+export type listAPIKeysResponse = (listAPIKeysResponseSuccess | listAPIKeysResponseError)
+
+export const getListAPIKeysUrl = () => {
+
+
+
+
+  return `/api/v1/api-keys`
+}
+
+/**
+ * Requires integrations.manage (admins). Never returns a secret (spec 0043).
+ * @summary API keys of the company
+ */
+export const listAPIKeys = async ( options?: Parameters<typeof customFetch>[1]): Promise<listAPIKeysResponse> => {
+
+  return customFetch<listAPIKeysResponse>(getListAPIKeysUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createAPIKeyResponse201 = {
+  data: CreatedAPIKey
+  status: 201
+}
+
+export type createAPIKeyResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type createAPIKeyResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type createAPIKeyResponse409 = {
+  data: ConflictResponse
+  status: 409
+}
+
+export type createAPIKeyResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type createAPIKeyResponseSuccess = (createAPIKeyResponse201) & {
+  headers: Headers;
+};
+export type createAPIKeyResponseError = (createAPIKeyResponse401 | createAPIKeyResponse403 | createAPIKeyResponse409 | createAPIKeyResponse422) & {
+  headers: Headers;
+};
+
+export type createAPIKeyResponse = (createAPIKeyResponseSuccess | createAPIKeyResponseError)
+
+export const getCreateAPIKeyUrl = () => {
+
+
+
+
+  return `/api/v1/api-keys`
+}
+
+/**
+ * Requires X-CSRF-Token and integrations.manage (admins). The answer holds the whole key once. At most 20 active keys (409 limit_reached); a name in use by an active key is 409 name_taken.
+ * @summary Create an API key
+ */
+export const createAPIKey = async (createAPIKeyRequest: CreateAPIKeyRequest, options?: Parameters<typeof customFetch>[1]): Promise<createAPIKeyResponse> => {
+
+  return customFetch<createAPIKeyResponse>(getCreateAPIKeyUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createAPIKeyRequest)
+  }
+);}
+
+
+
+export type revokeAPIKeyResponse204 = {
+  data: void
+  status: 204
+}
+
+export type revokeAPIKeyResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type revokeAPIKeyResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type revokeAPIKeyResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type revokeAPIKeyResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type revokeAPIKeyResponseSuccess = (revokeAPIKeyResponse204) & {
+  headers: Headers;
+};
+export type revokeAPIKeyResponseError = (revokeAPIKeyResponse401 | revokeAPIKeyResponse403 | revokeAPIKeyResponse404 | revokeAPIKeyResponse409) & {
+  headers: Headers;
+};
+
+export type revokeAPIKeyResponse = (revokeAPIKeyResponseSuccess | revokeAPIKeyResponseError)
+
+export const getRevokeAPIKeyUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/api-keys/${id}`
+}
+
+/**
+ * Requires X-CSRF-Token and integrations.manage (admins). The key stops working at once; revoking one already revoked answers 204.
+ * @summary Revoke an API key
+ */
+export const revokeAPIKey = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<revokeAPIKeyResponse> => {
+
+  return customFetch<revokeAPIKeyResponse>(getRevokeAPIKeyUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
   }
 );}
 

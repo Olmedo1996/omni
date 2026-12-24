@@ -71,6 +71,7 @@ import type {
   AIText,
   AIUsageReport,
   AIUsageSummary,
+  APIKeyList,
   Accepted,
   ActiveTenant,
   AssignmentQueue,
@@ -104,6 +105,7 @@ import type {
   ConversationEventList,
   ConversationList,
   ConversationSla,
+  CreatedAPIKey,
   CsatReport,
   CsatResponseList,
   CsatSurveyList,
@@ -567,6 +569,10 @@ export const getListAutomationRunsResponseMock = (overrideResponse: Partial<Extr
 export const getGetInboxAutoRepliesResponseMock = (overrideResponse: Partial<Extract<InboxAutoReplies, object>> = {}): InboxAutoReplies => ({time_zone: faker.string.alpha({length: {min: 10, max: 64}}), hours: Array.from({ length: faker.number.int({min: 1, max: 7}) }, (_, i) => i + 1).map(() => ({mode: faker.helpers.arrayElement(['closed','all_day','range'] as const), opens: faker.helpers.arrayElement([faker.helpers.fromRegExp("^([01][0-9]|2[0-3]):[0-5][0-9]$"), undefined]), closes: faker.helpers.arrayElement([faker.helpers.fromRegExp("^([01][0-9]|2[0-3]):[0-5][0-9]$"), undefined])})), greeting_message: faker.string.alpha({length: {min: 10, max: 1000}}), out_of_office_message: faker.string.alpha({length: {min: 10, max: 1000}}), version: faker.number.int(), ...overrideResponse})
 
 export const getSaveInboxAutoRepliesResponseMock = (overrideResponse: Partial<Extract<InboxAutoReplies, object>> = {}): InboxAutoReplies => ({time_zone: faker.string.alpha({length: {min: 10, max: 64}}), hours: Array.from({ length: faker.number.int({min: 1, max: 7}) }, (_, i) => i + 1).map(() => ({mode: faker.helpers.arrayElement(['closed','all_day','range'] as const), opens: faker.helpers.arrayElement([faker.helpers.fromRegExp("^([01][0-9]|2[0-3]):[0-5][0-9]$"), undefined]), closes: faker.helpers.arrayElement([faker.helpers.fromRegExp("^([01][0-9]|2[0-3]):[0-5][0-9]$"), undefined])})), greeting_message: faker.string.alpha({length: {min: 10, max: 1000}}), out_of_office_message: faker.string.alpha({length: {min: 10, max: 1000}}), version: faker.number.int(), ...overrideResponse})
+
+export const getListAPIKeysResponseMock = (overrideResponse: Partial<Extract<APIKeyList, object>> = {}): APIKeyList => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), hint: faker.string.alpha({length: {min: 10, max: 20}}), read_only: faker.datatype.boolean(), expires_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), created_by: faker.helpers.arrayElement([faker.string.uuid(), null]), created_by_name: faker.string.alpha({length: {min: 10, max: 20}}), created_at: faker.date.past().toISOString().slice(0, 19) + 'Z', last_used_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), revoked_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), state: faker.helpers.arrayElement(['active','expired','revoked'] as const)})), ...overrideResponse})
+
+export const getCreateAPIKeyResponseMock = (overrideResponse: Partial<Extract<CreatedAPIKey, object>> = {}): CreatedAPIKey => ({key: {id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), hint: faker.string.alpha({length: {min: 10, max: 20}}), read_only: faker.datatype.boolean(), expires_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), created_by: faker.helpers.arrayElement([faker.string.uuid(), null]), created_by_name: faker.string.alpha({length: {min: 10, max: 20}}), created_at: faker.date.past().toISOString().slice(0, 19) + 'Z', last_used_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), revoked_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), state: faker.helpers.arrayElement(['active','expired','revoked'] as const)}, secret: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
 export const getGetInboxCsatResponseMock = (overrideResponse: Partial<Extract<InboxCsat, object>> = {}): InboxCsat => ({enabled: faker.datatype.boolean(), message: faker.string.alpha({length: {min: 10, max: 500}}), window_days: faker.number.int({min: 1, max: 90}), tag_rule: faker.helpers.arrayElement(['none','any','none_of'] as const), tags: Array.from({ length: faker.number.int({min: 1, max: 20}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 50}}))), version: faker.number.int({min: 0}), ...overrideResponse})
 

@@ -159,3 +159,28 @@ func (s *Service) OIDCLinksTx(ctx context.Context, userID uuid.UUID) (providers 
 func (s *Service) CountOIDCTx(ctx context.Context, providerID uuid.UUID) (int64, error) {
 	return s.d.Identities.CountOIDC(ctx, providerID)
 }
+
+// ServiceEmailDomain is the domain of the accounts that company API keys act as (spec 0043).
+// It is reserved (RFC 2606): no mail reaches it and no company can verify it for its sign-in.
+const ServiceEmailDomain = "api-keys.omni.invalid"
+
+// CreateServiceUserTx creates the account a company API key acts as (spec 0043): no
+// password and no way to sign in, named after the key, with an address of
+// ServiceEmailDomain built from id.
+func (s *Service) CreateServiceUserTx(ctx context.Context, id uuid.UUID, displayName string) (uuid.UUID, error) {
+	name, err := domain.NormalizeDisplayName(displayName)
+	if err != nil {
+		return uuid.Nil, domain.Collect(err)
+	}
+	u, created, err := s.d.Users.InsertIfAbsent(ctx, domain.User{
+		ID: s.d.IDs.New(), Email: "key-" + id.String() + "@" + ServiceEmailDomain, DisplayName: name,
+		Locale: domain.LocaleES, TimeZone: domain.TimeZoneOrDefault(""),
+	}, s.now())
+	switch {
+	case err != nil:
+		return uuid.Nil, err
+	case !created:
+		return uuid.Nil, domain.ErrAccountExists
+	}
+	return u.ID, nil
+}

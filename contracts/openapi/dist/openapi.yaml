@@ -88,6 +88,14 @@ tags:
       which model each feature uses, the monthly budget and daily cap, editable prompts, usage
       and cost, and the actions an agent runs in a conversation (rewrite, suggest a reply,
       summarize).
+  - name: apikeys
+    description: |
+      Company API keys (spec 0043). An integration calls this same API with
+      `Authorization: Bearer omni_…` instead of a session: no cookie and no X-CSRF-Token. A key
+      sees the whole company and may read the company, its people, inboxes, teams and replies,
+      and read and write contacts and conversations; a read-only key only reads (403
+      read_only_key). Everything else answers 403. A key that is revoked, expired or unknown
+      answers 401 invalid_api_key. At most 600 requests a minute per key (429).
   - name: knowledge
     description: |
       Knowledge base (spec 0041): articles written in omni, questions with their answers and web
@@ -8995,6 +9003,78 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/api-keys:
+    get:
+      operationId: listAPIKeys
+      summary: API keys of the company
+      description: Requires integrations.manage (admins). Never returns a secret (spec 0043).
+      tags:
+        - apikeys
+      responses:
+        '200':
+          description: The keys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIKeyList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+    post:
+      operationId: createAPIKey
+      summary: Create an API key
+      description: Requires X-CSRF-Token and integrations.manage (admins). The answer holds the whole key once. At most 20 active keys (409 limit_reached); a name in use by an active key is 409 name_taken.
+      tags:
+        - apikeys
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAPIKeyRequest'
+      responses:
+        '201':
+          description: The key and its secret.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatedAPIKey'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /api/v1/api-keys/{id}:
+    delete:
+      operationId: revokeAPIKey
+      summary: Revoke an API key
+      description: Requires X-CSRF-Token and integrations.manage (admins). The key stops working at once; revoking one already revoked answers 204.
+      tags:
+        - apikeys
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Revoked.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
   /api/v1/inboxes/{id}/csat:
     get:
       operationId: getInboxCsat
@@ -15562,6 +15642,103 @@ components:
           maxItems: 8
           items:
             $ref: '#/components/schemas/AIReplySource'
+    APIKey:
+      type: object
+      description: A company API key (spec 0043). The secret is shown only once, when it is created.
+      required:
+        - id
+        - name
+        - hint
+        - read_only
+        - expires_at
+        - created_by
+        - created_by_name
+        - created_at
+        - last_used_at
+        - revoked_at
+        - state
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        hint:
+          type: string
+          description: The last four characters of the key, to recognise it.
+        read_only:
+          type: boolean
+        expires_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_by:
+          type: string
+          format: uuid
+          nullable: true
+        created_by_name:
+          type: string
+          description: The name of who created it, empty when that account is gone.
+        created_at:
+          type: string
+          format: date-time
+        last_used_at:
+          type: string
+          format: date-time
+          nullable: true
+        revoked_at:
+          type: string
+          format: date-time
+          nullable: true
+        state:
+          type: string
+          enum:
+            - active
+            - expired
+            - revoked
+    APIKeyList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          description: Active and expired keys, and the keys revoked in the last 30 days, newest first.
+          items:
+            $ref: '#/components/schemas/APIKey'
+    CreateAPIKeyRequest:
+      type: object
+      required:
+        - name
+        - read_only
+        - expires_in_days
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        read_only:
+          type: boolean
+        expires_in_days:
+          type: integer
+          description: 30, 90 or 365; 0 for a key that never expires.
+          enum:
+            - 0
+            - 30
+            - 90
+            - 365
+    CreatedAPIKey:
+      type: object
+      required:
+        - key
+        - secret
+      properties:
+        key:
+          $ref: '#/components/schemas/APIKey'
+        secret:
+          type: string
+          description: The whole key, to send as `Authorization Bearer`. It is not shown again.
     InboxCsat:
       type: object
       description: The satisfaction survey of an inbox (spec 0042). An inbox that never saved one reads off, at version 0. message empty uses the default text in the company language; tags only count with tag_rule any or none_of.
