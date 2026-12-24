@@ -237,6 +237,9 @@ const (
 	ConversationEventKindAutomationApplied ConversationEventKind = "automation_applied"
 	ConversationEventKindClaimed           ConversationEventKind = "claimed"
 	ConversationEventKindCreated           ConversationEventKind = "created"
+	ConversationEventKindCsatNotSent       ConversationEventKind = "csat_not_sent"
+	ConversationEventKindCsatReceived      ConversationEventKind = "csat_received"
+	ConversationEventKindCsatSent          ConversationEventKind = "csat_sent"
 	ConversationEventKindMacroApplied      ConversationEventKind = "macro_applied"
 	ConversationEventKindReopened          ConversationEventKind = "reopened"
 	ConversationEventKindResolved          ConversationEventKind = "resolved"
@@ -262,6 +265,12 @@ func (e ConversationEventKind) Valid() bool {
 		return true
 	case ConversationEventKindCreated:
 		return true
+	case ConversationEventKindCsatNotSent:
+		return true
+	case ConversationEventKindCsatReceived:
+		return true
+	case ConversationEventKindCsatSent:
+		return true
 	case ConversationEventKindMacroApplied:
 		return true
 	case ConversationEventKindReopened:
@@ -286,7 +295,14 @@ func (e ConversationEventKind) Valid() bool {
 // Defines values for ConversationEventReason.
 const (
 	AccessLost       ConversationEventReason = "access_lost"
+	N1               ConversationEventReason = "1"
+	N2               ConversationEventReason = "2"
+	N3               ConversationEventReason = "3"
+	N4               ConversationEventReason = "4"
+	N5               ConversationEventReason = "5"
 	OwnerUnavailable ConversationEventReason = "owner_unavailable"
+	Undeliverable    ConversationEventReason = "undeliverable"
+	WindowClosed     ConversationEventReason = "window_closed"
 )
 
 // Valid indicates whether the value is a known member of the ConversationEventReason enum.
@@ -294,7 +310,21 @@ func (e ConversationEventReason) Valid() bool {
 	switch e {
 	case AccessLost:
 		return true
+	case N1:
+		return true
+	case N2:
+		return true
+	case N3:
+		return true
+	case N4:
+		return true
+	case N5:
+		return true
 	case OwnerUnavailable:
+		return true
+	case Undeliverable:
+		return true
+	case WindowClosed:
 		return true
 	default:
 		return false
@@ -878,7 +908,7 @@ type ConversationEvent struct {
 	Id     openapi_types.UUID    `json:"id"`
 	Kind   ConversationEventKind `json:"kind"`
 
-	// Reason Spec 0027. Why a returned_to_queue happened.
+	// Reason Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5.
 	Reason *ConversationEventReason `json:"reason,omitempty"`
 
 	// TargetId Who it was assigned or transferred to; for team_changed, the new team (null = taken out of its team); for macro_applied, the macro; for auto_assigned, who received it; for returned_to_queue, the previous owner; for automation_applied, the rule.
@@ -891,7 +921,7 @@ type ConversationEventActorType string
 // ConversationEventKind defines model for ConversationEvent.Kind.
 type ConversationEventKind string
 
-// ConversationEventReason Spec 0027. Why a returned_to_queue happened.
+// ConversationEventReason Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5.
 type ConversationEventReason string
 
 // ConversationEventList defines model for ConversationEventList.

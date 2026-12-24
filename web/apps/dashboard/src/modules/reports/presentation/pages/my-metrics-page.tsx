@@ -2,6 +2,7 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { MyCsat } from '@/modules/csat';
 import { useCompanySettings } from '@/modules/tenancy';
 import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
 
@@ -83,6 +84,7 @@ export function MyMetricsPage() {
           ))}
         </div>
       ) : null}
+      <MyCsat range={range} />
     </div>
   );
 }

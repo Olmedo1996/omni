@@ -251,6 +251,6 @@ func (a automator) Trigger(ctx context.Context, e conversations.AutomationEvent)
 	}
 	return a.svc.Trigger(ctx, app.Trigger{
 		TenantID: tenant, Event: domain.Event(e.Kind), ConversationID: e.ConversationID, EventID: e.EventID,
-		MessageID: e.MessageID, OriginRule: e.OriginRule, Depth: e.Depth, SLATarget: e.SLATarget,
+		MessageID: e.MessageID, OriginRule: e.OriginRule, Depth: e.Depth, SLATarget: e.SLATarget, CSATRating: e.CSATRating,
 	})
 }

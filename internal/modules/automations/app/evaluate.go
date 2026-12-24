@@ -137,6 +137,9 @@ func (s *Service) decide(ctx context.Context, t Trigger, r domain.Rule, rec *Run
 		return err
 	}
 	f.SLATarget = t.SLATarget
+	if t.CSATRating > 0 {
+		f.CSATRating = strconv.Itoa(t.CSATRating)
+	}
 	if !r.Conditions.Matches(f) {
 		rec.Outcome = domain.OutcomeNoMatch
 		return nil

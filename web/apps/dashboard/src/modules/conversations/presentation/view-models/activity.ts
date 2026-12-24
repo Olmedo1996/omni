@@ -53,6 +53,15 @@ export function activityText(t: TFunction, a: Activity, names: ActivityNames): s
       if (a.reason === 'owner_unavailable') return t('conversations.activity.returned_owner_unavailable', { target });
       if (a.reason === 'access_lost') return t('conversations.activity.returned_access_lost', { target });
       return t('conversations.activity.returned_to_queue');
+    // Satisfaction surveys (spec 0042): their texts load with the inbox, like the rest of the lazy ones.
+    case 'csat_sent':
+      return t('csat.thread.sent');
+    case 'csat_not_sent':
+      return a.reason === 'window_closed'
+        ? t('csat.thread.notSent.window_closed')
+        : t('csat.thread.notSent.undeliverable');
+    case 'csat_received':
+      return t('csat.thread.received', { rating: a.rating ?? '?' });
     case 'attributes_changed':
       return t('conversations.activity.attributes_changed', {
         actor: who,

@@ -6,6 +6,7 @@ import { createAttributesRoutes } from '@/modules/attributes';
 import { createAutomationsRoutes } from '@/modules/automations';
 import { createContactsRoutes } from '@/modules/contacts';
 import { createConversationsRoutes } from '@/modules/conversations';
+import { createCsatRoutes } from '@/modules/csat';
 import { createIdentityRoutes } from '@/modules/identity';
 import { createInboxesRoutes } from '@/modules/inboxes';
 import { createKnowledgeRoutes } from '@/modules/knowledge';
@@ -41,9 +42,10 @@ const shell = createRoute({
 });
 const tenancy = createTenancyRoutes({ publicLayout, centred, shell });
 const sso = createSsoRoutes({ publicLayout });
+const csat = createCsatRoutes({ publicLayout });
 
 export const routeTree = rootRoute.addChildren([
-  publicLayout.addChildren([...identity.public, ...tenancy.public, ...sso.public]),
+  publicLayout.addChildren([...identity.public, ...tenancy.public, ...sso.public, ...csat.public]),
   identity.authenticated.addChildren([
     centred.addChildren([...tenancy.centred]),
     shell.addChildren([

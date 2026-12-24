@@ -198,6 +198,7 @@ const (
 	ContactEmail      AutomationConditionField = "contact.email"
 	ContactName       AutomationConditionField = "contact.name"
 	ContactPhone      AutomationConditionField = "contact.phone"
+	CsatRating        AutomationConditionField = "csat_rating"
 	FirstConversation AutomationConditionField = "first_conversation"
 	Inbox             AutomationConditionField = "inbox"
 	MessageHasFiles   AutomationConditionField = "message.has_files"
@@ -223,6 +224,8 @@ func (e AutomationConditionField) Valid() bool {
 	case ContactName:
 		return true
 	case ContactPhone:
+		return true
+	case CsatRating:
 		return true
 	case FirstConversation:
 		return true
@@ -301,6 +304,7 @@ const (
 	AutomationEventConversationCreated  AutomationEvent = "conversation_created"
 	AutomationEventConversationReopened AutomationEvent = "conversation_reopened"
 	AutomationEventConversationResolved AutomationEvent = "conversation_resolved"
+	AutomationEventCsatReceived         AutomationEvent = "csat_received"
 	AutomationEventMessageReceived      AutomationEvent = "message_received"
 	AutomationEventSlaMissed            AutomationEvent = "sla_missed"
 )
@@ -315,6 +319,8 @@ func (e AutomationEvent) Valid() bool {
 	case AutomationEventConversationReopened:
 		return true
 	case AutomationEventConversationResolved:
+		return true
+	case AutomationEventCsatReceived:
 		return true
 	case AutomationEventMessageReceived:
 		return true

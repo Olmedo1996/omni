@@ -9,6 +9,8 @@ export const EVENTS = [
   'conversation_reopened',
   // Spec 0034: a target of an SLA was missed.
   'sla_missed',
+  // Spec 0042: a customer answered the satisfaction survey.
+  'csat_received',
 ] as const;
 export type AutomationEvent = (typeof EVENTS)[number];
 
@@ -30,6 +32,7 @@ export const CONDITION_FIELDS = [
   'business_hours',
   'first_conversation',
   'sla_target',
+  'csat_rating',
 ] as const;
 export type ConditionField = (typeof CONDITION_FIELDS)[number];
 
@@ -67,13 +70,15 @@ export type ValueKind =
   | 'priorities'
   | 'bool'
   | 'hours'
-  | 'slaTargets';
+  | 'slaTargets'
+  | 'ratings';
 
 export const CHANNELS = ['whatsapp', 'telegram', 'webchat', 'simulator'] as const;
 export const STATUSES = ['open', 'pending', 'snoozed', 'resolved'] as const;
 export const PRIORITIES = ['none', 'low', 'medium', 'high', 'urgent'] as const;
 export type Priority = (typeof PRIORITIES)[number];
 export const SLA_TARGETS = ['first_response', 'next_response', 'resolution'] as const;
+export const CSAT_RATINGS = ['1', '2', '3', '4', '5'] as const;
 
 const contact: Partial<Record<Operator, ValueKind>> = {
   contains: 'one',
@@ -99,16 +104,19 @@ export const FIELD_OPS: Record<ConditionField, Partial<Record<Operator, ValueKin
   business_hours: { is: 'hours' },
   first_conversation: { is: 'bool' },
   sla_target: { in: 'slaTargets' },
+  csat_rating: { in: 'ratings' },
 };
 
 /**
  * The fields a rule of the event may test: the message only exists for message_received, and the
- * missed target only for sla_missed (spec 0034).
+ * missed target only for sla_missed (spec 0034), the rating only for csat_received (spec 0042).
  */
 export function fieldsFor(event: AutomationEvent): ConditionField[] {
   return CONDITION_FIELDS.filter(
     (f) =>
-      (event === 'message_received' || !f.startsWith('message.')) && (event === 'sla_missed' || f !== 'sla_target'),
+      (event === 'message_received' || !f.startsWith('message.')) &&
+      (event === 'sla_missed' || f !== 'sla_target') &&
+      (event === 'csat_received' || f !== 'csat_rating'),
   );
 }
 

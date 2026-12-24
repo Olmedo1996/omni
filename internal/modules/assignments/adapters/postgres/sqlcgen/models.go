@@ -449,6 +449,29 @@ type CopilotTurn struct {
 	CreatedAt      time.Time
 }
 
+type CsatResponse struct {
+	SurveyID  uuid.UUID
+	TenantID  uuid.UUID
+	Rating    int16
+	Comment   string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+type CsatSurvey struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	ConversationID uuid.UUID
+	CycleStartedAt time.Time
+	InboxID        uuid.UUID
+	TeamID         *uuid.UUID
+	AssigneeID     *uuid.UUID
+	MessageID      *uuid.UUID
+	TokenHash      []byte
+	SentAt         time.Time
+	ExpiresAt      time.Time
+}
+
 type EmailMailbox struct {
 	ConnectionID  uuid.UUID
 	TenantID      uuid.UUID
@@ -493,6 +516,19 @@ type InboxAutoReply struct {
 	Version            int32
 	UpdatedBy          *uuid.UUID
 	UpdatedAt          time.Time
+}
+
+type InboxCsatSetting struct {
+	TenantID   uuid.UUID
+	InboxID    uuid.UUID
+	Enabled    bool
+	Message    string
+	WindowDays int32
+	TagRule    string
+	Tags       []string
+	Version    int32
+	UpdatedBy  *uuid.UUID
+	UpdatedAt  time.Time
 }
 
 type InboxMember struct {

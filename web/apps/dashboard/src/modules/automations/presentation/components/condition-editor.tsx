@@ -11,6 +11,7 @@ import {
   CHANNELS,
   type Condition,
   type ConditionField,
+  CSAT_RATINGS,
   type Match,
   type Operator,
   opsOf,
@@ -64,6 +65,8 @@ function useOptions(kind: ValueKind, choices: Choices): readonly Option[] | null
       return PRIORITIES.map((p) => ({ value: p, label: t(`automations.priorities.${p}`) }));
     case 'slaTargets':
       return SLA_TARGETS.map((k) => ({ value: k, label: t(`automations.slaTargets.${k}`) }));
+    case 'ratings':
+      return CSAT_RATINGS.map((r) => ({ value: r, label: t(`automations.ratings.r${r}`) }));
     default:
       return null;
   }

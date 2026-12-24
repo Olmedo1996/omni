@@ -1,0 +1,280 @@
+inboxCsat:
+  get:
+    operationId: getInboxCsat
+    summary: Satisfaction survey of an inbox
+    description: Spec 0042. Any person of the company.
+    tags:
+    - csat
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The survey.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/csat.yaml#/InboxCsat
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  put:
+    operationId: saveInboxCsat
+    summary: Save the satisfaction survey of an inbox
+    description: At the version the person read (0 the first time); another version is a 409 version_conflict. Permission inboxes.manage (admins). Requires X-CSRF-Token.
+    tags:
+    - csat
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/csat.yaml#/InboxCsat
+    responses:
+      '200':
+        description: The survey.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/csat.yaml#/InboxCsat
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+conversationCsat:
+  get:
+    operationId: getConversationCsat
+    summary: Satisfaction surveys of a conversation
+    description: Newest first, with their answers (spec 0042 §9). Whoever may see the conversation.
+    tags:
+    - csat
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The surveys.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/csat.yaml#/CsatSurveyList
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+reportsCsat:
+  get:
+    operationId: getReportsCsat
+    summary: Satisfaction report
+    description: Surveys sent in the range of days (company time zone, both included) and their answers (spec 0042 §9). Permission reports.read.
+    tags:
+    - csat
+    parameters:
+    - name: from
+      in: query
+      required: true
+      schema:
+        type: string
+        format: date
+    - name: to
+      in: query
+      required: true
+      schema:
+        type: string
+        format: date
+    - name: inbox_id
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+    - name: team_id
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+    - name: agent_id
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The report.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/csat.yaml#/CsatReport
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+reportsCsatMe:
+  get:
+    operationId: getMyCsat
+    summary: Satisfaction of my resolutions
+    description: The report of the surveys of the conversations the person resolved as assignee (spec 0042 §9). Any person of the company.
+    tags:
+    - csat
+    parameters:
+    - name: from
+      in: query
+      required: true
+      schema:
+        type: string
+        format: date
+    - name: to
+      in: query
+      required: true
+      schema:
+        type: string
+        format: date
+    responses:
+      '200':
+        description: The report.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/csat.yaml#/CsatReport
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+reportsCsatResponses:
+  get:
+    operationId: listCsatResponses
+    summary: Answers of satisfaction surveys
+    description: Answers to the surveys sent in the range, newest survey first (spec 0042 §9). Up to 1000 a page, for the CSV. A cursor of another query is a 422 invalid_cursor. Permission reports.read.
+    tags:
+    - csat
+    parameters:
+    - name: from
+      in: query
+      required: true
+      schema:
+        type: string
+        format: date
+    - name: to
+      in: query
+      required: true
+      schema:
+        type: string
+        format: date
+    - name: inbox_id
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+    - name: team_id
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+    - name: agent_id
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+    - name: rating
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 5
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 200
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 1000
+        default: 50
+    responses:
+      '200':
+        description: A page of answers.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/csat.yaml#/CsatResponseList
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable

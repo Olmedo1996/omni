@@ -12,7 +12,8 @@
 // texts too: only the menu's ship with the app. Custom attributes and saved views (spec 0038)
 // load with their settings page, the inbox, the contacts pages and the views in the menu.
 // The AI (spec 0040) loads with its settings page and the inbox, and the knowledge base (spec
-// 0041) with its own page.
+// 0041) with its own page. Satisfaction surveys (spec 0042) load with the inbox settings, the
+// reports, the conversation and the public survey page.
 // The page imports `loadLazyTexts` from this file's module and calls it at module level, so
 // the texts are there before its first render, in both languages.
 import i18n from './index';
@@ -24,6 +25,7 @@ import { attributes as enAttributes } from './locales/en/attributes';
 import { automations as enAutomations } from './locales/en/automations';
 import { bulk as enBulk } from './locales/en/bulk';
 import { contactMerge as enContactMerge } from './locales/en/contact-merge';
+import { csat as enCsat } from './locales/en/csat';
 import { email as enEmail } from './locales/en/email';
 import { inboxHealth as enInboxHealth } from './locales/en/inbox-health';
 import { inboxes as enInboxes } from './locales/en/inboxes';
@@ -45,6 +47,7 @@ import { attributes as esAttributes } from './locales/es/attributes';
 import { automations as esAutomations } from './locales/es/automations';
 import { bulk as esBulk } from './locales/es/bulk';
 import { contactMerge as esContactMerge } from './locales/es/contact-merge';
+import { csat as esCsat } from './locales/es/csat';
 import { email as esEmail } from './locales/es/email';
 import { inboxHealth as esInboxHealth } from './locales/es/inbox-health';
 import { inboxes as esInboxes } from './locales/es/inboxes';
@@ -76,6 +79,7 @@ export const lazyTexts = {
     search: esSearch,
     reports: esReports,
     sla: esSla,
+    csat: esCsat,
     email: esEmail,
     mfa: esMfa,
     contactMerge: esContactMerge,
@@ -100,6 +104,7 @@ export const lazyTexts = {
     search: enSearch,
     reports: enReports,
     sla: enSla,
+    csat: enCsat,
     email: enEmail,
     mfa: enMfa,
     contactMerge: enContactMerge,

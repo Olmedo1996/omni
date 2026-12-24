@@ -1672,6 +1672,9 @@ export const ConversationEventKind = {
   snoozed: 'snoozed',
   automation_applied: 'automation_applied',
   attributes_changed: 'attributes_changed',
+  csat_sent: 'csat_sent',
+  csat_not_sent: 'csat_not_sent',
+  csat_received: 'csat_received',
 } as const;
 
 export type ConversationEventActorType = typeof ConversationEventActorType[keyof typeof ConversationEventActorType];
@@ -1685,7 +1688,7 @@ export const ConversationEventActorType = {
 } as const;
 
 /**
- * Spec 0027. Why a returned_to_queue happened.
+ * Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5.
  */
 export type ConversationEventReason = typeof ConversationEventReason[keyof typeof ConversationEventReason];
 
@@ -1693,6 +1696,13 @@ export type ConversationEventReason = typeof ConversationEventReason[keyof typeo
 export const ConversationEventReason = {
   owner_unavailable: 'owner_unavailable',
   access_lost: 'access_lost',
+  window_closed: 'window_closed',
+  undeliverable: 'undeliverable',
+  NUMBER_1: '1',
+  NUMBER_2: '2',
+  NUMBER_3: '3',
+  NUMBER_4: '4',
+  NUMBER_5: '5',
 } as const;
 
 export interface ConversationEvent {
@@ -1714,7 +1724,7 @@ export interface ConversationEvent {
      * @nullable
      */
   target_id?: string | null;
-  /** Spec 0027. Why a returned_to_queue happened. */
+  /** Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. */
   reason?: ConversationEventReason;
   /** Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). */
   fields?: string[];
@@ -3434,6 +3444,7 @@ export const AutomationEvent = {
   conversation_resolved: 'conversation_resolved',
   conversation_reopened: 'conversation_reopened',
   sla_missed: 'sla_missed',
+  csat_received: 'csat_received',
 } as const;
 
 /**
@@ -3466,6 +3477,7 @@ export const AutomationConditionField = {
   business_hours: 'business_hours',
   first_conversation: 'first_conversation',
   sla_target: 'sla_target',
+  csat_rating: 'csat_rating',
 } as const;
 
 export type AutomationConditionOp = typeof AutomationConditionOp[keyof typeof AutomationConditionOp];
@@ -4269,6 +4281,115 @@ export interface AICopilotAnswer {
   sources: AIReplySource[];
 }
 
+export type InboxCsatTagRule = typeof InboxCsatTagRule[keyof typeof InboxCsatTagRule];
+
+
+export const InboxCsatTagRule = {
+  none: 'none',
+  any: 'any',
+  none_of: 'none_of',
+} as const;
+
+/**
+ * The satisfaction survey of an inbox (spec 0042). An inbox that never saved one reads off, at version 0. message empty uses the default text in the company language; tags only count with tag_rule any or none_of.
+ */
+export interface InboxCsat {
+  enabled: boolean;
+  /** @maxLength 500 */
+  message: string;
+  /**
+     * @minimum 1
+     * @maximum 90
+     */
+  window_days: number;
+  tag_rule: InboxCsatTagRule;
+  /**
+     * @maxItems 20
+     * @items.maxLength 50
+     */
+  tags: string[];
+  /** @minimum 0 */
+  version: number;
+}
+
+export interface CsatResponse {
+  /**
+     * @minimum 1
+     * @maximum 5
+     */
+  rating: number;
+  comment: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/**
+ * A survey sent when a cycle of the conversation was resolved, with its answer once the customer gave one.
+ */
+export interface CsatSurvey {
+  id: string;
+  sent_at: string;
+  expires_at: string;
+  /** @nullable */
+  assignee_id: string | null;
+  /** @nullable */
+  team_id: string | null;
+  response?: CsatResponse;
+}
+
+export interface CsatSurveyList {
+  items: CsatSurvey[];
+}
+
+/**
+ * Surveys sent in the range and the answers to them (spec 0042 §9). score is the share of answers rated 4 or 5 and response_rate the share of surveys answered, both 0 to 100, null without data. by_rating counts the answers of ratings 1 to 5, in order.
+ */
+export interface CsatReport {
+  range: ReportRange;
+  time_zone: string;
+  sent: number;
+  responses: number;
+  satisfied: number;
+  /** @nullable */
+  score: number | null;
+  /** @nullable */
+  response_rate: number | null;
+  /**
+     * @minItems 5
+     * @maxItems 5
+     */
+  by_rating: number[];
+}
+
+export interface CsatResponseLine {
+  survey_id: string;
+  conversation_id: string;
+  conversation_number: number;
+  contact_name: string;
+  inbox_id: string;
+  /** @nullable */
+  team_id: string | null;
+  /** @nullable */
+  assignee_id: string | null;
+  sent_at: string;
+  /**
+     * @minimum 1
+     * @maximum 5
+     */
+  rating: number;
+  comment: string;
+  responded_at: string;
+}
+
+/**
+ * A page of answers, newest survey first. next_cursor is null on the last page.
+ */
+export interface CsatResponseList {
+  items: CsatResponseLine[];
+  /** @nullable */
+  next_cursor: string | null;
+}
+
 /**
  * The request changes a resource with optimistic concurrency and has no If-Match header
  * (code precondition_required). Send the ETag of the version you read; see ADR-0022.
@@ -4820,6 +4941,39 @@ export type ListAutomationRunsParams = {
   /**
    * @minimum 1
    * @maximum 100
+   */
+  limit?: number;
+};
+
+export type GetReportsCsatParams = {
+  from: string;
+  to: string;
+  inbox_id?: string;
+  team_id?: string;
+  agent_id?: string;
+};
+
+export type GetMyCsatParams = {
+  from: string;
+  to: string;
+};
+
+export type ListCsatResponsesParams = {
+  from: string;
+  to: string;
+  inbox_id?: string;
+  team_id?: string;
+  agent_id?: string;
+  /**
+   * @minimum 1
+   * @maximum 5
+   */
+  rating?: number;
+  /** @maxLength 200 */
+  cursor?: string;
+  /**
+   * @minimum 1
+   * @maximum 1000
    */
   limit?: number;
 };

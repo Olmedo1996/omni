@@ -38,6 +38,7 @@ import {
 } from '@/modules/contacts/application/use-cases/contacts';
 import type { ContactsApiPort } from '@/modules/contacts/ports/contacts-api-port';
 import type { ConversationsApiPort } from '@/modules/conversations/ports/conversations-api-port';
+import type { CsatApiPort } from '@/modules/csat/ports/csat-api-port';
 import { HttpIdentityApiAdapter } from '@/modules/identity/adapters/http-identity-api-adapter';
 import { installMfaRequiredRedirect } from '@/modules/identity/adapters/mfa-required';
 import { type ChangePassword, createChangePassword } from '@/modules/identity/application/use-cases/change-password';
@@ -197,6 +198,7 @@ export interface Container {
   reports: ReportsApiPort;
   /** SLA policies, the SLA of a conversation and its report (spec 0034): plain calls. */
   sla: SlaApiPort;
+  csat: CsatApiPort;
   /** Custom attributes and saved views (spec 0038). */
   attributes: AttributesApiPort;
   /** The AI foundation (spec 0040): settings for admins, the actions of a conversation. */
@@ -311,6 +313,7 @@ export interface ContainerPorts {
   searchApi: SearchApiPort;
   reportsApi: ReportsApiPort;
   slaApi: SlaApiPort;
+  csatApi: CsatApiPort;
   attributesApi: AttributesApiPort;
   aiApi: AiApiPort;
   knowledgeApi: KnowledgeApiPort;
@@ -378,6 +381,9 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
     slaApi:
       overrides.slaApi ??
       lazyPort(() => import('@/modules/sla/adapters/http-sla-api-adapter').then((m) => new m.HttpSlaApiAdapter())),
+    csatApi:
+      overrides.csatApi ??
+      lazyPort(() => import('@/modules/csat/adapters/http-csat-api-adapter').then((m) => new m.HttpCsatApiAdapter())),
     aiApi:
       overrides.aiApi ??
       lazyPort(() => import('@/modules/ai/adapters/http-ai-api-adapter').then((m) => new m.HttpAiApiAdapter())),
@@ -447,6 +453,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
     search: ports.searchApi,
     reports: ports.reportsApi,
     sla: ports.slaApi,
+    csat: ports.csatApi,
     attributes: ports.attributesApi,
     ai: ports.aiApi,
     knowledge: ports.knowledgeApi,

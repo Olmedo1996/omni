@@ -15,7 +15,10 @@ export type ActivityKind =
   | 'returned_to_queue'
   | 'snoozed'
   | 'automation_applied'
-  | 'attributes_changed';
+  | 'attributes_changed'
+  | 'csat_sent'
+  | 'csat_not_sent'
+  | 'csat_received';
 
 export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   'created',
@@ -32,6 +35,9 @@ export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   'snoozed',
   'automation_applied',
   'attributes_changed',
+  'csat_sent',
+  'csat_not_sent',
+  'csat_received',
 ];
 
 export type ActivityActor = 'contact' | 'user' | 'system' | 'automation';
@@ -46,8 +52,10 @@ export interface Activity {
   actorLabel: string | null;
   /** Who it went to, the new team or the macro, depending on the kind. */
   targetId: string | null;
-  /** Why it went back to the queue. */
-  reason: 'owner_unavailable' | 'access_lost' | null;
+  /** Why it went back to the queue, or why a survey was not sent (spec 0042). */
+  reason: 'owner_unavailable' | 'access_lost' | 'window_closed' | 'undeliverable' | null;
+  /** For csat_received, the rating from 1 to 5 (spec 0042). */
+  rating: number | null;
   /** The custom attributes that changed (their keys, never the values). */
   fields: string[];
 }

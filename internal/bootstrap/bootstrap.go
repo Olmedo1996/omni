@@ -26,6 +26,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/channels/whatsapp"
 	"github.com/Olmedo1996/omni/internal/modules/contacts"
 	"github.com/Olmedo1996/omni/internal/modules/conversations"
+	"github.com/Olmedo1996/omni/internal/modules/csat"
 	"github.com/Olmedo1996/omni/internal/modules/identity"
 	"github.com/Olmedo1996/omni/internal/modules/inboxes"
 	"github.com/Olmedo1996/omni/internal/modules/integrations"
@@ -154,7 +155,10 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		Pool: pool, Logger: logger, Jobs: automationJobs(infra.Jobs), Tenancy: ten, Identity: ident, Teams: tms,
 		Contacts: con, Inboxes: inb, Integrations: integ, Conversations: conv,
 	})
-	conv.UseAutomator(aut.Automator())
+	// Satisfaction surveys (spec 0042): a resolution queues its survey before rules hear it.
+	csm := csat.New(csat.Deps{Pool: pool, Logger: logger, Conversations: conv, Jobs: csatJobs(infra.Jobs),
+		PublicURL: cfg.Auth.PublicOrigin()})
+	conv.UseAutomator(csm.Automator(aut.Automator()))
 	aut.UseClassifier(aim) // spec 0040: the ai_classify action
 	slas := wireSLA(pool, logger, aut, conv)
 	wireAttachments(att, conv, integ, cfg)
@@ -224,8 +228,8 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		// Webhooks of providers: no session, no CSRF, no per-IP limit (a provider or the
 		// simulator sends many from one address); the token, the signature, the limit per
 		// connection and a generous limit per IP (it caps token probing) protect them.
-		Public: []func(chi.Router){webhooks, widgetRoutes(cfg, wc, rt, att, limiter)},
-	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, attr.Mount, vws.Mount, aim.Mount, kb.Mount, aut.Mount, srch.Mount, rpt.Mount, slas.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount, ntf.Mount,
+		Public: []func(chi.Router){webhooks, widgetRoutes(cfg, wc, rt, att, limiter), csm.Public(limiter, cfg.TrustedProxies)},
+	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, attr.Mount, vws.Mount, aim.Mount, kb.Mount, aut.Mount, srch.Mount, rpt.Mount, slas.Mount, csm.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount, ntf.Mount,
 		att.Routes(attachmentAccess{conversations: conv}, limiter, cfg.Storage.MapTilesURL)), nil
 }
 
@@ -331,7 +335,7 @@ func widgetRoutes(cfg config.Config, wc *webchat.Module, rt *realtime.Module, at
 // rateLimits are the policies of every module, for one keyed limiter.
 func rateLimits() map[string]ratelimit.Limit {
 	all := identity.RateLimits()
-	for _, m := range []map[string]ratelimit.Limit{tenancy.RateLimits(), inboxes.RateLimits(), contacts.RateLimits(), attributes.RateLimits(), views.RateLimits(), channels.RateLimits(), sso.RateLimits(), webchat.RateLimits(), attachments.RateLimits(), search.RateLimits(), analytics.RateLimits()} {
+	for _, m := range []map[string]ratelimit.Limit{tenancy.RateLimits(), inboxes.RateLimits(), contacts.RateLimits(), attributes.RateLimits(), views.RateLimits(), channels.RateLimits(), sso.RateLimits(), webchat.RateLimits(), attachments.RateLimits(), search.RateLimits(), analytics.RateLimits(), csat.RateLimits()} {
 		for k, v := range m {
 			all[k] = v
 		}
@@ -462,7 +466,12 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 		Pool: pool, Logger: logger, Jobs: inserter, Tenancy: ten, Identity: ident, Teams: tms,
 		Contacts: con, Inboxes: inb, Integrations: integ, Conversations: conv,
 	})
-	conv.UseAutomator(aut.Automator())
+	// Satisfaction surveys (spec 0042): resolutions processed here queue surveys too, and the
+	// jobs send them and purge the unanswered ones.
+	csw := csat.New(csat.Deps{Pool: pool, Logger: logger, Conversations: conv, Jobs: csatJobs(inserter),
+		PublicURL: cfg.Auth.PublicOrigin()})
+	conv.UseAutomator(csw.Automator(aut.Automator()))
+	csw.AddWorkers(ws)
 	aut.UseClassifier(aiw) // spec 0040: the AI classification job of rules
 	aut.AddWorkers(ws)
 	// Reports (spec 0033): the rollup recomputes the daily aggregates, with the business
@@ -485,7 +494,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	periodic := slices.Concat(identity.PeriodicJobs(), channels.PeriodicJobs(), sso.PeriodicJobs(), replies.PeriodicJobs(), contacts.PeriodicJobs(),
 		conversations.PeriodicJobs(), assignments.PeriodicJobs(), webchat.PeriodicJobs(), attachments.PeriodicJobs(),
 		notifications.PeriodicJobs(), automations.PeriodicJobs(), analytics.PeriodicJobs(), sla.PeriodicJobs(), ai.PeriodicJobs(),
-		knowledge.PeriodicJobs())
+		knowledge.PeriodicJobs(), csat.PeriodicJobs())
 	if cfg.HealthChecksEnabled {
 		periodic = slices.Concat(periodic, integrations.PeriodicJobs())
 	}
@@ -573,6 +582,14 @@ func assignmentJobs(c *jobs.Client) assignments.Inserter {
 
 // knowledgeJobs is jobsInserter for the knowledge module (spec 0041).
 func knowledgeJobs(c *jobs.Client) knowledge.Inserter {
+	if c == nil {
+		return nil
+	}
+	return c
+}
+
+// csatJobs is jobsInserter for the satisfaction surveys module (spec 0042).
+func csatJobs(c *jobs.Client) csat.Inserter {
 	if c == nil {
 		return nil
 	}

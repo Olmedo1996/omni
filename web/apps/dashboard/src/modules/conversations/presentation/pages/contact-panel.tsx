@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { ConversationCopilot } from '@/modules/ai';
 import { AttributesSection } from '@/modules/attributes';
 import { CONTACTS_KEY, contactDisplayName, useContact } from '@/modules/contacts';
+import { ConversationCsat } from '@/modules/csat';
 import { useCurrentUser } from '@/modules/identity';
 import { ConversationMacros } from '@/modules/replies';
 import { usePanelSection } from '@/shared/preferences/panel-sections';
@@ -39,6 +40,7 @@ export function ContactPanel({ conversation, onResolved }: { conversation: Conve
       <ContactSection contactId={conversation.contactId} user={user} />
       <CopilotSection key={conversation.id} c={conversation} user={user} />
       <ActionsSection c={conversation} user={user} />
+      <ConversationCsat key={`csat-${conversation.id}`} conversationId={conversation.id} />
       <ConversationAttributes c={conversation} user={user} />
       <ConversationMacros key={conversation.id} conversationId={conversation.id} onResolved={onResolved} />
       <PreviousSection c={conversation} user={user} />

@@ -96,6 +96,8 @@ tags:
     description: |
       SLA (spec 0034): policies with first response, next response and resolution targets,
       applying one to a conversation by hand or by a rule, and the SLA report.
+  - name: csat
+    description: Satisfaction surveys (spec 0042).
   - name: sso
     description: |
       Single sign-on per company with OpenID Connect (spec 0022): providers (Google
@@ -458,6 +460,16 @@ paths:
     $ref: "./paths/automations.yaml#/automationRuns"
   /api/v1/inboxes/{id}/auto-replies:
     $ref: "./paths/automations.yaml#/inboxAutoReplies"
+  /api/v1/inboxes/{id}/csat:
+    $ref: "./paths/csat.yaml#/inboxCsat"
+  /api/v1/conversations/{id}/csat:
+    $ref: "./paths/csat.yaml#/conversationCsat"
+  /api/v1/reports/csat:
+    $ref: "./paths/csat.yaml#/reportsCsat"
+  /api/v1/reports/csat/me:
+    $ref: "./paths/csat.yaml#/reportsCsatMe"
+  /api/v1/reports/csat/responses:
+    $ref: "./paths/csat.yaml#/reportsCsatResponses"
 components:
   schemas:
     AttachmentKind:
