@@ -86,11 +86,11 @@ func Context(matches []Match) []Match {
 		if len(out) == ContextChunks {
 			break
 		}
-		if l := len([]rune(m.Content)); n+l > ContextChars {
+		l := len([]rune(m.Content))
+		if n+l > ContextChars {
 			continue
-		} else {
-			n += l
 		}
+		n += l
 		out = append(out, m)
 	}
 	return out

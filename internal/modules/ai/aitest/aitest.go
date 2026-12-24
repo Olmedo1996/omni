@@ -263,7 +263,7 @@ func Embedding(text string) []float64 {
 	v := make([]float64, Dimensions)
 	fold := strings.NewReplacer("á", "a", "é", "e", "í", "i", "ó", "o", "ú", "u", "ü", "u", "ñ", "n")
 	for _, word := range strings.FieldsFunc(fold.Replace(strings.ToLower(text)), func(r rune) bool {
-		return !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9')
+		return (r < 'a' || r > 'z') && (r < '0' || r > '9')
 	}) {
 		if len(word) < 3 {
 			continue

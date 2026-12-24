@@ -61,6 +61,12 @@ func run[T any](ctx context.Context, what string, fn func(ctx context.Context, q
 	return v, fmt.Errorf("knowledge: %s: %w", what, err)
 }
 
+// lim bounds a query's limit.
+func lim(n int) int32 { return int32(min(max(n, 1), 1000)) } //nolint:gosec // bounded above
+
+// lim32 is a chunk position, under domain.MaxChunks.
+func lim32(n int) int32 { return int32(min(max(n, 0), domain.MaxChunks)) } //nolint:gosec // bounded above
+
 func str(s *string) string {
 	if s == nil {
 		return ""
@@ -205,7 +211,7 @@ func (Repo) ReplaceChunks(ctx context.Context, source uuid.UUID, version int32, 
 			Positions: make([]int32, len(chunks)), Contents: make([]string, len(chunks)), Hashes: make([]string, len(chunks)),
 		}
 		for i, c := range chunks {
-			p.Ids[i], p.Positions[i], p.Contents[i], p.Hashes[i] = c.ID, int32(c.Position), c.Content, c.Hash
+			p.Ids[i], p.Positions[i], p.Contents[i], p.Hashes[i] = c.ID, lim32(c.Position), c.Content, c.Hash
 		}
 		return struct{}{}, q.ReplaceChunks(ctx, p)
 	})
@@ -218,7 +224,7 @@ const ClaimStale = 10 * time.Minute
 // Claim implements app.Repository.
 func (Repo) Claim(ctx context.Context, m uuid.UUID, limit int, now time.Time) ([]app.Pending, error) {
 	return run(ctx, "claim chunks", func(ctx context.Context, q *sqlcgen.Queries, _ pgx.Tx, tenant uuid.UUID) ([]app.Pending, error) {
-		rows, err := q.ClaimChunks(ctx, sqlcgen.ClaimChunksParams{TenantID: tenant, Model: m, Max: int32(limit), Now: now, Stale: now.Add(-ClaimStale)})
+		rows, err := q.ClaimChunks(ctx, sqlcgen.ClaimChunksParams{TenantID: tenant, Model: m, Max: lim(limit), Now: now, Stale: now.Add(-ClaimStale)})
 		if err != nil {
 			return nil, err
 		}
@@ -270,7 +276,7 @@ func (Repo) TextSearch(ctx context.Context, query string, limit int) ([]domain.M
 		return nil, nil
 	}
 	return run(ctx, "text search", func(ctx context.Context, q *sqlcgen.Queries, _ pgx.Tx, tenant uuid.UUID) ([]domain.Match, error) {
-		rows, err := q.TextSearch(ctx, sqlcgen.TextSearchParams{TenantID: tenant, Tsquery: ts, Max: int32(limit)})
+		rows, err := q.TextSearch(ctx, sqlcgen.TextSearchParams{TenantID: tenant, Tsquery: ts, Max: lim(limit)})
 		if err != nil {
 			return nil, err
 		}

@@ -75,7 +75,7 @@ func (EmbedArgs) Kind() string { return "knowledge.embed" }
 // TenantID is the company.
 func (a EmbedArgs) TenantID() uuid.UUID { return a.Tenant }
 
-// InsertOpts: an embedding job is not unique, because one that is already running could miss
+// InsertOpts makes an embedding job not unique, because one that is already running could miss
 // the pieces added after its last batch. Jobs of a company at once take different pieces, and
 // one with nothing to embed ends at once.
 func (EmbedArgs) InsertOpts() river.InsertOpts { return river.InsertOpts{MaxAttempts: 5} }

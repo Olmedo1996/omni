@@ -89,7 +89,8 @@ func PeriodicJobs() []*river.PeriodicJob {
 	return []*river.PeriodicJob{knowledgejobs.SweepPeriodicJob()}
 }
 
-// Index, Fetch, Embed and Sweep run the module's jobs (tests run them without River).
+// Index cuts a source into chunks at its version; it and Fetch, Embed and Sweep run the
+// module's jobs (tests run them without River).
 func (m *Module) Index(ctx context.Context, tenant, source uuid.UUID, version int32) error {
 	return m.svc.Index(ctx, tenant, source, version)
 }

@@ -116,7 +116,7 @@ func (f *Fetcher) Fetch(ctx context.Context, raw string) (app.Page, error) {
 		}
 		return app.Page{Failure: failure(err)}, nil
 	}
-	defer res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
 	switch {
 	case res.StatusCode == http.StatusNotFound || res.StatusCode == http.StatusGone:
 		return app.Page{Failure: domain.FailNotFound}, nil
