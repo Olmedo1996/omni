@@ -1,10 +1,10 @@
 # Base de conocimiento: cómo probarla en local
 
-> Estado en omni: spec 0041, partes 1 y 2. Sin flag. **Ajustes → Conocimiento** la ven todos; la cambian administradores y supervisores. La IA la usa en **Sugerir respuesta** y en el **Copiloto** de cada conversación.
+> Estado en omni: spec 0041, partes 1 a 3. Sin flag. **Ajustes → Conocimiento** la ven todos; la cambian administradores y supervisores. La IA la usa en **Sugerir respuesta** y en el **Copiloto** de cada conversación.
 
 Qué trae:
 
-- **Artículos** escritos en omni, **preguntas frecuentes** con su respuesta y **páginas web** que omni lee (solo el texto principal, sin menús ni pie). Un artículo o una pregunta puede quedar en **borrador**: no aparece en las búsquedas ni en las sugerencias.
+- **Artículos** escritos en omni, **preguntas frecuentes** con su respuesta **páginas web** que omni lee (solo el texto principal, sin menús ni pie) y **PDF** de los que omni guarda el texto (hasta 10 MB y 500 páginas; sin OCR). Un artículo o una pregunta puede quedar en **borrador**: no aparece en las búsquedas ni en las sugerencias.
 - Omni corta cada fuente en fragmentos y, si la empresa eligió un **modelo de embeddings** en Ajustes de IA, calcula sus embeddings en segundo plano. La lista muestra cuántos fragmentos ya los tienen.
 - **Probar la búsqueda**: encuentra por palabras y, con embeddings, también por significado («despacho» encuentra el artículo de «envíos»).
 - **Sugerir respuesta** lee lo que la base dice sobre la última pregunta del cliente y muestra debajo de la propuesta las **Fuentes** que usó; una página es un enlace.
@@ -44,6 +44,14 @@ Qué trae:
 2. «devolver» encuentra la página **por palabras**. «garantía» no encuentra nada: es un borrador.
 3. Edita «Envíos» (cambia 48 por 24 horas): la lista vuelve a mostrar los embeddings en curso y luego lista. **Pasar a borrador** (el ícono del ojo) lo saca de las búsquedas.
 
+## Paso 3b · Subir un PDF
+
+1. **Ajustes → Conocimiento → PDF → Subir PDF**. Elige un PDF con texto (un manual o una lista de precios), deja el título vacío y **Subir**.
+2. La fila aparece **Publicado**, con el título tomado del nombre del archivo y el nombre debajo. Omni guarda el texto, no el archivo.
+3. En **Probar la búsqueda** escribe una frase del PDF: aparece entre los resultados.
+4. **Reemplazar PDF** en la fila: sube otra versión del archivo y la búsqueda encuentra el texto nuevo.
+5. Prueba un PDF escaneado (sin texto), uno con contraseña o un archivo de más de 10 MB: cada uno se rechaza con su motivo.
+
 ## Paso 4 · Sugerir respuesta con fuentes
 
 1. Manda al Meta falso una pregunta del cliente:
@@ -75,6 +83,6 @@ Qué trae:
 
 ## Pruebas automáticas
 
-- `go test ./internal/modules/knowledge/...`: fragmentado, mezcla de resultados, búsqueda por palabras, lectura de páginas.
+- `go test ./internal/modules/knowledge/...`: fragmentado, mezcla de resultados, búsqueda por palabras, lectura de páginas y de PDF (roto, cifrado, sin texto, demasiado grande o largo).
 - `OMNI_TEST_PG_URL=… go test -tags integration -run 'TestKnowledge|TestCopilot' ./internal/bootstrap/`: de punta a punta con el proveedor falso, el copiloto incluido (reintentos, dos pedidos iguales a la vez, 20 entradas, nuevo chat, FAQ).
 - `npx vitest run src/modules/knowledge src/modules/conversations/presentation/components/composer-copilot.test.tsx` en `web/apps/dashboard`, y los E2E `e2e/knowledge.spec.ts` y `e2e/ai.spec.ts` en el CI.

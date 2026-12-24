@@ -1,9 +1,11 @@
+import { File as NodeFile } from 'node:buffer';
 import { getGetMeMockHandler } from '@omni/api-client/msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { realtimeHandler } from '@/test/realtime-handler';
 import { renderApp } from '@/test/render-app';
@@ -55,7 +57,32 @@ beforeAll(() => server.listen());
 afterEach(() => {
   server.resetHandlers();
   localStorage.clear();
+  vi.unstubAllGlobals();
 });
+
+// jsdom's FormData and File are not the ones fetch knows (see attachments.test.tsx): the PDF test
+// uses Node's own, and reads the multipart body by hand because Node's parser refuses it here.
+const nodeFile = (name: string) => new NodeFile(['%PDF-1.4'], name, { type: 'application/pdf' }) as unknown as File;
+
+async function useNodeForms() {
+  const NodeFormData = (await new Response(new URLSearchParams('x=1')).formData()).constructor;
+  vi.stubGlobal('FormData', NodeFormData);
+}
+
+/** Field → value of a multipart body; a file reads as file:<name>. */
+async function fields(request: Request): Promise<Record<string, string>> {
+  const type = request.headers.get('Content-Type') ?? '';
+  const boundary = type.split('boundary=')[1] ?? '';
+  const out: Record<string, string> = {};
+  for (const part of (await request.text()).split(`--${boundary}`)) {
+    const name = /name="([^"]+)"/.exec(part)?.[1];
+    if (!name) continue;
+    const file = /filename="([^"]*)"/.exec(part)?.[1];
+    const value = part.slice(part.indexOf('\r\n\r\n') + 4).replace(/\r\n$/, '');
+    out[name] = file === undefined ? value : `file:${file}`;
+  }
+  return out;
+}
 afterAll(() => server.close());
 
 describe('Knowledge settings (spec 0041 §9)', () => {
@@ -135,6 +162,76 @@ describe('Knowledge settings (spec 0041 §9)', () => {
     const results = await screen.findByRole('list', { name: 'Probar la búsqueda' });
     expect(within(results).getByText('Envíos')).toBeInTheDocument();
     expect(within(results).getByText('por significado')).toBeInTheDocument();
+  });
+
+  it('uploads a PDF, shows why one was refused and replaces its file (§18)', async () => {
+    const sent: Record<string, string>[] = [];
+    let sources: Record<string, unknown>[] = [];
+    let refuse = true;
+    const pdf = {
+      ...ARTICLE,
+      id: '0193a6a4-0000-7000-8000-0000000c0009',
+      kind: 'pdf',
+      title: 'Manual de garantía',
+      file_name: 'manual.pdf',
+      body: 'La garantía dura un año.',
+    };
+    await useNodeForms();
+    server.use(
+      ...base('admin'),
+      http.get('*/api/v1/knowledge/sources', ({ request }) => {
+        const kind = new URL(request.url).searchParams.get('kind');
+        return HttpResponse.json({ items: sources.filter((s) => s.kind === kind), semantic: false });
+      }),
+      http.post('*/api/v1/knowledge/sources/pdf', async ({ request }) => {
+        sent.push(await fields(request));
+        if (refuse) {
+          refuse = false;
+          return HttpResponse.json(
+            { code: 'validation_failed', errors: [{ field: 'file', code: 'no_text' }] },
+            { status: 422 },
+          );
+        }
+        sources = [pdf];
+        return HttpResponse.json(pdf, { status: 201 });
+      }),
+      http.put('*/api/v1/knowledge/sources/:id/pdf', async ({ request }) => {
+        sent.push(await fields(request));
+        const next = { ...pdf, file_name: 'manual-2027.pdf', version: 2 };
+        sources = [next];
+        return HttpResponse.json(next);
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/settings/knowledge');
+    await user.click(await screen.findByRole('tab', { name: 'PDF' }));
+    expect(await screen.findByText('Aún no hay PDF')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Subir PDF' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Subir PDF' });
+    await user.click(within(dialog).getByRole('button', { name: 'Subir' }));
+    expect(await within(dialog).findByText('Elige un archivo PDF.')).toBeInTheDocument();
+    expect(sent).toHaveLength(0);
+
+    await user.upload(within(dialog).getByLabelText('Archivo PDF'), nodeFile('manual.pdf'));
+    await user.type(within(dialog).getByLabelText('Título'), 'Manual de garantía');
+    await user.click(within(dialog).getByRole('button', { name: 'Subir' }));
+    expect(await within(dialog).findByText(/El PDF no tiene texto que leer/)).toBeInTheDocument();
+    expect(sent[0]).toEqual({ file: 'file:manual.pdf', title: 'Manual de garantía', publish: 'true' });
+
+    await user.click(within(dialog).getByRole('button', { name: 'Subir' }));
+    expect(await screen.findByText('PDF guardado en la base.')).toBeInTheDocument();
+    const row = (await screen.findByText('Manual de garantía')).closest('tr') as HTMLElement;
+    expect(within(row).getByText('manual.pdf')).toBeInTheDocument();
+
+    await user.click(within(row).getByRole('button', { name: 'Reemplazar PDF Manual de garantía' }));
+    dialog = await screen.findByRole('dialog', { name: 'Reemplazar PDF' });
+    expect(within(dialog).queryByLabelText('Título')).not.toBeInTheDocument();
+    await user.upload(within(dialog).getByLabelText('Archivo PDF'), nodeFile('manual-2027.pdf'));
+    await user.click(within(dialog).getByRole('button', { name: 'Reemplazar' }));
+    expect(await screen.findByText('PDF reemplazado.')).toBeInTheDocument();
+    expect(sent[2]).toEqual({ file: 'file:manual-2027.pdf', version: '1' });
+    expect(await screen.findByText('manual-2027.pdf')).toBeInTheDocument();
   });
 
   it('shows an agent what is published, without changes', async () => {

@@ -5,9 +5,9 @@
 SELECT count(*) FROM knowledge_sources WHERE tenant_id = @tenant_id;
 
 -- name: InsertSource :one
-INSERT INTO knowledge_sources (id, tenant_id, kind, title, body, url, status, failure, fetched_at, version,
+INSERT INTO knowledge_sources (id, tenant_id, kind, title, body, url, file_name, status, failure, fetched_at, version,
                                created_by, updated_by, created_at, updated_at)
-VALUES (@id, @tenant_id, @kind, @title, @body, @url, @status, sqlc.narg(failure), sqlc.narg(fetched_at), 1,
+VALUES (@id, @tenant_id, @kind, @title, @body, @url, @file_name, @status, sqlc.narg(failure), sqlc.narg(fetched_at), 1,
         sqlc.narg(created_by), sqlc.narg(updated_by), @now, @now)
 RETURNING *;
 
@@ -25,7 +25,7 @@ SELECT * FROM knowledge_sources WHERE tenant_id = @tenant_id AND id = @id FOR UP
 -- name: ListSources :many
 -- The body comes cut: a list shows its start only.
 SELECT s.id, s.tenant_id, s.kind, s.title, left(s.body, 300)::text AS body, s.url, s.status, s.failure, s.fetched_at,
-       s.version, s.created_by, s.updated_by, s.created_at, s.updated_at,
+       s.version, s.created_by, s.updated_by, s.created_at, s.updated_at, s.file_name,
        (SELECT count(*) FROM knowledge_chunks c WHERE c.tenant_id = s.tenant_id AND c.source_id = s.id)::int AS chunks,
        (SELECT count(*) FROM knowledge_chunks c WHERE c.tenant_id = s.tenant_id AND c.source_id = s.id
           AND c.embedding_model_id = sqlc.narg(model)::uuid)::int AS embedded
@@ -36,13 +36,14 @@ WHERE s.tenant_id = @tenant_id
   AND (NOT @live::boolean OR s.status IN ('published', 'ready'))
   AND (sqlc.narg(contains)::text IS NULL
        OR omni_unaccent(lower(s.title)) LIKE omni_unaccent(lower(sqlc.narg(contains)::text))
-       OR lower(s.url) LIKE lower(sqlc.narg(contains)::text))
+       OR lower(s.url) LIKE lower(sqlc.narg(contains)::text)
+       OR lower(s.file_name) LIKE lower(sqlc.narg(contains)::text))
 ORDER BY s.updated_at DESC, s.id DESC
 LIMIT 2000;
 
 -- name: UpdateSource :one
 UPDATE knowledge_sources
-SET title = @title, body = @body, status = @status, failure = sqlc.narg(failure), fetched_at = sqlc.narg(fetched_at),
+SET title = @title, body = @body, file_name = @file_name, status = @status, failure = sqlc.narg(failure), fetched_at = sqlc.narg(fetched_at),
     updated_by = sqlc.narg(updated_by), updated_at = @now, version = version + 1
 WHERE tenant_id = @tenant_id AND id = @id AND version = @version
 RETURNING *;

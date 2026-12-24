@@ -9,7 +9,16 @@ import { PageContainer, PageHeader } from '@omni/ui/components/page-header';
 import { Skeleton } from '@omni/ui/components/skeleton';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@omni/ui/components/table';
 import { Link } from '@tanstack/react-router';
-import { EyeIcon, EyeOffIcon, PencilIcon, PlusIcon, RefreshCwIcon, SearchIcon, Trash2Icon } from 'lucide-react';
+import {
+  EyeIcon,
+  EyeOffIcon,
+  FileUpIcon,
+  PencilIcon,
+  PlusIcon,
+  RefreshCwIcon,
+  SearchIcon,
+  Trash2Icon,
+} from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -20,17 +29,29 @@ import { useDocumentTitle } from '@/shared/i18n/use-document-title';
 
 import { embeddedShare, isLive, KINDS, type Kind, type Source, type WrittenFields } from '../../domain/knowledge';
 import { PageForm } from '../components/page-form';
+import { type PdfFields, PdfForm } from '../components/pdf-form';
 import { WrittenForm } from '../components/written-form';
-import { useAddPage, usePublish, useRefreshPage, useRemoveSource, useSaveWritten } from '../hooks/mutations';
+import {
+  useAddPage,
+  usePublish,
+  useRefreshPage,
+  useRemoveSource,
+  useSavePdf,
+  useSaveWritten,
+} from '../hooks/mutations';
 import { useKnowledgeSearch, useSource, useSources } from '../hooks/queries';
 import { useDateText } from '../view-models/dates';
 import { errorMessage, serverFieldErrors } from '../view-models/messages';
 
 loadLazyTexts();
 
-type Editing = { kind: 'article' | 'faq'; source: Source | null } | { kind: 'page' } | null;
+type Editing =
+  | { kind: 'article' | 'faq'; source: Source | null }
+  | { kind: 'page' }
+  | { kind: 'pdf'; source: Source | null }
+  | null;
 
-/** /settings/knowledge (spec 0041 §9): the company's articles, FAQs and web pages, and a search to try them. */
+/** /settings/knowledge (spec 0041 §9, §18): the company's articles, FAQs, web pages and PDFs, and a search to try them. */
 export function KnowledgePage() {
   const { t } = useTranslation();
   const when = useDateText();
@@ -45,16 +66,18 @@ export function KnowledgePage() {
   const list = useSources({ kind: tab, query });
   const save = useSaveWritten();
   const addPage = useAddPage();
+  const savePdf = useSavePdf();
   const publish = usePublish();
   const remove = useRemoveSource();
   const refresh = useRefreshPage();
-  const editingId = editing && editing.kind !== 'page' ? (editing.source?.id ?? null) : null;
+  const written = editing?.kind === 'article' || editing?.kind === 'faq' ? editing : null;
+  const editingId = written?.source?.id ?? null;
   const full = useSource(editingId);
   const rows = list.data?.items ?? [];
   const actionError = publish.error ?? remove.error ?? refresh.error;
 
   const submitWritten = (fields: WrittenFields) => {
-    const current = editing && editing.kind !== 'page' ? editing.source : null;
+    const current = written?.source ?? null;
     save.mutate(
       { id: current?.id ?? null, version: full.data?.version ?? current?.version ?? 0, fields },
       {
@@ -66,11 +89,28 @@ export function KnowledgePage() {
     );
   };
 
+  const submitPdf = (fields: PdfFields) => {
+    const current = editing?.kind === 'pdf' ? editing.source : null;
+    savePdf.mutate(
+      { id: current?.id ?? null, version: current?.version ?? 0, ...fields },
+      {
+        onSuccess: () => {
+          setNotice(current ? t('knowledge.pdf.replaced') : t('knowledge.pdf.uploaded'));
+          setEditing(null);
+        },
+      },
+    );
+  };
+
   const open = (e: Editing) => {
     save.reset();
     addPage.reset();
+    savePdf.reset();
     setEditing(e);
   };
+
+  const newSource = (): Editing =>
+    tab === 'page' ? { kind: 'page' } : tab === 'pdf' ? { kind: 'pdf', source: null } : { kind: tab, source: null };
 
   return (
     <PageContainer>
@@ -112,17 +152,15 @@ export function KnowledgePage() {
             onChange={(e) => setQuery(e.target.value)}
           />
           {manage ? (
-            <Button
-              type="button"
-              className="ml-auto"
-              onClick={() => open(tab === 'page' ? { kind: 'page' } : { kind: tab, source: null })}
-            >
+            <Button type="button" className="ml-auto" onClick={() => open(newSource())}>
               <PlusIcon aria-hidden="true" />
               {tab === 'article'
                 ? t('knowledge.newArticle')
                 : tab === 'faq'
                   ? t('knowledge.newFaq')
-                  : t('knowledge.addPage')}
+                  : tab === 'pdf'
+                    ? t('knowledge.uploadPdf')
+                    : t('knowledge.addPage')}
             </Button>
           ) : null}
         </div>
@@ -158,7 +196,9 @@ export function KnowledgePage() {
                     ? t('knowledge.table.question')
                     : tab === 'page'
                       ? t('knowledge.table.page')
-                      : t('knowledge.table.title')}
+                      : tab === 'pdf'
+                        ? t('knowledge.table.file')
+                        : t('knowledge.table.title')}
                 </TableHead>
                 <TableHead scope="col">{t('knowledge.table.status')}</TableHead>
                 <TableHead scope="col">{t('knowledge.table.updated')}</TableHead>
@@ -184,7 +224,9 @@ export function KnowledgePage() {
                         {s.url}
                       </a>
                     ) : (
-                      <span className="block max-w-96 truncate text-xs text-muted-foreground">{s.body}</span>
+                      <span className="block max-w-96 truncate text-xs text-muted-foreground">
+                        {s.fileName ?? s.body}
+                      </span>
                     )}
                   </TableCell>
                   <TableCell>
@@ -241,15 +283,27 @@ export function KnowledgePage() {
                                 <EyeIcon aria-hidden="true" />
                               )}
                             </Button>
-                            <Button
-                              type="button"
-                              size="icon"
-                              variant="ghost"
-                              aria-label={`${t('knowledge.edit')} ${s.title}`}
-                              onClick={() => open({ kind: s.kind === 'faq' ? 'faq' : 'article', source: s })}
-                            >
-                              <PencilIcon aria-hidden="true" />
-                            </Button>
+                            {s.kind === 'pdf' ? (
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                aria-label={`${t('knowledge.pdf.replaceAction')} ${s.title}`}
+                                onClick={() => open({ kind: 'pdf', source: s })}
+                              >
+                                <FileUpIcon aria-hidden="true" />
+                              </Button>
+                            ) : (
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                aria-label={`${t('knowledge.edit')} ${s.title}`}
+                                onClick={() => open({ kind: s.kind === 'faq' ? 'faq' : 'article', source: s })}
+                              >
+                                <PencilIcon aria-hidden="true" />
+                              </Button>
+                            )}
                           </>
                         )}
                         <ConfirmDialog
@@ -284,11 +338,15 @@ export function KnowledgePage() {
           <DialogTitle>
             {editing?.kind === 'page'
               ? t('knowledge.addPage')
-              : editing?.source
-                ? t('knowledge.edit')
-                : editing?.kind === 'faq'
-                  ? t('knowledge.newFaq')
-                  : t('knowledge.newArticle')}
+              : editing?.kind === 'pdf'
+                ? editing.source
+                  ? t('knowledge.pdf.replaceAction')
+                  : t('knowledge.uploadPdf')
+                : written?.source
+                  ? t('knowledge.edit')
+                  : editing?.kind === 'faq'
+                    ? t('knowledge.newFaq')
+                    : t('knowledge.newArticle')}
           </DialogTitle>
           <DialogDescription className="sr-only">{t('knowledge.description')}</DialogDescription>
           {editing?.kind === 'page' ? (
@@ -308,10 +366,21 @@ export function KnowledgePage() {
               }
               onCancel={() => setEditing(null)}
             />
-          ) : editing !== null && (editing.source === null || full.data) ? (
+          ) : editing?.kind === 'pdf' ? (
+            <PdfForm
+              replacing={editing.source ? (editing.source.fileName ?? editing.source.title) : null}
+              busy={savePdf.isPending}
+              error={savePdf.error ? translate(errorMessage(savePdf.error)) : undefined}
+              serverErrors={Object.fromEntries(
+                Object.entries(serverFieldErrors(savePdf.error)).map(([k, v]) => [k, t(v)]),
+              )}
+              onSubmit={submitPdf}
+              onCancel={() => setEditing(null)}
+            />
+          ) : written !== null && (written.source === null || full.data) ? (
             <WrittenForm
-              key={editing.source?.id ?? 'new'}
-              kind={editing.kind}
+              key={written.source?.id ?? 'new'}
+              kind={written.kind}
               initial={
                 full.data
                   ? { title: full.data.title, body: full.data.body, publish: full.data.status === 'published' }

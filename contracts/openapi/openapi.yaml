@@ -422,6 +422,10 @@ paths:
     $ref: "./paths/knowledge.yaml#/source"
   /api/v1/knowledge/sources/{id}/refresh:
     $ref: "./paths/knowledge.yaml#/sourceRefresh"
+  /api/v1/knowledge/sources/pdf:
+    $ref: "./paths/knowledge.yaml#/sourcesPDF"
+  /api/v1/knowledge/sources/{id}/pdf:
+    $ref: "./paths/knowledge.yaml#/sourcePDF"
   /api/v1/knowledge/search:
     $ref: "./paths/knowledge.yaml#/search"
   /api/v1/views:

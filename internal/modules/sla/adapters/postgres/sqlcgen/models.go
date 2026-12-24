@@ -552,6 +552,7 @@ type KnowledgeSource struct {
 	UpdatedBy *uuid.UUID
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	FileName  string
 }
 
 type Macro struct {

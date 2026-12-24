@@ -152,7 +152,7 @@ export interface UsageReport {
 /** A piece of the knowledge base a suggested reply leaned on (spec 0041). */
 export interface ReplySource {
   sourceId: string;
-  kind: 'article' | 'faq' | 'page';
+  kind: 'article' | 'faq' | 'page' | 'pdf';
   title: string;
   url: string | null;
 }

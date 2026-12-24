@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"mime/multipart"
 	"net/http"
 	"time"
 
@@ -21,6 +22,7 @@ const (
 	Article KnowledgeKind = "article"
 	Faq     KnowledgeKind = "faq"
 	Page    KnowledgeKind = "page"
+	Pdf     KnowledgeKind = "pdf"
 )
 
 // Valid indicates whether the value is a known member of the KnowledgeKind enum.
@@ -31,6 +33,8 @@ func (e KnowledgeKind) Valid() bool {
 	case Faq:
 		return true
 	case Page:
+		return true
+	case Pdf:
 		return true
 	default:
 		return false
@@ -121,12 +125,30 @@ func (e KnowledgeStatus) Valid() bool {
 	}
 }
 
+// Defines values for UploadKnowledgePDFMultipartBodyPublish.
+const (
+	False UploadKnowledgePDFMultipartBodyPublish = "false"
+	True  UploadKnowledgePDFMultipartBodyPublish = "true"
+)
+
+// Valid indicates whether the value is a known member of the UploadKnowledgePDFMultipartBodyPublish enum.
+func (e UploadKnowledgePDFMultipartBodyPublish) Valid() bool {
+	switch e {
+	case False:
+		return true
+	case True:
+		return true
+	default:
+		return false
+	}
+}
+
 // CreateKnowledgeSourceRequest defines model for CreateKnowledgeSourceRequest.
 type CreateKnowledgeSourceRequest struct {
 	// Body Required for articles and FAQs.
 	Body *string `json:"body,omitempty"`
 
-	// Kind An article written in omni, a question with its answer, or one web page (spec 0041).
+	// Kind An article written in omni, a question with its answer, one web page, or the text of a PDF file (spec 0041). A PDF is uploaded with POST /knowledge/sources/pdf, never created as JSON.
 	Kind KnowledgeKind `json:"kind"`
 
 	// Publish Publish the article or FAQ now; false keeps it as a draft.
@@ -155,7 +177,7 @@ type FieldError struct {
 	Field string `json:"field"`
 }
 
-// KnowledgeKind An article written in omni, a question with its answer, or one web page (spec 0041).
+// KnowledgeKind An article written in omni, a question with its answer, one web page, or the text of a PDF file (spec 0041). A PDF is uploaded with POST /knowledge/sources/pdf, never created as JSON.
 type KnowledgeKind string
 
 // KnowledgeMatch defines model for KnowledgeMatch.
@@ -166,7 +188,7 @@ type KnowledgeMatch struct {
 	// Content The piece of the source that was found.
 	Content string `json:"content"`
 
-	// Kind An article written in omni, a question with its answer, or one web page (spec 0041).
+	// Kind An article written in omni, a question with its answer, one web page, or the text of a PDF file (spec 0041). A PDF is uploaded with POST /knowledge/sources/pdf, never created as JSON.
 	Kind     KnowledgeKind      `json:"kind"`
 	SourceId openapi_types.UUID `json:"source_id"`
 	Title    string             `json:"title"`
@@ -196,12 +218,15 @@ type KnowledgeSource struct {
 	// Failure Why a page could not be fetched.
 	Failure   *KnowledgeSourceFailure `json:"failure,omitempty"`
 	FetchedAt *time.Time              `json:"fetched_at,omitempty"`
-	Id        openapi_types.UUID      `json:"id"`
 
-	// Kind An article written in omni, a question with its answer, or one web page (spec 0041).
+	// FileName The name of the uploaded PDF; its text is the body (the file itself is not kept).
+	FileName *string            `json:"file_name,omitempty"`
+	Id       openapi_types.UUID `json:"id"`
+
+	// Kind An article written in omni, a question with its answer, one web page, or the text of a PDF file (spec 0041). A PDF is uploaded with POST /knowledge/sources/pdf, never created as JSON.
 	Kind KnowledgeKind `json:"kind"`
 
-	// Status Articles and FAQs are draft or published; pages are fetching, ready or failed. Only published and ready sources reach searches and the AI.
+	// Status Articles, FAQs and PDFs are draft or published; pages are fetching, ready or failed. Only published and ready sources reach searches and the AI.
 	Status KnowledgeStatus `json:"status"`
 
 	// Title The title of an article, the question of a FAQ, or the title of a page (its address until it is fetched).
@@ -224,7 +249,7 @@ type KnowledgeSourceList struct {
 	Semantic bool `json:"semantic"`
 }
 
-// KnowledgeStatus Articles and FAQs are draft or published; pages are fetching, ready or failed. Only published and ready sources reach searches and the AI.
+// KnowledgeStatus Articles, FAQs and PDFs are draft or published; pages are fetching, ready or failed. Only published and ready sources reach searches and the AI.
 type KnowledgeStatus string
 
 // Problem RFC 9457 problem details. Every API error uses it. Clients translate by `code`, never
@@ -368,11 +393,33 @@ type ListKnowledgeSourcesParams struct {
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 }
 
+// UploadKnowledgePDFMultipartBody defines body for UploadKnowledgePDF for multipart/form-data ContentType.
+type UploadKnowledgePDFMultipartBody struct {
+	File    openapi_types.File                      `json:"file"`
+	Publish *UploadKnowledgePDFMultipartBodyPublish `json:"publish,omitempty"`
+	Title   *string                                 `json:"title,omitempty"`
+}
+
+// UploadKnowledgePDFMultipartBodyPublish defines model for UploadKnowledgePDFMultipartBody.Publish.
+type UploadKnowledgePDFMultipartBodyPublish string
+
+// ReplaceKnowledgePDFMultipartBody defines body for ReplaceKnowledgePDF for multipart/form-data ContentType.
+type ReplaceKnowledgePDFMultipartBody struct {
+	File    openapi_types.File `json:"file"`
+	Version string             `json:"version"`
+}
+
 // CreateKnowledgeSourceJSONRequestBody defines body for CreateKnowledgeSource for application/json ContentType.
 type CreateKnowledgeSourceJSONRequestBody = CreateKnowledgeSourceRequest
 
+// UploadKnowledgePDFMultipartRequestBody defines body for UploadKnowledgePDF for multipart/form-data ContentType.
+type UploadKnowledgePDFMultipartRequestBody UploadKnowledgePDFMultipartBody
+
 // UpdateKnowledgeSourceJSONRequestBody defines body for UpdateKnowledgeSource for application/json ContentType.
 type UpdateKnowledgeSourceJSONRequestBody = UpdateKnowledgeSourceRequest
+
+// ReplaceKnowledgePDFMultipartRequestBody defines body for ReplaceKnowledgePDF for multipart/form-data ContentType.
+type ReplaceKnowledgePDFMultipartRequestBody ReplaceKnowledgePDFMultipartBody
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -385,6 +432,9 @@ type ServerInterface interface {
 	// CreateKnowledgeSource Add an article, a FAQ or a web page
 	// (POST /api/v1/knowledge/sources)
 	CreateKnowledgeSource(w http.ResponseWriter, r *http.Request)
+	// UploadKnowledgePDF Add a PDF to the knowledge base
+	// (POST /api/v1/knowledge/sources/pdf)
+	UploadKnowledgePDF(w http.ResponseWriter, r *http.Request)
 	// DeleteKnowledgeSource Delete a source and its pieces
 	// (DELETE /api/v1/knowledge/sources/{id})
 	DeleteKnowledgeSource(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -394,6 +444,9 @@ type ServerInterface interface {
 	// UpdateKnowledgeSource Edit, publish or unpublish an article or FAQ
 	// (PATCH /api/v1/knowledge/sources/{id})
 	UpdateKnowledgeSource(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ReplaceKnowledgePDF Replace the file of a PDF source
+	// (PUT /api/v1/knowledge/sources/{id}/pdf)
+	ReplaceKnowledgePDF(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// RefreshKnowledgeSource Fetch a web page again
 	// (POST /api/v1/knowledge/sources/{id}/refresh)
 	RefreshKnowledgeSource(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -420,6 +473,12 @@ func (_ Unimplemented) CreateKnowledgeSource(w http.ResponseWriter, r *http.Requ
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// UploadKnowledgePDF Add a PDF to the knowledge base
+// (POST /api/v1/knowledge/sources/pdf)
+func (_ Unimplemented) UploadKnowledgePDF(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // DeleteKnowledgeSource Delete a source and its pieces
 // (DELETE /api/v1/knowledge/sources/{id})
 func (_ Unimplemented) DeleteKnowledgeSource(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
@@ -435,6 +494,12 @@ func (_ Unimplemented) GetKnowledgeSource(w http.ResponseWriter, r *http.Request
 // UpdateKnowledgeSource Edit, publish or unpublish an article or FAQ
 // (PATCH /api/v1/knowledge/sources/{id})
 func (_ Unimplemented) UpdateKnowledgeSource(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReplaceKnowledgePDF Replace the file of a PDF source
+// (PUT /api/v1/knowledge/sources/{id}/pdf)
+func (_ Unimplemented) ReplaceKnowledgePDF(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -559,6 +624,20 @@ func (siw *ServerInterfaceWrapper) CreateKnowledgeSource(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// UploadKnowledgePDF operation middleware
+func (siw *ServerInterfaceWrapper) UploadKnowledgePDF(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadKnowledgePDF(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteKnowledgeSource operation middleware
 func (siw *ServerInterfaceWrapper) DeleteKnowledgeSource(w http.ResponseWriter, r *http.Request) {
 
@@ -628,6 +707,32 @@ func (siw *ServerInterfaceWrapper) UpdateKnowledgeSource(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateKnowledgeSource(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReplaceKnowledgePDF operation middleware
+func (siw *ServerInterfaceWrapper) ReplaceKnowledgePDF(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplaceKnowledgePDF(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -794,6 +899,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/knowledge/sources/{id}/refresh", wrapper.RefreshKnowledgeSource)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/knowledge/sources/pdf", wrapper.UploadKnowledgePDF)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/knowledge/sources/{id}/pdf", wrapper.ReplaceKnowledgePDF)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/knowledge/search", wrapper.SearchKnowledge)
@@ -1092,6 +1203,88 @@ func (response CreateKnowledgeSource422ApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type UploadKnowledgePDFRequestObject struct {
+	Body *multipart.Reader
+}
+
+type UploadKnowledgePDFResponseObject interface {
+	VisitUploadKnowledgePDFResponse(w http.ResponseWriter) error
+}
+
+type UploadKnowledgePDF201JSONResponse KnowledgeSource
+
+func (response UploadKnowledgePDF201JSONResponse) VisitUploadKnowledgePDFResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadKnowledgePDF401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UploadKnowledgePDF401ApplicationProblemPlusJSONResponse) VisitUploadKnowledgePDFResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadKnowledgePDF403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UploadKnowledgePDF403ApplicationProblemPlusJSONResponse) VisitUploadKnowledgePDFResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadKnowledgePDF413ApplicationProblemPlusJSONResponse Problem
+
+func (response UploadKnowledgePDF413ApplicationProblemPlusJSONResponse) VisitUploadKnowledgePDFResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadKnowledgePDF422ApplicationProblemPlusJSONResponse Problem
+
+func (response UploadKnowledgePDF422ApplicationProblemPlusJSONResponse) VisitUploadKnowledgePDFResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteKnowledgeSourceRequestObject struct {
 	Id openapi_types.UUID `json:"id"`
 }
@@ -1345,6 +1538,121 @@ func (response UpdateKnowledgeSource422ApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type ReplaceKnowledgePDFRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *multipart.Reader
+}
+
+type ReplaceKnowledgePDFResponseObject interface {
+	VisitReplaceKnowledgePDFResponse(w http.ResponseWriter) error
+}
+
+type ReplaceKnowledgePDF200JSONResponse KnowledgeSource
+
+func (response ReplaceKnowledgePDF200JSONResponse) VisitReplaceKnowledgePDFResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceKnowledgePDF401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ReplaceKnowledgePDF401ApplicationProblemPlusJSONResponse) VisitReplaceKnowledgePDFResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceKnowledgePDF403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ReplaceKnowledgePDF403ApplicationProblemPlusJSONResponse) VisitReplaceKnowledgePDFResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceKnowledgePDF404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReplaceKnowledgePDF404ApplicationProblemPlusJSONResponse) VisitReplaceKnowledgePDFResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceKnowledgePDF409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ReplaceKnowledgePDF409ApplicationProblemPlusJSONResponse) VisitReplaceKnowledgePDFResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceKnowledgePDF413ApplicationProblemPlusJSONResponse Problem
+
+func (response ReplaceKnowledgePDF413ApplicationProblemPlusJSONResponse) VisitReplaceKnowledgePDFResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReplaceKnowledgePDF422ApplicationProblemPlusJSONResponse Problem
+
+func (response ReplaceKnowledgePDF422ApplicationProblemPlusJSONResponse) VisitReplaceKnowledgePDFResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RefreshKnowledgeSourceRequestObject struct {
 	Id openapi_types.UUID `json:"id"`
 }
@@ -1442,6 +1750,9 @@ type StrictServerInterface interface {
 	// CreateKnowledgeSource Add an article, a FAQ or a web page
 	// (POST /api/v1/knowledge/sources)
 	CreateKnowledgeSource(ctx context.Context, request CreateKnowledgeSourceRequestObject) (CreateKnowledgeSourceResponseObject, error)
+	// UploadKnowledgePDF Add a PDF to the knowledge base
+	// (POST /api/v1/knowledge/sources/pdf)
+	UploadKnowledgePDF(ctx context.Context, request UploadKnowledgePDFRequestObject) (UploadKnowledgePDFResponseObject, error)
 	// DeleteKnowledgeSource Delete a source and its pieces
 	// (DELETE /api/v1/knowledge/sources/{id})
 	DeleteKnowledgeSource(ctx context.Context, request DeleteKnowledgeSourceRequestObject) (DeleteKnowledgeSourceResponseObject, error)
@@ -1451,6 +1762,9 @@ type StrictServerInterface interface {
 	// UpdateKnowledgeSource Edit, publish or unpublish an article or FAQ
 	// (PATCH /api/v1/knowledge/sources/{id})
 	UpdateKnowledgeSource(ctx context.Context, request UpdateKnowledgeSourceRequestObject) (UpdateKnowledgeSourceResponseObject, error)
+	// ReplaceKnowledgePDF Replace the file of a PDF source
+	// (PUT /api/v1/knowledge/sources/{id}/pdf)
+	ReplaceKnowledgePDF(ctx context.Context, request ReplaceKnowledgePDFRequestObject) (ReplaceKnowledgePDFResponseObject, error)
 	// RefreshKnowledgeSource Fetch a web page again
 	// (POST /api/v1/knowledge/sources/{id}/refresh)
 	RefreshKnowledgeSource(ctx context.Context, request RefreshKnowledgeSourceRequestObject) (RefreshKnowledgeSourceResponseObject, error)
@@ -1581,6 +1895,37 @@ func (sh *strictHandler) CreateKnowledgeSource(w http.ResponseWriter, r *http.Re
 	}
 }
 
+// UploadKnowledgePDF operation middleware
+func (sh *strictHandler) UploadKnowledgePDF(w http.ResponseWriter, r *http.Request) {
+	var request UploadKnowledgePDFRequestObject
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UploadKnowledgePDF(ctx, request.(UploadKnowledgePDFRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UploadKnowledgePDF")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UploadKnowledgePDFResponseObject); ok {
+		if err := validResponse.VisitUploadKnowledgePDFResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // DeleteKnowledgeSource operation middleware
 func (sh *strictHandler) DeleteKnowledgeSource(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	var request DeleteKnowledgeSourceRequestObject
@@ -1659,6 +2004,39 @@ func (sh *strictHandler) UpdateKnowledgeSource(w http.ResponseWriter, r *http.Re
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateKnowledgeSourceResponseObject); ok {
 		if err := validResponse.VisitUpdateKnowledgeSourceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReplaceKnowledgePDF operation middleware
+func (sh *strictHandler) ReplaceKnowledgePDF(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request ReplaceKnowledgePDFRequestObject
+
+	request.Id = id
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReplaceKnowledgePDF(ctx, request.(ReplaceKnowledgePDFRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReplaceKnowledgePDF")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReplaceKnowledgePDFResponseObject); ok {
+		if err := validResponse.VisitReplaceKnowledgePDFResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

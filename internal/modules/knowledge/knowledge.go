@@ -16,6 +16,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/knowledge/adapters/fetch"
 	knowledgehttp "github.com/Olmedo1996/omni/internal/modules/knowledge/adapters/http"
 	knowledgejobs "github.com/Olmedo1996/omni/internal/modules/knowledge/adapters/jobs"
+	kbpdf "github.com/Olmedo1996/omni/internal/modules/knowledge/adapters/pdf"
 	"github.com/Olmedo1996/omni/internal/modules/knowledge/adapters/postgres"
 	"github.com/Olmedo1996/omni/internal/modules/knowledge/app"
 	"github.com/Olmedo1996/omni/internal/modules/realtime"
@@ -65,6 +66,7 @@ func New(d Deps) *Module {
 	}
 	return &Module{logger: d.Logger, svc: app.NewService(app.Deps{
 		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Embedder: d.AI, Fetcher: d.Fetcher,
+		PDF:      kbpdf.Reader{},
 		Enqueuer: knowledgejobs.Enqueuer{Jobs: d.Jobs}, Publisher: publisher{}, Clock: d.Clock, IDs: id.Random{}, Logger: d.Logger,
 	})}
 }

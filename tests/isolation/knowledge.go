@@ -5,6 +5,7 @@ import (
 	"github.com/riverqueue/river"
 
 	kjobs "github.com/Olmedo1996/omni/internal/modules/knowledge/adapters/jobs"
+	"github.com/Olmedo1996/omni/internal/modules/knowledge/adapters/pdf/pdftest"
 	"github.com/Olmedo1996/omni/internal/modules/knowledge/domain"
 	"github.com/Olmedo1996/omni/internal/platform/id"
 	"github.com/Olmedo1996/omni/tests/testkit"
@@ -14,6 +15,10 @@ import (
 func knowledgeModule() Module {
 	source := Ref(func(c Company) uuid.UUID { return c.KnowledgeSourceID })
 	page := Ref(func(c Company) uuid.UUID { return c.KnowledgePageID })
+	pdf := Ref(func(c Company) uuid.UUID { return c.KnowledgePDFID })
+	file := func(c Company) (string, []byte) {
+		return c.Mark + ".pdf", pdftest.Build(c.Mark + " politica de cambios")
+	}
 	return Module{
 		Name: "knowledge",
 		Seed: seedKnowledge,
@@ -29,6 +34,12 @@ func knowledgeModule() Module {
 			{ID: "deleteKnowledgeSource", Class: Tenant, PathIDs: map[string]Ref{"id": source}},
 			{ID: "refreshKnowledgeSource", Class: Tenant, PathIDs: map[string]Ref{"id": page}},
 			{ID: "searchKnowledge", Class: Tenant, Plain: map[string]string{"q": "envios"}},
+			{ID: "uploadKnowledgePDF", Class: Tenant, Upload: file, Body: func(Company) map[string]any {
+				return map[string]any{"publish": "true"}
+			}},
+			{ID: "replaceKnowledgePDF", Class: Tenant, PathIDs: map[string]Ref{"id": pdf}, Upload: file, Body: func(Company) map[string]any {
+				return map[string]any{"version": "1"}
+			}},
 		},
 		Jobs: []Job{
 			{Kind: "knowledge.index", Class: TenantJob, NoEmail: true, Args: func(argsTenant uuid.UUID, object Company) river.JobArgs {
@@ -46,9 +57,12 @@ func knowledgeModule() Module {
 	}
 }
 
-// seedKnowledge adds a published article and a page that was fetched, each with one piece.
+// seedKnowledge adds a published article and a page that was fetched, each with one piece, and
+// a PDF kept as a draft.
 func seedKnowledge(e *testkit.Env, c *Company) {
-	c.KnowledgeSourceID, c.KnowledgePageID = id.New(), id.New()
+	c.KnowledgeSourceID, c.KnowledgePageID, c.KnowledgePDFID = id.New(), id.New(), id.New()
+	e.Exec(`INSERT INTO knowledge_sources (id, tenant_id, kind, title, body, file_name, status, created_by, updated_by, created_at, updated_at)
+		VALUES ($1, $2, 'pdf', $3, 'Cambios en 15 días.', $4, 'draft', $5, $5, now(), now())`, c.KnowledgePDFID, c.ID, c.Mark+" cambios", c.Mark+".pdf", c.AdminID)
 	e.Exec(`INSERT INTO knowledge_sources (id, tenant_id, kind, title, body, status, created_by, updated_by, created_at, updated_at)
 		VALUES ($1, $2, 'article', $3, 'Enviamos en 48 horas.', 'published', $4, $4, now(), now())`, c.KnowledgeSourceID, c.ID, c.Mark+" envios", c.AdminID)
 	e.Exec(`INSERT INTO knowledge_sources (id, tenant_id, kind, title, body, url, status, fetched_at, created_at, updated_at)

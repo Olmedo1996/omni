@@ -90,7 +90,7 @@ func model(m uuid.UUID) *uuid.UUID {
 
 func toSource(r sqlcgen.KnowledgeSource) domain.Source {
 	return domain.Source{
-		ID: r.ID, Kind: domain.Kind(r.Kind), Title: r.Title, Body: r.Body, URL: r.Url, Status: domain.Status(r.Status),
+		ID: r.ID, Kind: domain.Kind(r.Kind), Title: r.Title, Body: r.Body, URL: r.Url, FileName: r.FileName, Status: domain.Status(r.Status),
 		Failure: str(r.Failure), FetchedAt: r.FetchedAt, Version: r.Version, CreatedBy: r.CreatedBy, UpdatedBy: r.UpdatedBy,
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 	}
@@ -108,7 +108,7 @@ func (Repo) CountSources(ctx context.Context) (int, error) {
 func (Repo) InsertSource(ctx context.Context, s domain.Source) (domain.Source, error) {
 	return run(ctx, "insert source", func(ctx context.Context, q *sqlcgen.Queries, _ pgx.Tx, tenant uuid.UUID) (domain.Source, error) {
 		r, err := q.InsertSource(ctx, sqlcgen.InsertSourceParams{
-			ID: s.ID, TenantID: tenant, Kind: string(s.Kind), Title: s.Title, Body: s.Body, Url: s.URL,
+			ID: s.ID, TenantID: tenant, Kind: string(s.Kind), Title: s.Title, Body: s.Body, Url: s.URL, FileName: s.FileName,
 			Status: string(s.Status), Failure: ptr(s.Failure), FetchedAt: s.FetchedAt, CreatedBy: s.CreatedBy,
 			UpdatedBy: s.UpdatedBy, Now: s.CreatedAt,
 		})
@@ -123,7 +123,7 @@ func (Repo) GetSource(ctx context.Context, id, m uuid.UUID) (domain.Source, erro
 		out := toSource(sqlcgen.KnowledgeSource{
 			ID: r.ID, TenantID: r.TenantID, Kind: r.Kind, Title: r.Title, Body: r.Body, Url: r.Url, Status: r.Status,
 			Failure: r.Failure, FetchedAt: r.FetchedAt, Version: r.Version, CreatedBy: r.CreatedBy, UpdatedBy: r.UpdatedBy,
-			CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+			CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, FileName: r.FileName,
 		})
 		out.Chunks, out.Embedded = int(r.Chunks), int(r.Embedded)
 		return out, err
@@ -160,7 +160,7 @@ func (Repo) ListSources(ctx context.Context, f app.Filter, m uuid.UUID) ([]domai
 			out[i] = toSource(sqlcgen.KnowledgeSource{
 				ID: r.ID, TenantID: r.TenantID, Kind: r.Kind, Title: r.Title, Body: r.Body, Url: r.Url, Status: r.Status,
 				Failure: r.Failure, FetchedAt: r.FetchedAt, Version: r.Version, CreatedBy: r.CreatedBy, UpdatedBy: r.UpdatedBy,
-				CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+				CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, FileName: r.FileName,
 			})
 			out[i].Chunks, out[i].Embedded = int(r.Chunks), int(r.Embedded)
 		}
@@ -172,7 +172,7 @@ func (Repo) ListSources(ctx context.Context, f app.Filter, m uuid.UUID) ([]domai
 func (Repo) UpdateSource(ctx context.Context, s domain.Source, version int32) (domain.Source, error) {
 	out, err := run(ctx, "update source", func(ctx context.Context, q *sqlcgen.Queries, _ pgx.Tx, tenant uuid.UUID) (domain.Source, error) {
 		r, err := q.UpdateSource(ctx, sqlcgen.UpdateSourceParams{
-			TenantID: tenant, ID: s.ID, Version: version, Title: s.Title, Body: s.Body, Status: string(s.Status),
+			TenantID: tenant, ID: s.ID, Version: version, Title: s.Title, Body: s.Body, FileName: s.FileName, Status: string(s.Status),
 			Failure: ptr(s.Failure), FetchedAt: s.FetchedAt, UpdatedBy: s.UpdatedBy, Now: s.UpdatedAt,
 		})
 		return toSource(r), err
