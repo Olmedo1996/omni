@@ -32,3 +32,14 @@ export function useProviders(enabled: boolean) {
     staleTime: 5 * 60_000,
   });
 }
+
+/** The providers a mailbox can connect with (spec 0044); asked only on the mailbox screens. */
+export function useEmailOAuthProviders(enabled: boolean) {
+  const c = useContainer();
+  return useQuery({
+    queryKey: [...INBOXES_KEY, 'email-oauth-providers'],
+    queryFn: () => c.inboxes.listEmailOAuthProviders(),
+    enabled,
+    staleTime: 5 * 60_000,
+  });
+}

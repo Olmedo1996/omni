@@ -1,3 +1,4 @@
+import type { EmailOAuthProvider } from '../../domain/email';
 import type { Inbox, InboxChanges, InboxMember, NewInbox, Provider, Reconnection } from '../../domain/inbox';
 import type { InboxesApiPort } from '../../ports/inboxes-api-port';
 
@@ -15,6 +16,8 @@ export type ReconnectInbox = (id: string, input: Reconnection) => Promise<Inbox>
 export type ReplaceInboxCredentials = (id: string, credentials: Record<string, string>) => Promise<Inbox>;
 export type RegisterInboxWebhook = (id: string) => Promise<Inbox>;
 export type ArchiveInbox = (id: string) => Promise<void>;
+export type ListEmailOAuthProviders = () => Promise<EmailOAuthProvider[]>;
+export type StartEmailOAuth = (provider: EmailOAuthProvider, inboxId?: string) => Promise<string>;
 
 const byName =
   <T>(name: (v: T) => string) =>
@@ -106,4 +109,13 @@ export function createArchiveInbox(api: InboxesApiPort): ArchiveInbox {
 
 function withoutEmpty(values: Record<string, string>): Record<string, string> {
   return Object.fromEntries(Object.entries(values).filter(([, v]) => v.trim() !== ''));
+}
+
+export function createListEmailOAuthProviders(api: InboxesApiPort): ListEmailOAuthProviders {
+  return () => api.listEmailOAuthProviders();
+}
+
+/** The URL of the sign-in at the provider (spec 0044); the browser goes there next. */
+export function createStartEmailOAuth(api: InboxesApiPort): StartEmailOAuth {
+  return (provider, inboxId) => api.startEmailOAuth(provider, inboxId);
 }

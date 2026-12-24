@@ -243,7 +243,7 @@ func (s *Service) CheckConnection(ctx context.Context, tenant, id uuid.UUID) err
 		if err != nil {
 			return errors.New("integrations: cannot open the webhook token: " + errorKind(err))
 		}
-		acct = domain.Account{ExternalID: c.ExternalID, Config: c.Config, Credentials: creds}
+		acct = domain.Account{ExternalID: c.ExternalID, Config: c.Config, Credentials: creds, ConnectionID: id}
 		url, checker, version = s.WebhookURL(c.Provider, string(token)), hc, sealed.Version
 		return nil
 	})

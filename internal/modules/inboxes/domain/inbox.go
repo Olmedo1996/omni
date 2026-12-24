@@ -313,6 +313,9 @@ var (
 	ErrCredentialsInvalid    = errors.New("inboxes: the provider rejected the credentials while sending")
 	// Spec 0023.
 	ErrStaleConnection = errors.New("inboxes: the connection changed meanwhile")
+	// ErrNotOAuthInbox: reconnecting with a provider an inbox that is not a mailbox
+	// connected with it (spec 0044).
+	ErrNotOAuthInbox = errors.New("inboxes: the inbox is not a mailbox connected with that provider")
 )
 
 // CheckTooSoonError is a health check asked less than a minute after the previous one.

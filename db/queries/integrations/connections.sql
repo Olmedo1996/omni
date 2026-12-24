@@ -24,6 +24,21 @@ SELECT credentials_enc, webhook_token_enc, key_id, credentials_state, credential
 FROM channel_connections
 WHERE tenant_id = @tenant_id AND id = @id AND status = 'active';
 
+-- name: LockConnectionSecrets :one
+-- Spec 0044 §6: the secrets of an active connection, locked until the transaction ends, so
+-- two renewals of its OAuth tokens store one after the other.
+SELECT credentials_enc, webhook_token_enc, key_id, credentials_state, credentials_version
+FROM channel_connections
+WHERE tenant_id = @tenant_id AND id = @id AND status = 'active'
+FOR UPDATE;
+
+-- name: RenewCredentials :execrows
+-- Spec 0044 §6: renewed OAuth tokens of the same grant. The version and the state do not
+-- change: these are the same credentials, renewed. 0 rows: replaced or disconnected since.
+UPDATE channel_connections
+SET credentials_enc = @credentials_enc, key_id = @key_id, updated_at = @now::timestamptz
+WHERE tenant_id = @tenant_id AND id = @id AND status = 'active' AND credentials_version = @version;
+
 -- name: GetActiveByWebhookHash :one
 -- The current token, or the previous one until its grace period ends (spec 0023 §4).
 SELECT id, tenant_id, provider, external_id, status,

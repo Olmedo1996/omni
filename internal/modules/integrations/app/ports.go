@@ -53,6 +53,12 @@ type Repository interface {
 	// Sealed returns the encrypted columns of an active connection (domain.ErrNotFound
 	// when it is not active).
 	Sealed(ctx context.Context, tenant, id uuid.UUID) (Sealed, error)
+	// LockSealed is Sealed with the row locked until the transaction ends (spec 0044).
+	LockSealed(ctx context.Context, tenant, id uuid.UUID) (Sealed, error)
+	// RenewCredentials stores renewed credentials of the same version without changing
+	// their version or state; false when they were replaced or the connection is not
+	// active (spec 0044 §6).
+	RenewCredentials(ctx context.Context, tenant, id uuid.UUID, version int32, enc []byte, keyID int16, now time.Time) (bool, error)
 	// ActiveByAccount returns the company's own active connection of the account, or
 	// domain.ErrNotFound.
 	ActiveByAccount(ctx context.Context, tenant uuid.UUID, provider, externalID string) (uuid.UUID, error)

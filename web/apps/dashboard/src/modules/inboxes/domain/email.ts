@@ -75,3 +75,44 @@ export function presetForAddress(address: string): MailPresetKey | undefined {
 
 /** Config keys the provider adds itself (where INBOX stood when connecting): never shown. */
 export const EMAIL_INTERNAL_CONFIG: readonly string[] = ['start_uid_validity', 'start_uid'];
+
+/** The providers a mailbox can connect with instead of a password (spec 0044). */
+export type EmailOAuthProvider = 'google' | 'microsoft';
+
+export const EMAIL_OAUTH_PROVIDERS: readonly EmailOAuthProvider[] = ['google', 'microsoft'];
+
+export function isEmailOAuthProvider(v: unknown): v is EmailOAuthProvider {
+  return typeof v === 'string' && (EMAIL_OAUTH_PROVIDERS as readonly string[]).includes(v);
+}
+
+/** The OAuth provider a mailbox is connected with (its config `auth`), or null for a password. */
+export function emailAuthOf(config: Record<string, string> | null | undefined): EmailOAuthProvider | null {
+  const auth = config?.auth;
+  return isEmailOAuthProvider(auth) ? auth : null;
+}
+
+/** Why the sign-in at the provider did not connect the mailbox (the callback's `oauth_error`). */
+export const EMAIL_OAUTH_ERRORS = [
+  'denied',
+  'expired',
+  'wrong_session',
+  'exchange_failed',
+  'no_refresh_token',
+  'no_email',
+  'already_connected',
+  'other_account',
+  'imap_login_failed',
+  'smtp_login_failed',
+  'limit_reached',
+  'rate_limited',
+  'inbox_gone',
+  'connect_failed',
+] as const;
+
+export type EmailOAuthError = (typeof EMAIL_OAUTH_ERRORS)[number];
+
+/** The error code of the address, or 'connect_failed' for one this version does not know. */
+export function emailOAuthError(code: string | undefined): EmailOAuthError | null {
+  if (!code) return null;
+  return (EMAIL_OAUTH_ERRORS as readonly string[]).includes(code) ? (code as EmailOAuthError) : 'connect_failed';
+}

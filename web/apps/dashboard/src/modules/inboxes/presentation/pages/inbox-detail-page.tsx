@@ -1,10 +1,10 @@
 import { Alert, AlertDescription } from '@omni/ui/components/alert';
 import { Button } from '@omni/ui/components/button';
 import { ConfirmDialog } from '@omni/ui/components/confirm-dialog';
-import { FormError } from '@omni/ui/components/form-alert';
+import { FormError, FormStatus } from '@omni/ui/components/form-alert';
 import { PageContainer, PageHeader } from '@omni/ui/components/page-header';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useParams } from '@tanstack/react-router';
+import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -17,6 +17,7 @@ import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
 import { useTranslateMessage } from '@/shared/i18n/message';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
 
+import { emailAuthOf, emailOAuthError } from '../../domain/email';
 import { VersionConflictError } from '../../domain/errors';
 import type { ReceiptStatus } from '../../domain/webhooks';
 import { AssignmentPanel } from '../components/assignment-panel';
@@ -76,7 +77,10 @@ export function InboxDetailPage() {
   const { t } = useTranslation();
   const translate = useTranslateMessage();
   useDocumentTitle('inboxes.list.title');
-  const [tab, setTab] = useState<TabId>('general');
+  // Back from a sign-in at Google or Microsoft (spec 0044): its outcome, on the connection tab.
+  const search = useSearch({ strict: false }) as { connected?: string; reconnected?: string; oauth_error?: string };
+  const oauthError = emailOAuthError(search.oauth_error);
+  const [tab, setTab] = useState<TabId>(oauthError || search.reconnected ? 'connection' : 'general');
   const inbox = useInbox(inboxId);
 
   if (inbox.isError) {
@@ -107,6 +111,9 @@ export function InboxDetailPage() {
         </Link>
       </div>
       {data.archived ? <p className="text-muted-foreground">{t('inboxes.detail.archivedNotice')}</p> : null}
+      {search.connected ? <FormStatus>{t('inboxes.oauth.connected')}</FormStatus> : null}
+      {search.reconnected ? <FormStatus>{t('inboxes.oauth.reconnected')}</FormStatus> : null}
+      {oauthError ? <FormError message={t(`inboxes.oauth.errors.${oauthError}`)} /> : null}
       {!data.archived && data.connection.status === 'active' && data.healthState === 'problem' ? (
         <Alert variant="destructive">
           <AlertDescription>
@@ -289,6 +296,9 @@ function ConnectionTab({ id }: { id: string }) {
     c.inboxes.replaceCredentials(id, credentials),
   );
   const rotate = useRotateWebhookToken(id);
+  const [opening, setOpening] = useState(false);
+  const [startError, setStartError] = useState<unknown>();
+  const auth = emailAuthOf(inbox?.connection.config);
   const canRotate = (isAdmin ?? false) && inbox?.connection.status === 'active' && !inbox.archived;
   const health = useInboxHealth(id, canRotate);
   if (!inbox) return null;
@@ -315,6 +325,26 @@ function ConnectionTab({ id }: { id: string }) {
         registering={register.isPending}
         registerError={register.error ? errorMessage(register.error) : undefined}
         onRegisterWebhook={() => register.mutate()}
+        oauth={
+          auth
+            ? {
+                provider: auth,
+                pending: opening,
+                error: startError ? errorMessage(startError) : undefined,
+                onReconnect: () => {
+                  setOpening(true);
+                  setStartError(undefined);
+                  c.inboxes.startEmailOAuth(auth, id).then(
+                    (url) => window.location.assign(url),
+                    (e: unknown) => {
+                      setStartError(e);
+                      setOpening(false);
+                    },
+                  );
+                },
+              }
+            : undefined
+        }
         replacing={replace.pending}
         replaceError={replace.error ? errorMessage(replace.error) : undefined}
         replaceFieldErrors={fieldErrors(replace.error)}

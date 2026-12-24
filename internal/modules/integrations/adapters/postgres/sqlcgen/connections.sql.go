@@ -300,6 +300,41 @@ func (q *Queries) ListConnectionsByIDs(ctx context.Context, arg ListConnectionsB
 	return items, nil
 }
 
+const lockConnectionSecrets = `-- name: LockConnectionSecrets :one
+SELECT credentials_enc, webhook_token_enc, key_id, credentials_state, credentials_version
+FROM channel_connections
+WHERE tenant_id = $1 AND id = $2 AND status = 'active'
+FOR UPDATE
+`
+
+type LockConnectionSecretsParams struct {
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+type LockConnectionSecretsRow struct {
+	CredentialsEnc     []byte
+	WebhookTokenEnc    []byte
+	KeyID              pgtype.Int2
+	CredentialsState   string
+	CredentialsVersion int32
+}
+
+// Spec 0044 §6: the secrets of an active connection, locked until the transaction ends, so
+// two renewals of its OAuth tokens store one after the other.
+func (q *Queries) LockConnectionSecrets(ctx context.Context, arg LockConnectionSecretsParams) (LockConnectionSecretsRow, error) {
+	row := q.db.QueryRow(ctx, lockConnectionSecrets, arg.TenantID, arg.ID)
+	var i LockConnectionSecretsRow
+	err := row.Scan(
+		&i.CredentialsEnc,
+		&i.WebhookTokenEnc,
+		&i.KeyID,
+		&i.CredentialsState,
+		&i.CredentialsVersion,
+	)
+	return i, err
+}
+
 const markCredentialsInvalid = `-- name: MarkCredentialsInvalid :execrows
 UPDATE channel_connections
 SET credentials_state = 'invalid', credentials_state_at = $1::timestamptz, updated_at = $1::timestamptz
@@ -363,6 +398,38 @@ func (q *Queries) ReactivateConnection(ctx context.Context, arg ReactivateConnec
 		arg.Now,
 		arg.TenantID,
 		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const renewCredentials = `-- name: RenewCredentials :execrows
+UPDATE channel_connections
+SET credentials_enc = $1, key_id = $2, updated_at = $3::timestamptz
+WHERE tenant_id = $4 AND id = $5 AND status = 'active' AND credentials_version = $6
+`
+
+type RenewCredentialsParams struct {
+	CredentialsEnc []byte
+	KeyID          pgtype.Int2
+	Now            time.Time
+	TenantID       uuid.UUID
+	ID             uuid.UUID
+	Version        int32
+}
+
+// Spec 0044 §6: renewed OAuth tokens of the same grant. The version and the state do not
+// change: these are the same credentials, renewed. 0 rows: replaced or disconnected since.
+func (q *Queries) RenewCredentials(ctx context.Context, arg RenewCredentialsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, renewCredentials,
+		arg.CredentialsEnc,
+		arg.KeyID,
+		arg.Now,
+		arg.TenantID,
+		arg.ID,
+		arg.Version,
 	)
 	if err != nil {
 		return 0, err

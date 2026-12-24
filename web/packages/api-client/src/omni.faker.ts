@@ -28,6 +28,7 @@ import {
   BulkFailureReason,
   BulkOutcome,
   ConversationPriority,
+  EmailOAuthProvider,
   FileKind,
   HealthReasonCode,
   HealthState,
@@ -109,6 +110,8 @@ import type {
   CsatReport,
   CsatResponseList,
   CsatSurveyList,
+  EmailOAuthProviders,
+  EmailOAuthStart,
   Health,
   Inbox,
   InboxAutoReplies,
@@ -269,6 +272,10 @@ export const getReconnectInboxResponseMock = (overrideResponse: Partial<Extract<
 export const getReplaceInboxCredentialsResponseMock = (overrideResponse: Partial<Extract<Inbox, object>> = {}): Inbox => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 100}}), reply_policy: faker.helpers.arrayElement(Object.values(ReplyPolicy)), reopen_window_days: faker.number.int({min: 0, max: 365}), sender_name_style: faker.helpers.arrayElement(Object.values(SenderNameStyle)), business_name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 100}}), null]), version: faker.number.int(), archived: faker.datatype.boolean(), member_count: faker.number.int(), my_access: faker.helpers.arrayElement(['admin','member'] as const), connection: {provider: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['active','disconnected'] as const), external_id: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), config: faker.helpers.arrayElement([{
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})
       }, undefined]), credentials_set: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), connected_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), disconnected_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), webhook_url: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), verify_token: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), null]), credentials_state: faker.helpers.arrayElement([faker.helpers.arrayElement(['ok','invalid'] as const), undefined]), webhook_registration: faker.helpers.arrayElement([{state: faker.helpers.arrayElement(['pending','registered','failed'] as const), code: faker.helpers.arrayElement([faker.helpers.arrayElement(['url_rejected','credentials_rejected','unavailable'] as const), undefined]), at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null])}, undefined])}, created_at: faker.date.past().toISOString().slice(0, 19) + 'Z', health_state: faker.helpers.arrayElement([faker.helpers.arrayElement(Object.values(HealthState)), undefined]), silence_alert_hours: faker.helpers.arrayElement([faker.number.int({min: 1, max: 168}), undefined]), auto_assign: faker.datatype.boolean(), auto_assign_max_per_agent: faker.helpers.arrayElement([faker.number.int({min: 1, max: 100}), undefined]), incoming_file_kinds: faker.helpers.arrayElements(Object.values(FileKind)), ...overrideResponse})
+
+export const getListEmailOAuthProvidersResponseMock = (overrideResponse: Partial<Extract<EmailOAuthProviders, object>> = {}): EmailOAuthProviders => ({providers: faker.helpers.arrayElements(Object.values(EmailOAuthProvider)), ...overrideResponse})
+
+export const getStartEmailOAuthResponseMock = (overrideResponse: Partial<Extract<EmailOAuthStart, object>> = {}): EmailOAuthStart => ({url: faker.string.alpha({length: {min: 10, max: 20}}), ...overrideResponse})
 
 export const getRegisterInboxWebhookResponseMock = (overrideResponse: Partial<Extract<Inbox, object>> = {}): Inbox => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 100}}), reply_policy: faker.helpers.arrayElement(Object.values(ReplyPolicy)), reopen_window_days: faker.number.int({min: 0, max: 365}), sender_name_style: faker.helpers.arrayElement(Object.values(SenderNameStyle)), business_name: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 100}}), null]), version: faker.number.int(), archived: faker.datatype.boolean(), member_count: faker.number.int(), my_access: faker.helpers.arrayElement(['admin','member'] as const), connection: {provider: faker.string.alpha({length: {min: 10, max: 20}}), status: faker.helpers.arrayElement(['active','disconnected'] as const), external_id: faker.helpers.arrayElement([faker.string.alpha({length: {min: 10, max: 20}}), undefined]), config: faker.helpers.arrayElement([{
         [faker.string.alphanumeric(5)]: faker.string.alpha({length: {min: 10, max: 20}})

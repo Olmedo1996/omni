@@ -10,6 +10,12 @@
 //	curl localhost:9096/_fake/sent
 //	curl -X POST localhost:9096/_fake/password -d '{"password":"otra"}'   # the password changed: logins are refused
 //	curl -X POST localhost:9096/_fake/smtp -d '{"fail":2}'                # the next 2 sends get a temporary error
+//	curl -X POST localhost:9096/_fake/oauth -d '{"expires_in":60}'        # OAuth access tokens last 60 s
+//	curl -X POST localhost:9096/_fake/oauth -d '{"revoke":true}'          # the owner removed omni: renewals fail
+//
+// It is also a fake Google and Microsoft (spec 0044) on the same port: point omni at it with
+// EMAIL_OAUTH_DEV_URL=http://127.0.0.1:9096 and "Conectar con Google" signs the mailbox in
+// with XOAUTH2.
 //
 // It listens on 127.0.0.1 only, and a production omni refuses private servers unless
 // EMAIL_ALLOW_PRIVATE_NETWORK is set.
@@ -30,6 +36,7 @@ import (
 	"time"
 
 	"github.com/Olmedo1996/omni/internal/modules/channels/email/emailtest"
+	"github.com/Olmedo1996/omni/internal/modules/channels/email/oauth"
 	"github.com/Olmedo1996/omni/internal/modules/channels/samplefiles"
 )
 
@@ -50,7 +57,11 @@ func main() {
 	defer mail.Close()
 	f := &fake{mail: mail}
 
+	o := emailtest.NewOAuth(mail, oauth.DevClientID, oauth.DevClientSecret)
+	f.oauth = o
 	mux := http.NewServeMux()
+	mux.Handle("/oauth/", o.Handler())
+	mux.HandleFunc("POST /_fake/oauth", f.oauthControl)
 	mux.HandleFunc("POST /_fake/inbound", f.inbound)
 	mux.HandleFunc("GET /_fake/sent", f.sent)
 	mux.HandleFunc("POST /_fake/password", f.password)
@@ -64,7 +75,8 @@ func main() {
   Inbox fields: address=%s
     IMAP host=%s port=%s security=none user=%s password=%s
     SMTP host=%s port=%s security=none (same user and password)
-`, *addr, *user, imapHost, imapPort, *user, *pass, smtpHost, smtpPort)
+  Or with Google / Microsoft (spec 0044): EMAIL_OAUTH_DEV_URL=http://%s
+`, *addr, *user, imapHost, imapPort, *user, *pass, smtpHost, smtpPort, *addr)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -80,7 +92,10 @@ func main() {
 	}
 }
 
-type fake struct{ mail *emailtest.Server }
+type fake struct {
+	mail  *emailtest.Server
+	oauth *emailtest.OAuth
+}
 
 // inbound puts a mail from a customer in INBOX; omni reads it at its next poll.
 func (f *fake) inbound(w http.ResponseWriter, r *http.Request) {
@@ -160,6 +175,25 @@ func (f *fake) smtp(w http.ResponseWriter, r *http.Request) {
 	}
 	f.mail.FailSends(b.Fail)
 	f.mail.RejectSends(b.Reject)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// oauthControl changes how long OAuth access tokens last, or revokes every grant.
+func (f *fake) oauthControl(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		ExpiresIn int  `json:"expires_in"`
+		Revoke    bool `json:"revoke"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&b); err != nil || b.ExpiresIn < 0 {
+		http.Error(w, `send {"expires_in": 60} or {"revoke": true}`, http.StatusBadRequest)
+		return
+	}
+	if b.ExpiresIn > 0 {
+		f.oauth.SetExpiry(time.Duration(b.ExpiresIn) * time.Second)
+	}
+	if b.Revoke {
+		f.oauth.Revoke()
+	}
 	w.WriteHeader(http.StatusNoContent)
 }
 

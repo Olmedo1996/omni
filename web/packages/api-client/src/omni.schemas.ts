@@ -3945,6 +3945,32 @@ export interface ReplaceCredentialsRequest {
   credentials: StringMap;
 }
 
+/**
+ * A provider a mailbox connects with (spec 0044).
+ */
+export type EmailOAuthProvider = typeof EmailOAuthProvider[keyof typeof EmailOAuthProvider];
+
+
+export const EmailOAuthProvider = {
+  google: 'google',
+  microsoft: 'microsoft',
+} as const;
+
+export interface EmailOAuthProviders {
+  /** The providers the installation offers; empty when none is configured. */
+  providers: EmailOAuthProvider[];
+}
+
+export interface StartEmailOAuthRequest {
+  /** The mailbox to reconnect, connected with the same provider. Without it, a new inbox is created. */
+  inbox_id?: string;
+}
+
+export interface EmailOAuthStart {
+  /** Where the browser goes to sign in at the provider. */
+  url: string;
+}
+
 export type HealthReasonCode = typeof HealthReasonCode[keyof typeof HealthReasonCode];
 
 
@@ -4730,6 +4756,15 @@ export type IfMatchParameterParameter = string;
 
 export type ListInboxesParams = {
   include_archived?: boolean;
+};
+
+export type FinishEmailOAuthParams = {
+  /** @maxLength 512 */
+  state?: string;
+  /** @maxLength 4096 */
+  code?: string;
+  /** @maxLength 256 */
+  error?: string;
 };
 
 export type ListInboxTemplatesParams = {

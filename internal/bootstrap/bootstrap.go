@@ -22,6 +22,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/automations"
 	"github.com/Olmedo1996/omni/internal/modules/channels"
 	"github.com/Olmedo1996/omni/internal/modules/channels/email"
+	"github.com/Olmedo1996/omni/internal/modules/channels/email/oauth"
 	"github.com/Olmedo1996/omni/internal/modules/channels/simulator"
 	"github.com/Olmedo1996/omni/internal/modules/channels/telegram"
 	"github.com/Olmedo1996/omni/internal/modules/channels/whatsapp"
@@ -114,6 +115,9 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	inb := inboxes.New(inboxes.Deps{
 		Pool: pool, Logger: logger, Tenancy: ten, Identity: ident, Integrations: integ, Limiter: limiter,
 	})
+	if cfg.Email.Enabled {
+		inb.UseEmailOAuth(emailOAuthApps{providers: emailOAuthProviders(cfg)}, cfg.Auth.PublicOrigin())
+	}
 	con := contacts.New(contacts.Deps{
 		Pool: pool, Logger: logger, Identity: ident, Limiter: limiter,
 		Connections: contactConnections{integrations: integ, inboxes: inb}, CursorSecret: cfg.Auth.Secret,
@@ -287,7 +291,8 @@ func buildIntegrations(cfg config.Config, pool *pgxpool.Pool, infra Infra, logge
 		}
 	}
 	if cfg.Email.Enabled {
-		if err := m.Register(email.Provider{Net: emailNetwork(cfg)}); err != nil {
+		ps := emailOAuthProviders(cfg)
+		if err := m.Register(email.Provider{Net: emailNetwork(cfg), OAuth: oauth.Servers(ps), Tokens: newEmailTokens(cfg, m)}); err != nil {
 			return nil, fmt.Errorf("bootstrap: %w", err)
 		}
 	}
@@ -322,7 +327,7 @@ func deliverers(cfg config.Config, integ *integrations.Module, att *attachments.
 		d[telegram.Key] = telegramDeliverer{integrations: integ, api: telegramClient(cfg), files: att}
 	}
 	if cfg.Email.Enabled {
-		d[email.Key] = emailDeliverer{integrations: integ, net: emailNetwork(cfg), files: att}
+		d[email.Key] = emailDeliverer{integrations: integ, net: emailNetwork(cfg), files: att, tokens: newEmailTokens(cfg, integ)}
 	}
 	return d
 }
@@ -405,6 +410,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 		return jobs.Config{}, err
 	}
 	inb := inboxes.New(inboxes.Deps{Pool: pool, Logger: logger, Tenancy: ten, Identity: ident, Integrations: integ})
+	inb.AddWorkers(ws) // spec 0044: the daily purge of mailbox sign-in attempts
 	con := contacts.New(contacts.Deps{
 		Pool: pool, Logger: logger, Identity: ident,
 		Connections: contactConnections{integrations: integ, inboxes: inb}, CursorSecret: cfg.Auth.Secret,
@@ -507,7 +513,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	periodic := slices.Concat(identity.PeriodicJobs(), channels.PeriodicJobs(), sso.PeriodicJobs(), replies.PeriodicJobs(), contacts.PeriodicJobs(),
 		conversations.PeriodicJobs(), assignments.PeriodicJobs(), webchat.PeriodicJobs(), attachments.PeriodicJobs(),
 		notifications.PeriodicJobs(), automations.PeriodicJobs(), analytics.PeriodicJobs(), sla.PeriodicJobs(), ai.PeriodicJobs(),
-		knowledge.PeriodicJobs(), csat.PeriodicJobs(), outhooks.PeriodicJobs())
+		knowledge.PeriodicJobs(), csat.PeriodicJobs(), outhooks.PeriodicJobs(), inboxes.PeriodicJobs())
 	if cfg.HealthChecksEnabled {
 		periodic = slices.Concat(periodic, integrations.PeriodicJobs())
 	}

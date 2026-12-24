@@ -31,6 +31,10 @@ func Configure(c *config.Config) {
 	}
 	configureNotifications(c)
 	configureAI(c)
+	// Spec 0044: both mailbox providers offered, pointed at a fake nobody calls (starting a
+	// sign-in reaches no provider).
+	c.Email.AllowPrivateNetwork = true
+	c.Email.OAuth = config.EmailOAuth{DevURL: "http://127.0.0.1:9", DevIMAP: "127.0.0.1:9", DevSMTP: "127.0.0.1:9"}
 }
 
 var (

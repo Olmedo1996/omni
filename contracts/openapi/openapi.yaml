@@ -210,6 +210,12 @@ paths:
     $ref: "./paths/inboxes.yaml#/reconnectInbox"
   /api/v1/inboxes/{id}/credentials:
     $ref: "./paths/inboxes.yaml#/inboxCredentials"
+  /api/v1/email-oauth/providers:
+    $ref: "./paths/inboxes.yaml#/emailOAuthProviders"
+  /api/v1/email-oauth/{provider}/start:
+    $ref: "./paths/inboxes.yaml#/emailOAuthStart"
+  /api/v1/email-oauth/{provider}/callback:
+    $ref: "./paths/inboxes.yaml#/emailOAuthCallback"
   /api/v1/inboxes/{id}/webhook-registration:
     $ref: "./paths/inboxes.yaml#/inboxWebhookRegistration"
   /api/v1/inboxes/{id}/health:
