@@ -87,23 +87,23 @@ func (HealthRepo) ClaimCheck(ctx context.Context, tenant, id uuid.UUID, now, sta
 }
 
 // SaveHealth implements app.HealthRepository.
-func (HealthRepo) SaveHealth(ctx context.Context, h app.HealthSave) (bool, error) {
+func (HealthRepo) SaveHealth(ctx context.Context, h app.HealthSave) (saved, again bool, err error) {
 	reasons := h.Reasons
 	if reasons == nil {
 		reasons = []domain.Reason{}
 	}
 	rs, err := json.Marshal(reasons)
 	if err != nil {
-		return false, errors.New("integrations: cannot encode health reasons")
+		return false, false, errors.New("integrations: cannot encode health reasons")
 	}
 	flags, details := []byte("{}"), []byte("{}")
 	if h.Report != nil {
 		if flags, err = json.Marshal(h.Report); err != nil {
-			return false, errors.New("integrations: cannot encode health flags")
+			return false, false, errors.New("integrations: cannot encode health flags")
 		}
 		if len(h.Report.Details) > 0 {
 			if details, err = json.Marshal(h.Report.Details); err != nil {
-				return false, errors.New("integrations: cannot encode health details")
+				return false, false, errors.New("integrations: cannot encode health details")
 			}
 		}
 	}
@@ -111,15 +111,21 @@ func (HealthRepo) SaveHealth(ctx context.Context, h app.HealthSave) (bool, error
 	if h.Notified != "" {
 		notified = ptr(string(h.Notified))
 	}
-	n, err := run(ctx, "save health", func(ctx context.Context, q *sqlcgen.Queries) (int64, error) {
+	again, err = run(ctx, "save health", func(ctx context.Context, q *sqlcgen.Queries) (bool, error) {
 		return q.SaveHealth(ctx, sqlcgen.SaveHealthParams{
 			State: string(h.State), Reasons: rs, Provider: details, ProviderFlags: flags, CheckedAt: h.CheckedAt,
-			Now: h.Now, NextCheckAt: h.NextCheckAt, UnknownStreak: int16(min(h.UnknownStreak, 1000)), //nolint:gosec // capped
+			Now: h.Now, NextCheckAt: h.NextCheckAt, ReadNextCheckAt: h.ReadNextCheckAt, UnknownStreak: int16(min(h.UnknownStreak, 1000)), //nolint:gosec // capped
 			NotifiedState: notified, AlertedProblem: h.AlertedProblem,
 			TenantID: h.TenantID, ConnectionID: h.ConnectionID, Claimed: h.Claimed,
 		})
 	})
-	return n == 1, err
+	switch {
+	case errors.Is(err, domain.ErrNotFound):
+		return false, false, nil
+	case err != nil:
+		return false, false, err
+	}
+	return true, again, nil
 }
 
 // ReleaseClaim implements app.HealthRepository.

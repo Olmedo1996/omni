@@ -27,6 +27,14 @@ var (
 // the job is cancelled without retries.
 var ErrJobTenantMismatch = errors.New("integrations: job tenant does not match its args")
 
+// ErrCheckBusy means another check of the connection holds the claim: a check that was
+// asked waits for it, the others leave the work to it.
+var ErrCheckBusy = errors.New("integrations: another check of the connection is running")
+
+// ErrCheckAgain means a check was asked while this one ran ("check now", new credentials):
+// the job runs once more instead of leaving that check to the hourly scheduler.
+var ErrCheckAgain = errors.New("integrations: a check was asked while one ran")
+
 // HealthRow is the stored health of a connection, as a check claims it.
 type HealthRow struct {
 	State   domain.HealthState
@@ -50,10 +58,13 @@ type HealthSave struct {
 	Report                 *domain.HealthReport
 	CheckedAt              *time.Time
 	NextCheckAt            time.Time
-	UnknownStreak          int
-	Notified               domain.HealthState
-	AlertedProblem         bool
-	Now                    time.Time
+	// ReadNextCheckAt is next_check_at as the claim read it: a newer value is a check asked
+	// meanwhile, which the save keeps.
+	ReadNextCheckAt time.Time
+	UnknownStreak   int
+	Notified        domain.HealthState
+	AlertedProblem  bool
+	Now             time.Time
 }
 
 // StoredHealth is the health of a connection as the API shows it.
@@ -106,8 +117,9 @@ type HealthRepository interface {
 	// ClaimCheck takes the check of a connection; false when another holds a claim newer
 	// than staleBefore.
 	ClaimCheck(ctx context.Context, tenant, id uuid.UUID, now, staleBefore time.Time) (HealthRow, bool, error)
-	// SaveHealth stores a result; false when the claim was taken over meanwhile.
-	SaveHealth(ctx context.Context, h HealthSave) (bool, error)
+	// SaveHealth stores a result; saved is false when the claim was taken over meanwhile,
+	// again is true when a check was asked while this one ran.
+	SaveHealth(ctx context.Context, h HealthSave) (saved, again bool, err error)
 	ReleaseClaim(ctx context.Context, tenant, id uuid.UUID, claimed time.Time) error
 	// GetHealth returns domain.ErrNotFound when the connection has no health yet.
 	GetHealth(ctx context.Context, tenant, id uuid.UUID) (StoredHealth, error)
@@ -158,9 +170,11 @@ type HealthAlerts interface {
 	HealthChangedTx(ctx context.Context, a Alert) error
 }
 
-// HealthJobs enqueues the check of a connection in the transaction of ctx.
+// HealthJobs enqueues the check of a connection in the transaction of ctx. asked is when a
+// check was asked ("check now", new credentials, a new webhook): such a job is its own,
+// never taken for one already running; zero for the scheduler's.
 type HealthJobs interface {
-	EnqueueHealthCheck(ctx context.Context, tenant, connection uuid.UUID) error
+	EnqueueHealthCheck(ctx context.Context, tenant, connection uuid.UUID, asked time.Time) error
 }
 
 // HealthDeps are the ports of spec 0023, wired after the modules they adapt exist.
@@ -216,11 +230,16 @@ func (s *Service) CheckConnection(ctx context.Context, tenant, id uuid.UUID) err
 			return nil
 		}
 		row, claimed, err = s.d.Health.ClaimCheck(ctx, tenant, id, now, now.Add(-domain.CheckClaimTTL))
-		if err != nil || !claimed {
+		if err != nil {
 			return err
 		}
+		if !claimed {
+			return ErrCheckBusy
+		}
 		conn = c
-		if row.NextCheckAt.After(now) || c.CredentialsState != domain.CredentialsOK {
+		// A check asked by another request can commit with a time later than now, taken
+		// before this transaction began: compare with a time taken after the claim read it.
+		if row.NextCheckAt.After(s.now()) || c.CredentialsState != domain.CredentialsOK {
 			return nil
 		}
 		p, ok := s.d.Registry.Lookup(c.Provider)
@@ -247,7 +266,7 @@ func (s *Service) CheckConnection(ctx context.Context, tenant, id uuid.UUID) err
 		url, checker, version = s.WebhookURL(c.Provider, string(token)), hc, sealed.Version
 		return nil
 	})
-	if err != nil || !claimed {
+	if err != nil {
 		return err
 	}
 
@@ -277,7 +296,10 @@ func (s *Service) CheckConnection(ctx context.Context, tenant, id uuid.UUID) err
 		healthChecks.Add(ctx, 1, metric.WithAttributes(attribute.String("provider", conn.Provider), attribute.String("result", "skipped")))
 	}
 
-	var alert *Alert
+	var (
+		alert *Alert
+		again bool
+	)
 	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
 		if rejected {
 			if _, err := s.d.Repo.MarkCredentialsInvalid(ctx, tenant, id, version, now); err != nil {
@@ -298,7 +320,7 @@ func (s *Service) CheckConnection(ctx context.Context, tenant, id uuid.UUID) err
 		}
 		save := HealthSave{
 			TenantID: tenant, ConnectionID: id, Claimed: row.Claimed, Report: row.Report, CheckedAt: row.CheckedAt,
-			NextCheckAt: row.NextCheckAt, UnknownStreak: row.UnknownStreak, Notified: row.Notified,
+			NextCheckAt: row.NextCheckAt, ReadNextCheckAt: row.NextCheckAt, UnknownStreak: row.UnknownStreak, Notified: row.Notified,
 			AlertedProblem: row.AlertedProblem, Now: now,
 		}
 		switch {
@@ -338,11 +360,12 @@ func (s *Service) CheckConnection(ctx context.Context, tenant, id uuid.UUID) err
 				}
 			}
 		}
-		ok, err := s.d.Health.SaveHealth(ctx, save)
+		ok, more, err := s.d.Health.SaveHealth(ctx, save)
 		if err != nil || !ok {
 			alert = nil
 			return err
 		}
+		again = more
 		if _, err := s.d.Health.ClearPreviousToken(ctx, tenant, id, now, false); err != nil {
 			return err
 		}
@@ -362,6 +385,9 @@ func (s *Service) CheckConnection(ctx context.Context, tenant, id uuid.UUID) err
 			slog.String("state", string(alert.State)), slog.String("email", emailLabel(alert.Email)),
 			slog.String("tenant_id", tenant.String()), slog.String("connection_id", id.String()),
 			slog.String("provider", conn.Provider))
+	}
+	if again {
+		return ErrCheckAgain
 	}
 	return nil
 }
@@ -404,7 +430,7 @@ func (s *Service) ScheduleHealthChecks(ctx context.Context) (int, error) {
 				return err
 			}
 			for _, id := range ids {
-				if err := s.health.Jobs.EnqueueHealthCheck(ctx, t, id); err != nil {
+				if err := s.health.Jobs.EnqueueHealthCheck(ctx, t, id, time.Time{}); err != nil {
 					return err
 				}
 			}
@@ -515,7 +541,7 @@ func (s *Service) RequestCheckTx(ctx context.Context, id uuid.UUID) error {
 		}
 		return &CheckTooSoonError{RetryAfter: wait.Round(time.Second)}
 	}
-	return s.health.Jobs.EnqueueHealthCheck(ctx, tenant, id)
+	return s.health.Jobs.EnqueueHealthCheck(ctx, tenant, id, now)
 }
 
 // queueCheckTx makes the next check ask the provider, without the limit of "check now":
@@ -525,10 +551,11 @@ func (s *Service) queueCheckTx(ctx context.Context, tenant, id uuid.UUID) error 
 	if !s.healthReady() {
 		return nil
 	}
-	if err := s.d.Health.QueueCheck(ctx, tenant, id, s.now()); err != nil {
+	now := s.now()
+	if err := s.d.Health.QueueCheck(ctx, tenant, id, now); err != nil {
 		return err
 	}
-	return s.health.Jobs.EnqueueHealthCheck(ctx, tenant, id)
+	return s.health.Jobs.EnqueueHealthCheck(ctx, tenant, id, now)
 }
 
 // Rotated is the result of a rotation of the webhook token.

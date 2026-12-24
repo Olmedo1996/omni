@@ -21,11 +21,14 @@ import (
 // scheduler pass takes over.
 const CheckMaxAttempts = 3
 
-// CheckConnectionArgs enqueue the health check of one connection: ids only. Unique per
-// connection while not finished, so a connection is never checked twice at once.
+// CheckConnectionArgs enqueue the health check of one connection: ids only. The
+// scheduler's checks are unique per connection while not finished. A check that was asked
+// carries when (Asked) and is its own job: taken for a running one, it was lost when that
+// one had already read the connection. The claim keeps two checks from running at once.
 type CheckConnectionArgs struct {
 	Tenant       uuid.UUID `json:"tenant_id" river:"unique"`
 	ConnectionID uuid.UUID `json:"connection_id" river:"unique"`
+	Asked        time.Time `json:"asked_at,omitzero" river:"unique"`
 }
 
 var _ jobs.TenantArgs = CheckConnectionArgs{}
@@ -58,11 +61,11 @@ type Enqueuer struct{ Jobs Inserter }
 var _ app.HealthJobs = Enqueuer{}
 
 // EnqueueHealthCheck inserts the check of a connection in the transaction of ctx.
-func (e Enqueuer) EnqueueHealthCheck(ctx context.Context, tenant, connection uuid.UUID) error {
+func (e Enqueuer) EnqueueHealthCheck(ctx context.Context, tenant, connection uuid.UUID, asked time.Time) error {
 	if e.Jobs == nil {
 		return errors.New("integrations: no jobs client to enqueue the health check")
 	}
-	_, err := e.Jobs.InsertTx(ctx, CheckConnectionArgs{Tenant: tenant, ConnectionID: connection}, nil)
+	_, err := e.Jobs.InsertTx(ctx, CheckConnectionArgs{Tenant: tenant, ConnectionID: connection, Asked: asked.UTC()}, nil)
 	return err
 }
 
@@ -81,8 +84,17 @@ type checkWorker struct {
 // Work checks the connection. A job whose company does not match its args is cancelled.
 func (w *checkWorker) Work(ctx context.Context, job *river.Job[CheckConnectionArgs]) error {
 	err := w.c.CheckConnection(ctx, job.Args.Tenant, job.Args.ConnectionID)
-	if errors.Is(err, app.ErrJobTenantMismatch) {
+	switch {
+	case errors.Is(err, app.ErrJobTenantMismatch):
 		return river.JobCancel(err)
+	case errors.Is(err, app.ErrCheckAgain):
+		// A check was asked while this one ran and may have been taken for it: run again.
+		return river.JobSnooze(time.Second)
+	case errors.Is(err, app.ErrCheckBusy):
+		if job.Args.Asked.IsZero() {
+			return nil // the running check does the scheduler's work
+		}
+		return river.JobSnooze(time.Second) // an asked check waits for the running one
 	}
 	return err
 }
