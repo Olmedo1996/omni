@@ -1,6 +1,6 @@
 # 0039 · Rediseño de la bandeja
 
-**Estado:** Draft · **Módulo dueño:** web (conversations), con cambios pequeños en conversations y channels · **Fecha:** 2026-12-24
+**Estado:** Approved · **Módulo dueño:** web (conversations), con cambios pequeños en conversations y channels · **Fecha:** 2026-12-24
 
 ## 1. Problema
 La bandeja funciona, pero se ve simple al lado de Chatwoot y libredesk ([investigación](../../docs/research/inbox-ui-chatwoot-libredesk.md)):
@@ -18,14 +18,15 @@ Diego pidió (2026-12-24) un diseño como libredesk (fork `pdf3rn/libredesk`) co
 ### Objetivos
 1. **Sistema visual:** fondo `canvas` detrás de los paneles, roles tipográficos, ritmo de 4 px, radios y sombras como en `DESIGN.md` de libredesk, en claro y oscuro.
 2. **Lista:** fila activa con barra a la izquierda, número de no leídos, tiempo esperando, "escribiendo…" en la vista previa, asunto en correo, menú contextual con las acciones de la fila y la casilla de selección en el lugar del avatar.
-3. **Hilo:** separadores de día fijos al hacer scroll, mensajes agrupados por autor (5 minutos), avatar en el primero del grupo, eventos de la conversación en línea, notas internas con su tinte, acciones al pasar el ratón (copiar, citar, guardar como respuesta predefinida).
+3. **Hilo:** separadores de día fijos al hacer scroll, mensajes agrupados por autor (5 minutos), avatar en el primero del grupo, eventos de la conversación en línea, notas internas con su tinte, acciones al pasar el ratón (copiar, guardar como respuesta predefinida).
 4. **Cuadro de respuesta:** editor con formato (negrita, cursiva, tachado, código, listas, enlaces), limitado a lo que el canal puede enviar; borrador por conversación; barra con adjuntos, emoji, respuestas predefinidas y un hueco para la IA.
 5. **Panel:** secciones plegables (contacto, atributos, conversación, conversaciones anteriores, participantes, notas) cuyo estado se recuerda por persona.
 6. **Estados:** vacío, cargando, error y sin conexión con el mismo diseño en todas las pantallas de la bandeja.
 7. **Formato por canal en el servidor:** el mensaje se guarda en Markdown y se convierte al enviar (WhatsApp, Telegram, correo, chat web).
 
 ### No objetivos
-- Funciones de IA (spec 0040), reacciones, edición o borrado de mensajes enviados, mensajes programados, grabar audio, traducción.
+- Funciones de IA (spec 0040), reacciones, citar un mensaje al responder, edición o borrado de mensajes enviados, mensajes programados, grabar audio, traducción. Citar y reaccionar necesitan guardar el id del mensaje en el proveedor y van juntos en su propia spec.
+- Fotos de perfil de los contactos (necesitan descargarlas y guardarlas): avatares con iniciales.
 - Reordenar las secciones del panel arrastrando (Chatwoot lo permite; se deja para después).
 - Rediseñar ajustes, informes o contactos: solo la bandeja. Los tokens nuevos sí se aplican a toda la app.
 - Densidad configurable (compacta/cómoda).
@@ -117,13 +118,15 @@ Sin permisos nuevos. Cada acción del menú contextual y del hilo usa el permiso
 ## 14. Clarificaciones
 - P: ¿Referencia de diseño? → R: libredesk del fork `pdf3rn/libredesk` y lo mejor de Chatwoot, sin sus errores frecuentes (Diego, 2026-12-24).
 - P: ¿Orden? → R: rediseño de la bandeja antes que la IA (Diego, 2026-12-24).
+- P: ¿Quién aprueba las preguntas abiertas? → R: Diego pidió que revise y apruebe yo mis recomendaciones y siga a desarrollo (2026-12-24). Revisadas el mismo día:
+  1. Límite del paquete inicial: se sube a 300 KB con la ADR 0048, y el editor con formato se carga solo al abrir una conversación.
+  2. Editor: Lexical 0.54 (MIT), cargado a demanda (ADR 0048).
+  3. Formato guardado: Markdown limitado (negrita, cursiva, tachado, código, bloque de código, listas, enlaces; sin encabezados, imágenes ni tablas). La conversión por canal se hace en el servidor con goldmark (MIT, ADR 0048).
+  4. Fuente: Geist (OFL-1.1) servida por nosotros como archivo aparte.
+  5. Avatares: **ajustada**. Iniciales con un color estable por contacto. La foto de Telegram queda fuera: obliga a descargar y guardar imágenes, y no hay equivalente en WhatsApp Cloud API.
+  6. Eventos en el hilo: todos, en una línea pequeña, con el interruptor "Mostrar actividad" (guardado en el navegador, activado por defecto).
+  7. Acciones sobre un mensaje: **ajustada**. Copiar y guardar como respuesta predefinida. Citar queda para la spec de reacciones, porque las dos necesitan guardar el id del mensaje en el proveedor.
+  8. Borradores: en el navegador, por persona y conversación, durante 7 días.
 
 ## 15. Preguntas abiertas
-1. **Límite del paquete inicial.** Está en 250,0 KB con 43 bytes libres. Recomiendo subirlo a 300 KB con una ADR y cargar el editor con formato solo al abrir una conversación. Alternativa: mantener 250 KB y mover más pantallas a carga diferida.
-2. **Librería del editor.** Recomiendo Lexical (MIT, de Meta, unos 30 KB comprimido con lo que usamos). Alternativas: TipTap/ProseMirror como libredesk y Chatwoot (unos 90 KB), o seguir con `textarea` y una barra que inserta Markdown (0 KB, pero sin vista con formato). Necesita ADR.
-3. **Formato guardado.** Recomiendo Markdown limitado y conversión en el servidor por canal. Alternativa: guardar HTML como libredesk.
-4. **Fuente.** Recomiendo Geist servida por nosotros (archivo aparte, no cuenta en el paquete JS), como libredesk. Alternativa: seguir con la fuente del sistema.
-5. **Avatares.** Recomiendo iniciales con un color estable por contacto, y la foto de Telegram cuando el bot puede leerla. Sin Gravatar, porque manda el correo del cliente a un tercero.
-6. **Eventos en el hilo.** Recomiendo mostrarlos todos en una línea pequeña, con un interruptor "Mostrar actividad" en el menú del hilo. Alternativa: solo asignación y estado.
-7. **Acciones sobre un mensaje.** Recomiendo copiar, citar (responder a ese mensaje en WhatsApp y Telegram, que lo admiten) y guardar como respuesta predefinida. Editar, borrar y reaccionar quedan para la spec de reacciones.
-8. **Borradores.** Recomiendo guardarlos en el navegador por persona y conversación, durante 7 días. Alternativa: en el servidor para verlos en otro dispositivo.
+Ninguna.
