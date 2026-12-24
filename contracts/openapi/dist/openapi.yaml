@@ -372,6 +372,189 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/me/passkeys:
+    get:
+      operationId: listPasskeys
+      summary: Passkeys
+      description: The passkeys of the current user (spec 0046), oldest first.
+      tags:
+        - identity
+      responses:
+        '200':
+          description: The passkeys.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      operationId: addPasskey
+      summary: Add a passkey
+      description: Stores the credential the browser created for the options of startPasskeyRegistration, and emails a notice. Requires X-CSRF-Token.
+      tags:
+        - identity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddPasskeyRequest'
+      responses:
+        '201':
+          description: The new passkey.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Passkey'
+        '401':
+          description: Not signed in, or the answer does not verify or its token expired (code passkey_invalid).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          description: The authenticator did not verify the person (code user_verification_required), or an invalid field.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/me/passkeys/options:
+    post:
+      operationId: startPasskeyRegistration
+      summary: Start adding a passkey
+      description: Checks the current password and returns the options for navigator.credentials.create, excluding the passkeys the user has. Requires X-CSRF-Token.
+      tags:
+        - identity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasskeyRegistrationRequest'
+      responses:
+        '200':
+          description: The options and their token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyOptions'
+        '401':
+          description: Not signed in, or wrong password (code invalid_credentials).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/me/passkeys/{id}:
+    patch:
+      operationId: renamePasskey
+      summary: Rename a passkey
+      description: Requires X-CSRF-Token.
+      tags:
+        - identity
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RenamePasskeyRequest'
+      responses:
+        '200':
+          description: The renamed passkey.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Passkey'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No passkey of the current user with this id (code not_found).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/me/passkeys/{id}/remove:
+    post:
+      operationId: removePasskey
+      summary: Remove a passkey
+      description: Needs the current password. Requires X-CSRF-Token.
+      tags:
+        - identity
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RemovePasskeyRequest'
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in, or wrong password (code invalid_credentials).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: No passkey of the current user with this id (code not_found).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: A company of the user requires two steps and this passkey is the last way to give them (code last_factor).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/me/mfa:
     get:
       operationId: getMFA
@@ -688,7 +871,7 @@ paths:
     post:
       operationId: loginMFA
       summary: Second step of a login
-      description: Finishes a login with the code of the authenticator app or a backup code, and sets the session cookies like login. In mode enroll the code confirms the app just set up and the backup codes come back once (spec 0036).
+      description: Finishes a login with the code of the authenticator app, a backup code or a passkey (spec 0046, the answer to startPasskeyLogin with this challenge), and sets the session cookies like login. In mode enroll the code confirms the app just set up and the backup codes come back once (spec 0036).
       tags:
         - identity
       requestBody:
@@ -705,7 +888,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/LoginMFAResult'
         '401':
-          description: Wrong code (code invalid_mfa_code), or the challenge is unknown, used, expired, out of tries or of a password that changed (code mfa_challenge_expired), so sign in again.
+          description: Wrong code (code invalid_mfa_code), a passkey answer that does not verify (code passkey_invalid), or the challenge is unknown, used, expired, out of tries or of a password that changed (code mfa_challenge_expired), so sign in again.
           content:
             application/problem+json:
               schema:
@@ -746,6 +929,86 @@ paths:
                 $ref: '#/components/schemas/Problem'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/auth/passkey:
+    post:
+      operationId: loginPasskey
+      summary: Sign in with a passkey
+      description: Opens a session with the passkey the browser returned, without email nor password; it counts as two steps. Sets the cookies like login.
+      tags:
+        - identity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasskeyAnswer'
+      responses:
+        '200':
+          description: 'Logged in: the user, with the session and CSRF cookies.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          description: The answer does not verify, its token expired, or the passkey is unknown (code passkey_invalid).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: The email is not verified (code email_not_verified), or the CSRF check failed (code csrf_failed).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: The authenticator did not verify the person (code user_verification_required).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/auth/passkey/options:
+    post:
+      operationId: startPasskeyLogin
+      summary: Start signing in with a passkey
+      description: Returns the options for navigator.credentials.get. Without a challenge any passkey of this site works (loginPasskey); with the challenge of a second step only the person's (loginMFA with passkey).
+      tags:
+        - identity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasskeyLoginOptionsRequest'
+      responses:
+        '200':
+          description: The options and their token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PasskeyOptions'
+        '401':
+          description: The challenge is unknown, expired or not in mode verify (code mfa_challenge_expired).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: The person of the challenge has no passkey (code not_found).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '503':
@@ -14971,6 +15234,89 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TrustedDevice'
+    Passkey:
+      type: object
+      description: A passkey of the current user (spec 0046).
+      required:
+        - id
+        - name
+        - created_at
+        - synced
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 60
+        created_at:
+          type: string
+          format: date-time
+        last_used_at:
+          type: string
+          format: date-time
+        synced:
+          type: boolean
+          description: The passkey lives in a password manager or a phone account that copies it to other devices.
+    PasskeyList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Passkey'
+    AddPasskeyRequest:
+      type: object
+      required:
+        - token
+        - credential
+      properties:
+        token:
+          type: string
+        credential:
+          type: object
+          additionalProperties: true
+        name:
+          type: string
+          maxLength: 60
+    PasskeyRegistrationRequest:
+      type: object
+      required:
+        - password
+      properties:
+        password:
+          type: string
+          description: The current password.
+    PasskeyOptions:
+      type: object
+      description: What navigator.credentials needs, and the token to send back with the browser's answer (valid 5 minutes, once).
+      required:
+        - token
+        - options
+      properties:
+        token:
+          type: string
+        options:
+          type: object
+          additionalProperties: true
+          description: PublicKeyCredentialCreationOptions or PublicKeyCredentialRequestOptions as JSON (binary fields in base64url), under publicKey.
+    RenamePasskeyRequest:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          maxLength: 60
+    RemovePasskeyRequest:
+      type: object
+      required:
+        - password
+      properties:
+        password:
+          type: string
     MFAStatus:
       type: object
       required:
@@ -14986,6 +15332,9 @@ components:
           description: A setup was started and no code confirmed it yet.
         backup_codes_left:
           type: integer
+        passkeys:
+          type: integer
+          description: How many passkeys the person has (spec 0046); one gives the two steps a company requires.
         required_by:
           type: array
           description: Ids of the person's companies that require two-step sign-in.
@@ -15057,7 +15406,25 @@ components:
           enum:
             - verify
             - enroll
-          description: verify asks a code of the app; enroll sets the app up first because a company of the person requires two-step sign-in.
+          description: verify asks a code of the app or a passkey; enroll sets the app up first because a company of the person requires two-step sign-in.
+        has_app:
+          type: boolean
+          description: In mode verify, the person has the authenticator app (a code or a backup code works).
+        has_passkey:
+          type: boolean
+          description: In mode verify, the person has a passkey (spec 0046); ask one with startPasskeyLogin and the challenge.
+    PasskeyAnswer:
+      type: object
+      description: The browser's answer to a ceremony (PublicKeyCredential.toJSON()) with its token.
+      required:
+        - token
+        - credential
+      properties:
+        token:
+          type: string
+        credential:
+          type: object
+          additionalProperties: true
     LoginMFARequest:
       type: object
       required:
@@ -15074,6 +15441,8 @@ components:
         remember_device:
           type: boolean
           description: Remember this browser for 30 days, so the password alone signs in on it (spec 0046). Sets the remembered-device cookie.
+        passkey:
+          $ref: '#/components/schemas/PasskeyAnswer'
     LoginMFAResult:
       type: object
       description: 'Logged in: the user, and the backup codes when the step set the app up (shown once).'
@@ -15093,6 +15462,12 @@ components:
       properties:
         challenge:
           type: string
+    PasskeyLoginOptionsRequest:
+      type: object
+      properties:
+        challenge:
+          type: string
+          description: The challenge of a second step, to ask a passkey of that person; empty asks a passkey of anyone (sign in without email).
     ProviderCapabilities:
       type: object
       description: What the channel supports (spec 0020). The interface adapts to these, never to the provider key.

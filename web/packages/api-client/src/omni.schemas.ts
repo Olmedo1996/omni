@@ -3883,11 +3883,67 @@ export interface TrustedDeviceList {
   items: TrustedDevice[];
 }
 
+/**
+ * A passkey of the current user (spec 0046).
+ */
+export interface Passkey {
+  id: string;
+  /** @maxLength 60 */
+  name: string;
+  created_at: string;
+  last_used_at?: string;
+  /** The passkey lives in a password manager or a phone account that copies it to other devices. */
+  synced: boolean;
+}
+
+export interface PasskeyList {
+  items: Passkey[];
+}
+
+export type AddPasskeyRequestCredential = { [key: string]: unknown };
+
+export interface AddPasskeyRequest {
+  token: string;
+  credential: AddPasskeyRequestCredential;
+  /** @maxLength 60 */
+  name?: string;
+}
+
+export interface PasskeyRegistrationRequest {
+  /** The current password. */
+  password: string;
+}
+
+/**
+ * PublicKeyCredentialCreationOptions or PublicKeyCredentialRequestOptions as JSON (binary fields in base64url), under publicKey.
+ */
+export type PasskeyOptionsOptions = { [key: string]: unknown };
+
+/**
+ * What navigator.credentials needs, and the token to send back with the browser's answer (valid 5 minutes, once).
+ */
+export interface PasskeyOptions {
+  token: string;
+  /** PublicKeyCredentialCreationOptions or PublicKeyCredentialRequestOptions as JSON (binary fields in base64url), under publicKey. */
+  options: PasskeyOptionsOptions;
+}
+
+export interface RenamePasskeyRequest {
+  /** @maxLength 60 */
+  name: string;
+}
+
+export interface RemovePasskeyRequest {
+  password: string;
+}
+
 export interface MFAStatus {
   enabled: boolean;
   /** A setup was started and no code confirmed it yet. */
   pending: boolean;
   backup_codes_left: number;
+  /** How many passkeys the person has (spec 0046); one gives the two steps a company requires. */
+  passkeys?: number;
   /** Ids of the person's companies that require two-step sign-in. */
   required_by: string[];
 }
@@ -3920,7 +3976,7 @@ export interface BackupCodes {
 }
 
 /**
- * verify asks a code of the app; enroll sets the app up first because a company of the person requires two-step sign-in.
+ * verify asks a code of the app or a passkey; enroll sets the app up first because a company of the person requires two-step sign-in.
  */
 export type LoginChallengeMode = typeof LoginChallengeMode[keyof typeof LoginChallengeMode];
 
@@ -3936,8 +3992,22 @@ export const LoginChallengeMode = {
 export interface LoginChallenge {
   /** Single-use token of the second step; valid 5 minutes and 5 tries. */
   challenge: string;
-  /** verify asks a code of the app; enroll sets the app up first because a company of the person requires two-step sign-in. */
+  /** verify asks a code of the app or a passkey; enroll sets the app up first because a company of the person requires two-step sign-in. */
   mode: LoginChallengeMode;
+  /** In mode verify, the person has the authenticator app (a code or a backup code works). */
+  has_app?: boolean;
+  /** In mode verify, the person has a passkey (spec 0046); ask one with startPasskeyLogin and the challenge. */
+  has_passkey?: boolean;
+}
+
+export type PasskeyAnswerCredential = { [key: string]: unknown };
+
+/**
+ * The browser's answer to a ceremony (PublicKeyCredential.toJSON()) with its token.
+ */
+export interface PasskeyAnswer {
+  token: string;
+  credential: PasskeyAnswerCredential;
 }
 
 export interface LoginMFARequest {
@@ -3948,6 +4018,7 @@ export interface LoginMFARequest {
   backup_code?: string;
   /** Remember this browser for 30 days, so the password alone signs in on it (spec 0046). Sets the remembered-device cookie. */
   remember_device?: boolean;
+  passkey?: PasskeyAnswer;
 }
 
 /**
@@ -3960,6 +4031,11 @@ export interface LoginMFAResult {
 
 export interface LoginMFAEnrollRequest {
   challenge: string;
+}
+
+export interface PasskeyLoginOptionsRequest {
+  /** The challenge of a second step, to ask a passkey of that person; empty asks a passkey of anyone (sign in without email). */
+  challenge?: string;
 }
 
 /**

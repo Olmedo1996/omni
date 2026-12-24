@@ -77,7 +77,9 @@ DELETE FROM mfa_challenges WHERE expires_at < @now::timestamptz;
 
 -- name: ListMFAEnabled :many
 -- Which of ids have two-step sign-in on (the members list of an admin).
-SELECT user_id FROM user_mfa WHERE user_id = ANY(@user_ids::uuid[]) AND enabled_at IS NOT NULL;
+SELECT user_id FROM user_mfa WHERE user_id = ANY(@user_ids::uuid[]) AND enabled_at IS NOT NULL
+UNION
+SELECT DISTINCT user_id FROM user_passkeys WHERE user_id = ANY(@user_ids::uuid[]);
 
 -- name: ListMFASecretsToReencrypt :many
 -- Secrets sealed with another key than the current one (re-encryption, spec 0023 §4).

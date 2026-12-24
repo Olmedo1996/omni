@@ -219,6 +219,9 @@ type MFAStatus struct {
 	Enabled         bool
 	Pending         bool
 	BackupCodesLeft int
+	// Passkeys counts the person's passkeys (spec 0046): one is enough for a company
+	// that requires two steps.
+	Passkeys int
 	// RequiredBy are the ids of the person's companies that require it.
 	RequiredBy []string
 }

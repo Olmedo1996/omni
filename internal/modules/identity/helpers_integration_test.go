@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"io"
 	"log/slog"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -21,6 +22,7 @@ import (
 	identitymail "github.com/Olmedo1996/omni/internal/modules/identity/adapters/mail"
 	"github.com/Olmedo1996/omni/internal/modules/identity/adapters/postgres"
 	"github.com/Olmedo1996/omni/internal/modules/identity/adapters/qr"
+	identitywebauthn "github.com/Olmedo1996/omni/internal/modules/identity/adapters/webauthn"
 	"github.com/Olmedo1996/omni/internal/modules/identity/app"
 	"github.com/Olmedo1996/omni/internal/modules/identity/domain"
 	"github.com/Olmedo1996/omni/internal/platform/credcrypt"
@@ -96,12 +98,23 @@ func newEnv(t *testing.T, mutate ...func(*app.Deps)) *env {
 		DummyHash: sync.OnceValue(func() string { return crypto.HashWith("dummy-password", crypto.DefaultParams) }), SignupEnabled: true,
 		PublicURL: "https://app.example.com", DevUserPassword: "omni-dev-password", LogKey: []byte("log-key"),
 		MFA: postgres.MFA{}, Keyring: testKeyring(t), QR: qr.SVG,
+		Passkeys: postgres.Passkeys{}, WebAuthn: testCeremonies(t),
 	}
 	for _, m := range mutate {
 		m(&e.deps)
 	}
 	e.svc = app.NewService(e.deps)
 	return e
+}
+
+// dashboard is the address the passkeys of the tests are bound to.
+const dashboard = "https://app.example.com"
+
+func testCeremonies(t *testing.T) app.WebAuthn {
+	t.Helper()
+	c, err := identitywebauthn.New(&url.URL{Scheme: "https", Host: "app.example.com"})
+	require.NoError(t, err)
+	return c
 }
 
 // user creates a user with a local identity directly in the database.

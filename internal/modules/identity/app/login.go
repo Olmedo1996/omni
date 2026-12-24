@@ -37,6 +37,10 @@ type LoginResult struct {
 	// ForgetDevice says to delete the cookie the browser sent, which no longer counts.
 	DeviceToken  string
 	ForgetDevice bool
+	// HasApp and HasPasskey say which second steps a challenge in mode verify accepts
+	// (spec 0046): a person with only passkeys has no code to type.
+	HasApp     bool
+	HasPasskey bool
 }
 
 // Login checks email and password and opens a new session (spec 0003 §4 "Login").
@@ -98,6 +102,7 @@ func (s *Service) attemptLogin(ctx context.Context, email, password string, c Cl
 	var user domain.User
 	var ident LocalIdentity
 	var mfa MFARecord
+	passkeys := 0
 	err := s.global(ctx, "login.read", func(ctx context.Context) error {
 		var err error
 		if user, err = s.d.Users.GetByEmail(ctx, email); err != nil {
@@ -106,7 +111,12 @@ func (s *Service) attemptLogin(ctx context.Context, email, password string, c Cl
 		if ident, err = s.d.Identities.GetLocal(ctx, user.ID); err != nil {
 			return err
 		}
-		mfa, _, err = s.d.MFA.Get(ctx, user.ID)
+		if mfa, _, err = s.d.MFA.Get(ctx, user.ID); err != nil {
+			return err
+		}
+		if s.d.Passkeys != nil {
+			passkeys, err = s.d.Passkeys.Count(ctx, user.ID)
+		}
 		return err
 	})
 	if errors.Is(err, domain.ErrUserNotFound) {
@@ -131,7 +141,7 @@ func (s *Service) attemptLogin(ctx context.Context, email, password string, c Cl
 	// Spec 0036: with two-step sign-in on, or a company that requires it, the password only
 	// opens the second step.
 	var mode domain.ChallengeMode
-	if mfa.Enabled {
+	if mfa.Enabled || passkeys > 0 {
 		mode = domain.ChallengeVerify
 	} else {
 		required, err := s.requiredBy(ctx, user.ID)
@@ -212,7 +222,7 @@ func (s *Service) attemptLogin(ctx context.Context, email, password string, c Cl
 		}
 	}
 	if mode != "" {
-		return LoginResult{User: user, Challenge: challenge, Mode: mode, ForgetDevice: forget}, nil
+		return LoginResult{User: user, Challenge: challenge, Mode: mode, ForgetDevice: forget, HasApp: mfa.Enabled, HasPasskey: passkeys > 0}, nil
 	}
 	return LoginResult{User: user, SessionID: sessionID, Token: token, TrustedDevice: device.ID != uuid.Nil}, nil
 }

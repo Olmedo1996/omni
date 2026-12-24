@@ -27,6 +27,7 @@ import { useForgetDevices, useTrustedDevices } from '../hooks/queries/use-truste
 import { formErrorMessage, toFieldMessages } from '../view-models/auth-error';
 import { timeZoneOptions, toSessionRows } from '../view-models/profile';
 import { MfaSection } from './mfa-section';
+import { PasskeysSection } from './passkeys-section';
 
 // The two-step sign-in texts (spec 0036) load with this lazy page.
 loadLazyTexts();
@@ -141,7 +142,8 @@ function SessionsSection({ timeZone }: { timeZone: string }) {
 function TrustedDevicesSection({ timeZone }: { timeZone: string }) {
   const { t, i18n } = useTranslation();
   const translate = useTranslateMessage();
-  const devices = useTrustedDevices(useMfaStatus().data?.enabled === true);
+  const status = useMfaStatus().data;
+  const devices = useTrustedDevices(status?.enabled === true || (status?.passkeys ?? 0) > 0);
   const forget = useForgetDevices();
   const [notice, setNotice] = useState('');
   const rows = useMemo<TrustedDeviceRow[]>(() => {
@@ -181,6 +183,7 @@ export function ProfilePage() {
       <ProfileSection user={user} />
       <PasswordSection />
       <MfaSection />
+      <PasskeysSection timeZone={user.timeZone} />
       <SsoLinksSection />
       <TrustedDevicesSection timeZone={user.timeZone} />
       <SessionsSection timeZone={user.timeZone} />

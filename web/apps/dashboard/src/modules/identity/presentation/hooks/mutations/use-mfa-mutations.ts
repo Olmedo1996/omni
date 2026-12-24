@@ -22,15 +22,25 @@ export function useMfaMutations() {
   };
 }
 
-/** Login: the second step and the setup a company requires. A session fills the user cache. */
+/**
+ * Login: the second step and the setup a company requires. A session fills the user cache. With a
+ * passkey (spec 0046) the browser answers a ceremony first; its answer is the factor.
+ */
 export function useMfaLogin() {
   const { mfa } = useContainer();
   const queryClient = useQueryClient();
   return {
     enrollStart: useMutation({ mutationFn: (challenge: string) => mfa.enrollStart(challenge) }),
     step: useMutation({
-      mutationFn: ({ challenge, factor, remember }: { challenge: string; factor: MfaFactor; remember?: boolean }) =>
-        mfa.loginStep(challenge, factor, remember),
+      mutationFn: async ({
+        challenge,
+        factor,
+        remember,
+      }: {
+        challenge: string;
+        factor: MfaFactor | 'passkey';
+        remember?: boolean;
+      }) => mfa.loginStep(challenge, factor === 'passkey' ? await mfa.passkeyFactor(challenge) : factor, remember),
       onSuccess: async ({ user }) => {
         await queryClient.cancelQueries({ queryKey: CURRENT_USER_QUERY_KEY });
         queryClient.setQueryData(CURRENT_USER_QUERY_KEY, user);

@@ -19,6 +19,10 @@ export interface LoginMfaStepProps {
   onCodeChange: (code: string) => void;
   backupCode: string;
   onBackupCodeChange: (code: string) => void;
+  /** Which second steps the person has (spec 0046): the app's code, a passkey, or both. */
+  hasApp: boolean;
+  hasPasskey: boolean;
+  onUsePasskey: () => void;
   /** Remember this browser for 30 days (spec 0046). */
   remember: boolean;
   onRememberChange: (remember: boolean) => void;
@@ -53,9 +57,11 @@ export function LoginMfaStep(props: LoginMfaStepProps) {
         >
           <FieldGroup>
             <p className="text-sm text-muted-foreground">
-              {t(props.useBackup ? 'mfa.login.backupHelp' : 'mfa.login.help')}
+              {t(
+                !props.hasApp ? 'mfa.passkeys.loginHelp' : props.useBackup ? 'mfa.login.backupHelp' : 'mfa.login.help',
+              )}
             </p>
-            {props.useBackup ? (
+            {!props.hasApp ? null : props.useBackup ? (
               <TextField
                 id="mfa-login-backup"
                 label={t('mfa.backupCode')}
@@ -83,12 +89,26 @@ export function LoginMfaStep(props: LoginMfaStepProps) {
               <p className="text-xs text-muted-foreground">{t('mfa.login.rememberHelp')}</p>
             </div>
             <FormError message={props.error} />
-            <Button type="submit" disabled={props.pending || !ready}>
-              {props.pending ? t('mfa.verifying') : t('mfa.verify')}
-            </Button>
-            <Button type="button" variant="link" className="w-fit px-0" onClick={props.onToggleBackup}>
-              {t(props.useBackup ? 'mfa.useApp' : 'mfa.useBackup')}
-            </Button>
+            {props.hasApp ? (
+              <Button type="submit" disabled={props.pending || !ready}>
+                {props.pending ? t('mfa.verifying') : t('mfa.verify')}
+              </Button>
+            ) : null}
+            {props.hasPasskey ? (
+              <Button
+                type="button"
+                variant={props.hasApp ? 'outline' : 'default'}
+                disabled={props.pending}
+                onClick={props.onUsePasskey}
+              >
+                {t('mfa.passkeys.use')}
+              </Button>
+            ) : null}
+            {props.hasApp ? (
+              <Button type="button" variant="link" className="w-fit px-0" onClick={props.onToggleBackup}>
+                {t(props.useBackup ? 'mfa.useApp' : 'mfa.useBackup')}
+              </Button>
+            ) : null}
           </FieldGroup>
         </form>
       )}

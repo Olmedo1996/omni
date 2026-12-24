@@ -34,6 +34,7 @@ import type {
   ActiveTenantChangedResponse,
   AddAuthDomainRequest,
   AddInboxMembersRequest,
+  AddPasskeyRequest,
   AddTeamMembersRequest,
   ApplyMacroRequest,
   ApplySlaInput,
@@ -173,6 +174,12 @@ import type {
   NoteRequest,
   NotificationPage,
   NotificationPreferences,
+  Passkey,
+  PasskeyAnswer,
+  PasskeyList,
+  PasskeyLoginOptionsRequest,
+  PasskeyOptions,
+  PasskeyRegistrationRequest,
   PreconditionRequiredResponse,
   PreviewContactMergeParams,
   Problem,
@@ -182,6 +189,8 @@ import type {
   PushUnsubscribeRequest,
   PutAIPromptRequest,
   ReconnectInboxRequest,
+  RemovePasskeyRequest,
+  RenamePasskeyRequest,
   ReorderAutomationsRequest,
   ReplaceCredentialsRequest,
   ReplaceKnowledgePDFBody,
@@ -913,6 +922,333 @@ export const forgetTrustedDevice = async (id: string, options?: Parameters<typeo
 
 
 
+export type listPasskeysResponse200 = {
+  data: PasskeyList
+  status: 200
+}
+
+export type listPasskeysResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listPasskeysResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listPasskeysResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listPasskeysResponseSuccess = (listPasskeysResponse200) & {
+  headers: Headers;
+};
+export type listPasskeysResponseError = (listPasskeysResponse401 | listPasskeysResponse429 | listPasskeysResponse503) & {
+  headers: Headers;
+};
+
+export type listPasskeysResponse = (listPasskeysResponseSuccess | listPasskeysResponseError)
+
+export const getListPasskeysUrl = () => {
+
+
+
+
+  return `/api/v1/me/passkeys`
+}
+
+/**
+ * The passkeys of the current user (spec 0046), oldest first.
+ * @summary Passkeys
+ */
+export const listPasskeys = async ( options?: Parameters<typeof customFetch>[1]): Promise<listPasskeysResponse> => {
+
+  return customFetch<listPasskeysResponse>(getListPasskeysUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type addPasskeyResponse201 = {
+  data: Passkey
+  status: 201
+}
+
+export type addPasskeyResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type addPasskeyResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type addPasskeyResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type addPasskeyResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type addPasskeyResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type addPasskeyResponseSuccess = (addPasskeyResponse201) & {
+  headers: Headers;
+};
+export type addPasskeyResponseError = (addPasskeyResponse401 | addPasskeyResponse403 | addPasskeyResponse422 | addPasskeyResponse429 | addPasskeyResponse503) & {
+  headers: Headers;
+};
+
+export type addPasskeyResponse = (addPasskeyResponseSuccess | addPasskeyResponseError)
+
+export const getAddPasskeyUrl = () => {
+
+
+
+
+  return `/api/v1/me/passkeys`
+}
+
+/**
+ * Stores the credential the browser created for the options of startPasskeyRegistration, and emails a notice. Requires X-CSRF-Token.
+ * @summary Add a passkey
+ */
+export const addPasskey = async (addPasskeyRequest: AddPasskeyRequest, options?: Parameters<typeof customFetch>[1]): Promise<addPasskeyResponse> => {
+
+  return customFetch<addPasskeyResponse>(getAddPasskeyUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(addPasskeyRequest)
+  }
+);}
+
+
+
+export type startPasskeyRegistrationResponse200 = {
+  data: PasskeyOptions
+  status: 200
+}
+
+export type startPasskeyRegistrationResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type startPasskeyRegistrationResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type startPasskeyRegistrationResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type startPasskeyRegistrationResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type startPasskeyRegistrationResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type startPasskeyRegistrationResponseSuccess = (startPasskeyRegistrationResponse200) & {
+  headers: Headers;
+};
+export type startPasskeyRegistrationResponseError = (startPasskeyRegistrationResponse401 | startPasskeyRegistrationResponse403 | startPasskeyRegistrationResponse422 | startPasskeyRegistrationResponse429 | startPasskeyRegistrationResponse503) & {
+  headers: Headers;
+};
+
+export type startPasskeyRegistrationResponse = (startPasskeyRegistrationResponseSuccess | startPasskeyRegistrationResponseError)
+
+export const getStartPasskeyRegistrationUrl = () => {
+
+
+
+
+  return `/api/v1/me/passkeys/options`
+}
+
+/**
+ * Checks the current password and returns the options for navigator.credentials.create, excluding the passkeys the user has. Requires X-CSRF-Token.
+ * @summary Start adding a passkey
+ */
+export const startPasskeyRegistration = async (passkeyRegistrationRequest: PasskeyRegistrationRequest, options?: Parameters<typeof customFetch>[1]): Promise<startPasskeyRegistrationResponse> => {
+
+  return customFetch<startPasskeyRegistrationResponse>(getStartPasskeyRegistrationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(passkeyRegistrationRequest)
+  }
+);}
+
+
+
+export type renamePasskeyResponse200 = {
+  data: Passkey
+  status: 200
+}
+
+export type renamePasskeyResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type renamePasskeyResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type renamePasskeyResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type renamePasskeyResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type renamePasskeyResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type renamePasskeyResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type renamePasskeyResponseSuccess = (renamePasskeyResponse200) & {
+  headers: Headers;
+};
+export type renamePasskeyResponseError = (renamePasskeyResponse401 | renamePasskeyResponse403 | renamePasskeyResponse404 | renamePasskeyResponse422 | renamePasskeyResponse429 | renamePasskeyResponse503) & {
+  headers: Headers;
+};
+
+export type renamePasskeyResponse = (renamePasskeyResponseSuccess | renamePasskeyResponseError)
+
+export const getRenamePasskeyUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/me/passkeys/${id}`
+}
+
+/**
+ * Requires X-CSRF-Token.
+ * @summary Rename a passkey
+ */
+export const renamePasskey = async (id: string,
+    renamePasskeyRequest: RenamePasskeyRequest, options?: Parameters<typeof customFetch>[1]): Promise<renamePasskeyResponse> => {
+
+  return customFetch<renamePasskeyResponse>(getRenamePasskeyUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(renamePasskeyRequest)
+  }
+);}
+
+
+
+export type removePasskeyResponse204 = {
+  data: void
+  status: 204
+}
+
+export type removePasskeyResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type removePasskeyResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type removePasskeyResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type removePasskeyResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type removePasskeyResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type removePasskeyResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type removePasskeyResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type removePasskeyResponseSuccess = (removePasskeyResponse204) & {
+  headers: Headers;
+};
+export type removePasskeyResponseError = (removePasskeyResponse401 | removePasskeyResponse403 | removePasskeyResponse404 | removePasskeyResponse409 | removePasskeyResponse422 | removePasskeyResponse429 | removePasskeyResponse503) & {
+  headers: Headers;
+};
+
+export type removePasskeyResponse = (removePasskeyResponseSuccess | removePasskeyResponseError)
+
+export const getRemovePasskeyUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/me/passkeys/${id}/remove`
+}
+
+/**
+ * Needs the current password. Requires X-CSRF-Token.
+ * @summary Remove a passkey
+ */
+export const removePasskey = async (id: string,
+    removePasskeyRequest: RemovePasskeyRequest, options?: Parameters<typeof customFetch>[1]): Promise<removePasskeyResponse> => {
+
+  return customFetch<removePasskeyResponse>(getRemovePasskeyUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(removePasskeyRequest)
+  }
+);}
+
+
+
 export type getMFAResponse200 = {
   data: MFAStatus
   status: 200
@@ -1541,7 +1877,7 @@ export const getLoginMFAUrl = () => {
 }
 
 /**
- * Finishes a login with the code of the authenticator app or a backup code, and sets the session cookies like login. In mode enroll the code confirms the app just set up and the backup codes come back once (spec 0036).
+ * Finishes a login with the code of the authenticator app, a backup code or a passkey (spec 0046, the answer to startPasskeyLogin with this challenge), and sets the session cookies like login. In mode enroll the code confirms the app just set up and the backup codes come back once (spec 0036).
  * @summary Second step of a login
  */
 export const loginMFA = async (loginMFARequest: LoginMFARequest, options?: Parameters<typeof customFetch>[1]): Promise<loginMFAResponse> => {
@@ -1611,6 +1947,134 @@ export const loginMFAEnroll = async (loginMFAEnrollRequest: LoginMFAEnrollReques
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(loginMFAEnrollRequest)
+  }
+);}
+
+
+
+export type loginPasskeyResponse200 = {
+  data: Me
+  status: 200
+}
+
+export type loginPasskeyResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type loginPasskeyResponse403 = {
+  data: Problem
+  status: 403
+}
+
+export type loginPasskeyResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type loginPasskeyResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type loginPasskeyResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type loginPasskeyResponseSuccess = (loginPasskeyResponse200) & {
+  headers: Headers;
+};
+export type loginPasskeyResponseError = (loginPasskeyResponse401 | loginPasskeyResponse403 | loginPasskeyResponse422 | loginPasskeyResponse429 | loginPasskeyResponse503) & {
+  headers: Headers;
+};
+
+export type loginPasskeyResponse = (loginPasskeyResponseSuccess | loginPasskeyResponseError)
+
+export const getLoginPasskeyUrl = () => {
+
+
+
+
+  return `/api/v1/auth/passkey`
+}
+
+/**
+ * Opens a session with the passkey the browser returned, without email nor password; it counts as two steps. Sets the cookies like login.
+ * @summary Sign in with a passkey
+ */
+export const loginPasskey = async (passkeyAnswer: PasskeyAnswer, options?: Parameters<typeof customFetch>[1]): Promise<loginPasskeyResponse> => {
+
+  return customFetch<loginPasskeyResponse>(getLoginPasskeyUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(passkeyAnswer)
+  }
+);}
+
+
+
+export type startPasskeyLoginResponse200 = {
+  data: PasskeyOptions
+  status: 200
+}
+
+export type startPasskeyLoginResponse401 = {
+  data: Problem
+  status: 401
+}
+
+export type startPasskeyLoginResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type startPasskeyLoginResponse404 = {
+  data: Problem
+  status: 404
+}
+
+export type startPasskeyLoginResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type startPasskeyLoginResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type startPasskeyLoginResponseSuccess = (startPasskeyLoginResponse200) & {
+  headers: Headers;
+};
+export type startPasskeyLoginResponseError = (startPasskeyLoginResponse401 | startPasskeyLoginResponse403 | startPasskeyLoginResponse404 | startPasskeyLoginResponse429 | startPasskeyLoginResponse503) & {
+  headers: Headers;
+};
+
+export type startPasskeyLoginResponse = (startPasskeyLoginResponseSuccess | startPasskeyLoginResponseError)
+
+export const getStartPasskeyLoginUrl = () => {
+
+
+
+
+  return `/api/v1/auth/passkey/options`
+}
+
+/**
+ * Returns the options for navigator.credentials.get. Without a challenge any passkey of this site works (loginPasskey); with the challenge of a second step only the person's (loginMFA with passkey).
+ * @summary Start signing in with a passkey
+ */
+export const startPasskeyLogin = async (passkeyLoginOptionsRequest: PasskeyLoginOptionsRequest, options?: Parameters<typeof customFetch>[1]): Promise<startPasskeyLoginResponse> => {
+
+  return customFetch<startPasskeyLoginResponse>(getStartPasskeyLoginUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(passkeyLoginOptionsRequest)
   }
 );}
 

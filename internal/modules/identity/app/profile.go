@@ -177,8 +177,16 @@ func (s *Service) Cleanup(ctx context.Context) (sessions, tokens int64, err erro
 			return err
 		}
 		devices, err := s.d.MFA.DeleteExpiredDevices(ctx, now)
+		if err != nil {
+			return err
+		}
 		tokens += challenges + devices
-		return err
+		if s.d.Passkeys != nil {
+			ceremonies, err := s.d.Passkeys.DeleteExpiredChallenges(ctx, now)
+			tokens += ceremonies
+			return err
+		}
+		return nil
 	})
 	return sessions, tokens, err
 }
