@@ -2,15 +2,15 @@
 // tried without any provider account. Run omni with AI_ALLOW_PRIVATE_NETWORK=true, then in
 // Settings → AI add a provider:
 //
-//   - kind "Compatible con OpenAI", address http://127.0.0.1:9099/v1, key sk-fake-omni-0000000000000000;
-//   - or kind "Anthropic", address http://127.0.0.1:9099/anthropic/v1, same key;
+//   - kind "Compatible con OpenAI", address http://127.0.0.1:9095/v1, key sk-fake-omni-0000000000000000;
+//   - or kind "Anthropic", address http://127.0.0.1:9095/anthropic/v1, same key;
 //
 // and a model named fake-chat (any name but "missing" works). To try failures:
 //
-//	curl -X POST localhost:9099/_fake/fail -d '{"status":429,"code":"insufficient_quota"}'   # no balance
-//	curl -X POST localhost:9099/_fake/fail -d '{}'                                         # back to normal
-//	curl -X POST localhost:9099/_fake/delay -d '{"seconds":40}'                            # longer than AI_TIMEOUT
-//	curl localhost:9099/_fake/calls
+//	curl -X POST localhost:9095/_fake/fail -d '{"status":429,"code":"insufficient_quota"}'   # no balance
+//	curl -X POST localhost:9095/_fake/fail -d '{}'                                         # back to normal
+//	curl -X POST localhost:9095/_fake/delay -d '{"seconds":40}'                            # longer than AI_TIMEOUT
+//	curl localhost:9095/_fake/calls
 package main
 
 import (
@@ -28,7 +28,7 @@ import (
 )
 
 func main() {
-	addr := flag.String("addr", "127.0.0.1:9099", "address to listen on")
+	addr := flag.String("addr", "127.0.0.1:9095", "address to listen on")
 	flag.Parse()
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
 
