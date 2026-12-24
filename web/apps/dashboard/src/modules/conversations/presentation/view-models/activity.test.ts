@@ -14,6 +14,7 @@ const a = (over: Partial<Activity>): Activity => ({
   actorLabel: null,
   targetId: null,
   reason: null,
+  rating: null,
   fields: [],
   ...over,
 });

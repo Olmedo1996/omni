@@ -32,6 +32,7 @@ export const inboxes = {
     webhooks: 'Webhooks',
     assignment: 'Asignación',
     autoReplies: 'Horario',
+    survey: 'Encuesta',
     archivedNotice: 'Esta bandeja está archivada: se conservan sus datos y no admite cambios.',
   },
   general: {

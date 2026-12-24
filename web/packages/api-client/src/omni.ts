@@ -92,11 +92,16 @@ import type {
   CreateTenantRequest,
   CreateViewRequest,
   CreatedAPIKey,
+  CsatReport,
+  CsatResponseList,
+  CsatSurveyList,
   EmailRequest,
   EraseContactRequest,
   ForbiddenResponse,
   GetAIUsageParams,
+  GetMyCsatParams,
   GetReportsAgentsParams,
+  GetReportsCsatParams,
   GetReportsInboxesParams,
   GetReportsLiveAgentsParams,
   GetReportsLiveParams,
@@ -109,6 +114,7 @@ import type {
   Health,
   Inbox,
   InboxAutoReplies,
+  InboxCsat,
   InboxHealth,
   InboxList,
   InboxMemberList,
@@ -127,6 +133,7 @@ import type {
   ListContactsParams,
   ListConversationMessagesParams,
   ListConversationsParams,
+  ListCsatResponsesParams,
   ListInboxTemplatesParams,
   ListInboxesParams,
   ListKnowledgeSourcesParams,
@@ -16248,6 +16255,447 @@ export const revokeAPIKey = async (id: string, options?: Parameters<typeof custo
   {
     ...options,
     method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type getInboxCsatResponse200 = {
+  data: InboxCsat
+  status: 200
+}
+
+export type getInboxCsatResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getInboxCsatResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getInboxCsatResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getInboxCsatResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getInboxCsatResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getInboxCsatResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getInboxCsatResponseSuccess = (getInboxCsatResponse200) & {
+  headers: Headers;
+};
+export type getInboxCsatResponseError = (getInboxCsatResponse401 | getInboxCsatResponse403 | getInboxCsatResponse404 | getInboxCsatResponse409 | getInboxCsatResponse429 | getInboxCsatResponse503) & {
+  headers: Headers;
+};
+
+export type getInboxCsatResponse = (getInboxCsatResponseSuccess | getInboxCsatResponseError)
+
+export const getGetInboxCsatUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/inboxes/${id}/csat`
+}
+
+/**
+ * Spec 0042. Any person of the company.
+ * @summary Satisfaction survey of an inbox
+ */
+export const getInboxCsat = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<getInboxCsatResponse> => {
+
+  return customFetch<getInboxCsatResponse>(getGetInboxCsatUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type saveInboxCsatResponse200 = {
+  data: InboxCsat
+  status: 200
+}
+
+export type saveInboxCsatResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type saveInboxCsatResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type saveInboxCsatResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type saveInboxCsatResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type saveInboxCsatResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type saveInboxCsatResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type saveInboxCsatResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type saveInboxCsatResponseSuccess = (saveInboxCsatResponse200) & {
+  headers: Headers;
+};
+export type saveInboxCsatResponseError = (saveInboxCsatResponse401 | saveInboxCsatResponse403 | saveInboxCsatResponse404 | saveInboxCsatResponse409 | saveInboxCsatResponse422 | saveInboxCsatResponse429 | saveInboxCsatResponse503) & {
+  headers: Headers;
+};
+
+export type saveInboxCsatResponse = (saveInboxCsatResponseSuccess | saveInboxCsatResponseError)
+
+export const getSaveInboxCsatUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/inboxes/${id}/csat`
+}
+
+/**
+ * At the version the person read (0 the first time); another version is a 409 version_conflict. Permission inboxes.manage (admins). Requires X-CSRF-Token.
+ * @summary Save the satisfaction survey of an inbox
+ */
+export const saveInboxCsat = async (id: string,
+    inboxCsat: InboxCsat, options?: Parameters<typeof customFetch>[1]): Promise<saveInboxCsatResponse> => {
+
+  return customFetch<saveInboxCsatResponse>(getSaveInboxCsatUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(inboxCsat)
+  }
+);}
+
+
+
+export type getConversationCsatResponse200 = {
+  data: CsatSurveyList
+  status: 200
+}
+
+export type getConversationCsatResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getConversationCsatResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getConversationCsatResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getConversationCsatResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getConversationCsatResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getConversationCsatResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getConversationCsatResponseSuccess = (getConversationCsatResponse200) & {
+  headers: Headers;
+};
+export type getConversationCsatResponseError = (getConversationCsatResponse401 | getConversationCsatResponse403 | getConversationCsatResponse404 | getConversationCsatResponse409 | getConversationCsatResponse429 | getConversationCsatResponse503) & {
+  headers: Headers;
+};
+
+export type getConversationCsatResponse = (getConversationCsatResponseSuccess | getConversationCsatResponseError)
+
+export const getGetConversationCsatUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/csat`
+}
+
+/**
+ * Newest first, with their answers (spec 0042 §9). Whoever may see the conversation.
+ * @summary Satisfaction surveys of a conversation
+ */
+export const getConversationCsat = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<getConversationCsatResponse> => {
+
+  return customFetch<getConversationCsatResponse>(getGetConversationCsatUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getReportsCsatResponse200 = {
+  data: CsatReport
+  status: 200
+}
+
+export type getReportsCsatResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getReportsCsatResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getReportsCsatResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getReportsCsatResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type getReportsCsatResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getReportsCsatResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getReportsCsatResponseSuccess = (getReportsCsatResponse200) & {
+  headers: Headers;
+};
+export type getReportsCsatResponseError = (getReportsCsatResponse401 | getReportsCsatResponse403 | getReportsCsatResponse409 | getReportsCsatResponse422 | getReportsCsatResponse429 | getReportsCsatResponse503) & {
+  headers: Headers;
+};
+
+export type getReportsCsatResponse = (getReportsCsatResponseSuccess | getReportsCsatResponseError)
+
+export const getGetReportsCsatUrl = (params: GetReportsCsatParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/reports/csat?${stringifiedParams}` : `/api/v1/reports/csat`
+}
+
+/**
+ * Surveys sent in the range of days (company time zone, both included) and their answers (spec 0042 §9). Permission reports.read.
+ * @summary Satisfaction report
+ */
+export const getReportsCsat = async (params: GetReportsCsatParams, options?: Parameters<typeof customFetch>[1]): Promise<getReportsCsatResponse> => {
+
+  return customFetch<getReportsCsatResponse>(getGetReportsCsatUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getMyCsatResponse200 = {
+  data: CsatReport
+  status: 200
+}
+
+export type getMyCsatResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getMyCsatResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getMyCsatResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getMyCsatResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type getMyCsatResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getMyCsatResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getMyCsatResponseSuccess = (getMyCsatResponse200) & {
+  headers: Headers;
+};
+export type getMyCsatResponseError = (getMyCsatResponse401 | getMyCsatResponse403 | getMyCsatResponse409 | getMyCsatResponse422 | getMyCsatResponse429 | getMyCsatResponse503) & {
+  headers: Headers;
+};
+
+export type getMyCsatResponse = (getMyCsatResponseSuccess | getMyCsatResponseError)
+
+export const getGetMyCsatUrl = (params: GetMyCsatParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/reports/csat/me?${stringifiedParams}` : `/api/v1/reports/csat/me`
+}
+
+/**
+ * The report of the surveys of the conversations the person resolved as assignee (spec 0042 §9). Any person of the company.
+ * @summary Satisfaction of my resolutions
+ */
+export const getMyCsat = async (params: GetMyCsatParams, options?: Parameters<typeof customFetch>[1]): Promise<getMyCsatResponse> => {
+
+  return customFetch<getMyCsatResponse>(getGetMyCsatUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listCsatResponsesResponse200 = {
+  data: CsatResponseList
+  status: 200
+}
+
+export type listCsatResponsesResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listCsatResponsesResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listCsatResponsesResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listCsatResponsesResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type listCsatResponsesResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listCsatResponsesResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listCsatResponsesResponseSuccess = (listCsatResponsesResponse200) & {
+  headers: Headers;
+};
+export type listCsatResponsesResponseError = (listCsatResponsesResponse401 | listCsatResponsesResponse403 | listCsatResponsesResponse409 | listCsatResponsesResponse422 | listCsatResponsesResponse429 | listCsatResponsesResponse503) & {
+  headers: Headers;
+};
+
+export type listCsatResponsesResponse = (listCsatResponsesResponseSuccess | listCsatResponsesResponseError)
+
+export const getListCsatResponsesUrl = (params: ListCsatResponsesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/reports/csat/responses?${stringifiedParams}` : `/api/v1/reports/csat/responses`
+}
+
+/**
+ * Answers to the surveys sent in the range, newest survey first (spec 0042 §9). Up to 1000 a page, for the CSV. A cursor of another query is a 422 invalid_cursor. Permission reports.read.
+ * @summary Answers of satisfaction surveys
+ */
+export const listCsatResponses = async (params: ListCsatResponsesParams, options?: Parameters<typeof customFetch>[1]): Promise<listCsatResponsesResponse> => {
+
+  return customFetch<listCsatResponsesResponse>(getListCsatResponsesUrl(params),
+  {
+    ...options,
+    method: 'GET'
 
 
   }

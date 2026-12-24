@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 
 import { AssignmentQueueSection } from '@/modules/assignments';
 import { InboxAutoReplies } from '@/modules/automations';
+import { InboxCsatSettings } from '@/modules/csat';
 import { useActiveTenant, useCompanyMembers } from '@/modules/tenancy';
 import { useContainer } from '@/shared/di/container-context';
 import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
@@ -45,7 +46,7 @@ import { errorMessage, fieldErrors } from '../view-models/messages';
 loadLazyTexts();
 
 const MEMBER_TABS: readonly TabId[] = ['general', 'members', 'assignment', 'connection'];
-const ADMIN_TABS: readonly TabId[] = [...MEMBER_TABS, 'autoReplies', 'health', 'webhooks'];
+const ADMIN_TABS: readonly TabId[] = [...MEMBER_TABS, 'autoReplies', 'survey', 'health', 'webhooks'];
 /** A web chat inbox (spec 0028): its own settings come after General, for admins only. */
 const WEBCHAT_TABS: readonly TabId[] = [
   'general',
@@ -57,6 +58,7 @@ const WEBCHAT_TABS: readonly TabId[] = [
   'assignment',
   'connection',
   'autoReplies',
+  'survey',
   'health',
   'webhooks',
 ];
@@ -126,6 +128,9 @@ export function InboxDetailPage() {
         {tab === 'health' && data.myAccess === 'admin' ? <HealthTab id={inboxId} /> : null}
         {tab === 'webhooks' && data.myAccess === 'admin' ? <WebhooksTab id={inboxId} /> : null}
         {tab === 'autoReplies' && data.myAccess === 'admin' ? <InboxAutoReplies inboxId={inboxId} /> : null}
+        {tab === 'survey' && data.myAccess === 'admin' ? (
+          <InboxCsatSettings inboxId={inboxId} readOnly={data.archived} />
+        ) : null}
         {isWebchatTab(tab) && data.myAccess === 'admin' && data.connection.provider === 'webchat' ? (
           <Suspense fallback={<p role="status">{t('common.loading')}</p>}>
             <WebchatSection inboxId={inboxId} section={tab} timeZone={timeZone()} />

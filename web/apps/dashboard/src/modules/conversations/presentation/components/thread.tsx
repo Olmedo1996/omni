@@ -406,7 +406,9 @@ function Bubble({
             ? t('automations.thread.greeting')
             : m.senderLabel === 'out_of_office'
               ? t('automations.thread.out_of_office')
-              : (m.senderLabel ?? t('automations.thread.automatic'));
+              : m.senderLabel === 'csat'
+                ? t('csat.thread.sender')
+                : (m.senderLabel ?? t('automations.thread.automatic'));
   const hasText = m.body.trim() !== '' && !m.location;
   const time = new Intl.DateTimeFormat(i18n.language, { hour: 'numeric', minute: '2-digit' }).format(m.createdAt);
   return (

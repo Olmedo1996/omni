@@ -3,7 +3,7 @@ import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { DownloadIcon } from 'lucide-react';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-
+import { CsatReport } from '@/modules/csat';
 import { useInboxes } from '@/modules/inboxes';
 import { SlaReport } from '@/modules/sla';
 import { useTeams } from '@/modules/teams';
@@ -44,7 +44,7 @@ import { cardsOf, csvName, metricHeader, rowName, tableCSV, valueText } from '..
 loadLazyTexts();
 
 const ANY = 'any';
-const TABS: Tab[] = ['summary', 'agents', 'teams', 'inboxes', 'sla'];
+const TABS: Tab[] = ['summary', 'agents', 'teams', 'inboxes', 'sla', 'csat'];
 
 /** The reports screen (spec 0033 §9): live numbers, a range's metrics and tables by dimension. */
 export function ReportsPage() {
@@ -74,7 +74,8 @@ export function ReportsPage() {
 
   const summaryTab = tab === 'summary';
   // The SLA tab (spec 0034) takes the inbox, team and agent filters, not business hours.
-  const slaTab = tab === 'sla';
+  // The satisfaction tab (spec 0042) takes the same filters as the SLA one.
+  const slaTab = tab === 'sla' || tab === 'csat';
   const live = useLive(filters.teamId, filters.inboxId, summaryTab);
   const summary = useSummary(summaryTab ? range : null, filters);
   const series = useSeries(summaryTab ? range : null, filters, metric, group);
@@ -266,6 +267,12 @@ export function ReportsPage() {
             ) : null}
           </section>
         </>
+      ) : tab === 'csat' ? (
+        <CsatReport
+          range={range}
+          filters={{ inboxId: filters.inboxId, teamId: filters.teamId, agentId: filters.agentId }}
+          agentName={(id) => members.find((m) => m.userId === id)?.displayName}
+        />
       ) : slaTab ? (
         <SlaReport
           range={range}

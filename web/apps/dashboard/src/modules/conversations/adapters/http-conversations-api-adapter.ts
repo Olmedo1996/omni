@@ -472,7 +472,14 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
           actorId: nullableStr(e.actor_id),
           actorLabel: str(e.actor_label) ? e.actor_label : null,
           targetId: nullableStr(e.target_id),
-          reason: e.reason === 'owner_unavailable' || e.reason === 'access_lost' ? e.reason : null,
+          reason:
+            e.reason === 'owner_unavailable' ||
+            e.reason === 'access_lost' ||
+            e.reason === 'window_closed' ||
+            e.reason === 'undeliverable'
+              ? e.reason
+              : null,
+          rating: e.kind === 'csat_received' && /^[1-5]$/.test(str(e.reason) ? e.reason : '') ? Number(e.reason) : null,
           fields: Array.isArray(e.fields) ? e.fields.filter(str) : [],
         },
       ];

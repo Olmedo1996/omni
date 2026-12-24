@@ -26,13 +26,15 @@ const (
 	EventConversationReopened Event = "conversation_reopened"
 	// EventSLAMissed is a target of an SLA missed (spec 0034 §15 P7).
 	EventSLAMissed Event = "sla_missed"
+	// EventCSATReceived is a customer's rating of a satisfaction survey (spec 0042).
+	EventCSATReceived Event = "csat_received"
 )
 
 // Valid reports whether e is one of the events.
 func (e Event) Valid() bool {
 	switch e {
 	case EventConversationCreated, EventMessageReceived, EventConversationAssigned, EventConversationResolved, EventConversationReopened,
-		EventSLAMissed:
+		EventSLAMissed, EventCSATReceived:
 		return true
 	}
 	return false

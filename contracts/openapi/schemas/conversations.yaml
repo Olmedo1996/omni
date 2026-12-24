@@ -253,7 +253,7 @@ ConversationEvent:
       format: uuid
     kind:
       type: string
-      enum: [created, reopened, resolved, claimed, assigned, transferred, unassigned, team_changed, macro_applied, auto_assigned, returned_to_queue, snoozed, automation_applied, attributes_changed]
+      enum: [created, reopened, resolved, claimed, assigned, transferred, unassigned, team_changed, macro_applied, auto_assigned, returned_to_queue, snoozed, automation_applied, attributes_changed, csat_sent, csat_not_sent, csat_received]
     actor_type:
       type: string
       enum: [contact, user, system, automation]
@@ -276,9 +276,11 @@ ConversationEvent:
         the macro; for auto_assigned, who received it; for returned_to_queue, the previous owner; for automation_applied, the rule.
     reason:
       type: string
-      enum: [owner_unavailable, access_lost]
+      enum: [owner_unavailable, access_lost, window_closed, undeliverable, '1', '2', '3', '4', '5']
       x-omitempty: true
-      description: Spec 0027. Why a returned_to_queue happened.
+      description: >-
+        Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable),
+        and for csat_received the rating from 1 to 5.
     fields:
       type: array
       x-omitempty: true
