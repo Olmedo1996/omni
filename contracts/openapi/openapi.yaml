@@ -88,6 +88,14 @@ tags:
       which model each feature uses, the monthly budget and daily cap, editable prompts, usage
       and cost, and the actions an agent runs in a conversation (rewrite, suggest a reply,
       summarize).
+  - name: apikeys
+    description: |
+      Company API keys (spec 0043). An integration calls this same API with
+      `Authorization: Bearer omni_…` instead of a session: no cookie and no X-CSRF-Token. A key
+      sees the whole company and may read the company, its people, inboxes, teams and replies,
+      and read and write contacts and conversations; a read-only key only reads (403
+      read_only_key). Everything else answers 403. A key that is revoked, expired or unknown
+      answers 401 invalid_api_key. At most 600 requests a minute per key (429).
   - name: knowledge
     description: |
       Knowledge base (spec 0041): articles written in omni, questions with their answers and web
@@ -460,6 +468,10 @@ paths:
     $ref: "./paths/automations.yaml#/automationRuns"
   /api/v1/inboxes/{id}/auto-replies:
     $ref: "./paths/automations.yaml#/inboxAutoReplies"
+  /api/v1/api-keys:
+    $ref: "./paths/apikeys.yaml#/keys"
+  /api/v1/api-keys/{id}:
+    $ref: "./paths/apikeys.yaml#/key"
   /api/v1/inboxes/{id}/csat:
     $ref: "./paths/csat.yaml#/inboxCsat"
   /api/v1/conversations/{id}/csat:

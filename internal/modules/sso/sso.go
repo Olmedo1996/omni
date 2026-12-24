@@ -126,7 +126,9 @@ func (m *Module) Middleware() func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			mem, ok := tenancy.MemberFrom(r.Context())
 			p, signedIn := auth.PrincipalFrom(r.Context())
-			if !ok || !signedIn {
+			// Spec 0043: a company API key is no person: neither two-step sign-in nor the
+			// company's provider applies to it.
+			if !ok || !signedIn || p.IsAPIKey() {
 				next.ServeHTTP(w, r)
 				return
 			}

@@ -104,11 +104,13 @@ type Company struct {
 	KnowledgeSourceID, KnowledgePageID uuid.UUID
 	// KnowledgePDFID is a PDF kept as a draft (spec 0041 part 3).
 	KnowledgePDFID uuid.UUID
+	// APIKeyID is an active company API key (spec 0043).
+	APIKeyID uuid.UUID
 }
 
 // IDs are the ids that belong to the company only.
 func (c Company) IDs() []uuid.UUID {
-	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID, c.OffConnectionID, c.OffInboxID, c.ContactID, c.NoteID, c.BlockedContactID, c.DeletedContactID, c.ReceiptID, c.FailedReceiptID, c.MessageID, c.ConversationID, c.ResolvedConversationID, c.TeamID, c.ReplyID, c.MacroID, c.SSOProviderID, c.SSODraftProviderID, c.SSODomainID, c.SSOPendingDomainID, c.WebchatConnectionID, c.WebchatInboxID, c.VisitorID, c.AttachmentID, c.NotificationID, c.AutomationID, c.SLAPolicyID, c.ConversationSLAID, c.KnowledgeSourceID, c.KnowledgePageID, c.KnowledgePDFID}
+	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID, c.OffConnectionID, c.OffInboxID, c.ContactID, c.NoteID, c.BlockedContactID, c.DeletedContactID, c.ReceiptID, c.FailedReceiptID, c.MessageID, c.ConversationID, c.ResolvedConversationID, c.TeamID, c.ReplyID, c.MacroID, c.SSOProviderID, c.SSODraftProviderID, c.SSODomainID, c.SSOPendingDomainID, c.WebchatConnectionID, c.WebchatInboxID, c.VisitorID, c.AttachmentID, c.NotificationID, c.AutomationID, c.SLAPolicyID, c.ConversationSLAID, c.KnowledgeSourceID, c.KnowledgePageID, c.KnowledgePDFID, c.APIKeyID}
 }
 
 // World is the environment of the attacks: A attacks, B is attacked. B is seeded once and

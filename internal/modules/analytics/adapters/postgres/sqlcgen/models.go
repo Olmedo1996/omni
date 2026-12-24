@@ -97,6 +97,22 @@ type AiUsage struct {
 	IdempotencyKey string
 }
 
+type ApiKey struct {
+	ID         uuid.UUID
+	TenantID   uuid.UUID
+	UserID     uuid.UUID
+	Name       string
+	SecretHash []byte
+	Hint       string
+	ReadOnly   bool
+	ExpiresAt  *time.Time
+	CreatedBy  *uuid.UUID
+	CreatedAt  time.Time
+	LastUsedAt *time.Time
+	RevokedAt  *time.Time
+	RevokedBy  *uuid.UUID
+}
+
 type Attachment struct {
 	ID                uuid.UUID
 	TenantID          uuid.UUID

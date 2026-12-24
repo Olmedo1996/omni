@@ -1,0 +1,73 @@
+APIKey:
+  type: object
+  description: A company API key (spec 0043). The secret is shown only once, when it is created.
+  required: [id, name, hint, read_only, expires_at, created_by, created_by_name, created_at, last_used_at, revoked_at, state]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    hint:
+      type: string
+      description: The last four characters of the key, to recognise it.
+    read_only:
+      type: boolean
+    expires_at:
+      type: string
+      format: date-time
+      nullable: true
+    created_by:
+      type: string
+      format: uuid
+      nullable: true
+    created_by_name:
+      type: string
+      description: The name of who created it, empty when that account is gone.
+    created_at:
+      type: string
+      format: date-time
+    last_used_at:
+      type: string
+      format: date-time
+      nullable: true
+    revoked_at:
+      type: string
+      format: date-time
+      nullable: true
+    state:
+      type: string
+      enum: [active, expired, revoked]
+APIKeyList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      description: Active and expired keys, and the keys revoked in the last 30 days, newest first.
+      items:
+        $ref: '#/APIKey'
+CreateAPIKeyRequest:
+  type: object
+  required: [name, read_only, expires_in_days]
+  additionalProperties: false
+  properties:
+    name:
+      type: string
+      minLength: 1
+      maxLength: 80
+    read_only:
+      type: boolean
+    expires_in_days:
+      type: integer
+      description: 30, 90 or 365; 0 for a key that never expires.
+      enum: [0, 30, 90, 365]
+CreatedAPIKey:
+  type: object
+  required: [key, secret]
+  properties:
+    key:
+      $ref: '#/APIKey'
+    secret:
+      type: string
+      description: The whole key, to send as `Authorization Bearer`. It is not shown again.

@@ -3,6 +3,7 @@
 // only place outside a module allowed to import the module's adapters and use cases.
 
 import type { AiApiPort } from '@/modules/ai/ports/ai-api-port';
+import type { ApiKeysApiPort } from '@/modules/apikeys/ports/apikeys-api-port';
 import type { AssignmentsApiPort } from '@/modules/assignments/ports/assignments-api-port';
 import type { AttributesApiPort } from '@/modules/attributes/ports/attributes-api-port';
 import type { AutomationsApiPort } from '@/modules/automations/ports/automations-api-port';
@@ -198,6 +199,7 @@ export interface Container {
   reports: ReportsApiPort;
   /** SLA policies, the SLA of a conversation and its report (spec 0034): plain calls. */
   sla: SlaApiPort;
+  apiKeys: ApiKeysApiPort;
   csat: CsatApiPort;
   /** Custom attributes and saved views (spec 0038). */
   attributes: AttributesApiPort;
@@ -313,6 +315,7 @@ export interface ContainerPorts {
   searchApi: SearchApiPort;
   reportsApi: ReportsApiPort;
   slaApi: SlaApiPort;
+  apiKeysApi: ApiKeysApiPort;
   csatApi: CsatApiPort;
   attributesApi: AttributesApiPort;
   aiApi: AiApiPort;
@@ -381,6 +384,11 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
     slaApi:
       overrides.slaApi ??
       lazyPort(() => import('@/modules/sla/adapters/http-sla-api-adapter').then((m) => new m.HttpSlaApiAdapter())),
+    apiKeysApi:
+      overrides.apiKeysApi ??
+      lazyPort(() =>
+        import('@/modules/apikeys/adapters/http-apikeys-api-adapter').then((m) => new m.HttpApiKeysApiAdapter()),
+      ),
     csatApi:
       overrides.csatApi ??
       lazyPort(() => import('@/modules/csat/adapters/http-csat-api-adapter').then((m) => new m.HttpCsatApiAdapter())),
@@ -453,6 +461,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
     search: ports.searchApi,
     reports: ports.reportsApi,
     sla: ports.slaApi,
+    apiKeys: ports.apiKeysApi,
     csat: ports.csatApi,
     attributes: ports.attributesApi,
     ai: ports.aiApi,

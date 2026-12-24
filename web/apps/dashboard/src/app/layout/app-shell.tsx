@@ -22,6 +22,7 @@ import {
   BellIcon,
   BookOpenIcon,
   Building2Icon,
+  CableIcon,
   ContactIcon,
   GaugeIcon,
   HouseIcon,
@@ -70,6 +71,7 @@ interface Entry {
     | '/settings/sla'
     | '/settings/attributes'
     | '/settings/ai'
+    | '/settings/integrations'
     | '/settings/knowledge'
     | '/settings/security/sign-in'
     | '/settings/notifications'
@@ -128,6 +130,8 @@ function AppSidebar() {
               { to: '/settings/attributes', label: t('common.shell.attributes'), icon: TagsIcon } as Entry,
               // Only admins connect AI providers and see what they cost (spec 0040 §3).
               { to: '/settings/ai', label: t('common.shell.ai'), icon: SparklesIcon } as Entry,
+              // Only admins create API keys and webhooks (spec 0043 §3).
+              { to: '/settings/integrations', label: t('common.shell.integrations'), icon: CableIcon } as Entry,
               // Only admins choose how people sign in (spec 0022 §8).
               { to: '/settings/security/sign-in', label: t('common.shell.signIn'), icon: KeyRoundIcon } as Entry,
             ]

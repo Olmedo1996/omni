@@ -15,6 +15,7 @@ import (
 
 	"github.com/Olmedo1996/omni/internal/modules/ai"
 	"github.com/Olmedo1996/omni/internal/modules/analytics"
+	"github.com/Olmedo1996/omni/internal/modules/apikeys"
 	"github.com/Olmedo1996/omni/internal/modules/assignments"
 	"github.com/Olmedo1996/omni/internal/modules/attachments"
 	"github.com/Olmedo1996/omni/internal/modules/attributes"
@@ -91,6 +92,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		tdeps.Jobs = infra.Jobs
 	}
 	ten := tenancy.New(tdeps)
+	keys := apikeys.New(apikeys.Deps{Pool: pool, Logger: logger, Identity: ident, Limiter: limiter})
 	if cfg.IsDevelopment() {
 		devID, err := ident.EnsureDevUser(ctx)
 		if err != nil {
@@ -220,16 +222,17 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	}
 	protect := csrf.Protect(cfg.Auth.Secret, cfg.Auth.PublicOrigin(), PublicAuthRoute, logger)
 	return NewRouter(logger, ping, API{
-		Authn:     ident.Authenticator(),
+		// Spec 0043: a company API key first, then the session cookie.
+		Authn:     auth.First{keys.Authenticator(), ident.Authenticator()},
 		RateLimit: rateLimit,
-		AfterAuth: []func(http.Handler) http.Handler{ident.ClearInvalidSessionCookies},
+		AfterAuth: []func(http.Handler) http.Handler{ident.ClearInvalidSessionCookies, keys.Gate()},
 		CSRF:      protect,
 		AfterCSRF: []func(http.Handler) http.Handler{ten.Middleware(), sign.Middleware()},
 		// Webhooks of providers: no session, no CSRF, no per-IP limit (a provider or the
 		// simulator sends many from one address); the token, the signature, the limit per
 		// connection and a generous limit per IP (it caps token probing) protect them.
 		Public: []func(chi.Router){webhooks, widgetRoutes(cfg, wc, rt, att, limiter), csm.Public(limiter, cfg.TrustedProxies)},
-	}, ident.Mount, ten.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, attr.Mount, vws.Mount, aim.Mount, kb.Mount, aut.Mount, srch.Mount, rpt.Mount, slas.Mount, csm.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount, ntf.Mount,
+	}, ident.Mount, ten.Mount, keys.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, attr.Mount, vws.Mount, aim.Mount, kb.Mount, aut.Mount, srch.Mount, rpt.Mount, slas.Mount, csm.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount, ntf.Mount,
 		att.Routes(attachmentAccess{conversations: conv}, limiter, cfg.Storage.MapTilesURL)), nil
 }
 
@@ -335,7 +338,7 @@ func widgetRoutes(cfg config.Config, wc *webchat.Module, rt *realtime.Module, at
 // rateLimits are the policies of every module, for one keyed limiter.
 func rateLimits() map[string]ratelimit.Limit {
 	all := identity.RateLimits()
-	for _, m := range []map[string]ratelimit.Limit{tenancy.RateLimits(), inboxes.RateLimits(), contacts.RateLimits(), attributes.RateLimits(), views.RateLimits(), channels.RateLimits(), sso.RateLimits(), webchat.RateLimits(), attachments.RateLimits(), search.RateLimits(), analytics.RateLimits(), csat.RateLimits()} {
+	for _, m := range []map[string]ratelimit.Limit{tenancy.RateLimits(), inboxes.RateLimits(), contacts.RateLimits(), attributes.RateLimits(), views.RateLimits(), channels.RateLimits(), sso.RateLimits(), webchat.RateLimits(), attachments.RateLimits(), search.RateLimits(), analytics.RateLimits(), apikeys.RateLimits(), csat.RateLimits()} {
 		for k, v := range m {
 			all[k] = v
 		}

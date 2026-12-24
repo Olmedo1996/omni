@@ -1,0 +1,58 @@
+import type { Translation } from '../../translation';
+import type { apikeys as es } from '../es/apikeys';
+
+export const apikeys = {
+  title: 'Integrations',
+  description: 'Connect other systems with omni: they read and write contacts and conversations with an API key.',
+  tabs: { keys: 'API keys' },
+  keys: {
+    new: 'New key',
+    empty: 'No keys yet',
+    emptyHint: 'Create one so another system can use the omni API.',
+    loadError: 'We could not load the keys.',
+    name: 'Name',
+    permission: 'Permission',
+    readOnly: 'Read only',
+    readWrite: 'Read and write',
+    expires: 'Expires',
+    never: 'Never',
+    lastUsed: 'Last used',
+    notUsed: 'Not used',
+    createdBy: 'Created by',
+    state: 'State',
+    states: { active: 'Active', expired: 'Expired', revoked: 'Revoked' },
+    revoke: 'Revoke',
+    revokeLabel: 'Revoke {{name}}',
+    revokeTitle: 'Revoke the key {{name}}?',
+    revokeBody: 'It stops working at once. The systems that use it will no longer get in.',
+    revoked: 'Key revoked.',
+    create: {
+      title: 'New API key',
+      description:
+        'The key sees the whole company like an agent: contacts, conversations, inboxes and teams. It never changes settings.',
+      name: 'Name',
+      nameHint: 'To recognise it, for example “CRM” or “Shop”.',
+      readOnly: 'Read only',
+      readOnlyHint: 'It cannot create or change anything.',
+      expires: 'Expiry',
+      expiry: { d30: '30 days', d90: '90 days', d365: '1 year', d0: 'Never expires' },
+      submit: 'Create key',
+      cancel: 'Cancel',
+    },
+    secret: {
+      title: 'Copy the key now',
+      body: 'This is the only time you will see it. Keep it somewhere safe: whoever has it gets into your company’s API.',
+      label: 'API key',
+      copy: 'Copy',
+      copied: 'Key copied.',
+      done: 'Done, I saved it',
+      usage: 'Send it in the header Authorization: Bearer <key>.',
+    },
+    errors: {
+      nameRequired: 'Write a name.',
+      nameTooLong: 'Up to 80 characters.',
+      nameTaken: 'An active key already has this name.',
+      limit: 'The company already has 20 active keys. Revoke one to create another.',
+    },
+  },
+} satisfies Translation<typeof es>;

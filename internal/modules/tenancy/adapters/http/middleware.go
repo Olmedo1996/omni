@@ -10,6 +10,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	"github.com/Olmedo1996/omni/internal/modules/tenancy/app"
+	"github.com/Olmedo1996/omni/internal/modules/tenancy/domain"
 	"github.com/Olmedo1996/omni/internal/platform/auth"
 	"github.com/Olmedo1996/omni/internal/platform/httpx"
 )
@@ -46,6 +47,14 @@ func TenantMiddleware(r MemberResolver, logger *slog.Logger) func(http.Handler) 
 			p, ok := auth.PrincipalFrom(req.Context())
 			if !ok || p.ActiveTenantID == uuid.Nil {
 				next.ServeHTTP(w, req)
+				return
+			}
+			if p.IsAPIKey() {
+				// Spec 0043: the apikeys authenticator checked the key in its company; the key
+				// has no membership and sees the company like an administrator, capped by
+				// domain.APIKeyMay in Authorize.
+				m := app.Member{TenantID: p.ActiveTenantID, UserID: p.UserID, Role: domain.RoleAdmin, APIKey: true, ReadOnly: p.APIKeyReadOnly}
+				next.ServeHTTP(w, req.WithContext(app.WithMember(req.Context(), m)))
 				return
 			}
 			m, member, err := r.ResolveMember(req.Context(), p.UserID, p.ActiveTenantID)
