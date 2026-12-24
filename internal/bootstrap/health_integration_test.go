@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -178,7 +179,21 @@ func TestHealth_CheckNowAtOnce(t *testing.T) {
 		}
 	}
 	require.Equal(t, 1, accepted, codes)
-	waitFor(t, "the check", func() bool { return w.health().CheckedAt != nil })
+	// Read the health without failing inside the wait: a fatal assertion there ends only the
+	// polling goroutine, so one bad answer used to hide every later good one.
+	var last string
+	waitFor(t, "the check", func() bool {
+		rec := w.admin.Do(http.MethodGet, "/api/v1/inboxes/"+w.inbox.ID+"/health", "")
+		if rec.Code != http.StatusOK {
+			last = fmt.Sprintf("%d %s", rec.Code, rec.Body.String())
+			return false
+		}
+		var h healthBody
+		return json.Unmarshal(rec.Body.Bytes(), &h) == nil && h.CheckedAt != nil
+	})
+	if last != "" {
+		t.Logf("the health answered %s at least once before the check", last)
+	}
 	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM river_job WHERE kind = 'integrations.check_connection'`))
 }
 

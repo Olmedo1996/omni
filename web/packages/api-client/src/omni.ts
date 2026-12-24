@@ -170,6 +170,7 @@ import type {
   Message,
   MessageEmailBody,
   MessageList,
+  MessageReactions,
   MessageTemplatePage,
   MySSOLinkList,
   NotFoundResponse,
@@ -216,6 +217,7 @@ import type {
   SetAutomationActiveRequest,
   SetAvailabilityRequest,
   SetPriorityRequest,
+  SetReactionRequest,
   SetTagsRequest,
   SetTeamRequest,
   SetupRequest,
@@ -8791,6 +8793,83 @@ export const getConversationMessageEmail = async (id: string,
     method: 'GET'
 
 
+  }
+);}
+
+
+
+export type setConversationMessageReactionResponse200 = {
+  data: MessageReactions
+  status: 200
+}
+
+export type setConversationMessageReactionResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type setConversationMessageReactionResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type setConversationMessageReactionResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type setConversationMessageReactionResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type setConversationMessageReactionResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type setConversationMessageReactionResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type setConversationMessageReactionResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type setConversationMessageReactionResponseSuccess = (setConversationMessageReactionResponse200) & {
+  headers: Headers;
+};
+export type setConversationMessageReactionResponseError = (setConversationMessageReactionResponse401 | setConversationMessageReactionResponse403 | setConversationMessageReactionResponse404 | setConversationMessageReactionResponse409 | setConversationMessageReactionResponse422 | setConversationMessageReactionResponse429 | setConversationMessageReactionResponse503) & {
+  headers: Headers;
+};
+
+export type setConversationMessageReactionResponse = (setConversationMessageReactionResponseSuccess | setConversationMessageReactionResponseError)
+
+export const getSetConversationMessageReactionUrl = (id: string,
+    messageId: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/messages/${messageId}/reaction`
+}
+
+/**
+ * Spec 0045. Permission conversations.write. Puts, changes or removes (emoji "") the person's reaction. On a message of the contact in a channel with reactions it is the company's reaction (one per message, sent to the contact); on a note or a channel without reactions it is the person's own, seen only by the team. 422 invalid_reaction (not one emoji) or reaction_unavailable, with reason window_closed, too_old, not_sent or own_message.
+ * @summary React to a message
+ */
+export const setConversationMessageReaction = async (id: string,
+    messageId: string,
+    setReactionRequest: SetReactionRequest, options?: Parameters<typeof customFetch>[1]): Promise<setConversationMessageReactionResponse> => {
+
+  return customFetch<setConversationMessageReactionResponse>(getSetConversationMessageReactionUrl(id,messageId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(setReactionRequest)
   }
 );}
 

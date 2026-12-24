@@ -255,6 +255,13 @@ type Capabilities struct {
 	MaxDownloadBytes int64
 	// Email: messages are mails, with a subject, CC, BCC and thread headers (spec 0035).
 	Email bool
+	// Reactions: the contact sees the company's reactions and can react (spec 0045).
+	Reactions bool
+	// ReactionsLocal: the contact reads reactions from omni itself (the web widget), so
+	// there is nothing to send to a provider.
+	ReactionsLocal bool
+	// ReactionMaxAge is how old a message can be to take a reaction; 0 means no limit.
+	ReactionMaxAge time.Duration
 }
 
 // WebhookRegistrar is implemented by a provider whose webhook omni registers through the

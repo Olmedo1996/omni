@@ -93,7 +93,7 @@ func TestRegisterWebhook_AsksOnlyForMessagesWithTheSecret(t *testing.T) {
 	h, ok := fake.Webhook(bot.ID)
 	require.True(t, ok)
 	require.Equal(t, telegramtest.Webhook{URL: "https://omni.example/webhooks/telegram/tok",
-		Secret: a.Credentials[telegram.CredWebhookSecret], AllowedUpdates: []string{"message"}}, h)
+		Secret: a.Credentials[telegram.CredWebhookSecret], AllowedUpdates: []string{"message", "message_reaction"}}, h)
 
 	fake.RefuseWebhooks(true)
 	var rej *integrations.RejectedError

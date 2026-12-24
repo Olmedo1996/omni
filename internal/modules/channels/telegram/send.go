@@ -73,3 +73,26 @@ func (s Sender) SendText(ctx context.Context, contactRef, text string) (_ string
 	}
 	return MessageRef(chat, out.MessageID), nil
 }
+
+// SendReaction sets the bot's reaction to a message of the contact's chat (spec 0045);
+// an empty emoji removes it. messageRef is the message's provider id (MessageRef). The
+// Bot API writes some emoji without the variation selector (❤ for ❤️), so it is dropped.
+// Setting a reaction is idempotent, so a retry is harmless.
+func (s Sender) SendReaction(ctx context.Context, messageRef, emoji string) (err error) {
+	chatPart, msgPart, ok := strings.Cut(messageRef, ":")
+	if !ok || !chatID.MatchString(chatPart) {
+		return ErrBadRecipient
+	}
+	chat, cerr := strconv.ParseInt(chatPart, 10, 64)
+	msg, merr := strconv.ParseInt(msgPart, 10, 64)
+	if cerr != nil || merr != nil || msg <= 0 || len(emoji) > 32 {
+		return ErrBadRecipient
+	}
+	defer func(start time.Time) { observeSend(ctx, start, err) }(time.Now())
+	reaction := []map[string]any{}
+	if e := strings.ReplaceAll(emoji, "\ufe0f", ""); e != "" {
+		reaction = append(reaction, map[string]any{"type": "emoji", "emoji": e})
+	}
+	body := map[string]any{"chat_id": chat, "message_id": msg, "reaction": reaction}
+	return s.API.call(ctx, s.Token, "setMessageReaction", body, nil, false)
+}

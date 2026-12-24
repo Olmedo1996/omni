@@ -413,6 +413,21 @@ func (s *Service) MarkSeen(ctx context.Context, c Caller, seq int64) error {
 	})
 }
 
+// React puts, changes or removes (emoji "") the visitor's reaction to a message of the
+// company in their current conversation (spec 0045).
+func (s *Service) React(ctx context.Context, c Caller, message uuid.UUID, emoji string) error {
+	return s.visit(ctx, c, func(ctx context.Context, sc *scope) error {
+		conv, ok, err := s.current(ctx, sc)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return domain.ErrNotFound
+		}
+		return s.d.Conversations.React(ctx, sc.inbox.ID, *sc.visitor.ContactID, conv.ID, message, emoji)
+	})
+}
+
 // SetTyping tells the agents the visitor started or stopped writing. Nothing is stored.
 func (s *Service) SetTyping(ctx context.Context, c Caller, on bool) error {
 	return s.visit(ctx, c, func(ctx context.Context, sc *scope) error {

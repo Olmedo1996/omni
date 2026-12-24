@@ -133,7 +133,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	dl := deliverers(cfg, integ, att)
 	conv := conversations.New(conversations.Deps{
 		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb, integrations: integ, identity: ident}, Contacts: conversationContacts{contacts: con},
-		Teams: tms, Jobs: conversationJobs(infra.Jobs), Deliverer: dl, Publisher: conversationPublisher{},
+		Teams: tms, Jobs: conversationJobs(infra.Jobs), Deliverer: dl, Reactor: dl, Publisher: conversationPublisher{},
 		Channels: conversationChannels{integrations: integ},
 	})
 	rep := replies.New(replies.Deps{
@@ -425,7 +425,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 		Pool: pool, Logger: logger, Inboxes: conversationInboxes{inboxes: inb, integrations: integ, identity: ident}, Contacts: conversationContacts{contacts: con},
 		// Channels: the receipts processed here need each provider's download limit (spec 0029).
 		// Jobs: automation rules (spec 0031) send messages from here, queued for delivery.
-		Teams: tms, Jobs: conversationJobs(inserter), Deliverer: dl, Publisher: conversationPublisher{}, Channels: conversationChannels{integrations: integ},
+		Teams: tms, Jobs: conversationJobs(inserter), Deliverer: dl, Reactor: dl, Publisher: conversationPublisher{}, Channels: conversationChannels{integrations: integ},
 	})
 	conv.AddWorkers(ws)
 	// Attachments (spec 0029): the downloads of customers' files and the sweep of uploads

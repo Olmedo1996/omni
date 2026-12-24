@@ -23,6 +23,7 @@ var (
 	ErrBadRecipient = errors.New("whatsapp: invalid recipient")
 	ErrBadText      = errors.New("whatsapp: text must have 1 to 4096 characters")
 	ErrBadTemplate  = errors.New("whatsapp: invalid template")
+	ErrBadReaction  = errors.New("whatsapp: invalid reaction")
 )
 
 // waID is a WhatsApp id: the digits of a phone number. Anything else Meta gives as a
@@ -88,6 +89,22 @@ func (s Sender) SendText(ctx context.Context, to, text string) (string, error) {
 	}
 	msg["type"] = "text"
 	msg["text"] = map[string]any{"body": text, "preview_url": false}
+	return s.post(ctx, msg)
+}
+
+// SendReaction puts the business's emoji on a message of the chat (spec 0045); an empty
+// emoji removes it. It returns the wamid of the reaction: Meta reports a reaction it could
+// not deliver (a message older than 30 days, deleted or unknown) as a failed status of it.
+func (s Sender) SendReaction(ctx context.Context, to, messageID, emoji string) (string, error) {
+	if messageID == "" || len(messageID) > 255 || len(emoji) > 32 {
+		return "", ErrBadReaction
+	}
+	msg, err := s.base(to)
+	if err != nil {
+		return "", err
+	}
+	msg["type"] = "reaction"
+	msg["reaction"] = map[string]any{"message_id": messageID, "emoji": emoji}
 	return s.post(ctx, msg)
 }
 

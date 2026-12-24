@@ -75,6 +75,13 @@ type messageJSON struct {
 	CreatedAt  time.Time `json:"created_at"`
 	// Attachments are the files of the message, in order (spec 0029).
 	Attachments []fileJSON `json:"attachments"`
+	// Reactions: the visitor's ("visitor") and the company's ("agent"), spec 0045.
+	Reactions []reactionJSON `json:"reactions"`
+}
+
+type reactionJSON struct {
+	Emoji string `json:"emoji"`
+	From  string `json:"from"`
 }
 
 type fileJSON struct {
@@ -146,7 +153,14 @@ func toConversation(c app.Conversation) conversationJSON {
 func toMessage(m app.Message, names map[uuid.UUID]string) messageJSON {
 	out := messageJSON{
 		ID: m.ID, Seq: m.Seq, From: "agent", Body: m.Body, Status: m.Delivery, CreatedAt: m.CreatedAt.UTC(),
-		Attachments: make([]fileJSON, 0, len(m.Attachments)),
+		Attachments: make([]fileJSON, 0, len(m.Attachments)), Reactions: make([]reactionJSON, 0, len(m.Reactions)),
+	}
+	for _, r := range m.Reactions {
+		from := "agent"
+		if r.Visitor {
+			from = "visitor"
+		}
+		out.Reactions = append(out.Reactions, reactionJSON{Emoji: r.Emoji, From: from})
 	}
 	for _, f := range m.Attachments {
 		out.Attachments = append(out.Attachments, toFile(f))

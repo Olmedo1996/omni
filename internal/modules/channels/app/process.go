@@ -57,7 +57,7 @@ func (s *Service) decide(ctx context.Context, r Receipt) (status, outcome string
 		// A message the account sent outside omni, or the echo of one omni sent. It is
 		// not something the contact wrote: matching it to our own sends is spec 0012.
 		return domain.ReceiptDiscarded, domain.OutcomeOwnEcho, nil
-	case domain.KindMessage, domain.KindStatus:
+	case domain.KindMessage, domain.KindStatus, domain.KindReaction:
 	default:
 		return domain.ReceiptDiscarded, domain.OutcomeUnsupported, nil
 	}

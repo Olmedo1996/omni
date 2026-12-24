@@ -39,16 +39,18 @@ import {
   parseTeamScope,
   type TeamScope,
   teamScopeParam,
+  windowAt,
 } from '../../domain/conversation';
 import { NotFoundError } from '../../domain/errors';
 import { FORMATTING_PROVIDERS } from '../../domain/format';
+import { reactionMode } from '../../domain/reactions';
 import { neighbor, shortcutFor } from '../../domain/shortcuts';
 import { Composer } from '../components/composer';
 import { ShortcutsHelp } from '../components/shortcuts-help';
 import { Thread } from '../components/thread';
 import { useComposerOffer } from '../hooks/composer-offer';
 import { useMentionables, usePeopleNames } from '../hooks/mentionables';
-import { useMarkRead, useSendMessage, useUploadFile } from '../hooks/mutations';
+import { useMarkRead, useSendMessage, useSetReaction, useUploadFile } from '../hooks/mutations';
 import { useActivity, useConversation, useConversationList, useFileSettings, useThread } from '../hooks/queries';
 import { useRealtime } from '../hooks/realtime';
 import { useAgentTyping } from '../hooks/typing';
@@ -157,6 +159,7 @@ function OpenConversation({
   const [notice, setNotice] = useState('');
   const focusId = (useSearch({ strict: false }) as { msg?: string }).msg;
   const { mutate: markRead } = useMarkRead(id);
+  const { mutate: setReaction } = useSetReaction(id);
   const newest = thread.messages.at(-1)?.seq ?? 0;
   const unread = conv.data?.unread ?? false;
 
@@ -225,6 +228,17 @@ function OpenConversation({
         showActivity={showActivity}
         focusId={focusId}
         onSaveReply={setReplyBody}
+        reactions={{
+          mode: (m) =>
+            reactionMode(
+              m,
+              { reactions: c.channel?.reactions === true, maxAgeDays: c.channel?.reactionMaxAgeDays ?? null },
+              windowAt(c.replyWindow, new Date()),
+              new Date(),
+            ),
+          onReact: (m, emoji) =>
+            setReaction({ messageId: m.id, emoji }, { onError: () => setNotice(t('conversations.reactions.error')) }),
+        }}
       />
       <SaveReplyDialog
         body={replyBody ?? ''}

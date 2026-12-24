@@ -11,6 +11,69 @@ function time(locale: string, iso: string): string {
     : new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(d);
 }
 
+// The quick reactions the visitor can pick (spec 0045); the same as the panel's.
+const QUICK = ['👍', '❤️', '🔥', '🎉', '😢', '🙏'];
+
+function Reactions({ m }: { m: Message }) {
+  const [c] = useController();
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const canReact = m.from === 'agent' && !m.local;
+  if (!canReact && m.reactions.length === 0) return null;
+  const mine = m.reactions.find((r) => r.from === 'visitor')?.emoji ?? '';
+  return (
+    <div class="reactions">
+      {m.reactions.map((r) =>
+        r.from === 'visitor' ? (
+          <button
+            key={`v${r.emoji}`}
+            type="button"
+            class="chip mine"
+            aria-pressed="true"
+            aria-label={t('reactions.yours', { emoji: r.emoji })}
+            onClick={() => void c.react(m.id, r.emoji)}
+          >
+            {r.emoji}
+          </button>
+        ) : (
+          <span key={`a${r.emoji}`} class="chip" role="img" aria-label={t('reactions.agent', { emoji: r.emoji })}>
+            {r.emoji}
+          </span>
+        ),
+      )}
+      {canReact && (
+        <button
+          type="button"
+          class="chip add"
+          aria-expanded={open}
+          aria-label={t('reactions.add')}
+          onClick={() => setOpen(!open)}
+        >
+          +
+        </button>
+      )}
+      {canReact && open && (
+        <div class="picker" role="toolbar" aria-label={t('reactions.add')}>
+          {QUICK.map((e) => (
+            <button
+              key={e}
+              type="button"
+              aria-pressed={e === mine}
+              aria-label={t('reactions.with', { emoji: e })}
+              onClick={() => {
+                setOpen(false);
+                void c.react(m.id, e);
+              }}
+            >
+              {e}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Bubble({ m }: { m: Message }) {
   const [c, s] = useController();
   const t = useT();
@@ -26,6 +89,7 @@ function Bubble({ m }: { m: Message }) {
           {m.body}
         </div>
       )}
+      <Reactions m={m} />
       <div class="msg-meta">
         {m.local === 'sending' && <span>{t('chat.sending')}</span>}
         {m.local === 'failed' && (

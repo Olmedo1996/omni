@@ -11,6 +11,7 @@ import (
 	"encoding/base64"
 	"io"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -66,6 +67,7 @@ func (Provider) Capabilities() integrations.Capabilities {
 	return integrations.Capabilities{
 		MaxTextLength: MaxTextLen, WebhookRegistration: true,
 		FileFits: func(_ string, size int64) bool { return Fits(size) }, MaxDownloadBytes: MaxDownloadBytes,
+		Reactions: true,
 	}
 }
 
@@ -191,6 +193,11 @@ func (p Provider) CheckHealth(ctx context.Context, a integrations.Account, webho
 		r.Details[DetailWebhook] = WebhookMatches
 	}
 	r.WebhookMoved = webhookURL != "" && r.Details[DetailWebhook] != WebhookMatches
+	// A webhook registered before reactions (spec 0045 §13) is registered again with them;
+	// a failure here waits for the next check rather than failing this one.
+	if r.Details[DetailWebhook] == WebhookMatches && webhookURL != "" && !slices.Contains(info.AllowedUpdates, "message_reaction") {
+		_ = p.RegisterWebhook(ctx, a, webhookURL)
+	}
 	if info.LastErrorDate > 0 {
 		at := time.Unix(info.LastErrorDate, 0).UTC()
 		r.DeliveryErrorAt = &at
