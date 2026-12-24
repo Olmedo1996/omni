@@ -47,6 +47,7 @@ func (c conversationChannels) Capabilities(provider string) conversations.Channe
 	return conversations.ChannelCaps{
 		ReplyWindow: caps.ReplyWindow, Templates: caps.Templates, MaxTextLength: caps.MaxTextLength, Typing: caps.Typing,
 		FileFits: caps.FileFits, MaxDownloadBytes: caps.MaxDownloadBytes, Email: caps.Email,
+		Reactions: caps.Reactions, ReactionsLocal: caps.ReactionsLocal, ReactionMaxAge: caps.ReactionMaxAge,
 	}
 }
 

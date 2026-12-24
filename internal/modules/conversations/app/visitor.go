@@ -55,6 +55,9 @@ func (s *Service) ContactMessages(ctx context.Context, inbox, contact, conversat
 	if tenant, ok := ptenancy.TenantID(ctx); ok {
 		err = s.withFiles(ctx, tenant, list)
 	}
+	for i := range list {
+		list[i].Reactions = ContactReactions(list[i].Reactions)
+	}
 	return list, more, err
 }
 

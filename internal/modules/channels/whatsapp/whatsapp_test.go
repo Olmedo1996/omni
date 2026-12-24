@@ -203,8 +203,8 @@ func TestParse_WholeBatch(t *testing.T) {
 		require.Equal(t, phoneID, e.AccountRef)
 		byID[e.EventID] = e
 	}
-	// 12 messages - 1 reaction + 3 statuses - 1 unknown status.
-	require.Len(t, evs, 13)
+	// 13 messages + 3 statuses - 1 unknown status.
+	require.Len(t, evs, 15)
 
 	text := byID["wamid.T1"]
 	require.Equal(t, channels.KindMessage, text.Kind)
@@ -247,8 +247,13 @@ func TestParse_WholeBatch(t *testing.T) {
 	require.Equal(t, "Obelisco", place.Name)
 	require.Equal(t, "Av. 9 de Julio", place.Address)
 	require.Nil(t, byID["wamid.Q1"].Location, "coordinates out of range keep only the text")
-	_, reaction := byID["wamid.R1"]
-	require.False(t, reaction, "reactions are dropped")
+	re := byID["wamid.R1"]
+	require.Equal(t, channels.KindReaction, re.Kind, "spec 0045: a reaction is its own kind")
+	require.Equal(t, "wamid.X", re.MessageID, "the message it points at")
+	require.Equal(t, "x", re.Text, "conversations checks that it is one emoji")
+	gone := byID["wamid.R2"]
+	require.Equal(t, channels.KindReaction, gone.Kind)
+	require.Empty(t, gone.Text, "no emoji: the contact removed its reaction")
 
 	del := byID["wamid.O1:delivered"]
 	require.Equal(t, channels.KindStatus, del.Kind)

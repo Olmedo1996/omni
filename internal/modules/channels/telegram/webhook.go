@@ -25,7 +25,7 @@ const MaxText = 20000
 var meter = otel.Meter("github.com/Olmedo1996/omni/internal/modules/channels/telegram")
 
 var webhookUpdates, _ = meter.Int64Counter("omni.telegram.webhook.updates",
-	metric.WithDescription("Telegram updates by kind (message|ignored|dropped)."))
+	metric.WithDescription("Telegram updates by kind (message|reaction|ignored|dropped)."))
 
 func count(kind string) {
 	webhookUpdates.Add(context.Background(), 1, metric.WithAttributes(attribute.String("kind", kind)))
@@ -58,6 +58,23 @@ func (Adapter) Receive(credentials map[string]string, header http.Header, body [
 type Update struct {
 	UpdateID int64    `json:"update_id"`
 	Message  *Message `json:"message,omitempty"`
+	// MessageReaction: a person changed its reactions to a message (spec 0045).
+	MessageReaction *MessageReaction `json:"message_reaction,omitempty"`
+}
+
+// MessageReaction is the part of a Bot API MessageReactionUpdated omni reads.
+type MessageReaction struct {
+	Chat        Chat           `json:"chat"`
+	MessageID   int64          `json:"message_id"`
+	User        *User          `json:"user,omitempty"`
+	Date        int64          `json:"date"`
+	NewReaction []ReactionType `json:"new_reaction"`
+}
+
+// ReactionType is a Bot API reaction: an emoji, or a custom or paid one omni cannot show.
+type ReactionType struct {
+	Type  string `json:"type"`
+	Emoji string `json:"emoji,omitempty"`
 }
 
 // Chat is the part of a Bot API Chat omni reads.
@@ -140,13 +157,22 @@ func largest(sizes []file) *file {
 	return best
 }
 
-// Parse turns one update into events. Only "message" updates of private chats become an
-// event; everything else (groups, channels, edits, service-only messages without a sender)
+// Parse turns one update into events. Only "message" and "message_reaction" updates of
+// private chats become an event; everything else (groups, channels, edits, service-only messages without a sender)
 // is counted and dropped. A body that is not an update is malformed.
 func Parse(body []byte) ([]channels.InboundEvent, error) {
 	var u Update
 	if err := json.Unmarshal(body, &u); err != nil || u.UpdateID <= 0 {
 		return nil, channels.ErrMalformed
+	}
+	if r := u.MessageReaction; r != nil && u.Message == nil {
+		ev, ok := reactionEvent(*r)
+		if !ok {
+			count("dropped")
+			return nil, nil
+		}
+		count("reaction")
+		return []channels.InboundEvent{ev}, nil
 	}
 	if u.Message == nil {
 		count("ignored")
@@ -181,6 +207,36 @@ func messageEvent(m Message) (channels.InboundEvent, bool) {
 	}
 	content(&ev, m)
 	ev.Text = clip(ev.Text, MaxText)
+	if ev.Validate() != nil {
+		return channels.InboundEvent{}, false
+	}
+	return ev, true
+}
+
+// reactionEvent is the contact's reaction in its private chat: the first emoji of the new
+// reactions, or none (removed). Omni keeps one reaction per contact, and a custom or paid
+// reaction has no emoji to show, so it counts as none.
+func reactionEvent(r MessageReaction) (channels.InboundEvent, bool) {
+	if r.Chat.Type != "private" || r.User == nil || r.User.IsBot || r.User.ID <= 0 || r.MessageID <= 0 || r.Date <= 0 {
+		return channels.InboundEvent{}, false
+	}
+	emoji := ""
+	for _, t := range r.NewReaction {
+		if t.Type == "emoji" && t.Emoji != "" {
+			emoji = t.Emoji
+			break
+		}
+	}
+	ref := MessageRef(r.Chat.ID, r.MessageID)
+	ev := channels.InboundEvent{
+		EventID:     ref + ":reaction:" + itoa(r.Date) + ":" + emoji,
+		Kind:        channels.KindReaction,
+		ContactRef:  itoa(r.User.ID),
+		ContactName: contactName(*r.User),
+		MessageID:   ref,
+		Text:        emoji,
+		OccurredAt:  time.Unix(r.Date, 0).UTC(),
+	}
 	if ev.Validate() != nil {
 		return channels.InboundEvent{}, false
 	}

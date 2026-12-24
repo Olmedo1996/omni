@@ -9,7 +9,7 @@ import { App } from './app';
 import { Controller } from './controller';
 import { ControllerContext } from './use-controller';
 
-function mount(over: Partial<Api> = {}, cfg: Partial<typeof config> = {}) {
+function mount(over: Partial<Api> = {}, cfg: Partial<typeof config> = {}, who: typeof visitor = visitor) {
   const api: Api = {
     thread: vi.fn(async () => ({ conversation: null, messages: [], more: false, seen_seq: 0 })),
     send: vi.fn(async (id: string, body: string) => ({
@@ -29,6 +29,7 @@ function mount(over: Partial<Api> = {}, cfg: Partial<typeof config> = {}) {
     identify: vi.fn(async () => visitor),
     seen: vi.fn(async () => {}),
     typing: vi.fn(async () => {}),
+    react: vi.fn(async () => {}),
     resolve: vi.fn(async () => {}),
     revoke: vi.fn(async () => {}),
     upload: vi.fn(async (f: File) => ({
@@ -58,7 +59,7 @@ function mount(over: Partial<Api> = {}, cfg: Partial<typeof config> = {}) {
       <App />
     </ControllerContext.Provider>,
   );
-  c.receive({ v: 1, type: 'init', key: 'key-1', token: 'tok-1', config: { ...config, ...cfg }, visitor });
+  c.receive({ v: 1, type: 'init', key: 'key-1', token: 'tok-1', config: { ...config, ...cfg }, visitor: who });
   return { c, api, posted };
 }
 
@@ -93,6 +94,29 @@ describe('widget app', () => {
     await user.click(await screen.findByRole('button', { name: 'Reintentar' }));
     expect(send).toHaveBeenCalledTimes(2);
     expect(send.mock.calls[1]?.[0]).toBe(send.mock.calls[0]?.[0]); // same id: the server keeps one copy
+  });
+
+  it('lets the visitor react to an agent message (spec 0045)', async () => {
+    const user = userEvent.setup();
+    const react = vi.fn<Api['react']>(async () => {});
+    const agent = {
+      id: 'a1',
+      seq: 1,
+      from: 'agent' as const,
+      body: 'Sí, hay talle M',
+      sender_name: 'Ana',
+      status: 'sent',
+      created_at: '2026-12-17T12:00:00Z',
+    };
+    mount(
+      { react, thread: vi.fn(async () => ({ conversation: null, messages: [agent], more: false, seen_seq: 0 })) },
+      {},
+      { ...visitor, has_conversation: true },
+    );
+    await user.click(await screen.findByRole('button', { name: 'Reaccionar al mensaje' }));
+    await user.click(screen.getByRole('button', { name: 'Reaccionar con ❤️' }));
+    expect(react).toHaveBeenCalledWith('a1', '❤️');
+    expect(await screen.findByRole('button', { name: '❤️: tu reacción' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('closes on Escape', async () => {

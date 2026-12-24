@@ -176,6 +176,14 @@ func toMessage(m conversations.Message) app.Message {
 		ID: m.ID, Seq: m.Seq, Incoming: m.Direction == conversations.DirectionIncoming, Body: body,
 		SenderID: m.SenderID, Delivery: string(m.Delivery), CreatedAt: m.CreatedAt,
 	}
+	for _, r := range m.Reactions {
+		switch r.Actor {
+		case conversations.ReactionContact:
+			out.Reactions = append(out.Reactions, app.Reaction{Emoji: r.Emoji, Visitor: true})
+		case conversations.ReactionBusiness:
+			out.Reactions = append(out.Reactions, app.Reaction{Emoji: r.Emoji})
+		}
+	}
 	for _, a := range m.Attachments {
 		out.Attachments = append(out.Attachments, app.File{
 			ID: a.ID, Kind: a.Kind, Filename: a.Filename, ContentType: a.ContentType, Size: a.Size,
@@ -230,6 +238,14 @@ func (a conversationsAdapter) Messages(ctx context.Context, inbox, contact, conv
 		}
 	}
 	return out, more, nil
+}
+
+func (a conversationsAdapter) React(ctx context.Context, inbox, contact, conversation, message uuid.UUID, emoji string) error {
+	err := a.m.VisitorReact(ctx, inbox, contact, conversation, message, emoji)
+	if errors.Is(err, conversations.ErrInvalidReaction) {
+		return &domain.ValidationError{Fields: []domain.FieldError{{Field: "emoji", Code: domain.CodeInvalid}}}
+	}
+	return convError(err)
 }
 
 func (a conversationsAdapter) Read(ctx context.Context, inbox, contact, conversation uuid.UUID, seq int64) error {

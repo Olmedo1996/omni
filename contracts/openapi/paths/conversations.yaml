@@ -540,6 +540,58 @@ conversationMessageEmail:
         $ref: ../responses/errors.yaml#/TooManyRequests
       '503':
         $ref: ../responses/errors.yaml#/ServiceUnavailable
+conversationMessageReaction:
+  put:
+    operationId: setConversationMessageReaction
+    summary: React to a message
+    description: >-
+      Spec 0045. Permission conversations.write. Puts, changes or removes (emoji "") the person's reaction. On a
+      message of the contact in a channel with reactions it is the company's reaction (one per message, sent to the
+      contact); on a note or a channel without reactions it is the person's own, seen only by the team. 422
+      invalid_reaction (not one emoji) or reaction_unavailable, with reason window_closed, too_old, not_sent or
+      own_message.
+    tags:
+    - conversations
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: message_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/conversations.yaml#/SetReactionRequest
+    responses:
+      '200':
+        description: The reactions of the message.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/conversations.yaml#/MessageReactions
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
 claimConversation:
   post:
     operationId: claimConversation

@@ -58,6 +58,21 @@ export const conversations = {
     replySaved: 'Canned reply created.',
     messageActions: 'Message actions',
   },
+  reactions: {
+    add: 'React',
+    picker: 'Reactions',
+    react: 'React with {{emoji}}',
+    remove: 'Remove',
+    chip: '{{emoji}}: {{names}}',
+    failed: '{{emoji}} from {{names}}: could not be sent',
+    contact: 'The contact',
+    teamOnly: 'Only your team sees it',
+    blocked: {
+      window_closed: 'You cannot react: the contact has not written in the last 24 hours',
+      too_old: 'You cannot react to a message older than 30 days',
+    },
+    error: 'The reaction could not be saved.',
+  },
   activity: {
     someone: 'Someone on the team',
     you: 'You',

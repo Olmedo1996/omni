@@ -136,7 +136,7 @@ func TestTelegram_EndToEnd(t *testing.T) {
 	require.Equal(t, c.WebhookURL, h.URL)
 	require.True(t, strings.Contains(h.URL, "/webhooks/telegram/"), h.URL)
 	require.Regexp(t, `^[A-Za-z0-9_-]{43}$`, h.Secret)
-	require.Equal(t, []string{"message"}, h.AllowedUpdates)
+	require.Equal(t, []string{"message", "message_reaction"}, h.AllowedUpdates)
 
 	// Without the secret, or with another one, nothing is stored.
 	first := w.tg.Message(ana, "hola, necesito ayuda", nil)

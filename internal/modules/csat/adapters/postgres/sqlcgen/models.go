@@ -693,6 +693,23 @@ type MessageEmail struct {
 	CreatedAt       time.Time
 }
 
+type MessageReaction struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	MessageID      uuid.UUID
+	ConversationID uuid.UUID
+	Actor          string
+	UserID         *uuid.UUID
+	OwnerID        *uuid.UUID
+	Emoji          string
+	ReactedAt      time.Time
+	SentEmoji      *string
+	ProviderID     *string
+	Delivery       *string
+	FailureCode    *string
+	UpdatedAt      time.Time
+}
+
 type MfaChallenge struct {
 	TokenHash           []byte
 	UserID              uuid.UUID

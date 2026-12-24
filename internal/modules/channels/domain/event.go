@@ -71,7 +71,7 @@ const (
 	KindMessage  Kind = "message"  // the contact wrote
 	KindStatus   Kind = "status"   // delivery state of a message omni sent
 	KindEcho     Kind = "echo"     // a message sent by the account outside omni
-	KindReaction Kind = "reaction" // reserved for later specs
+	KindReaction Kind = "reaction" // the contact reacted to MessageID with Text (spec 0045; "" removes)
 )
 
 // Delivery states a provider can report. Monotonic order is decided in spec 0012.
@@ -81,6 +81,9 @@ const (
 	StatusRead      = "read"
 	StatusFailed    = "failed"
 )
+
+// MaxReactionBytes bounds the emoji of a reaction; conversations checks it is one.
+const MaxReactionBytes = 32
 
 // MaxIDLen bounds provider ids (they end up in unique indexes).
 const MaxIDLen = 255
@@ -284,6 +287,9 @@ func (e InboundEvent) Validate() error {
 	case KindReaction:
 		if e.MessageID == "" {
 			return bad("message_id")
+		}
+		if len(e.Text) > MaxReactionBytes {
+			return bad("text")
 		}
 	default:
 		return bad("kind")

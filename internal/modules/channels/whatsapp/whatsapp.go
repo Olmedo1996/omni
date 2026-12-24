@@ -63,10 +63,14 @@ func (Provider) Key() string { return Key }
 // contact's last message.
 const ReplyWindow = 24 * time.Hour
 
+// ReactionMaxAge is how old a message can be for Meta to deliver a reaction to it.
+const ReactionMaxAge = 30 * 24 * time.Hour
+
 // Capabilities implements integrations.Capable.
 func (Provider) Capabilities() integrations.Capabilities {
 	return integrations.Capabilities{
 		ReplyWindow: ReplyWindow, Templates: true, WebhookVerification: true, MaxTextLength: MaxTextLen, FileFits: Fits,
+		Reactions: true, ReactionMaxAge: ReactionMaxAge,
 	}
 }
 

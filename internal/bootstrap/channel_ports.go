@@ -238,6 +238,14 @@ func (s conversationSink) Accept(ctx context.Context, a channels.Accepted) error
 			PricingCategory: a.Event.PricingCategory, Billable: a.Event.Billable,
 		})
 		if errors.Is(err, conversations.ErrUnknownProviderMessage) {
+			// The status of the company's reaction (spec 0045): WhatsApp reports one it
+			// could not deliver as a failed status of the reaction's own id.
+			rerr := s.conversations.ApplyReactionDelivery(ctx, a.ConnectionID, a.Event.MessageID, conversations.DeliveryReport{
+				State: conversations.Delivery(a.Event.Status), Code: a.Event.FailureCode,
+			})
+			if !errors.Is(rerr, conversations.ErrUnknownReaction) {
+				return rerr
+			}
 			if sent, serr := s.sentFile(ctx, a.Event.MessageID); serr != nil || sent {
 				// A file after the first of a message: its state is the first file's.
 				return serr
@@ -245,6 +253,10 @@ func (s conversationSink) Accept(ctx context.Context, a channels.Accepted) error
 			// The webhook came before the send stored the provider id: try again later.
 			return channels.ErrNotYet
 		}
+		return err
+	case channels.KindReaction:
+		// A reaction to a message omni does not have is dropped (spec 0045 §4).
+		_, err := s.conversations.ContactReact(ctx, a.ConnectionID, a.ContactID, a.Event.MessageID, a.Event.Text, a.Event.OccurredAt)
 		return err
 	}
 	return nil

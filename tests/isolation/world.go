@@ -63,6 +63,8 @@ type Company struct {
 	FailedReceiptID uuid.UUID
 	// MessageID is a pending outgoing message of ConversationID (spec 0012).
 	MessageID uuid.UUID
+	// ReactedNoteID is a note of the open conversation with a reaction of the team (spec 0045).
+	ReactedNoteID uuid.UUID
 	// ConversationID is an open conversation of ContactID in InboxID; ResolvedConversationID
 	// a resolved one (spec 0011).
 	ConversationID, ResolvedConversationID uuid.UUID
@@ -113,7 +115,7 @@ type Company struct {
 
 // IDs are the ids that belong to the company only.
 func (c Company) IDs() []uuid.UUID {
-	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID, c.OffConnectionID, c.OffInboxID, c.ContactID, c.NoteID, c.BlockedContactID, c.DeletedContactID, c.ReceiptID, c.FailedReceiptID, c.MessageID, c.ConversationID, c.ResolvedConversationID, c.TeamID, c.ReplyID, c.MacroID, c.SSOProviderID, c.SSODraftProviderID, c.SSODomainID, c.SSOPendingDomainID, c.WebchatConnectionID, c.WebchatInboxID, c.VisitorID, c.AttachmentID, c.NotificationID, c.AutomationID, c.SLAPolicyID, c.ConversationSLAID, c.KnowledgeSourceID, c.KnowledgePageID, c.KnowledgePDFID, c.APIKeyID, c.WebhookID, c.WebhookDeliveryID, c.WebhookPendingID}
+	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID, c.OffConnectionID, c.OffInboxID, c.ContactID, c.NoteID, c.BlockedContactID, c.DeletedContactID, c.ReceiptID, c.FailedReceiptID, c.MessageID, c.ReactedNoteID, c.ConversationID, c.ResolvedConversationID, c.TeamID, c.ReplyID, c.MacroID, c.SSOProviderID, c.SSODraftProviderID, c.SSODomainID, c.SSOPendingDomainID, c.WebchatConnectionID, c.WebchatInboxID, c.VisitorID, c.AttachmentID, c.NotificationID, c.AutomationID, c.SLAPolicyID, c.ConversationSLAID, c.KnowledgeSourceID, c.KnowledgePageID, c.KnowledgePDFID, c.APIKeyID, c.WebhookID, c.WebhookDeliveryID, c.WebhookPendingID}
 }
 
 // World is the environment of the attacks: A attacks, B is attacked. B is seeded once and

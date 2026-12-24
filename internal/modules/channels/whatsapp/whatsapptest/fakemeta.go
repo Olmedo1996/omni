@@ -45,7 +45,7 @@ type Sent struct {
 	// To is the phone id ("to") or the BSUID ("recipient").
 	To        string
 	ByBSUID   bool
-	Type      string // text or template
+	Type      string // text, template, reaction or a media type
 	Text      string
 	Template  string
 	Language  string
@@ -54,6 +54,9 @@ type Sent struct {
 	MediaID  string
 	Caption  string
 	Filename string
+	// ReactTo and Emoji of a reaction (spec 0045); Emoji "" removes it.
+	ReactTo string
+	Emoji   string
 }
 
 // Media is a file the fake holds: one a test put there for a contact to send, or one omni
@@ -406,6 +409,10 @@ type sendBody struct {
 	Audio    *mediaBody `json:"audio"`
 	Video    *mediaBody `json:"video"`
 	Document *mediaBody `json:"document"`
+	Reaction struct {
+		MessageID string `json:"message_id"`
+		Emoji     string `json:"emoji"`
+	} `json:"reaction"`
 	Template struct {
 		Name     string `json:"name"`
 		Language struct {
@@ -445,7 +452,7 @@ func (m *Meta) send(w http.ResponseWriter, r *http.Request, phone, token string)
 		return
 	}
 	s := Sent{ID: wamid, PhoneNumberID: phone, Token: token, To: b.To, Type: b.Type, Text: b.Text.Body,
-		Template: b.Template.Name, Language: b.Template.Language.Code}
+		Template: b.Template.Name, Language: b.Template.Language.Code, ReactTo: b.Reaction.MessageID, Emoji: b.Reaction.Emoji}
 	if b.Recipient != "" {
 		s.To, s.ByBSUID = b.Recipient, true
 	}
@@ -505,6 +512,9 @@ type Inbound struct {
 	// Latitude, Longitude, Place and Address of a location message.
 	Latitude, Longitude float64
 	Place, Address      string
+	// ReactTo is the message a reaction (Type "reaction") points at; Text is its emoji,
+	// and an empty Text removes it, as Meta sends no emoji then.
+	ReactTo string
 }
 
 // Status is a delivery state of a message omni sent.
@@ -568,6 +578,12 @@ func Webhook(n Number, msgs []Inbound, statuses []Status) []byte {
 			msg["location"] = loc
 		case "unsupported":
 			msg["errors"] = []map[string]any{{"code": 131051, "title": "Message type unknown"}}
+		case "reaction":
+			re := map[string]any{"message_id": in.ReactTo}
+			if in.Text != "" {
+				re["emoji"] = in.Text
+			}
+			msg["reaction"] = re
 		}
 		messages = append(messages, msg)
 	}

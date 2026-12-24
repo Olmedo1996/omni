@@ -1416,6 +1416,10 @@ export interface ChannelFeatures {
   typing?: boolean;
   /** Spec 0035. A mailbox: a reply takes the email options (CC, BCC, subject, quote) and messages carry their mail side. Absent on other channels. */
   email?: boolean;
+  /** Spec 0045. The contact sees the company's reactions to its messages and reacts itself. Absent on other channels, where reactions stay with the team. */
+  reactions?: boolean;
+  /** Spec 0045. How many days old a message of the contact can be to take a reaction; absent when unlimited. */
+  reaction_max_age_days?: number;
 }
 
 /**
@@ -2348,6 +2352,48 @@ export interface MessageEmail {
   quote_previous: boolean;
 }
 
+/**
+ * contact is the contact's; business is the company's, sent to the contact (one per message); user is one person's of the team, seen only in the panel.
+ */
+export type MessageReactionActor = typeof MessageReactionActor[keyof typeof MessageReactionActor];
+
+
+export const MessageReactionActor = {
+  contact: 'contact',
+  business: 'business',
+  user: 'user',
+} as const;
+
+/**
+ * The state of sending the company's reaction to the provider.
+ */
+export type MessageReactionDelivery = typeof MessageReactionDelivery[keyof typeof MessageReactionDelivery];
+
+
+export const MessageReactionDelivery = {
+  pending: 'pending',
+  sent: 'sent',
+  failed: 'failed',
+} as const;
+
+/**
+ * Spec 0045. One emoji on a message.
+ */
+export interface MessageReaction {
+  emoji: string;
+  /** contact is the contact's; business is the company's, sent to the contact (one per message); user is one person's of the team, seen only in the panel. */
+  actor: MessageReactionActor;
+  /**
+     * Who of the team put it (business and user).
+     * @nullable
+     */
+  user_id?: string | null;
+  reacted_at: string;
+  /** The state of sending the company's reaction to the provider. */
+  delivery?: MessageReactionDelivery;
+  failure_code?: string;
+}
+
 export interface Message {
   format: BodyFormat;
   id: string;
@@ -2384,6 +2430,8 @@ export interface Message {
   template_language?: string;
   /** Spec 0035. The mail side of a message of an email inbox. */
   email?: MessageEmail | null;
+  /** Spec 0045. The reactions shown on the message, oldest first. */
+  reactions?: MessageReaction[];
   created_at: string;
 }
 
@@ -4187,6 +4235,18 @@ export interface MessageEmailBody {
   /** The sanitized HTML. Show it in a sandboxed iframe, never in the page. */
   html: string;
   has_remote_images: boolean;
+}
+
+export interface SetReactionRequest {
+  /**
+     * One emoji; "" removes the reaction.
+     * @maxLength 32
+     */
+  emoji: string;
+}
+
+export interface MessageReactions {
+  reactions: MessageReaction[];
 }
 
 export interface NotificationPage {

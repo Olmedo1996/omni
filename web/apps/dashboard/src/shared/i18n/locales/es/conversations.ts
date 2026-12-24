@@ -55,6 +55,21 @@ export const conversations = {
     replySaved: 'Respuesta predefinida creada.',
     messageActions: 'Acciones del mensaje',
   },
+  reactions: {
+    add: 'Reaccionar',
+    picker: 'Reacciones',
+    react: 'Reaccionar con {{emoji}}',
+    remove: 'Quitar',
+    chip: '{{emoji}}: {{names}}',
+    failed: '{{emoji}} de {{names}}: no se pudo enviar',
+    contact: 'El contacto',
+    teamOnly: 'Solo la ve tu equipo',
+    blocked: {
+      window_closed: 'No se puede reaccionar: el contacto no escribió en las últimas 24 horas',
+      too_old: 'No se puede reaccionar a un mensaje de hace más de 30 días',
+    },
+    error: 'No se pudo guardar la reacción.',
+  },
   activity: {
     someone: 'Alguien del equipo',
     you: 'Tú',

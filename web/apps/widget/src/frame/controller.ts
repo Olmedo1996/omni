@@ -2,7 +2,15 @@
 // State and call these methods. The page (the loader) talks to it with ToFrame messages.
 
 import type { PublicConfig, ToFrame, ToPage, User, VisitorState } from '../shared/protocol';
-import { type Api, ApiError, type ApiFile, type ApiMessage, type ApiThread, type ContactFields } from './api';
+import {
+  type Api,
+  ApiError,
+  type ApiFile,
+  type ApiMessage,
+  type ApiReaction,
+  type ApiThread,
+  type ContactFields,
+} from './api';
 import { type Locale, type MessageKey, pickLocale } from './i18n';
 
 export type Screen = 'waiting' | 'home' | 'prechat' | 'chat';
@@ -16,6 +24,8 @@ export interface Message {
   createdAt: string;
   /** Files of the message, in order (spec 0029). */
   files: ApiFile[];
+  /** Reactions to the message (spec 0045). */
+  reactions: ApiReaction[];
   /** Only on the visitor's messages not yet stored. */
   local?: 'sending' | 'failed';
 }
@@ -81,6 +91,7 @@ function fromApi(m: ApiMessage): Message {
     senderName: m.sender_name,
     createdAt: m.created_at,
     files: Array.isArray(m.attachments) ? m.attachments : [],
+    reactions: Array.isArray(m.reactions) ? m.reactions : [],
   };
 }
 
@@ -275,6 +286,7 @@ export class Controller {
       senderName: null,
       createdAt: new Date().toISOString(),
       files: drafts.flatMap((d) => (d.file ? [d.file] : [])),
+      reactions: [],
       local: 'sending',
     };
     this.known.add(id);
@@ -418,6 +430,23 @@ export class Controller {
 
   skipEmail() {
     this.set({ askEmail: false });
+  }
+
+  /** Reacts to an agent's message; the same emoji again takes the reaction off (spec 0045). */
+  async react(id: string, emoji: string) {
+    const m = this.state.messages.find((x) => x.id === id);
+    if (!m || m.local || m.from !== 'agent') return;
+    const mine = m.reactions.find((r) => r.from === 'visitor')?.emoji ?? '';
+    const next = mine === emoji ? '' : emoji;
+    const others = m.reactions.filter((r) => r.from !== 'visitor');
+    const reactions = next ? [...others, { emoji: next, from: 'visitor' as const }] : others;
+    this.set({ messages: this.state.messages.map((x) => (x.id === id ? { ...x, reactions } : x)) });
+    try {
+      await this.api.react(id, next);
+    } catch (e) {
+      this.fail(e);
+      void this.refresh();
+    }
   }
 
   async endConversation() {
