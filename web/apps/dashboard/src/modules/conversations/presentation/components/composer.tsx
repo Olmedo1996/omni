@@ -115,6 +115,15 @@ export interface ReplyMenuSlot {
   bindKeys: (handler: MenuKeyHandler | null) => void;
 }
 
+/** What the composer passes to the AI menu (spec 0040): the draft and where the result goes. */
+export interface AiMenuSlot {
+  draft: string;
+  kind: MessageKind;
+  /** The AI's text: the composer offers to replace the draft with it or insert it below. */
+  onResult: (text: string) => void;
+  onError: (message: string) => void;
+}
+
 /** What `/` opens: the start of the `/` and what follows it up to the caret. */
 interface Slash {
   start: number;
@@ -164,6 +173,7 @@ export function Composer({
   channel,
   templatePicker,
   replyMenu,
+  aiMenu,
   unresolved,
   openReplies,
   send,
@@ -182,6 +192,8 @@ export function Composer({
   templatePicker?: (p: TemplatePickerSlot) => ReactNode;
   /** Draws the canned replies menu (spec 0024); without it, `/` is plain text. */
   replyMenu?: (p: ReplyMenuSlot) => ReactNode;
+  /** Draws the AI menu (spec 0040); without it, the composer has none. */
+  aiMenu?: (p: AiMenuSlot) => ReactNode;
   /** The variables still written in a text, as people read them; sending such a text asks first. */
   unresolved?: (text: string) => string[];
   /** Changes when the palette asks to insert a reply: opens the menu. */
@@ -229,6 +241,8 @@ export function Composer({
   const [picked, setPicked] = useState<Mentionable[]>([]);
   const mentionListId = useId();
   const [mail, setMail] = useState<EmailReplyOptions | null>(null);
+  // What the AI proposed, waiting for the person to use it or not (spec 0040 §4).
+  const [proposal, setProposal] = useState<string | null>(null);
 
   // The palette's "Insert reply…": a `/` on a new line and the menu open.
   const asked = useRef(openReplies);
@@ -321,6 +335,16 @@ export function Composer({
       return true;
     }
     return false;
+  };
+
+  /** Puts the AI's text in place of the draft, or under it; Ctrl+Z takes it back. */
+  const applyProposal = (mode: 'replace' | 'below') => {
+    if (proposal === null) return;
+    const text = mode === 'replace' || body.trim() === '' ? proposal : `${body.replace(/\s+$/, '')}\n\n${proposal}`;
+    applyEdit(area.current, { start: 0, end: body.length, text, selStart: text.length, selEnd: text.length }, (next) =>
+      setBody(next),
+    );
+    setProposal(null);
   };
 
   /** Opens the menu with a `/` at the start of a line, at the end of the text. */
@@ -612,6 +636,29 @@ export function Composer({
                 </Button>
               </div>
             ) : null}
+            {proposal !== null ? (
+              <section
+                aria-label={t('conversations.composer.ai.proposal')}
+                className="flex flex-col gap-2 rounded-md border border-primary/40 bg-primary/5 p-2"
+              >
+                <p className="max-h-48 overflow-y-auto whitespace-pre-wrap text-sm" data-testid="ai-proposal">
+                  {proposal}
+                </p>
+                <div className="flex flex-wrap justify-end gap-1">
+                  <Button type="button" size="sm" variant="ghost" onClick={() => setProposal(null)}>
+                    {t('conversations.composer.ai.discard')}
+                  </Button>
+                  {body.trim() !== '' ? (
+                    <Button type="button" size="sm" variant="outline" onClick={() => applyProposal('below')}>
+                      {t('conversations.composer.ai.below')}
+                    </Button>
+                  ) : null}
+                  <Button type="button" size="sm" onClick={() => applyProposal('replace')}>
+                    {body.trim() === '' ? t('conversations.composer.ai.use') : t('conversations.composer.ai.replace')}
+                  </Button>
+                </div>
+              </section>
+            ) : null}
             <Textarea
               ref={area}
               aria-label={t('conversations.composer.label')}
@@ -737,6 +784,17 @@ export function Composer({
                 <TypeIcon aria-hidden="true" />
               </Button>
             ) : null}
+            {aiMenu
+              ? aiMenu({
+                  draft: body,
+                  kind,
+                  onResult: (text) => {
+                    setNotice(null);
+                    setProposal(text);
+                  },
+                  onError: (message) => setNotice(message),
+                })
+              : null}
             {replyMenu ? (
               <Button type="button" variant="ghost" onClick={startReply}>
                 <MessageSquareTextIcon aria-hidden="true" />

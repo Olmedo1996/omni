@@ -114,6 +114,10 @@ type (
 	MacroApplier = app.MacroApplier
 	// MacroOutcome is what applying a macro to one conversation did.
 	MacroOutcome = app.MacroOutcome
+	// Transcript is the newest messages of a conversation as the AI reads them (spec 0040).
+	Transcript = app.Transcript
+	// TranscriptLine is one message of a Transcript.
+	TranscriptLine = app.TranscriptLine
 	// Automator hears the changes automation rules react to (spec 0031).
 	Automator = app.Automator
 	// AutomationEvent is one of those changes: ids, never text.
@@ -393,6 +397,12 @@ func (m *Module) MessageChanged(ctx context.Context, message uuid.UUID) error {
 func (m *Module) Access(ctx context.Context, conversation uuid.UUID, write bool) (tenant, user uuid.UUID, err error) {
 	a, err := m.svc.Access(ctx, conversation, write)
 	return a.TenantID, a.UserID, err
+}
+
+// Transcript reads the newest messages of a conversation in the transaction of ctx, without
+// checking any permission (spec 0040: the AI module checks Access first).
+func (m *Module) Transcript(ctx context.Context, id uuid.UUID, limit int) (Transcript, error) {
+	return m.svc.Transcript(ctx, id, limit)
 }
 
 // UseFiles connects the attachments module (spec 0029): messages then carry files.

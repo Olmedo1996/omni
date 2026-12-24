@@ -76,6 +76,15 @@ if [ -d cmd/fakeemail ]; then
   PIDS+=("$!")
 fi
 
+# Proveedor de IA falso (spec 0040) en 9095, compatible con OpenAI y Anthropic: el E2E de IA lo
+# registra como proveedor, así que la IA puede llamar a una dirección local.
+if [ -d cmd/fakeai ]; then
+  export AI_ALLOW_PRIVATE_NETWORK=true
+  go build -o "$WORK/fakeai" ./cmd/fakeai
+  "$WORK/fakeai" >"$WORK/fakeai.log" 2>&1 &
+  PIDS+=("$!")
+fi
+
 # Proveedor OIDC falso (spec 0022), cuando el inicio de sesión por empresa está en el árbol.
 if [ -d cmd/fakeoidc ]; then
   export SSO_ENABLED=true

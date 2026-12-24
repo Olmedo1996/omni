@@ -1,0 +1,609 @@
+providers:
+  get:
+    operationId: listAIProviders
+    summary: AI providers
+    description: Permission ai.manage (admins). By name.
+    tags:
+    - ai
+    responses:
+      '200':
+        description: The providers.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AIProviderList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+  post:
+    operationId: createAIProvider
+    summary: Add an AI provider
+    description: 'Permission ai.manage (admins). The key is sealed at rest and never comes back. Codes: ai_provider_name_taken (409). Requires X-CSRF-Token.'
+    tags:
+    - ai
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/ai.yaml#/CreateAIProviderRequest
+    responses:
+      '201':
+        description: The provider.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AIProvider
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+provider:
+  patch:
+    operationId: updateAIProvider
+    summary: Change an AI provider
+    description: 'Permission ai.manage (admins). At the version read. A new key or address clears the last test. Codes: version_conflict, ai_provider_name_taken (409). Requires X-CSRF-Token.'
+    tags:
+    - ai
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/ai.yaml#/UpdateAIProviderRequest
+    responses:
+      '200':
+        description: The provider.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AIProvider
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+  delete:
+    operationId: deleteAIProvider
+    summary: Delete an AI provider
+    description: Permission ai.manage (admins). Its models go with it and the features that used them have none; the usage history keeps its name. Requires X-CSRF-Token.
+    tags:
+    - ai
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204':
+        description: Deleted.
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+provider_test:
+  post:
+    operationId: testAIProvider
+    summary: Test an AI provider
+    description: Permission ai.manage (admins). Asks the provider for its models with the stored key and keeps the result (last_ok_at or last_error). A refusal of the provider is a 200 with ok false. Requires X-CSRF-Token.
+    tags:
+    - ai
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: What the test found.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AITestResult
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+models:
+  get:
+    operationId: listAIModels
+    summary: AI models
+    description: Permission ai.manage (admins).
+    tags:
+    - ai
+    responses:
+      '200':
+        description: The models.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AIModelList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+  post:
+    operationId: createAIModel
+    summary: Add an AI model
+    description: 'Permission ai.manage (admins). Prices in USD per million tokens; omni ships none, because they change often. Codes: ai_model_taken (409). Requires X-CSRF-Token.'
+    tags:
+    - ai
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/ai.yaml#/CreateAIModelRequest
+    responses:
+      '201':
+        description: The model.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AIModel
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+model:
+  patch:
+    operationId: updateAIModel
+    summary: Change an AI model
+    description: 'Permission ai.manage (admins). At the version read. New prices count from the next call. Codes: version_conflict, ai_model_taken (409). Requires X-CSRF-Token.'
+    tags:
+    - ai
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/ai.yaml#/UpdateAIModelRequest
+    responses:
+      '200':
+        description: The model.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AIModel
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+  delete:
+    operationId: deleteAIModel
+    summary: Delete an AI model
+    description: Permission ai.manage (admins). The features that used it have none. Requires X-CSRF-Token.
+    tags:
+    - ai
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204':
+        description: Deleted.
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+model_test:
+  post:
+    operationId: testAIModel
+    summary: Test an AI model
+    description: Permission ai.manage (admins). A tiny call with the model (a word of chat, or an embedding). It counts as usage of the test feature, outside the budget and the daily cap. A refusal of the provider is a 200 with ok false. Requires X-CSRF-Token.
+    tags:
+    - ai
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: What the test found.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AITestResult
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+settings:
+  get:
+    operationId: getAISettings
+    summary: AI settings
+    description: Permission ai.manage (admins).
+    tags:
+    - ai
+    responses:
+      '200':
+        description: The settings (defaults while never saved).
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AISettings
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+  put:
+    operationId: putAISettings
+    summary: Save the AI settings
+    description: 'Permission ai.manage (admins). At the version read (0 the first time). Every model must be of the company and of the purpose of its feature (embedding for embedding, chat for the rest). Codes: version_conflict (409). Requires X-CSRF-Token.'
+    tags:
+    - ai
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/ai.yaml#/AISettings
+    responses:
+      '200':
+        description: The settings.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AISettings
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+prompts:
+  get:
+    operationId: listAIPrompts
+    summary: AI prompts
+    description: Permission ai.manage (admins). Every prompt, the companys version where it changed one.
+    tags:
+    - ai
+    responses:
+      '200':
+        description: The prompts.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AIPromptList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+prompt:
+  put:
+    operationId: putAIPrompt
+    summary: Change an AI prompt
+    description: Permission ai.manage (admins). At most 8 000 characters. Requires X-CSRF-Token.
+    tags:
+    - ai
+    parameters:
+    - name: key
+      in: path
+      required: true
+      schema:
+        $ref: ../schemas/ai.yaml#/AIPromptKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/ai.yaml#/PutAIPromptRequest
+    responses:
+      '204':
+        description: Saved.
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+  delete:
+    operationId: resetAIPrompt
+    summary: Go back to the original prompt
+    description: Permission ai.manage (admins). Requires X-CSRF-Token.
+    tags:
+    - ai
+    parameters:
+    - name: key
+      in: path
+      required: true
+      schema:
+        $ref: ../schemas/ai.yaml#/AIPromptKey
+    responses:
+      '204':
+        description: Reset.
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+usage:
+  get:
+    operationId: getAIUsage
+    summary: AI usage of a month
+    description: Permission ai.manage (admins). Calls, tokens and cost of a month in the companys time zone, grouped.
+    tags:
+    - ai
+    parameters:
+    - name: month
+      in: query
+      required: false
+      schema:
+        type: string
+        pattern: ^[0-9]{4}-[0-9]{2}$
+      description: YYYY-MM; this month when left out.
+    - name: group
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+        - provider
+        - model
+        - feature
+        - user
+    responses:
+      '200':
+        description: The usage.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AIUsageReport
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+usage_summary:
+  get:
+    operationId: getAIUsageSummary
+    summary: Whether the AI is available
+    description: 'Every member: which features have a model, what was spent this month against the budget and the person''s calls today.'
+    tags:
+    - ai
+    responses:
+      '200':
+        description: The summary.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AIUsageSummary
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+rewrite:
+  post:
+    operationId: aiRewrite
+    summary: Rewrite a draft with AI
+    description: 'Any person who may write in the conversation. Nothing is sent: the text goes to the composer or the panel. The draft is rewritten with one of the rewrite prompts. Requires X-CSRF-Token.'
+    tags:
+    - ai
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/ai.yaml#/AIRewriteRequest
+    responses:
+      '200':
+        description: The rewritten text.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AIText
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '402':
+        $ref: ../responses/errors.yaml#/AIUnavailable
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        description: Invalid fields (validation_failed; conversation empty), the feature has no model (ai_not_configured) or the AI is off (ai_disabled).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '424':
+        $ref: ../responses/errors.yaml#/AIUnavailable
+      '429':
+        description: The person reached their daily AI calls (ai_daily_limit).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+reply:
+  post:
+    operationId: aiSuggestReply
+    summary: Suggest a reply with AI
+    description: 'Any person who may write in the conversation. Nothing is sent: the text goes to the composer or the panel. Reads the last 40 messages (no internal notes). Requires X-CSRF-Token.'
+    tags:
+    - ai
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/ai.yaml#/AIActionRequest
+    responses:
+      '200':
+        description: The suggested reply.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AIText
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '402':
+        $ref: ../responses/errors.yaml#/AIUnavailable
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        description: Invalid fields (validation_failed; conversation empty), the feature has no model (ai_not_configured) or the AI is off (ai_disabled).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '424':
+        $ref: ../responses/errors.yaml#/AIUnavailable
+      '429':
+        description: The person reached their daily AI calls (ai_daily_limit).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+summary:
+  post:
+    operationId: aiSummarize
+    summary: Summarize a conversation with AI
+    description: 'Any person who may write in the conversation. Nothing is sent: the text goes to the composer or the panel. Reads the last 40 messages, internal notes included. Requires X-CSRF-Token.'
+    tags:
+    - ai
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/ai.yaml#/AIActionRequest
+    responses:
+      '200':
+        description: The summary.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AIText
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '402':
+        $ref: ../responses/errors.yaml#/AIUnavailable
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        description: Invalid fields (validation_failed; conversation empty), the feature has no model (ai_not_configured) or the AI is off (ai_disabled).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '424':
+        $ref: ../responses/errors.yaml#/AIUnavailable
+      '429':
+        description: The person reached their daily AI calls (ai_daily_limit).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem

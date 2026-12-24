@@ -1,6 +1,7 @@
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 
+import { AI_KEY } from '@/modules/ai';
 import { ATTRIBUTES_KEY, VIEWS_KEY } from '@/modules/attributes';
 import { NOTIFICATIONS_QUERY_KEY as NOTIFICATIONS_KEY } from '@/modules/notifications';
 
@@ -31,6 +32,8 @@ export function staleKeys(raw: string): (readonly unknown[])[] {
   // The company's attributes or views changed (spec 0038): the panels, the filter and the menu refetch.
   if (f.type === 'attributes.changed') return [ATTRIBUTES_KEY];
   if (f.type === 'views.changed') return [VIEWS_KEY];
+  // The AI spending crossed a warning or the budget changed (spec 0040): who may use it refetches.
+  if (f.type === 'ai.usage.changed') return [AI_KEY];
   // The person's notices changed (spec 0030): the bell and the center refetch.
   if (f.type === 'notification.changed') return [NOTIFICATIONS_KEY];
   // "Typing" changes nothing stored (spec 0028): it is heard, never refetched.

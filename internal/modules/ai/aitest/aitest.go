@@ -1,0 +1,266 @@
+// Package aitest is a fake AI provider for tests and local trials (spec 0040 §11). It speaks
+// the chat API of OpenAI under /v1 and the Messages API of Anthropic under /anthropic/v1, and
+// answers from the request alone, so a test knows what to expect:
+//
+//   - a rewrite prompt answers "Rewritten: " and the draft;
+//   - the summary prompt answers "Summary: " and how many lines it read;
+//   - the classify prompt answers the first tag it was given, priority high;
+//   - anything else answers "Suggested reply".
+//
+// The key it accepts is Key; the model "missing" does not exist. Fail and Delay make the
+// next calls fail or wait.
+package aitest
+
+import (
+	"encoding/json"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Key is the API key the fake accepts.
+const Key = "sk-fake-omni-0000000000000000"
+
+// Fake is the fake provider. The zero value is not usable: use New.
+type Fake struct {
+	mu       sync.Mutex
+	fail     *Failure
+	delay    time.Duration
+	calls    int
+	lastUser string
+	noUsage  bool
+	mux      *http.ServeMux
+}
+
+// Failure is how the next calls fail: an HTTP status and an OpenAI-style error code.
+type Failure struct {
+	Status int    `json:"status"`
+	Code   string `json:"code"`
+}
+
+// New returns the fake.
+func New() *Fake {
+	f := &Fake{mux: http.NewServeMux()}
+	f.mux.HandleFunc("POST /v1/chat/completions", f.openAIChat)
+	f.mux.HandleFunc("POST /v1/embeddings", f.embeddings)
+	f.mux.HandleFunc("GET /v1/models", f.models)
+	f.mux.HandleFunc("POST /anthropic/v1/messages", f.anthropic)
+	f.mux.HandleFunc("GET /anthropic/v1/models", f.models)
+	f.mux.HandleFunc("POST /_fake/fail", f.setFail)
+	f.mux.HandleFunc("POST /_fake/delay", f.setDelay)
+	f.mux.HandleFunc("GET /_fake/calls", f.getCalls)
+	return f
+}
+
+// ServeHTTP implements http.Handler.
+func (f *Fake) ServeHTTP(w http.ResponseWriter, r *http.Request) { f.mux.ServeHTTP(w, r) }
+
+// Fail makes every call fail until Fail(nil).
+func (f *Fake) Fail(fl *Failure) { f.mu.Lock(); f.fail = fl; f.mu.Unlock() }
+
+// Delay makes every call wait d before answering.
+func (f *Fake) Delay(d time.Duration) { f.mu.Lock(); f.delay = d; f.mu.Unlock() }
+
+// WithoutUsage makes the answers carry no token counts, so omni estimates them.
+func (f *Fake) WithoutUsage(on bool) { f.mu.Lock(); f.noUsage = on; f.mu.Unlock() }
+
+// Calls is how many chat, embedding and message calls were answered.
+func (f *Fake) Calls() int { f.mu.Lock(); defer f.mu.Unlock(); return f.calls }
+
+// LastUserText is the user part of the last chat call (to check what omni sends).
+func (f *Fake) LastUserText() string { f.mu.Lock(); defer f.mu.Unlock(); return f.lastUser }
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+// check answers the failure of the call and reports whether it may go on.
+func (f *Fake) check(w http.ResponseWriter, r *http.Request, anthropic bool, model string) bool {
+	f.mu.Lock()
+	fail, delay := f.fail, f.delay
+	f.mu.Unlock()
+	if delay > 0 {
+		select {
+		case <-time.After(delay):
+		case <-r.Context().Done():
+			return false
+		}
+	}
+	key := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+	if anthropic {
+		key = r.Header.Get("x-api-key")
+	}
+	switch {
+	case fail != nil:
+		writeJSON(w, fail.Status, map[string]any{"error": map[string]any{"code": fail.Code, "type": fail.Code, "message": "fake failure"}})
+		return false
+	case key != Key:
+		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": map[string]any{"code": "invalid_api_key", "type": "authentication_error", "message": "bad key"}})
+		return false
+	case model == "missing":
+		writeJSON(w, http.StatusNotFound, map[string]any{"error": map[string]any{"code": "model_not_found", "type": "not_found_error", "message": "no such model"}})
+		return false
+	}
+	return true
+}
+
+type chatMessage struct {
+	Role    string `json:"role"`
+	Content string `json:"content"`
+}
+
+// answer writes what the fake replies to a system prompt and a user text.
+func answer(system, user string) string {
+	switch {
+	case strings.Contains(system, "You rewrite a draft"):
+		return "Rewritten: " + user
+	case strings.Contains(system, "Summarize this support conversation"):
+		n := 0
+		for _, l := range strings.Split(user, "\n") {
+			if strings.Contains(l, ": ") && !strings.HasPrefix(l, "Channel: ") {
+				n++
+			}
+		}
+		return "Summary: " + itoa(n) + " lines"
+	case strings.Contains(system, "You classify a support conversation"):
+		var tags []string
+		if i := strings.Index(user, "Tags: "); i >= 0 {
+			line := user[i+len("Tags: "):]
+			if j := strings.Index(line, "\n"); j >= 0 {
+				line = line[:j]
+			}
+			_ = json.Unmarshal([]byte(line), &tags)
+		}
+		if len(tags) > 1 {
+			tags = tags[:1]
+		}
+		b, _ := json.Marshal(map[string]any{"tags": append(tags, "not-a-tag"), "priority": "high"})
+		return "```json\n" + string(b) + "\n```"
+	case user == "Reply with the word OK.":
+		return "OK"
+	}
+	return "Suggested reply"
+}
+
+func itoa(n int) string {
+	b, _ := json.Marshal(n)
+	return string(b)
+}
+
+func tokens(s string) int { return (len([]rune(s)) + 3) / 4 }
+
+func (f *Fake) record(user string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls++
+	f.lastUser = user
+	return f.noUsage
+}
+
+func (f *Fake) openAIChat(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Model    string        `json:"model"`
+		Messages []chatMessage `json:"messages"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": map[string]any{"code": "invalid_request"}})
+		return
+	}
+	if !f.check(w, r, false, req.Model) {
+		return
+	}
+	var system, user, all strings.Builder
+	for _, m := range req.Messages {
+		all.WriteString(m.Content)
+		if m.Role == "system" {
+			system.WriteString(m.Content)
+		} else {
+			user.WriteString(m.Content)
+		}
+	}
+	text := answer(system.String(), user.String())
+	out := map[string]any{"choices": []any{map[string]any{"message": map[string]any{"role": "assistant", "content": text}}}}
+	if !f.record(user.String()) {
+		out["usage"] = map[string]any{"prompt_tokens": tokens(all.String()), "completion_tokens": tokens(text)}
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (f *Fake) anthropic(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Model    string        `json:"model"`
+		System   string        `json:"system"`
+		Messages []chatMessage `json:"messages"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || r.Header.Get("anthropic-version") == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"type": "error", "error": map[string]any{"type": "invalid_request_error"}})
+		return
+	}
+	if !f.check(w, r, true, req.Model) {
+		return
+	}
+	var user strings.Builder
+	for _, m := range req.Messages {
+		user.WriteString(m.Content)
+	}
+	text := answer(req.System, user.String())
+	out := map[string]any{"content": []any{map[string]any{"type": "text", "text": text}}}
+	if !f.record(user.String()) {
+		out["usage"] = map[string]any{"input_tokens": tokens(req.System + user.String()), "output_tokens": tokens(text)}
+	}
+	writeJSON(w, http.StatusOK, out)
+}
+
+func (f *Fake) embeddings(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Model string `json:"model"`
+		Input string `json:"input"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": map[string]any{"code": "invalid_request"}})
+		return
+	}
+	if !f.check(w, r, false, req.Model) {
+		return
+	}
+	f.record(req.Input)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"data":  []any{map[string]any{"embedding": []float64{0.1, 0.2, 0.3, 0.4}}},
+		"usage": map[string]any{"prompt_tokens": tokens(req.Input)},
+	})
+}
+
+func (f *Fake) models(w http.ResponseWriter, r *http.Request) {
+	if !f.check(w, r, strings.HasPrefix(r.URL.Path, "/anthropic/"), "") {
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"data": []any{
+		map[string]any{"id": "fake-chat"}, map[string]any{"id": "fake-embedding"},
+	}})
+}
+
+func (f *Fake) setFail(w http.ResponseWriter, r *http.Request) {
+	var fl Failure
+	if err := json.NewDecoder(r.Body).Decode(&fl); err != nil || fl.Status == 0 {
+		f.Fail(nil)
+	} else {
+		f.Fail(&fl)
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (f *Fake) setDelay(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Seconds float64 `json:"seconds"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&req)
+	f.Delay(time.Duration(req.Seconds * float64(time.Second)))
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (f *Fake) getCalls(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, map[string]any{"calls": f.Calls()})
+}

@@ -8,6 +8,20 @@
  * OpenAPI spec version: 0.1.0
  */
 import type {
+  AIActionRequest,
+  AIModel,
+  AIModelList,
+  AIPromptKey,
+  AIPromptList,
+  AIProvider,
+  AIProviderList,
+  AIRewriteRequest,
+  AISettings,
+  AITestResult,
+  AIText,
+  AIUnavailableResponse,
+  AIUsageReport,
+  AIUsageSummary,
   AcceptNewRequest,
   Accepted,
   ActiveTenant,
@@ -57,6 +71,8 @@ import type {
   ConversationEventList,
   ConversationList,
   ConversationSla,
+  CreateAIModelRequest,
+  CreateAIProviderRequest,
   CreateAttributeRequest,
   CreateAuthProviderRequest,
   CreateContactRequest,
@@ -70,6 +86,7 @@ import type {
   EmailRequest,
   EraseContactRequest,
   ForbiddenResponse,
+  GetAIUsageParams,
   GetReportsAgentsParams,
   GetReportsInboxesParams,
   GetReportsLiveAgentsParams,
@@ -141,6 +158,7 @@ import type {
   PushConfig,
   PushSubscriptionRequest,
   PushUnsubscribeRequest,
+  PutAIPromptRequest,
   ReconnectInboxRequest,
   ReorderAutomationsRequest,
   ReplaceCredentialsRequest,
@@ -196,6 +214,8 @@ import type {
   UnauthorizedResponse,
   UndoMergeResult,
   UnreadCount,
+  UpdateAIModelRequest,
+  UpdateAIProviderRequest,
   UpdateAttributeRequest,
   UpdateAuthProviderRequest,
   UpdateAutomationRuleRequest,
@@ -12435,6 +12455,1249 @@ export const setConversationAttributes = async (id: string,
     method: 'PATCH',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(attributeValuesChange)
+  }
+);}
+
+
+
+export type listAIProvidersResponse200 = {
+  data: AIProviderList
+  status: 200
+}
+
+export type listAIProvidersResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listAIProvidersResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listAIProvidersResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listAIProvidersResponseSuccess = (listAIProvidersResponse200) & {
+  headers: Headers;
+};
+export type listAIProvidersResponseError = (listAIProvidersResponse401 | listAIProvidersResponse403 | listAIProvidersResponse409) & {
+  headers: Headers;
+};
+
+export type listAIProvidersResponse = (listAIProvidersResponseSuccess | listAIProvidersResponseError)
+
+export const getListAIProvidersUrl = () => {
+
+
+
+
+  return `/api/v1/ai/providers`
+}
+
+/**
+ * Permission ai.manage (admins). By name.
+ * @summary AI providers
+ */
+export const listAIProviders = async ( options?: Parameters<typeof customFetch>[1]): Promise<listAIProvidersResponse> => {
+
+  return customFetch<listAIProvidersResponse>(getListAIProvidersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createAIProviderResponse201 = {
+  data: AIProvider
+  status: 201
+}
+
+export type createAIProviderResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type createAIProviderResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type createAIProviderResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type createAIProviderResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type createAIProviderResponseSuccess = (createAIProviderResponse201) & {
+  headers: Headers;
+};
+export type createAIProviderResponseError = (createAIProviderResponse401 | createAIProviderResponse403 | createAIProviderResponse409 | createAIProviderResponse422) & {
+  headers: Headers;
+};
+
+export type createAIProviderResponse = (createAIProviderResponseSuccess | createAIProviderResponseError)
+
+export const getCreateAIProviderUrl = () => {
+
+
+
+
+  return `/api/v1/ai/providers`
+}
+
+/**
+ * Permission ai.manage (admins). The key is sealed at rest and never comes back. Codes: ai_provider_name_taken (409). Requires X-CSRF-Token.
+ * @summary Add an AI provider
+ */
+export const createAIProvider = async (createAIProviderRequest: CreateAIProviderRequest, options?: Parameters<typeof customFetch>[1]): Promise<createAIProviderResponse> => {
+
+  return customFetch<createAIProviderResponse>(getCreateAIProviderUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createAIProviderRequest)
+  }
+);}
+
+
+
+export type updateAIProviderResponse200 = {
+  data: AIProvider
+  status: 200
+}
+
+export type updateAIProviderResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateAIProviderResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type updateAIProviderResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type updateAIProviderResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type updateAIProviderResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type updateAIProviderResponseSuccess = (updateAIProviderResponse200) & {
+  headers: Headers;
+};
+export type updateAIProviderResponseError = (updateAIProviderResponse401 | updateAIProviderResponse403 | updateAIProviderResponse404 | updateAIProviderResponse409 | updateAIProviderResponse422) & {
+  headers: Headers;
+};
+
+export type updateAIProviderResponse = (updateAIProviderResponseSuccess | updateAIProviderResponseError)
+
+export const getUpdateAIProviderUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/ai/providers/${id}`
+}
+
+/**
+ * Permission ai.manage (admins). At the version read. A new key or address clears the last test. Codes: version_conflict, ai_provider_name_taken (409). Requires X-CSRF-Token.
+ * @summary Change an AI provider
+ */
+export const updateAIProvider = async (id: string,
+    updateAIProviderRequest: UpdateAIProviderRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateAIProviderResponse> => {
+
+  return customFetch<updateAIProviderResponse>(getUpdateAIProviderUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateAIProviderRequest)
+  }
+);}
+
+
+
+export type deleteAIProviderResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteAIProviderResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type deleteAIProviderResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type deleteAIProviderResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type deleteAIProviderResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type deleteAIProviderResponseSuccess = (deleteAIProviderResponse204) & {
+  headers: Headers;
+};
+export type deleteAIProviderResponseError = (deleteAIProviderResponse401 | deleteAIProviderResponse403 | deleteAIProviderResponse404 | deleteAIProviderResponse409) & {
+  headers: Headers;
+};
+
+export type deleteAIProviderResponse = (deleteAIProviderResponseSuccess | deleteAIProviderResponseError)
+
+export const getDeleteAIProviderUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/ai/providers/${id}`
+}
+
+/**
+ * Permission ai.manage (admins). Its models go with it and the features that used them have none; the usage history keeps its name. Requires X-CSRF-Token.
+ * @summary Delete an AI provider
+ */
+export const deleteAIProvider = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<deleteAIProviderResponse> => {
+
+  return customFetch<deleteAIProviderResponse>(getDeleteAIProviderUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type testAIProviderResponse200 = {
+  data: AITestResult
+  status: 200
+}
+
+export type testAIProviderResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type testAIProviderResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type testAIProviderResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type testAIProviderResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type testAIProviderResponseSuccess = (testAIProviderResponse200) & {
+  headers: Headers;
+};
+export type testAIProviderResponseError = (testAIProviderResponse401 | testAIProviderResponse403 | testAIProviderResponse404 | testAIProviderResponse409) & {
+  headers: Headers;
+};
+
+export type testAIProviderResponse = (testAIProviderResponseSuccess | testAIProviderResponseError)
+
+export const getTestAIProviderUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/ai/providers/${id}/test`
+}
+
+/**
+ * Permission ai.manage (admins). Asks the provider for its models with the stored key and keeps the result (last_ok_at or last_error). A refusal of the provider is a 200 with ok false. Requires X-CSRF-Token.
+ * @summary Test an AI provider
+ */
+export const testAIProvider = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<testAIProviderResponse> => {
+
+  return customFetch<testAIProviderResponse>(getTestAIProviderUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type listAIModelsResponse200 = {
+  data: AIModelList
+  status: 200
+}
+
+export type listAIModelsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listAIModelsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listAIModelsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listAIModelsResponseSuccess = (listAIModelsResponse200) & {
+  headers: Headers;
+};
+export type listAIModelsResponseError = (listAIModelsResponse401 | listAIModelsResponse403 | listAIModelsResponse409) & {
+  headers: Headers;
+};
+
+export type listAIModelsResponse = (listAIModelsResponseSuccess | listAIModelsResponseError)
+
+export const getListAIModelsUrl = () => {
+
+
+
+
+  return `/api/v1/ai/models`
+}
+
+/**
+ * Permission ai.manage (admins).
+ * @summary AI models
+ */
+export const listAIModels = async ( options?: Parameters<typeof customFetch>[1]): Promise<listAIModelsResponse> => {
+
+  return customFetch<listAIModelsResponse>(getListAIModelsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createAIModelResponse201 = {
+  data: AIModel
+  status: 201
+}
+
+export type createAIModelResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type createAIModelResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type createAIModelResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type createAIModelResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type createAIModelResponseSuccess = (createAIModelResponse201) & {
+  headers: Headers;
+};
+export type createAIModelResponseError = (createAIModelResponse401 | createAIModelResponse403 | createAIModelResponse409 | createAIModelResponse422) & {
+  headers: Headers;
+};
+
+export type createAIModelResponse = (createAIModelResponseSuccess | createAIModelResponseError)
+
+export const getCreateAIModelUrl = () => {
+
+
+
+
+  return `/api/v1/ai/models`
+}
+
+/**
+ * Permission ai.manage (admins). Prices in USD per million tokens; omni ships none, because they change often. Codes: ai_model_taken (409). Requires X-CSRF-Token.
+ * @summary Add an AI model
+ */
+export const createAIModel = async (createAIModelRequest: CreateAIModelRequest, options?: Parameters<typeof customFetch>[1]): Promise<createAIModelResponse> => {
+
+  return customFetch<createAIModelResponse>(getCreateAIModelUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createAIModelRequest)
+  }
+);}
+
+
+
+export type updateAIModelResponse200 = {
+  data: AIModel
+  status: 200
+}
+
+export type updateAIModelResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateAIModelResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type updateAIModelResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type updateAIModelResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type updateAIModelResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type updateAIModelResponseSuccess = (updateAIModelResponse200) & {
+  headers: Headers;
+};
+export type updateAIModelResponseError = (updateAIModelResponse401 | updateAIModelResponse403 | updateAIModelResponse404 | updateAIModelResponse409 | updateAIModelResponse422) & {
+  headers: Headers;
+};
+
+export type updateAIModelResponse = (updateAIModelResponseSuccess | updateAIModelResponseError)
+
+export const getUpdateAIModelUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/ai/models/${id}`
+}
+
+/**
+ * Permission ai.manage (admins). At the version read. New prices count from the next call. Codes: version_conflict, ai_model_taken (409). Requires X-CSRF-Token.
+ * @summary Change an AI model
+ */
+export const updateAIModel = async (id: string,
+    updateAIModelRequest: UpdateAIModelRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateAIModelResponse> => {
+
+  return customFetch<updateAIModelResponse>(getUpdateAIModelUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateAIModelRequest)
+  }
+);}
+
+
+
+export type deleteAIModelResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteAIModelResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type deleteAIModelResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type deleteAIModelResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type deleteAIModelResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type deleteAIModelResponseSuccess = (deleteAIModelResponse204) & {
+  headers: Headers;
+};
+export type deleteAIModelResponseError = (deleteAIModelResponse401 | deleteAIModelResponse403 | deleteAIModelResponse404 | deleteAIModelResponse409) & {
+  headers: Headers;
+};
+
+export type deleteAIModelResponse = (deleteAIModelResponseSuccess | deleteAIModelResponseError)
+
+export const getDeleteAIModelUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/ai/models/${id}`
+}
+
+/**
+ * Permission ai.manage (admins). The features that used it have none. Requires X-CSRF-Token.
+ * @summary Delete an AI model
+ */
+export const deleteAIModel = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<deleteAIModelResponse> => {
+
+  return customFetch<deleteAIModelResponse>(getDeleteAIModelUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type testAIModelResponse200 = {
+  data: AITestResult
+  status: 200
+}
+
+export type testAIModelResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type testAIModelResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type testAIModelResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type testAIModelResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type testAIModelResponseSuccess = (testAIModelResponse200) & {
+  headers: Headers;
+};
+export type testAIModelResponseError = (testAIModelResponse401 | testAIModelResponse403 | testAIModelResponse404 | testAIModelResponse409) & {
+  headers: Headers;
+};
+
+export type testAIModelResponse = (testAIModelResponseSuccess | testAIModelResponseError)
+
+export const getTestAIModelUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/ai/models/${id}/test`
+}
+
+/**
+ * Permission ai.manage (admins). A tiny call with the model (a word of chat, or an embedding). It counts as usage of the test feature, outside the budget and the daily cap. A refusal of the provider is a 200 with ok false. Requires X-CSRF-Token.
+ * @summary Test an AI model
+ */
+export const testAIModel = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<testAIModelResponse> => {
+
+  return customFetch<testAIModelResponse>(getTestAIModelUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+export type getAISettingsResponse200 = {
+  data: AISettings
+  status: 200
+}
+
+export type getAISettingsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getAISettingsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getAISettingsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getAISettingsResponseSuccess = (getAISettingsResponse200) & {
+  headers: Headers;
+};
+export type getAISettingsResponseError = (getAISettingsResponse401 | getAISettingsResponse403 | getAISettingsResponse409) & {
+  headers: Headers;
+};
+
+export type getAISettingsResponse = (getAISettingsResponseSuccess | getAISettingsResponseError)
+
+export const getGetAISettingsUrl = () => {
+
+
+
+
+  return `/api/v1/ai/settings`
+}
+
+/**
+ * Permission ai.manage (admins).
+ * @summary AI settings
+ */
+export const getAISettings = async ( options?: Parameters<typeof customFetch>[1]): Promise<getAISettingsResponse> => {
+
+  return customFetch<getAISettingsResponse>(getGetAISettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type putAISettingsResponse200 = {
+  data: AISettings
+  status: 200
+}
+
+export type putAISettingsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type putAISettingsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type putAISettingsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type putAISettingsResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type putAISettingsResponseSuccess = (putAISettingsResponse200) & {
+  headers: Headers;
+};
+export type putAISettingsResponseError = (putAISettingsResponse401 | putAISettingsResponse403 | putAISettingsResponse409 | putAISettingsResponse422) & {
+  headers: Headers;
+};
+
+export type putAISettingsResponse = (putAISettingsResponseSuccess | putAISettingsResponseError)
+
+export const getPutAISettingsUrl = () => {
+
+
+
+
+  return `/api/v1/ai/settings`
+}
+
+/**
+ * Permission ai.manage (admins). At the version read (0 the first time). Every model must be of the company and of the purpose of its feature (embedding for embedding, chat for the rest). Codes: version_conflict (409). Requires X-CSRF-Token.
+ * @summary Save the AI settings
+ */
+export const putAISettings = async (aISettings: AISettings, options?: Parameters<typeof customFetch>[1]): Promise<putAISettingsResponse> => {
+
+  return customFetch<putAISettingsResponse>(getPutAISettingsUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(aISettings)
+  }
+);}
+
+
+
+export type listAIPromptsResponse200 = {
+  data: AIPromptList
+  status: 200
+}
+
+export type listAIPromptsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listAIPromptsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listAIPromptsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listAIPromptsResponseSuccess = (listAIPromptsResponse200) & {
+  headers: Headers;
+};
+export type listAIPromptsResponseError = (listAIPromptsResponse401 | listAIPromptsResponse403 | listAIPromptsResponse409) & {
+  headers: Headers;
+};
+
+export type listAIPromptsResponse = (listAIPromptsResponseSuccess | listAIPromptsResponseError)
+
+export const getListAIPromptsUrl = () => {
+
+
+
+
+  return `/api/v1/ai/prompts`
+}
+
+/**
+ * Permission ai.manage (admins). Every prompt, the companys version where it changed one.
+ * @summary AI prompts
+ */
+export const listAIPrompts = async ( options?: Parameters<typeof customFetch>[1]): Promise<listAIPromptsResponse> => {
+
+  return customFetch<listAIPromptsResponse>(getListAIPromptsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type putAIPromptResponse204 = {
+  data: void
+  status: 204
+}
+
+export type putAIPromptResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type putAIPromptResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type putAIPromptResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type putAIPromptResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type putAIPromptResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type putAIPromptResponseSuccess = (putAIPromptResponse204) & {
+  headers: Headers;
+};
+export type putAIPromptResponseError = (putAIPromptResponse401 | putAIPromptResponse403 | putAIPromptResponse404 | putAIPromptResponse409 | putAIPromptResponse422) & {
+  headers: Headers;
+};
+
+export type putAIPromptResponse = (putAIPromptResponseSuccess | putAIPromptResponseError)
+
+export const getPutAIPromptUrl = (key: AIPromptKey,) => {
+
+
+
+
+  return `/api/v1/ai/prompts/${key}`
+}
+
+/**
+ * Permission ai.manage (admins). At most 8 000 characters. Requires X-CSRF-Token.
+ * @summary Change an AI prompt
+ */
+export const putAIPrompt = async (key: AIPromptKey,
+    putAIPromptRequest: PutAIPromptRequest, options?: Parameters<typeof customFetch>[1]): Promise<putAIPromptResponse> => {
+
+  return customFetch<putAIPromptResponse>(getPutAIPromptUrl(key),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(putAIPromptRequest)
+  }
+);}
+
+
+
+export type resetAIPromptResponse204 = {
+  data: void
+  status: 204
+}
+
+export type resetAIPromptResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type resetAIPromptResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type resetAIPromptResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type resetAIPromptResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type resetAIPromptResponseSuccess = (resetAIPromptResponse204) & {
+  headers: Headers;
+};
+export type resetAIPromptResponseError = (resetAIPromptResponse401 | resetAIPromptResponse403 | resetAIPromptResponse404 | resetAIPromptResponse409) & {
+  headers: Headers;
+};
+
+export type resetAIPromptResponse = (resetAIPromptResponseSuccess | resetAIPromptResponseError)
+
+export const getResetAIPromptUrl = (key: AIPromptKey,) => {
+
+
+
+
+  return `/api/v1/ai/prompts/${key}`
+}
+
+/**
+ * Permission ai.manage (admins). Requires X-CSRF-Token.
+ * @summary Go back to the original prompt
+ */
+export const resetAIPrompt = async (key: AIPromptKey, options?: Parameters<typeof customFetch>[1]): Promise<resetAIPromptResponse> => {
+
+  return customFetch<resetAIPromptResponse>(getResetAIPromptUrl(key),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type getAIUsageResponse200 = {
+  data: AIUsageReport
+  status: 200
+}
+
+export type getAIUsageResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getAIUsageResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getAIUsageResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getAIUsageResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type getAIUsageResponseSuccess = (getAIUsageResponse200) & {
+  headers: Headers;
+};
+export type getAIUsageResponseError = (getAIUsageResponse401 | getAIUsageResponse403 | getAIUsageResponse409 | getAIUsageResponse422) & {
+  headers: Headers;
+};
+
+export type getAIUsageResponse = (getAIUsageResponseSuccess | getAIUsageResponseError)
+
+export const getGetAIUsageUrl = (params?: GetAIUsageParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/ai/usage?${stringifiedParams}` : `/api/v1/ai/usage`
+}
+
+/**
+ * Permission ai.manage (admins). Calls, tokens and cost of a month in the companys time zone, grouped.
+ * @summary AI usage of a month
+ */
+export const getAIUsage = async (params?: GetAIUsageParams, options?: Parameters<typeof customFetch>[1]): Promise<getAIUsageResponse> => {
+
+  return customFetch<getAIUsageResponse>(getGetAIUsageUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getAIUsageSummaryResponse200 = {
+  data: AIUsageSummary
+  status: 200
+}
+
+export type getAIUsageSummaryResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getAIUsageSummaryResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getAIUsageSummaryResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getAIUsageSummaryResponseSuccess = (getAIUsageSummaryResponse200) & {
+  headers: Headers;
+};
+export type getAIUsageSummaryResponseError = (getAIUsageSummaryResponse401 | getAIUsageSummaryResponse403 | getAIUsageSummaryResponse409) & {
+  headers: Headers;
+};
+
+export type getAIUsageSummaryResponse = (getAIUsageSummaryResponseSuccess | getAIUsageSummaryResponseError)
+
+export const getGetAIUsageSummaryUrl = () => {
+
+
+
+
+  return `/api/v1/ai/usage/summary`
+}
+
+/**
+ * Every member: which features have a model, what was spent this month against the budget and the person's calls today.
+ * @summary Whether the AI is available
+ */
+export const getAIUsageSummary = async ( options?: Parameters<typeof customFetch>[1]): Promise<getAIUsageSummaryResponse> => {
+
+  return customFetch<getAIUsageSummaryResponse>(getGetAIUsageSummaryUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type aiRewriteResponse200 = {
+  data: AIText
+  status: 200
+}
+
+export type aiRewriteResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type aiRewriteResponse402 = {
+  data: AIUnavailableResponse
+  status: 402
+}
+
+export type aiRewriteResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type aiRewriteResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type aiRewriteResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type aiRewriteResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type aiRewriteResponse424 = {
+  data: AIUnavailableResponse
+  status: 424
+}
+
+export type aiRewriteResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type aiRewriteResponseSuccess = (aiRewriteResponse200) & {
+  headers: Headers;
+};
+export type aiRewriteResponseError = (aiRewriteResponse401 | aiRewriteResponse402 | aiRewriteResponse403 | aiRewriteResponse404 | aiRewriteResponse409 | aiRewriteResponse422 | aiRewriteResponse424 | aiRewriteResponse429) & {
+  headers: Headers;
+};
+
+export type aiRewriteResponse = (aiRewriteResponseSuccess | aiRewriteResponseError)
+
+export const getAiRewriteUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/ai/rewrite`
+}
+
+/**
+ * Any person who may write in the conversation. Nothing is sent: the text goes to the composer or the panel. The draft is rewritten with one of the rewrite prompts. Requires X-CSRF-Token.
+ * @summary Rewrite a draft with AI
+ */
+export const aiRewrite = async (id: string,
+    aIRewriteRequest: AIRewriteRequest, options?: Parameters<typeof customFetch>[1]): Promise<aiRewriteResponse> => {
+
+  return customFetch<aiRewriteResponse>(getAiRewriteUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(aIRewriteRequest)
+  }
+);}
+
+
+
+export type aiSuggestReplyResponse200 = {
+  data: AIText
+  status: 200
+}
+
+export type aiSuggestReplyResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type aiSuggestReplyResponse402 = {
+  data: AIUnavailableResponse
+  status: 402
+}
+
+export type aiSuggestReplyResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type aiSuggestReplyResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type aiSuggestReplyResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type aiSuggestReplyResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type aiSuggestReplyResponse424 = {
+  data: AIUnavailableResponse
+  status: 424
+}
+
+export type aiSuggestReplyResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type aiSuggestReplyResponseSuccess = (aiSuggestReplyResponse200) & {
+  headers: Headers;
+};
+export type aiSuggestReplyResponseError = (aiSuggestReplyResponse401 | aiSuggestReplyResponse402 | aiSuggestReplyResponse403 | aiSuggestReplyResponse404 | aiSuggestReplyResponse409 | aiSuggestReplyResponse422 | aiSuggestReplyResponse424 | aiSuggestReplyResponse429) & {
+  headers: Headers;
+};
+
+export type aiSuggestReplyResponse = (aiSuggestReplyResponseSuccess | aiSuggestReplyResponseError)
+
+export const getAiSuggestReplyUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/ai/reply`
+}
+
+/**
+ * Any person who may write in the conversation. Nothing is sent: the text goes to the composer or the panel. Reads the last 40 messages (no internal notes). Requires X-CSRF-Token.
+ * @summary Suggest a reply with AI
+ */
+export const aiSuggestReply = async (id: string,
+    aIActionRequest?: AIActionRequest, options?: Parameters<typeof customFetch>[1]): Promise<aiSuggestReplyResponse> => {
+
+  return customFetch<aiSuggestReplyResponse>(getAiSuggestReplyUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(aIActionRequest)
+  }
+);}
+
+
+
+export type aiSummarizeResponse200 = {
+  data: AIText
+  status: 200
+}
+
+export type aiSummarizeResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type aiSummarizeResponse402 = {
+  data: AIUnavailableResponse
+  status: 402
+}
+
+export type aiSummarizeResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type aiSummarizeResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type aiSummarizeResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type aiSummarizeResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type aiSummarizeResponse424 = {
+  data: AIUnavailableResponse
+  status: 424
+}
+
+export type aiSummarizeResponse429 = {
+  data: Problem
+  status: 429
+}
+
+export type aiSummarizeResponseSuccess = (aiSummarizeResponse200) & {
+  headers: Headers;
+};
+export type aiSummarizeResponseError = (aiSummarizeResponse401 | aiSummarizeResponse402 | aiSummarizeResponse403 | aiSummarizeResponse404 | aiSummarizeResponse409 | aiSummarizeResponse422 | aiSummarizeResponse424 | aiSummarizeResponse429) & {
+  headers: Headers;
+};
+
+export type aiSummarizeResponse = (aiSummarizeResponseSuccess | aiSummarizeResponseError)
+
+export const getAiSummarizeUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/ai/summary`
+}
+
+/**
+ * Any person who may write in the conversation. Nothing is sent: the text goes to the composer or the panel. Reads the last 40 messages, internal notes included. Requires X-CSRF-Token.
+ * @summary Summarize a conversation with AI
+ */
+export const aiSummarize = async (id: string,
+    aIActionRequest?: AIActionRequest, options?: Parameters<typeof customFetch>[1]): Promise<aiSummarizeResponse> => {
+
+  return customFetch<aiSummarizeResponse>(getAiSummarizeUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(aIActionRequest)
   }
 );}
 

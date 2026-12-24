@@ -30,6 +30,7 @@ import {
   MessageSquareTextIcon,
   PlugIcon,
   SearchIcon,
+  SparklesIcon,
   TagsIcon,
   TimerIcon,
   UserIcon,
@@ -67,6 +68,7 @@ interface Entry {
     | '/settings/automations'
     | '/settings/sla'
     | '/settings/attributes'
+    | '/settings/ai'
     | '/settings/security/sign-in'
     | '/settings/notifications'
     | '/settings/profile';
@@ -120,6 +122,8 @@ function AppSidebar() {
               { to: '/settings/sla', label: t('common.shell.sla'), icon: TimerIcon } as Entry,
               // Only admins define custom attributes (spec 0038 §3).
               { to: '/settings/attributes', label: t('common.shell.attributes'), icon: TagsIcon } as Entry,
+              // Only admins connect AI providers and see what they cost (spec 0040 §3).
+              { to: '/settings/ai', label: t('common.shell.ai'), icon: SparklesIcon } as Entry,
               // Only admins choose how people sign in (spec 0022 §8).
               { to: '/settings/security/sign-in', label: t('common.shell.signIn'), icon: KeyRoundIcon } as Entry,
             ]

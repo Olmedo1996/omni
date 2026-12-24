@@ -2,6 +2,7 @@
 // use cases. No DI library. Each module adds its factory when it needs one. This file is the
 // only place outside a module allowed to import the module's adapters and use cases.
 
+import type { AiApiPort } from '@/modules/ai/ports/ai-api-port';
 import type { AssignmentsApiPort } from '@/modules/assignments/ports/assignments-api-port';
 import type { AttributesApiPort } from '@/modules/attributes/ports/attributes-api-port';
 import type { AutomationsApiPort } from '@/modules/automations/ports/automations-api-port';
@@ -197,6 +198,8 @@ export interface Container {
   sla: SlaApiPort;
   /** Custom attributes and saved views (spec 0038). */
   attributes: AttributesApiPort;
+  /** The AI foundation (spec 0040): settings for admins, the actions of a conversation. */
+  ai: AiApiPort;
   /** Webhook diagnostics of an inbox (spec 0017); used directly, no use-case wrappers. */
   webhooks: WebhooksApiPort;
   /** The person's notices, preferences and browser pushes (spec 0030): plain calls. */
@@ -306,6 +309,7 @@ export interface ContainerPorts {
   reportsApi: ReportsApiPort;
   slaApi: SlaApiPort;
   attributesApi: AttributesApiPort;
+  aiApi: AiApiPort;
   notificationsApi: NotificationsApiPort;
   webhooksApi: WebhooksApiPort;
   webchatApi: WebchatApiPort;
@@ -370,6 +374,9 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
     slaApi:
       overrides.slaApi ??
       lazyPort(() => import('@/modules/sla/adapters/http-sla-api-adapter').then((m) => new m.HttpSlaApiAdapter())),
+    aiApi:
+      overrides.aiApi ??
+      lazyPort(() => import('@/modules/ai/adapters/http-ai-api-adapter').then((m) => new m.HttpAiApiAdapter())),
     attributesApi:
       overrides.attributesApi ??
       lazyPort(() =>
@@ -432,6 +439,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
     reports: ports.reportsApi,
     sla: ports.slaApi,
     attributes: ports.attributesApi,
+    ai: ports.aiApi,
     notifications: ports.notificationsApi,
     webhooks: ports.webhooksApi,
     webchat: ports.webchatApi,

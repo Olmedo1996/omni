@@ -82,6 +82,12 @@ tags:
     description: |
       Saved views (spec 0038): named filters of the inbox and of the contacts list, personal or
       shared with the whole company by an administrator.
+  - name: ai
+    description: |
+      AI (spec 0040): each company's providers with its own keys, models with their prices,
+      which model each feature uses, the monthly budget and daily cap, editable prompts, usage
+      and cost, and the actions an agent runs in a conversation (rewrite, suggest a reply,
+      summarize).
   - name: sla
     description: |
       SLA (spec 0034): policies with first response, next response and resolution targets,
@@ -374,6 +380,34 @@ paths:
     $ref: "./paths/contacts.yaml#/contactAttributes"
   /api/v1/conversations/{id}/attributes:
     $ref: "./paths/conversations.yaml#/conversationAttributes"
+  /api/v1/ai/providers:
+    $ref: "./paths/ai.yaml#/providers"
+  /api/v1/ai/providers/{id}:
+    $ref: "./paths/ai.yaml#/provider"
+  /api/v1/ai/providers/{id}/test:
+    $ref: "./paths/ai.yaml#/provider_test"
+  /api/v1/ai/models:
+    $ref: "./paths/ai.yaml#/models"
+  /api/v1/ai/models/{id}:
+    $ref: "./paths/ai.yaml#/model"
+  /api/v1/ai/models/{id}/test:
+    $ref: "./paths/ai.yaml#/model_test"
+  /api/v1/ai/settings:
+    $ref: "./paths/ai.yaml#/settings"
+  /api/v1/ai/prompts:
+    $ref: "./paths/ai.yaml#/prompts"
+  /api/v1/ai/prompts/{key}:
+    $ref: "./paths/ai.yaml#/prompt"
+  /api/v1/ai/usage:
+    $ref: "./paths/ai.yaml#/usage"
+  /api/v1/ai/usage/summary:
+    $ref: "./paths/ai.yaml#/usage_summary"
+  /api/v1/conversations/{id}/ai/rewrite:
+    $ref: "./paths/ai.yaml#/rewrite"
+  /api/v1/conversations/{id}/ai/reply:
+    $ref: "./paths/ai.yaml#/reply"
+  /api/v1/conversations/{id}/ai/summary:
+    $ref: "./paths/ai.yaml#/summary"
   /api/v1/views:
     $ref: "./paths/views.yaml#/views"
   /api/v1/views/{id}:
@@ -754,6 +788,56 @@ components:
       $ref: "./schemas/attributes.yaml#/AttributeValues"
     AttributeValuesChange:
       $ref: "./schemas/attributes.yaml#/AttributeValuesChange"
+    AIProviderKind:
+      $ref: "./schemas/ai.yaml#/AIProviderKind"
+    AIFeature:
+      $ref: "./schemas/ai.yaml#/AIFeature"
+    AIModelPurpose:
+      $ref: "./schemas/ai.yaml#/AIModelPurpose"
+    AIProvider:
+      $ref: "./schemas/ai.yaml#/AIProvider"
+    AIProviderList:
+      $ref: "./schemas/ai.yaml#/AIProviderList"
+    CreateAIProviderRequest:
+      $ref: "./schemas/ai.yaml#/CreateAIProviderRequest"
+    UpdateAIProviderRequest:
+      $ref: "./schemas/ai.yaml#/UpdateAIProviderRequest"
+    AITestResult:
+      $ref: "./schemas/ai.yaml#/AITestResult"
+    AIModel:
+      $ref: "./schemas/ai.yaml#/AIModel"
+    AIModelList:
+      $ref: "./schemas/ai.yaml#/AIModelList"
+    CreateAIModelRequest:
+      $ref: "./schemas/ai.yaml#/CreateAIModelRequest"
+    UpdateAIModelRequest:
+      $ref: "./schemas/ai.yaml#/UpdateAIModelRequest"
+    AIFeatureModels:
+      $ref: "./schemas/ai.yaml#/AIFeatureModels"
+    AISettings:
+      $ref: "./schemas/ai.yaml#/AISettings"
+    AIPromptKey:
+      $ref: "./schemas/ai.yaml#/AIPromptKey"
+    AIPrompt:
+      $ref: "./schemas/ai.yaml#/AIPrompt"
+    AIPromptList:
+      $ref: "./schemas/ai.yaml#/AIPromptList"
+    PutAIPromptRequest:
+      $ref: "./schemas/ai.yaml#/PutAIPromptRequest"
+    AIUsageSummary:
+      $ref: "./schemas/ai.yaml#/AIUsageSummary"
+    AIUsageGroup:
+      $ref: "./schemas/ai.yaml#/AIUsageGroup"
+    AIUsageReport:
+      $ref: "./schemas/ai.yaml#/AIUsageReport"
+    AIRewriteStyle:
+      $ref: "./schemas/ai.yaml#/AIRewriteStyle"
+    AIRewriteRequest:
+      $ref: "./schemas/ai.yaml#/AIRewriteRequest"
+    AIActionRequest:
+      $ref: "./schemas/ai.yaml#/AIActionRequest"
+    AIText:
+      $ref: "./schemas/ai.yaml#/AIText"
     ViewType:
       $ref: "./schemas/views.yaml#/ViewType"
     FilterCondition:
@@ -858,6 +942,8 @@ components:
   responses:
     PreconditionRequired:
       $ref: "./responses/errors.yaml#/PreconditionRequired"
+    AIUnavailable:
+      $ref: "./responses/errors.yaml#/AIUnavailable"
     TooManyRequests:
       $ref: "./responses/errors.yaml#/TooManyRequests"
     Unauthorized:

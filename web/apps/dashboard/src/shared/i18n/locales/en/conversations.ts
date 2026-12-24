@@ -122,6 +122,13 @@ export const conversations = {
     members: 'Members',
   },
   composer: {
+    ai: {
+      proposal: 'AI proposal',
+      replace: 'Replace',
+      use: 'Use',
+      below: 'Insert below',
+      discard: 'Discard',
+    },
     formatting: 'Formatting',
     format: {
       bold: 'Bold',

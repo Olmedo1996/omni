@@ -1,0 +1,454 @@
+package http
+
+import (
+	"context"
+	"errors"
+	"math"
+	"net/http"
+
+	"github.com/google/uuid"
+
+	"github.com/Olmedo1996/omni/internal/modules/ai/app"
+	"github.com/Olmedo1996/omni/internal/modules/ai/domain"
+	"github.com/Olmedo1996/omni/internal/platform/httpx"
+)
+
+// MaxBodyBytes is the largest request body: a draft of 8 000 characters or a prompt.
+const MaxBodyBytes = 64 << 10
+
+// Server implements the generated StrictServerInterface for the ai tag.
+type Server struct{ svc *app.Service }
+
+// NewServer returns the AI HTTP server.
+func NewServer(svc *app.Service) *Server { return &Server{svc: svc} }
+
+var _ StrictServerInterface = (*Server)(nil)
+
+// BodyLimit rejects request bodies over MaxBodyBytes.
+func BodyLimit(next http.Handler) http.Handler { return http.MaxBytesHandler(next, MaxBodyBytes) }
+
+// ToHTTP translates the domain errors of the use cases. An *httpx.Error passes as it is.
+func ToHTTP(err error) error {
+	var he *httpx.Error
+	var ve *domain.ValidationError
+	var pe *domain.ProviderError
+	switch {
+	case errors.As(err, &he):
+		return he
+	case errors.As(err, &ve):
+		fields := make([]httpx.FieldError, len(ve.Fields))
+		for i, f := range ve.Fields {
+			fields[i] = httpx.FieldError{Field: f.Field, Code: f.Code}
+		}
+		return httpx.Validation(fields...)
+	case errors.As(err, &pe):
+		// 424 and not 502: the caller needs the reason, which a 5xx would hide.
+		e := httpx.NewError(http.StatusFailedDependency, "ai_provider_error", "The AI provider did not answer.")
+		e.Meta = map[string]string{"reason": pe.Reason}
+		return e
+	case errors.Is(err, context.Canceled):
+		return httpx.NewError(499, "canceled", "")
+	}
+	for _, m := range []struct {
+		err    error
+		status int
+		code   string
+		detail string
+	}{
+		{domain.ErrNotFound, http.StatusNotFound, httpx.CodeNotFound, ""},
+		{domain.ErrVersion, http.StatusConflict, "version_conflict", "Somebody else changed it; reload it."},
+		{domain.ErrNameTaken, http.StatusConflict, "ai_provider_name_taken", "Another provider has that name."},
+		{domain.ErrModelTaken, http.StatusConflict, "ai_model_taken", "The provider already has that model."},
+		{domain.ErrNotConfigured, http.StatusUnprocessableEntity, "ai_not_configured", "This AI action has no model."},
+		{domain.ErrDisabled, http.StatusUnprocessableEntity, "ai_disabled", "The AI is turned off."},
+		{domain.ErrBudgetReached, http.StatusPaymentRequired, "ai_budget_reached", "The AI budget of the month was reached."},
+		{domain.ErrDailyLimit, http.StatusTooManyRequests, "ai_daily_limit", "The daily AI limit was reached."},
+	} {
+		if errors.Is(err, m.err) {
+			return httpx.NewError(m.status, m.code, m.detail)
+		}
+	}
+	return httpx.ServiceUnavailable(err)
+}
+
+// micros turns USD with 6 decimals into millionths.
+func micros(v *float64) int64 {
+	if v == nil || *v < 0 || math.IsNaN(*v) || math.IsInf(*v, 0) {
+		if v != nil && *v < 0 {
+			return -1
+		}
+		return 0
+	}
+	if *v > 1e9 {
+		return math.MaxInt64 / 2
+	}
+	return int64(math.Round(*v * 1e6))
+}
+
+func usd(e8 int64) float64 { return float64(e8) / 1e8 }
+
+func toProvider(p domain.Provider) AIProvider {
+	out := AIProvider{
+		Id: p.ID, Kind: AIProviderKind(p.Kind), Name: p.Name, BaseUrl: p.BaseURL, HasKey: p.HasKey, KeyLast4: p.KeyLast4,
+		LastErrorAt: p.LastErrorAt, LastOkAt: p.LastOKAt, Version: p.Version, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt,
+	}
+	if p.LastError != "" {
+		e := p.LastError
+		out.LastError = &e
+	}
+	return out
+}
+
+func toModel(m domain.Model, used map[uuid.UUID][]AIFeature) AIModel {
+	features := used[m.ID]
+	if features == nil {
+		features = []AIFeature{}
+	}
+	return AIModel{
+		Id: m.ID, ProviderId: m.ProviderID, Model: m.Model, Purpose: AIModelPurpose(m.Purpose),
+		InputPricePerMtok: float64(m.InputPriceMicros) / 1e6, OutputPricePerMtok: float64(m.OutputPriceMicros) / 1e6,
+		Features: features, Version: m.Version,
+	}
+}
+
+func toTest(r app.TestResult) AITestResult {
+	out := AITestResult{Ok: r.OK}
+	if r.Reason != "" {
+		reason := r.Reason
+		out.Reason = &reason
+	}
+	if r.Models != nil {
+		models := r.Models
+		out.Models = &models
+	}
+	return out
+}
+
+func toSettings(s domain.Settings) AISettings {
+	out := AISettings{Enabled: s.Enabled, DailyCallsPerUser: s.DailyCallsPerUser, Version: s.Version}
+	pick := func(f domain.Feature) *uuid.UUID {
+		if id, ok := s.Models[f]; ok {
+			return &id
+		}
+		return nil
+	}
+	out.Models = AIFeatureModels{
+		Rewrite: pick(domain.FeatureRewrite), Summary: pick(domain.FeatureSummary), Reply: pick(domain.FeatureReply),
+		Classify: pick(domain.FeatureClassify), Embedding: pick(domain.FeatureEmbedding),
+	}
+	if s.BudgetCents != nil {
+		b := float64(*s.BudgetCents) / 100
+		out.MonthlyBudgetUsd = &b
+	}
+	return out
+}
+
+func (s *Server) usedBy(ctx context.Context) (map[uuid.UUID][]AIFeature, error) {
+	st, err := s.svc.Settings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	used := map[uuid.UUID][]AIFeature{}
+	for _, f := range domain.Features {
+		if id, ok := st.Models[f]; ok {
+			used[id] = append(used[id], AIFeature(f))
+		}
+	}
+	return used, nil
+}
+
+// ListAIProviders implements StrictServerInterface.
+func (s *Server) ListAIProviders(ctx context.Context, _ ListAIProvidersRequestObject) (ListAIProvidersResponseObject, error) {
+	ps, err := s.svc.Providers(ctx)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	items := make([]AIProvider, len(ps))
+	for i, p := range ps {
+		items[i] = toProvider(p)
+	}
+	return ListAIProviders200JSONResponse{Items: items}, nil
+}
+
+// CreateAIProvider implements StrictServerInterface.
+func (s *Server) CreateAIProvider(ctx context.Context, req CreateAIProviderRequestObject) (CreateAIProviderResponseObject, error) {
+	if req.Body == nil {
+		return nil, httpx.BadRequest("missing body")
+	}
+	in := app.ProviderInput{Kind: domain.Kind(req.Body.Kind), Name: req.Body.Name, Key: req.Body.ApiKey}
+	if req.Body.BaseUrl != nil {
+		in.BaseURL = *req.Body.BaseUrl
+	}
+	p, err := s.svc.CreateProvider(ctx, in)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return CreateAIProvider201JSONResponse(toProvider(p)), nil
+}
+
+// UpdateAIProvider implements StrictServerInterface.
+func (s *Server) UpdateAIProvider(ctx context.Context, req UpdateAIProviderRequestObject) (UpdateAIProviderResponseObject, error) {
+	if req.Body == nil {
+		return nil, httpx.BadRequest("missing body")
+	}
+	p, err := s.svc.UpdateProvider(ctx, req.Id, req.Body.Name, req.Body.BaseUrl, req.Body.ApiKey, req.Body.Version)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return UpdateAIProvider200JSONResponse(toProvider(p)), nil
+}
+
+// DeleteAIProvider implements StrictServerInterface.
+func (s *Server) DeleteAIProvider(ctx context.Context, req DeleteAIProviderRequestObject) (DeleteAIProviderResponseObject, error) {
+	if err := s.svc.DeleteProvider(ctx, req.Id); err != nil {
+		return nil, ToHTTP(err)
+	}
+	return DeleteAIProvider204Response{}, nil
+}
+
+// TestAIProvider implements StrictServerInterface.
+func (s *Server) TestAIProvider(ctx context.Context, req TestAIProviderRequestObject) (TestAIProviderResponseObject, error) {
+	r, err := s.svc.TestProvider(ctx, req.Id)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return TestAIProvider200JSONResponse(toTest(r)), nil
+}
+
+// ListAIModels implements StrictServerInterface.
+func (s *Server) ListAIModels(ctx context.Context, _ ListAIModelsRequestObject) (ListAIModelsResponseObject, error) {
+	ms, err := s.svc.Models(ctx)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	used, err := s.usedBy(ctx)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	items := make([]AIModel, len(ms))
+	for i, m := range ms {
+		items[i] = toModel(m, used)
+	}
+	return ListAIModels200JSONResponse{Items: items}, nil
+}
+
+// CreateAIModel implements StrictServerInterface.
+func (s *Server) CreateAIModel(ctx context.Context, req CreateAIModelRequestObject) (CreateAIModelResponseObject, error) {
+	if req.Body == nil {
+		return nil, httpx.BadRequest("missing body")
+	}
+	m, err := s.svc.CreateModel(ctx, app.ModelInput{
+		ProviderID: req.Body.ProviderId, Model: req.Body.Model, Purpose: domain.Purpose(req.Body.Purpose),
+		InputPriceMicros: micros(req.Body.InputPricePerMtok), OutputPriceMicros: micros(req.Body.OutputPricePerMtok),
+	})
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return CreateAIModel201JSONResponse(toModel(m, nil)), nil
+}
+
+// UpdateAIModel implements StrictServerInterface.
+func (s *Server) UpdateAIModel(ctx context.Context, req UpdateAIModelRequestObject) (UpdateAIModelResponseObject, error) {
+	if req.Body == nil {
+		return nil, httpx.BadRequest("missing body")
+	}
+	var in, out *int64
+	if req.Body.InputPricePerMtok != nil {
+		v := micros(req.Body.InputPricePerMtok)
+		in = &v
+	}
+	if req.Body.OutputPricePerMtok != nil {
+		v := micros(req.Body.OutputPricePerMtok)
+		out = &v
+	}
+	m, err := s.svc.UpdateModel(ctx, req.Id, req.Body.Model, in, out, req.Body.Version)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	used, err := s.usedBy(ctx)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return UpdateAIModel200JSONResponse(toModel(m, used)), nil
+}
+
+// DeleteAIModel implements StrictServerInterface.
+func (s *Server) DeleteAIModel(ctx context.Context, req DeleteAIModelRequestObject) (DeleteAIModelResponseObject, error) {
+	if err := s.svc.DeleteModel(ctx, req.Id); err != nil {
+		return nil, ToHTTP(err)
+	}
+	return DeleteAIModel204Response{}, nil
+}
+
+// TestAIModel implements StrictServerInterface.
+func (s *Server) TestAIModel(ctx context.Context, req TestAIModelRequestObject) (TestAIModelResponseObject, error) {
+	r, err := s.svc.TestModel(ctx, req.Id)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return TestAIModel200JSONResponse(toTest(r)), nil
+}
+
+// GetAISettings implements StrictServerInterface.
+func (s *Server) GetAISettings(ctx context.Context, _ GetAISettingsRequestObject) (GetAISettingsResponseObject, error) {
+	st, err := s.svc.Settings(ctx)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return GetAISettings200JSONResponse(toSettings(st)), nil
+}
+
+// PutAISettings implements StrictServerInterface.
+func (s *Server) PutAISettings(ctx context.Context, req PutAISettingsRequestObject) (PutAISettingsResponseObject, error) {
+	if req.Body == nil {
+		return nil, httpx.BadRequest("missing body")
+	}
+	b := req.Body
+	in := domain.Settings{Enabled: b.Enabled, DailyCallsPerUser: b.DailyCallsPerUser, Models: map[domain.Feature]uuid.UUID{}}
+	for f, id := range map[domain.Feature]*uuid.UUID{
+		domain.FeatureRewrite: b.Models.Rewrite, domain.FeatureSummary: b.Models.Summary, domain.FeatureReply: b.Models.Reply,
+		domain.FeatureClassify: b.Models.Classify, domain.FeatureEmbedding: b.Models.Embedding,
+	} {
+		if id != nil {
+			in.Models[f] = *id
+		}
+	}
+	if b.MonthlyBudgetUsd != nil {
+		cents := int64(-1)
+		if v := *b.MonthlyBudgetUsd; v >= 0 && v <= 1e7 {
+			cents = int64(math.Round(v * 100))
+		}
+		in.BudgetCents = &cents
+	}
+	st, err := s.svc.SaveSettings(ctx, in, b.Version)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return PutAISettings200JSONResponse(toSettings(st)), nil
+}
+
+// ListAIPrompts implements StrictServerInterface.
+func (s *Server) ListAIPrompts(ctx context.Context, _ ListAIPromptsRequestObject) (ListAIPromptsResponseObject, error) {
+	ps, err := s.svc.Prompts(ctx)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	items := make([]AIPrompt, len(ps))
+	for i, p := range ps {
+		items[i] = AIPrompt{Key: AIPromptKey(p.Key), Content: p.Content, DefaultContent: p.Default, Custom: p.Custom}
+	}
+	return ListAIPrompts200JSONResponse{Items: items}, nil
+}
+
+// PutAIPrompt implements StrictServerInterface.
+func (s *Server) PutAIPrompt(ctx context.Context, req PutAIPromptRequestObject) (PutAIPromptResponseObject, error) {
+	if req.Body == nil {
+		return nil, httpx.BadRequest("missing body")
+	}
+	if err := s.svc.PutPrompt(ctx, domain.PromptKey(req.Key), req.Body.Content); err != nil {
+		return nil, ToHTTP(err)
+	}
+	return PutAIPrompt204Response{}, nil
+}
+
+// ResetAIPrompt implements StrictServerInterface.
+func (s *Server) ResetAIPrompt(ctx context.Context, req ResetAIPromptRequestObject) (ResetAIPromptResponseObject, error) {
+	if err := s.svc.ResetPrompt(ctx, domain.PromptKey(req.Key)); err != nil {
+		return nil, ToHTTP(err)
+	}
+	return ResetAIPrompt204Response{}, nil
+}
+
+func toGroup(g app.UsageGroup) AIUsageGroup {
+	return AIUsageGroup{
+		Key: g.Key, Calls: g.Calls, Failed: g.Failed, InputTokens: g.InputTokens, OutputTokens: g.OutputTokens,
+		CostUsd: usd(g.CostE8), Estimated: g.Estimated,
+	}
+}
+
+// GetAIUsage implements StrictServerInterface.
+func (s *Server) GetAIUsage(ctx context.Context, req GetAIUsageRequestObject) (GetAIUsageResponseObject, error) {
+	month, group := "", ""
+	if req.Params.Month != nil {
+		month = *req.Params.Month
+	}
+	if req.Params.Group != nil {
+		group = string(*req.Params.Group)
+	}
+	r, err := s.svc.Usage(ctx, month, group)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	items := make([]AIUsageGroup, len(r.Groups))
+	for i, g := range r.Groups {
+		items[i] = toGroup(g)
+	}
+	return GetAIUsage200JSONResponse{Month: r.Month, Group: AIUsageReportGroup(r.Group), Items: items, Total: toGroup(r.Total)}, nil
+}
+
+// GetAIUsageSummary implements StrictServerInterface.
+func (s *Server) GetAIUsageSummary(ctx context.Context, _ GetAIUsageSummaryRequestObject) (GetAIUsageSummaryResponseObject, error) {
+	sum, err := s.svc.UsageSummary(ctx)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := GetAIUsageSummary200JSONResponse{
+		Enabled: sum.Enabled, Month: sum.Month, SpentUsd: usd(sum.SpentE8), BudgetReached: sum.Reached,
+		DailyCap: sum.DailyCap, UsedToday: sum.UsedToday,
+	}
+	if sum.BudgetCents != nil {
+		b := float64(*sum.BudgetCents) / 100
+		out.MonthlyBudgetUsd = &b
+	}
+	out.Features.Rewrite = sum.Features[domain.FeatureRewrite]
+	out.Features.Summary = sum.Features[domain.FeatureSummary]
+	out.Features.Reply = sum.Features[domain.FeatureReply]
+	out.Features.Classify = sum.Features[domain.FeatureClassify]
+	out.Features.Embedding = sum.Features[domain.FeatureEmbedding]
+	return out, nil
+}
+
+func requestID(p *string) string {
+	if p == nil {
+		return ""
+	}
+	return *p
+}
+
+// AiRewrite implements StrictServerInterface.
+func (s *Server) AiRewrite(ctx context.Context, req AiRewriteRequestObject) (AiRewriteResponseObject, error) {
+	if req.Body == nil {
+		return nil, httpx.BadRequest("missing body")
+	}
+	text, err := s.svc.Rewrite(ctx, req.Id, req.Body.Text, domain.PromptKey(req.Body.Style), requestID(req.Body.RequestId))
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return AiRewrite200JSONResponse{Text: text}, nil
+}
+
+// AiSuggestReply implements StrictServerInterface.
+func (s *Server) AiSuggestReply(ctx context.Context, req AiSuggestReplyRequestObject) (AiSuggestReplyResponseObject, error) {
+	var id *string
+	if req.Body != nil {
+		id = req.Body.RequestId
+	}
+	text, err := s.svc.SuggestReply(ctx, req.Id, requestID(id))
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return AiSuggestReply200JSONResponse{Text: text}, nil
+}
+
+// AiSummarize implements StrictServerInterface.
+func (s *Server) AiSummarize(ctx context.Context, req AiSummarizeRequestObject) (AiSummarizeResponseObject, error) {
+	var id *string
+	if req.Body != nil {
+		id = req.Body.RequestId
+	}
+	text, err := s.svc.Summarize(ctx, req.Id, requestID(id))
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return AiSummarize200JSONResponse{Text: text}, nil
+}

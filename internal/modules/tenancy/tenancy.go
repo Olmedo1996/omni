@@ -90,6 +90,8 @@ const (
 	PermRepliesRead     = domain.PermRepliesRead
 	PermRepliesWriteOwn = domain.PermRepliesWriteOwn
 	PermRepliesManage   = domain.PermRepliesManage
+	// PermAIManage: spec 0040, admins only.
+	PermAIManage = domain.PermAIManage
 )
 
 // PermAuthSettingsManage lets a role manage how people sign in to the company (spec 0022).

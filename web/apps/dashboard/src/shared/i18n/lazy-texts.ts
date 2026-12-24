@@ -11,10 +11,12 @@
 // contact merging (spec 0037), which loads with the contact page. The team settings pages'
 // texts too: only the menu's ship with the app. Custom attributes and saved views (spec 0038)
 // load with their settings page, the inbox, the contacts pages and the views in the menu.
+// The AI (spec 0040) loads with its settings page and the inbox.
 // The page imports `loadLazyTexts` from this file's module and calls it at module level, so
 // the texts are there before its first render, in both languages.
 import i18n from './index';
 
+import { ai as enAi } from './locales/en/ai';
 import { assignment as enAssignment } from './locales/en/assignment';
 import { attachments as enAttachments } from './locales/en/attachments';
 import { attributes as enAttributes } from './locales/en/attributes';
@@ -34,6 +36,7 @@ import { sla as enSla } from './locales/en/sla';
 import { ssoSettings as enSsoSettings } from './locales/en/sso-settings';
 import { teamsSettings as enTeamsSettings } from './locales/en/teams-settings';
 import { webchat as enWebchat } from './locales/en/webchat';
+import { ai as esAi } from './locales/es/ai';
 import { assignment as esAssignment } from './locales/es/assignment';
 import { attachments as esAttachments } from './locales/es/attachments';
 import { attributes as esAttributes } from './locales/es/attributes';
@@ -76,6 +79,7 @@ export const lazyTexts = {
     // Merged into `teams`, whose menu texts ship with the app.
     teams: esTeamsSettings,
     attributes: esAttributes,
+    ai: esAi,
   },
   en: {
     ssoSettings: enSsoSettings,
@@ -97,6 +101,7 @@ export const lazyTexts = {
     contactMerge: enContactMerge,
     teams: enTeamsSettings,
     attributes: enAttributes,
+    ai: enAi,
   },
 };
 
