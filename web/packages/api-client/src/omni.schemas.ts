@@ -4269,6 +4269,73 @@ export interface AICopilotAnswer {
   sources: AIReplySource[];
 }
 
+export type APIKeyState = typeof APIKeyState[keyof typeof APIKeyState];
+
+
+export const APIKeyState = {
+  active: 'active',
+  expired: 'expired',
+  revoked: 'revoked',
+} as const;
+
+/**
+ * A company API key (spec 0043). The secret is shown only once, when it is created.
+ */
+export interface APIKey {
+  id: string;
+  name: string;
+  /** The last four characters of the key, to recognise it. */
+  hint: string;
+  read_only: boolean;
+  /** @nullable */
+  expires_at: string | null;
+  /** @nullable */
+  created_by: string | null;
+  /** The name of who created it, empty when that account is gone. */
+  created_by_name: string;
+  created_at: string;
+  /** @nullable */
+  last_used_at: string | null;
+  /** @nullable */
+  revoked_at: string | null;
+  state: APIKeyState;
+}
+
+export interface APIKeyList {
+  /** Active and expired keys, and the keys revoked in the last 30 days, newest first. */
+  items: APIKey[];
+}
+
+/**
+ * 30, 90 or 365; 0 for a key that never expires.
+ */
+export type CreateAPIKeyRequestExpiresInDays = typeof CreateAPIKeyRequestExpiresInDays[keyof typeof CreateAPIKeyRequestExpiresInDays];
+
+
+export const CreateAPIKeyRequestExpiresInDays = {
+  NUMBER_0: 0,
+  NUMBER_30: 30,
+  NUMBER_90: 90,
+  NUMBER_365: 365,
+} as const;
+
+export interface CreateAPIKeyRequest {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  name: string;
+  read_only: boolean;
+  /** 30, 90 or 365; 0 for a key that never expires. */
+  expires_in_days: CreateAPIKeyRequestExpiresInDays;
+}
+
+export interface CreatedAPIKey {
+  key: APIKey;
+  /** The whole key, to send as `Authorization Bearer`. It is not shown again. */
+  secret: string;
+}
+
 /**
  * The request changes a resource with optimistic concurrency and has no If-Match header
  * (code precondition_required). Send the ETag of the version you read; see ADR-0022.

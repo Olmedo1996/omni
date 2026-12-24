@@ -12,12 +12,13 @@
 // texts too: only the menu's ship with the app. Custom attributes and saved views (spec 0038)
 // load with their settings page, the inbox, the contacts pages and the views in the menu.
 // The AI (spec 0040) loads with its settings page and the inbox, and the knowledge base (spec
-// 0041) with its own page.
+// 0041) with its own page, and the API keys (spec 0043) with the integrations page.
 // The page imports `loadLazyTexts` from this file's module and calls it at module level, so
 // the texts are there before its first render, in both languages.
 import i18n from './index';
 
 import { ai as enAi } from './locales/en/ai';
+import { apikeys as enApikeys } from './locales/en/apikeys';
 import { assignment as enAssignment } from './locales/en/assignment';
 import { attachments as enAttachments } from './locales/en/attachments';
 import { attributes as enAttributes } from './locales/en/attributes';
@@ -39,6 +40,7 @@ import { ssoSettings as enSsoSettings } from './locales/en/sso-settings';
 import { teamsSettings as enTeamsSettings } from './locales/en/teams-settings';
 import { webchat as enWebchat } from './locales/en/webchat';
 import { ai as esAi } from './locales/es/ai';
+import { apikeys as esApikeys } from './locales/es/apikeys';
 import { assignment as esAssignment } from './locales/es/assignment';
 import { attachments as esAttachments } from './locales/es/attachments';
 import { attributes as esAttributes } from './locales/es/attributes';
@@ -84,6 +86,7 @@ export const lazyTexts = {
     attributes: esAttributes,
     ai: esAi,
     knowledge: esKnowledge,
+    apikeys: esApikeys,
   },
   en: {
     ssoSettings: enSsoSettings,
@@ -107,6 +110,7 @@ export const lazyTexts = {
     attributes: enAttributes,
     ai: enAi,
     knowledge: enKnowledge,
+    apikeys: enApikeys,
   },
 };
 

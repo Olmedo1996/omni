@@ -17,6 +17,10 @@ type Member struct {
 	TenantID uuid.UUID
 	UserID   uuid.UUID
 	Role     domain.Role
+	// APIKey marks a request made with a company API key (spec 0043): it sees the company
+	// like an administrator but may only use the permissions domain.APIKeyMay allows.
+	APIKey   bool
+	ReadOnly bool
 }
 
 type memberKey struct{}
@@ -62,6 +66,9 @@ func Authorize(ctx context.Context, p domain.Permission) (Member, error) {
 		return Member{}, err
 	}
 	if !m.Role.Can(p) {
+		return Member{}, domain.ErrForbidden
+	}
+	if m.APIKey && !domain.APIKeyMay(p, m.ReadOnly) {
 		return Member{}, domain.ErrForbidden
 	}
 	return m, nil

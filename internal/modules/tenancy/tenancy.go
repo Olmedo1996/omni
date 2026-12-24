@@ -94,6 +94,8 @@ const (
 	PermAIManage = domain.PermAIManage
 	// PermKnowledgeManage: spec 0041, admins and supervisors.
 	PermKnowledgeManage = domain.PermKnowledgeManage
+	// PermIntegrationsManage: spec 0043, admins only (API keys and webhooks).
+	PermIntegrationsManage = domain.PermIntegrationsManage
 )
 
 // PermAuthSettingsManage lets a role manage how people sign in to the company (spec 0022).

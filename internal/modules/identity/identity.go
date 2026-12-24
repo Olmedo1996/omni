@@ -220,6 +220,12 @@ func (m *Module) CreateSSOUserTx(ctx context.Context, u SSOUser) (uuid.UUID, err
 	return m.svc.CreateSSOUserTx(ctx, u)
 }
 
+// CreateServiceUserTx creates the account a company API key acts as (spec 0043), in the
+// transaction of ctx: no password, no sign-in, named displayName.
+func (m *Module) CreateServiceUserTx(ctx context.Context, keyID uuid.UUID, displayName string) (uuid.UUID, error) {
+	return m.svc.CreateServiceUserTx(ctx, keyID, displayName)
+}
+
 // ClaimUnconfirmedForSSOTx confirms an unconfirmed account and removes the password,
 // sessions and reset links whoever registered it had.
 func (m *Module) ClaimUnconfirmedForSSOTx(ctx context.Context, userID uuid.UUID) error {

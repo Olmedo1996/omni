@@ -110,3 +110,12 @@ Sin flag. Dos PR: (1) claves de API y autenticación; (2) webhooks salientes. Na
 
 ## 15. Preguntas abiertas
 Ninguna.
+
+## 16. Decisiones de implementación (parte 1: claves de API)
+- Módulo propio `apikeys`, no un submódulo de integraciones: las claves tienen su tabla, su autenticador y su límite, y los webhooks de la parte 2 viven aparte.
+- El token lleva la empresa dentro (`omni_` + base64url de 16 bytes de empresa y 32 aleatorios, 64 caracteres). Omni busca por la huella SHA-256, que es única; no hace falta un id público separado.
+- Cada clave es su propio usuario de servicio (`key-<id>@api-keys.omni.invalid`, sin contraseña, nunca entra al panel). Así lo que hace queda a nombre de la clave en el historial de la conversación sin tocar los módulos que registran autores.
+- La clave entra como un miembro sintético con rol de administrador para ver todas las bandejas, y dos topes lo limitan: `APIKeyMay` en `Authorize` (solo permisos de lectura y `contacts.write`, `conversations.write`) y una lista de rutas permitidas en el middleware de la clave (la IA y el copiloto quedan fuera). Un permiso que falte en cualquiera de los dos responde 403.
+- Sin tabla de auditoría: crear, revocar y el primer rechazo de una clave dejan una línea de log con la empresa, el id de la clave y quién lo hizo, nunca el secreto.
+- `last_used_at` se escribe como mucho una vez por minuto por clave, para no escribir en cada llamada.
+- En la conversación, un autor desconocido ahora se muestra como «Alguien del equipo» y no como «Tú».

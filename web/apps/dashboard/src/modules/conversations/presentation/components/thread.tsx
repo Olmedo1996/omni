@@ -401,7 +401,7 @@ function Bubble({
         : m.senderType !== 'automation'
           ? m.senderId !== null && m.senderId === me
             ? t('conversations.thread.you')
-            : (m.senderId ? files.people?.get(m.senderId) : undefined) || t('conversations.thread.you')
+            : (m.senderId ? files.people?.get(m.senderId) : undefined) || t('conversations.activity.someone')
           : m.senderLabel === 'greeting'
             ? t('automations.thread.greeting')
             : m.senderLabel === 'out_of_office'
