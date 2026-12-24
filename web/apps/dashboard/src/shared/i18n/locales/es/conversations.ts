@@ -125,6 +125,7 @@ export const conversations = {
       use: 'Usar',
       below: 'Insertar debajo',
       discard: 'Descartar',
+      sources: 'Fuentes',
     },
     formatting: 'Formato',
     format: {

@@ -9,6 +9,7 @@ import {
   type RewriteStyle,
   requestId,
   type Settings,
+  type SuggestedReply,
 } from '../../domain/ai';
 import { AI_KEY } from './queries';
 
@@ -90,7 +91,7 @@ export function useAiAction(conversationId: string) {
   const c = useContainer();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ action, signal }: { action: AiAction; signal: AbortSignal }) => {
+    mutationFn: ({ action, signal }: { action: AiAction; signal: AbortSignal }): Promise<string | SuggestedReply> => {
       const id = requestId();
       if (action.kind === 'rewrite') return c.ai.rewrite(conversationId, action.text, action.style, id, signal);
       if (action.kind === 'reply') return c.ai.suggestReply(conversationId, id, signal);

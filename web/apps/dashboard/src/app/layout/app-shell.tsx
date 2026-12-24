@@ -20,6 +20,7 @@ import { Link, Outlet, useRouter } from '@tanstack/react-router';
 import {
   BarChart3Icon,
   BellIcon,
+  BookOpenIcon,
   Building2Icon,
   ContactIcon,
   GaugeIcon,
@@ -69,6 +70,7 @@ interface Entry {
     | '/settings/sla'
     | '/settings/attributes'
     | '/settings/ai'
+    | '/settings/knowledge'
     | '/settings/security/sign-in'
     | '/settings/notifications'
     | '/settings/profile';
@@ -112,6 +114,8 @@ function AppSidebar() {
         // Everyone has replies and macros: the shared ones, and their own (spec 0024 §3).
         { to: '/settings/replies', label: t('common.shell.replies'), icon: MessageSquareTextIcon },
         { to: '/settings/macros', label: t('common.shell.macros'), icon: WandSparklesIcon },
+        // Everyone reads the knowledge base; admins and supervisors write it (spec 0041 §3).
+        { to: '/settings/knowledge', label: t('common.shell.knowledge'), icon: BookOpenIcon },
         // Only admins manage teams (spec 0019 §8); the others meet them in the inbox.
         ...(company?.role === 'admin'
           ? [

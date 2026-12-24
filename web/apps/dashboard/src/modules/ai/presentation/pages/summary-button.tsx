@@ -41,7 +41,7 @@ export function SummaryButton({ conversationId, onSaveNote }: SummaryButtonProps
     setSaveError(null);
     action.mutate({ action: { kind: 'summary' }, signal: ctl.signal });
   };
-  const text = action.data ?? '';
+  const text = typeof action.data === 'string' ? action.data : (action.data?.text ?? '');
 
   return (
     <>

@@ -116,3 +116,12 @@ Sin flag: aparece con la IA configurada. Tres PR: (1) base, búsqueda y sugerenc
 
 ## 15. Preguntas abiertas
 Ninguna.
+
+## 16. Decisiones de implementación (parte 1)
+- **Fragmentos sin posición única**: reemplazar los fragmentos de una fuente borra los viejos e inserta los nuevos en una sola sentencia, bajo el bloqueo de la fila de la fuente; un fragmento cuyo texto no cambió conserva su embedding (por su hash), así una edición pequeña no vuelve a pagar todo el artículo.
+- **Embeddings sin job único**: River exige que un job único bloquee también mientras corre, y uno que ya corría podía no ver los fragmentos agregados después de su última tanda. Los jobs de embeddings no son únicos; cada uno toma su tanda con `FOR UPDATE SKIP LOCKED` y marca `claimed_at`, así dos jobs de la misma empresa nunca envían los mismos fragmentos al proveedor. Una tanda que no se pudo hacer (sin IA, presupuesto, error del proveedor) se devuelve; una de un job que murió queda libre a los 10 minutos. El barrido de cada hora encola un job por empresa con fragmentos.
+- **Búsqueda por palabras**: cualquiera de las palabras de tres letras o más de la pregunta (sin saludos ni palabras vacías comunes en español e inglés), las de cuatro o más también como prefijo, ordenado por `ts_rank`. Las búsquedas de una persona y la sugerencia de respuesta usan la misma mezcla RRF.
+- **Búsqueda por significado**: coseno exacto entre fragmentos del modelo de embeddings actual de la empresa y de la misma dimensión, con una distancia máxima de 0,8 para que un fragmento sin relación no entre en el contexto de la IA. Sin modelo de embeddings, o si la IA no puede hacer el de la pregunta, cuenta solo la búsqueda por palabras.
+- **Sugerir respuesta**: la pregunta son las últimas líneas del cliente (hasta 3) después de la última respuesta de un agente; los fragmentos van como un mensaje de sistema aparte, marcado como texto de referencia y no instrucciones. Si la base no se puede consultar, la sugerencia sale igual, sin fuentes.
+- **Páginas**: un GET sin seguir redirecciones a otro sitio (hasta 3 dentro del mismo), solo `text/html`, hasta 2 MB, texto de `<main>` o `<article>` (o del `<body>`) sin menús, cabecera, pie, formularios ni elementos ocultos.
+- **Tiempo real**: `knowledge.changed`, para toda la empresa y sin datos, cuando cambia una fuente o sus embeddings; la pantalla vuelve a pedir la lista. Mientras una página se lee, la lista se pide cada 3 s.

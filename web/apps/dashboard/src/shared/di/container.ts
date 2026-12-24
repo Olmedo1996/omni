@@ -96,6 +96,7 @@ import {
 import type { InboxesApiPort } from '@/modules/inboxes/ports/inboxes-api-port';
 import type { WebchatApiPort } from '@/modules/inboxes/ports/webchat-api-port';
 import type { WebhooksApiPort } from '@/modules/inboxes/ports/webhooks-api-port';
+import type { KnowledgeApiPort } from '@/modules/knowledge/ports/knowledge-api-port';
 import type { NotificationsApiPort } from '@/modules/notifications/ports/notifications-api-port';
 import type { RepliesApiPort } from '@/modules/replies/ports/replies-api-port';
 import type { ReportsApiPort } from '@/modules/reports/ports/reports-api-port';
@@ -200,6 +201,8 @@ export interface Container {
   attributes: AttributesApiPort;
   /** The AI foundation (spec 0040): settings for admins, the actions of a conversation. */
   ai: AiApiPort;
+  /** The knowledge base (spec 0041): plain calls. */
+  knowledge: KnowledgeApiPort;
   /** Webhook diagnostics of an inbox (spec 0017); used directly, no use-case wrappers. */
   webhooks: WebhooksApiPort;
   /** The person's notices, preferences and browser pushes (spec 0030): plain calls. */
@@ -310,6 +313,7 @@ export interface ContainerPorts {
   slaApi: SlaApiPort;
   attributesApi: AttributesApiPort;
   aiApi: AiApiPort;
+  knowledgeApi: KnowledgeApiPort;
   notificationsApi: NotificationsApiPort;
   webhooksApi: WebhooksApiPort;
   webchatApi: WebchatApiPort;
@@ -377,6 +381,11 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
     aiApi:
       overrides.aiApi ??
       lazyPort(() => import('@/modules/ai/adapters/http-ai-api-adapter').then((m) => new m.HttpAiApiAdapter())),
+    knowledgeApi:
+      overrides.knowledgeApi ??
+      lazyPort(() =>
+        import('@/modules/knowledge/adapters/http-knowledge-api-adapter').then((m) => new m.HttpKnowledgeApiAdapter()),
+      ),
     attributesApi:
       overrides.attributesApi ??
       lazyPort(() =>
@@ -440,6 +449,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
     sla: ports.slaApi,
     attributes: ports.attributesApi,
     ai: ports.aiApi,
+    knowledge: ports.knowledgeApi,
     notifications: ports.notificationsApi,
     webhooks: ports.webhooksApi,
     webchat: ports.webchatApi,

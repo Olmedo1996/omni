@@ -7,6 +7,7 @@ import type {
   ProviderFields,
   RewriteStyle,
   Settings,
+  SuggestedReply,
   TestResult,
   UsageGroupBy,
   UsageReport,
@@ -43,6 +44,6 @@ export interface AiApiPort {
     requestId: string,
     signal?: AbortSignal,
   ): Promise<string>;
-  suggestReply(conversationId: string, requestId: string, signal?: AbortSignal): Promise<string>;
+  suggestReply(conversationId: string, requestId: string, signal?: AbortSignal): Promise<SuggestedReply>;
   summarize(conversationId: string, requestId: string, signal?: AbortSignal): Promise<string>;
 }

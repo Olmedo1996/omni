@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 
 import { AI_KEY } from '@/modules/ai';
 import { ATTRIBUTES_KEY, VIEWS_KEY } from '@/modules/attributes';
+import { KNOWLEDGE_KEY } from '@/modules/knowledge';
 import { NOTIFICATIONS_QUERY_KEY as NOTIFICATIONS_KEY } from '@/modules/notifications';
 
 import { CONVERSATIONS_KEY } from './queries';
@@ -34,6 +35,8 @@ export function staleKeys(raw: string): (readonly unknown[])[] {
   if (f.type === 'views.changed') return [VIEWS_KEY];
   // The AI spending crossed a warning or the budget changed (spec 0040): who may use it refetches.
   if (f.type === 'ai.usage.changed') return [AI_KEY];
+  // A source of the knowledge base changed, or its embeddings (spec 0041): its page refetches.
+  if (f.type === 'knowledge.changed') return [KNOWLEDGE_KEY];
   // The person's notices changed (spec 0030): the bell and the center refetch.
   if (f.type === 'notification.changed') return [NOTIFICATIONS_KEY];
   // "Typing" changes nothing stored (spec 0028): it is heard, never refetched.
