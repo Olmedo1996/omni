@@ -55,6 +55,7 @@ type Deps struct {
 type Module struct {
 	svc    *app.Service
 	logger *slog.Logger
+	clock  clock.Clock
 }
 
 // New wires the module.
@@ -68,7 +69,7 @@ func New(d Deps) *Module {
 	if d.LLM == nil {
 		d.LLM = llm.New(llm.Options{AllowPrivate: d.AllowPrivateNetwork, Timeout: d.Timeout})
 	}
-	return &Module{logger: d.Logger, svc: app.NewService(app.Deps{
+	return &Module{logger: d.Logger, clock: d.Clock, svc: app.NewService(app.Deps{
 		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{},
 		Conversations: conversationsAdapter{conversations: d.Conversations, contacts: d.Contacts},
 		Tenants:       tenantsAdapter{d.Tenancy}, Keyring: d.Keyring, LLM: d.LLM, Publisher: publisher{},
@@ -88,10 +89,76 @@ func (m *Module) Mount(r chi.Router) {
 	})
 }
 
-// AddWorkers registers the daily purge of old usage.
+// AddWorkers registers the daily purges and the assistant's replies (spec 0048).
 func (m *Module) AddWorkers(ws *jobs.Workers) {
 	aijobs.AddPurgeWorker(ws, m.svc, m.logger)
 	aijobs.AddPurgeCopilotWorker(ws, m.svc, m.logger)
+	aijobs.AddAssistantWorker(ws, m.svc)
+}
+
+// Inserter queues jobs in the transaction of the context (*jobs.Client).
+type Inserter = aijobs.Inserter
+
+// UseAssistant connects the assistant that answers customers (spec 0048) both ways: the
+// conversations module hands it conversations and the contact's messages, and it answers
+// through that module. Without jobs it never attends a conversation.
+func (m *Module) UseAssistant(conv *conversations.Module, j Inserter) {
+	if j == nil {
+		return
+	}
+	m.svc.UseAssistant(attendedAdapter{conv}, aijobs.AssistantEnqueuer{Jobs: j, Clock: m.clock})
+	conv.UseAssistant(m.svc)
+}
+
+// attendedAdapter answers and hands over through the conversations module, as the assistant.
+type attendedAdapter struct{ m *conversations.Module }
+
+var _ app.Attended = attendedAdapter{}
+
+func (a attendedAdapter) State(ctx context.Context, id uuid.UUID) (app.AttendedState, error) {
+	st, err := a.m.AssistantState(ctx, id)
+	if err != nil {
+		return app.AttendedState{}, err
+	}
+	return app.AttendedState{
+		Active: st.Active, Replies: st.Replies, AnsweredSeq: st.AnsweredSeq,
+		LastIncomingSeq: st.LastIncomingSeq, LastIncomingText: st.LastIncomingText,
+	}, nil
+}
+
+func (a attendedAdapter) as(ctx context.Context, name string) (context.Context, error) {
+	tenant, ok := ptenancy.TenantID(ctx)
+	if !ok {
+		return nil, ptenancy.ErrNoTenant
+	}
+	return conversations.WithAssistant(ctx, conversations.AssistantActor{TenantID: tenant, Name: name}), nil
+}
+
+func (a attendedAdapter) Reply(ctx context.Context, name string, id uuid.UUID, fromSeq, seq int64, text, clientID string) error {
+	ctx, err := a.as(ctx, name)
+	if err != nil {
+		return err
+	}
+	err = a.m.AssistantReply(ctx, id, fromSeq, seq, text, clientID)
+	switch {
+	case errors.Is(err, conversations.ErrNotAttended), errors.Is(err, conversations.ErrNotFound):
+		return app.ErrNotAttended
+	case errors.Is(err, conversations.ErrReplyWindowClosed):
+		return app.ErrWindowClosed
+	}
+	return err
+}
+
+func (a attendedAdapter) Handoff(ctx context.Context, name string, id uuid.UUID, reason, message, clientID string) error {
+	ctx, err := a.as(ctx, name)
+	if err != nil {
+		return err
+	}
+	err = a.m.AssistantHandoff(ctx, id, reason, message, clientID)
+	if errors.Is(err, conversations.ErrNotAttended) || errors.Is(err, conversations.ErrNotFound) {
+		return nil // a person took it meanwhile
+	}
+	return err
 }
 
 // PeriodicJobs are the module's scheduled jobs: the daily purge of usage older than 13 months.

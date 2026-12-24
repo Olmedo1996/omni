@@ -60,14 +60,15 @@ SearchMessage:
       enum: [message, note]
     sender_type:
       type: string
-      enum: [contact, user, automation]
+      description: assistant is the AI assistant that answers customers (spec 0048).
+      enum: [contact, user, automation, assistant]
     sender_id:
       type: string
       format: uuid
       nullable: true
     sender_label:
       type: string
-      description: The rule or automatic reply that wrote it, when sender_type is automation.
+      description: The rule or automatic reply that wrote it, when sender_type is automation; the assistant's name when assistant.
     created_at:
       type: string
       format: date-time

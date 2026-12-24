@@ -186,6 +186,7 @@ const (
 	// Rules only (spec 0031).
 	StepSnooze     = app.StepSnooze
 	StepAutoAssign = app.StepAutoAssign
+	StepAIAssist   = app.StepAIAssist
 )
 
 // Delivery states a provider reports.
@@ -608,6 +609,10 @@ func (authAdapter) actor(ctx context.Context, p tenancy.Permission) (app.Actor, 
 	if r, ok := app.AutomationOf(ctx); ok {
 		return app.Actor{TenantID: r.TenantID, Admin: true, Manager: true, Rule: &r}, nil
 	}
+	// The AI assistant writes as itself in its company's conversations (spec 0048).
+	if as, ok := app.AssistantOf(ctx); ok {
+		return app.Actor{TenantID: as.TenantID, Admin: true, Assistant: &as}, nil
+	}
 	m, err := tenancy.Authorize(ctx, p) // returns an *httpx.Error as is
 	if err != nil {
 		return app.Actor{}, err
@@ -671,4 +676,57 @@ func (m *Module) CountAttributeOptionsTx(ctx context.Context, key string, option
 // PurgeAttributeTx removes a deleted attribute from up to limit rows and says how many changed.
 func (m *Module) PurgeAttributeTx(ctx context.Context, key string, limit int) (int64, error) {
 	return m.svc.PurgeAttributeTx(ctx, key, limit)
+}
+
+// Spec 0048: the AI assistant that attends conversations.
+
+// Assistant is the AI assistant, connected with UseAssistant.
+type Assistant = app.Assistant
+
+// AssistantActor is the assistant writing in a conversation of its company.
+type AssistantActor = app.AssistantActor
+
+// AssistantState is what the assistant's reply job reads of a conversation.
+type AssistantState = app.AssistantState
+
+// The reasons the assistant hands a conversation over for.
+const (
+	AssistantNoAnswer     = domain.AssistantNoAnswer
+	AssistantAskedHuman   = domain.AssistantAskedHuman
+	AssistantReplyLimit   = domain.AssistantReplyLimit
+	AssistantUnavailable  = domain.AssistantUnavailable
+	AssistantWindowClosed = domain.AssistantWindowClosed
+	AssistantNoText       = domain.AssistantNoText
+)
+
+// ErrNotAttended: the assistant does not attend the conversation (any more).
+var ErrNotAttended = domain.ErrNotAttended
+
+// ErrReplyWindowClosed: the channel takes no free text now (spec 0020).
+var ErrReplyWindowClosed = domain.ErrReplyWindowClosed
+
+// UseAssistant connects the AI assistant. Bootstrap calls it once both modules exist.
+func (m *Module) UseAssistant(a Assistant) { m.svc.UseAssistant(a) }
+
+// WithAssistant returns a context in which the use cases act as the AI assistant of the
+// company (a job of that company).
+func WithAssistant(ctx context.Context, a AssistantActor) context.Context {
+	return app.WithAssistant(ctx, a)
+}
+
+// AssistantState reads a conversation for the assistant, in the transaction of ctx.
+func (m *Module) AssistantState(ctx context.Context, id uuid.UUID) (AssistantState, error) {
+	return m.svc.AssistantState(ctx, id)
+}
+
+// AssistantReply sends the assistant's reply (ctx from WithAssistant) to the contact's
+// messages after fromSeq and up to seq; ErrNotAttended when it no longer may.
+func (m *Module) AssistantReply(ctx context.Context, id uuid.UUID, fromSeq, seq int64, body, clientID string) error {
+	return m.svc.AssistantReply(ctx, id, fromSeq, seq, body, clientID)
+}
+
+// AssistantHandoff hands the conversation to the people of the company, with the message
+// of the assistant first when set (ctx from WithAssistant).
+func (m *Module) AssistantHandoff(ctx context.Context, id uuid.UUID, reason, message, clientID string) error {
+	return m.svc.AssistantHandoff(ctx, id, reason, message, clientID)
 }

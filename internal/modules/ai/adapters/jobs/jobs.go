@@ -1,13 +1,18 @@
-// Package jobs adapts the daily purge of AI usage older than 13 months to River.
+// Package jobs adapts the AI jobs to River: the daily purges of old usage and copilot chats
+// and the assistant's replies to customers (spec 0048).
 package jobs
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/rivertype"
 
+	"github.com/Olmedo1996/omni/internal/modules/ai/domain"
 	"github.com/Olmedo1996/omni/internal/platform/jobs"
 )
 
@@ -87,4 +92,73 @@ func PurgeCopilotPeriodicJob() *river.PeriodicJob {
 	return river.NewPeriodicJob(river.PeriodicInterval(24*time.Hour),
 		func() (river.JobArgs, *river.InsertOpts) { return PurgeCopilotArgs{}, nil },
 		&river.PeriodicJobOpts{RunOnStart: true})
+}
+
+// AssistantDelay gives the contact a moment to finish a thought sent in several messages.
+const AssistantDelay = 3 * time.Second
+
+// AssistantArgs is the assistant's reply to the contact's messages up to Seq (spec 0048).
+type AssistantArgs struct {
+	Tenant       uuid.UUID `json:"tenant_id" river:"unique"`
+	Conversation uuid.UUID `json:"conversation_id" river:"unique"`
+	Seq          int64     `json:"seq" river:"unique"`
+}
+
+// Kind is the job kind.
+func (AssistantArgs) Kind() string { return "ai.assistant_reply" }
+
+// TenantID is the company of the conversation.
+func (a AssistantArgs) TenantID() uuid.UUID { return a.Tenant }
+
+// InsertOpts allows one job per message of the contact; a job that finds the message
+// already answered (another job answered it with later ones) ends at once.
+func (AssistantArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{MaxAttempts: 4, UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: []rivertype.JobState{
+		rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRunning,
+		rivertype.JobStateScheduled, rivertype.JobStateRetryable, rivertype.JobStateCompleted,
+	}}}
+}
+
+// Inserter queues jobs in the transaction of the context (*jobs.Client).
+type Inserter interface {
+	InsertTx(ctx context.Context, args river.JobArgs, opts *river.InsertOpts) (*rivertype.JobInsertResult, error)
+}
+
+// AssistantEnqueuer queues the assistant's replies (app.AssistantJobs).
+type AssistantEnqueuer struct {
+	Jobs  Inserter
+	Clock interface{ Now() time.Time }
+}
+
+// EnqueueAssistantReply queues the reply a moment later, in the transaction of ctx.
+func (e AssistantEnqueuer) EnqueueAssistantReply(ctx context.Context, tenant, conversation uuid.UUID, seq int64) error {
+	_, err := e.Jobs.InsertTx(ctx, AssistantArgs{Tenant: tenant, Conversation: conversation, Seq: seq},
+		&river.InsertOpts{ScheduledAt: e.Clock.Now().Add(AssistantDelay)})
+	return err
+}
+
+// AssistantRunner is the reply use case (*app.Service).
+type AssistantRunner interface {
+	AssistantTurn(ctx context.Context, tenant, conversation uuid.UUID) error
+}
+
+type assistantWorker struct {
+	river.WorkerDefaults[AssistantArgs]
+	r AssistantRunner
+}
+
+// Timeout leaves room for the provider's own timeout and the knowledge search.
+func (*assistantWorker) Timeout(*river.Job[AssistantArgs]) time.Duration { return 2 * time.Minute }
+
+func (w *assistantWorker) Work(ctx context.Context, job *river.Job[AssistantArgs]) error {
+	err := w.r.AssistantTurn(ctx, job.Args.Tenant, job.Args.Conversation)
+	if errors.Is(err, domain.ErrJobTenantMismatch) {
+		return river.JobCancel(err)
+	}
+	return err
+}
+
+// AddAssistantWorker registers the assistant's reply worker.
+func AddAssistantWorker(ws *jobs.Workers, r AssistantRunner) {
+	jobs.AddWorker(ws, &assistantWorker{r: r})
 }

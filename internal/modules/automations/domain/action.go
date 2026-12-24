@@ -30,6 +30,9 @@ const (
 	// ActionAIClassify lets the AI choose existing tags and a priority (spec 0040). It runs in
 	// a job of its own after the rule: its result in the history starts as queued.
 	ActionAIClassify ActionType = "ai_classify"
+	// ActionAIAssist hands the conversation to the AI assistant, which answers the customer
+	// until it hands it to people (spec 0048).
+	ActionAIAssist ActionType = "ai_assist"
 )
 
 // SnoozeNextOpening snoozes until the next opening of the inbox's business hours.
@@ -70,10 +73,13 @@ func NormalizeActions(in []Action) ([]Action, error) {
 	}
 	switch {
 	case counts[ActionSendMessage] > 1 || counts[ActionAddNote] > 1 || counts[ActionResolve] > 1 || counts[ActionSnooze] > 1 ||
-		counts[ActionApplySLA] > 1 || counts[ActionAIClassify] > 1:
+		counts[ActionApplySLA] > 1 || counts[ActionAIClassify] > 1 || counts[ActionAIAssist] > 1:
 		return nil, invalid("actions", "repeated")
 	case counts[ActionResolve] > 0 && counts[ActionSnooze] > 0:
 		return nil, invalid("actions", "resolve_and_snooze")
+	case counts[ActionAIAssist] > 0 && counts[ActionResolve]+counts[ActionSnooze]+counts[ActionAssign]+counts[ActionAutoAssign] > 0:
+		// The assistant attends a pending conversation with nobody on it.
+		return nil, invalid("actions", "ai_assist_conflict")
 	}
 	return out, nil
 }
@@ -126,7 +132,7 @@ func normalizeAction(a Action) (Action, string) {
 			return Action{}, "required"
 		}
 		return Action{Type: a.Type, PolicyID: a.PolicyID}, ""
-	case ActionUnassign, ActionAutoAssign, ActionResolve, ActionAIClassify:
+	case ActionUnassign, ActionAutoAssign, ActionResolve, ActionAIClassify, ActionAIAssist:
 		return Action{Type: a.Type}, ""
 	case ActionSnooze:
 		switch {
@@ -175,6 +181,9 @@ const (
 	ReasonAIBudget        = "ai_budget_reached"
 	ReasonAIProvider      = "ai_provider_error"
 	ReasonAINoResult      = "ai_no_result"
+	// ReasonOwned: the assistant was not given the conversation because a person has it
+	// (spec 0048).
+	ReasonOwned = "conversation_owned"
 )
 
 // Outcomes of a run (§8).

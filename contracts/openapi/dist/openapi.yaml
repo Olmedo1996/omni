@@ -4073,6 +4073,44 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/conversations/{id}/assistant/stop:
+    post:
+      operationId: stopConversationAssistant
+      summary: Stop the AI assistant in a conversation ("Detener")
+      description: 'Spec 0048. Permission conversations.write. Requires X-CSRF-Token. Ends the attention of the AI assistant without answering: the conversation opens in the queue, where automatic assignment hands it out. 409 not_attended when the assistant does not attend it.'
+      tags:
+        - conversations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The conversation, open without an owner.
+          headers:
+            ETag:
+              description: The version of the conversation, like "3". Send it back in If-Match.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/conversations/{id}/assignee:
     put:
       operationId: assignConversation
@@ -7853,6 +7891,89 @@ paths:
           $ref: '#/components/responses/ActiveTenantChanged'
         '422':
           $ref: '#/components/responses/ValidationFailed'
+  /api/v1/ai/assistant:
+    get:
+      operationId: getAIAssistant
+      summary: The AI assistant
+      description: Permission ai.manage (admins).
+      tags:
+        - ai
+      responses:
+        '200':
+          description: The assistant (defaults while never saved).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIAssistant'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+    put:
+      operationId: putAIAssistant
+      summary: Save the AI assistant
+      description: 'Permission ai.manage (admins). At the version read (0 the first time). model_id must be a chat model of the company. Codes: version_conflict (409). Requires X-CSRF-Token.'
+      tags:
+        - ai
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AIAssistant'
+      responses:
+        '200':
+          description: The assistant.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIAssistant'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /api/v1/ai/assistant/test:
+    post:
+      operationId: testAIAssistant
+      summary: Try the AI assistant
+      description: Permission ai.manage (admins). Answers a test chat with the settings as given, without saving them or sending anything; it searches the knowledge base and counts as usage of the assistant, within the budget. A retry with the same request_id returns the same answer. Requires X-CSRF-Token.
+      tags:
+        - ai
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AIAssistantTestRequest'
+      responses:
+        '200':
+          description: What the assistant would do.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AIAssistantTestAnswer'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/AIUnavailable'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          description: Invalid fields (validation_failed), no model for the assistant or for suggested replies (ai_not_configured) or the AI is off (ai_disabled).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '424':
+          $ref: '#/components/responses/AIUnavailable'
   /api/v1/ai/prompts:
     get:
       operationId: listAIPrompts
@@ -11993,6 +12114,9 @@ components:
           nullable: true
           x-omitempty: true
           description: Spec 0031. Until when a snoozed conversation waits.
+        assistant:
+          type: boolean
+          description: Spec 0048. The AI assistant attends the conversation (it is pending, without an owner).
         assignee_id:
           type: string
           format: uuid
@@ -12304,6 +12428,9 @@ components:
             - csat_sent
             - csat_not_sent
             - csat_received
+            - assistant_started
+            - assistant_handoff
+            - assistant_stopped
         actor_type:
           type: string
           enum:
@@ -12311,6 +12438,7 @@ components:
             - user
             - system
             - automation
+            - assistant
         actor_id:
           type: string
           format: uuid
@@ -12320,7 +12448,7 @@ components:
           type: string
           nullable: true
           x-omitempty: true
-          description: Spec 0031. For automation, the name of the rule when it acted.
+          description: Spec 0031. For automation, the name of the rule when it acted. Spec 0048. For assistant, its name.
         target_id:
           type: string
           format: uuid
@@ -12338,8 +12466,15 @@ components:
             - '3'
             - '4'
             - '5'
+            - no_answer
+            - asked_human
+            - reply_limit
+            - ai_unavailable
+            - no_text
+            - agent_replied
+            - stopped
           x-omitempty: true
-          description: 'Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5.'
+          description: 'Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped).'
         fields:
           type: array
           x-omitempty: true
@@ -13032,6 +13167,7 @@ components:
             - user
             - system
             - automation
+            - assistant
         sender_id:
           type: string
           format: uuid
@@ -13212,17 +13348,19 @@ components:
             - note
         sender_type:
           type: string
+          description: assistant is the AI assistant that answers customers (spec 0048).
           enum:
             - contact
             - user
             - automation
+            - assistant
         sender_id:
           type: string
           format: uuid
           nullable: true
         sender_label:
           type: string
-          description: The rule or automatic reply that wrote it, when sender_type is automation.
+          description: The rule or automatic reply that wrote it, when sender_type is automation; the assistant's name when assistant.
         created_at:
           type: string
           format: date-time
@@ -13564,7 +13702,7 @@ components:
         - openai_compatible
     AIFeature:
       type: string
-      description: What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041).
+      description: What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041); assistant is the assistant that answers customers and its test chat (spec 0048).
       enum:
         - rewrite
         - summary
@@ -13573,6 +13711,7 @@ components:
         - classify
         - embedding
         - test
+        - assistant
     AIModelPurpose:
       type: string
       enum:
@@ -14927,9 +15066,10 @@ components:
         - snooze
         - apply_sla
         - ai_classify
+        - ai_assist
     AutomationAction:
       type: object
-      description: 'One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze; policy_id for apply_sla (spec 0034). ai_classify takes nothing: the AI adds at most 3 of the company''s tags and sets a priority, in a job after the rule (spec 0040).'
+      description: 'One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze; policy_id for apply_sla (spec 0034). ai_classify takes nothing: the AI adds at most 3 of the company''s tags and sets a priority, in a job after the rule (spec 0040). ai_assist takes nothing: the AI assistant answers the customer until it hands the conversation to people (spec 0048); it cannot go with resolve, snooze, assign or auto_assign.'
       required:
         - type
       properties:
@@ -15198,6 +15338,7 @@ components:
             - ai_budget_reached
             - ai_provider_error
             - ai_no_result
+            - conversation_owned
     AutomationRun:
       type: object
       description: One evaluation of the rule for one event (kept 30 days).
@@ -16474,6 +16615,121 @@ components:
         endpoint:
           type: string
           maxLength: 1024
+    AIAssistant:
+      type: object
+      description: The assistant that answers customers when a rule hands it a conversation (spec 0048).
+      required:
+        - enabled
+        - name
+        - guidelines
+        - guardrails
+        - handoff_message
+        - max_replies
+        - configured
+        - version
+      properties:
+        enabled:
+          type: boolean
+          description: 'Off: rules that hand it a conversation leave it in the queue (ai_disabled).'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+          description: How the timeline and the panel name it; customers see its messages as the inbox's.
+        guidelines:
+          type: string
+          maxLength: 2000
+          description: 'How it should answer: tone, what the company does, what to ask.'
+        guardrails:
+          type: string
+          maxLength: 2000
+          description: What it must never do or promise.
+        handoff_message:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Sent to the customer when it hands the conversation to people.
+        model_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: A chat model of the company; null uses the model of suggested replies.
+        max_replies:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 20
+          description: Replies it sends in one conversation before handing it to people.
+        configured:
+          type: boolean
+          readOnly: true
+          description: False while the company never saved it.
+        version:
+          type: integer
+          format: int32
+          description: 0 while the company never saved it.
+    AIAssistantTestTurn:
+      type: object
+      required:
+        - role
+        - text
+      properties:
+        role:
+          type: string
+          enum:
+            - customer
+            - assistant
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+    AIAssistantTestRequest:
+      type: object
+      required:
+        - assistant
+        - turns
+      properties:
+        assistant:
+          $ref: '#/components/schemas/AIAssistant'
+        turns:
+          type: array
+          minItems: 1
+          maxItems: 20
+          description: The chat so far; the last turn is the customer's.
+          items:
+            $ref: '#/components/schemas/AIAssistantTestTurn'
+        request_id:
+          type: string
+          maxLength: 64
+    AIAssistantTestAnswer:
+      type: object
+      description: 'What the assistant would do: reply with text, or hand over for reason.'
+      required:
+        - action
+        - sources
+        - cost_usd
+      properties:
+        action:
+          type: string
+          enum:
+            - reply
+            - handoff
+        text:
+          type: string
+          description: The reply, links not found in the sources removed.
+        reason:
+          type: string
+          enum:
+            - no_answer
+            - asked_human
+        sources:
+          type: array
+          maxItems: 8
+          items:
+            $ref: '#/components/schemas/AIReplySource'
+        cost_usd:
+          type: number
+          format: double
     AIFAQProposal:
       type: object
       description: A FAQ the AI wrote from a resolved conversation; nothing is saved until the person saves it as a FAQ of the knowledge base.

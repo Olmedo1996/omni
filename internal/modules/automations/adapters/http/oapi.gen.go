@@ -66,6 +66,7 @@ const (
 	AutomationActionResultReasonAiNotConfigured      AutomationActionResultReason = "ai_not_configured"
 	AutomationActionResultReasonAiProviderError      AutomationActionResultReason = "ai_provider_error"
 	AutomationActionResultReasonContactBlocked       AutomationActionResultReason = "contact_blocked"
+	AutomationActionResultReasonConversationOwned    AutomationActionResultReason = "conversation_owned"
 	AutomationActionResultReasonConversationResolved AutomationActionResultReason = "conversation_resolved"
 	AutomationActionResultReasonForbidden            AutomationActionResultReason = "forbidden"
 	AutomationActionResultReasonInvalid              AutomationActionResultReason = "invalid"
@@ -91,6 +92,8 @@ func (e AutomationActionResultReason) Valid() bool {
 	case AutomationActionResultReasonAiProviderError:
 		return true
 	case AutomationActionResultReasonContactBlocked:
+		return true
+	case AutomationActionResultReasonConversationOwned:
 		return true
 	case AutomationActionResultReasonConversationResolved:
 		return true
@@ -143,6 +146,7 @@ func (e AutomationActionResultResult) Valid() bool {
 const (
 	AddNote     AutomationActionType = "add_note"
 	AddTags     AutomationActionType = "add_tags"
+	AiAssist    AutomationActionType = "ai_assist"
 	AiClassify  AutomationActionType = "ai_classify"
 	ApplySla    AutomationActionType = "apply_sla"
 	Assign      AutomationActionType = "assign"
@@ -162,6 +166,8 @@ func (e AutomationActionType) Valid() bool {
 	case AddNote:
 		return true
 	case AddTags:
+		return true
+	case AiAssist:
 		return true
 	case AiClassify:
 		return true
@@ -397,7 +403,7 @@ func (e BusinessDayMode) Valid() bool {
 	}
 }
 
-// AutomationAction One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze; policy_id for apply_sla (spec 0034). ai_classify takes nothing: the AI adds at most 3 of the company's tags and sets a priority, in a job after the rule (spec 0040).
+// AutomationAction One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze; policy_id for apply_sla (spec 0034). ai_classify takes nothing: the AI adds at most 3 of the company's tags and sets a priority, in a job after the rule (spec 0040). ai_assist takes nothing: the AI assistant answers the customer until it hands the conversation to people (spec 0048); it cannot go with resolve, snooze, assign or auto_assign.
 type AutomationAction struct {
 	Body     *string                   `json:"body,omitempty"`
 	Hours    *int                      `json:"hours,omitempty"`

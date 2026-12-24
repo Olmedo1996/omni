@@ -17,6 +17,8 @@ const (
 	AuthorAgent    = "agent"
 	AuthorBot      = "bot"
 	AuthorNote     = "note"
+	// AuthorAssistant is the AI assistant (spec 0048).
+	AuthorAssistant = "assistant"
 )
 
 // TranscriptLine is one message as the AI reads it (spec 0040): who wrote it and its text.
@@ -64,6 +66,8 @@ func (s *Service) Transcript(ctx context.Context, id uuid.UUID, limit int) (Tran
 			author = AuthorCustomer
 		case m.SenderType == "automation":
 			author = AuthorBot
+		case m.SenderType == domain.ActorAssistant:
+			author = AuthorAssistant
 		}
 		out.Lines = append(out.Lines, TranscriptLine{Author: author, Text: text, At: m.CreatedAt})
 	}

@@ -60,6 +60,7 @@ func (e SearchMessageKind) Valid() bool {
 
 // Defines values for SearchMessageSenderType.
 const (
+	SearchMessageSenderTypeAssistant  SearchMessageSenderType = "assistant"
 	SearchMessageSenderTypeAutomation SearchMessageSenderType = "automation"
 	SearchMessageSenderTypeContact    SearchMessageSenderType = "contact"
 	SearchMessageSenderTypeUser       SearchMessageSenderType = "user"
@@ -68,6 +69,8 @@ const (
 // Valid indicates whether the value is a known member of the SearchMessageSenderType enum.
 func (e SearchMessageSenderType) Valid() bool {
 	switch e {
+	case SearchMessageSenderTypeAssistant:
+		return true
 	case SearchMessageSenderTypeAutomation:
 		return true
 	case SearchMessageSenderTypeContact:
@@ -269,10 +272,12 @@ type SearchMessage struct {
 	Kind               SearchMessageKind        `json:"kind"`
 	SenderId           *openapi_types.UUID      `json:"sender_id"`
 
-	// SenderLabel The rule or automatic reply that wrote it, when sender_type is automation.
-	SenderLabel string                  `json:"sender_label"`
-	SenderType  SearchMessageSenderType `json:"sender_type"`
-	Seq         int64                   `json:"seq"`
+	// SenderLabel The rule or automatic reply that wrote it, when sender_type is automation; the assistant's name when assistant.
+	SenderLabel string `json:"sender_label"`
+
+	// SenderType assistant is the AI assistant that answers customers (spec 0048).
+	SenderType SearchMessageSenderType `json:"sender_type"`
+	Seq        int64                   `json:"seq"`
 
 	// Snippet Plain text, never HTML. cut_start and cut_end say that text was left out before or after.
 	Snippet SearchSnippet `json:"snippet"`
@@ -281,7 +286,7 @@ type SearchMessage struct {
 // SearchMessageKind defines model for SearchMessage.Kind.
 type SearchMessageKind string
 
-// SearchMessageSenderType defines model for SearchMessage.SenderType.
+// SearchMessageSenderType assistant is the AI assistant that answers customers (spec 0048).
 type SearchMessageSenderType string
 
 // SearchMessageList defines model for SearchMessageList.

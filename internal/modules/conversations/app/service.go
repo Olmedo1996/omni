@@ -24,6 +24,8 @@ type Actor struct {
 	// Rule is set when an automation rule acts (spec 0031): UserID is uuid.Nil, and what it
 	// does names the rule as its actor.
 	Rule *Automation
+	// Assistant is set when the AI assistant writes (spec 0048): UserID is uuid.Nil.
+	Assistant *AssistantActor
 }
 
 // Auth authorises a request for read or write (tenancy, adapted by the module).
@@ -212,6 +214,15 @@ type Repository interface {
 	RecentIDs(ctx context.Context, limit int) ([]uuid.UUID, error)
 	// CompanyTags are the most used tags of the company, over every inbox.
 	CompanyTags(ctx context.Context, limit int) ([]string, error)
+	// Spec 0048. The caller holds the row lock. StartAssistant makes an active conversation
+	// without an owner pending for the assistant; AssistantReplied counts a reply to the
+	// contact's messages up to seq; EndAssistant opens it in the queue (domain.ErrNotFound
+	// when the assistant did not attend it).
+	StartAssistant(ctx context.Context, id uuid.UUID, now time.Time) (domain.Conversation, error)
+	AssistantReplied(ctx context.Context, id uuid.UUID, seq int64, now time.Time) (domain.Conversation, error)
+	EndAssistant(ctx context.Context, id uuid.UUID, now time.Time) (domain.Conversation, error)
+	// LastOwnershipKind is the kind of the last event that changed the owner ("" = none).
+	LastOwnershipKind(ctx context.Context, id uuid.UUID) (string, error)
 }
 
 // TagUse is a tag and how many conversations carry it.
@@ -290,6 +301,9 @@ type Deps struct {
 	Notifier Notifier
 	// Automator is the automations module (spec 0031), set late with UseAutomator.
 	Automator Automator
+	// Assistant is the AI assistant (spec 0048), set late with UseAssistant; nil until then
+	// (then the ai_assist step is skipped).
+	Assistant Assistant
 	// SLA is the SLA module (spec 0034), set late with UseSLA; nil until then (then no
 	// conversation shows an SLA).
 	SLA    SLAReader

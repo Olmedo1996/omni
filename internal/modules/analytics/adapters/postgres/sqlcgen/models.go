@@ -21,6 +21,20 @@ type AgentAvailability struct {
 	UpdatedAt          time.Time
 }
 
+type AiAssistant struct {
+	TenantID       uuid.UUID
+	Enabled        bool
+	Name           string
+	Guidelines     string
+	Guardrails     string
+	HandoffMessage string
+	ModelID        *uuid.UUID
+	MaxReplies     int16
+	Version        int32
+	UpdatedBy      *uuid.UUID
+	UpdatedAt      time.Time
+}
+
 type AiModel struct {
 	ID                 uuid.UUID
 	TenantID           uuid.UUID
@@ -389,6 +403,9 @@ type Conversation struct {
 	CycleRepliedAt       *time.Time
 	AwaitingReplySince   *time.Time
 	CustomAttributes     []byte
+	AssistantSince       *time.Time
+	AssistantReplies     int16
+	AssistantSeq         int64
 }
 
 type ConversationCounter struct {

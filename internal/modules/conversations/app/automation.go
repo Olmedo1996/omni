@@ -43,6 +43,10 @@ type actorRef struct {
 
 // who is the actor of a change made by a: the person, or the rule.
 func (a Actor) who() actorRef {
+	if a.Assistant != nil {
+		name := a.Assistant.Name
+		return actorRef{Type: domain.ActorAssistant, Label: &name}
+	}
 	if a.Rule != nil {
 		name := a.Rule.RuleName
 		ref := actorRef{Type: domain.ActorAutomation, Label: &name}

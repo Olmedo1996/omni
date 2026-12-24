@@ -761,3 +761,86 @@ faq:
           application/problem+json:
             schema:
               $ref: ../schemas/problem.yaml#/Problem
+assistant:
+  get:
+    operationId: getAIAssistant
+    summary: The AI assistant
+    description: Permission ai.manage (admins).
+    tags:
+    - ai
+    responses:
+      '200':
+        description: The assistant (defaults while never saved).
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AIAssistant
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+  put:
+    operationId: putAIAssistant
+    summary: Save the AI assistant
+    description: 'Permission ai.manage (admins). At the version read (0 the first time). model_id must be a chat model of the company. Codes: version_conflict (409). Requires X-CSRF-Token.'
+    tags:
+    - ai
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/ai.yaml#/AIAssistant
+    responses:
+      '200':
+        description: The assistant.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AIAssistant
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+assistantTest:
+  post:
+    operationId: testAIAssistant
+    summary: Try the AI assistant
+    description: 'Permission ai.manage (admins). Answers a test chat with the settings as given, without saving them or sending anything; it searches the knowledge base and counts as usage of the assistant, within the budget. A retry with the same request_id returns the same answer. Requires X-CSRF-Token.'
+    tags:
+    - ai
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/ai.yaml#/AIAssistantTestRequest
+    responses:
+      '200':
+        description: What the assistant would do.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AIAssistantTestAnswer
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '402':
+        $ref: ../responses/errors.yaml#/AIUnavailable
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        description: Invalid fields (validation_failed), no model for the assistant or for suggested replies (ai_not_configured) or the AI is off (ai_disabled).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '424':
+        $ref: ../responses/errors.yaml#/AIUnavailable

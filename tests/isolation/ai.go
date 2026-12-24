@@ -6,7 +6,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/riverqueue/river"
 
+	aijobs "github.com/Olmedo1996/omni/internal/modules/ai/adapters/jobs"
 	"github.com/Olmedo1996/omni/internal/modules/ai/aitest"
 	"github.com/Olmedo1996/omni/internal/modules/ai/domain"
 	"github.com/Olmedo1996/omni/internal/platform/config"
@@ -90,8 +92,22 @@ func aiModule() Module {
 			}},
 			{ID: "aiCopilotClear", Class: Tenant, PathIDs: map[string]Ref{"id": conversation}},
 			{ID: "aiProposeFAQ", Class: Tenant, PathIDs: map[string]Ref{"id": Ref(func(c Company) uuid.UUID { return c.ResolvedConversationID })}, Body: request},
+			{ID: "getAIAssistant", Class: Tenant},
+			// A model of another company is like one that does not exist: an invalid field.
+			{ID: "putAIAssistant", Class: Tenant, BodyIDs: map[string]Ref{"model_id": model}, Body: func(c Company) map[string]any {
+				return assistantBody(c)
+			}, Rejections: map[string]Rejection{"model_id": {Status: 422, Code: "validation_failed"}}},
+			{ID: "testAIAssistant", Class: Tenant, BodyIDs: map[string]Ref{"assistant.model_id": model}, Body: func(c Company) map[string]any {
+				return map[string]any{"assistant": assistantBody(c), "turns": []map[string]any{{"role": "customer", "text": "How do I pay? " + c.Mark}}, "request_id": id.New().String()}
+			}, ReadOnly: "a test chat sends nothing and saves no settings; only its usage is recorded",
+				Rejections: map[string]Rejection{"assistant.model_id": {Status: 422, Code: "ai_not_configured"}}},
 		},
-		Jobs: []Job{{Kind: "ai.purge_usage", Class: SystemJob}, {Kind: "ai.purge_copilot", Class: SystemJob}},
+		Jobs: []Job{
+			{Kind: "ai.purge_usage", Class: SystemJob}, {Kind: "ai.purge_copilot", Class: SystemJob},
+			{Kind: "ai.assistant_reply", Class: TenantJob, NoEmail: true, Args: func(argsTenant uuid.UUID, object Company) river.JobArgs {
+				return aijobs.AssistantArgs{Tenant: argsTenant, Conversation: object.AssistantConversationID, Seq: 1}
+			}},
+		},
 	}
 }
 
@@ -128,4 +144,19 @@ func seedAI(e *testkit.Env, c *Company) {
 	e.Exec(`INSERT INTO messages (id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, client_message_id, delivery_status)
 		VALUES ($1, $2, $3, 1, 'incoming', 'message', $4, 'contact', $5, 'none')`, id.New(), c.ID, c.ResolvedConversationID, "How do I pay? "+c.Mark, "iso-ai-"+c.Mark)
 	e.Exec(`UPDATE conversations SET last_seq = 1 WHERE id = $1`, c.ResolvedConversationID)
+	// The assistant (spec 0048): its settings and a conversation it attends.
+	e.Exec(`INSERT INTO ai_assistants (tenant_id, enabled, name, guidelines, handoff_message, model_id, max_replies, updated_by, updated_at)
+		VALUES ($1, true, $2, $3, 'A person will answer you.', $4, 5, $5, now())`, c.ID, c.Mark+" assistant", "Answer briefly. "+c.Mark, c.AIModelID, c.AdminID)
+	c.AssistantConversationID = id.New()
+	contact := id.New()
+	e.Exec(`INSERT INTO contacts (id, tenant_id, name, created_by) VALUES ($1, $2, $3, $4)`, contact, c.ID, c.Mark+" asks the assistant", c.AdminID)
+	e.Exec(`INSERT INTO conversations (id, tenant_id, number, inbox_id, contact_id, status, assistant_since, last_seq, last_incoming_seq)
+		VALUES ($1, $2, 48, $3, $4, 'pending', now(), 1, 1)`, c.AssistantConversationID, c.ID, c.InboxID, contact)
+	e.Exec(`INSERT INTO messages (id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, client_message_id, delivery_status)
+		VALUES ($1, $2, $3, 1, 'incoming', 'message', $4, 'contact', $5, 'none')`, id.New(), c.ID, c.AssistantConversationID, "Do you ship abroad? "+c.Mark, "iso-assistant-"+c.Mark)
+}
+
+func assistantBody(c Company) map[string]any {
+	return map[string]any{"enabled": true, "name": c.Mark + " bot", "guidelines": "Be brief.", "guardrails": "", "handoff_message": "A person will answer.",
+		"model_id": c.AIModelID, "max_replies": 5, "version": 1}
 }
