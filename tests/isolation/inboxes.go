@@ -139,8 +139,8 @@ func seedInboxes(e *testkit.Env, c *Company) {
 		c.ConnectionID, c.ID)
 }
 
-// seedEmailOAuth adds a mailbox connected with Google (spec 0044), to reconnect, and a
-// sign-in attempt of the company's admin.
+// seedEmailOAuth adds a mailbox connected with Google (spec 0044), to reconnect, with its
+// reading cursor, and a sign-in attempt of the company's admin.
 func seedEmailOAuth(e *testkit.Env, c *Company) {
 	conn := id.New()
 	c.OAuthInboxID = id.New()
@@ -159,6 +159,9 @@ func seedEmailOAuth(e *testkit.Env, c *Company) {
 		(id, tenant_id, provider, external_id, status, config, credentials_enc, webhook_token_enc, webhook_token_hash, key_id, connected_at)
 		VALUES ($1, $2, 'email', $3, 'active', jsonb_build_object('address', $3::text, 'auth', 'google'), $4, $5, $6, $7, now())`,
 		conn, c.ID, address, creds, webhook, sum[:], keyID)
+	// Its reading cursor, not due: without it a poll that runs during the check adds one.
+	e.Exec(`INSERT INTO email_mailboxes (connection_id, tenant_id, uid_validity, next_uid, next_poll_at)
+		VALUES ($1, $2, 7, 3, now() + interval '1 day')`, conn, c.ID)
 	e.Exec(`INSERT INTO inboxes (id, tenant_id, connection_id, name, created_by) VALUES ($1, $2, $3, $4, $5)`,
 		c.OAuthInboxID, c.ID, conn, fmt.Sprintf("%s mailbox %s", c.Mark, c.OAuthInboxID), c.AdminID)
 	hash := sha256.Sum256([]byte("iso-attempt-" + c.ID.String()))
