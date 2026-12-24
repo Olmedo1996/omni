@@ -358,6 +358,60 @@ input[aria-invalid="true"] {
   color: var(--on-accent);
 }
 
+.reactions {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 2px 4px 0;
+}
+
+.reactions .chip {
+  min-width: 28px;
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  cursor: default;
+}
+
+.reactions button.chip {
+  cursor: pointer;
+}
+
+.reactions .chip.mine {
+  border-color: var(--accent);
+}
+
+.reactions .chip.add {
+  color: var(--muted);
+}
+
+.reactions .picker {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+}
+
+.reactions .picker button {
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.reactions .picker button[aria-pressed="true"] {
+  background: var(--accent);
+}
+
 .msg-meta {
   display: flex;
   gap: 6px;

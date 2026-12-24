@@ -107,6 +107,24 @@ test('an admin installs the web chat, talks with a visitor of the site and they 
     await page.getByRole('button', { name: 'Enviar', exact: true }).click();
     await expect(visitorLog.getByText(`Sí, a todo el país ${stamp}`)).toBeVisible();
 
+    // Reactions both ways (spec 0045): the visitor reacts to the answer, the agent to the question.
+    const answer = visitorLog.getByRole('listitem').filter({ hasText: `Sí, a todo el país ${stamp}` });
+    await answer.getByRole('button', { name: 'Reaccionar al mensaje' }).click();
+    await answer.getByRole('button', { name: 'Reaccionar con ❤️' }).click();
+    await expect(answer.getByRole('button', { name: '❤️: tu reacción' })).toBeVisible();
+    const bubble = (text: string) => thread.locator('[class~="group/msg"]').filter({ hasText: text });
+    await expect(bubble(`Sí, a todo el país ${stamp}`).getByRole('button', { name: '❤️: El contacto' })).toBeVisible();
+    const question = bubble('Hola, ¿hacen envíos?');
+    await question.hover();
+    await question.getByRole('button', { name: 'Reaccionar', exact: true }).click();
+    await question.getByRole('button', { name: 'Reaccionar con 👍' }).click();
+    await expect(
+      visitorLog
+        .getByRole('listitem')
+        .filter({ hasText: 'Hola, ¿hacen envíos?' })
+        .getByRole('img', { name: '👍: reacción del equipo' }),
+    ).toBeVisible();
+
     // Files both ways (spec 0029): the agent sends a picture without text and the visitor sees it.
     const picture = `foto-${stamp}.png`;
     await page.locator('input[type="file"]').setInputFiles({ name: picture, mimeType: 'image/png', buffer: PNG });

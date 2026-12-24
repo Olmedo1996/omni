@@ -187,6 +187,11 @@ type message struct {
 	Button struct {
 		Text string `json:"text"`
 	} `json:"button"`
+	// Reaction: the contact reacted to MessageID; no Emoji means it removed it (spec 0045).
+	Reaction struct {
+		MessageID string `json:"message_id"`
+		Emoji     string `json:"emoji"`
+	} `json:"reaction"`
 	Interactive struct {
 		Type        string `json:"type"`
 		ButtonReply struct {
@@ -218,7 +223,8 @@ const MaxText = 20000
 
 // Parse turns a webhook body into events. It reads every entry and change of the batch;
 // changes other than "messages" are counted as ignored. Message types omni does not model
-// as conversation content (reactions, system notices) are dropped and counted; unknown
+// as conversation content (system notices) are dropped and counted; reactions are their
+// own kind (spec 0045); unknown
 // types arrive as ContentUnsupported, so the agent sees that something came.
 func Parse(body []byte) ([]channels.InboundEvent, error) {
 	var p payload
@@ -343,7 +349,17 @@ func messageEvent(m message, account string, names, bsuids map[string]string) (c
 		if ev.Text == "" {
 			ev.ContentType = channels.ContentUnsupported
 		}
-	case "reaction", "system", "ephemeral", "request_welcome":
+	case "reaction":
+		// The reaction's own wamid is the event; the message it points at is MessageID.
+		if m.Reaction.MessageID == "" {
+			return channels.InboundEvent{}, false
+		}
+		ev.Kind, ev.MessageID, ev.Text = channels.KindReaction, m.Reaction.MessageID, m.Reaction.Emoji
+		if ev.Validate() != nil {
+			return channels.InboundEvent{}, false
+		}
+		return ev, true
+	case "system", "ephemeral", "request_welcome":
 		return channels.InboundEvent{}, false
 	default:
 		ev.ContentType = channels.ContentUnsupported

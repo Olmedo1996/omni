@@ -303,7 +303,7 @@ func TestProcess_BlockedContactIsDiscarded(t *testing.T) {
 	require.Empty(t, e.sink.got)
 }
 
-func TestProcess_EchoesAndUnsupportedKindsDoNotReachTheContact(t *testing.T) {
+func TestProcess_EchoesDoNotReachTheContact(t *testing.T) {
 	e := newEnv(t)
 	echo := msg("e1")
 	echo.Kind = domain.KindEcho
@@ -311,12 +311,18 @@ func TestProcess_EchoesAndUnsupportedKindsDoNotReachTheContact(t *testing.T) {
 	require.NoError(t, e.svc.Process(ctxOf(tenant), tenant, id))
 	require.Equal(t, [2]string{domain.ReceiptDiscarded, domain.OutcomeOwnEcho}, e.repo.finished[id])
 
-	re := msg("e2")
-	re.Kind = domain.KindReaction
-	id = receipt(t, e, re)
-	require.NoError(t, e.svc.Process(ctxOf(tenant), tenant, id))
-	require.Equal(t, [2]string{domain.ReceiptDiscarded, domain.OutcomeUnsupported}, e.repo.finished[id])
 	require.Zero(t, e.contacts.calls)
+}
+
+// Spec 0045: a reaction of the contact reaches conversations like a message.
+func TestProcess_ReactionsReachTheSink(t *testing.T) {
+	e := newEnv(t)
+	re := msg("e2")
+	re.Kind, re.Text = domain.KindReaction, "👍"
+	id := receipt(t, e, re)
+	require.NoError(t, e.svc.Process(ctxOf(tenant), tenant, id))
+	require.Equal(t, [2]string{domain.ReceiptProcessed, domain.OutcomeAccepted}, e.repo.finished[id])
+	require.Len(t, e.sink.got, 1)
 }
 
 func TestProcess_FailureLeavesTheReceiptPendingForRetry(t *testing.T) {

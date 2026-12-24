@@ -15,6 +15,7 @@ import type {
   TemplatePage,
   UploadedFile,
 } from '../domain/conversation';
+import type { Reaction } from '../domain/reactions';
 import type { Activity } from '../domain/timeline';
 
 /**
@@ -50,6 +51,8 @@ export interface ConversationsApiPort {
   markRead(id: string, seq: number): Promise<void>;
   /** Tells the web chat visitor that the person is writing, or stopped (spec 0028). */
   setTyping(id: string, typing: boolean): Promise<void>;
+  /** Puts, changes or removes (emoji "") the person's reaction to a message (spec 0045); the message's reactions. */
+  setReaction(id: string, messageId: string, emoji: string): Promise<Reaction[]>;
   setPriority(id: string, priority: Priority, version: number): Promise<Conversation>;
   /** The tags become exactly this set; no version involved. */
   setTags(id: string, tags: string[]): Promise<Conversation>;

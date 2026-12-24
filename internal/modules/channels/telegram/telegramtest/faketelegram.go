@@ -86,6 +86,10 @@ type Telegram struct {
 	hookErr  map[int64]HookError // what getWebhookInfo reports of delivery, by bot
 	fail5xx  int                 // next sendMessage calls answer 502
 	files    map[string]File
+	// reactions are the bot's reactions by "chat:message" (spec 0045); refuseReaction makes
+	// setMessageReaction answer 400 REACTION_INVALID.
+	reactions      map[string]string
+	refuseReaction bool
 }
 
 // New returns a fake that knows the given bots.
@@ -142,6 +146,16 @@ func (t *Telegram) MoveWebhook(botID int64, url string) {
 	defer t.mu.Unlock()
 	h := t.hooks[botID]
 	h.URL = url
+	t.hooks[botID] = h
+}
+
+// SetAllowedUpdates changes what the bot's webhook is registered for, as a registration
+// made before omni asked for reactions (spec 0045 §13).
+func (t *Telegram) SetAllowedUpdates(botID int64, updates []string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	h := t.hooks[botID]
+	h.AllowedUpdates = updates
 	t.hooks[botID] = h
 }
 
@@ -220,6 +234,9 @@ func (t *Telegram) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		he := t.hookErr[bot.ID]
 		t.mu.Unlock()
 		info := map[string]any{"url": h.URL, "has_custom_certificate": false, "pending_update_count": he.Pending}
+		if h.URL != "" && len(h.AllowedUpdates) > 0 {
+			info["allowed_updates"] = h.AllowedUpdates
+		}
 		if !he.LastErrorAt.IsZero() {
 			info["last_error_date"] = he.LastErrorAt.Unix()
 			info["last_error_message"] = "Connection timed out"
@@ -227,6 +244,8 @@ func (t *Telegram) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeResult(w, info)
 	case "sendMessage":
 		t.send(w, bot, body)
+	case "setMessageReaction":
+		t.setReaction(w, body)
 	case "getFile":
 		var id string
 		_ = json.Unmarshal(body["file_id"], &id)
@@ -389,6 +408,71 @@ func (t *Telegram) send(w http.ResponseWriter, bot Bot, body map[string]json.Raw
 		"chat":       map[string]any{"id": s.ChatID, "type": "private"},
 		"text":       s.Text,
 	})
+}
+
+// Reaction returns the bot's reaction to a message of a chat ("" if none).
+func (t *Telegram) Reaction(chatID, messageID int64) string {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.reactions[strconv.FormatInt(chatID, 10)+":"+strconv.FormatInt(messageID, 10)]
+}
+
+// RefuseReactions makes setMessageReaction fail as Telegram does for an emoji it does not take.
+func (t *Telegram) RefuseReactions(refuse bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.refuseReaction = refuse
+}
+
+func (t *Telegram) setReaction(w http.ResponseWriter, body map[string]json.RawMessage) {
+	var chat, msg int64
+	var reaction []struct {
+		Type  string `json:"type"`
+		Emoji string `json:"emoji"`
+	}
+	if json.Unmarshal(body["chat_id"], &chat) != nil || json.Unmarshal(body["message_id"], &msg) != nil ||
+		json.Unmarshal(body["reaction"], &reaction) != nil || len(reaction) > 1 {
+		writeError(w, http.StatusBadRequest, "Bad Request: invalid reaction")
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.refuseReaction {
+		writeError(w, http.StatusBadRequest, "Bad Request: REACTION_INVALID")
+		return
+	}
+	if t.reactions == nil {
+		t.reactions = map[string]string{}
+	}
+	key := strconv.FormatInt(chat, 10) + ":" + strconv.FormatInt(msg, 10)
+	if len(reaction) == 0 {
+		delete(t.reactions, key)
+	} else {
+		t.reactions[key] = reaction[0].Emoji
+	}
+	writeResult(w, true)
+}
+
+// ReactionUpdate builds the update of a user's new reaction (emoji "" removes it) to a
+// message of its private chat with a bot.
+func (t *Telegram) ReactionUpdate(from From, messageID int64, emoji string, at time.Time) []byte {
+	t.mu.Lock()
+	t.nextUpd++
+	upd := t.nextUpd
+	t.mu.Unlock()
+	reaction := []map[string]any{}
+	if emoji != "" {
+		reaction = append(reaction, map[string]any{"type": "emoji", "emoji": emoji})
+	}
+	b, _ := json.Marshal(map[string]any{"update_id": upd, "message_reaction": map[string]any{
+		"chat":         map[string]any{"id": from.ID, "type": "private", "first_name": from.FirstName},
+		"message_id":   messageID,
+		"user":         map[string]any{"id": from.ID, "is_bot": false, "first_name": from.FirstName},
+		"date":         at.Unix(),
+		"old_reaction": []any{},
+		"new_reaction": reaction,
+	}})
+	return b
 }
 
 // Message builds the update of a private message from the user to a bot, with a fresh

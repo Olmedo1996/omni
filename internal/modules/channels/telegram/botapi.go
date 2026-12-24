@@ -71,6 +71,8 @@ const (
 	FailureRejected     = "rejected"
 	// FailureTooBig: Telegram refuses a file over its limit (20 MB down, 50 MB up).
 	FailureTooBig = "file_too_big"
+	// FailureReactionInvalid: the chat does not take that emoji as a reaction (spec 0045).
+	FailureReactionInvalid = "reaction_invalid"
 )
 
 // Error is a failed Bot API call.
@@ -126,8 +128,11 @@ func classify(status int, env envelope) *Error {
 		e.Class, e.Code = ClassPermanent, FailureBlocked
 	case code == http.StatusBadRequest:
 		e.Class, e.Code = ClassPermanent, FailureBadRequest
-		if strings.Contains(strings.ToLower(env.Description), "chat not found") {
+		switch d := strings.ToLower(env.Description); {
+		case strings.Contains(d, "chat not found"):
 			e.Code = FailureChatNotFound
+		case strings.Contains(d, "reaction_invalid"):
+			e.Code = FailureReactionInvalid
 		}
 	default:
 		e.Class, e.Code = ClassPermanent, FailureRejected
@@ -218,14 +223,18 @@ func (c *Client) GetMe(ctx context.Context, token string) (User, error) {
 	return u, err
 }
 
+// AllowedUpdates are the updates omni asks Telegram for: messages and, since spec 0045,
+// reactions.
+var AllowedUpdates = []string{"message", "message_reaction"}
+
 // SetWebhook registers url as the bot's webhook, with secret as the value Telegram puts
-// in HeaderSecret. Only private-chat messages are asked for (allowed_updates), and pending
+// in HeaderSecret. Only messages and reactions are asked for (allowed_updates), and pending
 // updates are kept so nothing written while the URL changed is lost.
 func (c *Client) SetWebhook(ctx context.Context, token, url, secret string) error {
 	body := map[string]any{
 		"url":             url,
 		"secret_token":    secret,
-		"allowed_updates": []string{"message"},
+		"allowed_updates": AllowedUpdates,
 		"max_connections": 40,
 	}
 	return c.call(ctx, token, "setWebhook", body, nil, false)
@@ -238,6 +247,9 @@ type WebhookInfo struct {
 	PendingUpdateCount int64  `json:"pending_update_count"`
 	// LastErrorDate is the Unix time of the last failed delivery (0: none).
 	LastErrorDate int64 `json:"last_error_date"`
+	// AllowedUpdates is what the webhook was registered for; Telegram leaves it out when
+	// it is every update but chat members, which reactions are not part of.
+	AllowedUpdates []string `json:"allowed_updates"`
 }
 
 // GetWebhookInfo returns what Telegram has of the bot's webhook.

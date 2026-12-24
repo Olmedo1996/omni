@@ -146,6 +146,14 @@ type Message struct {
 	CreatedAt time.Time
 	// Attachments are the files of the message, in order (spec 0029).
 	Attachments []File
+	// Reactions are the contact's and the company's (spec 0045), never the team's own.
+	Reactions []Reaction
+}
+
+// Reaction is an emoji on a message as the visitor sees it: theirs (Visitor) or the company's.
+type Reaction struct {
+	Emoji   string
+	Visitor bool
 }
 
 // File is a file of a message as the visitor sees it.
@@ -183,6 +191,9 @@ type Conversations interface {
 	// Visible says whether the message is one the contact sees in the inbox: a message, not
 	// a note, of one of its conversations there. domain.ErrNotFound otherwise.
 	Visible(ctx context.Context, inbox, contact, message uuid.UUID) error
+	// React stores the visitor's reaction (emoji "" removes it) to a message of the company
+	// in their conversation (spec 0045); domain.ErrNotFound for any other message.
+	React(ctx context.Context, inbox, contact, conversation, message uuid.UUID, emoji string) error
 }
 
 // Files is what the widget needs to know of the attachments module (spec 0029).

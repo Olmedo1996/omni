@@ -53,6 +53,14 @@ type (
 	Teams = app.Teams
 	// Deliverer sends a message to its provider (bootstrap implements it).
 	Deliverer = app.Deliverer
+	// Reactor sends the company's reaction to a provider (spec 0045; bootstrap implements it).
+	Reactor = app.Reactor
+	// ReactionRequest is a reaction to send.
+	ReactionRequest = app.ReactionRequest
+	// Reaction is one emoji on a message.
+	Reaction = domain.Reaction
+	// ReactionUnavailableError says why a message cannot take a reaction now.
+	ReactionUnavailableError = domain.ReactionUnavailableError
 	// Channels is what conversations needs of the providers (spec 0020; bootstrap implements it).
 	Channels = app.Channels
 	// ChannelCaps are what a channel supports beyond plain text.
@@ -196,6 +204,8 @@ var (
 	ErrDeliveryUnknown = domain.ErrDeliveryUnknown
 	// ErrUnknownProviderMessage: a state for a message not stored as sent (yet).
 	ErrUnknownProviderMessage = domain.ErrUnknownProviderMessage
+	ErrUnknownReaction        = domain.ErrUnknownReaction
+	ErrInvalidReaction        = domain.ErrInvalidReaction
 	// ErrAttachmentNotAvailable: a file given to a message is not a ready upload of the person.
 	ErrAttachmentNotAvailable = domain.ErrAttachmentNotAvailable
 	// ErrAttachmentNotSupported: the channel cannot send one of the files.
@@ -236,6 +246,10 @@ var (
 // Directions and kinds of a message.
 const (
 	DirectionIncoming = domain.DirectionIncoming
+	// The actors of a reaction (spec 0045).
+	ReactionContact   = domain.ReactionContact
+	ReactionBusiness  = domain.ReactionBusiness
+	ReactionUser      = domain.ReactionUser
 	DirectionOutgoing = domain.DirectionOutgoing
 	KindMessage       = domain.KindMessage
 	KindNote          = domain.KindNote
@@ -261,6 +275,9 @@ type Deps struct {
 	Clock     clock.Clock
 	Jobs      JobInserter // nil in processes that never send
 	Deliverer Deliverer
+	// Reactor sends the company's reactions to the providers (spec 0045); nil in processes
+	// that never send them.
+	Reactor Reactor
 	// Publisher announces changes to the realtime gateway; nil disables it.
 	Publisher Publisher
 	// Channels gives the capabilities and templates of the providers (spec 0020); nil in
@@ -282,6 +299,7 @@ func New(d Deps) *Module {
 	return &Module{logger: d.Logger, svc: app.NewService(app.Deps{
 		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Messages: postgres.Messages{}, Bulk: postgres.Bulk{}, Auto: postgres.Auto{}, Contact: postgres.Contact{},
 		Enqueuer: cvjobs.Enqueuer{Jobs: d.Jobs}, Deliverer: d.Deliverer, Publisher: d.Publisher, Inboxes: d.Inboxes,
+		Reactions: postgres.Reactions{}, ReactionJobs: cvjobs.Enqueuer{Jobs: d.Jobs}, Reactor: d.Reactor,
 		Contacts: d.Contacts, Teams: d.Teams, Channels: d.Channels, Clock: d.Clock, IDs: id.Random{}, Logger: d.Logger,
 	})}
 }
@@ -321,10 +339,35 @@ func (m *Module) ApplyDelivery(ctx context.Context, connection uuid.UUID, provid
 	return m.svc.ApplyDelivery(ctx, connection, providerMessageID, r)
 }
 
-// AddWorkers registers the worker that delivers outgoing messages and the daily purge of
-// bulk operations.
+// React puts, changes or removes (emoji "") the reaction of the person of ctx to a message
+// (spec 0045) and returns the reactions of the message.
+func (m *Module) React(ctx context.Context, conversation, message uuid.UUID, emoji string) ([]Reaction, error) {
+	return m.svc.React(ctx, conversation, message, emoji)
+}
+
+// ContactReact stores the contact's reaction from a provider (emoji "" removes it), in the
+// transaction of ctx; false when the message is unknown or nothing changed.
+func (m *Module) ContactReact(ctx context.Context, connection, contact uuid.UUID, providerMessageID, emoji string, at time.Time) (bool, error) {
+	return m.svc.ContactReact(ctx, connection, contact, providerMessageID, emoji, at)
+}
+
+// VisitorReact stores the reaction of a web widget visitor to a message of the company, in
+// the transaction of ctx.
+func (m *Module) VisitorReact(ctx context.Context, inbox, contact, conversation, message uuid.UUID, emoji string) error {
+	return m.svc.VisitorReact(ctx, inbox, contact, conversation, message, emoji)
+}
+
+// ApplyReactionDelivery records a delivery state of the company's reaction; ErrUnknownReaction
+// when no reaction has that provider id.
+func (m *Module) ApplyReactionDelivery(ctx context.Context, connection uuid.UUID, providerID string, r DeliveryReport) error {
+	return m.svc.ApplyReactionDelivery(ctx, connection, providerID, r)
+}
+
+// AddWorkers registers the workers that deliver outgoing messages and the company's
+// reactions, and the daily purge of bulk operations.
 func (m *Module) AddWorkers(ws *jobs.Workers) {
 	cvjobs.AddWorker(ws, m.svc)
+	cvjobs.AddReactionWorker(ws, m.svc)
 	cvjobs.AddPurgeBulkWorker(ws, m.svc, m.logger)
 	cvjobs.AddWakeWorker(ws, m.svc, m.logger)
 }

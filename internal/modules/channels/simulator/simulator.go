@@ -47,6 +47,12 @@ func Register(m *integrations.Module) error { return m.Register(New()) }
 // Key implements integrations.Provider.
 func (Provider) Key() string { return Key }
 
+// Capabilities implements integrations.Capable: the simulated contact reacts and sees
+// the company's reactions (spec 0045), so demos and tests cover them without Meta.
+func (Provider) Capabilities() integrations.Capabilities {
+	return integrations.Capabilities{Reactions: true}
+}
+
 // Fields implements integrations.Provider.
 func (Provider) Fields() []integrations.Field {
 	return []integrations.Field{
@@ -107,6 +113,12 @@ func Message(eventID, contactRef, messageID, text string, at time.Time) channels
 func Status(eventID, contactRef, messageID, status string, at time.Time) channels.InboundEvent {
 	return channels.InboundEvent{EventID: eventID, Kind: channels.KindStatus, ContactRef: contactRef,
 		MessageID: messageID, Status: status, OccurredAt: at}
+}
+
+// Reaction builds the contact's reaction to a message (emoji "" removes it, spec 0045).
+func Reaction(eventID, contactRef, messageID, emoji string, at time.Time) channels.InboundEvent {
+	return channels.InboundEvent{EventID: eventID, Kind: channels.KindReaction, ContactRef: contactRef,
+		MessageID: messageID, Text: emoji, OccurredAt: at}
 }
 
 // Parse decodes and validates a webhook body (ingestion, spec 0010, calls it after

@@ -80,6 +80,7 @@ import {
   UnknownTeamError,
   VersionConflictError,
 } from '../domain/errors';
+import type { Reaction, ReactionActor, ReactionDelivery } from '../domain/reactions';
 import { ACTIVITY_KINDS, type Activity, type ActivityKind } from '../domain/timeline';
 import type { ConversationsApiPort } from '../ports/conversations-api-port';
 
@@ -199,6 +200,8 @@ function toConversation(res: Res, c: unknown): Conversation {
             templates: c.channel.templates === true,
             typing: c.channel.typing === true,
             email: c.channel.email === true,
+            reactions: c.channel.reactions === true,
+            reactionMaxAgeDays: num(c.channel.reaction_max_age_days) ? c.channel.reaction_max_age_days : null,
             maxTextLength: num(c.channel.max_text_length) ? c.channel.max_text_length : null,
           },
         }
@@ -330,7 +333,28 @@ function toMessage(res: Res, m: unknown): Message {
     location: toLocation(m.location),
     mentionIds: Array.isArray(m.mention_ids) ? m.mention_ids.filter(str) : [],
     email: toMessageEmail(m.email),
+    reactions: toReactions(m.reactions),
   };
+}
+
+const ACTORS: readonly ReactionActor[] = ['contact', 'business', 'user'];
+const REACTION_DELIVERY: readonly ReactionDelivery[] = ['pending', 'sent', 'failed'];
+
+function toReactions(v: unknown): Reaction[] {
+  if (!Array.isArray(v)) return [];
+  return v.flatMap((r: unknown): Reaction[] => {
+    if (!isRec(r) || !str(r.emoji) || !ACTORS.includes(r.actor as ReactionActor) || !str(r.reacted_at)) return [];
+    return [
+      {
+        emoji: r.emoji,
+        actor: r.actor as ReactionActor,
+        userId: nullableStr(r.user_id),
+        reactedAt: new Date(r.reacted_at),
+        delivery: REACTION_DELIVERY.find((d) => d === r.delivery) ?? null,
+        failureCode: nullableStr(r.failure_code),
+      },
+    ];
+  });
 }
 
 function toMessageEmail(e: unknown): MessageEmail | null {
@@ -601,6 +625,19 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
     });
     ensure(res, 200);
     return toBulkResult(res, request.conversationIds);
+  }
+
+  async setReaction(id: string, messageId: string, emoji: string): Promise<Reaction[]> {
+    // customFetch keeps this call out of the initial bundle (ADR-0023).
+    const res = await customFetch<Res>(`/api/v1/conversations/${id}/messages/${messageId}/reaction`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ emoji }),
+    });
+    ensure(res, 200);
+    const d = res.data as unknown;
+    if (!isRec(d)) throw bad(res);
+    return toReactions(d.reactions);
   }
 
   async markRead(id: string, seq: number): Promise<void> {

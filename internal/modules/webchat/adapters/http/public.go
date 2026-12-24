@@ -91,6 +91,7 @@ func (s *Server) Mount(r chi.Router, ws http.Handler) {
 			r.Post("/identify", s.identify)
 			r.Post("/seen", s.seen)
 			r.Post("/typing", s.typing)
+			r.Put("/messages/{id}/reaction", s.react)
 			r.Post("/conversation/resolve", s.resolve)
 			r.Post("/session/revoke", s.revoke)
 			if s.Files != nil {
@@ -365,6 +366,32 @@ func (s *Server) seen(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.Svc.MarkSeen(r.Context(), c, in.Seq); err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+type reactRequest struct {
+	Emoji string `json:"emoji"`
+}
+
+// react puts, changes or removes the visitor's reaction to a message of the company.
+func (s *Server) react(w http.ResponseWriter, r *http.Request) {
+	c := s.caller(r)
+	if !s.allow(w, r, PolicyCall, c.Token) {
+		return
+	}
+	id, err := uuid.Parse(chi.URLParam(r, "id"))
+	if err != nil {
+		s.fail(w, r, domain.ErrNotFound)
+		return
+	}
+	var in reactRequest
+	if !s.decode(w, r, &in) {
+		return
+	}
+	if err := s.Svc.React(r.Context(), c, id, in.Emoji); err != nil {
 		s.fail(w, r, err)
 		return
 	}

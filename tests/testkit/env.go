@@ -105,11 +105,34 @@ func Config() config.Config {
 func New(t *testing.T, opts ...Option) *Env {
 	t.Helper()
 	e := &Env{T: t, DB: testdb.NewMigrated(t), Cfg: Config(), Logs: &SyncBuffer{}}
+	t.Cleanup(e.reportErrors)
 	for _, o := range opts {
 		o(&e.Cfg)
 	}
 	e.Build()
 	return e
+}
+
+// maxReportedLogLines bounds the log lines a failed test prints.
+const maxReportedLogLines = 30
+
+// reportErrors prints the error and warning lines of Logs when the test failed, so a
+// failure that happens only in CI (a 503, a job that never finishes) says why.
+func (e *Env) reportErrors() {
+	if !e.T.Failed() {
+		return
+	}
+	n := 0
+	for line := range strings.Lines(e.Logs.String()) {
+		if !strings.Contains(line, `"level":"ERROR"`) && !strings.Contains(line, `"level":"WARN"`) {
+			continue
+		}
+		if n++; n > maxReportedLogLines {
+			e.T.Log("testkit: more log lines left out")
+			return
+		}
+		e.T.Log("testkit log: " + strings.TrimSpace(line))
+	}
 }
 
 // Build builds the API again, e.g. after changing Cfg.

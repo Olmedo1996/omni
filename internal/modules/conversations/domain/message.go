@@ -130,6 +130,9 @@ type Message struct {
 	// Email is what a message of an email inbox carries beyond its text (spec 0035), nil
 	// otherwise. Its HTML is read apart (MessageEmailHTML), never with a list.
 	Email *MessageEmail
+	// Reactions shown on the message (spec 0045), oldest first; filled by the reads that
+	// show messages.
+	Reactions []Reaction
 	// What the provider says an outgoing message costs (last report wins).
 	PricingCategory *string
 	Billable        *bool

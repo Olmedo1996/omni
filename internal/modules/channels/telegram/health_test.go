@@ -35,6 +35,17 @@ func TestCheckHealth_ReportsTheWebhookAndItsDeliveries(t *testing.T) {
 	require.True(t, r.DeliveryErrorAt.Equal(at))
 	require.Equal(t, "7", r.Details[telegram.DetailPendingUpdates])
 
+	// A webhook registered before reactions is registered again with them, same secret.
+	before, _ := fake.Webhook(bot.ID)
+	fake.SetAllowedUpdates(bot.ID, []string{"message"})
+	r, err = p.CheckHealth(ctx, a, url)
+	require.NoError(t, err)
+	require.False(t, r.WebhookMoved)
+	after, _ := fake.Webhook(bot.ID)
+	require.Equal(t, []string{"message", "message_reaction"}, after.AllowedUpdates)
+	require.Equal(t, before.Secret, after.Secret)
+	require.Equal(t, url, after.URL)
+
 	// Someone pointed the bot elsewhere: the other URL is never reported, only that it moved.
 	fake.MoveWebhook(bot.ID, "https://elsewhere.example/hook")
 	r, err = p.CheckHealth(ctx, a, url)
