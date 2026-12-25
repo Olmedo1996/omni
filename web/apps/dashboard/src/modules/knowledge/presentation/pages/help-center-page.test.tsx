@@ -144,6 +144,7 @@ describe('Help center settings (spec 0049 §9)', () => {
     await waitFor(() => expect(saved).toHaveLength(1));
     expect(saved[0]).toMatchObject({ enabled: true, slug: 'ayuda-acme', welcome: '¿En qué te ayudamos?' });
     expect(saved[0]).not.toHaveProperty('chat_inbox_id');
+    expect(await screen.findByText('Centro de ayuda guardado.')).toBeInTheDocument();
     expect(await screen.findByRole('link', { name: 'Abrir' })).toHaveAttribute(
       'href',
       `${window.location.origin}/help/ayuda-acme`,

@@ -21,6 +21,22 @@ const NONE = 'none';
  * shown, its address, and its readers and votes of the last 30 days.
  */
 export function HelpPlacement({ source, manage }: { source: Source; manage: boolean }) {
+  // The notice lives here: the form starts over with each saved version, and must keep it.
+  const [notice, setNotice] = useState('');
+  return <PlacementForm key={source.version} source={source} manage={manage} notice={notice} setNotice={setNotice} />;
+}
+
+function PlacementForm({
+  source,
+  manage,
+  notice,
+  setNotice,
+}: {
+  source: Source;
+  manage: boolean;
+  notice: string;
+  setNotice: (n: string) => void;
+}) {
   const { t } = useTranslation();
   const translate = useTranslateMessage();
   const categories = useCategories();
@@ -30,7 +46,6 @@ export function HelpPlacement({ source, manage }: { source: Source; manage: bool
   const [isPublic, setPublic] = useState(source.public);
   const [category, setCategory] = useState(source.categoryId ?? NONE);
   const [slug, setSlug] = useState(source.slug ?? '');
-  const [notice, setNotice] = useState('');
   const publishable = canBePublic(source);
   const slugProblem = slug === '' ? null : checkItemSlug(slug);
   const server = serverFieldErrors(place.error);

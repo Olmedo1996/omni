@@ -427,7 +427,7 @@ export function KnowledgePage() {
             <Skeleton className="h-40 w-full" aria-busy="true" />
           ) : null}
           {written?.source && full.data ? (
-            <HelpPlacement key={`${full.data.id}-${full.data.version}`} source={full.data} manage={manage} />
+            <HelpPlacement key={full.data.id} source={full.data} manage={manage} />
           ) : null}
         </DialogContent>
       </Dialog>

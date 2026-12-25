@@ -67,6 +67,8 @@ export function HelpCenterPage() {
   const role = useActiveTenant().data?.role;
   const manage = role === 'admin' || role === 'supervisor';
   const center = useHelpCenter();
+  // Lives here: the form starts over with each saved version, and the notice must survive it.
+  const [notice, setNotice] = useState('');
   return (
     <PageContainer>
       <PageHeader title={t('knowledge.help.title')} description={t('knowledge.help.description')} />
@@ -87,7 +89,13 @@ export function HelpCenterPage() {
         </div>
       ) : (
         <>
-          <SettingsForm key={center.data.version} center={center.data} manage={manage} />
+          <SettingsForm
+            key={center.data.version}
+            center={center.data}
+            manage={manage}
+            notice={notice}
+            setNotice={setNotice}
+          />
           {center.data.stored ? <LogoSection center={center.data} manage={manage} /> : null}
           <CategoriesSection manage={manage} />
         </>
@@ -96,7 +104,17 @@ export function HelpCenterPage() {
   );
 }
 
-function SettingsForm({ center, manage }: { center: HelpCenter; manage: boolean }) {
+function SettingsForm({
+  center,
+  manage,
+  notice,
+  setNotice,
+}: {
+  center: HelpCenter;
+  manage: boolean;
+  notice: string;
+  setNotice: (n: string) => void;
+}) {
   const { t } = useTranslation();
   const translate = useTranslateMessage();
   const save = useSaveHelpCenter();
@@ -112,7 +130,6 @@ function SettingsForm({ center, manage }: { center: HelpCenter; manage: boolean 
     noindex: center.noindex,
   });
   const [local, setLocal] = useState<Record<string, string>>({});
-  const [notice, setNotice] = useState('');
   const server = Object.fromEntries(
     Object.entries(serverFieldErrors(save.error)).map(([k, v]) => [k === 'website_url' ? 'websiteUrl' : k, t(v)]),
   );
