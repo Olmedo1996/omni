@@ -161,6 +161,8 @@ export const ACTION_TYPES = [
   'apply_sla',
   // Spec 0040: the AI chooses existing tags and a priority, in a job after the rule.
   'ai_classify',
+  // Spec 0048: the AI assistant answers the customer until it hands the conversation over.
+  'ai_assist',
 ] as const;
 export type ActionType = (typeof ACTION_TYPES)[number];
 
@@ -202,6 +204,14 @@ export function blankAction(type: ActionType): Action {
     default:
       return { type };
   }
+}
+
+/** The actions «Atender con IA» cannot go with: the assistant attends a pending conversation with nobody on it. */
+const ASSIST_CONFLICTS: readonly ActionType[] = ['resolve', 'snooze', 'assign', 'auto_assign'];
+
+/** Whether the actions hand the conversation to the assistant and also give it to someone or close it. */
+export function assistConflict(actions: readonly Action[]): boolean {
+  return actions.some((a) => a.type === 'ai_assist') && actions.some((a) => ASSIST_CONFLICTS.includes(a.type));
 }
 
 export interface RuleFields {

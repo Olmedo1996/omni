@@ -35,6 +35,7 @@ func conversationsModule() Module {
 					"filter": `{"conditions":[{"field":"priority","op":"is","values":["none","high"]}]}`},
 				Rejections: map[string]Rejection{"inbox_id": emptyList, "contact_id": emptyList, "team_id": emptyList}},
 			{ID: "countConversations", Class: Tenant},
+			{ID: "stopConversationAssistant", Class: Tenant, PathIDs: map[string]Ref{"id": Ref(func(c Company) uuid.UUID { return c.AssistantConversationID })}},
 			{ID: "listConversationTags", Class: Tenant},
 			{ID: "setConversationPriority", Class: Tenant, PathIDs: map[string]Ref{"id": conv}, Headers: ifMatch,
 				Body: func(Company) map[string]any { return map[string]any{"priority": "high"} }},

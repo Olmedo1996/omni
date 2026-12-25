@@ -18,7 +18,11 @@ export type ActivityKind =
   | 'attributes_changed'
   | 'csat_sent'
   | 'csat_not_sent'
-  | 'csat_received';
+  | 'csat_received'
+  // The AI assistant (spec 0048).
+  | 'assistant_started'
+  | 'assistant_handoff'
+  | 'assistant_stopped';
 
 export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   'created',
@@ -38,9 +42,25 @@ export const ACTIVITY_KINDS: readonly ActivityKind[] = [
   'csat_sent',
   'csat_not_sent',
   'csat_received',
+  'assistant_started',
+  'assistant_handoff',
+  'assistant_stopped',
 ];
 
-export type ActivityActor = 'contact' | 'user' | 'system' | 'automation';
+/** Why the AI assistant handed a conversation over or stopped (spec 0048). */
+export const ASSISTANT_REASONS = [
+  'no_answer',
+  'asked_human',
+  'reply_limit',
+  'ai_unavailable',
+  'window_closed',
+  'no_text',
+  'agent_replied',
+  'stopped',
+] as const;
+export type AssistantReason = (typeof ASSISTANT_REASONS)[number];
+
+export type ActivityActor = 'contact' | 'user' | 'system' | 'automation' | 'assistant';
 
 export interface Activity {
   id: string;
@@ -48,12 +68,12 @@ export interface Activity {
   at: Date;
   actorType: ActivityActor;
   actorId: string | null;
-  /** For an automation, the name of the rule when it acted. */
+  /** For an automation, the name of the rule when it acted; for the assistant, its name. */
   actorLabel: string | null;
   /** Who it went to, the new team or the macro, depending on the kind. */
   targetId: string | null;
   /** Why it went back to the queue, or why a survey was not sent (spec 0042). */
-  reason: 'owner_unavailable' | 'access_lost' | 'window_closed' | 'undeliverable' | null;
+  reason: 'owner_unavailable' | 'access_lost' | 'window_closed' | 'undeliverable' | AssistantReason | null;
   /** For csat_received, the rating from 1 to 5 (spec 0042). */
   rating: number | null;
   /** The custom attributes that changed (their keys, never the values). */

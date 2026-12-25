@@ -44,6 +44,8 @@ export interface ConversationsApiPort {
   messageEmail(id: string, messageId: string): Promise<EmailBody>;
   send(id: string, message: OutgoingMessage): Promise<Message>;
   claim(id: string): Promise<Conversation>;
+  /** «Detener»: ends the AI assistant's attention; the conversation waits in the queue (spec 0048). */
+  stopAssistant(id: string): Promise<Conversation>;
   /** `userId` null returns the conversation to the queue. */
   assign(id: string, userId: string | null, version: number): Promise<Conversation>;
   resolve(id: string, version: number): Promise<Conversation>;

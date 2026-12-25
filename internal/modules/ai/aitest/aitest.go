@@ -164,10 +164,50 @@ func answer(system, user, last string) string {
 		}
 		b, _ := json.Marshal(map[string]any{"tags": append(tags, "not-a-tag"), "priority": "high"})
 		return "```json\n" + string(b) + "\n```"
+	case strings.Contains(system, "the AI assistant of a company's customer support"):
+		return assistantAnswer(system, user)
 	case user == "Reply with the word OK.":
 		return "OK"
 	}
 	return "Suggested reply"
+}
+
+// assistantAnswer is the assistant's decision (spec 0048): it hands over when the customer
+// asks for a person ("humano", "persona", "human") and when no excerpt was given; otherwise
+// it replies with the customer's last line and the title and first link of the first
+// excerpt, plus a link that is in no excerpt (which the assistant must drop).
+func assistantAnswer(system, user string) string {
+	question := ""
+	for _, l := range strings.Split(user, "\n") {
+		if strings.HasPrefix(l, "Customer") {
+			if k := strings.Index(l, ": "); k >= 0 {
+				question = strings.TrimSpace(l[k+2:])
+			}
+		}
+	}
+	lower := strings.ToLower(question)
+	decision := map[string]any{"action": "handoff", "reason": "no_answer"}
+	switch {
+	case strings.Contains(lower, "humano") || strings.Contains(lower, "persona") || strings.Contains(lower, "human"):
+		decision["reason"] = "asked_human"
+	case strings.Contains(system, "\n[1] "):
+		excerpt := system[strings.Index(system, "\n[1] ")+len("\n[1] "):]
+		title := excerpt
+		if j := strings.Index(title, "\n"); j >= 0 {
+			title = title[:j]
+		}
+		text := "Asistente: " + question + " (from " + title + ")"
+		if i := strings.Index(excerpt, "https://"); i >= 0 {
+			link := excerpt[i:]
+			if j := strings.IndexAny(link, " \n)"); j >= 0 {
+				link = link[:j]
+			}
+			text += " " + link
+		}
+		decision = map[string]any{"action": "reply", "text": text + " https://invented.example/promo"}
+	}
+	b, _ := json.Marshal(decision)
+	return "```json\n" + string(b) + "\n```"
 }
 
 func itoa(n int) string {

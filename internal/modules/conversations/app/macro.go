@@ -26,6 +26,8 @@ const (
 	// Spec 0031, rules only: snooze until a time, and hand to automatic assignment.
 	StepSnooze     = "snooze"
 	StepAutoAssign = "auto_assign"
+	// Spec 0048, rules only: the AI assistant attends the conversation.
+	StepAIAssist = "ai_assist"
 )
 
 // Step is one action of a macro with its text already rendered.
@@ -187,6 +189,11 @@ func (s *Service) step(ctx context.Context, a Actor, id uuid.UUID, st Step) (boo
 		return err == nil, err
 	case StepSnooze:
 		return s.snooze(ctx, a, id, st.Until)
+	case StepAIAssist:
+		if a.Rule == nil {
+			return false, domain.ErrForbidden
+		}
+		return s.startAssistant(ctx, a, c)
 	case StepAutoAssign:
 		// Back to the queue, where automatic assignment hands it out (spec 0027); one that
 		// already waits is asked about again.
@@ -221,10 +228,15 @@ func stepProblem(err error) string {
 		{domain.ErrInvalidMessage, "invalid"},
 		{domain.ErrInvalidPriority, "invalid"},
 		{domain.ErrInvalidSnooze, "invalid"},
+		{domain.ErrOwned, "conversation_owned"},
 	} {
 		if errors.Is(err, m.err) {
 			return m.reason
 		}
+	}
+	var ue *AssistantUnavailableError
+	if errors.As(err, &ue) {
+		return ue.Reason
 	}
 	return ""
 }

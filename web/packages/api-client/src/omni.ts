@@ -9,6 +9,9 @@
  */
 import type {
   AIActionRequest,
+  AIAssistant,
+  AIAssistantTestAnswer,
+  AIAssistantTestRequest,
   AICopilotAnswer,
   AICopilotHistory,
   AICopilotRequest,
@@ -298,6 +301,33 @@ import type {
 } from './omni.schemas';
 
 import { customFetch } from '../custom-fetch';
+
+// https://stackoverflow.com/questions/49579094/typescript-conditional-types-filter-out-readonly-properties-pick-only-requir/49579497#49579497
+type IfEquals<X, Y, A = X, B = never> = (<T>() => T extends X ? 1 : 2) extends <
+T,
+>() => T extends Y ? 1 : 2
+? A
+: B;
+
+type WritableKeys<T> = {
+[P in keyof T]-?: IfEquals<
+  { [Q in P]: T[P] },
+  { -readonly [Q in P]: T[P] },
+  P
+>;
+}[keyof T];
+
+type UnionToIntersection<U> =
+  (U extends any ? (k: U)=>void : never) extends ((k: infer I)=>void) ? I : never;
+type DistributeReadOnlyOverUnions<T> = T extends any ? NonReadonly<T> : never;
+
+type Writable<T> = Pick<T, WritableKeys<T>>;
+type NonReadonly<T> = [T] extends [UnionToIntersection<T>] ? {
+  [P in keyof Writable<T>]: T[P] extends object
+    ? NonReadonly<NonNullable<T[P]>>
+    : T[P];
+} : DistributeReadOnlyOverUnions<T>;
+
 
 const getHeaders = (...sources: (RequestInit['headers'] | Record<string, string | number | boolean | bigint | readonly string[] | undefined>)[]) => {
   const seen = new Set<string>();
@@ -7652,6 +7682,75 @@ export const claimConversation = async (id: string, options?: Parameters<typeof 
 
 
 
+export type stopConversationAssistantResponse200 = {
+  data: Conversation
+  status: 200
+}
+
+export type stopConversationAssistantResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type stopConversationAssistantResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type stopConversationAssistantResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type stopConversationAssistantResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type stopConversationAssistantResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type stopConversationAssistantResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type stopConversationAssistantResponseSuccess = (stopConversationAssistantResponse200) & {
+  headers: Headers;
+};
+export type stopConversationAssistantResponseError = (stopConversationAssistantResponse401 | stopConversationAssistantResponse403 | stopConversationAssistantResponse404 | stopConversationAssistantResponse409 | stopConversationAssistantResponse429 | stopConversationAssistantResponse503) & {
+  headers: Headers;
+};
+
+export type stopConversationAssistantResponse = (stopConversationAssistantResponseSuccess | stopConversationAssistantResponseError)
+
+export const getStopConversationAssistantUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/assistant/stop`
+}
+
+/**
+ * Spec 0048. Permission conversations.write. Requires X-CSRF-Token. Ends the attention of the AI assistant without answering: the conversation opens in the queue, where automatic assignment hands it out. 409 not_attended when the assistant does not attend it.
+ * @summary Stop the AI assistant in a conversation ("Detener")
+ */
+export const stopConversationAssistant = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<stopConversationAssistantResponse> => {
+
+  return customFetch<stopConversationAssistantResponse>(getStopConversationAssistantUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
 export type assignConversationResponse200 = {
   data: Conversation
   status: 200
@@ -14098,6 +14197,188 @@ export const putAISettings = async (aISettings: AISettings, options?: Parameters
     method: 'PUT',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(aISettings)
+  }
+);}
+
+
+
+export type getAIAssistantResponse200 = {
+  data: AIAssistant
+  status: 200
+}
+
+export type getAIAssistantResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getAIAssistantResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getAIAssistantResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getAIAssistantResponseSuccess = (getAIAssistantResponse200) & {
+  headers: Headers;
+};
+export type getAIAssistantResponseError = (getAIAssistantResponse401 | getAIAssistantResponse403 | getAIAssistantResponse409) & {
+  headers: Headers;
+};
+
+export type getAIAssistantResponse = (getAIAssistantResponseSuccess | getAIAssistantResponseError)
+
+export const getGetAIAssistantUrl = () => {
+
+
+
+
+  return `/api/v1/ai/assistant`
+}
+
+/**
+ * Permission ai.manage (admins).
+ * @summary The AI assistant
+ */
+export const getAIAssistant = async ( options?: Parameters<typeof customFetch>[1]): Promise<getAIAssistantResponse> => {
+
+  return customFetch<getAIAssistantResponse>(getGetAIAssistantUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type putAIAssistantResponse200 = {
+  data: AIAssistant
+  status: 200
+}
+
+export type putAIAssistantResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type putAIAssistantResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type putAIAssistantResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type putAIAssistantResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type putAIAssistantResponseSuccess = (putAIAssistantResponse200) & {
+  headers: Headers;
+};
+export type putAIAssistantResponseError = (putAIAssistantResponse401 | putAIAssistantResponse403 | putAIAssistantResponse409 | putAIAssistantResponse422) & {
+  headers: Headers;
+};
+
+export type putAIAssistantResponse = (putAIAssistantResponseSuccess | putAIAssistantResponseError)
+
+export const getPutAIAssistantUrl = () => {
+
+
+
+
+  return `/api/v1/ai/assistant`
+}
+
+/**
+ * Permission ai.manage (admins). At the version read (0 the first time). model_id must be a chat model of the company. Codes: version_conflict (409). Requires X-CSRF-Token.
+ * @summary Save the AI assistant
+ */
+export const putAIAssistant = async (aIAssistant: NonReadonly<AIAssistant>, options?: Parameters<typeof customFetch>[1]): Promise<putAIAssistantResponse> => {
+
+  return customFetch<putAIAssistantResponse>(getPutAIAssistantUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(aIAssistant)
+  }
+);}
+
+
+
+export type testAIAssistantResponse200 = {
+  data: AIAssistantTestAnswer
+  status: 200
+}
+
+export type testAIAssistantResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type testAIAssistantResponse402 = {
+  data: AIUnavailableResponse
+  status: 402
+}
+
+export type testAIAssistantResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type testAIAssistantResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type testAIAssistantResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type testAIAssistantResponse424 = {
+  data: AIUnavailableResponse
+  status: 424
+}
+
+export type testAIAssistantResponseSuccess = (testAIAssistantResponse200) & {
+  headers: Headers;
+};
+export type testAIAssistantResponseError = (testAIAssistantResponse401 | testAIAssistantResponse402 | testAIAssistantResponse403 | testAIAssistantResponse409 | testAIAssistantResponse422 | testAIAssistantResponse424) & {
+  headers: Headers;
+};
+
+export type testAIAssistantResponse = (testAIAssistantResponseSuccess | testAIAssistantResponseError)
+
+export const getTestAIAssistantUrl = () => {
+
+
+
+
+  return `/api/v1/ai/assistant/test`
+}
+
+/**
+ * Permission ai.manage (admins). Answers a test chat with the settings as given, without saving them or sending anything; it searches the knowledge base and counts as usage of the assistant, within the budget. A retry with the same request_id returns the same answer. Requires X-CSRF-Token.
+ * @summary Try the AI assistant
+ */
+export const testAIAssistant = async (aIAssistantTestRequest: NonReadonly<AIAssistantTestRequest>, options?: Parameters<typeof customFetch>[1]): Promise<testAIAssistantResponse> => {
+
+  return customFetch<testAIAssistantResponse>(getTestAIAssistantUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(aIAssistantTestRequest)
   }
 );}
 

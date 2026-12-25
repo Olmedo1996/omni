@@ -45,6 +45,9 @@ type call struct {
 	IdempotencyKey string
 	// SkipLimits skips the budget and the daily cap (the test of a model).
 	SkipLimits bool
+	// Model, when set, is the model of the call in place of the feature's (the assistant's
+	// own model, spec 0048); the feature must still be on.
+	Model *uuid.UUID
 }
 
 // plan is what a call needs, read in one transaction.
@@ -70,8 +73,11 @@ func (s *Service) prepare(ctx context.Context, c call, modelID *uuid.UUID) (plan
 			return plan{}, domain.ErrDisabled
 		}
 		id, ok := p.settings.Models[c.Feature]
-		if !ok && c.Feature == domain.FeatureCopilot {
+		if !ok && (c.Feature == domain.FeatureCopilot || c.Feature == domain.FeatureAssistant) {
 			id, ok = p.settings.Models[domain.FeatureReply]
+		}
+		if c.Model != nil {
+			id, ok = *c.Model, true
 		}
 		if !ok {
 			return plan{}, domain.ErrNotConfigured

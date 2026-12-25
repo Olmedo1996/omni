@@ -512,3 +512,64 @@ func (s *Server) AiProposeFAQ(ctx context.Context, req AiProposeFAQRequestObject
 	}
 	return AiProposeFAQ200JSONResponse{Question: f.Question, Answer: f.Answer}, nil
 }
+
+func toAssistant(a domain.Assistant) AIAssistant {
+	configured := a.Configured
+	return AIAssistant{
+		Enabled: a.Enabled, Name: a.Name, Guidelines: a.Guidelines, Guardrails: a.Guardrails,
+		HandoffMessage: a.HandoffMessage, ModelId: a.ModelID, MaxReplies: int32(min(max(a.MaxReplies, 0), domain.MaxAssistantReplies)), //nolint:gosec // 0 to 20
+		Configured: &configured, Version: a.Version,
+	}
+}
+
+func fromAssistant(b AIAssistant) domain.Assistant {
+	return domain.Assistant{
+		Enabled: b.Enabled, Name: b.Name, Guidelines: b.Guidelines, Guardrails: b.Guardrails,
+		HandoffMessage: b.HandoffMessage, ModelID: b.ModelId, MaxReplies: int(b.MaxReplies),
+	}
+}
+
+// GetAIAssistant implements StrictServerInterface.
+func (s *Server) GetAIAssistant(ctx context.Context, _ GetAIAssistantRequestObject) (GetAIAssistantResponseObject, error) {
+	a, err := s.svc.GetAssistant(ctx)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return GetAIAssistant200JSONResponse(toAssistant(a)), nil
+}
+
+// PutAIAssistant implements StrictServerInterface.
+func (s *Server) PutAIAssistant(ctx context.Context, req PutAIAssistantRequestObject) (PutAIAssistantResponseObject, error) {
+	if req.Body == nil {
+		return nil, httpx.BadRequest("missing body")
+	}
+	a, err := s.svc.SaveAssistant(ctx, fromAssistant(*req.Body), req.Body.Version)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return PutAIAssistant200JSONResponse(toAssistant(a)), nil
+}
+
+// TestAIAssistant implements StrictServerInterface.
+func (s *Server) TestAIAssistant(ctx context.Context, req TestAIAssistantRequestObject) (TestAIAssistantResponseObject, error) {
+	if req.Body == nil {
+		return nil, httpx.BadRequest("missing body")
+	}
+	turns := make([]domain.TestTurn, len(req.Body.Turns))
+	for i, t := range req.Body.Turns {
+		turns[i] = domain.TestTurn{Customer: t.Role == AIAssistantTestTurnRoleCustomer, Text: t.Text}
+	}
+	r, err := s.svc.TestAssistant(ctx, fromAssistant(req.Body.Assistant), turns, requestID(req.Body.RequestId))
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := TestAIAssistant200JSONResponse{Sources: toSources(r.Sources), CostUsd: usd(r.CostE8)}
+	if r.Decision.Handoff {
+		reason := AIAssistantTestAnswerReason(r.Decision.Reason)
+		out.Action, out.Reason = AIAssistantTestAnswerActionHandoff, &reason
+	} else {
+		text := r.Decision.Text
+		out.Action, out.Text = AIAssistantTestAnswerActionReply, &text
+	}
+	return out, nil
+}

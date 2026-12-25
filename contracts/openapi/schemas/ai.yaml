@@ -5,8 +5,8 @@ AIProviderKind:
 
 AIFeature:
   type: string
-  description: 'What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041).'
-  enum: [rewrite, summary, reply, copilot, classify, embedding, test]
+  description: 'What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041); assistant is the assistant that answers customers and its test chat (spec 0048).'
+  enum: [rewrite, summary, reply, copilot, classify, embedding, test, assistant]
 
 AIModelPurpose:
   type: string
@@ -491,3 +491,101 @@ AIFAQProposal:
     answer:
       type: string
       maxLength: 5000
+
+AIAssistant:
+  type: object
+  description: 'The assistant that answers customers when a rule hands it a conversation (spec 0048).'
+  required: [enabled, name, guidelines, guardrails, handoff_message, max_replies, configured, version]
+  properties:
+    enabled:
+      type: boolean
+      description: 'Off: rules that hand it a conversation leave it in the queue (ai_disabled).'
+    name:
+      type: string
+      minLength: 1
+      maxLength: 60
+      description: 'How the timeline and the panel name it; customers see its messages as the inbox''s.'
+    guidelines:
+      type: string
+      maxLength: 2000
+      description: 'How it should answer: tone, what the company does, what to ask.'
+    guardrails:
+      type: string
+      maxLength: 2000
+      description: 'What it must never do or promise.'
+    handoff_message:
+      type: string
+      minLength: 1
+      maxLength: 500
+      description: 'Sent to the customer when it hands the conversation to people.'
+    model_id:
+      type: string
+      format: uuid
+      nullable: true
+      description: 'A chat model of the company; null uses the model of suggested replies.'
+    max_replies:
+      type: integer
+      format: int32
+      minimum: 1
+      maximum: 20
+      description: 'Replies it sends in one conversation before handing it to people.'
+    configured:
+      type: boolean
+      readOnly: true
+      description: 'False while the company never saved it.'
+    version:
+      type: integer
+      format: int32
+      description: '0 while the company never saved it.'
+
+AIAssistantTestTurn:
+  type: object
+  required: [role, text]
+  properties:
+    role:
+      type: string
+      enum: [customer, assistant]
+    text:
+      type: string
+      minLength: 1
+      maxLength: 2000
+
+AIAssistantTestRequest:
+  type: object
+  required: [assistant, turns]
+  properties:
+    assistant:
+      $ref: '#/AIAssistant'
+    turns:
+      type: array
+      minItems: 1
+      maxItems: 20
+      description: 'The chat so far; the last turn is the customer''s.'
+      items:
+        $ref: '#/AIAssistantTestTurn'
+    request_id:
+      type: string
+      maxLength: 64
+
+AIAssistantTestAnswer:
+  type: object
+  description: 'What the assistant would do: reply with text, or hand over for reason.'
+  required: [action, sources, cost_usd]
+  properties:
+    action:
+      type: string
+      enum: [reply, handoff]
+    text:
+      type: string
+      description: 'The reply, links not found in the sources removed.'
+    reason:
+      type: string
+      enum: [no_answer, asked_human]
+    sources:
+      type: array
+      maxItems: 8
+      items:
+        $ref: '#/AIReplySource'
+    cost_usd:
+      type: number
+      format: double

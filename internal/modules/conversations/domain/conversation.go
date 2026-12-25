@@ -60,6 +60,11 @@ type Conversation struct {
 	// Spec 0033 keeps it, spec 0039 shows it: since when the contact waits for a reply of a
 	// person; nil when nobody is waiting.
 	AwaitingReplySince *time.Time
+	// Spec 0048: since when the AI assistant attends it (nil = it does not), how many replies
+	// it sent and the last message of the contact it answered.
+	AssistantSince   *time.Time
+	AssistantReplies int
+	AssistantSeq     int64
 }
 
 // Priority of a conversation, set by agents. It does not change the order of the list.
@@ -135,6 +140,8 @@ const (
 	ActorSystem  = "system"
 	// ActorAutomation is an automation rule (spec 0031): ActorID is the rule.
 	ActorAutomation = "automation"
+	// ActorAssistant is the AI assistant of the company (spec 0048): ActorLabel is its name.
+	ActorAssistant = "assistant"
 )
 
 // Event kinds of the timeline.
@@ -160,7 +167,33 @@ const (
 	EventAutomationApplied = "automation_applied"
 	// Spec 0038: custom attribute values changed (Fields names the keys, never the values).
 	EventAttributesChanged = "attributes_changed"
+	// Spec 0048: the AI assistant started to attend it, handed it over (Reason says why) or
+	// a person stopped it (Reason agent_replied or stopped).
+	EventAssistantStarted = "assistant_started"
+	EventAssistantHandoff = "assistant_handoff"
+	EventAssistantStopped = "assistant_stopped"
 )
+
+// Why the assistant handed over or stopped (spec 0048).
+const (
+	AssistantNoAnswer      = "no_answer"
+	AssistantAskedHuman    = "asked_human"
+	AssistantReplyLimit    = "reply_limit"
+	AssistantUnavailable   = "ai_unavailable"
+	AssistantWindowClosed  = "window_closed"
+	AssistantNoText        = "no_text"
+	AssistantAgentReplied  = "agent_replied"
+	AssistantStoppedByUser = "stopped"
+)
+
+// ValidAssistantReason reports whether r is a reason the assistant hands over for.
+func ValidAssistantReason(r string) bool {
+	switch r {
+	case AssistantNoAnswer, AssistantAskedHuman, AssistantReplyLimit, AssistantUnavailable, AssistantWindowClosed, AssistantNoText:
+		return true
+	}
+	return false
+}
 
 // Reasons of EventReturnedToQueue (spec 0027).
 const (
@@ -215,6 +248,10 @@ var (
 	ErrNotAssignable = errors.New("conversations: the person cannot be assigned in this inbox")
 	// ErrForbidden: only the owner, a supervisor or an administrator may do this.
 	ErrForbidden = errors.New("conversations: not allowed on this conversation")
+	// ErrOwned: the conversation has an owner, so the AI assistant does not take it (spec 0048).
+	ErrOwned = errors.New("conversations: the conversation has an owner")
+	// ErrNotAttended: the AI assistant does not attend the conversation (spec 0048).
+	ErrNotAttended = errors.New("conversations: the assistant does not attend the conversation")
 	// ErrNotAssignee: the inbox only lets the assignee answer the contact (assignee_only).
 	ErrNotAssignee = errors.New("conversations: only the assignee may answer")
 	// ErrNewMessages: the contact wrote after what the agent had seen; they must read first.

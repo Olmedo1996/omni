@@ -149,6 +149,10 @@ type Prompt struct {
 
 // Repository is the persistence of the module, in the transaction of ctx.
 type Repository interface {
+	// Assistant is the company's assistant (spec 0048), its defaults when never saved;
+	// SaveAssistant creates it with version 0, otherwise the version must match.
+	Assistant(ctx context.Context, tenant uuid.UUID) (domain.Assistant, error)
+	SaveAssistant(ctx context.Context, tenant uuid.UUID, a domain.Assistant, version int32, by uuid.UUID, now time.Time) (domain.Assistant, error)
 	ListProviders(ctx context.Context) ([]domain.Provider, error)
 	GetProvider(ctx context.Context, id uuid.UUID) (domain.Provider, *SealedKey, error)
 	// InsertProvider and UpdateProvider return domain.ErrNameTaken when the name is taken.
@@ -243,9 +247,13 @@ type Deps struct {
 	Publisher     Publisher
 	// Knowledge is the company's knowledge base (spec 0041); nil without it.
 	Knowledge Knowledge
-	Clock     clock.Clock
-	IDs       id.Generator
-	Logger    *slog.Logger
+	// Attended and AssistantJobs serve the assistant that answers customers (spec 0048);
+	// set with UseAssistant, nil until then (then it never attends a conversation).
+	Attended      Attended
+	AssistantJobs AssistantJobs
+	Clock         clock.Clock
+	IDs           id.Generator
+	Logger        *slog.Logger
 }
 
 // Source is a piece of the knowledge base a suggested reply leaned on (spec 0041).

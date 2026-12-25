@@ -58,6 +58,7 @@ func toDomain(c sqlcgen.Conversation) domain.Conversation {
 		LastMessageDirection: deref(c.LastMessageDirection), FirstReplyAt: c.FirstReplyAt,
 		TeamID: c.TeamID, WaitingSince: c.WaitingSince, WaitingReason: deref(c.WaitingReason),
 		SnoozedUntil: c.SnoozedUntil, CustomAttributes: attrs(c.CustomAttributes), AwaitingReplySince: c.AwaitingReplySince,
+		AssistantSince: c.AssistantSince, AssistantReplies: int(c.AssistantReplies), AssistantSeq: c.AssistantSeq,
 	}
 }
 

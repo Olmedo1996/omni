@@ -634,6 +634,46 @@ claimConversation:
       '503':
         $ref: ../responses/errors.yaml#/ServiceUnavailable
 
+stopConversationAssistant:
+  post:
+    operationId: stopConversationAssistant
+    summary: Stop the AI assistant in a conversation ("Detener")
+    description: >-
+      Spec 0048. Permission conversations.write. Requires X-CSRF-Token. Ends the attention of the AI assistant without answering: the conversation opens in the queue, where automatic assignment hands it out. 409 not_attended when the assistant does not attend it.
+    tags:
+    - conversations
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The conversation, open without an owner.
+        headers:
+          ETag:
+            description: The version of the conversation, like "3". Send it back in If-Match.
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/conversations.yaml#/Conversation
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+
 assignConversation:
   put:
     operationId: assignConversation

@@ -1499,6 +1499,8 @@ export interface Conversation {
      * @nullable
      */
   snoozed_until?: string | null;
+  /** Spec 0048. The AI assistant attends the conversation (it is pending, without an owner). */
+  assistant?: boolean;
   /**
      * The owner (spec 0014); null while the conversation is in the queue.
      * @nullable
@@ -1679,6 +1681,9 @@ export const ConversationEventKind = {
   csat_sent: 'csat_sent',
   csat_not_sent: 'csat_not_sent',
   csat_received: 'csat_received',
+  assistant_started: 'assistant_started',
+  assistant_handoff: 'assistant_handoff',
+  assistant_stopped: 'assistant_stopped',
 } as const;
 
 export type ConversationEventActorType = typeof ConversationEventActorType[keyof typeof ConversationEventActorType];
@@ -1689,10 +1694,11 @@ export const ConversationEventActorType = {
   user: 'user',
   system: 'system',
   automation: 'automation',
+  assistant: 'assistant',
 } as const;
 
 /**
- * Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5.
+ * Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped).
  */
 export type ConversationEventReason = typeof ConversationEventReason[keyof typeof ConversationEventReason];
 
@@ -1707,6 +1713,13 @@ export const ConversationEventReason = {
   NUMBER_3: '3',
   NUMBER_4: '4',
   NUMBER_5: '5',
+  no_answer: 'no_answer',
+  asked_human: 'asked_human',
+  reply_limit: 'reply_limit',
+  ai_unavailable: 'ai_unavailable',
+  no_text: 'no_text',
+  agent_replied: 'agent_replied',
+  stopped: 'stopped',
 } as const;
 
 export interface ConversationEvent {
@@ -1719,7 +1732,7 @@ export interface ConversationEvent {
      */
   actor_id?: string | null;
   /**
-     * Spec 0031. For automation, the name of the rule when it acted.
+     * Spec 0031. For automation, the name of the rule when it acted. Spec 0048. For assistant, its name.
      * @nullable
      */
   actor_label?: string | null;
@@ -1728,7 +1741,7 @@ export interface ConversationEvent {
      * @nullable
      */
   target_id?: string | null;
-  /** Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. */
+  /** Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped). */
   reason?: ConversationEventReason;
   /** Spec 0038. For attributes_changed, the keys of the custom attributes that changed (never the values). */
   fields?: string[];
@@ -2293,6 +2306,7 @@ export const MessageSenderType = {
   user: 'user',
   system: 'system',
   automation: 'automation',
+  assistant: 'assistant',
 } as const;
 
 export type MessageDeliveryStatus = typeof MessageDeliveryStatus[keyof typeof MessageDeliveryStatus];
@@ -2478,6 +2492,9 @@ export const SearchMessageKind = {
   note: 'note',
 } as const;
 
+/**
+ * assistant is the AI assistant that answers customers (spec 0048).
+ */
 export type SearchMessageSenderType = typeof SearchMessageSenderType[keyof typeof SearchMessageSenderType];
 
 
@@ -2485,6 +2502,7 @@ export const SearchMessageSenderType = {
   contact: 'contact',
   user: 'user',
   automation: 'automation',
+  assistant: 'assistant',
 } as const;
 
 export interface SearchMessage {
@@ -2498,10 +2516,11 @@ export interface SearchMessage {
   /** Empty when the contact has no name. */
   contact_name: string;
   kind: SearchMessageKind;
+  /** assistant is the AI assistant that answers customers (spec 0048). */
   sender_type: SearchMessageSenderType;
   /** @nullable */
   sender_id: string | null;
-  /** The rule or automatic reply that wrote it, when sender_type is automation. */
+  /** The rule or automatic reply that wrote it, when sender_type is automation; the assistant's name when assistant. */
   sender_label: string;
   created_at: string;
   snippet: SearchSnippet;
@@ -2723,7 +2742,7 @@ export const AIProviderKind = {
 } as const;
 
 /**
- * What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041).
+ * What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041); assistant is the assistant that answers customers and its test chat (spec 0048).
  */
 export type AIFeature = typeof AIFeature[keyof typeof AIFeature];
 
@@ -2736,6 +2755,7 @@ export const AIFeature = {
   classify: 'classify',
   embedding: 'embedding',
   test: 'test',
+  assistant: 'assistant',
 } as const;
 
 export type AIModelPurpose = typeof AIModelPurpose[keyof typeof AIModelPurpose];
@@ -3708,6 +3728,7 @@ export const AutomationActionType = {
   snooze: 'snooze',
   apply_sla: 'apply_sla',
   ai_classify: 'ai_classify',
+  ai_assist: 'ai_assist',
 } as const;
 
 export type AutomationActionPriority = typeof AutomationActionPriority[keyof typeof AutomationActionPriority];
@@ -3729,7 +3750,7 @@ export const AutomationActionUntil = {
 } as const;
 
 /**
- * One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze; policy_id for apply_sla (spec 0034). ai_classify takes nothing: the AI adds at most 3 of the company's tags and sets a priority, in a job after the rule (spec 0040).
+ * One step of a rule (spec 0031 §5.3). Only the fields of its type count: body for send_message and add_note (with the variables of canned replies); tags for add_tags and remove_tags; priority for set_priority; team_id for set_team (null = out of its team); user_id for assign; hours (1 to 720) or until next_opening for snooze; policy_id for apply_sla (spec 0034). ai_classify takes nothing: the AI adds at most 3 of the company's tags and sets a priority, in a job after the rule (spec 0040). ai_assist takes nothing: the AI assistant answers the customer until it hands the conversation to people (spec 0048); it cannot go with resolve, snooze, assign or auto_assign.
  */
 export interface AutomationAction {
   type: AutomationActionType;
@@ -3897,6 +3918,7 @@ export const AutomationActionResultReason = {
   ai_budget_reached: 'ai_budget_reached',
   ai_provider_error: 'ai_provider_error',
   ai_no_result: 'ai_no_result',
+  conversation_owned: 'conversation_owned',
 } as const;
 
 export interface AutomationActionResult {
@@ -4528,6 +4550,109 @@ export interface PushSubscriptionRequest {
 export interface PushUnsubscribeRequest {
   /** @maxLength 1024 */
   endpoint: string;
+}
+
+/**
+ * The assistant that answers customers when a rule hands it a conversation (spec 0048).
+ */
+export interface AIAssistant {
+  /** Off: rules that hand it a conversation leave it in the queue (ai_disabled). */
+  enabled: boolean;
+  /**
+     * How the timeline and the panel name it; customers see its messages as the inbox's.
+     * @minLength 1
+     * @maxLength 60
+     */
+  name: string;
+  /**
+     * How it should answer: tone, what the company does, what to ask.
+     * @maxLength 2000
+     */
+  guidelines: string;
+  /**
+     * What it must never do or promise.
+     * @maxLength 2000
+     */
+  guardrails: string;
+  /**
+     * Sent to the customer when it hands the conversation to people.
+     * @minLength 1
+     * @maxLength 500
+     */
+  handoff_message: string;
+  /**
+     * A chat model of the company; null uses the model of suggested replies.
+     * @nullable
+     */
+  model_id?: string | null;
+  /**
+     * Replies it sends in one conversation before handing it to people.
+     * @minimum 1
+     * @maximum 20
+     */
+  max_replies: number;
+  /** False while the company never saved it. */
+  readonly configured: boolean;
+  /** 0 while the company never saved it. */
+  version: number;
+}
+
+export type AIAssistantTestTurnRole = typeof AIAssistantTestTurnRole[keyof typeof AIAssistantTestTurnRole];
+
+
+export const AIAssistantTestTurnRole = {
+  customer: 'customer',
+  assistant: 'assistant',
+} as const;
+
+export interface AIAssistantTestTurn {
+  role: AIAssistantTestTurnRole;
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
+  text: string;
+}
+
+export interface AIAssistantTestRequest {
+  assistant: AIAssistant;
+  /**
+     * The chat so far; the last turn is the customer's.
+     * @minItems 1
+     * @maxItems 20
+     */
+  turns: AIAssistantTestTurn[];
+  /** @maxLength 64 */
+  request_id?: string;
+}
+
+export type AIAssistantTestAnswerAction = typeof AIAssistantTestAnswerAction[keyof typeof AIAssistantTestAnswerAction];
+
+
+export const AIAssistantTestAnswerAction = {
+  reply: 'reply',
+  handoff: 'handoff',
+} as const;
+
+export type AIAssistantTestAnswerReason = typeof AIAssistantTestAnswerReason[keyof typeof AIAssistantTestAnswerReason];
+
+
+export const AIAssistantTestAnswerReason = {
+  no_answer: 'no_answer',
+  asked_human: 'asked_human',
+} as const;
+
+/**
+ * What the assistant would do: reply with text, or hand over for reason.
+ */
+export interface AIAssistantTestAnswer {
+  action: AIAssistantTestAnswerAction;
+  /** The reply, links not found in the sources removed. */
+  text?: string;
+  reason?: AIAssistantTestAnswerReason;
+  /** @maxItems 8 */
+  sources: AIReplySource[];
+  cost_usd: number;
 }
 
 /**

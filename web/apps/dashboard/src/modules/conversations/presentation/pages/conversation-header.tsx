@@ -10,7 +10,15 @@ import {
   DropdownMenuTrigger,
 } from '@omni/ui/components/dropdown-menu';
 import { FormError } from '@omni/ui/components/form-alert';
-import { ActivityIcon, ArrowLeftIcon, CheckIcon, ChevronDownIcon, RotateCcwIcon, UserCheckIcon } from 'lucide-react';
+import {
+  ActivityIcon,
+  ArrowLeftIcon,
+  BotIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  RotateCcwIcon,
+  UserCheckIcon,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { ConversationFaqButton, ConversationSummaryButton } from '@/modules/ai';
@@ -21,7 +29,7 @@ import { useActiveTenant, useCompanyMembers } from '@/modules/tenancy';
 
 import { type Conversation, slaUrgency } from '../../domain/conversation';
 import { SlaChip } from '../components/sla-chip';
-import { useAssign, useClaim, useSendMessage, useSetResolved } from '../hooks/mutations';
+import { useAssign, useClaim, useSendMessage, useSetResolved, useStopAssistant } from '../hooks/mutations';
 import { errorMessage } from '../view-models/messages';
 import { useMinuteClock } from '../view-models/sla';
 import { ContactName } from './conversation-list';
@@ -49,6 +57,7 @@ export function ConversationHeader({
   const assign = useAssign(c.id);
   const resolve = useSetResolved(c.id);
   const send = useSendMessage(c.id);
+  const stop = useStopAssistant(c.id);
   // The team's members come first in the owner picker, in their own group (spec 0019 §8).
   const teamName = useTeams().data?.find((team) => team.id === c.teamId)?.name;
   const inTeam = new Set((useTeamMembers(c.teamId ?? '').data ?? []).map((m) => m.userId));
@@ -68,7 +77,7 @@ export function ConversationHeader({
         ? t('conversations.actions.me')
         : (members.find((m) => m.userId === c.assigneeId)?.displayName ?? '');
   const resolved = c.status === 'resolved';
-  const busy = claim.isPending || assign.isPending || resolve.isPending;
+  const busy = claim.isPending || assign.isPending || resolve.isPending || stop.isPending;
   const role = useActiveTenant().data?.role;
   const now = useMinuteClock();
   const urgency = resolved ? null : slaUrgency(c.sla, now);
@@ -186,6 +195,24 @@ export function ConversationHeader({
           {resolved ? t('conversations.actions.reopen') : t('conversations.actions.resolve')}
         </Button>
       </div>
+      {c.assistant && !resolved ? (
+        // The AI assistant answers the customer (spec 0048): a person can take it or stop it.
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-2 rounded-md border border-primary/30 bg-primary/5 px-3 py-2 text-sm"
+          data-testid="assistant-banner"
+        >
+          <BotIcon className="size-4 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 flex-1">{t('ai.thread.banner')}</span>
+          <Button type="button" size="sm" disabled={busy} onClick={() => claim.mutate()}>
+            {t('ai.thread.take')}
+          </Button>
+          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => stop.mutate()}>
+            {t('ai.thread.stop')}
+          </Button>
+        </div>
+      ) : null}
+      {stop.error ? <FormError message={t('ai.thread.stopError')} /> : null}
       {error ? <FormError message={errorMessage(t, error)} /> : null}
     </header>
   );

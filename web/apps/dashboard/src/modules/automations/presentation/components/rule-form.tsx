@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import {
   type Action,
   type AutomationEvent,
+  assistConflict,
   blankAction,
   type Condition,
   EVENTS,
@@ -120,8 +121,10 @@ export function RuleForm({
       return next;
     });
 
+  const conflict = assistConflict(actions.map((a) => a.value));
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (conflict) return;
     onSubmit(collect());
   };
 
@@ -256,12 +259,13 @@ export function RuleForm({
           </>
         ) : null}
       </section>
+      {conflict ? <FormError message={t('automations.form.aiAssistConflict')} /> : null}
       {error ? <FormError message={error} /> : null}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onCancel}>
           {t('automations.cancel')}
         </Button>
-        <Button type="submit" disabled={busy || actions.length === 0}>
+        <Button type="submit" disabled={busy || actions.length === 0 || conflict}>
           {busy ? t('automations.saving') : t('automations.save')}
         </Button>
       </div>

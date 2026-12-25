@@ -247,6 +247,12 @@ func (s *Service) Send(ctx context.Context, conversation uuid.UUID, in SendInput
 			if err := s.d.Repo.SetLastMessage(ctx, conversation, domain.MessagePreview(plainBody(m), m.ContentType), string(domain.DirectionOutgoing), who.Type == domain.ActorUser, now); err != nil {
 				return err
 			}
+			// Spec 0048: a person answering takes the conversation from the assistant.
+			if c.AssistantSince != nil && who.Type == domain.ActorUser {
+				if err := s.takeFromAssistant(ctx, a, c); err != nil {
+					return err
+				}
+			}
 		}
 		if err := s.announce(ctx, NoticeMessageCreated, c, &m); err != nil {
 			return err
@@ -279,7 +285,7 @@ func (s *Service) canAnswer(ctx context.Context, a Actor, c domain.Conversation,
 	}
 	if only, err := s.d.Inboxes.AssigneeOnly(ctx, c.InboxID); err != nil {
 		return ChannelCaps{}, err
-	} else if only && a.Rule == nil && (c.AssigneeID == nil || *c.AssigneeID != a.UserID) {
+	} else if only && a.Rule == nil && a.Assistant == nil && (c.AssigneeID == nil || *c.AssigneeID != a.UserID) {
 		return ChannelCaps{}, domain.ErrNotAssignee
 	}
 	if in.LastSeenSeq != nil && c.LastIncomingSeq > *in.LastSeenSeq {
