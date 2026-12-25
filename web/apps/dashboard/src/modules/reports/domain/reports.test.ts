@@ -8,6 +8,7 @@ import {
   durationParts,
   groupsFor,
   presetRange,
+  shareOf,
   toCSV,
   todayIn,
 } from './reports';
@@ -62,5 +63,13 @@ describe('reports domain (spec 0033)', () => {
     expect(csvCell(-3)).toBe("'-3");
     expect(csvCell(null)).toBe('');
     expect(toCSV(['a', 'b'], [[1, 'x,y']])).toBe('a,b\r\n1,"x,y"\r\n');
+  });
+});
+
+describe('assistant report (spec 0048)', () => {
+  it('gives the share of the attentions, rounded, and none without attentions', () => {
+    expect(shareOf(1, 3)).toBe(33);
+    expect(shareOf(2, 3)).toBe(67);
+    expect(shareOf(0, 0)).toBeNull();
   });
 });

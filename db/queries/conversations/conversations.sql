@@ -93,6 +93,8 @@ WHERE tenant_id = @tenant_id
   -- Spec 0034: only these conversations (the ones whose SLA is at risk) when @only_ids_set.
   AND (@only_ids_set::boolean = false OR id = ANY(@only_ids::uuid[]))
   AND (@has_cursor::boolean = false OR (last_activity_at, id) < (@cursor_at::timestamptz, @cursor_id::uuid))
+  -- Spec 0048: only the conversations the AI assistant attends now.
+  AND (@assistant_only::boolean = false OR assistant_since IS NOT NULL)
 ORDER BY last_activity_at DESC, id DESC
 LIMIT @page_size;
 

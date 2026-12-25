@@ -81,3 +81,13 @@ export function useMe(range: DayRange | null, business: boolean) {
     ...read,
   });
 }
+
+export function useAssistantReport(range: DayRange | null, teamId: string | undefined, inboxId: string | undefined) {
+  const c = useContainer();
+  return useQuery({
+    queryKey: [...REPORTS_KEY, 'assistant', range, teamId, inboxId],
+    queryFn: () => c.reports.assistant(range as DayRange, teamId, inboxId),
+    enabled: range !== null,
+    ...read,
+  });
+}

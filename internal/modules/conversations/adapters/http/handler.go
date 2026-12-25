@@ -260,6 +260,7 @@ func (s *Server) ListConversations(ctx context.Context, req ListConversationsReq
 	if p.Sla != nil && *p.Sla == AtRisk {
 		f.SLAAtRisk = true
 	}
+	f.Assistant = p.Assistant != nil && *p.Assistant
 	if p.Filter != nil {
 		filter, err := listfilter.Parse(*p.Filter)
 		if err != nil {

@@ -16,7 +16,7 @@ import (
 )
 
 // filteredListSQL is ListConversations (db/queries/conversations) with the condition of a filter
-// of spec 0038 in place of %s. Its parameters are $1..$15; the filter's come after.
+// of spec 0038 in place of %s. Its parameters are $1..$16; the filter's come after.
 const filteredListSQL = `SELECT c.* FROM conversations c
 WHERE c.tenant_id = $1
   AND c.inbox_id = ANY($2::uuid[])
@@ -31,11 +31,12 @@ WHERE c.tenant_id = $1
        OR ($8::text = 'teams' AND c.team_id = ANY($9::uuid[])))
   AND ($10::boolean = false OR c.id = ANY($11::uuid[]))
   AND ($12::boolean = false OR (c.last_activity_at, c.id) < ($13::timestamptz, $14::uuid))
+  AND ($15::boolean = false OR c.assistant_since IS NOT NULL)
   AND (%s)
 ORDER BY c.last_activity_at DESC, c.id DESC
-LIMIT $15`
+LIMIT $16`
 
-const filteredListParams = 15
+const filteredListParams = 16
 
 // contactAttrs is the jsonb of the values of the contact of the conversation.
 const contactAttrs = `(SELECT ct.custom_attributes FROM contacts ct WHERE ct.tenant_id = c.tenant_id AND ct.id = c.contact_id)`
@@ -101,7 +102,7 @@ func listFiltered(ctx context.Context, p sqlcgen.ListConversationsParams, f *app
 	}
 	args := append([]any{
 		p.TenantID, p.InboxIds, p.Status, p.FilterInbox, p.AssigneeFilter, p.AssigneeUser, p.FilterContact,
-		p.TeamFilter, p.TeamIds, p.OnlyIdsSet, p.OnlyIds, p.HasCursor, p.CursorAt, p.CursorID, p.PageSize,
+		p.TeamFilter, p.TeamIds, p.OnlyIdsSet, p.OnlyIds, p.HasCursor, p.CursorAt, p.CursorID, p.AssistantOnly, p.PageSize,
 	}, b.Args()...)
 	rows, err := t.Query(ctx, fmt.Sprintf(filteredListSQL, cond), args...)
 	if err != nil {

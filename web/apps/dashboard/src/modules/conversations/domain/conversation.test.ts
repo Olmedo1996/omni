@@ -64,6 +64,7 @@ describe('filterParams', () => {
     expect(filterParams('unassigned')).toEqual({ status: 'open', assignee: 'unassigned' });
     expect(filterParams('resolved')).toEqual({ status: 'resolved' });
     expect(filterParams('at_risk')).toEqual({ sla: 'at_risk' });
+    expect(filterParams('assistant')).toEqual({ assistant: true });
   });
 });
 

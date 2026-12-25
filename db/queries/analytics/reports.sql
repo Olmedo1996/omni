@@ -193,3 +193,32 @@ WHERE tenant_id = @tenant_id AND kind = @kind AND day BETWEEN @since::date AND @
   AND (sqlc.narg(team_id)::uuid IS NULL OR team_id = sqlc.narg(team_id)::uuid)
   AND (sqlc.narg(inbox_id)::uuid IS NULL OR inbox_id = sqlc.narg(inbox_id)::uuid)
 GROUP BY day;
+
+-- name: AssistantOutcomes :many
+-- Spec 0048 §9: each attention of the AI assistant that started in [since, until), by how it
+-- ended: the first handoff or stop of the conversation after it, or none (it still attends,
+-- or it ended by a resolution, a snooze or an assignment, or started again). end_kind ''
+-- means none.
+WITH starts AS (
+    SELECT e.conversation_id, e.created_at, e.id
+    FROM conversation_events e
+    JOIN conversations c ON c.tenant_id = e.tenant_id AND c.id = e.conversation_id
+    WHERE e.tenant_id = @tenant_id AND e.kind = 'assistant_started'
+      AND e.created_at >= @since::timestamptz AND e.created_at < @until::timestamptz
+      AND (sqlc.narg(team_id)::uuid IS NULL OR c.team_id = sqlc.narg(team_id)::uuid)
+      AND (sqlc.narg(inbox_id)::uuid IS NULL OR c.inbox_id = sqlc.narg(inbox_id)::uuid)
+)
+SELECT CASE WHEN n.kind IN ('assistant_handoff', 'assistant_stopped') THEN n.kind ELSE '' END::text AS end_kind,
+       CASE WHEN n.kind IN ('assistant_handoff', 'assistant_stopped') THEN COALESCE(n.reason, '') ELSE '' END::text AS reason,
+       count(*)::bigint AS count
+FROM starts s
+LEFT JOIN LATERAL (
+    SELECT x.kind, x.reason
+    FROM conversation_events x
+    WHERE x.tenant_id = @tenant_id AND x.conversation_id = s.conversation_id
+      AND x.kind IN ('assistant_started', 'assistant_handoff', 'assistant_stopped')
+      AND (x.created_at, x.id) > (s.created_at, s.id)
+    ORDER BY x.created_at, x.id
+    LIMIT 1
+) n ON true
+GROUP BY 1, 2;

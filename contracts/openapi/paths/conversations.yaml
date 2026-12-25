@@ -55,6 +55,12 @@ conversations:
       schema:
         type: string
         enum: [at_risk]
+    - name: assistant
+      in: query
+      required: false
+      description: Spec 0048. true = only the conversations the AI assistant attends now.
+      schema:
+        type: boolean
     - name: filter
       in: query
       required: false

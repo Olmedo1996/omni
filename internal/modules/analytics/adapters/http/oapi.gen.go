@@ -16,6 +16,36 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for ReportAssistantReasonReason.
+const (
+	AiUnavailable ReportAssistantReasonReason = "ai_unavailable"
+	AskedHuman    ReportAssistantReasonReason = "asked_human"
+	NoAnswer      ReportAssistantReasonReason = "no_answer"
+	NoText        ReportAssistantReasonReason = "no_text"
+	ReplyLimit    ReportAssistantReasonReason = "reply_limit"
+	WindowClosed  ReportAssistantReasonReason = "window_closed"
+)
+
+// Valid indicates whether the value is a known member of the ReportAssistantReasonReason enum.
+func (e ReportAssistantReasonReason) Valid() bool {
+	switch e {
+	case AiUnavailable:
+		return true
+	case AskedHuman:
+		return true
+	case NoAnswer:
+		return true
+	case NoText:
+		return true
+	case ReplyLimit:
+		return true
+	case WindowClosed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReportCardCountedBy.
 const (
 	Created  ReportCardCountedBy = "created"
@@ -210,6 +240,28 @@ type Problem struct {
 	Type string `json:"type"`
 }
 
+// ReportAssistant What the AI assistant did in a range (spec 0048): the attentions that started in it; handed_off is the sum of reasons; taken_over counts the ones a person answered or stopped; without_handoff the ones that still attend or ended by a resolution, a snooze or an assignment.
+type ReportAssistant struct {
+	Attended  int64       `json:"attended"`
+	HandedOff int64       `json:"handed_off"`
+	Range     ReportRange `json:"range"`
+
+	// Reasons From the most frequent.
+	Reasons        []ReportAssistantReason `json:"reasons"`
+	TakenOver      int64                   `json:"taken_over"`
+	TimeZone       string                  `json:"time_zone"`
+	WithoutHandoff int64                   `json:"without_handoff"`
+}
+
+// ReportAssistantReason defines model for ReportAssistantReason.
+type ReportAssistantReason struct {
+	Count  int64                       `json:"count"`
+	Reason ReportAssistantReasonReason `json:"reason"`
+}
+
+// ReportAssistantReasonReason defines model for ReportAssistantReason.Reason.
+type ReportAssistantReasonReason string
+
 // ReportCard One metric of a range. counted_by is the date it counts by (§5.2). For times, average and median are seconds (null without facts); for counts they are null.
 type ReportCard struct {
 	Average   *float64            `json:"average"`
@@ -367,6 +419,17 @@ type GetReportsAgentsParams struct {
 	BusinessHours *bool `form:"business_hours,omitempty" json:"business_hours,omitempty"`
 }
 
+// GetReportsAssistantParams defines parameters for GetReportsAssistant.
+type GetReportsAssistantParams struct {
+	// From First day, YYYY-MM-DD in the company time zone.
+	From openapi_types.Date `form:"from" json:"from"`
+
+	// To Last day, not after today; at most 366 days after from.
+	To      openapi_types.Date  `form:"to" json:"to"`
+	TeamId  *openapi_types.UUID `form:"team_id,omitempty" json:"team_id,omitempty"`
+	InboxId *openapi_types.UUID `form:"inbox_id,omitempty" json:"inbox_id,omitempty"`
+}
+
 // GetReportsInboxesParams defines parameters for GetReportsInboxes.
 type GetReportsInboxesParams struct {
 	// From First day, YYYY-MM-DD in the company time zone.
@@ -466,6 +529,9 @@ type ServerInterface interface {
 	// GetReportsAgents Table per agent
 	// (GET /api/v1/reports/agents)
 	GetReportsAgents(w http.ResponseWriter, r *http.Request, params GetReportsAgentsParams)
+	// GetReportsAssistant The AI assistant in a range
+	// (GET /api/v1/reports/assistant)
+	GetReportsAssistant(w http.ResponseWriter, r *http.Request, params GetReportsAssistantParams)
 	// GetReportsInboxes Table per inbox
 	// (GET /api/v1/reports/inboxes)
 	GetReportsInboxes(w http.ResponseWriter, r *http.Request, params GetReportsInboxesParams)
@@ -498,6 +564,12 @@ type Unimplemented struct{}
 // GetReportsAgents Table per agent
 // (GET /api/v1/reports/agents)
 func (_ Unimplemented) GetReportsAgents(w http.ResponseWriter, r *http.Request, params GetReportsAgentsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetReportsAssistant The AI assistant in a range
+// (GET /api/v1/reports/assistant)
+func (_ Unimplemented) GetReportsAssistant(w http.ResponseWriter, r *http.Request, params GetReportsAssistantParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -608,6 +680,78 @@ func (siw *ServerInterfaceWrapper) GetReportsAgents(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetReportsAgents(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetReportsAssistant operation middleware
+func (siw *ServerInterfaceWrapper) GetReportsAssistant(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetReportsAssistantParams
+
+	// ------------- Required query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "team_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "team_id", r.URL.Query(), &params.TeamId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "team_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "team_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "inbox_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "inbox_id", r.URL.Query(), &params.InboxId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "inbox_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "inbox_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetReportsAssistant(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1282,6 +1426,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/reports/me", wrapper.GetReportsMe)
 	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/reports/assistant", wrapper.GetReportsAssistant)
+	})
 
 	return r
 }
@@ -1417,6 +1564,131 @@ type GetReportsAgents503ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetReportsAgents503ApplicationProblemPlusJSONResponse) VisitGetReportsAgentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReportsAssistantRequestObject struct {
+	Params GetReportsAssistantParams
+}
+
+type GetReportsAssistantResponseObject interface {
+	VisitGetReportsAssistantResponse(w http.ResponseWriter) error
+}
+
+type GetReportsAssistant200JSONResponse ReportAssistant
+
+func (response GetReportsAssistant200JSONResponse) VisitGetReportsAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReportsAssistant401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetReportsAssistant401ApplicationProblemPlusJSONResponse) VisitGetReportsAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReportsAssistant403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetReportsAssistant403ApplicationProblemPlusJSONResponse) VisitGetReportsAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReportsAssistant409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response GetReportsAssistant409ApplicationProblemPlusJSONResponse) VisitGetReportsAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReportsAssistant422ApplicationProblemPlusJSONResponse Problem
+
+func (response GetReportsAssistant422ApplicationProblemPlusJSONResponse) VisitGetReportsAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReportsAssistant429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetReportsAssistant429ApplicationProblemPlusJSONResponse) VisitGetReportsAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetReportsAssistant503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response GetReportsAssistant503ApplicationProblemPlusJSONResponse) VisitGetReportsAssistantResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
@@ -2433,6 +2705,9 @@ type StrictServerInterface interface {
 	// GetReportsAgents Table per agent
 	// (GET /api/v1/reports/agents)
 	GetReportsAgents(ctx context.Context, request GetReportsAgentsRequestObject) (GetReportsAgentsResponseObject, error)
+	// GetReportsAssistant The AI assistant in a range
+	// (GET /api/v1/reports/assistant)
+	GetReportsAssistant(ctx context.Context, request GetReportsAssistantRequestObject) (GetReportsAssistantResponseObject, error)
 	// GetReportsInboxes Table per inbox
 	// (GET /api/v1/reports/inboxes)
 	GetReportsInboxes(ctx context.Context, request GetReportsInboxesRequestObject) (GetReportsInboxesResponseObject, error)
@@ -2520,6 +2795,32 @@ func (sh *strictHandler) GetReportsAgents(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetReportsAgentsResponseObject); ok {
 		if err := validResponse.VisitGetReportsAgentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetReportsAssistant operation middleware
+func (sh *strictHandler) GetReportsAssistant(w http.ResponseWriter, r *http.Request, params GetReportsAssistantParams) {
+	var request GetReportsAssistantRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetReportsAssistant(ctx, request.(GetReportsAssistantRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetReportsAssistant")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetReportsAssistantResponseObject); ok {
+		if err := validResponse.VisitGetReportsAssistantResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

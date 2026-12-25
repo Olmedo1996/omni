@@ -187,3 +187,39 @@ ReportTable:
       type: array
       items:
         $ref: '#/ReportRow'
+ReportAssistant:
+  type: object
+  description: 'What the AI assistant did in a range (spec 0048): the attentions that started in it; handed_off is the sum of reasons; taken_over counts the ones a person answered or stopped; without_handoff the ones that still attend or ended by a resolution, a snooze or an assignment.'
+  required: [range, time_zone, attended, handed_off, reasons, taken_over, without_handoff]
+  properties:
+    range:
+      $ref: '#/ReportRange'
+    time_zone:
+      type: string
+    attended:
+      type: integer
+      format: int64
+    handed_off:
+      type: integer
+      format: int64
+    reasons:
+      type: array
+      description: 'From the most frequent.'
+      items:
+        $ref: '#/ReportAssistantReason'
+    taken_over:
+      type: integer
+      format: int64
+    without_handoff:
+      type: integer
+      format: int64
+ReportAssistantReason:
+  type: object
+  required: [reason, count]
+  properties:
+    reason:
+      type: string
+      enum: [no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text]
+    count:
+      type: integer
+      format: int64

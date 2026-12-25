@@ -132,6 +132,8 @@ type ListFilter struct {
 	MyTeams bool
 	// SLAAtRisk limits to the conversations whose SLA is at risk (spec 0034).
 	SLAAtRisk bool
+	// Assistant limits to the conversations the AI assistant attends now (spec 0048).
+	Assistant bool
 	// OnlyIDs, when not nil, limits to these conversations (set by List from SLAAtRisk).
 	OnlyIDs []uuid.UUID
 	Cursor  string

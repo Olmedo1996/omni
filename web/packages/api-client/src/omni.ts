@@ -110,6 +110,7 @@ import type {
   GetAIUsageParams,
   GetMyCsatParams,
   GetReportsAgentsParams,
+  GetReportsAssistantParams,
   GetReportsCsatParams,
   GetReportsInboxesParams,
   GetReportsLiveAgentsParams,
@@ -207,6 +208,7 @@ import type {
   ReorderAutomationsRequest,
   ReplaceCredentialsRequest,
   ReplaceKnowledgePDFBody,
+  ReportAssistant,
   ReportLive,
   ReportLiveAgentList,
   ReportLiveTeamList,
@@ -12978,6 +12980,82 @@ export const getGetReportsMeUrl = (params: GetReportsMeParams,) => {
 export const getReportsMe = async (params: GetReportsMeParams, options?: Parameters<typeof customFetch>[1]): Promise<getReportsMeResponse> => {
 
   return customFetch<getReportsMeResponse>(getGetReportsMeUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getReportsAssistantResponse200 = {
+  data: ReportAssistant
+  status: 200
+}
+
+export type getReportsAssistantResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getReportsAssistantResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getReportsAssistantResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getReportsAssistantResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type getReportsAssistantResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getReportsAssistantResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getReportsAssistantResponseSuccess = (getReportsAssistantResponse200) & {
+  headers: Headers;
+};
+export type getReportsAssistantResponseError = (getReportsAssistantResponse401 | getReportsAssistantResponse403 | getReportsAssistantResponse409 | getReportsAssistantResponse422 | getReportsAssistantResponse429 | getReportsAssistantResponse503) & {
+  headers: Headers;
+};
+
+export type getReportsAssistantResponse = (getReportsAssistantResponseSuccess | getReportsAssistantResponseError)
+
+export const getGetReportsAssistantUrl = (params: GetReportsAssistantParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/reports/assistant?${stringifiedParams}` : `/api/v1/reports/assistant`
+}
+
+/**
+ * The attentions of the AI assistant that started in a range of days of the company and how they ended (spec 0048), from the conversation events. Permission reports.read.
+ * @summary The AI assistant in a range
+ */
+export const getReportsAssistant = async (params: GetReportsAssistantParams, options?: Parameters<typeof customFetch>[1]): Promise<getReportsAssistantResponse> => {
+
+  return customFetch<getReportsAssistantResponse>(getGetReportsAssistantUrl(params),
   {
     ...options,
     method: 'GET'

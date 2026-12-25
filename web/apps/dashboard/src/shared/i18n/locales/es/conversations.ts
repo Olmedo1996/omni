@@ -17,6 +17,7 @@ export const conversations = {
     open: 'Abiertas',
     resolved: 'Resueltas',
     at_risk: 'SLA en riesgo',
+    assistant: 'Atendidas por IA',
   },
   row: {
     number: 'Conversación n.º {{number}}',

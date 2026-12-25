@@ -543,8 +543,10 @@ WHERE tenant_id = $1
   -- Spec 0034: only these conversations (the ones whose SLA is at risk) when @only_ids_set.
   AND ($10::boolean = false OR id = ANY($11::uuid[]))
   AND ($12::boolean = false OR (last_activity_at, id) < ($13::timestamptz, $14::uuid))
+  -- Spec 0048: only the conversations the AI assistant attends now.
+  AND ($15::boolean = false OR assistant_since IS NOT NULL)
 ORDER BY last_activity_at DESC, id DESC
-LIMIT $15
+LIMIT $16
 `
 
 type ListConversationsParams struct {
@@ -562,6 +564,7 @@ type ListConversationsParams struct {
 	HasCursor      bool
 	CursorAt       time.Time
 	CursorID       uuid.UUID
+	AssistantOnly  bool
 	PageSize       int32
 }
 
@@ -583,6 +586,7 @@ func (q *Queries) ListConversations(ctx context.Context, arg ListConversationsPa
 		arg.HasCursor,
 		arg.CursorAt,
 		arg.CursorID,
+		arg.AssistantOnly,
 		arg.PageSize,
 	)
 	if err != nil {

@@ -3553,6 +3553,12 @@ paths:
             type: string
             enum:
               - at_risk
+        - name: assistant
+          in: query
+          required: false
+          description: Spec 0048. true = only the conversations the AI assistant attends now.
+          schema:
+            type: boolean
         - name: filter
           in: query
           required: false
@@ -7278,6 +7284,63 @@ paths:
           $ref: '#/components/responses/ActiveTenantChanged'
         '422':
           description: invalid_range or invalid_filter, with the field.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/reports/assistant:
+    get:
+      operationId: getReportsAssistant
+      summary: The AI assistant in a range
+      description: The attentions of the AI assistant that started in a range of days of the company and how they ended (spec 0048), from the conversation events. Permission reports.read.
+      tags:
+        - reports
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: First day, YYYY-MM-DD in the company time zone.
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          description: Last day, not after today; at most 366 days after from.
+          schema:
+            type: string
+            format: date
+        - name: team_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: inbox_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportAssistant'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          description: invalid_range, with the field.
           content:
             application/problem+json:
               schema:
@@ -15379,6 +15442,57 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ReportCard'
+    ReportAssistant:
+      type: object
+      description: 'What the AI assistant did in a range (spec 0048): the attentions that started in it; handed_off is the sum of reasons; taken_over counts the ones a person answered or stopped; without_handoff the ones that still attend or ended by a resolution, a snooze or an assignment.'
+      required:
+        - range
+        - time_zone
+        - attended
+        - handed_off
+        - reasons
+        - taken_over
+        - without_handoff
+      properties:
+        range:
+          $ref: '#/components/schemas/ReportRange'
+        time_zone:
+          type: string
+        attended:
+          type: integer
+          format: int64
+        handed_off:
+          type: integer
+          format: int64
+        reasons:
+          type: array
+          description: From the most frequent.
+          items:
+            $ref: '#/components/schemas/ReportAssistantReason'
+        taken_over:
+          type: integer
+          format: int64
+        without_handoff:
+          type: integer
+          format: int64
+    ReportAssistantReason:
+      type: object
+      required:
+        - reason
+        - count
+      properties:
+        reason:
+          type: string
+          enum:
+            - no_answer
+            - asked_human
+            - reply_limit
+            - ai_unavailable
+            - window_closed
+            - no_text
+        count:
+          type: integer
+          format: int64
     ReportPoint:
       type: object
       required:

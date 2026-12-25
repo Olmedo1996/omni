@@ -40,6 +40,9 @@ func reportsModule() Module {
 			{ID: "getReportsTeams", Class: Tenant, Plain: rng},
 			{ID: "getReportsInboxes", Class: Tenant, Plain: rng},
 			{ID: "getReportsMe", Class: Tenant, Plain: rng},
+			// Spec 0048: the assistant's attentions, read from the conversation events.
+			{ID: "getReportsAssistant", Class: Tenant, Plain: map[string]string{"from": week, "to": today},
+				PathIDs: map[string]Ref{"team_id": team, "inbox_id": inbox}, Rejections: map[string]Rejection{"team_id": zeros, "inbox_id": zeros}},
 		},
 		Jobs: []Job{
 			// Global: it lists the companies, then rolls up inside each one (spec 0033 §6).

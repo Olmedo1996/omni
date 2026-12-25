@@ -48,6 +48,13 @@ const PolicyReports = "reports"
 // Live are the conversations now (§5.5).
 type Live struct{ Open, Unattended, Unassigned, Pending, Snoozed int64 }
 
+// AssistantOutcome is how many attentions of the AI assistant ended one way (spec 0048 §9):
+// End is assistant_handoff or assistant_stopped with its Reason, or "" when none did.
+type AssistantOutcome struct {
+	End, Reason string
+	Count       int64
+}
+
 // LiveAgent is a member, its presence and its open conversations now.
 type LiveAgent struct {
 	UserID           uuid.UUID
@@ -99,6 +106,8 @@ type Repository interface {
 	Live(ctx context.Context, tenant uuid.UUID, team, inbox *uuid.UUID) (Live, error)
 	LiveAgents(ctx context.Context, tenant uuid.UUID, team, inbox *uuid.UUID, staleBefore time.Time) ([]LiveAgent, error)
 	LiveTeams(ctx context.Context, tenant uuid.UUID, inbox *uuid.UUID) ([]LiveTeam, error)
+	// AssistantOutcomes reads the attentions of the AI assistant that started in [since, until).
+	AssistantOutcomes(ctx context.Context, tenant uuid.UUID, team, inbox *uuid.UUID, since, until time.Time) ([]AssistantOutcome, error)
 
 	// Totals and Series read the daily aggregates for no filter or one, and the facts for
 	// more than one.

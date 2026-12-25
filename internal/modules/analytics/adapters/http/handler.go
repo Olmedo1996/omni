@@ -23,6 +23,7 @@ type UseCases interface {
 	Me(ctx context.Context, from, to string, business bool) (app.Summary, error)
 	Series(ctx context.Context, q app.Query, metric, group string) (app.Series, error)
 	Table(ctx context.Context, dimension string, q app.Query) (app.Table, error)
+	Assistant(ctx context.Context, q app.Query) (app.AssistantReport, error)
 }
 
 // Server implements the generated StrictServerInterface for the reports tag.
@@ -144,6 +145,23 @@ func (s *Server) GetReportsSummary(ctx context.Context, r GetReportsSummaryReque
 		return nil, ToHTTP(err)
 	}
 	return GetReportsSummary200JSONResponse(summary(sm)), nil
+}
+
+// GetReportsAssistant handles GET /api/v1/reports/assistant.
+func (s *Server) GetReportsAssistant(ctx context.Context, r GetReportsAssistantRequestObject) (GetReportsAssistantResponseObject, error) {
+	p := r.Params
+	rep, err := s.uc.Assistant(ctx, query(p.From, p.To, nil, nil, p.TeamId, p.InboxId))
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := GetReportsAssistant200JSONResponse{
+		Range: rangeOf(rep.Range), TimeZone: rep.TimeZone, Attended: rep.Attended, HandedOff: rep.HandedOff,
+		TakenOver: rep.TakenOver, WithoutHandoff: rep.WithoutHandoff, Reasons: make([]ReportAssistantReason, 0, len(rep.Reasons)),
+	}
+	for _, x := range rep.Reasons {
+		out.Reasons = append(out.Reasons, ReportAssistantReason{Reason: ReportAssistantReasonReason(x.Reason), Count: x.Count})
+	}
+	return out, nil
 }
 
 // GetReportsMe handles GET /api/v1/reports/me.

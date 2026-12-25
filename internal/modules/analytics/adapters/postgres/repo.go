@@ -95,6 +95,18 @@ func (r Repo) Live(ctx context.Context, tenant uuid.UUID, team, inbox *uuid.UUID
 	})
 }
 
+// AssistantOutcomes counts the attentions of the AI assistant of a range by how they ended.
+func (r Repo) AssistantOutcomes(ctx context.Context, tenant uuid.UUID, team, inbox *uuid.UUID, since, until time.Time) ([]app.AssistantOutcome, error) {
+	return run(ctx, r.Timeout, "assistant", func(ctx context.Context, q *sqlcgen.Queries) ([]app.AssistantOutcome, error) {
+		rows, err := q.AssistantOutcomes(ctx, sqlcgen.AssistantOutcomesParams{TenantID: tenant, Since: since, Until: until, TeamID: team, InboxID: inbox})
+		out := make([]app.AssistantOutcome, 0, len(rows))
+		for _, x := range rows {
+			out = append(out, app.AssistantOutcome{End: x.EndKind, Reason: x.Reason, Count: x.Count})
+		}
+		return out, err
+	})
+}
+
 // LiveAgents lists the members now.
 func (r Repo) LiveAgents(ctx context.Context, tenant uuid.UUID, team, inbox *uuid.UUID, staleBefore time.Time) ([]app.LiveAgent, error) {
 	return run(ctx, r.Timeout, "live agents", func(ctx context.Context, q *sqlcgen.Queries) ([]app.LiveAgent, error) {

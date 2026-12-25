@@ -32,7 +32,7 @@ import { cx as cn } from '../view-models/classes';
 import { useMinuteClock } from '../view-models/sla';
 import { RowMenu } from './row-menu';
 
-export const FILTERS: ConversationFilter[] = ['mine', 'unassigned', 'open', 'resolved', 'at_risk'];
+export const FILTERS: ConversationFilter[] = ['mine', 'unassigned', 'open', 'resolved', 'at_risk', 'assistant'];
 
 export function FilterBar({
   value,
@@ -59,7 +59,7 @@ export function FilterBar({
           onClick={() => onChange(f)}
         >
           {t(`conversations.filters.${f}`)}
-          {counts && f !== 'at_risk' ? (
+          {counts && f !== 'at_risk' && f !== 'assistant' ? (
             <span className="ml-1 text-xs tabular-nums text-muted-foreground">{counts[f]}</span>
           ) : null}
         </Button>
