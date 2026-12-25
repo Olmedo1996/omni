@@ -11,8 +11,6 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-
-	"github.com/Olmedo1996/omni/internal/platform/audit"
 )
 
 // Pages and exports.
@@ -57,15 +55,16 @@ type Filter struct {
 	From, To   time.Time
 }
 
-// Validate checks the filters against the closed list of actions.
-func (f Filter) Validate() error {
+// Validate checks the filters against actions, the closed list of actions with the type of
+// their target (internal/platform/audit.Actions).
+func (f Filter) Validate(actions map[string]string) error {
 	var fields []FieldError
 	if f.Action != "" {
-		if _, ok := audit.Actions[f.Action]; !ok {
+		if _, ok := actions[f.Action]; !ok {
 			fields = append(fields, FieldError{Field: "action", Code: "unknown"})
 		}
 	}
-	if f.TargetType != "" && !knownTarget(f.TargetType) {
+	if f.TargetType != "" && !knownTarget(actions, f.TargetType) {
 		fields = append(fields, FieldError{Field: "target_type", Code: "unknown"})
 	}
 	if !f.From.IsZero() && !f.To.IsZero() && f.To.Before(f.From) {
@@ -77,8 +76,8 @@ func (f Filter) Validate() error {
 	return nil
 }
 
-func knownTarget(t string) bool {
-	for _, v := range audit.Actions {
+func knownTarget(actions map[string]string, t string) bool {
+	for _, v := range actions {
 		if v == t {
 			return true
 		}

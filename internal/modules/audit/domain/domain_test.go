@@ -21,13 +21,14 @@ func TestCursor_RoundTrip(t *testing.T) {
 }
 
 func TestFilter_Validate(t *testing.T) {
-	require.NoError(t, Filter{Action: "member.role_changed", TargetType: "member"}.Validate())
-	err := Filter{Action: "member.flew", TargetType: "spaceship"}.Validate()
+	actions := map[string]string{"member.role_changed": "member"}
+	require.NoError(t, Filter{Action: "member.role_changed", TargetType: "member"}.Validate(actions))
+	err := Filter{Action: "member.flew", TargetType: "spaceship"}.Validate(actions)
 	var ve *ValidationError
 	require.ErrorAs(t, err, &ve)
 	require.Len(t, ve.Fields, 2)
 	now := time.Now()
-	require.Error(t, Filter{From: now, To: now.Add(-time.Hour)}.Validate())
+	require.Error(t, Filter{From: now, To: now.Add(-time.Hour)}.Validate(actions))
 }
 
 func TestLimitAndRetention(t *testing.T) {

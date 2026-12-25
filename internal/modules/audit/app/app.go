@@ -102,7 +102,7 @@ func (s *Service) List(ctx context.Context, f domain.Filter, cursor string, limi
 	if err := s.allow(ctx); err != nil {
 		return Page{}, err
 	}
-	if err := f.Validate(); err != nil {
+	if err := f.Validate(audit.Actions); err != nil {
 		return Page{}, err
 	}
 	var after *domain.Cursor
@@ -136,7 +136,7 @@ func (s *Service) Export(ctx context.Context, f domain.Filter) ([]byte, error) {
 	if err := s.allow(ctx); err != nil {
 		return nil, err
 	}
-	if err := f.Validate(); err != nil {
+	if err := f.Validate(audit.Actions); err != nil {
 		return nil, err
 	}
 	var buf bytes.Buffer
