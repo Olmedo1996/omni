@@ -35,10 +35,13 @@ type UseCases interface {
 }
 
 // Server implements the generated StrictServerInterface for the knowledge tag.
-type Server struct{ uc UseCases }
+type Server struct {
+	uc   UseCases
+	help HelpUseCases
+}
 
 // NewServer returns the knowledge HTTP server.
-func NewServer(uc UseCases) *Server { return &Server{uc: uc} }
+func NewServer(uc UseCases, help HelpUseCases) *Server { return &Server{uc: uc, help: help} }
 
 var _ StrictServerInterface = (*Server)(nil)
 
@@ -49,8 +52,11 @@ const MaxUploadBytes = domain.MaxPDFBytes + 64<<10
 func BodyLimit(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		limit := int64(MaxBodyBytes)
-		if strings.HasSuffix(r.URL.Path, "/pdf") {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/pdf"):
 			limit = MaxUploadBytes
+		case strings.HasSuffix(r.URL.Path, "/help-center/logo"):
+			limit = MaxLogoUpload
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		next.ServeHTTP(w, r)
@@ -81,6 +87,7 @@ func ToHTTP(err error) error {
 		{domain.ErrVersionConflict, http.StatusConflict, "version_conflict", "The source changed since it was read."},
 		{domain.ErrURLTaken, http.StatusConflict, "knowledge_url_taken", "That page is already in the knowledge base."},
 		{domain.ErrLimit, http.StatusUnprocessableEntity, "knowledge_limit_reached", "The knowledge base is full."},
+		{domain.ErrSlugTaken, http.StatusConflict, "slug_taken", "That address is already taken."},
 	} {
 		if errors.Is(err, m.err) {
 			return httpx.NewError(m.status, m.code, m.detail)
@@ -93,7 +100,15 @@ func toSource(s domain.Source) KnowledgeSource {
 	out := KnowledgeSource{
 		Id: s.ID, Kind: KnowledgeKind(s.Kind), Title: s.Title, Body: s.Body, Status: KnowledgeStatus(s.Status),
 		FetchedAt: s.FetchedAt, Version: s.Version, Chunks: s.Chunks, Embedded: s.Embedded,
-		CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt,
+		CreatedAt: s.CreatedAt, UpdatedAt: s.UpdatedAt, CategoryId: s.CategoryID,
+	}
+	if s.Kind == domain.KindArticle || s.Kind == domain.KindFAQ {
+		public := s.Public
+		out.Public = &public
+	}
+	if s.Slug != "" {
+		slug := s.Slug
+		out.Slug = &slug
 	}
 	if s.URL != "" {
 		u := s.URL
@@ -128,6 +143,7 @@ func (s *Server) ListKnowledgeSources(ctx context.Context, req ListKnowledgeSour
 	if req.Params.Status != nil {
 		f.Status = domain.Status(*req.Params.Status)
 	}
+	f.Category, f.Public = req.Params.CategoryId, req.Params.Public
 	list, semantic, err := s.uc.ListSources(ctx, f)
 	if err != nil {
 		return nil, ToHTTP(err)
@@ -168,7 +184,14 @@ func (s *Server) UpdateKnowledgeSource(ctx context.Context, req UpdateKnowledgeS
 	if req.Body == nil {
 		return nil, badBody()
 	}
-	src, err := s.uc.UpdateSource(ctx, req.Id, app.Change{Title: req.Body.Title, Body: req.Body.Body, Publish: req.Body.Publish, Version: req.Body.Version})
+	set, category, err := categoryChange(req.Body.CategoryId)
+	if err != nil {
+		return nil, err
+	}
+	src, err := s.uc.UpdateSource(ctx, req.Id, app.Change{
+		Title: req.Body.Title, Body: req.Body.Body, Publish: req.Body.Publish, Version: req.Body.Version,
+		Public: req.Body.Public, SetCategory: set, Category: category, Slug: req.Body.Slug,
+	})
 	if err != nil {
 		return nil, ToHTTP(err)
 	}

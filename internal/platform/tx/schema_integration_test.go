@@ -184,6 +184,7 @@ var globalTables = map[string]string{
 	"user_passkeys":         "a person's passkeys, one set for all their companies (spec 0046)",
 	"webauthn_challenges":   "passkey ceremonies in progress, before any company is active (spec 0046)",
 	"sso_domain_routes":     "verified email domain to its company, read at sign-in before any company is known (spec 0022)",
+	"help_center_addresses": "public address of a help center to its company, read before any company is known (spec 0049)",
 	"attachment_deletions":  "S3 keys of deleted files, swept without a company so a deleted company's files go too; the key names its company (spec 0029)",
 	"ops_status":            "what backup.sh reports about the whole installation (spec 0047)",
 	"ops_alerts":            "state of the operator checks of the installation, no company data (spec 0047)",

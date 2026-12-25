@@ -89,6 +89,7 @@ import type {
   CreateContactRequest,
   CreateInboxRequest,
   CreateInvitationRequest,
+  CreateKnowledgeCategoryRequest,
   CreateKnowledgeSourceRequest,
   CreateMacroRequest,
   CreateReplyRequest,
@@ -120,6 +121,7 @@ import type {
   GetReportsSummaryParams,
   GetReportsTeamsParams,
   Health,
+  HelpCenter,
   Inbox,
   InboxAutoReplies,
   InboxCsat,
@@ -131,9 +133,12 @@ import type {
   InvitationList,
   InvitationPreview,
   InvitationTokenRequest,
+  KnowledgeCategory,
+  KnowledgeCategoryList,
   KnowledgeSearchResult,
   KnowledgeSource,
   KnowledgeSourceList,
+  KnowledgeSourceStats,
   ListAttributesParams,
   ListAutomationRunsParams,
   ListContactHistoryParams,
@@ -181,6 +186,7 @@ import type {
   NoteRequest,
   NotificationPage,
   NotificationPreferences,
+  OrderKnowledgeCategoriesRequest,
   Passkey,
   PasskeyAnswer,
   PasskeyList,
@@ -211,6 +217,7 @@ import type {
   SSODiscoverRequest,
   SSORedirect,
   SSOTenantLogin,
+  SaveHelpCenterRequest,
   SavedView,
   SavedViewList,
   SearchContactList,
@@ -265,6 +272,7 @@ import type {
   UpdateContactRequest,
   UpdateInboxMemberRequest,
   UpdateInboxRequest,
+  UpdateKnowledgeCategoryRequest,
   UpdateKnowledgeSourceRequest,
   UpdateMacroRequest,
   UpdateMeRequest,
@@ -275,6 +283,7 @@ import type {
   UpdateViewRequest,
   UpdateWebhookRequest,
   UploadConversationFileBody,
+  UploadHelpCenterLogoBody,
   UploadKnowledgePDFBody,
   UploadedAttachment,
   ValidationFailedResponse,
@@ -15423,7 +15432,7 @@ export const getUpdateKnowledgeSourceUrl = (id: string,) => {
 }
 
 /**
- * Requires X-CSRF-Token and knowledge.manage. A page takes no edits: refresh it. Codes: version_conflict (409), knowledge_limit_reached (422).
+ * Requires X-CSRF-Token and knowledge.manage. A page takes no edits: refresh it. public, category_id and slug place an article or FAQ in the help center (spec 0049): only a published one can be public (public not_published). Codes: version_conflict and slug_taken (409), knowledge_limit_reached (422).
  * @summary Edit, publish or unpublish an article or FAQ
  */
 export const updateKnowledgeSource = async (id: string,
@@ -15757,6 +15766,579 @@ export const searchKnowledge = async (params: SearchKnowledgeParams, options?: P
   {
     ...options,
     method: 'GET'
+
+
+  }
+);}
+
+
+
+export type getKnowledgeSourceStatsResponse200 = {
+  data: KnowledgeSourceStats
+  status: 200
+}
+
+export type getKnowledgeSourceStatsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getKnowledgeSourceStatsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getKnowledgeSourceStatsResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type getKnowledgeSourceStatsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getKnowledgeSourceStatsResponseSuccess = (getKnowledgeSourceStatsResponse200) & {
+  headers: Headers;
+};
+export type getKnowledgeSourceStatsResponseError = (getKnowledgeSourceStatsResponse401 | getKnowledgeSourceStatsResponse403 | getKnowledgeSourceStatsResponse404 | getKnowledgeSourceStatsResponse409) & {
+  headers: Headers;
+};
+
+export type getKnowledgeSourceStatsResponse = (getKnowledgeSourceStatsResponseSuccess | getKnowledgeSourceStatsResponseError)
+
+export const getGetKnowledgeSourceStatsUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/knowledge/sources/${id}/stats`
+}
+
+/**
+ * The last 30 days: one view per reader and day, and the «¿Te sirvió?» votes. Any member who can read the source.
+ * @summary Views and votes of a source in the help center
+ */
+export const getKnowledgeSourceStats = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<getKnowledgeSourceStatsResponse> => {
+
+  return customFetch<getKnowledgeSourceStatsResponse>(getGetKnowledgeSourceStatsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listKnowledgeCategoriesResponse200 = {
+  data: KnowledgeCategoryList
+  status: 200
+}
+
+export type listKnowledgeCategoriesResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listKnowledgeCategoriesResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listKnowledgeCategoriesResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listKnowledgeCategoriesResponseSuccess = (listKnowledgeCategoriesResponse200) & {
+  headers: Headers;
+};
+export type listKnowledgeCategoriesResponseError = (listKnowledgeCategoriesResponse401 | listKnowledgeCategoriesResponse403 | listKnowledgeCategoriesResponse409) & {
+  headers: Headers;
+};
+
+export type listKnowledgeCategoriesResponse = (listKnowledgeCategoriesResponseSuccess | listKnowledgeCategoriesResponseError)
+
+export const getListKnowledgeCategoriesUrl = () => {
+
+
+
+
+  return `/api/v1/knowledge/categories`
+}
+
+/**
+ * In their order, with how many articles and FAQs each has. Any member.
+ * @summary Categories of the help center
+ */
+export const listKnowledgeCategories = async ( options?: Parameters<typeof customFetch>[1]): Promise<listKnowledgeCategoriesResponse> => {
+
+  return customFetch<listKnowledgeCategoriesResponse>(getListKnowledgeCategoriesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createKnowledgeCategoryResponse201 = {
+  data: KnowledgeCategory
+  status: 201
+}
+
+export type createKnowledgeCategoryResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type createKnowledgeCategoryResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type createKnowledgeCategoryResponse409 = {
+  data: ConflictResponse
+  status: 409
+}
+
+export type createKnowledgeCategoryResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type createKnowledgeCategoryResponseSuccess = (createKnowledgeCategoryResponse201) & {
+  headers: Headers;
+};
+export type createKnowledgeCategoryResponseError = (createKnowledgeCategoryResponse401 | createKnowledgeCategoryResponse403 | createKnowledgeCategoryResponse409 | createKnowledgeCategoryResponse422) & {
+  headers: Headers;
+};
+
+export type createKnowledgeCategoryResponse = (createKnowledgeCategoryResponseSuccess | createKnowledgeCategoryResponseError)
+
+export const getCreateKnowledgeCategoryUrl = () => {
+
+
+
+
+  return `/api/v1/knowledge/categories`
+}
+
+/**
+ * Requires X-CSRF-Token and knowledge.manage. Without a slug it is made of the name. At most 100. Codes: slug_taken (409), name taken (422), knowledge_limit_reached (422).
+ * @summary Add a category at the end
+ */
+export const createKnowledgeCategory = async (createKnowledgeCategoryRequest: CreateKnowledgeCategoryRequest, options?: Parameters<typeof customFetch>[1]): Promise<createKnowledgeCategoryResponse> => {
+
+  return customFetch<createKnowledgeCategoryResponse>(getCreateKnowledgeCategoryUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createKnowledgeCategoryRequest)
+  }
+);}
+
+
+
+export type orderKnowledgeCategoriesResponse200 = {
+  data: KnowledgeCategoryList
+  status: 200
+}
+
+export type orderKnowledgeCategoriesResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type orderKnowledgeCategoriesResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type orderKnowledgeCategoriesResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type orderKnowledgeCategoriesResponseSuccess = (orderKnowledgeCategoriesResponse200) & {
+  headers: Headers;
+};
+export type orderKnowledgeCategoriesResponseError = (orderKnowledgeCategoriesResponse401 | orderKnowledgeCategoriesResponse403 | orderKnowledgeCategoriesResponse422) & {
+  headers: Headers;
+};
+
+export type orderKnowledgeCategoriesResponse = (orderKnowledgeCategoriesResponseSuccess | orderKnowledgeCategoriesResponseError)
+
+export const getOrderKnowledgeCategoriesUrl = () => {
+
+
+
+
+  return `/api/v1/knowledge/categories/order`
+}
+
+/**
+ * Requires X-CSRF-Token and knowledge.manage. ids names every category once, in the new order.
+ * @summary Put the categories in an order
+ */
+export const orderKnowledgeCategories = async (orderKnowledgeCategoriesRequest: OrderKnowledgeCategoriesRequest, options?: Parameters<typeof customFetch>[1]): Promise<orderKnowledgeCategoriesResponse> => {
+
+  return customFetch<orderKnowledgeCategoriesResponse>(getOrderKnowledgeCategoriesUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(orderKnowledgeCategoriesRequest)
+  }
+);}
+
+
+
+export type updateKnowledgeCategoryResponse200 = {
+  data: KnowledgeCategory
+  status: 200
+}
+
+export type updateKnowledgeCategoryResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateKnowledgeCategoryResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type updateKnowledgeCategoryResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type updateKnowledgeCategoryResponse409 = {
+  data: ConflictResponse
+  status: 409
+}
+
+export type updateKnowledgeCategoryResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type updateKnowledgeCategoryResponseSuccess = (updateKnowledgeCategoryResponse200) & {
+  headers: Headers;
+};
+export type updateKnowledgeCategoryResponseError = (updateKnowledgeCategoryResponse401 | updateKnowledgeCategoryResponse403 | updateKnowledgeCategoryResponse404 | updateKnowledgeCategoryResponse409 | updateKnowledgeCategoryResponse422) & {
+  headers: Headers;
+};
+
+export type updateKnowledgeCategoryResponse = (updateKnowledgeCategoryResponseSuccess | updateKnowledgeCategoryResponseError)
+
+export const getUpdateKnowledgeCategoryUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/knowledge/categories/${id}`
+}
+
+/**
+ * Requires X-CSRF-Token and knowledge.manage. Codes: version_conflict and slug_taken (409).
+ * @summary Rename a category or change its address
+ */
+export const updateKnowledgeCategory = async (id: string,
+    updateKnowledgeCategoryRequest: UpdateKnowledgeCategoryRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateKnowledgeCategoryResponse> => {
+
+  return customFetch<updateKnowledgeCategoryResponse>(getUpdateKnowledgeCategoryUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateKnowledgeCategoryRequest)
+  }
+);}
+
+
+
+export type deleteKnowledgeCategoryResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteKnowledgeCategoryResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type deleteKnowledgeCategoryResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type deleteKnowledgeCategoryResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type deleteKnowledgeCategoryResponseSuccess = (deleteKnowledgeCategoryResponse204) & {
+  headers: Headers;
+};
+export type deleteKnowledgeCategoryResponseError = (deleteKnowledgeCategoryResponse401 | deleteKnowledgeCategoryResponse403 | deleteKnowledgeCategoryResponse404) & {
+  headers: Headers;
+};
+
+export type deleteKnowledgeCategoryResponse = (deleteKnowledgeCategoryResponseSuccess | deleteKnowledgeCategoryResponseError)
+
+export const getDeleteKnowledgeCategoryUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/knowledge/categories/${id}`
+}
+
+/**
+ * Requires X-CSRF-Token and knowledge.manage. Its articles and FAQs stay, without a category.
+ * @summary Delete a category
+ */
+export const deleteKnowledgeCategory = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<deleteKnowledgeCategoryResponse> => {
+
+  return customFetch<deleteKnowledgeCategoryResponse>(getDeleteKnowledgeCategoryUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type getHelpCenterResponse200 = {
+  data: HelpCenter
+  status: 200
+}
+
+export type getHelpCenterResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getHelpCenterResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getHelpCenterResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getHelpCenterResponseSuccess = (getHelpCenterResponse200) & {
+  headers: Headers;
+};
+export type getHelpCenterResponseError = (getHelpCenterResponse401 | getHelpCenterResponse403 | getHelpCenterResponse409) & {
+  headers: Headers;
+};
+
+export type getHelpCenterResponse = (getHelpCenterResponseSuccess | getHelpCenterResponseError)
+
+export const getGetHelpCenterUrl = () => {
+
+
+
+
+  return `/api/v1/help-center`
+}
+
+/**
+ * Any member (spec 0049). A company that never saved it gets the defaults: off, with an address made of its name (stored false).
+ * @summary The public help center of the company
+ */
+export const getHelpCenter = async ( options?: Parameters<typeof customFetch>[1]): Promise<getHelpCenterResponse> => {
+
+  return customFetch<getHelpCenterResponse>(getGetHelpCenterUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type saveHelpCenterResponse200 = {
+  data: HelpCenter
+  status: 200
+}
+
+export type saveHelpCenterResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type saveHelpCenterResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type saveHelpCenterResponse409 = {
+  data: ConflictResponse
+  status: 409
+}
+
+export type saveHelpCenterResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type saveHelpCenterResponseSuccess = (saveHelpCenterResponse200) & {
+  headers: Headers;
+};
+export type saveHelpCenterResponseError = (saveHelpCenterResponse401 | saveHelpCenterResponse403 | saveHelpCenterResponse409 | saveHelpCenterResponse422) & {
+  headers: Headers;
+};
+
+export type saveHelpCenterResponse = (saveHelpCenterResponseSuccess | saveHelpCenterResponseError)
+
+export const getSaveHelpCenterUrl = () => {
+
+
+
+
+  return `/api/v1/help-center`
+}
+
+/**
+ * Requires X-CSRF-Token and knowledge.manage. A new address keeps the old one redirecting for 90 days. Codes: version_conflict and slug_taken (409); validation_failed (422) with slug reserved or invalid, chat_inbox_id not_found (not a web chat inbox).
+ * @summary Save the help center
+ */
+export const saveHelpCenter = async (saveHelpCenterRequest: SaveHelpCenterRequest, options?: Parameters<typeof customFetch>[1]): Promise<saveHelpCenterResponse> => {
+
+  return customFetch<saveHelpCenterResponse>(getSaveHelpCenterUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(saveHelpCenterRequest)
+  }
+);}
+
+
+
+export type uploadHelpCenterLogoResponse200 = {
+  data: HelpCenter
+  status: 200
+}
+
+export type uploadHelpCenterLogoResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type uploadHelpCenterLogoResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type uploadHelpCenterLogoResponse413 = {
+  data: Problem
+  status: 413
+}
+
+export type uploadHelpCenterLogoResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type uploadHelpCenterLogoResponseSuccess = (uploadHelpCenterLogoResponse200) & {
+  headers: Headers;
+};
+export type uploadHelpCenterLogoResponseError = (uploadHelpCenterLogoResponse401 | uploadHelpCenterLogoResponse403 | uploadHelpCenterLogoResponse413 | uploadHelpCenterLogoResponse422) & {
+  headers: Headers;
+};
+
+export type uploadHelpCenterLogoResponse = (uploadHelpCenterLogoResponseSuccess | uploadHelpCenterLogoResponseError)
+
+export const getUploadHelpCenterLogoUrl = () => {
+
+
+
+
+  return `/api/v1/help-center/logo`
+}
+
+/**
+ * Requires X-CSRF-Token and knowledge.manage. Multipart form: file, a PNG, JPEG or WebP up to 512 KB, told by its bytes. Save the settings first (file save_first otherwise).
+ * @summary Set the logo of the help center
+ */
+export const uploadHelpCenterLogo = async (uploadHelpCenterLogoBody: UploadHelpCenterLogoBody, options?: Parameters<typeof customFetch>[1]): Promise<uploadHelpCenterLogoResponse> => {
+    const formData = new FormData();
+formData.append(`file`, uploadHelpCenterLogoBody.file);
+
+  return customFetch<uploadHelpCenterLogoResponse>(getUploadHelpCenterLogoUrl(),
+  {
+    ...options,
+    method: 'POST'
+    ,
+    body: formData
+  }
+);}
+
+
+
+export type deleteHelpCenterLogoResponse200 = {
+  data: HelpCenter
+  status: 200
+}
+
+export type deleteHelpCenterLogoResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type deleteHelpCenterLogoResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type deleteHelpCenterLogoResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type deleteHelpCenterLogoResponseSuccess = (deleteHelpCenterLogoResponse200) & {
+  headers: Headers;
+};
+export type deleteHelpCenterLogoResponseError = (deleteHelpCenterLogoResponse401 | deleteHelpCenterLogoResponse403 | deleteHelpCenterLogoResponse422) & {
+  headers: Headers;
+};
+
+export type deleteHelpCenterLogoResponse = (deleteHelpCenterLogoResponseSuccess | deleteHelpCenterLogoResponseError)
+
+export const getDeleteHelpCenterLogoUrl = () => {
+
+
+
+
+  return `/api/v1/help-center/logo`
+}
+
+/**
+ * Requires X-CSRF-Token and knowledge.manage.
+ * @summary Remove the logo of the help center
+ */
+export const deleteHelpCenterLogo = async ( options?: Parameters<typeof customFetch>[1]): Promise<deleteHelpCenterLogoResponse> => {
+
+  return customFetch<deleteHelpCenterLogoResponse>(getDeleteHelpCenterLogoUrl(),
+  {
+    ...options,
+    method: 'DELETE'
 
 
   }

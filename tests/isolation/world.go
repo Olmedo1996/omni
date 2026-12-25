@@ -108,6 +108,10 @@ type Company struct {
 	KnowledgeSourceID, KnowledgePageID uuid.UUID
 	// KnowledgePDFID is a PDF kept as a draft (spec 0041 part 3).
 	KnowledgePDFID uuid.UUID
+	// KnowledgeCategoryID is a category of the help center, which holds KnowledgeSourceID,
+	// public at HelpSlug (spec 0049).
+	KnowledgeCategoryID uuid.UUID
+	HelpSlug            string
 	// APIKeyID is an active company API key (spec 0043).
 	APIKeyID uuid.UUID
 	// WebhookID is a paused outgoing webhook with a delivered delivery (WebhookDeliveryID)
@@ -120,7 +124,7 @@ type Company struct {
 
 // IDs are the ids that belong to the company only.
 func (c Company) IDs() []uuid.UUID {
-	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID, c.OffConnectionID, c.OffInboxID, c.OAuthInboxID, c.ContactID, c.NoteID, c.BlockedContactID, c.DeletedContactID, c.ReceiptID, c.FailedReceiptID, c.MessageID, c.ReactedNoteID, c.ConversationID, c.ResolvedConversationID, c.TeamID, c.ReplyID, c.MacroID, c.SSOProviderID, c.SSODraftProviderID, c.SSODomainID, c.SSOPendingDomainID, c.WebchatConnectionID, c.WebchatInboxID, c.VisitorID, c.AttachmentID, c.NotificationID, c.AutomationID, c.SLAPolicyID, c.ConversationSLAID, c.KnowledgeSourceID, c.KnowledgePageID, c.KnowledgePDFID, c.APIKeyID, c.WebhookID, c.WebhookDeliveryID, c.WebhookPendingID, c.AssistantConversationID}
+	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID, c.OffConnectionID, c.OffInboxID, c.OAuthInboxID, c.ContactID, c.NoteID, c.BlockedContactID, c.DeletedContactID, c.ReceiptID, c.FailedReceiptID, c.MessageID, c.ReactedNoteID, c.ConversationID, c.ResolvedConversationID, c.TeamID, c.ReplyID, c.MacroID, c.SSOProviderID, c.SSODraftProviderID, c.SSODomainID, c.SSOPendingDomainID, c.WebchatConnectionID, c.WebchatInboxID, c.VisitorID, c.AttachmentID, c.NotificationID, c.AutomationID, c.SLAPolicyID, c.ConversationSLAID, c.KnowledgeSourceID, c.KnowledgePageID, c.KnowledgePDFID, c.KnowledgeCategoryID, c.APIKeyID, c.WebhookID, c.WebhookDeliveryID, c.WebhookPendingID, c.AssistantConversationID}
 }
 
 // World is the environment of the attacks: A attacks, B is attacked. B is seeded once and

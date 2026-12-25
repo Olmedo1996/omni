@@ -8441,6 +8441,19 @@ paths:
           schema:
             type: string
             maxLength: 200
+        - name: category_id
+          in: query
+          required: false
+          description: Only the articles and FAQs of a category of the help center.
+          schema:
+            type: string
+            format: uuid
+        - name: public
+          in: query
+          required: false
+          description: Only what is (true) or is not (false) in the help center.
+          schema:
+            type: boolean
       responses:
         '200':
           description: The sources.
@@ -8515,7 +8528,7 @@ paths:
     patch:
       operationId: updateKnowledgeSource
       summary: Edit, publish or unpublish an article or FAQ
-      description: 'Requires X-CSRF-Token and knowledge.manage. A page takes no edits: refresh it. Codes: version_conflict (409), knowledge_limit_reached (422).'
+      description: 'Requires X-CSRF-Token and knowledge.manage. A page takes no edits: refresh it. public, category_id and slug place an article or FAQ in the help center (spec 0049): only a published one can be public (public not_published). Codes: version_conflict and slug_taken (409), knowledge_limit_reached (422).'
       tags:
         - knowledge
       parameters:
@@ -8735,6 +8748,275 @@ paths:
           $ref: '#/components/responses/TenantForbidden'
         '409':
           $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /api/v1/knowledge/sources/{id}/stats:
+    get:
+      operationId: getKnowledgeSourceStats
+      summary: Views and votes of a source in the help center
+      description: 'The last 30 days: one view per reader and day, and the «¿Te sirvió?» votes. Any member who can read the source.'
+      tags:
+        - knowledge
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The numbers.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeSourceStats'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+  /api/v1/knowledge/categories:
+    get:
+      operationId: listKnowledgeCategories
+      summary: Categories of the help center
+      description: In their order, with how many articles and FAQs each has. Any member.
+      tags:
+        - knowledge
+      responses:
+        '200':
+          description: The categories.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeCategoryList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+    post:
+      operationId: createKnowledgeCategory
+      summary: Add a category at the end
+      description: 'Requires X-CSRF-Token and knowledge.manage. Without a slug it is made of the name. At most 100. Codes: slug_taken (409), name taken (422), knowledge_limit_reached (422).'
+      tags:
+        - knowledge
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateKnowledgeCategoryRequest'
+      responses:
+        '201':
+          description: The category.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeCategory'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /api/v1/knowledge/categories/order:
+    put:
+      operationId: orderKnowledgeCategories
+      summary: Put the categories in an order
+      description: Requires X-CSRF-Token and knowledge.manage. ids names every category once, in the new order.
+      tags:
+        - knowledge
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderKnowledgeCategoriesRequest'
+      responses:
+        '200':
+          description: The categories in their new order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeCategoryList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /api/v1/knowledge/categories/{id}:
+    patch:
+      operationId: updateKnowledgeCategory
+      summary: Rename a category or change its address
+      description: 'Requires X-CSRF-Token and knowledge.manage. Codes: version_conflict and slug_taken (409).'
+      tags:
+        - knowledge
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateKnowledgeCategoryRequest'
+      responses:
+        '200':
+          description: The category.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KnowledgeCategory'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+    delete:
+      operationId: deleteKnowledgeCategory
+      summary: Delete a category
+      description: Requires X-CSRF-Token and knowledge.manage. Its articles and FAQs stay, without a category.
+      tags:
+        - knowledge
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/help-center:
+    get:
+      operationId: getHelpCenter
+      summary: The public help center of the company
+      description: 'Any member (spec 0049). A company that never saved it gets the defaults: off, with an address made of its name (stored false).'
+      tags:
+        - knowledge
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpCenter'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+    put:
+      operationId: saveHelpCenter
+      summary: Save the help center
+      description: 'Requires X-CSRF-Token and knowledge.manage. A new address keeps the old one redirecting for 90 days. Codes: version_conflict and slug_taken (409); validation_failed (422) with slug reserved or invalid, chat_inbox_id not_found (not a web chat inbox).'
+      tags:
+        - knowledge
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveHelpCenterRequest'
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpCenter'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /api/v1/help-center/logo:
+    post:
+      operationId: uploadHelpCenterLogo
+      summary: Set the logo of the help center
+      description: 'Requires X-CSRF-Token and knowledge.manage. Multipart form: file, a PNG, JPEG or WebP up to 512 KB, told by its bytes. Save the settings first (file save_first otherwise).'
+      tags:
+        - knowledge
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - file
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpCenter'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          description: The body is larger than the logo allows (payload_too_large).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: 'Invalid fields (validation_failed): file not_image, too_large or save_first.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+    delete:
+      operationId: deleteHelpCenterLogo
+      summary: Remove the logo of the help center
+      description: Requires X-CSRF-Token and knowledge.manage.
+      tags:
+        - knowledge
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HelpCenter'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '422':
           $ref: '#/components/responses/ValidationFailed'
   /api/v1/views:
@@ -14271,6 +14553,16 @@ components:
         embedded:
           type: integer
           description: Pieces with an embedding of the company's current model.
+        public:
+          type: boolean
+          description: Shown in the help center while it is published (spec 0049).
+        category_id:
+          type: string
+          format: uuid
+          description: Its category in the help center.
+        slug:
+          type: string
+          description: Its address in the help center, made of the title when it first becomes public.
         created_at:
           type: string
           format: date-time
@@ -14325,6 +14617,17 @@ components:
           maxLength: 100000
         publish:
           type: boolean
+        public:
+          type: boolean
+          description: Show it in the help center; only a published article or FAQ (spec 0049).
+        category_id:
+          type: string
+          maxLength: 36
+          description: The id of its category; an empty string takes it out of its category.
+        slug:
+          type: string
+          maxLength: 120
+          description: 'Its address in the help center: a-z, 0-9 and dashes. The old one redirects.'
         version:
           type: integer
           format: int32
@@ -14366,6 +14669,200 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/KnowledgeMatch'
+    HelpCenter:
+      type: object
+      required:
+        - stored
+        - enabled
+        - slug
+        - name
+        - welcome
+        - color
+        - website_url
+        - noindex
+        - has_logo
+        - version
+      properties:
+        stored:
+          type: boolean
+          description: The company saved it at least once; false are the defaults.
+        enabled:
+          type: boolean
+          description: Off answers 404 on every public page.
+        slug:
+          type: string
+          description: 'The address: /help/{slug} on the panel''s domain.'
+        name:
+          type: string
+        welcome:
+          type: string
+        color:
+          type: string
+          description: '#rrggbb.'
+        website_url:
+          type: string
+          description: 'The company''s site, linked at the foot of the pages; empty: none.'
+        chat_inbox_id:
+          type: string
+          format: uuid
+          description: 'The web chat inbox the «Escribinos» button opens; none: no button.'
+        noindex:
+          type: boolean
+          description: Asks search engines not to index the center.
+        has_logo:
+          type: boolean
+        version:
+          type: integer
+          format: int32
+        updated_at:
+          type: string
+          format: date-time
+    SaveHelpCenterRequest:
+      type: object
+      required:
+        - enabled
+        - slug
+        - name
+        - version
+      properties:
+        enabled:
+          type: boolean
+        slug:
+          type: string
+          maxLength: 40
+          description: 3 to 40 of a-z, 0-9 and dashes, unique in the installation; api, admin, static, assets, widget, help and www are reserved.
+        name:
+          type: string
+          maxLength: 200
+        welcome:
+          type: string
+          maxLength: 1000
+        color:
+          type: string
+          maxLength: 7
+        website_url:
+          type: string
+          maxLength: 500
+        chat_inbox_id:
+          type: string
+          format: uuid
+        noindex:
+          type: boolean
+        version:
+          type: integer
+          format: int32
+          description: The version read; 0 for the first save.
+    KnowledgeCategory:
+      type: object
+      required:
+        - id
+        - name
+        - slug
+        - description
+        - position
+        - version
+        - sources
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        description:
+          type: string
+        position:
+          type: integer
+          format: int32
+        version:
+          type: integer
+          format: int32
+        sources:
+          type: integer
+          description: Articles and FAQs in it, public or not.
+    KnowledgeCategoryList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/KnowledgeCategory'
+    CreateKnowledgeCategoryRequest:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          type: string
+          maxLength: 200
+        slug:
+          type: string
+          maxLength: 80
+        description:
+          type: string
+          maxLength: 1000
+    UpdateKnowledgeCategoryRequest:
+      type: object
+      required:
+        - version
+      properties:
+        name:
+          type: string
+          maxLength: 200
+        slug:
+          type: string
+          maxLength: 80
+        description:
+          type: string
+          maxLength: 1000
+        version:
+          type: integer
+          format: int32
+    OrderKnowledgeCategoriesRequest:
+      type: object
+      required:
+        - ids
+      properties:
+        ids:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+            format: uuid
+    KnowledgeSourceStats:
+      type: object
+      required:
+        - views
+        - 'yes'
+        - 'no'
+        - days
+      properties:
+        views:
+          type: integer
+          description: Readers who opened it, one per day.
+        'yes':
+          type: integer
+        'no':
+          type: integer
+        helpful:
+          type: integer
+          description: Share of yes, 0 to 100; absent without votes.
+        days:
+          type: array
+          items:
+            type: object
+            required:
+              - day
+              - views
+            properties:
+              day:
+                type: string
+                format: date
+              views:
+                type: integer
     ViewType:
       type: string
       description: The list a view filters (spec 0038).

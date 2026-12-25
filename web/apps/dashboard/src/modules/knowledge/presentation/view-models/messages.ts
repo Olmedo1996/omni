@@ -8,6 +8,7 @@ import {
   ForbiddenError,
   LimitError,
   NotFoundError,
+  SlugTakenError,
   UrlTakenError,
   ValidationError,
   VersionConflictError,
@@ -16,6 +17,7 @@ import type { FieldProblem } from '../../domain/knowledge';
 
 const MESSAGES: [new (...args: never[]) => Error, PlainMessageKey][] = [
   [UrlTakenError, msg('knowledge.errors.urlTaken')],
+  [SlugTakenError, msg('knowledge.errors.slugTaken')],
   [LimitError, msg('knowledge.errors.limit')],
   [VersionConflictError, msg('knowledge.errors.versionConflict')],
   [ForbiddenError, msg('knowledge.errors.forbidden')],
@@ -43,7 +45,15 @@ const PDF: Record<string, PlainMessageKey> = {
 
 /** The message of a field's problem. */
 export function fieldMessage(field: string, problem: FieldProblem | string): PlainMessageKey {
+  if (field === 'file' && problem === 'not_image') return msg('knowledge.help.logoNotImage');
+  if (field === 'file' && problem === 'save_first') return msg('knowledge.help.logoSaveFirst');
   if (field === 'file') return PDF[problem] ?? msg('knowledge.pdf.problems.unreadable');
+  if (field === 'slug' && problem === 'reserved') return msg('knowledge.help.slugReserved');
+  if (field === 'slug' && problem === 'invalid') return msg('knowledge.help.slugInvalid');
+  if (field === 'public' && problem === 'not_published') return msg('knowledge.help.notPublished');
+  if (field === 'chat_inbox_id') return msg('knowledge.help.chatInvalid');
+  if (field === 'color') return msg('knowledge.help.colorInvalid');
+  if (field === 'website_url') return msg('knowledge.fields.urlInvalid');
   if (field === 'url')
     return problem === 'required' ? msg('common.fieldErrors.required') : msg('knowledge.fields.urlInvalid');
   if (problem === 'required') return msg('common.fieldErrors.required');

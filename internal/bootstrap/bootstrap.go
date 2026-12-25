@@ -154,6 +154,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	// replies read it back.
 	kb := knowledge.New(knowledge.Deps{
 		Pool: pool, Logger: logger, AI: aim, Jobs: knowledgeJobs(infra.Jobs), AllowPrivateNetwork: cfg.AI.AllowPrivateNetwork,
+		ReaderKey: cfg.RateLimitKey,
 	})
 	aim.UseKnowledge(kb.ForAI())
 	aim.UseAssistant(conv, aiJobs(infra.Jobs)) // spec 0048: the assistant that answers customers
@@ -185,6 +186,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		Identity: ident, Assignments: asg, Files: att,
 	})
 	dl[webchat.Key] = wc.Deliverer()
+	kb.UseWidgets(helpWidgets{webchat: wc})
 	conv.UseVisitors(wc.Visitors())
 	con.UseMergeParts(contactMergeConversations{conversations: conv, inboxes: inb}, contactMergeVisitors{webchat: wc})
 	pusher, err := notificationPusher(cfg)
@@ -242,7 +244,10 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		// Webhooks of providers: no session, no CSRF, no per-IP limit (a provider or the
 		// simulator sends many from one address); the token, the signature, the limit per
 		// connection and a generous limit per IP (it caps token probing) protect them.
-		Public: []func(chi.Router){webhooks, widgetRoutes(cfg, wc, rt, att, limiter), csm.Public(limiter, cfg.TrustedProxies)},
+		Public: []func(chi.Router){webhooks, widgetRoutes(cfg, wc, rt, att, limiter), csm.Public(limiter, cfg.TrustedProxies),
+			kb.Public(knowledge.PublicOptions{
+				Limiter: limiter, TrustedProxies: cfg.TrustedProxies, PublicURL: cfg.Auth.PublicOrigin(), WidgetOrigin: cfg.Widget.Origin(),
+			})},
 	}, ident.Mount, ten.Mount, keys.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, attr.Mount, vws.Mount, aim.Mount, kb.Mount, aut.Mount, srch.Mount, rpt.Mount, slas.Mount, csm.Mount, whk.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount, ntf.Mount,
 		att.Routes(attachmentAccess{conversations: conv}, limiter, cfg.Storage.MapTilesURL)), nil
 }
@@ -350,7 +355,7 @@ func widgetRoutes(cfg config.Config, wc *webchat.Module, rt *realtime.Module, at
 // rateLimits are the policies of every module, for one keyed limiter.
 func rateLimits() map[string]ratelimit.Limit {
 	all := identity.RateLimits()
-	for _, m := range []map[string]ratelimit.Limit{tenancy.RateLimits(), inboxes.RateLimits(), contacts.RateLimits(), attributes.RateLimits(), views.RateLimits(), channels.RateLimits(), sso.RateLimits(), webchat.RateLimits(), attachments.RateLimits(), search.RateLimits(), analytics.RateLimits(), apikeys.RateLimits(), csat.RateLimits()} {
+	for _, m := range []map[string]ratelimit.Limit{tenancy.RateLimits(), inboxes.RateLimits(), contacts.RateLimits(), attributes.RateLimits(), views.RateLimits(), channels.RateLimits(), sso.RateLimits(), webchat.RateLimits(), attachments.RateLimits(), search.RateLimits(), analytics.RateLimits(), apikeys.RateLimits(), csat.RateLimits(), knowledge.RateLimits()} {
 		for k, v := range m {
 			all[k] = v
 		}

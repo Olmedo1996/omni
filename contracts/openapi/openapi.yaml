@@ -478,6 +478,18 @@ paths:
     $ref: "./paths/knowledge.yaml#/sourcePDF"
   /api/v1/knowledge/search:
     $ref: "./paths/knowledge.yaml#/search"
+  /api/v1/knowledge/sources/{id}/stats:
+    $ref: "./paths/knowledge.yaml#/sourceStats"
+  /api/v1/knowledge/categories:
+    $ref: "./paths/knowledge.yaml#/categories"
+  /api/v1/knowledge/categories/order:
+    $ref: "./paths/knowledge.yaml#/categoriesOrder"
+  /api/v1/knowledge/categories/{id}:
+    $ref: "./paths/knowledge.yaml#/category"
+  /api/v1/help-center:
+    $ref: "./paths/knowledge.yaml#/helpCenter"
+  /api/v1/help-center/logo:
+    $ref: "./paths/knowledge.yaml#/helpCenterLogo"
   /api/v1/views:
     $ref: "./paths/views.yaml#/views"
   /api/v1/views/{id}:
@@ -956,6 +968,22 @@ components:
       $ref: "./schemas/knowledge.yaml#/KnowledgeMatch"
     KnowledgeSearchResult:
       $ref: "./schemas/knowledge.yaml#/KnowledgeSearchResult"
+    HelpCenter:
+      $ref: "./schemas/knowledge.yaml#/HelpCenter"
+    SaveHelpCenterRequest:
+      $ref: "./schemas/knowledge.yaml#/SaveHelpCenterRequest"
+    KnowledgeCategory:
+      $ref: "./schemas/knowledge.yaml#/KnowledgeCategory"
+    KnowledgeCategoryList:
+      $ref: "./schemas/knowledge.yaml#/KnowledgeCategoryList"
+    CreateKnowledgeCategoryRequest:
+      $ref: "./schemas/knowledge.yaml#/CreateKnowledgeCategoryRequest"
+    UpdateKnowledgeCategoryRequest:
+      $ref: "./schemas/knowledge.yaml#/UpdateKnowledgeCategoryRequest"
+    OrderKnowledgeCategoriesRequest:
+      $ref: "./schemas/knowledge.yaml#/OrderKnowledgeCategoriesRequest"
+    KnowledgeSourceStats:
+      $ref: "./schemas/knowledge.yaml#/KnowledgeSourceStats"
     ViewType:
       $ref: "./schemas/views.yaml#/ViewType"
     FilterCondition:

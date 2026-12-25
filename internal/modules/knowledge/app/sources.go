@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -24,7 +25,83 @@ type Change struct {
 	Title   *string
 	Body    *string
 	Publish *bool
-	Version int32
+	// Public, Category (with SetCategory; nil takes it out of its category) and Slug place an
+	// article or FAQ in the help center (spec 0049).
+	Public      *bool
+	SetCategory bool
+	Category    *uuid.UUID
+	Slug        *string
+	Version     int32
+}
+
+// helpChange applies the help center fields of c to next, an article or FAQ being saved.
+func (s *Service) helpChange(ctx context.Context, cur domain.Source, next *domain.Source, c Change) error {
+	if c.Public == nil && !c.SetCategory && c.Slug == nil {
+		return nil
+	}
+	if cur.Kind != domain.KindArticle && cur.Kind != domain.KindFAQ {
+		return &domain.ValidationError{Fields: []domain.FieldError{{Field: "public", Code: "kind"}}}
+	}
+	if c.Public != nil {
+		if *c.Public && next.Status != domain.StatusPublished {
+			return &domain.ValidationError{Fields: []domain.FieldError{{Field: "public", Code: "not_published"}}}
+		}
+		next.Public = *c.Public
+	}
+	if c.SetCategory {
+		if c.Category != nil {
+			if _, err := s.d.Repo.LockCategory(ctx, *c.Category); errors.Is(err, domain.ErrNotFound) {
+				return &domain.ValidationError{Fields: []domain.FieldError{{Field: "category_id", Code: "not_found"}}}
+			} else if err != nil {
+				return err
+			}
+		}
+		next.CategoryID = c.Category
+	}
+	slug := next.Slug
+	if c.Slug != nil {
+		slug = strings.TrimSpace(*c.Slug)
+		if code := domain.CheckSlug(slug, domain.MaxSourceSlug); code != "" {
+			return &domain.ValidationError{Fields: []domain.FieldError{{Field: "slug", Code: code}}}
+		}
+		taken, err := s.d.Repo.SourceSlugTaken(ctx, cur.ID, slug)
+		if err != nil {
+			return err
+		}
+		if taken {
+			return domain.ErrSlugTaken
+		}
+	} else if slug == "" && next.Public {
+		var err error
+		if slug, err = s.freeSourceSlug(ctx, cur.ID, next.Title); err != nil {
+			return err
+		}
+	}
+	if slug != cur.Slug && cur.Slug != "" {
+		next.PreviousSlug = cur.Slug
+	}
+	next.Slug = slug
+	return nil
+}
+
+// freeSourceSlug is an address made of title that no other source has, with a number when
+// the plain one is taken.
+func (s *Service) freeSourceSlug(ctx context.Context, id uuid.UUID, title string) (string, error) {
+	base := domain.Slugify(title, domain.MaxSourceSlug)
+	if base == "" {
+		base = "articulo"
+	}
+	for n := 1; n <= 50; n++ {
+		slug := base
+		if n > 1 {
+			slug = domain.WithSuffix(base, n, domain.MaxSourceSlug)
+		}
+		taken, err := s.d.Repo.SourceSlugTaken(ctx, id, slug)
+		if err != nil || !taken {
+			return slug, err
+		}
+	}
+	return domain.WithSuffix(base, int(s.d.IDs.New().ID()%1_000_000), domain.MaxSourceSlug), nil
 }
 
 // currentModel is the company's embedding model, uuid.Nil without one.
@@ -172,6 +249,9 @@ func (s *Service) UpdateSource(ctx context.Context, id uuid.UUID, c Change) (dom
 		next := cur
 		next.Title, next.Body, next.FileName, next.Status = f.Title, f.Body, f.FileName, f.Initial()
 		next.UpdatedBy, next.UpdatedAt = &a.UserID, s.now()
+		if err := s.helpChange(ctx, cur, &next, c); err != nil {
+			return err
+		}
 		if err := s.checkChunks(ctx, next); err != nil {
 			return err
 		}

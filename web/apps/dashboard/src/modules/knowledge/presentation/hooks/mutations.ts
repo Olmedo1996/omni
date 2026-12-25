@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { useContainer } from '@/shared/di/container-context';
 
-import type { WrittenFields } from '../../domain/knowledge';
+import type { HelpCenterFields, WrittenFields } from '../../domain/knowledge';
 import { KNOWLEDGE_KEY } from './queries';
 
 function useDone() {
@@ -66,4 +66,68 @@ export function useRefreshPage() {
   const c = useContainer();
   const done = useDone();
   return useMutation({ mutationFn: (id: string) => c.knowledge.refresh(id), onSettled: done });
+}
+
+/** Places an article or FAQ in the help center (public, category, address). */
+export function usePlaceSource() {
+  const c = useContainer();
+  const done = useDone();
+  return useMutation({
+    mutationFn: (v: {
+      id: string;
+      version: number;
+      change: { public?: boolean; categoryId?: string | null; slug?: string };
+    }) => c.knowledge.place(v.id, v.version, v.change),
+    onSettled: done,
+  });
+}
+
+export function useSaveHelpCenter() {
+  const c = useContainer();
+  const done = useDone();
+  return useMutation({
+    mutationFn: (v: { fields: HelpCenterFields; version: number }) => c.knowledge.saveHelpCenter(v.fields, v.version),
+    onSettled: done,
+  });
+}
+
+/** Sets (file) or removes (null) the logo. */
+export function useHelpCenterLogo() {
+  const c = useContainer();
+  const done = useDone();
+  return useMutation({
+    mutationFn: (file: File | null) => (file ? c.knowledge.uploadLogo(file) : c.knowledge.removeLogo()),
+    onSettled: done,
+  });
+}
+
+export function useCreateCategory() {
+  const c = useContainer();
+  const done = useDone();
+  return useMutation({
+    mutationFn: (v: { name: string; description: string }) => c.knowledge.createCategory(v.name, v.description),
+    onSettled: done,
+  });
+}
+
+export function useUpdateCategory() {
+  const c = useContainer();
+  const done = useDone();
+  return useMutation({
+    mutationFn: (v: { id: string; version: number; change: { name?: string; slug?: string; description?: string } }) =>
+      c.knowledge.updateCategory(v.id, v.version, v.change),
+    onSettled: done,
+  });
+}
+
+export function useRemoveCategory() {
+  const c = useContainer();
+  const done = useDone();
+  return useMutation({ mutationFn: (id: string) => c.knowledge.removeCategory(id), onSettled: done });
+}
+
+export function useOrderCategories() {
+  const c = useContainer();
+  const done = useDone();
+  return useMutation({ mutationFn: (ids: string[]) => c.knowledge.orderCategories(ids), onSettled: done });
 }

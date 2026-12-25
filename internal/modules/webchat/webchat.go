@@ -180,6 +180,12 @@ func (m *Module) Public(d PublicDeps, ws http.Handler) func(chi.Router) {
 // RateLimits are the policies of the widget for the keyed limiter.
 func RateLimits() map[string]ratelimit.Limit { return webchathttp.Limits() }
 
+// WidgetKey is the public key of the widget of an inbox of the company of ctx (the help
+// center's «Escribinos» button, spec 0049); ErrNotFound when the inbox is not a widget.
+func (m *Module) WidgetKey(ctx context.Context, inbox uuid.UUID) (string, error) {
+	return m.svc.WidgetKey(ctx, inbox)
+}
+
 // Panel returns the settings routes of the panel (spec 0028 §7), behind the API
 // middlewares. origin is WIDGET_PUBLIC_URL, empty when the server has none: then the
 // installation answers 503 widget_not_configured.

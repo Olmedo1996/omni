@@ -143,6 +143,13 @@ func (e UploadKnowledgePDFMultipartBodyPublish) Valid() bool {
 	}
 }
 
+// CreateKnowledgeCategoryRequest defines model for CreateKnowledgeCategoryRequest.
+type CreateKnowledgeCategoryRequest struct {
+	Description *string `json:"description,omitempty"`
+	Name        string  `json:"name"`
+	Slug        *string `json:"slug,omitempty"`
+}
+
 // CreateKnowledgeSourceRequest defines model for CreateKnowledgeSourceRequest.
 type CreateKnowledgeSourceRequest struct {
 	// Body Required for articles and FAQs.
@@ -177,6 +184,53 @@ type FieldError struct {
 	Field string `json:"field"`
 }
 
+// HelpCenter defines model for HelpCenter.
+type HelpCenter struct {
+	// ChatInboxId The web chat inbox the «Escribinos» button opens; none: no button.
+	ChatInboxId *openapi_types.UUID `json:"chat_inbox_id,omitempty"`
+
+	// Color #rrggbb.
+	Color string `json:"color"`
+
+	// Enabled Off answers 404 on every public page.
+	Enabled bool   `json:"enabled"`
+	HasLogo bool   `json:"has_logo"`
+	Name    string `json:"name"`
+
+	// Noindex Asks search engines not to index the center.
+	Noindex bool `json:"noindex"`
+
+	// Slug The address: /help/{slug} on the panel's domain.
+	Slug string `json:"slug"`
+
+	// Stored The company saved it at least once; false are the defaults.
+	Stored    bool       `json:"stored"`
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+	Version   int32      `json:"version"`
+
+	// WebsiteUrl The company's site, linked at the foot of the pages; empty: none.
+	WebsiteUrl string `json:"website_url"`
+	Welcome    string `json:"welcome"`
+}
+
+// KnowledgeCategory defines model for KnowledgeCategory.
+type KnowledgeCategory struct {
+	Description string             `json:"description"`
+	Id          openapi_types.UUID `json:"id"`
+	Name        string             `json:"name"`
+	Position    int32              `json:"position"`
+	Slug        string             `json:"slug"`
+
+	// Sources Articles and FAQs in it, public or not.
+	Sources int   `json:"sources"`
+	Version int32 `json:"version"`
+}
+
+// KnowledgeCategoryList defines model for KnowledgeCategoryList.
+type KnowledgeCategoryList struct {
+	Items []KnowledgeCategory `json:"items"`
+}
+
 // KnowledgeKind An article written in omni, a question with its answer, one web page, or the text of a PDF file (spec 0041). A PDF is uploaded with POST /knowledge/sources/pdf, never created as JSON.
 type KnowledgeKind string
 
@@ -208,6 +262,9 @@ type KnowledgeSource struct {
 	// Body The text of an article, the answer of a FAQ, or the text taken from a page. Lists bring its first 300 characters.
 	Body string `json:"body"`
 
+	// CategoryId Its category in the help center.
+	CategoryId *openapi_types.UUID `json:"category_id,omitempty"`
+
 	// Chunks Pieces the source was cut into.
 	Chunks    int       `json:"chunks"`
 	CreatedAt time.Time `json:"created_at"`
@@ -225,6 +282,12 @@ type KnowledgeSource struct {
 
 	// Kind An article written in omni, a question with its answer, one web page, or the text of a PDF file (spec 0041). A PDF is uploaded with POST /knowledge/sources/pdf, never created as JSON.
 	Kind KnowledgeKind `json:"kind"`
+
+	// Public Shown in the help center while it is published (spec 0049).
+	Public *bool `json:"public,omitempty"`
+
+	// Slug Its address in the help center, made of the title when it first becomes public.
+	Slug *string `json:"slug,omitempty"`
 
 	// Status Articles, FAQs and PDFs are draft or published; pages are fetching, ready or failed. Only published and ready sources reach searches and the AI.
 	Status KnowledgeStatus `json:"status"`
@@ -249,8 +312,29 @@ type KnowledgeSourceList struct {
 	Semantic bool `json:"semantic"`
 }
 
+// KnowledgeSourceStats defines model for KnowledgeSourceStats.
+type KnowledgeSourceStats struct {
+	Days []struct {
+		Day   openapi_types.Date `json:"day"`
+		Views int                `json:"views"`
+	} `json:"days"`
+
+	// Helpful Share of yes, 0 to 100; absent without votes.
+	Helpful *int `json:"helpful,omitempty"`
+	No      int  `json:"no"`
+
+	// Views Readers who opened it, one per day.
+	Views int `json:"views"`
+	Yes   int `json:"yes"`
+}
+
 // KnowledgeStatus Articles, FAQs and PDFs are draft or published; pages are fetching, ready or failed. Only published and ready sources reach searches and the AI.
 type KnowledgeStatus string
+
+// OrderKnowledgeCategoriesRequest defines model for OrderKnowledgeCategoriesRequest.
+type OrderKnowledgeCategoriesRequest struct {
+	Ids []openapi_types.UUID `json:"ids"`
+}
 
 // Problem RFC 9457 problem details. Every API error uses it. Clients translate by `code`, never
 // by `title` or `detail`. Generic codes: bad_request (400), validation_failed (422),
@@ -304,11 +388,45 @@ type Problem struct {
 	Type string `json:"type"`
 }
 
+// SaveHelpCenterRequest defines model for SaveHelpCenterRequest.
+type SaveHelpCenterRequest struct {
+	ChatInboxId *openapi_types.UUID `json:"chat_inbox_id,omitempty"`
+	Color       *string             `json:"color,omitempty"`
+	Enabled     bool                `json:"enabled"`
+	Name        string              `json:"name"`
+	Noindex     *bool               `json:"noindex,omitempty"`
+
+	// Slug 3 to 40 of a-z, 0-9 and dashes, unique in the installation; api, admin, static, assets, widget, help and www are reserved.
+	Slug string `json:"slug"`
+
+	// Version The version read; 0 for the first save.
+	Version    int32   `json:"version"`
+	WebsiteUrl *string `json:"website_url,omitempty"`
+	Welcome    *string `json:"welcome,omitempty"`
+}
+
+// UpdateKnowledgeCategoryRequest defines model for UpdateKnowledgeCategoryRequest.
+type UpdateKnowledgeCategoryRequest struct {
+	Description *string `json:"description,omitempty"`
+	Name        *string `json:"name,omitempty"`
+	Slug        *string `json:"slug,omitempty"`
+	Version     int32   `json:"version"`
+}
+
 // UpdateKnowledgeSourceRequest defines model for UpdateKnowledgeSourceRequest.
 type UpdateKnowledgeSourceRequest struct {
-	Body    *string `json:"body,omitempty"`
-	Publish *bool   `json:"publish,omitempty"`
-	Title   *string `json:"title,omitempty"`
+	Body *string `json:"body,omitempty"`
+
+	// CategoryId The id of its category; an empty string takes it out of its category.
+	CategoryId *string `json:"category_id,omitempty"`
+
+	// Public Show it in the help center; only a published article or FAQ (spec 0049).
+	Public  *bool `json:"public,omitempty"`
+	Publish *bool `json:"publish,omitempty"`
+
+	// Slug Its address in the help center: a-z, 0-9 and dashes. The old one redirects.
+	Slug  *string `json:"slug,omitempty"`
+	Title *string `json:"title,omitempty"`
 
 	// Version The version read; another one answers 409 version_conflict.
 	Version int32 `json:"version"`
@@ -378,6 +496,11 @@ type Unauthorized = Problem
 // (for example identity.email_taken).
 type ValidationFailed = Problem
 
+// UploadHelpCenterLogoMultipartBody defines body for UploadHelpCenterLogo for multipart/form-data ContentType.
+type UploadHelpCenterLogoMultipartBody struct {
+	File openapi_types.File `json:"file"`
+}
+
 // SearchKnowledgeParams defines parameters for SearchKnowledge.
 type SearchKnowledgeParams struct {
 	// Q The question. Cut to 200 characters.
@@ -391,6 +514,12 @@ type ListKnowledgeSourcesParams struct {
 
 	// Q Part of the title or the address.
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
+
+	// CategoryId Only the articles and FAQs of a category of the help center.
+	CategoryId *openapi_types.UUID `form:"category_id,omitempty" json:"category_id,omitempty"`
+
+	// Public Only what is (true) or is not (false) in the help center.
+	Public *bool `form:"public,omitempty" json:"public,omitempty"`
 }
 
 // UploadKnowledgePDFMultipartBody defines body for UploadKnowledgePDF for multipart/form-data ContentType.
@@ -409,6 +538,21 @@ type ReplaceKnowledgePDFMultipartBody struct {
 	Version string             `json:"version"`
 }
 
+// SaveHelpCenterJSONRequestBody defines body for SaveHelpCenter for application/json ContentType.
+type SaveHelpCenterJSONRequestBody = SaveHelpCenterRequest
+
+// UploadHelpCenterLogoMultipartRequestBody defines body for UploadHelpCenterLogo for multipart/form-data ContentType.
+type UploadHelpCenterLogoMultipartRequestBody UploadHelpCenterLogoMultipartBody
+
+// CreateKnowledgeCategoryJSONRequestBody defines body for CreateKnowledgeCategory for application/json ContentType.
+type CreateKnowledgeCategoryJSONRequestBody = CreateKnowledgeCategoryRequest
+
+// OrderKnowledgeCategoriesJSONRequestBody defines body for OrderKnowledgeCategories for application/json ContentType.
+type OrderKnowledgeCategoriesJSONRequestBody = OrderKnowledgeCategoriesRequest
+
+// UpdateKnowledgeCategoryJSONRequestBody defines body for UpdateKnowledgeCategory for application/json ContentType.
+type UpdateKnowledgeCategoryJSONRequestBody = UpdateKnowledgeCategoryRequest
+
 // CreateKnowledgeSourceJSONRequestBody defines body for CreateKnowledgeSource for application/json ContentType.
 type CreateKnowledgeSourceJSONRequestBody = CreateKnowledgeSourceRequest
 
@@ -423,6 +567,33 @@ type ReplaceKnowledgePDFMultipartRequestBody ReplaceKnowledgePDFMultipartBody
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// GetHelpCenter The public help center of the company
+	// (GET /api/v1/help-center)
+	GetHelpCenter(w http.ResponseWriter, r *http.Request)
+	// SaveHelpCenter Save the help center
+	// (PUT /api/v1/help-center)
+	SaveHelpCenter(w http.ResponseWriter, r *http.Request)
+	// DeleteHelpCenterLogo Remove the logo of the help center
+	// (DELETE /api/v1/help-center/logo)
+	DeleteHelpCenterLogo(w http.ResponseWriter, r *http.Request)
+	// UploadHelpCenterLogo Set the logo of the help center
+	// (POST /api/v1/help-center/logo)
+	UploadHelpCenterLogo(w http.ResponseWriter, r *http.Request)
+	// ListKnowledgeCategories Categories of the help center
+	// (GET /api/v1/knowledge/categories)
+	ListKnowledgeCategories(w http.ResponseWriter, r *http.Request)
+	// CreateKnowledgeCategory Add a category at the end
+	// (POST /api/v1/knowledge/categories)
+	CreateKnowledgeCategory(w http.ResponseWriter, r *http.Request)
+	// OrderKnowledgeCategories Put the categories in an order
+	// (PUT /api/v1/knowledge/categories/order)
+	OrderKnowledgeCategories(w http.ResponseWriter, r *http.Request)
+	// DeleteKnowledgeCategory Delete a category
+	// (DELETE /api/v1/knowledge/categories/{id})
+	DeleteKnowledgeCategory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// UpdateKnowledgeCategory Rename a category or change its address
+	// (PATCH /api/v1/knowledge/categories/{id})
+	UpdateKnowledgeCategory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// SearchKnowledge Search the knowledge base
 	// (GET /api/v1/knowledge/search)
 	SearchKnowledge(w http.ResponseWriter, r *http.Request, params SearchKnowledgeParams)
@@ -450,10 +621,67 @@ type ServerInterface interface {
 	// RefreshKnowledgeSource Fetch a web page again
 	// (POST /api/v1/knowledge/sources/{id}/refresh)
 	RefreshKnowledgeSource(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// GetKnowledgeSourceStats Views and votes of a source in the help center
+	// (GET /api/v1/knowledge/sources/{id}/stats)
+	GetKnowledgeSourceStats(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 type Unimplemented struct{}
+
+// GetHelpCenter The public help center of the company
+// (GET /api/v1/help-center)
+func (_ Unimplemented) GetHelpCenter(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SaveHelpCenter Save the help center
+// (PUT /api/v1/help-center)
+func (_ Unimplemented) SaveHelpCenter(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteHelpCenterLogo Remove the logo of the help center
+// (DELETE /api/v1/help-center/logo)
+func (_ Unimplemented) DeleteHelpCenterLogo(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UploadHelpCenterLogo Set the logo of the help center
+// (POST /api/v1/help-center/logo)
+func (_ Unimplemented) UploadHelpCenterLogo(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListKnowledgeCategories Categories of the help center
+// (GET /api/v1/knowledge/categories)
+func (_ Unimplemented) ListKnowledgeCategories(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateKnowledgeCategory Add a category at the end
+// (POST /api/v1/knowledge/categories)
+func (_ Unimplemented) CreateKnowledgeCategory(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// OrderKnowledgeCategories Put the categories in an order
+// (PUT /api/v1/knowledge/categories/order)
+func (_ Unimplemented) OrderKnowledgeCategories(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteKnowledgeCategory Delete a category
+// (DELETE /api/v1/knowledge/categories/{id})
+func (_ Unimplemented) DeleteKnowledgeCategory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateKnowledgeCategory Rename a category or change its address
+// (PATCH /api/v1/knowledge/categories/{id})
+func (_ Unimplemented) UpdateKnowledgeCategory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // SearchKnowledge Search the knowledge base
 // (GET /api/v1/knowledge/search)
@@ -509,6 +737,12 @@ func (_ Unimplemented) RefreshKnowledgeSource(w http.ResponseWriter, r *http.Req
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// GetKnowledgeSourceStats Views and votes of a source in the help center
+// (GET /api/v1/knowledge/sources/{id}/stats)
+func (_ Unimplemented) GetKnowledgeSourceStats(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ServerInterfaceWrapper converts contexts to parameters.
 type ServerInterfaceWrapper struct {
 	Handler            ServerInterface
@@ -517,6 +751,156 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// GetHelpCenter operation middleware
+func (siw *ServerInterfaceWrapper) GetHelpCenter(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetHelpCenter(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveHelpCenter operation middleware
+func (siw *ServerInterfaceWrapper) SaveHelpCenter(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveHelpCenter(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteHelpCenterLogo operation middleware
+func (siw *ServerInterfaceWrapper) DeleteHelpCenterLogo(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteHelpCenterLogo(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UploadHelpCenterLogo operation middleware
+func (siw *ServerInterfaceWrapper) UploadHelpCenterLogo(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadHelpCenterLogo(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListKnowledgeCategories operation middleware
+func (siw *ServerInterfaceWrapper) ListKnowledgeCategories(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListKnowledgeCategories(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateKnowledgeCategory operation middleware
+func (siw *ServerInterfaceWrapper) CreateKnowledgeCategory(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateKnowledgeCategory(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// OrderKnowledgeCategories operation middleware
+func (siw *ServerInterfaceWrapper) OrderKnowledgeCategories(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.OrderKnowledgeCategories(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteKnowledgeCategory operation middleware
+func (siw *ServerInterfaceWrapper) DeleteKnowledgeCategory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteKnowledgeCategory(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateKnowledgeCategory operation middleware
+func (siw *ServerInterfaceWrapper) UpdateKnowledgeCategory(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateKnowledgeCategory(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // SearchKnowledge operation middleware
 func (siw *ServerInterfaceWrapper) SearchKnowledge(w http.ResponseWriter, r *http.Request) {
@@ -595,6 +979,32 @@ func (siw *ServerInterfaceWrapper) ListKnowledgeSources(w http.ResponseWriter, r
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "category_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "category_id", r.URL.Query(), &params.CategoryId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "category_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "category_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "public" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "public", r.URL.Query(), &params.Public, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "public"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "public", Err: err})
 		}
 		return
 	}
@@ -768,6 +1178,32 @@ func (siw *ServerInterfaceWrapper) RefreshKnowledgeSource(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// GetKnowledgeSourceStats operation middleware
+func (siw *ServerInterfaceWrapper) GetKnowledgeSourceStats(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetKnowledgeSourceStats(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -909,6 +1345,36 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/knowledge/search", wrapper.SearchKnowledge)
 	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/knowledge/sources/{id}/stats", wrapper.GetKnowledgeSourceStats)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/knowledge/categories", wrapper.ListKnowledgeCategories)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/knowledge/categories", wrapper.CreateKnowledgeCategory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/knowledge/categories/order", wrapper.OrderKnowledgeCategories)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/knowledge/categories/{id}", wrapper.DeleteKnowledgeCategory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/knowledge/categories/{id}", wrapper.UpdateKnowledgeCategory)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/help-center", wrapper.GetHelpCenter)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/help-center", wrapper.SaveHelpCenter)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/help-center/logo", wrapper.DeleteHelpCenterLogo)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/help-center/logo", wrapper.UploadHelpCenterLogo)
+	})
 
 	return r
 }
@@ -928,6 +1394,704 @@ type TenantForbiddenApplicationProblemPlusJSONResponse Problem
 type UnauthorizedApplicationProblemPlusJSONResponse Problem
 
 type ValidationFailedApplicationProblemPlusJSONResponse Problem
+
+type GetHelpCenterRequestObject struct {
+}
+
+type GetHelpCenterResponseObject interface {
+	VisitGetHelpCenterResponse(w http.ResponseWriter) error
+}
+
+type GetHelpCenter200JSONResponse HelpCenter
+
+func (response GetHelpCenter200JSONResponse) VisitGetHelpCenterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHelpCenter401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetHelpCenter401ApplicationProblemPlusJSONResponse) VisitGetHelpCenterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHelpCenter403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetHelpCenter403ApplicationProblemPlusJSONResponse) VisitGetHelpCenterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHelpCenter409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response GetHelpCenter409ApplicationProblemPlusJSONResponse) VisitGetHelpCenterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveHelpCenterRequestObject struct {
+	Body *SaveHelpCenterJSONRequestBody
+}
+
+type SaveHelpCenterResponseObject interface {
+	VisitSaveHelpCenterResponse(w http.ResponseWriter) error
+}
+
+type SaveHelpCenter200JSONResponse HelpCenter
+
+func (response SaveHelpCenter200JSONResponse) VisitSaveHelpCenterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveHelpCenter401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SaveHelpCenter401ApplicationProblemPlusJSONResponse) VisitSaveHelpCenterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveHelpCenter403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SaveHelpCenter403ApplicationProblemPlusJSONResponse) VisitSaveHelpCenterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveHelpCenter409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SaveHelpCenter409ApplicationProblemPlusJSONResponse) VisitSaveHelpCenterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveHelpCenter422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response SaveHelpCenter422ApplicationProblemPlusJSONResponse) VisitSaveHelpCenterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteHelpCenterLogoRequestObject struct {
+}
+
+type DeleteHelpCenterLogoResponseObject interface {
+	VisitDeleteHelpCenterLogoResponse(w http.ResponseWriter) error
+}
+
+type DeleteHelpCenterLogo200JSONResponse HelpCenter
+
+func (response DeleteHelpCenterLogo200JSONResponse) VisitDeleteHelpCenterLogoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteHelpCenterLogo401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteHelpCenterLogo401ApplicationProblemPlusJSONResponse) VisitDeleteHelpCenterLogoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteHelpCenterLogo403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteHelpCenterLogo403ApplicationProblemPlusJSONResponse) VisitDeleteHelpCenterLogoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteHelpCenterLogo422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteHelpCenterLogo422ApplicationProblemPlusJSONResponse) VisitDeleteHelpCenterLogoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadHelpCenterLogoRequestObject struct {
+	Body *multipart.Reader
+}
+
+type UploadHelpCenterLogoResponseObject interface {
+	VisitUploadHelpCenterLogoResponse(w http.ResponseWriter) error
+}
+
+type UploadHelpCenterLogo200JSONResponse HelpCenter
+
+func (response UploadHelpCenterLogo200JSONResponse) VisitUploadHelpCenterLogoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadHelpCenterLogo401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UploadHelpCenterLogo401ApplicationProblemPlusJSONResponse) VisitUploadHelpCenterLogoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadHelpCenterLogo403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UploadHelpCenterLogo403ApplicationProblemPlusJSONResponse) VisitUploadHelpCenterLogoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadHelpCenterLogo413ApplicationProblemPlusJSONResponse Problem
+
+func (response UploadHelpCenterLogo413ApplicationProblemPlusJSONResponse) VisitUploadHelpCenterLogoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadHelpCenterLogo422ApplicationProblemPlusJSONResponse Problem
+
+func (response UploadHelpCenterLogo422ApplicationProblemPlusJSONResponse) VisitUploadHelpCenterLogoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListKnowledgeCategoriesRequestObject struct {
+}
+
+type ListKnowledgeCategoriesResponseObject interface {
+	VisitListKnowledgeCategoriesResponse(w http.ResponseWriter) error
+}
+
+type ListKnowledgeCategories200JSONResponse KnowledgeCategoryList
+
+func (response ListKnowledgeCategories200JSONResponse) VisitListKnowledgeCategoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListKnowledgeCategories401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListKnowledgeCategories401ApplicationProblemPlusJSONResponse) VisitListKnowledgeCategoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListKnowledgeCategories403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListKnowledgeCategories403ApplicationProblemPlusJSONResponse) VisitListKnowledgeCategoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListKnowledgeCategories409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response ListKnowledgeCategories409ApplicationProblemPlusJSONResponse) VisitListKnowledgeCategoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateKnowledgeCategoryRequestObject struct {
+	Body *CreateKnowledgeCategoryJSONRequestBody
+}
+
+type CreateKnowledgeCategoryResponseObject interface {
+	VisitCreateKnowledgeCategoryResponse(w http.ResponseWriter) error
+}
+
+type CreateKnowledgeCategory201JSONResponse KnowledgeCategory
+
+func (response CreateKnowledgeCategory201JSONResponse) VisitCreateKnowledgeCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateKnowledgeCategory401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateKnowledgeCategory401ApplicationProblemPlusJSONResponse) VisitCreateKnowledgeCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateKnowledgeCategory403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateKnowledgeCategory403ApplicationProblemPlusJSONResponse) VisitCreateKnowledgeCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateKnowledgeCategory409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CreateKnowledgeCategory409ApplicationProblemPlusJSONResponse) VisitCreateKnowledgeCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateKnowledgeCategory422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateKnowledgeCategory422ApplicationProblemPlusJSONResponse) VisitCreateKnowledgeCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OrderKnowledgeCategoriesRequestObject struct {
+	Body *OrderKnowledgeCategoriesJSONRequestBody
+}
+
+type OrderKnowledgeCategoriesResponseObject interface {
+	VisitOrderKnowledgeCategoriesResponse(w http.ResponseWriter) error
+}
+
+type OrderKnowledgeCategories200JSONResponse KnowledgeCategoryList
+
+func (response OrderKnowledgeCategories200JSONResponse) VisitOrderKnowledgeCategoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OrderKnowledgeCategories401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response OrderKnowledgeCategories401ApplicationProblemPlusJSONResponse) VisitOrderKnowledgeCategoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OrderKnowledgeCategories403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response OrderKnowledgeCategories403ApplicationProblemPlusJSONResponse) VisitOrderKnowledgeCategoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type OrderKnowledgeCategories422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response OrderKnowledgeCategories422ApplicationProblemPlusJSONResponse) VisitOrderKnowledgeCategoriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteKnowledgeCategoryRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type DeleteKnowledgeCategoryResponseObject interface {
+	VisitDeleteKnowledgeCategoryResponse(w http.ResponseWriter) error
+}
+
+type DeleteKnowledgeCategory204Response struct {
+}
+
+func (response DeleteKnowledgeCategory204Response) VisitDeleteKnowledgeCategoryResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteKnowledgeCategory401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteKnowledgeCategory401ApplicationProblemPlusJSONResponse) VisitDeleteKnowledgeCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteKnowledgeCategory403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteKnowledgeCategory403ApplicationProblemPlusJSONResponse) VisitDeleteKnowledgeCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteKnowledgeCategory404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteKnowledgeCategory404ApplicationProblemPlusJSONResponse) VisitDeleteKnowledgeCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateKnowledgeCategoryRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *UpdateKnowledgeCategoryJSONRequestBody
+}
+
+type UpdateKnowledgeCategoryResponseObject interface {
+	VisitUpdateKnowledgeCategoryResponse(w http.ResponseWriter) error
+}
+
+type UpdateKnowledgeCategory200JSONResponse KnowledgeCategory
+
+func (response UpdateKnowledgeCategory200JSONResponse) VisitUpdateKnowledgeCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateKnowledgeCategory401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateKnowledgeCategory401ApplicationProblemPlusJSONResponse) VisitUpdateKnowledgeCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateKnowledgeCategory403ApplicationProblemPlusJSONResponse struct {
+	ForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateKnowledgeCategory403ApplicationProblemPlusJSONResponse) VisitUpdateKnowledgeCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateKnowledgeCategory404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateKnowledgeCategory404ApplicationProblemPlusJSONResponse) VisitUpdateKnowledgeCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateKnowledgeCategory409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateKnowledgeCategory409ApplicationProblemPlusJSONResponse) VisitUpdateKnowledgeCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateKnowledgeCategory422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateKnowledgeCategory422ApplicationProblemPlusJSONResponse) VisitUpdateKnowledgeCategoryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type SearchKnowledgeRequestObject struct {
 	Params SearchKnowledgeParams
@@ -1739,8 +2903,121 @@ func (response RefreshKnowledgeSource422ApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
+type GetKnowledgeSourceStatsRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type GetKnowledgeSourceStatsResponseObject interface {
+	VisitGetKnowledgeSourceStatsResponse(w http.ResponseWriter) error
+}
+
+type GetKnowledgeSourceStats200JSONResponse KnowledgeSourceStats
+
+func (response GetKnowledgeSourceStats200JSONResponse) VisitGetKnowledgeSourceStatsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetKnowledgeSourceStats401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetKnowledgeSourceStats401ApplicationProblemPlusJSONResponse) VisitGetKnowledgeSourceStatsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetKnowledgeSourceStats403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetKnowledgeSourceStats403ApplicationProblemPlusJSONResponse) VisitGetKnowledgeSourceStatsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetKnowledgeSourceStats404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetKnowledgeSourceStats404ApplicationProblemPlusJSONResponse) VisitGetKnowledgeSourceStatsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetKnowledgeSourceStats409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response GetKnowledgeSourceStats409ApplicationProblemPlusJSONResponse) VisitGetKnowledgeSourceStatsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// GetHelpCenter The public help center of the company
+	// (GET /api/v1/help-center)
+	GetHelpCenter(ctx context.Context, request GetHelpCenterRequestObject) (GetHelpCenterResponseObject, error)
+	// SaveHelpCenter Save the help center
+	// (PUT /api/v1/help-center)
+	SaveHelpCenter(ctx context.Context, request SaveHelpCenterRequestObject) (SaveHelpCenterResponseObject, error)
+	// DeleteHelpCenterLogo Remove the logo of the help center
+	// (DELETE /api/v1/help-center/logo)
+	DeleteHelpCenterLogo(ctx context.Context, request DeleteHelpCenterLogoRequestObject) (DeleteHelpCenterLogoResponseObject, error)
+	// UploadHelpCenterLogo Set the logo of the help center
+	// (POST /api/v1/help-center/logo)
+	UploadHelpCenterLogo(ctx context.Context, request UploadHelpCenterLogoRequestObject) (UploadHelpCenterLogoResponseObject, error)
+	// ListKnowledgeCategories Categories of the help center
+	// (GET /api/v1/knowledge/categories)
+	ListKnowledgeCategories(ctx context.Context, request ListKnowledgeCategoriesRequestObject) (ListKnowledgeCategoriesResponseObject, error)
+	// CreateKnowledgeCategory Add a category at the end
+	// (POST /api/v1/knowledge/categories)
+	CreateKnowledgeCategory(ctx context.Context, request CreateKnowledgeCategoryRequestObject) (CreateKnowledgeCategoryResponseObject, error)
+	// OrderKnowledgeCategories Put the categories in an order
+	// (PUT /api/v1/knowledge/categories/order)
+	OrderKnowledgeCategories(ctx context.Context, request OrderKnowledgeCategoriesRequestObject) (OrderKnowledgeCategoriesResponseObject, error)
+	// DeleteKnowledgeCategory Delete a category
+	// (DELETE /api/v1/knowledge/categories/{id})
+	DeleteKnowledgeCategory(ctx context.Context, request DeleteKnowledgeCategoryRequestObject) (DeleteKnowledgeCategoryResponseObject, error)
+	// UpdateKnowledgeCategory Rename a category or change its address
+	// (PATCH /api/v1/knowledge/categories/{id})
+	UpdateKnowledgeCategory(ctx context.Context, request UpdateKnowledgeCategoryRequestObject) (UpdateKnowledgeCategoryResponseObject, error)
 	// SearchKnowledge Search the knowledge base
 	// (GET /api/v1/knowledge/search)
 	SearchKnowledge(ctx context.Context, request SearchKnowledgeRequestObject) (SearchKnowledgeResponseObject, error)
@@ -1768,6 +3045,9 @@ type StrictServerInterface interface {
 	// RefreshKnowledgeSource Fetch a web page again
 	// (POST /api/v1/knowledge/sources/{id}/refresh)
 	RefreshKnowledgeSource(ctx context.Context, request RefreshKnowledgeSourceRequestObject) (RefreshKnowledgeSourceResponseObject, error)
+	// GetKnowledgeSourceStats Views and votes of a source in the help center
+	// (GET /api/v1/knowledge/sources/{id}/stats)
+	GetKnowledgeSourceStats(ctx context.Context, request GetKnowledgeSourceStatsRequestObject) (GetKnowledgeSourceStatsResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -1810,6 +3090,261 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// GetHelpCenter operation middleware
+func (sh *strictHandler) GetHelpCenter(w http.ResponseWriter, r *http.Request) {
+	var request GetHelpCenterRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetHelpCenter(ctx, request.(GetHelpCenterRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetHelpCenter")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetHelpCenterResponseObject); ok {
+		if err := validResponse.VisitGetHelpCenterResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SaveHelpCenter operation middleware
+func (sh *strictHandler) SaveHelpCenter(w http.ResponseWriter, r *http.Request) {
+	var request SaveHelpCenterRequestObject
+
+	var body SaveHelpCenterJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SaveHelpCenter(ctx, request.(SaveHelpCenterRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SaveHelpCenter")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SaveHelpCenterResponseObject); ok {
+		if err := validResponse.VisitSaveHelpCenterResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteHelpCenterLogo operation middleware
+func (sh *strictHandler) DeleteHelpCenterLogo(w http.ResponseWriter, r *http.Request) {
+	var request DeleteHelpCenterLogoRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteHelpCenterLogo(ctx, request.(DeleteHelpCenterLogoRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteHelpCenterLogo")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteHelpCenterLogoResponseObject); ok {
+		if err := validResponse.VisitDeleteHelpCenterLogoResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UploadHelpCenterLogo operation middleware
+func (sh *strictHandler) UploadHelpCenterLogo(w http.ResponseWriter, r *http.Request) {
+	var request UploadHelpCenterLogoRequestObject
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UploadHelpCenterLogo(ctx, request.(UploadHelpCenterLogoRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UploadHelpCenterLogo")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UploadHelpCenterLogoResponseObject); ok {
+		if err := validResponse.VisitUploadHelpCenterLogoResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListKnowledgeCategories operation middleware
+func (sh *strictHandler) ListKnowledgeCategories(w http.ResponseWriter, r *http.Request) {
+	var request ListKnowledgeCategoriesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListKnowledgeCategories(ctx, request.(ListKnowledgeCategoriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListKnowledgeCategories")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListKnowledgeCategoriesResponseObject); ok {
+		if err := validResponse.VisitListKnowledgeCategoriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateKnowledgeCategory operation middleware
+func (sh *strictHandler) CreateKnowledgeCategory(w http.ResponseWriter, r *http.Request) {
+	var request CreateKnowledgeCategoryRequestObject
+
+	var body CreateKnowledgeCategoryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateKnowledgeCategory(ctx, request.(CreateKnowledgeCategoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateKnowledgeCategory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateKnowledgeCategoryResponseObject); ok {
+		if err := validResponse.VisitCreateKnowledgeCategoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// OrderKnowledgeCategories operation middleware
+func (sh *strictHandler) OrderKnowledgeCategories(w http.ResponseWriter, r *http.Request) {
+	var request OrderKnowledgeCategoriesRequestObject
+
+	var body OrderKnowledgeCategoriesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.OrderKnowledgeCategories(ctx, request.(OrderKnowledgeCategoriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "OrderKnowledgeCategories")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(OrderKnowledgeCategoriesResponseObject); ok {
+		if err := validResponse.VisitOrderKnowledgeCategoriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteKnowledgeCategory operation middleware
+func (sh *strictHandler) DeleteKnowledgeCategory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request DeleteKnowledgeCategoryRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteKnowledgeCategory(ctx, request.(DeleteKnowledgeCategoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteKnowledgeCategory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteKnowledgeCategoryResponseObject); ok {
+		if err := validResponse.VisitDeleteKnowledgeCategoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateKnowledgeCategory operation middleware
+func (sh *strictHandler) UpdateKnowledgeCategory(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request UpdateKnowledgeCategoryRequestObject
+
+	request.Id = id
+
+	var body UpdateKnowledgeCategoryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateKnowledgeCategory(ctx, request.(UpdateKnowledgeCategoryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateKnowledgeCategory")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateKnowledgeCategoryResponseObject); ok {
+		if err := validResponse.VisitUpdateKnowledgeCategoryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // SearchKnowledge operation middleware
@@ -2063,6 +3598,32 @@ func (sh *strictHandler) RefreshKnowledgeSource(w http.ResponseWriter, r *http.R
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RefreshKnowledgeSourceResponseObject); ok {
 		if err := validResponse.VisitRefreshKnowledgeSourceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetKnowledgeSourceStats operation middleware
+func (sh *strictHandler) GetKnowledgeSourceStats(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request GetKnowledgeSourceStatsRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetKnowledgeSourceStats(ctx, request.(GetKnowledgeSourceStatsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetKnowledgeSourceStats")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetKnowledgeSourceStatsResponseObject); ok {
+		if err := validResponse.VisitGetKnowledgeSourceStatsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

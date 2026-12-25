@@ -115,6 +115,12 @@ type Source struct {
 	UpdatedAt time.Time
 	// Chunks and Embedded count its chunks and those embedded with the current model (lists).
 	Chunks, Embedded int
+	// Public says a published article or FAQ is shown in the help center (spec 0049), in
+	// CategoryID, at Slug; PreviousSlug is the address it had before, which redirects.
+	Public       bool
+	CategoryID   *uuid.UUID
+	Slug         string
+	PreviousSlug string
 }
 
 // Errors of the module.

@@ -45,6 +45,9 @@ type Filter struct {
 	Query  string
 	// Live keeps only what agents may read (published articles and FAQs, ready pages).
 	Live bool
+	// Category and Public narrow to a category and to what is (or is not) in the help center.
+	Category *uuid.UUID
+	Public   *bool
 }
 
 // NewChunk is a chunk ready to store.
@@ -94,8 +97,88 @@ type Repository interface {
 	TextSearch(ctx context.Context, query string, limit int) ([]domain.Match, error)
 	// VectorSearch finds chunks of live sources closest to vector, among those embedded with model.
 	VectorSearch(ctx context.Context, model uuid.UUID, vector []float32, limit int) ([]domain.Match, error)
-	// TenantIDs are the companies that have chunks (runs without a company).
+	// TenantIDs are the companies, for the sweeps (runs without a company).
 	TenantIDs(ctx context.Context) ([]uuid.UUID, error)
+
+	HelpRepository
+}
+
+// PublicItem is an article or FAQ of the help center as a list shows it.
+type PublicItem struct {
+	ID         uuid.UUID
+	Kind       domain.Kind
+	Title      string
+	Slug       string
+	CategoryID *uuid.UUID
+	Excerpt    string
+	UpdatedAt  time.Time
+}
+
+// PublicArticle is an article or FAQ of the help center with its text. Current is false when
+// it was found by the address it had before.
+type PublicArticle struct {
+	PublicItem
+	Body    string
+	Current bool
+}
+
+// HelpRepository is the persistence of the help center (spec 0049), in the transaction of ctx.
+type HelpRepository interface {
+	// TenantInfo is the company's name and language.
+	TenantInfo(ctx context.Context) (name, locale string, err error)
+	// HelpCenter reads the settings; domain.ErrNotFound when the company never saved them.
+	HelpCenter(ctx context.Context) (domain.HelpCenter, error)
+	// InsertHelpCenter stores the first settings; domain.ErrVersionConflict when another save
+	// got there first.
+	InsertHelpCenter(ctx context.Context, h domain.HelpCenter) (domain.HelpCenter, error)
+	// UpdateHelpCenter stores h at version (domain.ErrVersionConflict otherwise).
+	UpdateHelpCenter(ctx context.Context, h domain.HelpCenter, version int32) (domain.HelpCenter, error)
+	// ClaimAddress makes slug the company's address and keeps the previous one redirecting
+	// until retire; domain.ErrSlugTaken when another company holds it.
+	ClaimAddress(ctx context.Context, slug string, now, retire time.Time) error
+	// SetLogo stores the logo (nil data removes it).
+	SetLogo(ctx context.Context, data []byte, contentType string, by *uuid.UUID, now time.Time) error
+	// Logo reads the logo; domain.ErrNotFound without one.
+	Logo(ctx context.Context) (data []byte, contentType string, at time.Time, err error)
+	// ResolveAddress runs without a company: the company of an address and its current
+	// address (the same, or the new one of an old address). domain.ErrNotFound when none.
+	ResolveAddress(ctx context.Context, slug string, now time.Time) (tenant uuid.UUID, current string, err error)
+	// PurgeAddresses runs without a company: drops the old addresses whose redirect ran out.
+	PurgeAddresses(ctx context.Context, now time.Time) (int64, error)
+
+	Categories(ctx context.Context) ([]domain.Category, error)
+	CountCategories(ctx context.Context) (int, error)
+	InsertCategory(ctx context.Context, c domain.Category) (domain.Category, error)
+	LockCategory(ctx context.Context, id uuid.UUID) (domain.Category, error)
+	UpdateCategory(ctx context.Context, c domain.Category, version int32) (domain.Category, error)
+	DeleteCategory(ctx context.Context, id uuid.UUID) error
+	OrderCategories(ctx context.Context, ids []uuid.UUID, now time.Time) error
+	CategoryBySlug(ctx context.Context, slug string) (domain.Category, error)
+	// SourceSlugTaken says whether another source has slug as its address or its old one.
+	SourceSlugTaken(ctx context.Context, id uuid.UUID, slug string) (bool, error)
+	CategorySlugTaken(ctx context.Context, id uuid.UUID, slug string) (bool, error)
+
+	// PublicSources are the public articles and FAQs, of a category when one is given.
+	PublicSources(ctx context.Context, category *uuid.UUID) ([]PublicItem, error)
+	// PublicSource is a public article by its address or the one it had before.
+	PublicSource(ctx context.Context, slug string) (PublicArticle, error)
+	MostViewed(ctx context.Context, since time.Time, limit int) ([]PublicItem, error)
+	// PublicTextSearch and PublicVectorSearch are TextSearch and VectorSearch over the public
+	// articles and FAQs only.
+	PublicTextSearch(ctx context.Context, query string, limit int) ([]domain.Match, error)
+	PublicVectorSearch(ctx context.Context, model uuid.UUID, vector []float32, limit int) ([]domain.Match, error)
+	// RecordView and RecordVote count a reader's view and vote of a day, once each.
+	RecordView(ctx context.Context, source uuid.UUID, day time.Time, reader []byte) error
+	RecordVote(ctx context.Context, source uuid.UUID, day time.Time, reader []byte, vote domain.Vote) error
+	SourceStats(ctx context.Context, source uuid.UUID, since time.Time) (domain.Stats, error)
+	PurgeStats(ctx context.Context, before time.Time) (int64, error)
+}
+
+// Widgets is the web chat module: the key the «Escribinos» button opens the chat with.
+type Widgets interface {
+	// WidgetKey is the public key of the widget of an inbox of the company of ctx;
+	// domain.ErrNotFound when the inbox is not a web chat of the company.
+	WidgetKey(ctx context.Context, inbox uuid.UUID) (string, error)
 }
 
 // Embedder is the AI module.
@@ -155,6 +238,10 @@ type Deps struct {
 	PDF       PDFReader
 	Enqueuer  Enqueuer
 	Publisher Publisher
+	// Widgets is the web chat of the «Escribinos» button; nil: no button.
+	Widgets Widgets
+	// ReaderKey keys the hash of a help center reader (domain.Reader).
+	ReaderKey []byte
 	Clock     clock.Clock
 	IDs       id.Generator
 	Logger    *slog.Logger

@@ -39,3 +39,29 @@ export function useKnowledgeSearch(query: string) {
     staleTime: 30_000,
   });
 }
+
+/** The help center settings (spec 0049). */
+export function useHelpCenter() {
+  const c = useContainer();
+  return useQuery({ queryKey: [...KNOWLEDGE_KEY, 'help-center'], queryFn: () => c.knowledge.helpCenter() });
+}
+
+/** The categories of the help center, in their order. */
+export function useCategories() {
+  const c = useContainer();
+  return useQuery({
+    queryKey: [...KNOWLEDGE_KEY, 'categories'],
+    queryFn: () => c.knowledge.categories(),
+    staleTime: 30_000,
+  });
+}
+
+/** The views and votes of a source over the last 30 days. */
+export function useSourceStats(id: string | null) {
+  const c = useContainer();
+  return useQuery({
+    queryKey: [...KNOWLEDGE_KEY, 'stats', id],
+    queryFn: () => c.knowledge.stats(id as string),
+    enabled: id !== null,
+  });
+}

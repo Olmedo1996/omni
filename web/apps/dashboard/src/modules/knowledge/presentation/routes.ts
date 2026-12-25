@@ -7,5 +7,10 @@ export function createKnowledgeRoutes(parent: AnyRoute) {
     path: '/settings/knowledge',
     component: lazyRouteComponent(() => import('./pages/knowledge-page'), 'KnowledgePage'),
   });
-  return [page] as const;
+  const help = createRoute({
+    getParentRoute: () => parent,
+    path: '/settings/knowledge/help-center',
+    component: lazyRouteComponent(() => import('./pages/help-center-page'), 'HelpCenterPage'),
+  });
+  return [page, help] as const;
 }

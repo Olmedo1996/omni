@@ -6,6 +6,7 @@ package knowledge
 import (
 	"context"
 	"log/slog"
+	"net/netip"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
@@ -14,20 +15,26 @@ import (
 
 	"github.com/Olmedo1996/omni/internal/modules/ai"
 	"github.com/Olmedo1996/omni/internal/modules/knowledge/adapters/fetch"
+	"github.com/Olmedo1996/omni/internal/modules/knowledge/adapters/helpweb"
 	knowledgehttp "github.com/Olmedo1996/omni/internal/modules/knowledge/adapters/http"
 	knowledgejobs "github.com/Olmedo1996/omni/internal/modules/knowledge/adapters/jobs"
 	kbpdf "github.com/Olmedo1996/omni/internal/modules/knowledge/adapters/pdf"
 	"github.com/Olmedo1996/omni/internal/modules/knowledge/adapters/postgres"
 	"github.com/Olmedo1996/omni/internal/modules/knowledge/app"
+	"github.com/Olmedo1996/omni/internal/modules/knowledge/domain"
 	"github.com/Olmedo1996/omni/internal/modules/realtime"
 	"github.com/Olmedo1996/omni/internal/modules/tenancy"
 	"github.com/Olmedo1996/omni/internal/platform/clock"
 	"github.com/Olmedo1996/omni/internal/platform/httpx"
 	"github.com/Olmedo1996/omni/internal/platform/id"
 	"github.com/Olmedo1996/omni/internal/platform/jobs"
+	"github.com/Olmedo1996/omni/internal/platform/ratelimit"
 	ptenancy "github.com/Olmedo1996/omni/internal/platform/tenancy"
 	"github.com/Olmedo1996/omni/internal/platform/tx"
 )
+
+// ErrNotFound is what a port answers for something of no company of ctx.
+var ErrNotFound = domain.ErrNotFound
 
 // Inserter queues jobs in the transaction of the context (*jobs.Client).
 type Inserter = knowledgejobs.Inserter
@@ -44,7 +51,9 @@ type Deps struct {
 	AllowPrivateNetwork bool
 	// Fetcher replaces the page reader (tests); nil uses the real one.
 	Fetcher app.Fetcher
-	Clock   clock.Clock
+	// ReaderKey keys the hash that counts a help center reader once a day (RATE_LIMIT_KEY).
+	ReaderKey []byte
+	Clock     clock.Clock
 }
 
 // Module wires the use cases and adapters of the knowledge base.
@@ -68,6 +77,7 @@ func New(d Deps) *Module {
 		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Embedder: d.AI, Fetcher: d.Fetcher,
 		PDF:      kbpdf.Reader{},
 		Enqueuer: knowledgejobs.Enqueuer{Jobs: d.Jobs}, Publisher: publisher{}, Clock: d.Clock, IDs: id.Random{}, Logger: d.Logger,
+		ReaderKey: d.ReaderKey,
 	})}
 }
 
@@ -76,7 +86,7 @@ func (m *Module) Mount(r chi.Router) {
 	r.Group(func(r chi.Router) {
 		r.Use(knowledgehttp.BodyLimit)
 		knowledgehttp.HandlerWithOptions(knowledgehttp.NewStrictHandlerWithOptions(
-			knowledgehttp.NewServer(m.svc), nil, knowledgehttp.StrictHTTPServerOptions{
+			knowledgehttp.NewServer(m.svc, m.svc), nil, knowledgehttp.StrictHTTPServerOptions{
 				RequestErrorHandlerFunc:  httpx.RequestErrorHandler,
 				ResponseErrorHandlerFunc: httpx.ResponseErrorHandler(m.logger),
 			}), knowledgehttp.ChiServerOptions{BaseRouter: r, ErrorHandlerFunc: httpx.RequestErrorHandler})
@@ -86,10 +96,43 @@ func (m *Module) Mount(r chi.Router) {
 // AddWorkers registers the workers of the module.
 func (m *Module) AddWorkers(ws *jobs.Workers) { knowledgejobs.AddWorkers(ws, m.svc, m.logger) }
 
-// PeriodicJobs are the module's scheduled jobs: the hourly embedding sweep.
+// PeriodicJobs are the module's scheduled jobs: the hourly embedding sweep and the daily
+// cleanup of the help center.
 func PeriodicJobs() []*river.PeriodicJob {
-	return []*river.PeriodicJob{knowledgejobs.SweepPeriodicJob()}
+	return []*river.PeriodicJob{knowledgejobs.SweepPeriodicJob(), knowledgejobs.PurgeHelpPeriodicJob()}
 }
+
+// Limiter spends one event of value under a policy (the API's rate limiter).
+type Limiter = helpweb.Limiter
+
+// PublicOptions configure the public pages of the help center.
+type PublicOptions struct {
+	Limiter        Limiter
+	TrustedProxies []netip.Prefix
+	// PublicURL is the panel's origin (APP_PUBLIC_URL); WidgetOrigin serves the web chat.
+	PublicURL, WidgetOrigin string
+}
+
+// Public registers the pages of the help center (/help/{slug}/...), without a session.
+func (m *Module) Public(o PublicOptions) func(chi.Router) {
+	h := &helpweb.Handler{
+		Svc: m.svc, Limiter: o.Limiter, TrustedProxies: o.TrustedProxies, Logger: m.logger, PublicURL: o.PublicURL,
+		WidgetOrigin: o.WidgetOrigin,
+	}
+	return h.Mount
+}
+
+// RateLimits are the policies of the public pages.
+func RateLimits() map[string]ratelimit.Limit { return helpweb.Limits() }
+
+// Widgets is the web chat module: the key «Escribinos» opens the chat with.
+type Widgets = app.Widgets
+
+// UseWidgets connects the web chat module; call it before serving.
+func (m *Module) UseWidgets(w Widgets) { m.svc.UseWidgets(w) }
+
+// PurgeHelp runs the daily cleanup of the help center (tests run it without River).
+func (m *Module) PurgeHelp(ctx context.Context) (int64, error) { return m.svc.PurgeHelp(ctx) }
 
 // Index cuts a source into chunks at its version; it and Fetch, Embed and Sweep run the
 // module's jobs (tests run them without River).

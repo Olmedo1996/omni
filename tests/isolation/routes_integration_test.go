@@ -42,6 +42,11 @@ func TestServedRoutesAreTheContract(t *testing.T) {
 	// The survey page (spec 0042 §7) has no session: the link's token carries the company and
 	// is looked up by its hash inside it; its attacks are in internal/bootstrap.
 	contract = append(contract, "GET /api/public/v1/surveys/{token}", "PUT /api/public/v1/surveys/{token}")
+	// The help center (spec 0049) is HTML for anyone, not JSON for the dashboard. It has no
+	// session: the address carries the company and every read runs inside it; its attacks (an
+	// article of B under A's address) are in internal/bootstrap.
+	contract = append(contract, "GET /help/{slug}", "GET /help/{slug}/c/{category}", "GET /help/{slug}/a/{article}",
+		"POST /help/{slug}/a/{article}/vote", "GET /help/{slug}/search", "GET /help/{slug}/sitemap.xml", "GET /help/{slug}/logo")
 	for _, op := range realContract(t) {
 		contract = append(contract, op.Method+" "+op.Path)
 	}

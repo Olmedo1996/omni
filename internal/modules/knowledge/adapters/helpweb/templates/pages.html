@@ -1,0 +1,103 @@
+{{define "layout"}}<!doctype html>
+<html lang="{{.Lang}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{if .Title}}{{.Title}} · {{end}}{{.Center.Name}}</title>
+{{if .Description}}<meta name="description" content="{{.Description}}">{{end}}
+{{if .NoIndex}}<meta name="robots" content="noindex">{{end}}
+{{if .Canonical}}<link rel="canonical" href="{{.Canonical}}">{{end}}
+<meta name="theme-color" content="{{.Center.Color}}">
+<style nonce="{{.Nonce}}">:root{--brand:{{.Brand}};--on-brand:{{.OnBrand}}}
+{{.CSS}}</style>
+</head>
+<body>
+<a class="skip" href="#main">{{.T.skip}}</a>
+<header class="top">
+<div class="wrap">
+<div class="bar">
+<a class="brand" href="{{if .Base}}{{.Base}}{{else}}#{{end}}">{{if .Center.LogoType}}<img src="{{.Base}}/logo" alt="">{{end}}<span>{{.Center.Name}}</span></a>
+{{if .Center.WebsiteURL}}<a class="site" href="{{.Center.WebsiteURL}}" rel="noopener">{{.T.website}} →</a>{{end}}
+</div>
+{{if not .Base}}{{else if .Hero}}<div class="hero">
+<h1>{{.Center.Name}}</h1>
+{{if .Center.Welcome}}<p>{{.Center.Welcome}}</p>{{end}}
+{{template "search" .}}
+</div>{{else}}<div class="subbar">{{template "search" .}}</div>{{end}}
+</div>
+</header>
+<main id="main"><div class="wrap">
+{{template "content" .}}
+</div></main>
+<footer><div class="wrap">
+<span>© {{.Center.Name}}</span>
+{{if .WidgetKey}}<span class="contact"><span>{{.T.contact}}</span><button type="button" id="omni-chat" hidden>{{.T.write_us}}</button></span>{{end}}
+</div></footer>
+{{if .WidgetKey}}<script nonce="{{.Nonce}}">(function(){var o=window.Omni=window.Omni||{q:[]};["init","open"].forEach(function(m){o[m]=o[m]||function(){o.q.push([m,arguments])}});o.init({key:{{.WidgetKey}},locale:{{.Lang}}});var b=document.getElementById("omni-chat");if(b){b.hidden=false;b.addEventListener("click",function(){window.Omni.open()})}})();</script>
+<script nonce="{{.Nonce}}" src="{{.WidgetOrigin}}/widget/sdk.js" async></script>{{end}}
+</body>
+</html>{{end}}
+
+{{define "search"}}<form class="search" role="search" action="{{.Base}}/search" method="get">
+<label class="skip" for="q">{{.T.search}}</label>
+<input id="q" name="q" type="search" maxlength="200" placeholder="{{.T.search}}" value="{{.Query}}">
+<button type="submit">{{.T.search_button}}</button>
+</form>{{end}}
+
+{{define "items"}}<ul class="list">{{range .}}<li><a href="{{$.Base}}/a/{{.Slug}}">{{.Title}}</a></li>{{end}}</ul>{{end}}
+
+{{define "home-content"}}
+{{if .Page.Popular}}<section aria-labelledby="popular"><h2 id="popular">{{.T.popular}}</h2>
+<div class="card"><ul class="list">{{range .Page.Popular}}<li><a href="{{$.Base}}/a/{{.Slug}}">{{.Title}}</a></li>{{end}}</ul></div></section>{{end}}
+{{if .Page.Categories}}<section aria-labelledby="cats"><h2 id="cats">{{.T.categories}}</h2>
+<div class="grid">{{range .Page.Categories}}<div class="card">
+<h3><a href="{{$.Base}}/c/{{.Category.Slug}}">{{.Category.Name}}</a></h3>
+{{if .Category.Description}}<p class="desc">{{.Category.Description}}</p>{{end}}
+<span class="count">{{.Count}} {{if eq .Count 1}}{{$.T.article}}{{else}}{{$.T.articles}}{{end}}</span>
+<ul class="list">{{range .Items}}<li><a href="{{$.Base}}/a/{{.Slug}}">{{.Title}}</a></li>{{end}}</ul>
+{{if gt .Count (len .Items)}}<a class="more" href="{{$.Base}}/c/{{.Category.Slug}}">{{$.T.see_all}} →</a>{{end}}
+</div>{{end}}</div></section>{{end}}
+{{if .Page.Loose}}<section aria-labelledby="loose"><h2 id="loose">{{if .Page.Categories}}{{.T.others}}{{else}}{{.T.articles_title}}{{end}}</h2>
+<div class="card"><ul class="list">{{range .Page.Loose}}<li><a href="{{$.Base}}/a/{{.Slug}}">{{.Title}}</a></li>{{end}}</ul></div></section>{{end}}
+{{if and (not .Page.Categories) (not .Page.Loose)}}<p class="empty">{{.T.empty_center}}</p>{{end}}
+{{end}}
+
+{{define "category-content"}}
+<nav class="crumbs" aria-label="breadcrumb"><a href="{{.Base}}">{{.T.home}}</a> › <span aria-current="page">{{.Page.Category.Name}}</span></nav>
+<div class="card"><h1 class="title">{{.Page.Category.Name}}</h1>
+{{if .Page.Category.Description}}<p class="desc">{{.Page.Category.Description}}</p>{{end}}
+<ul class="list">{{range .Page.Items}}<li><a href="{{$.Base}}/a/{{.Slug}}">{{.Title}}</a></li>{{end}}</ul></div>
+{{end}}
+
+{{define "article-content"}}
+<nav class="crumbs" aria-label="breadcrumb"><a href="{{.Base}}">{{.T.home}}</a>{{with .Page.Category}} › <a href="{{$.Base}}/c/{{.Slug}}">{{.Name}}</a>{{end}}</nav>
+<div class="layout">
+<article class="doc">
+<h1>{{.Page.Article.Title}}</h1>
+<p class="meta">{{if eq (print .Page.Article.Kind) "faq"}}{{.T.faq}} · {{end}}{{.T.updated}} {{.Updated}}</p>
+<div class="body">{{.Body}}</div>
+<div class="feedback" id="feedback">
+{{if .Voted}}<p role="status" class="note">{{.T.thanks}}</p>{{else}}
+<p>{{.T.helpful}}</p>
+<form method="post" action="{{.Base}}/a/{{.Page.Article.Slug}}/vote"><input type="hidden" name="token" value="{{.Page.VoteToken}}"><input type="hidden" name="vote" value="yes"><button type="submit">{{.T.yes}}</button></form>
+<form method="post" action="{{.Base}}/a/{{.Page.Article.Slug}}/vote"><input type="hidden" name="token" value="{{.Page.VoteToken}}"><input type="hidden" name="vote" value="no"><button type="submit">{{.T.no}}</button></form>
+{{end}}
+</div>
+</article>
+{{if .Page.Related}}<aside class="card" aria-labelledby="related"><h2 id="related" class="small">{{.T.related}}</h2>
+<ul class="list">{{range .Page.Related}}<li><a href="{{$.Base}}/a/{{.Slug}}">{{.Title}}</a></li>{{end}}</ul></aside>{{end}}
+</div>
+{{end}}
+
+{{define "search-content"}}
+<nav class="crumbs" aria-label="breadcrumb"><a href="{{.Base}}">{{.T.home}}</a></nav>
+{{if not .Query}}<p class="empty">{{.T.empty_query}}</p>{{else}}
+<h1 class="title">{{.SearchTitle}}</h1>
+{{if .Page.Results}}<div class="card"><ul class="list results">{{range .Page.Results}}<li><a href="{{$.Base}}/a/{{.Item.Slug}}"><strong>{{.Item.Title}}</strong>{{if .Snippet}}<span>{{.Snippet}}</span>{{end}}</a></li>{{end}}</ul></div>
+{{else}}<p class="empty">{{.T.no_results}}</p>{{end}}{{end}}
+{{end}}
+
+{{define "error-content"}}
+<div class="card"><h1 class="title">{{.ErrTitle}}</h1><p class="desc">{{.ErrText}}</p>
+{{if .Center.Name}}<a class="more" href="{{.Base}}">← {{.T.home}}</a>{{end}}</div>
+{{end}}

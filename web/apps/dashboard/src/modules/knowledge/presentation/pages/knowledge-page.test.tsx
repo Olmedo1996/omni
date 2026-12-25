@@ -49,6 +49,7 @@ function base(role: 'admin' | 'agent') {
     http.get('*/api/v1/inboxes', () => HttpResponse.json({ items: [] })),
     http.get('*/api/v1/teams', () => HttpResponse.json({ items: [] })),
     http.get('*/api/v1/notifications/unread-count', () => HttpResponse.json({ count: 0 })),
+    http.get('*/api/v1/knowledge/categories', () => HttpResponse.json({ items: [] })),
   ];
 }
 
