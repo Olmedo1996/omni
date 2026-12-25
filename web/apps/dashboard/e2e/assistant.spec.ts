@@ -67,4 +67,15 @@ test('an admin sets up the AI assistant, tries it and hands it new conversations
   await page.getByRole('button', { name: 'Nueva regla' }).first().click();
   await choose(page, '1. Acción', 'Atender con IA');
   await expect(page.getByText(/El asistente de IA responde al cliente con la base de conocimiento/)).toBeVisible();
+
+  // What it did: the inbox view of what it attends now, and its tab in the reports.
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
+  const view = page.getByRole('button', { name: 'Atendidas por IA' });
+  await view.click();
+  await expect(view).toHaveAttribute('aria-pressed', 'true');
+  await page.goto('/reports?tab=assistant');
+  await expect(page.getByRole('tab', { name: 'Asistente de IA', selected: true })).toBeVisible();
+  await expect(page.getByText(/La IA no atendió conversaciones|Por qué las traspasó/).first()).toBeVisible();
+  await expect(page.getByLabel('Agente')).toHaveCount(0);
 });

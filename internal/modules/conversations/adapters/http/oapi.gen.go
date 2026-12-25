@@ -1488,6 +1488,9 @@ type ListConversationsParams struct {
 	// Sla Spec 0034. at_risk = only the conversations whose SLA has a target missed or due within 15 minutes that still waits on the company.
 	Sla *ListConversationsParamsSla `form:"sla,omitempty" json:"sla,omitempty"`
 
+	// Assistant Spec 0048. true = only the conversations the AI assistant attends now.
+	Assistant *bool `form:"assistant,omitempty" json:"assistant,omitempty"`
+
 	// Filter Spec 0038. A filter as JSON, {"conditions":[{"field","op","values"}]}: conditions on different fields must all hold, the values of one condition are alternatives. A condition on a custom attribute that no longer exists is left out. At most 15 conditions of 50 values. 422 invalid_filter names the condition in fields (filter.conditions.N) with a reason.
 	Filter *string `form:"filter,omitempty" json:"filter,omitempty"`
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -1900,6 +1903,19 @@ func (siw *ServerInterfaceWrapper) ListConversations(w http.ResponseWriter, r *h
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sla"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sla", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "assistant" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "assistant", r.URL.Query(), &params.Assistant, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "assistant"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assistant", Err: err})
 		}
 		return
 	}

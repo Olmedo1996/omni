@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import { GROUPS, METRICS, PRESETS, type Preset } from '../domain/reports';
 
-const TABS = ['summary', 'agents', 'teams', 'inboxes', 'sla', 'csat'] as const;
+const TABS = ['summary', 'agents', 'teams', 'inboxes', 'sla', 'csat', 'assistant'] as const;
 
 // The range goes in the address as a number (`?range=7`): the router writes a string that looks
 // like a number in quotes (`?range=%227%22`), and a link written by hand would not match.

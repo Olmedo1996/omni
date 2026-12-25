@@ -210,6 +210,13 @@ func (Repo) DeleteSource(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+// HasPendingChunks implements app.Repository.
+func (Repo) HasPendingChunks(ctx context.Context, model uuid.UUID) (bool, error) {
+	return run(ctx, "pending chunks", func(ctx context.Context, q *sqlcgen.Queries, _ pgx.Tx, tenant uuid.UUID) (bool, error) {
+		return q.HasPendingChunks(ctx, sqlcgen.HasPendingChunksParams{TenantID: tenant, Model: model})
+	})
+}
+
 // CountChunks implements app.Repository.
 func (Repo) CountChunks(ctx context.Context, except uuid.UUID) (int, error) {
 	return run(ctx, "count chunks", func(ctx context.Context, q *sqlcgen.Queries, _ pgx.Tx, tenant uuid.UUID) (int, error) {

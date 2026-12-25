@@ -189,6 +189,29 @@ func (q *Queries) GetSource(ctx context.Context, arg GetSourceParams) (GetSource
 	return i, err
 }
 
+const hasPendingChunks = `-- name: HasPendingChunks :one
+SELECT EXISTS (
+    SELECT 1 FROM knowledge_chunks c
+    JOIN knowledge_sources s ON s.tenant_id = c.tenant_id AND s.id = c.source_id
+    WHERE c.tenant_id = $1 AND s.status IN ('published', 'ready')
+      AND c.embedding_model_id IS DISTINCT FROM $2::uuid
+)::boolean AS pending
+`
+
+type HasPendingChunksParams struct {
+	TenantID uuid.UUID
+	Model    uuid.UUID
+}
+
+// Whether the company has chunks of live sources without an embedding of the model: the
+// sweep queues an embedding job only then.
+func (q *Queries) HasPendingChunks(ctx context.Context, arg HasPendingChunksParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasPendingChunks, arg.TenantID, arg.Model)
+	var pending bool
+	err := row.Scan(&pending)
+	return pending, err
+}
+
 const insertSource = `-- name: InsertSource :one
 INSERT INTO knowledge_sources (id, tenant_id, kind, title, body, url, file_name, status, failure, fetched_at, version,
                                created_by, updated_by, created_at, updated_at)

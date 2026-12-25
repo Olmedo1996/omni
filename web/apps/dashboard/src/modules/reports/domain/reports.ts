@@ -189,3 +189,33 @@ export function csvCell(value: string | number | null): string {
 export function toCSV(header: (string | number | null)[], rows: (string | number | null)[][]): string {
   return [header, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
 }
+
+/** Why the AI assistant handed a conversation to the people (spec 0048). */
+export const ASSISTANT_REASONS = [
+  'no_answer',
+  'asked_human',
+  'reply_limit',
+  'ai_unavailable',
+  'window_closed',
+  'no_text',
+] as const;
+export type AssistantReason = (typeof ASSISTANT_REASONS)[number];
+
+/** What the AI assistant did in a range: the attentions that started in it and how they ended. */
+export interface AssistantReport {
+  range: DayRange;
+  timeZone: string;
+  attended: number;
+  handedOff: number;
+  /** From the most frequent; their sum is handedOff. */
+  reasons: { reason: AssistantReason; count: number }[];
+  /** A person answered or stopped it. */
+  takenOver: number;
+  /** Still attended, or ended by a resolution, a snooze or an assignment. */
+  withoutHandoff: number;
+}
+
+/** The share of the attentions, 0 to 100 and rounded; null without attentions. */
+export function shareOf(part: number, total: number): number | null {
+  return total > 0 ? Math.round((part / total) * 100) : null;
+}

@@ -132,6 +132,40 @@ func TestAssistant_AnswersFromTheBaseAndHandsOver(t *testing.T) {
 	none := w.write("cliente-3", "¿Venden tarjetas de regalo?")
 	w.wait("no answer", func() bool { return !w.attended(none) })
 	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM conversation_events WHERE conversation_id = $1 AND kind = 'assistant_handoff' AND reason = 'no_answer'`, none))
+
+	// One more it still attends: the list filter shows only that one, and the report counts
+	// the four attentions of today by how they ended (§9).
+	still := w.write("cliente-4", "¿Hacen envíos?")
+	w.wait("it attends", func() bool { return len(w.assistantMessages(still)) == 1 })
+	list := testkit.Decode[struct {
+		Items []struct {
+			ID string `json:"id"`
+		} `json:"items"`
+	}](t, w.admin.Do(http.MethodGet, "/api/v1/conversations?assistant=true", ""), http.StatusOK)
+	require.Len(t, list.Items, 1)
+	require.Equal(t, still, list.Items[0].ID)
+
+	var zone string
+	require.NoError(t, w.e.DB.Pool.QueryRow(context.Background(), `SELECT time_zone FROM tenants WHERE id = $1`, w.tenant).Scan(&zone))
+	loc, err := time.LoadLocation(zone)
+	require.NoError(t, err)
+	today := time.Now().In(loc).Format(time.DateOnly)
+	type reason struct {
+		Reason string `json:"reason"`
+		Count  int64  `json:"count"`
+	}
+	rep := testkit.Decode[struct {
+		Attended       int64    `json:"attended"`
+		HandedOff      int64    `json:"handed_off"`
+		Reasons        []reason `json:"reasons"`
+		TakenOver      int64    `json:"taken_over"`
+		WithoutHandoff int64    `json:"without_handoff"`
+	}](t, w.admin.Do(http.MethodGet, "/api/v1/reports/assistant?from="+today+"&to="+today, ""), http.StatusOK)
+	require.Equal(t, int64(4), rep.Attended)
+	require.Equal(t, int64(3), rep.HandedOff)
+	require.Equal(t, []reason{{"asked_human", 1}, {"no_answer", 1}, {"reply_limit", 1}}, rep.Reasons)
+	require.Zero(t, rep.TakenOver)
+	require.Equal(t, int64(1), rep.WithoutHandoff)
 }
 
 // TestAssistant_PeopleTakeOver covers what people do while the assistant attends: an agent's

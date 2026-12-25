@@ -53,7 +53,16 @@ El proveedor falso responde como asistente así: si el cliente pide «humano» o
 1. Apaga **Asistente activo** y guarda: un cliente nuevo queda en la cola y el **Historial** de la regla dice «no se pudo (la IA está apagada)».
 2. Con el asistente activo pero el proveedor fallando (`curl -X POST localhost:9095/_fake/fail -d '{"status":500,"code":"server_error"}'`), el cliente recibe el mensaje de traspaso y la línea de tiempo dice «la IA no estaba disponible». Vuelve a la normalidad con `curl -X POST localhost:9095/_fake/fail -d '{}'`.
 
+## Paso 6 · Lo que hizo la IA
+
+1. Con un cliente nuevo que la IA esté atendiendo, ve a la bandeja y pulsa la pestaña **Atendidas por IA**: muestra solo las conversaciones que la IA atiende ahora. Al traspasarla o tomarla, sale de esa pestaña.
+2. Abre **Informes → Asistente de IA** (como admin o supervisor). Con los pasos anteriores verás, para los últimos 30 días:
+   - **Atendidas por IA**: cada vez que empezó a atender una conversación.
+   - **Traspasadas** y, debajo, **Por qué las traspasó** (en el paso 3, «Llegó al tope de respuestas»; en el paso 5, «El proveedor de IA falló»).
+   - **Tomadas por una persona**: las del paso 4 (contestaste o pulsaste Detener).
+   - **Sin traspaso**: las que sigue atendiendo o que terminaron al resolverlas, posponerlas o asignarlas.
+3. Los filtros de bandeja y equipo cambian los números; el de agente no aparece en esta pestaña.
+
 ## Qué falta (llega después)
 
-- Un filtro «Atendidas por IA» en la lista y los números del asistente (atendidas, traspasadas por motivo) en Informes.
 - Herramientas (consultar pedidos, crear tickets), memoria del contacto y resolver solo.

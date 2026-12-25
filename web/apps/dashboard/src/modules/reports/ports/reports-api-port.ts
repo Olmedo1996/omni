@@ -1,4 +1,5 @@
 import type {
+  AssistantReport,
   DayRange,
   Dimension,
   Filters,
@@ -24,4 +25,6 @@ export interface ReportsApiPort {
   series(range: DayRange, filters: Filters, metric: MetricName, group: Group): Promise<Series>;
   table(dimension: Dimension, range: DayRange, business: boolean): Promise<Table>;
   me(range: DayRange, business: boolean): Promise<Summary>;
+  /** The AI assistant's attentions of a range (spec 0048), narrowed to a team or an inbox. */
+  assistant(range: DayRange, teamId?: string, inboxId?: string): Promise<AssistantReport>;
 }

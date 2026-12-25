@@ -50,6 +50,76 @@ func (q *Queries) AgentNames(ctx context.Context, arg AgentNamesParams) ([]Agent
 	return items, nil
 }
 
+const assistantOutcomes = `-- name: AssistantOutcomes :many
+WITH starts AS (
+    SELECT e.conversation_id, e.created_at, e.id
+    FROM conversation_events e
+    JOIN conversations c ON c.tenant_id = e.tenant_id AND c.id = e.conversation_id
+    WHERE e.tenant_id = $1 AND e.kind = 'assistant_started'
+      AND e.created_at >= $2::timestamptz AND e.created_at < $3::timestamptz
+      AND ($4::uuid IS NULL OR c.team_id = $4::uuid)
+      AND ($5::uuid IS NULL OR c.inbox_id = $5::uuid)
+)
+SELECT CASE WHEN n.kind IN ('assistant_handoff', 'assistant_stopped') THEN n.kind ELSE '' END::text AS end_kind,
+       CASE WHEN n.kind IN ('assistant_handoff', 'assistant_stopped') THEN COALESCE(n.reason, '') ELSE '' END::text AS reason,
+       count(*)::bigint AS count
+FROM starts s
+LEFT JOIN LATERAL (
+    SELECT x.kind, x.reason
+    FROM conversation_events x
+    WHERE x.tenant_id = $1 AND x.conversation_id = s.conversation_id
+      AND x.kind IN ('assistant_started', 'assistant_handoff', 'assistant_stopped')
+      AND (x.created_at, x.id) > (s.created_at, s.id)
+    ORDER BY x.created_at, x.id
+    LIMIT 1
+) n ON true
+GROUP BY 1, 2
+`
+
+type AssistantOutcomesParams struct {
+	TenantID uuid.UUID
+	Since    time.Time
+	Until    time.Time
+	TeamID   *uuid.UUID
+	InboxID  *uuid.UUID
+}
+
+type AssistantOutcomesRow struct {
+	EndKind string
+	Reason  string
+	Count   int64
+}
+
+// Spec 0048 §9: each attention of the AI assistant that started in [since, until), by how it
+// ended: the first handoff or stop of the conversation after it, or none (it still attends,
+// or it ended by a resolution, a snooze or an assignment, or started again). end_kind ”
+// means none.
+func (q *Queries) AssistantOutcomes(ctx context.Context, arg AssistantOutcomesParams) ([]AssistantOutcomesRow, error) {
+	rows, err := q.db.Query(ctx, assistantOutcomes,
+		arg.TenantID,
+		arg.Since,
+		arg.Until,
+		arg.TeamID,
+		arg.InboxID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AssistantOutcomesRow
+	for rows.Next() {
+		var i AssistantOutcomesRow
+		if err := rows.Scan(&i.EndKind, &i.Reason, &i.Count); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const companies = `-- name: Companies :many
 SELECT id FROM tenants ORDER BY id
 `

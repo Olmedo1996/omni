@@ -28,13 +28,22 @@ import {
   toCSV,
   todayIn,
 } from '../../domain/reports';
+import { AssistantReportView } from '../components/assistant-report';
 import { BarChart } from '../components/bar-chart';
 import { FilterSelect } from '../components/filter-select';
 import { LiveStrip } from '../components/live-strip';
 import { MetricCard } from '../components/metric-card';
 import { ReportState } from '../components/report-state';
 import { ReportTable } from '../components/report-table';
-import { useLive, useLiveAgents, useLiveTeams, useSeries, useSummary, useTable } from '../hooks/queries';
+import {
+  useAssistantReport,
+  useLive,
+  useLiveAgents,
+  useLiveTeams,
+  useSeries,
+  useSummary,
+  useTable,
+} from '../hooks/queries';
 import { presetOf, type ReportParams, type Tab } from '../routes';
 import { downloadText } from '../view-models/download';
 import { errorText } from '../view-models/errors';
@@ -44,7 +53,7 @@ import { cardsOf, csvName, metricHeader, rowName, tableCSV, valueText } from '..
 loadLazyTexts();
 
 const ANY = 'any';
-const TABS: Tab[] = ['summary', 'agents', 'teams', 'inboxes', 'sla', 'csat'];
+const TABS: Tab[] = ['summary', 'agents', 'teams', 'inboxes', 'sla', 'csat', 'assistant'];
 
 /** The reports screen (spec 0033 §9): live numbers, a range's metrics and tables by dimension. */
 export function ReportsPage() {
@@ -76,6 +85,8 @@ export function ReportsPage() {
   // The SLA tab (spec 0034) takes the inbox, team and agent filters, not business hours.
   // The satisfaction tab (spec 0042) takes the same filters as the SLA one.
   const slaTab = tab === 'sla' || tab === 'csat';
+  // The AI assistant tab (spec 0048) takes the inbox and team filters: the assistant is nobody's.
+  const assistantTab = tab === 'assistant';
   const live = useLive(filters.teamId, filters.inboxId, summaryTab);
   const summary = useSummary(summaryTab ? range : null, filters);
   const series = useSeries(summaryTab ? range : null, filters, metric, group);
@@ -130,7 +141,7 @@ export function ReportsPage() {
             onChange={(v) => set({ group: v as Group })}
           />
         ) : null}
-        {summaryTab || slaTab ? (
+        {summaryTab || slaTab || assistantTab ? (
           <>
             <FilterSelect
               id="report-inbox"
@@ -155,19 +166,21 @@ export function ReportsPage() {
               ]}
               onChange={(v) => set({ team: v === ANY ? undefined : v })}
             />
-            <FilterSelect
-              id="report-agent"
-              label={t('reports.filter.agent')}
-              value={params.agent ?? ANY}
-              options={[
-                { value: ANY, label: t('reports.filter.anyAgent') },
-                ...members.map((m) => ({ value: m.userId, label: m.displayName })),
-              ]}
-              onChange={(v) => set({ agent: v === ANY ? undefined : v })}
-            />
+            {assistantTab ? null : (
+              <FilterSelect
+                id="report-agent"
+                label={t('reports.filter.agent')}
+                value={params.agent ?? ANY}
+                options={[
+                  { value: ANY, label: t('reports.filter.anyAgent') },
+                  ...members.map((m) => ({ value: m.userId, label: m.displayName })),
+                ]}
+                onChange={(v) => set({ agent: v === ANY ? undefined : v })}
+              />
+            )}
           </>
         ) : null}
-        {slaTab ? null : (
+        {slaTab || assistantTab ? null : (
           <label className="flex items-center gap-2 pb-1 text-sm" title={t('reports.filter.businessHint')}>
             <input
               type="checkbox"
@@ -267,6 +280,8 @@ export function ReportsPage() {
             ) : null}
           </section>
         </>
+      ) : assistantTab ? (
+        <AssistantTab range={range} teamId={filters.teamId} inboxId={filters.inboxId} />
       ) : tab === 'csat' ? (
         <CsatReport
           range={range}
@@ -282,6 +297,32 @@ export function ReportsPage() {
         <DimensionTab dimension={tab as Dimension} range={range} business={filters.business} />
       )}
     </div>
+  );
+}
+
+/** The AI assistant tab (spec 0048 §9), with its loading and failure. */
+function AssistantTab({
+  range,
+  teamId,
+  inboxId,
+}: {
+  range: DayRange | null;
+  teamId: string | undefined;
+  inboxId: string | undefined;
+}) {
+  const { t } = useTranslation();
+  const report = useAssistantReport(range, teamId, inboxId);
+  return (
+    <>
+      <ReportState
+        loading={report.isPending}
+        loadingLabel={t('reports.loading')}
+        error={errorText(report.error, t)}
+        retryLabel={t('reports.retry')}
+        onRetry={() => void report.refetch()}
+      />
+      {report.data ? <AssistantReportView report={report.data} /> : null}
+    </>
   );
 }
 

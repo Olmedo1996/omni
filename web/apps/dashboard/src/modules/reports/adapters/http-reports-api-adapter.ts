@@ -4,6 +4,9 @@ import { ApiError, UnauthenticatedError } from '@/shared/http/api-error';
 
 import { RateLimitedError, ReportTimeoutError } from '../domain/errors';
 import {
+  ASSISTANT_REASONS,
+  type AssistantReason,
+  type AssistantReport,
   type Card,
   type CountedBy,
   type DayRange,
@@ -117,6 +120,21 @@ function toSummary(d: Rec): Summary {
   };
 }
 
+export function toAssistantReport(d: Rec): AssistantReport {
+  const reasons = Array.isArray(d.reasons) ? d.reasons.filter(isRec) : [];
+  return {
+    range: toRange(d.range),
+    timeZone: str(d.time_zone),
+    attended: num(d.attended),
+    handedOff: num(d.handed_off),
+    reasons: reasons
+      .filter((x) => (ASSISTANT_REASONS as readonly unknown[]).includes(x.reason))
+      .map((x) => ({ reason: x.reason as AssistantReason, count: num(x.count) })),
+    takenOver: num(d.taken_over),
+    withoutHandoff: num(d.without_handoff),
+  };
+}
+
 const items = (d: Rec): Rec[] => (Array.isArray(d.items) ? d.items.filter(isRec) : []);
 
 /** The reports API over HTTP. */
@@ -185,5 +203,11 @@ export class HttpReportsApiAdapter implements ReportsApiPort {
 
   async me(range: DayRange, business: boolean): Promise<Summary> {
     return toSummary((await read('/me', rangeParams(range, business))) as Rec);
+  }
+  async assistant(range: DayRange, teamId?: string, inboxId?: string): Promise<AssistantReport> {
+    const p = new URLSearchParams({ from: range.from, to: range.to });
+    if (teamId) p.set('team_id', teamId);
+    if (inboxId) p.set('inbox_id', inboxId);
+    return toAssistantReport((await read('/assistant', p)) as Rec);
   }
 }

@@ -253,7 +253,7 @@ func (Repo) List(ctx context.Context, inboxes []uuid.UUID, f app.ListFilter, aft
 	defer cancel()
 	p := sqlcgen.ListConversationsParams{
 		TenantID: tenant, InboxIds: inboxes, Status: string(f.Status),
-		FilterInbox: f.InboxID, FilterContact: f.ContactID,
+		FilterInbox: f.InboxID, FilterContact: f.ContactID, AssistantOnly: f.Assistant,
 		PageSize: int32(limit), //nolint:gosec // limit is bounded by app.MaxPage
 	}
 	switch {

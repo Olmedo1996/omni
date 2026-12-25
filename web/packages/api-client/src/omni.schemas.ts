@@ -3575,6 +3575,37 @@ export interface ReportSummary {
   previous: ReportCard[];
 }
 
+export type ReportAssistantReasonReason = typeof ReportAssistantReasonReason[keyof typeof ReportAssistantReasonReason];
+
+
+export const ReportAssistantReasonReason = {
+  no_answer: 'no_answer',
+  asked_human: 'asked_human',
+  reply_limit: 'reply_limit',
+  ai_unavailable: 'ai_unavailable',
+  window_closed: 'window_closed',
+  no_text: 'no_text',
+} as const;
+
+export interface ReportAssistantReason {
+  reason: ReportAssistantReasonReason;
+  count: number;
+}
+
+/**
+ * What the AI assistant did in a range (spec 0048): the attentions that started in it; handed_off is the sum of reasons; taken_over counts the ones a person answered or stopped; without_handoff the ones that still attend or ended by a resolution, a snooze or an assignment.
+ */
+export interface ReportAssistant {
+  range: ReportRange;
+  time_zone: string;
+  attended: number;
+  handed_off: number;
+  /** From the most frequent. */
+  reasons: ReportAssistantReason[];
+  taken_over: number;
+  without_handoff: number;
+}
+
 export interface ReportPoint {
   start: string;
   count: number;
@@ -5177,6 +5208,8 @@ export type ListConversationsParams = {
   team?: ListConversationsTeam;
   /** Spec 0034. at_risk = only the conversations whose SLA has a target missed or due within 15 minutes that still waits on the company. */
   sla?: ListConversationsSla;
+  /** Spec 0048. true = only the conversations the AI assistant attends now. */
+  assistant?: boolean;
   /**
    * Spec 0038. A filter as JSON, {"conditions":[{"field","op","values"}]}: conditions on different fields must all hold, the values of one condition are alternatives. A condition on a custom attribute that no longer exists is left out. At most 15 conditions of 50 values. 422 invalid_filter names the condition in fields (filter.conditions.N) with a reason.
    * @maxLength 16384
@@ -5486,6 +5519,15 @@ export type GetReportsMeParams = {
   to: string;
   /** Times count only the business hours of each inbox. */
   business_hours?: boolean;
+};
+
+export type GetReportsAssistantParams = {
+  /** First day, YYYY-MM-DD in the company time zone. */
+  from: string;
+  /** Last day, not after today; at most 366 days after from. */
+  to: string;
+  team_id?: string;
+  inbox_id?: string;
 };
 
 export type GetReportsSLAParams = {

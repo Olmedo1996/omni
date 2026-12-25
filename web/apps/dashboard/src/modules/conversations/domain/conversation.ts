@@ -372,7 +372,10 @@ export function mapLinks(l: Location): { osm: string; google: string } {
   };
 }
 
-export type ConversationFilter = 'mine' | 'unassigned' | 'open' | 'resolved' | 'at_risk';
+export type ConversationFilter = 'mine' | 'unassigned' | 'open' | 'resolved' | 'at_risk' | 'assistant';
+
+/** Views of the list without a number on their tab: at risk (spec 0034) and the AI's (spec 0048). */
+export type UncountedFilter = 'at_risk' | 'assistant';
 
 /** What the inbox keeps in its address while one moves between conversations. */
 export interface InboxSearch {
@@ -382,8 +385,8 @@ export interface InboxSearch {
   view?: string;
 }
 
-/** The numbers shown on the tabs; the at-risk view (spec 0034) has none. */
-export type ConversationCounts = Record<Exclude<ConversationFilter, 'at_risk'>, number>;
+/** The numbers shown on the tabs; the at-risk and AI views have none. */
+export type ConversationCounts = Record<Exclude<ConversationFilter, UncountedFilter>, number>;
 
 export interface ConversationPage {
   items: Conversation[];
@@ -440,6 +443,7 @@ export function filterParams(f: ConversationFilter): {
   status?: 'open' | 'resolved';
   assignee?: 'me' | 'unassigned';
   sla?: 'at_risk';
+  assistant?: boolean;
 } {
   switch (f) {
     case 'mine':
@@ -452,6 +456,8 @@ export function filterParams(f: ConversationFilter): {
       return { status: 'resolved' };
     case 'at_risk':
       return { sla: 'at_risk' };
+    case 'assistant':
+      return { assistant: true };
   }
 }
 

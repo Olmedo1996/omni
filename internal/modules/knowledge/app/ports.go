@@ -83,6 +83,8 @@ type Repository interface {
 
 	// CountChunks counts the chunks of the company, leaving out those of a source.
 	CountChunks(ctx context.Context, except uuid.UUID) (int, error)
+	// HasPendingChunks says whether chunks of live sources lack an embedding of model.
+	HasPendingChunks(ctx context.Context, model uuid.UUID) (bool, error)
 	// ReplaceChunks replaces the chunks of a source with those cut from its version; a chunk
 	// whose text did not change keeps its embedding.
 	ReplaceChunks(ctx context.Context, source uuid.UUID, version int32, chunks []NewChunk) error

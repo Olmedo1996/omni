@@ -57,6 +57,16 @@ DELETE FROM knowledge_sources WHERE tenant_id = @tenant_id AND id = @id;
 -- name: CountChunks :one
 SELECT count(*) FROM knowledge_chunks WHERE tenant_id = @tenant_id AND source_id <> @except_source;
 
+-- name: HasPendingChunks :one
+-- Whether the company has chunks of live sources without an embedding of the model: the
+-- sweep queues an embedding job only then.
+SELECT EXISTS (
+    SELECT 1 FROM knowledge_chunks c
+    JOIN knowledge_sources s ON s.tenant_id = c.tenant_id AND s.id = c.source_id
+    WHERE c.tenant_id = @tenant_id AND s.status IN ('published', 'ready')
+      AND c.embedding_model_id IS DISTINCT FROM @model::uuid
+)::boolean AS pending;
+
 -- name: ReplaceChunks :exec
 -- The chunks of a source become those given; a chunk whose text a previous chunk of the
 -- source had keeps that chunk's embedding.

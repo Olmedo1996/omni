@@ -491,3 +491,61 @@ reportsMe:
         $ref: ../responses/errors.yaml#/TooManyRequests
       '503':
         $ref: ../responses/errors.yaml#/ServiceUnavailable
+
+reportsAssistant:
+  get:
+    operationId: getReportsAssistant
+    summary: 'The AI assistant in a range'
+    description: 'The attentions of the AI assistant that started in a range of days of the company and how they ended (spec 0048), from the conversation events. Permission reports.read.'
+    tags:
+    - reports
+    parameters:
+    - name: from
+      in: query
+      required: true
+      description: 'First day, YYYY-MM-DD in the company time zone.'
+      schema:
+        type: string
+        format: date
+    - name: to
+      in: query
+      required: true
+      description: 'Last day, not after today; at most 366 days after from.'
+      schema:
+        type: string
+        format: date
+    - name: team_id
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+    - name: inbox_id
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: 'The report.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/reports.yaml#/ReportAssistant
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        description: 'invalid_range, with the field.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
