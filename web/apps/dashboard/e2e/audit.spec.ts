@@ -30,8 +30,10 @@ test('an admin finds a change in the audit log, filters it and exports it', asyn
   await expect(detail.getByText('read_only')).toBeVisible();
   await expect(detail.getByText(secret)).toHaveCount(0);
   await detail.getByRole('button', { name: 'Cerrar' }).click();
+  await expect(detail).toBeHidden();
 
-  await page.getByLabel('Evento').click();
+  // The detail dialog is titled "Detalle del evento", so the filter is found by its role.
+  await page.getByRole('combobox', { name: 'Evento', exact: true }).click();
   await page.getByRole('option', { name: 'Creó una clave de API' }).click();
   await expect(page).toHaveURL(/action=apikey\.created/);
   await expect(row).toBeVisible();
