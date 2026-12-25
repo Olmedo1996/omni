@@ -8,6 +8,8 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/Olmedo1996/omni/internal/platform/audit"
+
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/apikeys/domain"
@@ -160,7 +162,12 @@ func (s *Service) Create(ctx context.Context, in domain.NewKey) (Listed, domain.
 			return err
 		}
 		out = Listed{Key: k, CreatedByName: names[by], State: k.StateAt(now)}
-		return nil
+		var expires any
+		if k.ExpiresAt != nil {
+			expires = k.ExpiresAt.UTC().Format(time.RFC3339)
+		}
+		return audit.Record(ctx, audit.Event{Action: "apikey.created", TargetType: audit.TargetAPIKey, TargetID: k.ID, TargetLabel: k.Name,
+			Changes: []audit.Change{{Field: "read_only", New: k.ReadOnly}, {Field: "expires_at", New: expires}}})
 	})
 	if err != nil {
 		return Listed{}, "", err
@@ -178,8 +185,15 @@ func (s *Service) Revoke(ctx context.Context, id uuid.UUID) error {
 	}
 	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
 		done, err := s.d.Repo.Revoke(ctx, id, a.UserID, s.now())
-		if err != nil || done {
+		if err != nil {
 			return err
+		}
+		if done {
+			k, err := s.d.Repo.ByID(ctx, id)
+			if err != nil {
+				return err
+			}
+			return audit.Record(ctx, audit.Event{Action: "apikey.revoked", TargetType: audit.TargetAPIKey, TargetID: id, TargetLabel: k.Name})
 		}
 		_, err = s.d.Repo.ByID(ctx, id) // already revoked, or not of this company
 		return err

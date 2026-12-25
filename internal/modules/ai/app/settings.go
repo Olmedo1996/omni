@@ -5,6 +5,8 @@ import (
 	"log/slog"
 	"strings"
 
+	"github.com/Olmedo1996/omni/internal/platform/audit"
+
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/ai/domain"
@@ -21,6 +23,13 @@ func (s *Service) audit(ctx context.Context, a Actor, event string, attrs ...slo
 	}, attrs...)
 	s.d.Logger.LogAttrs(ctx, slog.LevelInfo, "ai event", attrs...)
 }
+
+// providerSkip and modelSkip are the fields the audit log leaves out: ids, the key (recorded
+// only as changed), health and bookkeeping.
+var (
+	providerSkip = []string{"id", "has_key", "key_last4", "last_error", "last_error_at", "last_ok_at", "version", "created_at", "updated_at"}
+	modelSkip    = []string{"id", "provider_id", "version", "created_at", "updated_at"}
+)
 
 // ProviderInput is what an admin gives for a provider. Key nil keeps the stored one; an empty
 // key removes it.
@@ -74,8 +83,14 @@ func (s *Service) CreateProvider(ctx context.Context, in ProviderInput) (domain.
 	var out domain.Provider
 	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
 		var err error
-		out, err = s.d.Repo.InsertProvider(ctx, a.TenantID, p, sealed, s.d.Clock.Now())
-		return err
+		if out, err = s.d.Repo.InsertProvider(ctx, a.TenantID, p, sealed, s.d.Clock.Now()); err != nil {
+			return err
+		}
+		ch := audit.DiffValues(domain.Provider{}, out, providerSkip)
+		if sealed != nil {
+			ch = append(ch, audit.Change{Field: "api_key", Secret: true})
+		}
+		return audit.Record(ctx, audit.Event{Action: "ai.provider_created", TargetType: audit.TargetAIProvider, TargetID: out.ID, TargetLabel: out.Name, Changes: ch})
 	})
 	if err == nil {
 		s.audit(ctx, a, "ai.provider_created", slog.String("provider_id", out.ID.String()), slog.String("kind", string(out.Kind)))
@@ -98,6 +113,7 @@ func (s *Service) UpdateProvider(ctx context.Context, id uuid.UUID, name, baseUR
 		if p.Version != version {
 			return domain.ErrVersion
 		}
+		before := p
 		if name != nil {
 			p.Name = strings.TrimSpace(*name)
 		}
@@ -117,8 +133,17 @@ func (s *Service) UpdateProvider(ctx context.Context, id uuid.UUID, name, baseUR
 		} else if key != nil {
 			p.KeyLast4 = ""
 		}
-		out, err = s.d.Repo.UpdateProvider(ctx, p, key != nil, sealed, version, s.d.Clock.Now())
-		return err
+		if out, err = s.d.Repo.UpdateProvider(ctx, p, key != nil, sealed, version, s.d.Clock.Now()); err != nil {
+			return err
+		}
+		ch := audit.DiffValues(before, out, providerSkip)
+		if key != nil {
+			ch = append(ch, audit.Change{Field: "api_key", Secret: true})
+		}
+		if len(ch) == 0 {
+			return nil
+		}
+		return audit.Record(ctx, audit.Event{Action: "ai.provider_updated", TargetType: audit.TargetAIProvider, TargetID: id, TargetLabel: out.Name, Changes: ch})
 	})
 	if err == nil {
 		s.audit(ctx, a, "ai.provider_updated", slog.String("provider_id", id.String()), slog.Bool("key_changed", key != nil))
@@ -132,7 +157,16 @@ func (s *Service) DeleteProvider(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error { return s.d.Repo.DeleteProvider(ctx, id) })
+	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+		p, _, err := s.d.Repo.GetProvider(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.d.Repo.DeleteProvider(ctx, id); err != nil {
+			return err
+		}
+		return audit.Record(ctx, audit.Event{Action: "ai.provider_deleted", TargetType: audit.TargetAIProvider, TargetID: id, TargetLabel: p.Name})
+	})
 	if err == nil {
 		s.audit(ctx, a, "ai.provider_deleted", slog.String("provider_id", id.String()))
 	}
@@ -278,7 +312,11 @@ func (s *Service) CreateModel(ctx context.Context, in ModelInput) (domain.Model,
 			ID: s.d.IDs.New(), ProviderID: in.ProviderID, Model: in.Model, Purpose: in.Purpose,
 			InputPriceMicros: in.InputPriceMicros, OutputPriceMicros: in.OutputPriceMicros,
 		}, s.d.Clock.Now())
-		return err
+		if err != nil {
+			return err
+		}
+		return audit.Record(ctx, audit.Event{Action: "ai.model_created", TargetType: audit.TargetAIModel, TargetID: out.ID, TargetLabel: out.Model,
+			Changes: audit.DiffValues(domain.Model{}, out, modelSkip)})
 	})
 	if err == nil {
 		s.audit(ctx, a, "ai.model_created", slog.String("model_id", out.ID.String()))
@@ -301,6 +339,7 @@ func (s *Service) UpdateModel(ctx context.Context, id uuid.UUID, name *string, i
 		if m.Version != version {
 			return domain.ErrVersion
 		}
+		before := m
 		if name != nil {
 			m.Model = strings.TrimSpace(*name)
 		}
@@ -313,8 +352,13 @@ func (s *Service) UpdateModel(ctx context.Context, id uuid.UUID, name *string, i
 		if err := validateModel(m.Model, m.Purpose, m.InputPriceMicros, m.OutputPriceMicros); err != nil {
 			return err
 		}
-		out, err = s.d.Repo.UpdateModel(ctx, m, version, s.d.Clock.Now())
-		return err
+		if out, err = s.d.Repo.UpdateModel(ctx, m, version, s.d.Clock.Now()); err != nil {
+			return err
+		}
+		if ch := audit.DiffValues(before, out, modelSkip); len(ch) > 0 {
+			return audit.Record(ctx, audit.Event{Action: "ai.model_updated", TargetType: audit.TargetAIModel, TargetID: id, TargetLabel: out.Model, Changes: ch})
+		}
+		return nil
 	})
 	if err == nil {
 		s.audit(ctx, a, "ai.model_updated", slog.String("model_id", id.String()))
@@ -328,7 +372,16 @@ func (s *Service) DeleteModel(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error { return s.d.Repo.DeleteModel(ctx, id) })
+	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+		m, err := s.d.Repo.GetModel(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.d.Repo.DeleteModel(ctx, id); err != nil {
+			return err
+		}
+		return audit.Record(ctx, audit.Event{Action: "ai.model_deleted", TargetType: audit.TargetAIModel, TargetID: id, TargetLabel: m.Model})
+	})
 	if err == nil {
 		s.audit(ctx, a, "ai.model_deleted", slog.String("model_id", id.String()))
 	}
@@ -392,6 +445,11 @@ func (s *Service) SaveSettings(ctx context.Context, in domain.Settings, version 
 		}
 		if out, err = s.d.Repo.SaveSettings(ctx, a.TenantID, in, version, s.d.Clock.Now()); err != nil {
 			return err
+		}
+		if ch := audit.DiffValues(before, out, []string{"version", "updated_at", "updated_by"}); len(ch) > 0 {
+			if err := audit.Record(ctx, audit.Event{Action: "ai.settings_changed", TargetType: audit.TargetCompany, TargetID: a.TenantID, Changes: ch}); err != nil {
+				return err
+			}
 		}
 		if before.Enabled != out.Enabled || !sameBudget(before.BudgetCents, out.BudgetCents) {
 			return s.d.Publisher.UsageChanged(ctx)
@@ -463,7 +521,21 @@ func (s *Service) PutPrompt(ctx context.Context, key domain.PromptKey, content s
 	}
 	user := a.UserID
 	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
-		return s.d.Repo.PutPrompt(ctx, a.TenantID, Prompt{Key: key, Content: content, UpdatedBy: &user, UpdatedAt: s.d.Clock.Now()})
+		old := domain.DefaultPrompts[key]
+		custom, err := s.d.Repo.Prompts(ctx)
+		if err != nil {
+			return err
+		}
+		for _, p := range custom {
+			if p.Key == key {
+				old = p.Content
+			}
+		}
+		if err := s.d.Repo.PutPrompt(ctx, a.TenantID, Prompt{Key: key, Content: content, UpdatedBy: &user, UpdatedAt: s.d.Clock.Now()}); err != nil {
+			return err
+		}
+		return audit.Record(ctx, audit.Event{Action: "ai.prompt_changed", TargetType: audit.TargetAIPrompt, TargetLabel: string(key),
+			Changes: []audit.Change{{Field: "content", Old: old, New: content}}})
 	})
 	if err == nil {
 		s.audit(ctx, a, "ai.prompt_updated", slog.String("key", string(key)))
@@ -480,7 +552,12 @@ func (s *Service) ResetPrompt(ctx context.Context, key domain.PromptKey) error {
 	if !key.Valid() {
 		return domain.ErrNotFound
 	}
-	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error { return s.d.Repo.DeletePrompt(ctx, key) })
+	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+		if err := s.d.Repo.DeletePrompt(ctx, key); err != nil {
+			return err
+		}
+		return audit.Record(ctx, audit.Event{Action: "ai.prompt_reset", TargetType: audit.TargetAIPrompt, TargetLabel: string(key)})
+	})
 	if err == nil {
 		s.audit(ctx, a, "ai.prompt_reset", slog.String("key", string(key)))
 	}

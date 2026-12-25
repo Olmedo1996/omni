@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/Olmedo1996/omni/internal/platform/audit"
+
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/knowledge/domain"
@@ -95,6 +97,12 @@ func (s *Service) SaveHelpCenter(ctx context.Context, in domain.HelpCenter) (dom
 			return err
 		}
 		out.Stored = true
+		skip := []string{"logo_type", "version", "updated_by", "updated_at", "stored"}
+		if ch := audit.DiffValues(cur, out, skip); len(ch) > 0 {
+			if err := audit.Record(ctx, audit.Event{Action: "help_center.changed", TargetType: audit.TargetHelpCenter, TargetLabel: out.Name, Changes: ch}); err != nil {
+				return err
+			}
+		}
 		return s.d.Publisher.SourceChanged(ctx, uuid.Nil)
 	})
 	if err == nil {
@@ -150,6 +158,13 @@ func (s *Service) logo(ctx context.Context, a Actor, data []byte, typ string) (d
 			return err
 		}
 		out.Stored = true
+		c := audit.Change{Field: "logo", New: typ}
+		if data == nil {
+			c = audit.Change{Field: "logo", Old: "image"}
+		}
+		if err := audit.Record(ctx, audit.Event{Action: "help_center.changed", TargetType: audit.TargetHelpCenter, TargetLabel: out.Name, Changes: []audit.Change{c}}); err != nil {
+			return err
+		}
 		return s.d.Publisher.SourceChanged(ctx, uuid.Nil)
 	})
 	if err == nil {

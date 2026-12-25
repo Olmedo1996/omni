@@ -4,6 +4,8 @@ import (
 	"context"
 	"log/slog"
 
+	"github.com/Olmedo1996/omni/internal/platform/audit"
+
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/inboxes/domain"
@@ -34,6 +36,12 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, version int32, p dom
 			_, ok, err := s.d.Repo.Update(ctx, a.TenantID, id, version, next, s.now())
 			if err != nil {
 				return err
+			}
+			if ok {
+				if err := audit.Record(ctx, audit.Event{Action: "inbox.updated", TargetType: audit.TargetInbox, TargetID: id,
+					TargetLabel: next.Name, Changes: audit.DiffValues(cur.Settings, next, nil)}); err != nil {
+					return err
+				}
 			}
 			if !ok {
 				// Nothing matched: it was changed or archived since it was read.

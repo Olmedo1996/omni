@@ -5,7 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"log/slog"
+	"net/url"
 	"time"
+
+	"github.com/Olmedo1996/omni/internal/platform/audit"
 
 	"github.com/google/uuid"
 
@@ -156,13 +159,35 @@ func (s *Service) Create(ctx context.Context, in domain.Input) (domain.Webhook, 
 			ID: id, TenantID: a.TenantID, Name: norm.Name, URL: norm.URL, Events: norm.Events, InboxIDs: norm.InboxIDs,
 			Status: domain.StatusActive, CreatedBy: &by, CreatedAt: now, UpdatedAt: now,
 		}, Secrets{Current: blob, KeyID: key})
-		return err
+		if err != nil {
+			return err
+		}
+		return audit.Record(ctx, audit.Event{Action: "webhook.created", TargetType: audit.TargetWebhook, TargetID: w.ID,
+			TargetLabel: w.Name, Changes: audit.DiffValues(auditView{}, viewOf(w), nil)})
 	})
 	if err != nil {
 		return domain.Webhook{}, "", err
 	}
 	s.d.Logger.InfoContext(ctx, "webhook created", "tenant_id", a.TenantID, "webhook_id", id, "user_id", a.UserID)
 	return w, secret, nil
+}
+
+// auditView is what the audit log keeps of a webhook (spec 0050): the destination without its
+// query, which can carry a token.
+type auditView struct {
+	Name     string      `json:"name"`
+	URL      string      `json:"url"`
+	Events   []string    `json:"events"`
+	InboxIDs []uuid.UUID `json:"inbox_ids"`
+}
+
+func viewOf(w domain.Webhook) auditView {
+	u := w.URL
+	if p, err := url.Parse(u); err == nil {
+		p.RawQuery, p.Fragment, p.User = "", "", nil
+		u = p.String()
+	}
+	return auditView{Name: w.Name, URL: u, Events: w.Events, InboxIDs: w.InboxIDs}
 }
 
 // Update changes the name, destination, events and inboxes of a webhook.
@@ -184,9 +209,16 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, version int32, in do
 		if err := s.checkInboxes(ctx, norm.InboxIDs); err != nil {
 			return err
 		}
+		before := viewOf(cur)
 		cur.Name, cur.URL, cur.Events, cur.InboxIDs = norm.Name, norm.URL, norm.Events, norm.InboxIDs
 		w, err = s.d.Repo.Update(ctx, cur, version, s.now())
-		return err
+		if err != nil {
+			return err
+		}
+		if ch := audit.DiffValues(before, viewOf(w), nil); len(ch) > 0 {
+			return audit.Record(ctx, audit.Event{Action: "webhook.updated", TargetType: audit.TargetWebhook, TargetID: w.ID, TargetLabel: w.Name, Changes: ch})
+		}
+		return nil
 	})
 	if err == nil {
 		s.d.Logger.InfoContext(ctx, "webhook changed", "tenant_id", a.TenantID, "webhook_id", id, "user_id", a.UserID)
@@ -201,11 +233,18 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 		return err
 	}
 	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+		cur, err := s.d.Repo.Get(ctx, id)
+		if err != nil {
+			return err
+		}
 		ok, err := s.d.Repo.Delete(ctx, id)
 		if err == nil && !ok {
 			return domain.ErrNotFound
 		}
-		return err
+		if err != nil {
+			return err
+		}
+		return audit.Record(ctx, audit.Event{Action: "webhook.deleted", TargetType: audit.TargetWebhook, TargetID: id, TargetLabel: cur.Name})
 	})
 	if err == nil {
 		s.d.Logger.InfoContext(ctx, "webhook deleted", "tenant_id", a.TenantID, "webhook_id", id, "user_id", a.UserID)
@@ -234,7 +273,11 @@ func (s *Service) Rotate(ctx context.Context, id uuid.UUID, version int32) (doma
 	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
 		var err error
 		w, err = s.d.Repo.Rotate(ctx, id, version, Secrets{Current: blob, KeyID: key, PrevUntil: &until}, now)
-		return err
+		if err != nil {
+			return err
+		}
+		return audit.Record(ctx, audit.Event{Action: "webhook.secret_rotated", TargetType: audit.TargetWebhook, TargetID: id, TargetLabel: w.Name,
+			Changes: []audit.Change{{Field: "secret", Secret: true}}})
 	})
 	if err != nil {
 		return domain.Webhook{}, "", err

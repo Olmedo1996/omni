@@ -5,6 +5,8 @@ import (
 	"errors"
 	"time"
 
+	"github.com/Olmedo1996/omni/internal/platform/audit"
+
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/tenancy/domain"
@@ -85,6 +87,11 @@ func (s *Service) ResetMemberMFA(ctx context.Context, target uuid.UUID) error {
 		// Its own global transaction: the notice job is global and a company's transaction
 		// only enqueues jobs of that company.
 		_, err = s.d.Identity.ResetMFA(ctx, target)
+	}
+	if err == nil {
+		err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+			return audit.Record(ctx, audit.Event{Action: "member.mfa_reset", TargetType: audit.TargetMember, TargetID: target})
+		})
 	}
 	s.securityEvent(ctx, Event{Name: "tenant.member_mfa_reset", Result: result(err), TenantID: m.TenantID, Actor: m.UserID, Target: target})
 	return err
@@ -169,6 +176,12 @@ func (s *Service) ChangeRole(ctx context.Context, target uuid.UUID, role domain.
 		if _, err := s.d.Memberships.UpdateRole(ctx, m.TenantID, target, role, s.now()); err != nil {
 			return err
 		}
+		if old != role {
+			if err := audit.Record(ctx, audit.Event{Action: "member.role_changed", TargetType: audit.TargetMember, TargetID: target,
+				Changes: []audit.Change{{Field: "role", Old: string(old), New: string(role)}}}); err != nil {
+				return err
+			}
+		}
 		t.Role = role
 		views, err := s.withUsers(ctx, []Membership{t})
 		if err == nil {
@@ -189,6 +202,10 @@ func (s *Service) RemoveMember(ctx context.Context, target uuid.UUID) error {
 	}
 	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
 		if _, err := s.lockForAdminChange(ctx, m, true); err != nil {
+			return err
+		}
+		// Recorded first: the name of the person is read while they still belong.
+		if err := audit.Record(ctx, audit.Event{Action: "member.removed", TargetType: audit.TargetMember, TargetID: target}); err != nil {
 			return err
 		}
 		return s.deleteMember(ctx, m.TenantID, target)

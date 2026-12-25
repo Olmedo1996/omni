@@ -14,6 +14,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/Olmedo1996/omni/internal/platform/audit"
+
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/replies/domain"
@@ -82,10 +84,12 @@ func (s *Service) CreateMacro(ctx context.Context, scope domain.Scope, name stri
 			return domain.ErrLimitReached
 		}
 		out, err = s.d.Repo.InsertMacro(ctx, a.TenantID, id, owner, a.UserID, name, actions, s.now())
-		if err == nil && owner == nil {
-			s.log(ctx, "macro.created", a, id)
+		if err != nil || owner != nil {
+			return err
 		}
-		return err
+		s.log(ctx, "macro.created", a, id)
+		return audit.Record(ctx, audit.Event{Action: "macro.created", TargetType: audit.TargetMacro, TargetID: id, TargetLabel: name,
+			Changes: []audit.Change{{Field: "name", New: name}, {Field: "actions", New: actions}}})
 	})
 	return out, err
 }
@@ -117,10 +121,15 @@ func (s *Service) UpdateMacro(ctx context.Context, id uuid.UUID, version int32, 
 			return err
 		}
 		out, err = s.d.Repo.UpdateMacro(ctx, a.TenantID, id, a.UserID, version, name, actions, s.now())
-		if err == nil && m.OwnerID == nil {
-			s.log(ctx, "macro.updated", a, id)
+		if err != nil || m.OwnerID != nil {
+			return err
 		}
-		return err
+		s.log(ctx, "macro.updated", a, id)
+		ch := audit.Diff(map[string]any{"name": m.Name, "actions": m.Actions}, map[string]any{"name": name, "actions": actions})
+		if len(ch) == 0 {
+			return nil
+		}
+		return audit.Record(ctx, audit.Event{Action: "macro.updated", TargetType: audit.TargetMacro, TargetID: id, TargetLabel: name, Changes: ch})
 	})
 	return out, err
 }
@@ -142,10 +151,11 @@ func (s *Service) DeleteMacro(ctx context.Context, id uuid.UUID) error {
 		if err := s.d.Repo.DeleteMacro(ctx, a.TenantID, id); err != nil {
 			return err
 		}
-		if m.OwnerID == nil {
-			s.log(ctx, "macro.deleted", a, id)
+		if m.OwnerID != nil {
+			return nil
 		}
-		return nil
+		s.log(ctx, "macro.deleted", a, id)
+		return audit.Record(ctx, audit.Event{Action: "macro.deleted", TargetType: audit.TargetMacro, TargetID: id, TargetLabel: m.Name})
 	})
 }
 

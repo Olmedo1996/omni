@@ -4,6 +4,8 @@ import (
 	"context"
 	"log/slog"
 
+	"github.com/Olmedo1996/omni/internal/platform/audit"
+
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/inboxes/domain"
@@ -90,7 +92,23 @@ func (s *Service) AddMembers(ctx context.Context, inbox uuid.UUID, users []uuid.
 				slog.String("inbox_id", inbox.String()), slog.Int("count", added))
 		}
 		out, err = s.members(ctx, a.TenantID, inbox)
-		return err
+		if err != nil || added == 0 {
+			return err
+		}
+		asked := map[uuid.UUID]bool{}
+		for _, u := range users {
+			asked[u] = true
+		}
+		for _, m := range out {
+			if !asked[m.UserID] {
+				continue
+			}
+			if err := audit.Record(ctx, audit.Event{Action: "inbox.member_added", TargetType: audit.TargetInbox, TargetID: inbox, TargetLabel: in.Name,
+				Changes: []audit.Change{{Field: "member", New: m.DisplayName}}}); err != nil {
+				return err
+			}
+		}
+		return nil
 	})
 	return out, err
 }
@@ -110,12 +128,26 @@ func (s *Service) RemoveMember(ctx context.Context, inbox, user uuid.UUID) error
 		if in.Archived() {
 			return domain.ErrArchived
 		}
+		before, err := s.members(ctx, a.TenantID, inbox)
+		if err != nil {
+			return err
+		}
 		removed, err := s.d.Repo.RemoveMember(ctx, a.TenantID, inbox, user)
 		if err != nil {
 			return err
 		}
 		if !removed {
 			return nil
+		}
+		name := ""
+		for _, m := range before {
+			if m.UserID == user {
+				name = m.DisplayName
+			}
+		}
+		if err := audit.Record(ctx, audit.Event{Action: "inbox.member_removed", TargetType: audit.TargetInbox, TargetID: inbox, TargetLabel: in.Name,
+			Changes: []audit.Change{{Field: "member", Old: name}}}); err != nil {
+			return err
 		}
 		s.d.Logger.LogAttrs(ctx, slog.LevelInfo, "inboxes event",
 			slog.String("event", "inbox.member_removed"), slog.String("result", "ok"),

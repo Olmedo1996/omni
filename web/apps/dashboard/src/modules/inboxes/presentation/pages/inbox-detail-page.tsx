@@ -109,6 +109,16 @@ export function InboxDetailPage() {
         <Link to="/settings/inboxes" className="text-sm underline-offset-4 hover:underline">
           {t('inboxes.detail.back')}
         </Link>
+        {data.myAccess === 'admin' ? (
+          // Spec 0050 §9: the changes of this inbox in the audit log.
+          <Link
+            to="/settings/audit"
+            search={{ target_type: 'inbox', target_id: data.id }}
+            className="text-sm underline-offset-4 hover:underline"
+          >
+            {t('common.auditLink')}
+          </Link>
+        ) : null}
       </div>
       {data.archived ? <p className="text-muted-foreground">{t('inboxes.detail.archivedNotice')}</p> : null}
       {search.connected ? <FormStatus>{t('inboxes.oauth.connected')}</FormStatus> : null}

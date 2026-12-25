@@ -102,3 +102,13 @@ Sin flag. La tabla empieza vacía: no se rellena con eventos viejos.
 
 ## 15. Preguntas abiertas
 Ninguna.
+
+## 16. Notas de implementación
+- Escritura: `internal/platform/audit.Record` en la transacción del cambio, con el actor de la sesión o de la clave de API (o `WithActor` para reglas, asistente y sistema) y la IP y el navegador que guarda el middleware `httpx.ClientInfo` detrás de los proxies de confianza. Sin transacción (los repositorios falsos de los tests unitarios) no escribe nada y cuenta `omni.audit.skipped`.
+- `changes` se guarda como `{campo: {old, new}}` (y `{changed: true}` para un secreto) en vez de `[antes, después]`: la pantalla y el CSV lo leen más fácil. `DiffValues` compara dos valores por su forma JSON y deja solo los campos que cambiaron.
+- Ajustada la lista de eventos: «bandeja restaurada» no existe en omni (una bandeja archivada no vuelve); en su lugar entran `inbox.disconnected` e `inbox.reconnected`. Se agregaron `rule.activated`/`rule.deactivated`, `sla.restored`, `ai.model_updated` y `ai.prompt_reset`.
+- «Informe exportado» queda fuera: los informes se exportan en el navegador, el servidor no se entera. Entra cuando la exportación pase al servidor.
+- Las acciones masivas se registran solo si cambiaron algo, en su propia transacción después de procesar cada conversación; si esa escritura falla, la respuesta sale igual y queda un error en el log.
+- De un contacto unido solo se guardan los nombres de los campos y los ids: el registro dura más que un borrado de datos personales.
+- El disparador también deja borrar cuando la empresa ya no existe (borrado en cascada) y rechaza `TRUNCATE`.
+- «Ver en el registro» está en el detalle de una bandeja y en la página de reglas; los miembros no tienen página propia, así que se filtra desde el registro.

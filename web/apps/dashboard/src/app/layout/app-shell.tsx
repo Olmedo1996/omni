@@ -31,6 +31,7 @@ import {
   type LucideIcon,
   MessageSquareTextIcon,
   PlugIcon,
+  ScrollTextIcon,
   SearchIcon,
   SparklesIcon,
   TagsIcon,
@@ -72,6 +73,7 @@ interface Entry {
     | '/settings/attributes'
     | '/settings/ai'
     | '/settings/integrations'
+    | '/settings/audit'
     | '/settings/knowledge'
     | '/settings/security/sign-in'
     | '/settings/notifications'
@@ -132,6 +134,8 @@ function AppSidebar() {
               { to: '/settings/ai', label: t('common.shell.ai'), icon: SparklesIcon } as Entry,
               // Only admins create API keys and webhooks (spec 0043 §3).
               { to: '/settings/integrations', label: t('common.shell.integrations'), icon: CableIcon } as Entry,
+              // Only admins read the audit log (spec 0050 §3).
+              { to: '/settings/audit', label: t('common.shell.audit'), icon: ScrollTextIcon } as Entry,
               // Only admins choose how people sign in (spec 0022 §8).
               { to: '/settings/security/sign-in', label: t('common.shell.signIn'), icon: KeyRoundIcon } as Entry,
             ]

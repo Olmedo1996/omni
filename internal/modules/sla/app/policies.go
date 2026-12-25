@@ -5,6 +5,8 @@ import (
 	"errors"
 	"time"
 
+	"github.com/Olmedo1996/omni/internal/platform/audit"
+
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/sla/domain"
@@ -38,11 +40,17 @@ func (s *Service) CreatePolicy(ctx context.Context, p domain.Policy) (domain.Pol
 	var out domain.Policy
 	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
 		var err error
-		out, err = s.d.Repo.InsertPolicy(ctx, a.TenantID, p, a.UserID)
-		return err
+		if out, err = s.d.Repo.InsertPolicy(ctx, a.TenantID, p, a.UserID); err != nil {
+			return err
+		}
+		return audit.Record(ctx, audit.Event{Action: "sla.created", TargetType: audit.TargetSLA, TargetID: out.ID, TargetLabel: out.Name,
+			Changes: audit.DiffValues(domain.Policy{}, out, policySkip)})
 	})
 	return out, err
 }
+
+// policySkip are the fields of a policy the audit log leaves out.
+var policySkip = []string{"id", "version", "archived_at", "created_at"}
 
 // UpdatePolicy changes a policy whose version is p.Version (§15 P3: the conversations that
 // already have it keep the targets they were given).
@@ -63,8 +71,13 @@ func (s *Service) UpdatePolicy(ctx context.Context, p domain.Policy) (domain.Pol
 		if cur.Version != p.Version {
 			return domain.ErrVersionConflict
 		}
-		out, err = s.d.Repo.UpdatePolicy(ctx, n)
-		return err
+		if out, err = s.d.Repo.UpdatePolicy(ctx, n); err != nil {
+			return err
+		}
+		if ch := audit.DiffValues(cur, out, policySkip); len(ch) > 0 {
+			return audit.Record(ctx, audit.Event{Action: "sla.updated", TargetType: audit.TargetSLA, TargetID: out.ID, TargetLabel: out.Name, Changes: ch})
+		}
+		return nil
 	})
 	return out, err
 }
@@ -82,9 +95,21 @@ func (s *Service) ArchivePolicy(ctx context.Context, id uuid.UUID, restore bool)
 	}
 	var out domain.Policy
 	err := s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
-		var err error
-		out, err = s.d.Repo.SetArchived(ctx, id, at)
-		return err
+		cur, err := s.d.Repo.GetPolicy(ctx, id)
+		if err != nil {
+			return err
+		}
+		if out, err = s.d.Repo.SetArchived(ctx, id, at); err != nil {
+			return err
+		}
+		if (cur.ArchivedAt == nil) == (out.ArchivedAt == nil) {
+			return nil
+		}
+		action := "sla.archived"
+		if restore {
+			action = "sla.restored"
+		}
+		return audit.Record(ctx, audit.Event{Action: action, TargetType: audit.TargetSLA, TargetID: id, TargetLabel: out.Name})
 	})
 	return out, err
 }

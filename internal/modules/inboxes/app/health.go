@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/Olmedo1996/omni/internal/platform/audit"
+
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/inboxes/domain"
@@ -119,7 +121,11 @@ func (s *Service) RotateWebhookToken(ctx context.Context, id uuid.UUID) (Rotatio
 			return domain.ErrArchived
 		}
 		r, err = s.d.Connections.RotateWebhookTokenTx(ctx, in.ConnectionID)
-		return translateHealth(err)
+		if err != nil {
+			return translateHealth(err)
+		}
+		return audit.Record(ctx, audit.Event{Action: "inbox.webhook_token_rotated", TargetType: audit.TargetInbox, TargetID: id, TargetLabel: in.Name,
+			Changes: []audit.Change{{Field: "webhook_token", Secret: true}}})
 	})
 	if err != nil {
 		return Rotation{}, err

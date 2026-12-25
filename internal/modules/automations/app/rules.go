@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/Olmedo1996/omni/internal/platform/audit"
+
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/automations/domain"
@@ -109,7 +111,10 @@ func (s *Service) Create(ctx context.Context, f domain.Fields, active bool) (dom
 			Conditions: f.Conditions, Actions: f.Actions, Position: pos, StopAfterMatch: f.StopAfterMatch,
 			Active: active, Version: 1, UpdatedBy: &uid, CreatedAt: now, UpdatedAt: now,
 		})
-		return err
+		if err != nil {
+			return err
+		}
+		return recordRule(ctx, "rule.created", domain.Rule{}, out)
 	})
 	if err == nil {
 		s.audit(ctx, a, "automation.created", out.ID, out.Version)
@@ -132,8 +137,15 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, version int32, f dom
 		if err := s.checkRefs(ctx, f); err != nil {
 			return err
 		}
+		cur, err := s.d.Repo.GetRule(ctx, id)
+		if err != nil {
+			return err
+		}
 		out, err = s.d.Repo.UpdateRule(ctx, id, version, f, a.UserID, s.now())
-		return err
+		if err != nil {
+			return err
+		}
+		return recordRule(ctx, "rule.updated", cur, out)
 	})
 	if err == nil {
 		s.audit(ctx, a, "automation.updated", out.ID, out.Version)
@@ -149,8 +161,19 @@ func (s *Service) SetActive(ctx context.Context, id uuid.UUID, active bool) (dom
 	}
 	var out domain.Rule
 	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+		cur, err := s.d.Repo.GetRule(ctx, id)
+		if err != nil {
+			return err
+		}
 		out, err = s.d.Repo.SetActive(ctx, id, active, a.UserID, s.now())
-		return err
+		if err != nil || cur.Active == out.Active {
+			return err
+		}
+		action := "rule.deactivated"
+		if out.Active {
+			action = "rule.activated"
+		}
+		return recordRule(ctx, action, cur, out)
 	})
 	if err == nil {
 		event := "automation.deactivated"
@@ -196,6 +219,9 @@ func (s *Service) Clone(ctx context.Context, id uuid.UUID, prefix string) (domai
 				Conditions: src.Conditions, Actions: src.Actions, Position: pos, StopAfterMatch: src.StopAfterMatch,
 				Version: 1, UpdatedBy: &uid, CreatedAt: now, UpdatedAt: now,
 			})
+			if err == nil {
+				return recordRule(ctx, "rule.created", domain.Rule{}, out)
+			}
 			if !errors.Is(err, domain.ErrNameTaken) || i >= 20 {
 				return err
 			}
@@ -225,7 +251,16 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error { return s.d.Repo.DeleteRule(ctx, id) })
+	err = s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+		cur, err := s.d.Repo.GetRule(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.d.Repo.DeleteRule(ctx, id); err != nil {
+			return err
+		}
+		return audit.Record(ctx, audit.Event{Action: "rule.deleted", TargetType: audit.TargetRule, TargetID: id, TargetLabel: cur.Name})
+	})
 	if err == nil {
 		s.audit(ctx, a, "automation.deleted", id, 0)
 	}
@@ -364,6 +399,34 @@ func mergeRefs(a, b domain.References) domain.References {
 }
 
 // audit logs a change of a rule (§10): ids, never texts.
+// ruleView is what the audit log keeps of a rule (spec 0050).
+type ruleView struct {
+	Name           string `json:"name"`
+	Description    string `json:"description"`
+	Event          string `json:"event"`
+	Conditions     any    `json:"conditions"`
+	Actions        any    `json:"actions"`
+	StopAfterMatch bool   `json:"stop_after_match"`
+	Active         bool   `json:"active"`
+}
+
+func viewOfRule(r domain.Rule) ruleView {
+	if r.ID == uuid.Nil {
+		return ruleView{}
+	}
+	return ruleView{Name: r.Name, Description: r.Description, Event: string(r.Event), Conditions: r.Conditions,
+		Actions: r.Actions, StopAfterMatch: r.StopAfterMatch, Active: r.Active}
+}
+
+// recordRule writes the audit entry of a change of a rule, in the transaction of ctx.
+func recordRule(ctx context.Context, action string, before, after domain.Rule) error {
+	ch := audit.DiffValues(viewOfRule(before), viewOfRule(after), nil)
+	if action == "rule.updated" && len(ch) == 0 {
+		return nil
+	}
+	return audit.Record(ctx, audit.Event{Action: action, TargetType: audit.TargetRule, TargetID: after.ID, TargetLabel: after.Name, Changes: ch})
+}
+
 func (s *Service) audit(ctx context.Context, a Actor, event string, rule uuid.UUID, version int32) {
 	attrs := []slog.Attr{
 		slog.String("event", event), slog.String("tenant_id", a.TenantID.String()), slog.String("actor_user_id", a.UserID.String()),

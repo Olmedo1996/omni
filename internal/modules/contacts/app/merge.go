@@ -6,6 +6,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/Olmedo1996/omni/internal/platform/audit"
+
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/contacts/domain"
@@ -230,6 +232,11 @@ func (s *Service) Merge(ctx context.Context, keptID uuid.UUID, in MergeInput) (C
 		if err := s.mergeEvents(ctx, domain.EventMerged, a.UserID, mergeID, kept.ID, other.ID, changed, now); err != nil {
 			return err
 		}
+		// Names of fields only: a contact's data stays out of the log, which outlives an erasure.
+		if err := audit.Record(ctx, audit.Event{Action: "contact.merged", TargetType: audit.TargetContact, TargetID: kept.ID,
+			Changes: []audit.Change{{Field: "merged_contact_id", New: other.ID.String()}, {Field: "fields", New: changed}}}); err != nil {
+			return err
+		}
 		out, err = s.view(ctx, stored)
 		return err
 	})
@@ -382,6 +389,10 @@ func (s *Service) UndoMerge(ctx context.Context, keptID, mergeID uuid.UUID) (Und
 			}
 		}
 		if err := s.mergeEvents(ctx, domain.EventUnmerged, a.UserID, m.ID, kept.ID, merged.ID, nil, now); err != nil {
+			return err
+		}
+		if err := audit.Record(ctx, audit.Event{Action: "contact.merge_undone", TargetType: audit.TargetContact, TargetID: kept.ID,
+			Changes: []audit.Change{{Field: "merged_contact_id", Old: merged.ID.String()}}}); err != nil {
 			return err
 		}
 		if out.Kept, err = s.view(ctx, keptStored); err != nil {

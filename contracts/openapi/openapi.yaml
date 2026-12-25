@@ -96,6 +96,11 @@ tags:
       and read and write contacts and conversations; a read-only key only reads (403
       read_only_key). Everything else answers 403. A key that is revoked, expired or unknown
       answers 401 invalid_api_key. At most 600 requests a minute per key (429).
+  - name: audit
+    description: |
+      The company audit log (spec 0050): who changed what in the company's settings, when and
+      from where. Administrators only (audit.read); an API key answers 403. Entries are never
+      changed or deleted, except by the retention purge (AUDIT_RETENTION_DAYS).
   - name: webhooks
     description: |
       Outgoing webhooks (spec 0043, part 2). Each delivery is a POST with the body
@@ -526,6 +531,12 @@ paths:
     $ref: "./paths/apikeys.yaml#/keys"
   /api/v1/api-keys/{id}:
     $ref: "./paths/apikeys.yaml#/key"
+  /api/v1/audit-log:
+    $ref: "./paths/audit.yaml#/log"
+  /api/v1/audit-log/actions:
+    $ref: "./paths/audit.yaml#/actions"
+  /api/v1/audit-log/export:
+    $ref: "./paths/audit.yaml#/export"
   /api/v1/webhooks:
     $ref: "./paths/webhooks.yaml#/webhooks"
   /api/v1/webhooks/{id}:
