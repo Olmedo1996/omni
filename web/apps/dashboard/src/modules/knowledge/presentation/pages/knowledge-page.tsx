@@ -39,9 +39,10 @@ import {
   useSavePdf,
   useSaveWritten,
 } from '../hooks/mutations';
-import { useKnowledgeSearch, useSource, useSources } from '../hooks/queries';
+import { useCategories, useKnowledgeSearch, useSource, useSources } from '../hooks/queries';
 import { useDateText } from '../view-models/dates';
 import { errorMessage, serverFieldErrors } from '../view-models/messages';
+import { HelpPlacement } from './help-placement';
 
 loadLazyTexts();
 
@@ -63,7 +64,10 @@ export function KnowledgePage() {
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<Editing>(null);
   const [notice, setNotice] = useState('');
-  const list = useSources({ kind: tab, query });
+  const [categoryId, setCategoryId] = useState('');
+  const categories = useCategories();
+  const writtenTab = tab === 'article' || tab === 'faq';
+  const list = useSources({ kind: tab, query, ...(writtenTab && categoryId ? { categoryId } : {}) });
   const save = useSaveWritten();
   const addPage = useAddPage();
   const savePdf = useSavePdf();
@@ -115,6 +119,11 @@ export function KnowledgePage() {
   return (
     <PageContainer>
       <PageHeader title={t('knowledge.title')} description={t('knowledge.description')} />
+      <p className="text-sm">
+        <Link to="/settings/knowledge/help-center" className="underline underline-offset-4">
+          {t('knowledge.help.link')} →
+        </Link>
+      </p>
       {list.data ? (
         <p className="text-sm text-muted-foreground">
           {list.data.semantic ? t('knowledge.semanticOn') : t('knowledge.semanticOff')}{' '}
@@ -151,6 +160,21 @@ export function KnowledgePage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+          {writtenTab && (categories.data?.length ?? 0) > 0 ? (
+            <select
+              aria-label={t('knowledge.help.filterCategory')}
+              className="h-9 rounded-md border bg-background px-2 text-sm"
+              value={categoryId}
+              onChange={(e) => setCategoryId(e.target.value)}
+            >
+              <option value="">{t('knowledge.help.allCategories')}</option>
+              {categories.data?.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          ) : null}
           {manage ? (
             <Button type="button" className="ml-auto" onClick={() => open(newSource())}>
               <PlusIcon aria-hidden="true" />
@@ -233,6 +257,11 @@ export function KnowledgePage() {
                     <Badge variant={s.status === 'failed' ? 'destructive' : isLive(s) ? 'secondary' : 'outline'}>
                       {t(`knowledge.status.${s.status}`)}
                     </Badge>
+                    {s.public && s.status === 'published' ? (
+                      <Badge variant="outline" className="ml-1">
+                        {t('knowledge.help.chip')}
+                      </Badge>
+                    ) : null}
                     {s.failure ? (
                       <span className="block text-xs text-destructive">{t(`knowledge.failure.${s.failure}`)}</span>
                     ) : null}
@@ -334,7 +363,7 @@ export function KnowledgePage() {
       </div>
       <SearchTry />
       <Dialog open={editing !== null} onOpenChange={(o) => (o ? undefined : setEditing(null))}>
-        <DialogContent closeLabel={t('knowledge.cancel')}>
+        <DialogContent closeLabel={t('knowledge.cancel')} className="max-h-[90vh] overflow-y-auto">
           <DialogTitle>
             {editing?.kind === 'page'
               ? t('knowledge.addPage')
@@ -396,6 +425,9 @@ export function KnowledgePage() {
             />
           ) : editing !== null ? (
             <Skeleton className="h-40 w-full" aria-busy="true" />
+          ) : null}
+          {written?.source && full.data ? (
+            <HelpPlacement key={`${full.data.id}-${full.data.version}`} source={full.data} manage={manage} />
           ) : null}
         </DialogContent>
       </Dialog>

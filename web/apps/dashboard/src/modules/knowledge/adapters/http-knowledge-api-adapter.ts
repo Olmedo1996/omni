@@ -7,17 +7,22 @@ import {
   ForbiddenError,
   LimitError,
   NotFoundError,
+  SlugTakenError,
   UrlTakenError,
   ValidationError,
   VersionConflictError,
 } from '../domain/errors';
 import {
+  type Category,
   FAILURES,
   type Failure,
+  type HelpCenter,
+  type HelpCenterFields,
   KINDS,
   type Kind,
   type Match,
   type Source,
+  type SourceStats,
   STATUSES,
   type Status,
   type WrittenFields,
@@ -55,6 +60,7 @@ const CODES: Record<string, () => Error> = {
   payload_too_large: () => new ValidationError([{ field: 'file', code: 'too_large' }]),
   version_conflict: () => new VersionConflictError(),
   knowledge_url_taken: () => new UrlTakenError(),
+  slug_taken: () => new SlugTakenError(),
   knowledge_limit_reached: () => new LimitError(),
   forbidden: () => new ForbiddenError(),
   not_found: () => new NotFoundError(),
@@ -99,6 +105,39 @@ export function toSource(s: unknown): Source {
     chunks: num(r.chunks),
     embedded: num(r.embedded),
     updatedAt: new Date(str(r.updated_at)),
+    public: r.public === true,
+    categoryId: strOrNull(r.category_id),
+    slug: strOrNull(r.slug),
+  };
+}
+
+export function toHelpCenter(h: unknown): HelpCenter {
+  const r = isRec(h) ? h : {};
+  return {
+    stored: r.stored === true,
+    enabled: r.enabled === true,
+    slug: str(r.slug),
+    name: str(r.name),
+    welcome: str(r.welcome),
+    color: str(r.color) || '#2563eb',
+    websiteUrl: str(r.website_url),
+    chatInboxId: strOrNull(r.chat_inbox_id),
+    noindex: r.noindex === true,
+    hasLogo: r.has_logo === true,
+    version: num(r.version),
+  };
+}
+
+export function toCategory(c: unknown): Category {
+  const r = isRec(c) ? c : {};
+  return {
+    id: str(r.id),
+    name: str(r.name),
+    slug: str(r.slug),
+    description: str(r.description),
+    position: num(r.position),
+    version: num(r.version),
+    sources: num(r.sources),
   };
 }
 
@@ -122,6 +161,7 @@ export class HttpKnowledgeApiAdapter implements KnowledgeApiPort {
     if (filter.kind) q.set('kind', filter.kind);
     if (filter.status) q.set('status', filter.status);
     if (filter.query?.trim()) q.set('q', filter.query.trim());
+    if (filter.categoryId) q.set('category_id', filter.categoryId);
     const qs = q.toString();
     const d = (await ok(call(`/api/v1/knowledge/sources${qs ? `?${qs}` : ''}`, 'GET'))).data;
     return { items: items(d).map(toSource), semantic: isRec(d) && d.semantic === true };
@@ -174,5 +214,78 @@ export class HttpKnowledgeApiAdapter implements KnowledgeApiPort {
   async search(query: string) {
     const q = new URLSearchParams({ q: query.trim() });
     return items((await ok(call(`/api/v1/knowledge/search?${q}`, 'GET'))).data).map(toMatch);
+  }
+
+  async place(id: string, version: number, change: { public?: boolean; categoryId?: string | null; slug?: string }) {
+    const body: Rec = { version };
+    if (change.public !== undefined) body.public = change.public;
+    if (change.categoryId !== undefined) body.category_id = change.categoryId ?? '';
+    if (change.slug !== undefined) body.slug = change.slug.trim();
+    return toSource((await ok(call(`/api/v1/knowledge/sources/${id}`, 'PATCH', body))).data);
+  }
+
+  async stats(id: string): Promise<SourceStats> {
+    const d = (await ok(call(`/api/v1/knowledge/sources/${id}/stats`, 'GET'))).data;
+    const r = isRec(d) ? d : {};
+    return {
+      views: num(r.views),
+      yes: num(r.yes),
+      no: num(r.no),
+      helpful: typeof r.helpful === 'number' ? r.helpful : null,
+    };
+  }
+
+  async helpCenter() {
+    return toHelpCenter((await ok(call('/api/v1/help-center', 'GET'))).data);
+  }
+
+  async saveHelpCenter(f: HelpCenterFields, version: number) {
+    const body: Rec = {
+      enabled: f.enabled,
+      slug: f.slug.trim().toLowerCase(),
+      name: f.name.trim(),
+      welcome: f.welcome.trim(),
+      color: f.color.trim().toLowerCase(),
+      website_url: f.websiteUrl.trim(),
+      noindex: f.noindex,
+      version,
+    };
+    if (f.chatInboxId) body.chat_inbox_id = f.chatInboxId;
+    return toHelpCenter((await ok(call('/api/v1/help-center', 'PUT', body))).data);
+  }
+
+  async uploadLogo(file: File) {
+    const form = new FormData();
+    form.append('file', file);
+    return toHelpCenter((await ok(send('/api/v1/help-center/logo', 'POST', form))).data);
+  }
+
+  async removeLogo() {
+    return toHelpCenter((await ok(call('/api/v1/help-center/logo', 'DELETE'))).data);
+  }
+
+  async categories() {
+    return items((await ok(call('/api/v1/knowledge/categories', 'GET'))).data).map(toCategory);
+  }
+
+  async createCategory(name: string, description: string) {
+    const body = { name: name.trim(), description: description.trim() };
+    return toCategory((await ok(call('/api/v1/knowledge/categories', 'POST', body), 201)).data);
+  }
+
+  async updateCategory(id: string, version: number, change: { name?: string; slug?: string; description?: string }) {
+    const body: Rec = { version };
+    if (change.name !== undefined) body.name = change.name.trim();
+    if (change.slug !== undefined) body.slug = change.slug.trim();
+    if (change.description !== undefined) body.description = change.description.trim();
+    return toCategory((await ok(call(`/api/v1/knowledge/categories/${id}`, 'PATCH', body))).data);
+  }
+
+  async removeCategory(id: string) {
+    await ok(call(`/api/v1/knowledge/categories/${id}`, 'DELETE'), 204);
+  }
+
+  async orderCategories(ids: string[]) {
+    return items((await ok(call('/api/v1/knowledge/categories/order', 'PUT', { ids }))).data).map(toCategory);
   }
 }

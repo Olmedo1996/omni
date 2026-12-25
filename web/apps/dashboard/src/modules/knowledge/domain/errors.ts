@@ -29,6 +29,12 @@ export class UrlTakenError extends KnowledgeError {
     super('UrlTakenError', 'url taken');
   }
 }
+/** Another help center, category or article already has that address. */
+export class SlugTakenError extends KnowledgeError {
+  constructor() {
+    super('SlugTakenError', 'slug taken');
+  }
+}
 export class LimitError extends KnowledgeError {
   constructor() {
     super('LimitError', 'limit reached');

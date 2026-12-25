@@ -10,6 +10,7 @@ Qué trae:
 - **Sugerir respuesta** lee lo que la base dice sobre la última pregunta del cliente y muestra debajo de la propuesta las **Fuentes** que usó; una página es un enlace.
 - **Copiloto**, en el panel derecho de la conversación: un chat con la IA sobre esa conversación y la base. Responde con sus fuentes, **Usar** lleva la respuesta al cuadro de respuesta (no envía nada) y **Nuevo chat** empieza de cero. Cada persona ve solo su chat; se guardan las últimas 20 entradas, 30 días.
 - **Crear FAQ con IA**, en una conversación resuelta: la IA propone una pregunta y su respuesta, la revisas y la guardas como pregunta frecuente.
+- **Centro de ayuda público** con los artículos y preguntas que marques: tiene su propia guía, [Centro de ayuda](./HELP_CENTER.md) (spec 0049).
 
 ## Paso 0 · Preparar
 

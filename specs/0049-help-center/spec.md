@@ -10,7 +10,7 @@ Los artículos y FAQ de la base de conocimiento (spec 0041) solo los leen los ag
 1. Un **centro de ayuda público por empresa**, en páginas renderizadas en el servidor: inicio, categoría, artículo, búsqueda y `sitemap.xml`. Rápidas, indexables y sin JavaScript obligatorio.
 2. **Los mismos textos de la base**: un artículo o FAQ publicado se marca **Público** y aparece en el centro; las páginas web traídas y los PDF nunca son públicos.
 3. **Categorías** (un nivel) con nombre, `slug`, descripción y orden, para artículos y FAQ.
-4. **Apariencia**: nombre, texto de bienvenida, color, logo, enlace al sitio de la empresa y botón «Escribinos» que abre el chat web de una bandeja elegida.
+4. **Apariencia**: nombre, texto de bienvenida, color, logo, enlace al sitio de la empresa y botón «Escríbenos» que abre el chat web de una bandeja elegida.
 5. **«¿Te sirvió?»** sí/no por artículo y **vistas** contadas en el servidor (una por lector por día, sin cookies), con los números en el panel.
 6. **Búsqueda** del centro sobre los artículos públicos, por significado cuando hay modelo de embeddings y por texto como respaldo.
 
@@ -27,7 +27,7 @@ Los artículos y FAQ de la base de conocimiento (spec 0041) solo los leen los ag
 
 ## 4. Flujos
 ### Principal
-1. El admin abre **Conocimiento → Centro de ayuda**, lo enciende, elige el `slug` (por defecto, el de la empresa en minúsculas), nombre, bienvenida, color, logo y la bandeja de chat web del botón «Escribinos». Guarda.
+1. El admin abre **Conocimiento → Centro de ayuda**, lo enciende, elige el `slug` (por defecto, el de la empresa en minúsculas), nombre, bienvenida, color, logo y la bandeja de chat web del botón «Escríbenos». Guarda.
 2. Crea categorías y, al editar un artículo o FAQ publicado, elige su categoría y marca **Público**.
 3. Un cliente entra a `https://<DOMAIN>/help/<slug>`: ve la búsqueda, las categorías con sus artículos y los más vistos. Abre un artículo, lo lee y pulsa **Sí, me sirvió** o **No**.
 4. En el panel, cada artículo público muestra vistas de los últimos 30 días y el porcentaje de «me sirvió».
@@ -38,7 +38,7 @@ Los artículos y FAQ de la base de conocimiento (spec 0041) solo los leen los ag
 - Un artículo cuyo `slug` cambió redirige desde el anterior (se guarda el último).
 - Búsqueda sin modelo de embeddings, con el presupuesto agotado o con el proveedor caído: busca por texto y no muestra error.
 - Muchos votos o búsquedas desde la misma IP: 429 con un mensaje en la página.
-- Sin bandeja de chat web elegida, no hay botón «Escribinos».
+- Sin bandeja de chat web elegida, no hay botón «Escríbenos».
 
 ## 5. Reglas de negocio e invariantes
 - `slug` del centro: 3 a 40 caracteres `a-z0-9-`, único en la instalación (es la dirección), sin palabras reservadas (`api`, `admin`, `static`, `assets`, `widget`, `help`).
@@ -91,11 +91,11 @@ Los artículos y FAQ de la base de conocimiento (spec 0041) solo los leen los ag
 | Contraseña / dominio propio / analítica | Sí | Más adelante | Fuera del primer paso |
 
 ## 9. UX
-- **Conocimiento → Centro de ayuda**: interruptor, dirección con **Copiar** y **Abrir**, apariencia con vista previa en vivo, bandeja del botón «Escribinos», «No indexar en buscadores».
+- **Conocimiento → Centro de ayuda**: interruptor, dirección con **Copiar** y **Abrir**, apariencia con vista previa en vivo, bandeja del botón «Escríbenos», «No indexar en buscadores».
 - **Conocimiento → Categorías**: lista ordenable con arrastre y teclado, crear, renombrar, borrar (los artículos quedan sin categoría).
 - **Editor de artículo/FAQ**: categoría, **Público** (solo si está publicado, con el motivo si no se puede), `slug` editable con la dirección final, y una tarjeta con vistas y «me sirvió» de 30 días.
 - **Lista de la base**: chip **Público** y filtro por categoría.
-- **Páginas públicas**: plantilla responsive, modo claro y oscuro según el sistema, foco visible, contraste AA, `lang` de la empresa, migas de pan, «Artículos relacionados» de la misma categoría, pie con el enlace al sitio y «Escribinos».
+- **Páginas públicas**: plantilla responsive, modo claro y oscuro según el sistema, foco visible, contraste AA, `lang` de la empresa, migas de pan, «Artículos relacionados» de la misma categoría, pie con el enlace al sitio y «Escríbenos».
 - Textos es/en; las pantallas del panel cargan a demanda.
 
 ## 10. Observabilidad y auditoría
@@ -133,3 +133,16 @@ Sin flag: apagado por defecto. Migración compatible; las fuentes existentes que
 
 ## 15. Preguntas abiertas
 Ninguna.
+
+## 16. Notas de implementación
+- **Sin función `SECURITY DEFINER`.** La dirección del centro vive en una tabla global, `help_center_addresses (slug, route_tenant_id, expires_at)`, sin RLS, como las rutas de dominios de SSO: la dirección actual tiene `expires_at NULL` y una vieja redirige 90 días. Reemplaza `help_centers.slug` como fuente para resolver y a `help_center_redirects` (§8). La prueba de esquema prohíbe `SECURITY DEFINER`, y así la resolución es una lectura simple antes de entrar al contexto de la empresa.
+- **Logo**: PNG, JPG o WebP de hasta 512 KB guardado en la fila del centro (`bytea`), con el tipo leído de sus primeros bytes, en lugar de un adjunto con SVG saneado de hasta 1 MB: un SVG trae riesgos de scripts y un logo no necesita más. Se sube con `POST` (multipart). Hay que guardar los ajustes antes de subirlo.
+- **Direcciones de artículos**: se arman con el título la primera vez que el artículo se muestra (con `-2`, `-3` si ya existe); las fuentes existentes no reciben una al migrar (§13). `previous_slug` guarda la anterior, que redirige con 301 hasta que otra la use.
+- **Lector del día**: HMAC de `RATE_LIMIT_KEY` con el día, la IP y el agente, 16 bytes; no se guarda la IP. El token del voto es otro HMAC con el lector y el artículo, y vale hoy y ayer.
+- **Enlaces del Markdown público**: `nofollow noreferrer` y nueva pestaña para los externos, en lugar de `ugc`.
+- **Orden de categorías** con botones Subir y Bajar, que también sirven con teclado, en lugar de arrastre (§9).
+- **Caché**: la página se arma con un `nonce` de marcador para que el `ETag` no cambie por respuesta; el `nonce` real de la CSP se pone después. La vista se cuenta antes de comparar el `ETag`, así que un 304 también cuenta al lector (una vez por día, como siempre).
+- **Botón «Escríbenos»**: carga el SDK del widget con la clave de la bandeja; el dominio del panel tiene que estar en los sitios permitidos del chat web.
+- **Proxy**: `deploy/compose` manda `/help/*` a la API, y la CSP del proxy se pone solo si la respuesta no trae una.
+- **Métricas**: `omni.help.page_views`, `omni.help.searches` y `omni.help.votes`; los rechazos por límite ya los cuenta `omni.ratelimit.rejected` con su política (`help_public_*`), así que no hay `omni.help.rate_limited`.
+- **Arreglo de paso**: el barrido de embeddings listaba las empresas desde `knowledge_chunks` sin contexto de empresa, y con RLS no encontraba ninguna. Ahora lista las empresas y encola solo las que tienen fragmentos.
