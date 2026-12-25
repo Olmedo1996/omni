@@ -112,8 +112,14 @@ func (s *Service) Sweep(ctx context.Context) (int, error) {
 	queued := 0
 	for _, t := range tenants {
 		if err := s.d.Tx.WithTenant(ptenancy.WithTenantID(ctx, t), func(ctx context.Context) error {
-			if n, err := s.d.Repo.CountChunks(ctx, uuid.Nil); err != nil || n == 0 {
-				return err // a company without chunks has nothing to embed
+			// Only a company with an embedding model and chunks still without its embedding
+			// has work: a job for any other would do nothing.
+			model, ok, err := s.d.Embedder.EmbeddingModel(ctx)
+			if err != nil || !ok {
+				return err
+			}
+			if pending, err := s.d.Repo.HasPendingChunks(ctx, model); err != nil || !pending {
+				return err
 			}
 			queued++
 			return s.d.Enqueuer.EnqueueEmbed(ctx, t)
