@@ -22,7 +22,7 @@ test('an admin finds a change in the audit log, filters it and exports it', asyn
 
   await page.getByRole('link', { name: 'Registro de auditoría' }).click();
   await expect(page.getByRole('heading', { name: 'Registro de auditoría', level: 1 })).toBeVisible();
-  const row = page.getByRole('row', { name: new RegExp(name) });
+  const row = page.getByRole('row').filter({ hasText: name });
   await expect(row.getByText('Creó una clave de API')).toBeVisible();
 
   await row.getByRole('button', { name: 'Ver el detalle de Creó una clave de API' }).click();
