@@ -102,21 +102,26 @@ func (s *Service) embedBatch(ctx context.Context, tenant, model uuid.UUID, batch
 // hourly job).
 func (s *Service) Sweep(ctx context.Context) (int, error) {
 	var tenants []uuid.UUID
-	if err := s.d.Tx.WithoutTenant(ctx, "knowledge embedding sweep lists the companies with chunks", func(ctx context.Context) error {
+	if err := s.d.Tx.WithoutTenant(ctx, "knowledge embedding sweep lists the companies", func(ctx context.Context) error {
 		var err error
 		tenants, err = s.d.Repo.TenantIDs(ctx)
 		return err
 	}); err != nil {
 		return 0, err
 	}
+	queued := 0
 	for _, t := range tenants {
 		if err := s.d.Tx.WithTenant(ptenancy.WithTenantID(ctx, t), func(ctx context.Context) error {
+			if n, err := s.d.Repo.CountChunks(ctx, uuid.Nil); err != nil || n == 0 {
+				return err // a company without chunks has nothing to embed
+			}
+			queued++
 			return s.d.Enqueuer.EnqueueEmbed(ctx, t)
 		}); err != nil {
-			return 0, err
+			return queued, err
 		}
 	}
-	return len(tenants), nil
+	return queued, nil
 }
 
 // trimQuery bounds a search.

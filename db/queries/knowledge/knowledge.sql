@@ -25,7 +25,7 @@ SELECT * FROM knowledge_sources WHERE tenant_id = @tenant_id AND id = @id FOR UP
 -- name: ListSources :many
 -- The body comes cut: a list shows its start only.
 SELECT s.id, s.tenant_id, s.kind, s.title, left(s.body, 300)::text AS body, s.url, s.status, s.failure, s.fetched_at,
-       s.version, s.created_by, s.updated_by, s.created_at, s.updated_at, s.file_name,
+       s.version, s.created_by, s.updated_by, s.created_at, s.updated_at, s.file_name, s.public, s.category_id, s.slug,
        (SELECT count(*) FROM knowledge_chunks c WHERE c.tenant_id = s.tenant_id AND c.source_id = s.id)::int AS chunks,
        (SELECT count(*) FROM knowledge_chunks c WHERE c.tenant_id = s.tenant_id AND c.source_id = s.id
           AND c.embedding_model_id = sqlc.narg(model)::uuid)::int AS embedded
@@ -34,6 +34,8 @@ WHERE s.tenant_id = @tenant_id
   AND (sqlc.narg(kind)::text IS NULL OR s.kind = sqlc.narg(kind)::text)
   AND (sqlc.narg(status)::text IS NULL OR s.status = sqlc.narg(status)::text)
   AND (NOT @live::boolean OR s.status IN ('published', 'ready'))
+  AND (sqlc.narg(category)::uuid IS NULL OR s.category_id = sqlc.narg(category)::uuid)
+  AND (sqlc.narg(public)::boolean IS NULL OR s.public = sqlc.narg(public)::boolean)
   AND (sqlc.narg(contains)::text IS NULL
        OR omni_unaccent(lower(s.title)) LIKE omni_unaccent(lower(sqlc.narg(contains)::text))
        OR lower(s.url) LIKE lower(sqlc.narg(contains)::text)
@@ -44,6 +46,7 @@ LIMIT 2000;
 -- name: UpdateSource :one
 UPDATE knowledge_sources
 SET title = @title, body = @body, file_name = @file_name, status = @status, failure = sqlc.narg(failure), fetched_at = sqlc.narg(fetched_at),
+    public = @public, category_id = sqlc.narg(category_id), slug = sqlc.narg(slug), previous_slug = sqlc.narg(previous_slug),
     updated_by = sqlc.narg(updated_by), updated_at = @now, version = version + 1
 WHERE tenant_id = @tenant_id AND id = @id AND version = @version
 RETURNING *;
@@ -97,13 +100,15 @@ UPDATE knowledge_chunks SET claimed_at = NULL WHERE tenant_id = @tenant_id AND i
 -- name: TextSearch :many
 -- Chunks of live sources by their words, the best ranked first.
 WITH q AS (SELECT to_tsquery('simple'::regconfig, omni_unaccent(lower(@tsquery::text))) AS tsq)
-SELECT c.id, c.source_id, s.kind, s.title, s.url, c.content
+SELECT c.id, c.source_id, s.kind, s.title, s.url, c.content, coalesce(s.slug, '')::text AS slug
 FROM knowledge_chunks c
 JOIN knowledge_sources s ON s.tenant_id = c.tenant_id AND s.id = c.source_id, q
 WHERE c.tenant_id = @tenant_id AND s.status IN ('published', 'ready') AND omni_search_vector(c.content) @@ q.tsq
+  AND (NOT @public_only::boolean OR (s.public AND s.status = 'published'))
 ORDER BY ts_rank(omni_search_vector(c.content), q.tsq) DESC, c.id
 LIMIT sqlc.arg(max);
 
 -- name: ListTenantIDsWithChunks :many
--- Runs without a company (RLS off): the companies that have chunks.
-SELECT DISTINCT tenant_id FROM knowledge_chunks;
+-- Global (tenants has no RLS): the companies, which the sweep then visits one by one. Reading
+-- knowledge_chunks here would see no row, since a transaction without a company sees none.
+SELECT id FROM tenants ORDER BY id;

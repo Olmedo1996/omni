@@ -15,6 +15,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/Olmedo1996/omni/internal/modules/knowledge/adapters/postgres/sqlcgen"
 	"github.com/Olmedo1996/omni/internal/modules/knowledge/app"
@@ -55,8 +56,15 @@ func run[T any](ctx context.Context, what string, fn func(ctx context.Context, q
 		return v, domain.ErrNotFound
 	}
 	var pg *pgconn.PgError
-	if errors.As(err, &pg) && pg.Code == "23505" && pg.ConstraintName == "knowledge_sources_url" {
-		return v, domain.ErrURLTaken
+	if errors.As(err, &pg) && pg.Code == "23505" {
+		switch pg.ConstraintName {
+		case "knowledge_sources_url":
+			return v, domain.ErrURLTaken
+		case "knowledge_sources_slug", "knowledge_categories_tenant_id_slug_key", "help_centers_slug_key":
+			return v, domain.ErrSlugTaken
+		case "knowledge_categories_tenant_id_name_key":
+			return v, &domain.ValidationError{Fields: []domain.FieldError{{Field: "name", Code: "taken"}}}
+		}
 	}
 	return v, fmt.Errorf("knowledge: %s: %w", what, err)
 }
@@ -92,7 +100,8 @@ func toSource(r sqlcgen.KnowledgeSource) domain.Source {
 	return domain.Source{
 		ID: r.ID, Kind: domain.Kind(r.Kind), Title: r.Title, Body: r.Body, URL: r.Url, FileName: r.FileName, Status: domain.Status(r.Status),
 		Failure: str(r.Failure), FetchedAt: r.FetchedAt, Version: r.Version, CreatedBy: r.CreatedBy, UpdatedBy: r.UpdatedBy,
-		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, Public: r.Public, CategoryID: r.CategoryID, Slug: str(r.Slug),
+		PreviousSlug: str(r.PreviousSlug),
 	}
 }
 
@@ -123,7 +132,8 @@ func (Repo) GetSource(ctx context.Context, id, m uuid.UUID) (domain.Source, erro
 		out := toSource(sqlcgen.KnowledgeSource{
 			ID: r.ID, TenantID: r.TenantID, Kind: r.Kind, Title: r.Title, Body: r.Body, Url: r.Url, Status: r.Status,
 			Failure: r.Failure, FetchedAt: r.FetchedAt, Version: r.Version, CreatedBy: r.CreatedBy, UpdatedBy: r.UpdatedBy,
-			CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, FileName: r.FileName,
+			CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, FileName: r.FileName, Public: r.Public, CategoryID: r.CategoryID,
+			Slug: r.Slug, PreviousSlug: r.PreviousSlug,
 		})
 		out.Chunks, out.Embedded = int(r.Chunks), int(r.Embedded)
 		return out, err
@@ -146,7 +156,11 @@ func escapeLike(s string) string {
 // ListSources implements app.Repository.
 func (Repo) ListSources(ctx context.Context, f app.Filter, m uuid.UUID) ([]domain.Source, error) {
 	return run(ctx, "list sources", func(ctx context.Context, q *sqlcgen.Queries, _ pgx.Tx, tenant uuid.UUID) ([]domain.Source, error) {
-		p := sqlcgen.ListSourcesParams{TenantID: tenant, Model: model(m), Live: f.Live, Kind: ptr(string(f.Kind)), Status: ptr(string(f.Status))}
+		p := sqlcgen.ListSourcesParams{TenantID: tenant, Model: model(m), Live: f.Live, Kind: ptr(string(f.Kind)), Status: ptr(string(f.Status)),
+			Category: f.Category}
+		if f.Public != nil {
+			p.Public = pgtype.Bool{Bool: *f.Public, Valid: true}
+		}
 		if q := strings.TrimSpace(f.Query); q != "" {
 			c := "%" + escapeLike(q) + "%"
 			p.Contains = &c
@@ -160,7 +174,7 @@ func (Repo) ListSources(ctx context.Context, f app.Filter, m uuid.UUID) ([]domai
 			out[i] = toSource(sqlcgen.KnowledgeSource{
 				ID: r.ID, TenantID: r.TenantID, Kind: r.Kind, Title: r.Title, Body: r.Body, Url: r.Url, Status: r.Status,
 				Failure: r.Failure, FetchedAt: r.FetchedAt, Version: r.Version, CreatedBy: r.CreatedBy, UpdatedBy: r.UpdatedBy,
-				CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, FileName: r.FileName,
+				CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt, FileName: r.FileName, Public: r.Public, CategoryID: r.CategoryID, Slug: r.Slug,
 			})
 			out[i].Chunks, out[i].Embedded = int(r.Chunks), int(r.Embedded)
 		}
@@ -174,6 +188,7 @@ func (Repo) UpdateSource(ctx context.Context, s domain.Source, version int32) (d
 		r, err := q.UpdateSource(ctx, sqlcgen.UpdateSourceParams{
 			TenantID: tenant, ID: s.ID, Version: version, Title: s.Title, Body: s.Body, FileName: s.FileName, Status: string(s.Status),
 			Failure: ptr(s.Failure), FetchedAt: s.FetchedAt, UpdatedBy: s.UpdatedBy, Now: s.UpdatedAt,
+			Public: s.Public, CategoryID: s.CategoryID, Slug: ptr(s.Slug), PreviousSlug: ptr(s.PreviousSlug),
 		})
 		return toSource(r), err
 	})
@@ -270,20 +285,24 @@ func (Repo) SetEmbedding(ctx context.Context, chunk uuid.UUID, hash string, m uu
 }
 
 // TextSearch implements app.Repository.
-func (Repo) TextSearch(ctx context.Context, query string, limit int) ([]domain.Match, error) {
+func (r Repo) TextSearch(ctx context.Context, query string, limit int) ([]domain.Match, error) {
+	return r.textSearch(ctx, query, limit, false)
+}
+
+func (Repo) textSearch(ctx context.Context, query string, limit int, public bool) ([]domain.Match, error) {
 	ts := domain.TSQuery(query)
 	if ts == "" {
 		return nil, nil
 	}
 	return run(ctx, "text search", func(ctx context.Context, q *sqlcgen.Queries, _ pgx.Tx, tenant uuid.UUID) ([]domain.Match, error) {
-		rows, err := q.TextSearch(ctx, sqlcgen.TextSearchParams{TenantID: tenant, Tsquery: ts, Max: lim(limit)})
+		rows, err := q.TextSearch(ctx, sqlcgen.TextSearchParams{TenantID: tenant, Tsquery: ts, Max: lim(limit), PublicOnly: public})
 		if err != nil {
 			return nil, err
 		}
 		out := make([]domain.Match, len(rows))
 		for i, r := range rows {
 			out[i] = domain.Match{ChunkID: r.ID, SourceID: r.SourceID, Kind: domain.Kind(r.Kind), Title: r.Title, URL: r.Url,
-				Content: r.Content, By: domain.ByText}
+				Content: r.Content, Slug: r.Slug, By: domain.ByText}
 		}
 		return out, nil
 	})
@@ -291,27 +310,32 @@ func (Repo) TextSearch(ctx context.Context, query string, limit int) ([]domain.M
 
 // VectorSearch implements app.Repository: an exact cosine search over the company's chunks
 // embedded with the model (spec 0041 keeps them under 20 000, so no approximate index).
-func (Repo) VectorSearch(ctx context.Context, m uuid.UUID, vector []float32, limit int) ([]domain.Match, error) {
+func (r Repo) VectorSearch(ctx context.Context, m uuid.UUID, vector []float32, limit int) ([]domain.Match, error) {
+	return r.vectorSearch(ctx, m, vector, limit, false)
+}
+
+func (Repo) vectorSearch(ctx context.Context, m uuid.UUID, vector []float32, limit int, public bool) ([]domain.Match, error) {
 	if len(vector) == 0 {
 		return nil, nil
 	}
 	return run(ctx, "vector search", func(ctx context.Context, _ *sqlcgen.Queries, t pgx.Tx, tenant uuid.UUID) ([]domain.Match, error) {
 		rows, err := t.Query(ctx, `
 			WITH q AS (SELECT $3::text::vector AS v)
-			SELECT c.id, c.source_id, s.kind, s.title, s.url, c.content
+			SELECT c.id, c.source_id, s.kind, s.title, s.url, c.content, coalesce(s.slug, '')
 			FROM knowledge_chunks c
 			JOIN knowledge_sources s ON s.tenant_id = c.tenant_id AND s.id = c.source_id, q
 			WHERE c.tenant_id = $1 AND c.embedding_model_id = $2 AND s.status IN ('published', 'ready')
 			  AND vector_dims(c.embedding) = $4 AND (c.embedding <=> q.v) < $5
+			  AND (NOT $7::boolean OR (s.public AND s.status = 'published'))
 			ORDER BY c.embedding <=> q.v, c.id
-			LIMIT $6`, tenant, m, literal(vector), len(vector), MaxDistance, limit)
+			LIMIT $6`, tenant, m, literal(vector), len(vector), MaxDistance, limit, public)
 		if err != nil {
 			return nil, err
 		}
 		return pgx.CollectRows(rows, func(r pgx.CollectableRow) (domain.Match, error) {
 			var x domain.Match
 			var kind string
-			err := r.Scan(&x.ChunkID, &x.SourceID, &kind, &x.Title, &x.URL, &x.Content)
+			err := r.Scan(&x.ChunkID, &x.SourceID, &kind, &x.Title, &x.URL, &x.Content, &x.Slug)
 			x.Kind, x.By = domain.Kind(kind), domain.BySemantic
 			return x, err
 		})

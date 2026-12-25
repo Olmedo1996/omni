@@ -23,6 +23,19 @@ sources:
       schema:
         type: string
         maxLength: 200
+    - name: category_id
+      in: query
+      required: false
+      description: 'Only the articles and FAQs of a category of the help center.'
+      schema:
+        type: string
+        format: uuid
+    - name: public
+      in: query
+      required: false
+      description: 'Only what is (true) or is not (false) in the help center.'
+      schema:
+        type: boolean
     responses:
       '200':
         description: 'The sources.'
@@ -98,7 +111,7 @@ source:
   patch:
     operationId: updateKnowledgeSource
     summary: 'Edit, publish or unpublish an article or FAQ'
-    description: 'Requires X-CSRF-Token and knowledge.manage. A page takes no edits: refresh it. Codes: version_conflict (409), knowledge_limit_reached (422).'
+    description: 'Requires X-CSRF-Token and knowledge.manage. A page takes no edits: refresh it. public, category_id and slug place an article or FAQ in the help center (spec 0049): only a published one can be public (public not_published). Codes: version_conflict and slug_taken (409), knowledge_limit_reached (422).'
     tags:
     - knowledge
     parameters:
@@ -317,3 +330,271 @@ sourcePDF:
           application/problem+json:
             schema:
               $ref: ../schemas/problem.yaml#/Problem
+helpCenter:
+  get:
+    operationId: getHelpCenter
+    summary: 'The public help center of the company'
+    description: 'Any member (spec 0049). A company that never saved it gets the defaults: off, with an address made of its name (stored false).'
+    tags:
+    - knowledge
+    responses:
+      '200':
+        description: 'The settings.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/knowledge.yaml#/HelpCenter
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+  put:
+    operationId: saveHelpCenter
+    summary: 'Save the help center'
+    description: 'Requires X-CSRF-Token and knowledge.manage. A new address keeps the old one redirecting for 90 days. Codes: version_conflict and slug_taken (409); validation_failed (422) with slug reserved or invalid, chat_inbox_id not_found (not a web chat inbox).'
+    tags:
+    - knowledge
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/knowledge.yaml#/SaveHelpCenterRequest
+    responses:
+      '200':
+        description: 'The settings.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/knowledge.yaml#/HelpCenter
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '409':
+        $ref: ../responses/errors.yaml#/Conflict
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+helpCenterLogo:
+  post:
+    operationId: uploadHelpCenterLogo
+    summary: 'Set the logo of the help center'
+    description: 'Requires X-CSRF-Token and knowledge.manage. Multipart form: file, a PNG, JPEG or WebP up to 512 KB, told by its bytes. Save the settings first (file save_first otherwise).'
+    tags:
+    - knowledge
+    requestBody:
+      required: true
+      content:
+        multipart/form-data:
+          schema:
+            type: object
+            required: [file]
+            properties:
+              file:
+                type: string
+                format: binary
+    responses:
+      '200':
+        description: 'The settings.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/knowledge.yaml#/HelpCenter
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '413':
+        description: 'The body is larger than the logo allows (payload_too_large).'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        description: 'Invalid fields (validation_failed): file not_image, too_large or save_first.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+  delete:
+    operationId: deleteHelpCenterLogo
+    summary: 'Remove the logo of the help center'
+    description: 'Requires X-CSRF-Token and knowledge.manage.'
+    tags:
+    - knowledge
+    responses:
+      '200':
+        description: 'The settings.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/knowledge.yaml#/HelpCenter
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+categories:
+  get:
+    operationId: listKnowledgeCategories
+    summary: 'Categories of the help center'
+    description: 'In their order, with how many articles and FAQs each has. Any member.'
+    tags:
+    - knowledge
+    responses:
+      '200':
+        description: 'The categories.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/knowledge.yaml#/KnowledgeCategoryList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+  post:
+    operationId: createKnowledgeCategory
+    summary: 'Add a category at the end'
+    description: 'Requires X-CSRF-Token and knowledge.manage. Without a slug it is made of the name. At most 100. Codes: slug_taken (409), name taken (422), knowledge_limit_reached (422).'
+    tags:
+    - knowledge
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/knowledge.yaml#/CreateKnowledgeCategoryRequest
+    responses:
+      '201':
+        description: 'The category.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/knowledge.yaml#/KnowledgeCategory
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '409':
+        $ref: ../responses/errors.yaml#/Conflict
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+categoriesOrder:
+  put:
+    operationId: orderKnowledgeCategories
+    summary: 'Put the categories in an order'
+    description: 'Requires X-CSRF-Token and knowledge.manage. ids names every category once, in the new order.'
+    tags:
+    - knowledge
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/knowledge.yaml#/OrderKnowledgeCategoriesRequest
+    responses:
+      '200':
+        description: 'The categories in their new order.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/knowledge.yaml#/KnowledgeCategoryList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+category:
+  patch:
+    operationId: updateKnowledgeCategory
+    summary: 'Rename a category or change its address'
+    description: 'Requires X-CSRF-Token and knowledge.manage. Codes: version_conflict and slug_taken (409).'
+    tags:
+    - knowledge
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/knowledge.yaml#/UpdateKnowledgeCategoryRequest
+    responses:
+      '200':
+        description: 'The category.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/knowledge.yaml#/KnowledgeCategory
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/Conflict
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+  delete:
+    operationId: deleteKnowledgeCategory
+    summary: 'Delete a category'
+    description: 'Requires X-CSRF-Token and knowledge.manage. Its articles and FAQs stay, without a category.'
+    tags:
+    - knowledge
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204':
+        description: 'Deleted.'
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+sourceStats:
+  get:
+    operationId: getKnowledgeSourceStats
+    summary: 'Views and votes of a source in the help center'
+    description: 'The last 30 days: one view per reader and day, and the «¿Te sirvió?» votes. Any member who can read the source.'
+    tags:
+    - knowledge
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: 'The numbers.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/knowledge.yaml#/KnowledgeSourceStats
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged

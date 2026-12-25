@@ -130,6 +130,7 @@ type Runner interface {
 	Fetch(ctx context.Context, tenant, id uuid.UUID, version int32) error
 	Embed(ctx context.Context, tenant uuid.UUID) error
 	Sweep(ctx context.Context) (int, error)
+	PurgeHelp(ctx context.Context) (int64, error)
 }
 
 // AddWorkers registers the workers of the module.
@@ -138,6 +139,37 @@ func AddWorkers(ws *jobs.Workers, r Runner, logger *slog.Logger) {
 	jobs.AddWorker(ws, &fetchWorker{r: r})
 	jobs.AddWorker(ws, &embedWorker{r: r})
 	jobs.AddWorker(ws, &sweepWorker{r: r, logger: logger})
+	jobs.AddWorker(ws, &purgeHelpWorker{r: r, logger: logger})
+}
+
+// PurgeHelpArgs is the daily cleanup of the help center (global: it visits each company): old
+// addresses whose redirect ran out and stats older than 13 months.
+type PurgeHelpArgs struct{}
+
+// Kind is the job kind.
+func (PurgeHelpArgs) Kind() string { return "knowledge.purge_help" }
+
+// InsertOpts keeps a failed cleanup from being retried: the next one comes the next day.
+func (PurgeHelpArgs) InsertOpts() river.InsertOpts { return river.InsertOpts{MaxAttempts: 1} }
+
+// PurgeHelpPeriodicJob runs the cleanup every day.
+func PurgeHelpPeriodicJob() *river.PeriodicJob {
+	return river.NewPeriodicJob(river.PeriodicInterval(24*time.Hour),
+		func() (river.JobArgs, *river.InsertOpts) { return PurgeHelpArgs{}, nil }, nil)
+}
+
+type purgeHelpWorker struct {
+	river.WorkerDefaults[PurgeHelpArgs]
+	r      Runner
+	logger *slog.Logger
+}
+
+func (w *purgeHelpWorker) Work(ctx context.Context, _ *river.Job[PurgeHelpArgs]) error {
+	n, err := w.r.PurgeHelp(ctx)
+	if err == nil && n > 0 {
+		w.logger.InfoContext(ctx, "help center cleanup", slog.Int64("rows", n))
+	}
+	return err
 }
 
 // SweepPeriodicJob runs the sweep every SweepEvery and once when the leader starts.

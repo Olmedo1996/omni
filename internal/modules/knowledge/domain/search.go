@@ -17,6 +17,8 @@ type Match struct {
 	Title    string
 	URL      string
 	Content  string
+	// Slug is the help center address of a public article or FAQ (spec 0049).
+	Slug string
 	// By says how it was found: semantic, text or both.
 	By string
 }

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const claimChunks = `-- name: ClaimChunks :many
@@ -121,7 +122,7 @@ func (q *Queries) DeleteSource(ctx context.Context, arg DeleteSourceParams) (int
 }
 
 const getSource = `-- name: GetSource :one
-SELECT s.id, s.tenant_id, s.kind, s.title, s.body, s.url, s.status, s.failure, s.fetched_at, s.version, s.created_by, s.updated_by, s.created_at, s.updated_at, s.file_name,
+SELECT s.id, s.tenant_id, s.kind, s.title, s.body, s.url, s.status, s.failure, s.fetched_at, s.version, s.created_by, s.updated_by, s.created_at, s.updated_at, s.file_name, s.public, s.category_id, s.slug, s.previous_slug,
        (SELECT count(*) FROM knowledge_chunks c WHERE c.tenant_id = s.tenant_id AND c.source_id = s.id)::int AS chunks,
        (SELECT count(*) FROM knowledge_chunks c WHERE c.tenant_id = s.tenant_id AND c.source_id = s.id
           AND c.embedding_model_id = $1::uuid)::int AS embedded
@@ -136,23 +137,27 @@ type GetSourceParams struct {
 }
 
 type GetSourceRow struct {
-	ID        uuid.UUID
-	TenantID  uuid.UUID
-	Kind      string
-	Title     string
-	Body      string
-	Url       string
-	Status    string
-	Failure   *string
-	FetchedAt *time.Time
-	Version   int32
-	CreatedBy *uuid.UUID
-	UpdatedBy *uuid.UUID
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	FileName  string
-	Chunks    int32
-	Embedded  int32
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	Kind         string
+	Title        string
+	Body         string
+	Url          string
+	Status       string
+	Failure      *string
+	FetchedAt    *time.Time
+	Version      int32
+	CreatedBy    *uuid.UUID
+	UpdatedBy    *uuid.UUID
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	FileName     string
+	Public       bool
+	CategoryID   *uuid.UUID
+	Slug         *string
+	PreviousSlug *string
+	Chunks       int32
+	Embedded     int32
 }
 
 func (q *Queries) GetSource(ctx context.Context, arg GetSourceParams) (GetSourceRow, error) {
@@ -174,6 +179,10 @@ func (q *Queries) GetSource(ctx context.Context, arg GetSourceParams) (GetSource
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.FileName,
+		&i.Public,
+		&i.CategoryID,
+		&i.Slug,
+		&i.PreviousSlug,
 		&i.Chunks,
 		&i.Embedded,
 	)
@@ -185,7 +194,7 @@ INSERT INTO knowledge_sources (id, tenant_id, kind, title, body, url, file_name,
                                created_by, updated_by, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 1,
         $11, $12, $13, $13)
-RETURNING id, tenant_id, kind, title, body, url, status, failure, fetched_at, version, created_by, updated_by, created_at, updated_at, file_name
+RETURNING id, tenant_id, kind, title, body, url, status, failure, fetched_at, version, created_by, updated_by, created_at, updated_at, file_name, public, category_id, slug, previous_slug
 `
 
 type InsertSourceParams struct {
@@ -237,13 +246,17 @@ func (q *Queries) InsertSource(ctx context.Context, arg InsertSourceParams) (Kno
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.FileName,
+		&i.Public,
+		&i.CategoryID,
+		&i.Slug,
+		&i.PreviousSlug,
 	)
 	return i, err
 }
 
 const listSources = `-- name: ListSources :many
 SELECT s.id, s.tenant_id, s.kind, s.title, left(s.body, 300)::text AS body, s.url, s.status, s.failure, s.fetched_at,
-       s.version, s.created_by, s.updated_by, s.created_at, s.updated_at, s.file_name,
+       s.version, s.created_by, s.updated_by, s.created_at, s.updated_at, s.file_name, s.public, s.category_id, s.slug,
        (SELECT count(*) FROM knowledge_chunks c WHERE c.tenant_id = s.tenant_id AND c.source_id = s.id)::int AS chunks,
        (SELECT count(*) FROM knowledge_chunks c WHERE c.tenant_id = s.tenant_id AND c.source_id = s.id
           AND c.embedding_model_id = $1::uuid)::int AS embedded
@@ -252,10 +265,12 @@ WHERE s.tenant_id = $2
   AND ($3::text IS NULL OR s.kind = $3::text)
   AND ($4::text IS NULL OR s.status = $4::text)
   AND (NOT $5::boolean OR s.status IN ('published', 'ready'))
-  AND ($6::text IS NULL
-       OR omni_unaccent(lower(s.title)) LIKE omni_unaccent(lower($6::text))
-       OR lower(s.url) LIKE lower($6::text)
-       OR lower(s.file_name) LIKE lower($6::text))
+  AND ($6::uuid IS NULL OR s.category_id = $6::uuid)
+  AND ($7::boolean IS NULL OR s.public = $7::boolean)
+  AND ($8::text IS NULL
+       OR omni_unaccent(lower(s.title)) LIKE omni_unaccent(lower($8::text))
+       OR lower(s.url) LIKE lower($8::text)
+       OR lower(s.file_name) LIKE lower($8::text))
 ORDER BY s.updated_at DESC, s.id DESC
 LIMIT 2000
 `
@@ -266,27 +281,32 @@ type ListSourcesParams struct {
 	Kind     *string
 	Status   *string
 	Live     bool
+	Category *uuid.UUID
+	Public   pgtype.Bool
 	Contains *string
 }
 
 type ListSourcesRow struct {
-	ID        uuid.UUID
-	TenantID  uuid.UUID
-	Kind      string
-	Title     string
-	Body      string
-	Url       string
-	Status    string
-	Failure   *string
-	FetchedAt *time.Time
-	Version   int32
-	CreatedBy *uuid.UUID
-	UpdatedBy *uuid.UUID
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	FileName  string
-	Chunks    int32
-	Embedded  int32
+	ID         uuid.UUID
+	TenantID   uuid.UUID
+	Kind       string
+	Title      string
+	Body       string
+	Url        string
+	Status     string
+	Failure    *string
+	FetchedAt  *time.Time
+	Version    int32
+	CreatedBy  *uuid.UUID
+	UpdatedBy  *uuid.UUID
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+	FileName   string
+	Public     bool
+	CategoryID *uuid.UUID
+	Slug       *string
+	Chunks     int32
+	Embedded   int32
 }
 
 // The body comes cut: a list shows its start only.
@@ -297,6 +317,8 @@ func (q *Queries) ListSources(ctx context.Context, arg ListSourcesParams) ([]Lis
 		arg.Kind,
 		arg.Status,
 		arg.Live,
+		arg.Category,
+		arg.Public,
 		arg.Contains,
 	)
 	if err != nil {
@@ -322,6 +344,9 @@ func (q *Queries) ListSources(ctx context.Context, arg ListSourcesParams) ([]Lis
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.FileName,
+			&i.Public,
+			&i.CategoryID,
+			&i.Slug,
 			&i.Chunks,
 			&i.Embedded,
 		); err != nil {
@@ -336,10 +361,11 @@ func (q *Queries) ListSources(ctx context.Context, arg ListSourcesParams) ([]Lis
 }
 
 const listTenantIDsWithChunks = `-- name: ListTenantIDsWithChunks :many
-SELECT DISTINCT tenant_id FROM knowledge_chunks
+SELECT id FROM tenants ORDER BY id
 `
 
-// Runs without a company (RLS off): the companies that have chunks.
+// Global (tenants has no RLS): the companies, which the sweep then visits one by one. Reading
+// knowledge_chunks here would see no row, since a transaction without a company sees none.
 func (q *Queries) ListTenantIDsWithChunks(ctx context.Context) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listTenantIDsWithChunks)
 	if err != nil {
@@ -348,11 +374,11 @@ func (q *Queries) ListTenantIDsWithChunks(ctx context.Context) ([]uuid.UUID, err
 	defer rows.Close()
 	var items []uuid.UUID
 	for rows.Next() {
-		var tenant_id uuid.UUID
-		if err := rows.Scan(&tenant_id); err != nil {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
-		items = append(items, tenant_id)
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -361,7 +387,7 @@ func (q *Queries) ListTenantIDsWithChunks(ctx context.Context) ([]uuid.UUID, err
 }
 
 const lockSource = `-- name: LockSource :one
-SELECT id, tenant_id, kind, title, body, url, status, failure, fetched_at, version, created_by, updated_by, created_at, updated_at, file_name FROM knowledge_sources WHERE tenant_id = $1 AND id = $2 FOR UPDATE
+SELECT id, tenant_id, kind, title, body, url, status, failure, fetched_at, version, created_by, updated_by, created_at, updated_at, file_name, public, category_id, slug, previous_slug FROM knowledge_sources WHERE tenant_id = $1 AND id = $2 FOR UPDATE
 `
 
 type LockSourceParams struct {
@@ -388,6 +414,10 @@ func (q *Queries) LockSource(ctx context.Context, arg LockSourceParams) (Knowled
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.FileName,
+		&i.Public,
+		&i.CategoryID,
+		&i.Slug,
+		&i.PreviousSlug,
 	)
 	return i, err
 }
@@ -448,19 +478,21 @@ func (q *Queries) ReplaceChunks(ctx context.Context, arg ReplaceChunksParams) er
 }
 
 const textSearch = `-- name: TextSearch :many
-WITH q AS (SELECT to_tsquery('simple'::regconfig, omni_unaccent(lower($3::text))) AS tsq)
-SELECT c.id, c.source_id, s.kind, s.title, s.url, c.content
+WITH q AS (SELECT to_tsquery('simple'::regconfig, omni_unaccent(lower($4::text))) AS tsq)
+SELECT c.id, c.source_id, s.kind, s.title, s.url, c.content, coalesce(s.slug, '')::text AS slug
 FROM knowledge_chunks c
 JOIN knowledge_sources s ON s.tenant_id = c.tenant_id AND s.id = c.source_id, q
 WHERE c.tenant_id = $1 AND s.status IN ('published', 'ready') AND omni_search_vector(c.content) @@ q.tsq
+  AND (NOT $2::boolean OR (s.public AND s.status = 'published'))
 ORDER BY ts_rank(omni_search_vector(c.content), q.tsq) DESC, c.id
-LIMIT $2
+LIMIT $3
 `
 
 type TextSearchParams struct {
-	TenantID uuid.UUID
-	Max      int32
-	Tsquery  string
+	TenantID   uuid.UUID
+	PublicOnly bool
+	Max        int32
+	Tsquery    string
 }
 
 type TextSearchRow struct {
@@ -470,11 +502,17 @@ type TextSearchRow struct {
 	Title    string
 	Url      string
 	Content  string
+	Slug     string
 }
 
 // Chunks of live sources by their words, the best ranked first.
 func (q *Queries) TextSearch(ctx context.Context, arg TextSearchParams) ([]TextSearchRow, error) {
-	rows, err := q.db.Query(ctx, textSearch, arg.TenantID, arg.Max, arg.Tsquery)
+	rows, err := q.db.Query(ctx, textSearch,
+		arg.TenantID,
+		arg.PublicOnly,
+		arg.Max,
+		arg.Tsquery,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -489,6 +527,7 @@ func (q *Queries) TextSearch(ctx context.Context, arg TextSearchParams) ([]TextS
 			&i.Title,
 			&i.Url,
 			&i.Content,
+			&i.Slug,
 		); err != nil {
 			return nil, err
 		}
@@ -503,23 +542,28 @@ func (q *Queries) TextSearch(ctx context.Context, arg TextSearchParams) ([]TextS
 const updateSource = `-- name: UpdateSource :one
 UPDATE knowledge_sources
 SET title = $1, body = $2, file_name = $3, status = $4, failure = $5, fetched_at = $6,
-    updated_by = $7, updated_at = $8, version = version + 1
-WHERE tenant_id = $9 AND id = $10 AND version = $11
-RETURNING id, tenant_id, kind, title, body, url, status, failure, fetched_at, version, created_by, updated_by, created_at, updated_at, file_name
+    public = $7, category_id = $8, slug = $9, previous_slug = $10,
+    updated_by = $11, updated_at = $12, version = version + 1
+WHERE tenant_id = $13 AND id = $14 AND version = $15
+RETURNING id, tenant_id, kind, title, body, url, status, failure, fetched_at, version, created_by, updated_by, created_at, updated_at, file_name, public, category_id, slug, previous_slug
 `
 
 type UpdateSourceParams struct {
-	Title     string
-	Body      string
-	FileName  string
-	Status    string
-	Failure   *string
-	FetchedAt *time.Time
-	UpdatedBy *uuid.UUID
-	Now       time.Time
-	TenantID  uuid.UUID
-	ID        uuid.UUID
-	Version   int32
+	Title        string
+	Body         string
+	FileName     string
+	Status       string
+	Failure      *string
+	FetchedAt    *time.Time
+	Public       bool
+	CategoryID   *uuid.UUID
+	Slug         *string
+	PreviousSlug *string
+	UpdatedBy    *uuid.UUID
+	Now          time.Time
+	TenantID     uuid.UUID
+	ID           uuid.UUID
+	Version      int32
 }
 
 func (q *Queries) UpdateSource(ctx context.Context, arg UpdateSourceParams) (KnowledgeSource, error) {
@@ -530,6 +574,10 @@ func (q *Queries) UpdateSource(ctx context.Context, arg UpdateSourceParams) (Kno
 		arg.Status,
 		arg.Failure,
 		arg.FetchedAt,
+		arg.Public,
+		arg.CategoryID,
+		arg.Slug,
+		arg.PreviousSlug,
 		arg.UpdatedBy,
 		arg.Now,
 		arg.TenantID,
@@ -553,6 +601,10 @@ func (q *Queries) UpdateSource(ctx context.Context, arg UpdateSourceParams) (Kno
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.FileName,
+		&i.Public,
+		&i.CategoryID,
+		&i.Slug,
+		&i.PreviousSlug,
 	)
 	return i, err
 }

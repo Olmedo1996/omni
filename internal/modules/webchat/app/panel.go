@@ -110,6 +110,18 @@ func (s *Service) Installation(ctx context.Context, inbox uuid.UUID) (string, do
 	return key, sec, nil
 }
 
+// WidgetKey is the public key of the widget of an inbox of the company of ctx, without a
+// permission check: the help center (spec 0049) puts it on that company's public pages, and
+// the key is public anyway (it is in the install snippet of every site).
+// domain.ErrNotFound when the inbox is not a widget of the company.
+func (s *Service) WidgetKey(ctx context.Context, inbox uuid.UUID) (string, error) {
+	conn, err := s.connection(ctx, inbox)
+	if err != nil {
+		return "", err
+	}
+	return s.d.Panel.Key(ctx, conn)
+}
+
 // RotateSecret makes a new identity secret; the old one keeps working for 24 hours so the
 // site can deploy the new one (spec 0028 §7).
 func (s *Service) RotateSecret(ctx context.Context, inbox uuid.UUID) (domain.Secrets, error) {

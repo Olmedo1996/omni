@@ -3094,6 +3094,12 @@ export interface KnowledgeSource {
   chunks: number;
   /** Pieces with an embedding of the company's current model. */
   embedded: number;
+  /** Shown in the help center while it is published (spec 0049). */
+  public?: boolean;
+  /** Its category in the help center. */
+  category_id?: string;
+  /** Its address in the help center, made of the title when it first becomes public. */
+  slug?: string;
   created_at: string;
   updated_at: string;
 }
@@ -3131,6 +3137,18 @@ export interface UpdateKnowledgeSourceRequest {
   /** @maxLength 100000 */
   body?: string;
   publish?: boolean;
+  /** Show it in the help center; only a published article or FAQ (spec 0049). */
+  public?: boolean;
+  /**
+     * The id of its category; an empty string takes it out of its category.
+     * @maxLength 36
+     */
+  category_id?: string;
+  /**
+     * Its address in the help center: a-z, 0-9 and dashes. The old one redirects.
+     * @maxLength 120
+     */
+  slug?: string;
   /** The version read; another one answers 409 version_conflict. */
   version: number;
 }
@@ -3160,6 +3178,103 @@ export interface KnowledgeMatch {
 
 export interface KnowledgeSearchResult {
   items: KnowledgeMatch[];
+}
+
+export interface HelpCenter {
+  /** The company saved it at least once; false are the defaults. */
+  stored: boolean;
+  /** Off answers 404 on every public page. */
+  enabled: boolean;
+  /** The address: /help/{slug} on the panel's domain. */
+  slug: string;
+  name: string;
+  welcome: string;
+  /** #rrggbb. */
+  color: string;
+  /** The company's site, linked at the foot of the pages; empty: none. */
+  website_url: string;
+  /** The web chat inbox the «Escribinos» button opens; none: no button. */
+  chat_inbox_id?: string;
+  /** Asks search engines not to index the center. */
+  noindex: boolean;
+  has_logo: boolean;
+  version: number;
+  updated_at?: string;
+}
+
+export interface SaveHelpCenterRequest {
+  enabled: boolean;
+  /**
+     * 3 to 40 of a-z, 0-9 and dashes, unique in the installation; api, admin, static, assets, widget, help and www are reserved.
+     * @maxLength 40
+     */
+  slug: string;
+  /** @maxLength 200 */
+  name: string;
+  /** @maxLength 1000 */
+  welcome?: string;
+  /** @maxLength 7 */
+  color?: string;
+  /** @maxLength 500 */
+  website_url?: string;
+  chat_inbox_id?: string;
+  noindex?: boolean;
+  /** The version read; 0 for the first save. */
+  version: number;
+}
+
+export interface KnowledgeCategory {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  position: number;
+  version: number;
+  /** Articles and FAQs in it, public or not. */
+  sources: number;
+}
+
+export interface KnowledgeCategoryList {
+  items: KnowledgeCategory[];
+}
+
+export interface CreateKnowledgeCategoryRequest {
+  /** @maxLength 200 */
+  name: string;
+  /** @maxLength 80 */
+  slug?: string;
+  /** @maxLength 1000 */
+  description?: string;
+}
+
+export interface UpdateKnowledgeCategoryRequest {
+  /** @maxLength 200 */
+  name?: string;
+  /** @maxLength 80 */
+  slug?: string;
+  /** @maxLength 1000 */
+  description?: string;
+  version: number;
+}
+
+export interface OrderKnowledgeCategoriesRequest {
+  /** @maxItems 100 */
+  ids: string[];
+}
+
+export type KnowledgeSourceStatsDaysItem = {
+  day: string;
+  views: number;
+};
+
+export interface KnowledgeSourceStats {
+  /** Readers who opened it, one per day. */
+  views: number;
+  yes: number;
+  no: number;
+  /** Share of yes, 0 to 100; absent without votes. */
+  helpful?: number;
+  days: KnowledgeSourceStatsDaysItem[];
 }
 
 /**
@@ -5288,6 +5403,10 @@ export type ListKnowledgeSourcesParams = {
    * @maxLength 200
    */
   q?: string;
+  /** Only the articles and FAQs of a category of the help center. */
+  category_id?: string;
+  /** Only what is (true) or is not (false) in the help center. */
+  public?: boolean;
 };
 
 export type UploadKnowledgePDFBodyPublish = typeof UploadKnowledgePDFBodyPublish[keyof typeof UploadKnowledgePDFBodyPublish];
@@ -5316,6 +5435,10 @@ export type SearchKnowledgeParams = {
    * @maxLength 500
    */
   q: string;
+};
+
+export type UploadHelpCenterLogoBody = {
+  file: Blob | File;
 };
 
 export type ListViewsParams = {

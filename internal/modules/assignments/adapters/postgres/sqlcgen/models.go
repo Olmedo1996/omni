@@ -513,6 +513,29 @@ type EmailOauthAttempt struct {
 	CreatedAt time.Time
 }
 
+type HelpCenter struct {
+	TenantID    uuid.UUID
+	Enabled     bool
+	Slug        string
+	Name        string
+	Welcome     string
+	Color       string
+	WebsiteUrl  string
+	ChatInboxID *uuid.UUID
+	Noindex     bool
+	Logo        []byte
+	LogoType    pgtype.Text
+	Version     int32
+	UpdatedBy   *uuid.UUID
+	UpdatedAt   time.Time
+}
+
+type HelpCenterAddress struct {
+	Slug          string
+	RouteTenantID uuid.UUID
+	ExpiresAt     *time.Time
+}
+
 type Inbox struct {
 	ID                    uuid.UUID
 	TenantID              uuid.UUID
@@ -586,6 +609,18 @@ type Invitation struct {
 	CreatedAt  time.Time
 }
 
+type KnowledgeCategory struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	Name        string
+	Slug        string
+	Description string
+	Position    int32
+	Version     int32
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
 type KnowledgeChunk struct {
 	ID               uuid.UUID
 	TenantID         uuid.UUID
@@ -600,22 +635,35 @@ type KnowledgeChunk struct {
 	ClaimedAt        *time.Time
 }
 
+type KnowledgeDailyStat struct {
+	TenantID uuid.UUID
+	SourceID uuid.UUID
+	Day      pgtype.Date
+	Reader   []byte
+	Viewed   bool
+	Vote     pgtype.Int2
+}
+
 type KnowledgeSource struct {
-	ID        uuid.UUID
-	TenantID  uuid.UUID
-	Kind      string
-	Title     string
-	Body      string
-	Url       string
-	Status    string
-	Failure   pgtype.Text
-	FetchedAt *time.Time
-	Version   int32
-	CreatedBy *uuid.UUID
-	UpdatedBy *uuid.UUID
-	CreatedAt time.Time
-	UpdatedAt time.Time
-	FileName  string
+	ID           uuid.UUID
+	TenantID     uuid.UUID
+	Kind         string
+	Title        string
+	Body         string
+	Url          string
+	Status       string
+	Failure      pgtype.Text
+	FetchedAt    *time.Time
+	Version      int32
+	CreatedBy    *uuid.UUID
+	UpdatedBy    *uuid.UUID
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	FileName     string
+	Public       bool
+	CategoryID   *uuid.UUID
+	Slug         pgtype.Text
+	PreviousSlug pgtype.Text
 }
 
 type Macro struct {

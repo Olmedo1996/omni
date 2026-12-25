@@ -47,6 +47,16 @@ KnowledgeSource:
     embedded:
       type: integer
       description: 'Pieces with an embedding of the company''s current model.'
+    public:
+      type: boolean
+      description: 'Shown in the help center while it is published (spec 0049).'
+    category_id:
+      type: string
+      format: uuid
+      description: 'Its category in the help center.'
+    slug:
+      type: string
+      description: 'Its address in the help center, made of the title when it first becomes public.'
     created_at:
       type: string
       format: date-time
@@ -100,6 +110,17 @@ UpdateKnowledgeSourceRequest:
       maxLength: 100000
     publish:
       type: boolean
+    public:
+      type: boolean
+      description: 'Show it in the help center; only a published article or FAQ (spec 0049).'
+    category_id:
+      type: string
+      maxLength: 36
+      description: 'The id of its category; an empty string takes it out of its category.'
+    slug:
+      type: string
+      maxLength: 120
+      description: 'Its address in the help center: a-z, 0-9 and dashes. The old one redirects.'
     version:
       type: integer
       format: int32
@@ -134,3 +155,174 @@ KnowledgeSearchResult:
       type: array
       items:
         $ref: '#/KnowledgeMatch'
+
+HelpCenter:
+  type: object
+  required: [stored, enabled, slug, name, welcome, color, website_url, noindex, has_logo, version]
+  properties:
+    stored:
+      type: boolean
+      description: 'The company saved it at least once; false are the defaults.'
+    enabled:
+      type: boolean
+      description: 'Off answers 404 on every public page.'
+    slug:
+      type: string
+      description: 'The address: /help/{slug} on the panel''s domain.'
+    name:
+      type: string
+    welcome:
+      type: string
+    color:
+      type: string
+      description: '#rrggbb.'
+    website_url:
+      type: string
+      description: 'The company''s site, linked at the foot of the pages; empty: none.'
+    chat_inbox_id:
+      type: string
+      format: uuid
+      description: 'The web chat inbox the «Escribinos» button opens; none: no button.'
+    noindex:
+      type: boolean
+      description: 'Asks search engines not to index the center.'
+    has_logo:
+      type: boolean
+    version:
+      type: integer
+      format: int32
+    updated_at:
+      type: string
+      format: date-time
+
+SaveHelpCenterRequest:
+  type: object
+  required: [enabled, slug, name, version]
+  properties:
+    enabled:
+      type: boolean
+    slug:
+      type: string
+      maxLength: 40
+      description: '3 to 40 of a-z, 0-9 and dashes, unique in the installation; api, admin, static, assets, widget, help and www are reserved.'
+    name:
+      type: string
+      maxLength: 200
+    welcome:
+      type: string
+      maxLength: 1000
+    color:
+      type: string
+      maxLength: 7
+    website_url:
+      type: string
+      maxLength: 500
+    chat_inbox_id:
+      type: string
+      format: uuid
+    noindex:
+      type: boolean
+    version:
+      type: integer
+      format: int32
+      description: 'The version read; 0 for the first save.'
+
+KnowledgeCategory:
+  type: object
+  required: [id, name, slug, description, position, version, sources]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    slug:
+      type: string
+    description:
+      type: string
+    position:
+      type: integer
+      format: int32
+    version:
+      type: integer
+      format: int32
+    sources:
+      type: integer
+      description: 'Articles and FAQs in it, public or not.'
+
+KnowledgeCategoryList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/KnowledgeCategory'
+
+CreateKnowledgeCategoryRequest:
+  type: object
+  required: [name]
+  properties:
+    name:
+      type: string
+      maxLength: 200
+    slug:
+      type: string
+      maxLength: 80
+    description:
+      type: string
+      maxLength: 1000
+
+UpdateKnowledgeCategoryRequest:
+  type: object
+  required: [version]
+  properties:
+    name:
+      type: string
+      maxLength: 200
+    slug:
+      type: string
+      maxLength: 80
+    description:
+      type: string
+      maxLength: 1000
+    version:
+      type: integer
+      format: int32
+
+OrderKnowledgeCategoriesRequest:
+  type: object
+  required: [ids]
+  properties:
+    ids:
+      type: array
+      maxItems: 100
+      items:
+        type: string
+        format: uuid
+
+KnowledgeSourceStats:
+  type: object
+  required: [views, yes, no, days]
+  properties:
+    views:
+      type: integer
+      description: 'Readers who opened it, one per day.'
+    yes:
+      type: integer
+    no:
+      type: integer
+    helpful:
+      type: integer
+      description: 'Share of yes, 0 to 100; absent without votes.'
+    days:
+      type: array
+      items:
+        type: object
+        required: [day, views]
+        properties:
+          day:
+            type: string
+            format: date
+          views:
+            type: integer
