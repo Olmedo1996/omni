@@ -1,0 +1,351 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"strconv"
+	"strings"
+
+	"github.com/google/uuid"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/metric"
+
+	"github.com/Olmedo1996/omni/internal/modules/ai/domain"
+	ptenancy "github.com/Olmedo1996/omni/internal/platform/tenancy"
+)
+
+var (
+	assistantReplies, _  = meter.Int64Counter("omni.ai.assistant.replies", metric.WithDescription("Replies of the AI assistant to customers, by result."))
+	assistantHandoffs, _ = meter.Int64Counter("omni.ai.assistant.handoffs", metric.WithDescription("Conversations the AI assistant handed to people, by reason."))
+)
+
+// Why the assistant hands a conversation over (spec 0048), as the timeline records it.
+const (
+	ReasonNoAnswer      = "no_answer"
+	ReasonAskedHuman    = "asked_human"
+	ReasonReplyLimit    = "reply_limit"
+	ReasonUnavailable   = "ai_unavailable"
+	ReasonWindowClosed  = "window_closed"
+	ReasonNoText        = "no_text"
+	assistantTestFeat   = domain.FeatureAssistant
+	assistantAnswerToks = 600
+)
+
+// AttendedState is what the assistant reads of a conversation it may attend.
+type AttendedState struct {
+	Active           bool
+	Replies          int
+	AnsweredSeq      int64
+	LastIncomingSeq  int64
+	LastIncomingText bool
+}
+
+// Attended is what the assistant needs of the conversations module.
+type Attended interface {
+	// State reads the conversation in the transaction of ctx.
+	State(ctx context.Context, conversation uuid.UUID) (AttendedState, error)
+	// Reply sends the reply as the assistant named name, to the messages after fromSeq and
+	// up to seq; ErrNotAttended when it no longer may, ErrWindowClosed when the channel takes
+	// no free text now.
+	Reply(ctx context.Context, name string, conversation uuid.UUID, fromSeq, seq int64, text, clientID string) error
+	// Handoff gives the conversation to the people, with message first when set.
+	Handoff(ctx context.Context, name string, conversation uuid.UUID, reason, message, clientID string) error
+}
+
+// Errors of Attended.Reply.
+var (
+	ErrNotAttended  = errors.New("ai: the assistant does not attend the conversation")
+	ErrWindowClosed = errors.New("ai: the reply window is closed")
+)
+
+// AssistantJobs enqueues the assistant's reply to the contact's messages up to seq, in the
+// transaction of ctx.
+type AssistantJobs interface {
+	EnqueueAssistantReply(ctx context.Context, tenant, conversation uuid.UUID, seq int64) error
+}
+
+// UseAssistant connects the conversations module and the jobs, wired after this module.
+func (s *Service) UseAssistant(a Attended, j AssistantJobs) {
+	s.d.Attended, s.d.AssistantJobs = a, j
+}
+
+// GetAssistant reads the company's assistant for its settings.
+func (s *Service) GetAssistant(ctx context.Context) (domain.Assistant, error) {
+	a, err := s.d.Auth.Manage(ctx)
+	if err != nil {
+		return domain.Assistant{}, err
+	}
+	var out domain.Assistant
+	err = s.d.Tx.WithTenant(ptenancy.WithTenantID(ctx, a.TenantID), func(ctx context.Context) error {
+		var err error
+		out, err = s.d.Repo.Assistant(ctx, a.TenantID)
+		return err
+	})
+	return out, err
+}
+
+// SaveAssistant stores the company's assistant. version is the one read (0 the first time).
+func (s *Service) SaveAssistant(ctx context.Context, in domain.Assistant, version int32) (domain.Assistant, error) {
+	a, err := s.d.Auth.Manage(ctx)
+	if err != nil {
+		return domain.Assistant{}, err
+	}
+	in.Name, in.HandoffMessage = strings.TrimSpace(in.Name), strings.TrimSpace(in.HandoffMessage)
+	in.Guidelines, in.Guardrails = strings.TrimSpace(in.Guidelines), strings.TrimSpace(in.Guardrails)
+	if err := in.Validate(); err != nil {
+		return domain.Assistant{}, err
+	}
+	var out domain.Assistant
+	err = s.d.Tx.WithTenant(ptenancy.WithTenantID(ctx, a.TenantID), func(ctx context.Context) error {
+		if in.ModelID != nil {
+			m, err := s.d.Repo.GetModel(ctx, *in.ModelID)
+			if errors.Is(err, domain.ErrNotFound) {
+				return &domain.ValidationError{Fields: []domain.FieldError{{Field: "model_id", Code: "not_found"}}}
+			}
+			if err != nil {
+				return err
+			}
+			if m.Purpose != domain.PurposeChat {
+				return domain.ErrModelPurpose
+			}
+		}
+		var err error
+		out, err = s.d.Repo.SaveAssistant(ctx, a.TenantID, in, version, a.UserID, s.d.Clock.Now())
+		return err
+	})
+	if err != nil {
+		return domain.Assistant{}, err
+	}
+	s.audit(ctx, a, "ai.assistant_saved", slog.Bool("enabled", out.Enabled), slog.Int("max_replies", out.MaxReplies))
+	return out, nil
+}
+
+// Ready is the assistant's name, or why it cannot attend a conversation now, in the
+// transaction of ctx (a rule's job of the company).
+func (s *Service) Ready(ctx context.Context) (string, string, error) {
+	tenant, ok := ptenancy.TenantID(ctx)
+	if !ok {
+		return "", "", ptenancy.ErrNoTenant
+	}
+	if s.d.Attended == nil || s.d.AssistantJobs == nil {
+		return "", "ai_not_configured", nil
+	}
+	a, err := s.d.Repo.Assistant(ctx, tenant)
+	if err != nil {
+		return "", "", err
+	}
+	st, err := s.d.Repo.Settings(ctx, tenant)
+	if err != nil {
+		return "", "", err
+	}
+	switch {
+	case !a.Configured:
+		return "", "ai_not_configured", nil
+	case !a.Enabled || !st.Enabled:
+		return "", "ai_disabled", nil
+	}
+	return a.Name, "", nil
+}
+
+// Queue enqueues the reply to the contact's messages up to seq, in the transaction of ctx.
+func (s *Service) Queue(ctx context.Context, conversation uuid.UUID, seq int64) error {
+	tenant, ok := ptenancy.TenantID(ctx)
+	if !ok {
+		return ptenancy.ErrNoTenant
+	}
+	if s.d.AssistantJobs == nil {
+		return nil
+	}
+	return s.d.AssistantJobs.EnqueueAssistantReply(ctx, tenant, conversation, seq)
+}
+
+// AssistantTurn is the work of the reply job (spec 0048): it answers the contact's messages
+// the assistant has not answered yet, or hands the conversation to the people. It runs with
+// the company of ctx; the provider is called outside any transaction.
+func (s *Service) AssistantTurn(ctx context.Context, tenant, conversation uuid.UUID) error {
+	if got, ok := ptenancy.TenantID(ctx); !ok || got != tenant {
+		return domain.ErrJobTenantMismatch
+	}
+	if s.d.Attended == nil {
+		return nil
+	}
+	// Two jobs may answer at once (the contact wrote while one waited on the provider); the
+	// one that loses reads the conversation again and answers what is still unanswered.
+	for range assistantTurns {
+		again, err := s.assistantTurn(ctx, tenant, conversation)
+		if err != nil || !again {
+			return err
+		}
+	}
+	return nil
+}
+
+// assistantTurns is how many times a job answers again when another reply came first.
+const assistantTurns = 3
+
+func (s *Service) assistantTurn(ctx context.Context, tenant, conversation uuid.UUID) (bool, error) {
+	var (
+		st     AttendedState
+		a      domain.Assistant
+		p      plan
+		t      domain.Transcript
+		reason string
+	)
+	err := s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+		var err error
+		if st, err = s.d.Attended.State(ctx, conversation); err != nil || !st.Active || st.LastIncomingSeq <= st.AnsweredSeq {
+			return err
+		}
+		if a, err = s.d.Repo.Assistant(ctx, tenant); err != nil {
+			return err
+		}
+		switch {
+		case !a.Configured || !a.Enabled:
+			reason = ReasonUnavailable
+			return nil
+		case st.Replies >= a.MaxReplies:
+			reason = ReasonReplyLimit
+			return nil
+		case !st.LastIncomingText:
+			reason = ReasonNoText
+			return nil
+		}
+		c := call{Feature: domain.FeatureAssistant, TenantID: tenant, ConversationID: &conversation, Model: a.ModelID}
+		p, err = s.prepare(ctx, c, nil)
+		if errors.Is(err, domain.ErrDisabled) || errors.Is(err, domain.ErrNotConfigured) || errors.Is(err, domain.ErrBudgetReached) {
+			reason = ReasonUnavailable
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		t, err = s.d.Conversations.Transcript(ctx, conversation, domain.MaxContextMessages*2)
+		return err
+	})
+	if err != nil || !st.Active || st.LastIncomingSeq <= st.AnsweredSeq {
+		return false, err
+	}
+	if a.Name == "" {
+		a = domain.DefaultAssistant()
+	}
+	seq := strconv.FormatInt(st.LastIncomingSeq, 10)
+	if reason != "" {
+		return false, s.handoff(ctx, a, conversation, reason, seq)
+	}
+	key := "assistant:" + conversation.String() + ":" + seq
+	sources, snippets := s.retrieve(ctx, domain.CustomerQuestion(t), key)
+	msgs := domain.AssistantMessages(a, t, snippets)
+	c := call{Feature: domain.FeatureAssistant, TenantID: tenant, ConversationID: &conversation, IdempotencyKey: key}
+	ans, err := s.run(ctx, c, p, chatText(msgs), func(ctx context.Context, tg Target) (Answer, error) {
+		return s.d.LLM.Chat(ctx, tg, msgs, assistantAnswerToks)
+	})
+	var pe *domain.ProviderError
+	if errors.As(err, &pe) {
+		return false, s.handoff(ctx, a, conversation, ReasonUnavailable, seq)
+	}
+	if err != nil {
+		return false, err
+	}
+	d := domain.ParseDecision(ans.Text)
+	if d.Handoff {
+		return false, s.handoff(ctx, a, conversation, d.Reason, seq)
+	}
+	text := domain.FilterLinks(d.Text, snippets)
+	if text == "" {
+		return false, s.handoff(ctx, a, conversation, ReasonNoAnswer, seq)
+	}
+	err = s.d.Attended.Reply(ctx, a.Name, conversation, st.AnsweredSeq, st.LastIncomingSeq, text, "assistant:"+seq)
+	switch {
+	case errors.Is(err, ErrNotAttended):
+		return true, nil // a person took it (the next turn ends), or another job answered first
+	case errors.Is(err, ErrWindowClosed):
+		return false, s.handoff(ctx, a, conversation, ReasonWindowClosed, seq)
+	case err != nil:
+		return false, err
+	}
+	assistantReplies.Add(ctx, 1, metric.WithAttributes(attribute.Int("sources", len(sources))))
+	return false, nil
+}
+
+func (s *Service) handoff(ctx context.Context, a domain.Assistant, conversation uuid.UUID, reason, seq string) error {
+	if err := s.d.Attended.Handoff(ctx, a.Name, conversation, reason, a.HandoffMessage, "assistant-handoff:"+seq); err != nil {
+		return err
+	}
+	assistantHandoffs.Add(ctx, 1, metric.WithAttributes(attribute.String("reason", reason)))
+	s.d.Logger.LogAttrs(ctx, slog.LevelInfo, "ai assistant handoff", slog.String("conversation_id", conversation.String()), slog.String("reason", reason))
+	return nil
+}
+
+// AssistantTest is one turn of the test chat of the settings.
+type AssistantTest struct {
+	Decision domain.Decision
+	Sources  []Source
+	CostE8   int64
+}
+
+// TestAssistant answers the test chat with the settings as given, without saving them; it
+// counts as usage of the assistant, within the budget.
+func (s *Service) TestAssistant(ctx context.Context, in domain.Assistant, turns []domain.TestTurn, requestID string) (AssistantTest, error) {
+	a, err := s.d.Auth.Manage(ctx)
+	if err != nil {
+		return AssistantTest{}, err
+	}
+	def := domain.DefaultAssistant()
+	if in.Name = strings.TrimSpace(in.Name); in.Name == "" {
+		in.Name = def.Name
+	}
+	if in.HandoffMessage = strings.TrimSpace(in.HandoffMessage); in.HandoffMessage == "" {
+		in.HandoffMessage = def.HandoffMessage
+	}
+	if in.MaxReplies == 0 {
+		in.MaxReplies = def.MaxReplies
+	}
+	if err := in.Validate(); err != nil {
+		return AssistantTest{}, err
+	}
+	t, err := domain.TestTranscript(turns)
+	if err != nil {
+		return AssistantTest{}, err
+	}
+	key := s.requestKey(assistantTestFeat, a.UserID, requestID)
+	c := call{Feature: domain.FeatureAssistant, TenantID: a.TenantID, UserID: &a.UserID, IdempotencyKey: key, Model: in.ModelID}
+	var p plan
+	if err := s.d.Tx.WithTenant(ptenancy.WithTenantID(ctx, a.TenantID), func(ctx context.Context) error {
+		var err error
+		p, err = s.prepare(ctx, c, nil)
+		return err
+	}); err != nil {
+		return AssistantTest{}, err
+	}
+	sources, snippets := s.retrieve(ptenancy.WithTenantID(ctx, a.TenantID), domain.CustomerQuestion(t), key)
+	msgs := domain.AssistantMessages(in, t, snippets)
+	ans, err := s.run(ctx, c, p, chatText(msgs), func(ctx context.Context, tg Target) (Answer, error) {
+		return s.d.LLM.Chat(ctx, tg, msgs, assistantAnswerToks)
+	})
+	if err != nil {
+		return AssistantTest{}, err
+	}
+	d := domain.ParseDecision(ans.Text)
+	if !d.Handoff {
+		d.Text = domain.FilterLinks(d.Text, snippets)
+		if d.Text == "" {
+			d = domain.Decision{Handoff: true, Reason: ReasonNoAnswer}
+		}
+	}
+	return AssistantTest{Decision: d, Sources: refs(sources), CostE8: domain.CostE8(estimatedIn(ans, msgs), estimatedOut(ans), p.model.InputPriceMicros, p.model.OutputPriceMicros)}, nil
+}
+
+func estimatedIn(ans Answer, msgs []domain.Message) int {
+	if ans.Reported {
+		return ans.InputTokens
+	}
+	return domain.EstimateTokens(chatText(msgs))
+}
+
+func estimatedOut(ans Answer) int {
+	if ans.Reported {
+		return ans.OutputTokens
+	}
+	return domain.EstimateTokens(ans.Text)
+}

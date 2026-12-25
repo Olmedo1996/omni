@@ -1,4 +1,7 @@
 import type {
+  Assistant,
+  AssistantTestResult,
+  AssistantTestTurn,
   CopilotTurn,
   FaqProposal,
   Model,
@@ -55,4 +58,14 @@ export interface AiApiPort {
   clearCopilot(conversationId: string): Promise<void>;
   /** A FAQ written from a resolved conversation; nothing is saved. */
   proposeFaq(conversationId: string, requestId: string, signal?: AbortSignal): Promise<FaqProposal>;
+  /** The assistant that answers customers (spec 0048); its defaults while never saved. */
+  getAssistant(): Promise<Assistant>;
+  saveAssistant(a: Assistant): Promise<Assistant>;
+  /** One turn of the test chat with the settings as typed; nothing is saved or sent. */
+  testAssistant(
+    a: Assistant,
+    turns: AssistantTestTurn[],
+    requestId: string,
+    signal?: AbortSignal,
+  ): Promise<AssistantTestResult>;
 }

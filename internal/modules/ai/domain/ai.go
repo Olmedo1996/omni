@@ -91,6 +91,9 @@ const (
 	// FeatureCopilot is the copilot of a conversation and the FAQ made from one (spec 0041).
 	// Without its own model it uses the model of suggested replies.
 	FeatureCopilot Feature = "copilot"
+	// FeatureAssistant is the assistant that answers customers (spec 0048). Its model is set
+	// with the assistant; without one it uses the model of suggested replies.
+	FeatureAssistant Feature = "assistant"
 	// FeatureTest is the "Test" button of a provider; it is recorded but has no model setting.
 	FeatureTest Feature = "test"
 )
@@ -168,16 +171,18 @@ const (
 
 // Errors of the use cases.
 var (
-	ErrNotFound       = errors.New("ai: not found")
-	ErrNameTaken      = errors.New("ai: name taken")
-	ErrModelTaken     = errors.New("ai: model already added")
-	ErrVersion        = errors.New("ai: version mismatch")
-	ErrNotConfigured  = errors.New("ai: feature has no model")
-	ErrDisabled       = errors.New("ai: disabled")
-	ErrBudgetReached  = errors.New("ai: monthly budget reached")
-	ErrDailyLimit     = errors.New("ai: daily limit reached")
-	ErrPrivateNetwork = errors.New("ai: provider address is on a private network")
-	ErrModelPurpose   = errors.New("ai: model is not for this feature")
+	ErrNotFound = errors.New("ai: not found")
+	// ErrJobTenantMismatch: a job's company is not the one of its context.
+	ErrJobTenantMismatch = errors.New("ai: job company mismatch")
+	ErrNameTaken         = errors.New("ai: name taken")
+	ErrModelTaken        = errors.New("ai: model already added")
+	ErrVersion           = errors.New("ai: version mismatch")
+	ErrNotConfigured     = errors.New("ai: feature has no model")
+	ErrDisabled          = errors.New("ai: disabled")
+	ErrBudgetReached     = errors.New("ai: monthly budget reached")
+	ErrDailyLimit        = errors.New("ai: daily limit reached")
+	ErrPrivateNetwork    = errors.New("ai: provider address is on a private network")
+	ErrModelPurpose      = errors.New("ai: model is not for this feature")
 )
 
 // ProviderError is a failure of a call to the provider, by a code the interface explains.

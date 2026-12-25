@@ -232,4 +232,72 @@ describe('AI settings (spec 0040 §9)', () => {
     expect(await screen.findByText('Reescribir')).toBeInTheDocument();
     expect(asked).toEqual(['provider', 'feature']);
   });
+
+  it('saves the assistant and tries it in the test chat without saving', async () => {
+    const saved: Record<string, unknown>[] = [];
+    const tests: Record<string, unknown>[] = [];
+    server.use(
+      ...base(),
+      http.get('*/api/v1/ai/providers', () => HttpResponse.json({ items: [PROVIDER] })),
+      http.get('*/api/v1/ai/models', () => HttpResponse.json({ items: [MODEL] })),
+      http.get('*/api/v1/ai/assistant', () =>
+        HttpResponse.json({
+          enabled: false,
+          name: 'Asistente',
+          guidelines: '',
+          guardrails: '',
+          handoff_message: 'Te paso con una persona del equipo, que te responde enseguida.',
+          model_id: null,
+          max_replies: 5,
+          configured: false,
+          version: 0,
+        }),
+      ),
+      http.put('*/api/v1/ai/assistant', async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        saved.push(body);
+        return HttpResponse.json({ ...body, configured: true, version: 1 });
+      }),
+      http.post('*/api/v1/ai/assistant/test', async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        tests.push(body);
+        return tests.length === 1
+          ? HttpResponse.json({
+              action: 'reply',
+              text: 'Sí, enviamos a todo el país.',
+              sources: [{ source_id: 's1', kind: 'faq', title: '¿Hacen envíos?' }],
+              cost_usd: 0.0003,
+            })
+          : HttpResponse.json({ action: 'handoff', reason: 'asked_human', sources: [], cost_usd: 0.0002 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/settings/ai');
+    await user.click(await screen.findByRole('tab', { name: 'Asistente' }));
+    const name = await screen.findByLabelText('Nombre');
+    await user.clear(name);
+    await user.type(name, 'Lucía');
+    await user.click(screen.getByRole('checkbox', { name: 'Asistente activo' }));
+
+    // The test chat uses what is typed, before it is saved.
+    await user.type(screen.getByLabelText('Pregunta como cliente'), '¿Hacen envíos?');
+    await user.click(screen.getByRole('button', { name: 'Enviar' }));
+    expect(await screen.findByText('Sí, enviamos a todo el país.')).toBeInTheDocument();
+    expect(screen.getByText(/Fuentes: ¿Hacen envíos\?/)).toBeInTheDocument();
+    expect(tests[0]).toMatchObject({
+      assistant: { name: 'Lucía', enabled: true, max_replies: 5 },
+      turns: [{ role: 'customer', text: '¿Hacen envíos?' }],
+    });
+    await user.type(screen.getByLabelText('Pregunta como cliente'), 'Quiero una persona');
+    await user.click(screen.getByRole('button', { name: 'Enviar' }));
+    expect(await screen.findByText('Pasaría a una persona: el cliente la pidió')).toBeInTheDocument();
+    expect(tests[1]?.turns).toHaveLength(3);
+    expect(screen.getByRole('button', { name: 'Enviar' })).toBeDisabled();
+    expect(saved).toHaveLength(0);
+
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]).toMatchObject({ enabled: true, name: 'Lucía', model_id: null, max_replies: 5, version: 0 });
+    expect(await screen.findByText('Cambios guardados.')).toBeInTheDocument();
+  });
 });

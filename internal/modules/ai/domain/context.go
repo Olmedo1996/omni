@@ -9,7 +9,7 @@ import (
 
 // Line is one message of a conversation as the AI reads it: who wrote it and its plain text.
 type Line struct {
-	// Author is "customer", "agent", "bot" or "note".
+	// Author is "customer", "agent", "bot", "note" or "assistant" (spec 0048).
 	Author string
 	Text   string
 	At     time.Time
@@ -49,7 +49,7 @@ func Render(t Transcript, withNotes bool) string {
 		if text == "" || (l.Author == "note" && !withNotes) {
 			continue
 		}
-		who := map[string]string{"customer": "Customer", "agent": "Agent", "bot": "Automatic reply", "note": "Internal note"}[l.Author]
+		who := map[string]string{"customer": "Customer", "agent": "Agent", "bot": "Automatic reply", "note": "Internal note", "assistant": "AI assistant"}[l.Author]
 		if who == "" {
 			who = "Agent"
 		}
@@ -181,7 +181,7 @@ func CustomerQuestion(t Transcript) string {
 	var lines []string
 	for i := len(t.Lines) - 1; i >= 0 && len(lines) < MaxQueryLines; i-- {
 		l := t.Lines[i]
-		if l.Author == "agent" {
+		if l.Author == "agent" || l.Author == "assistant" {
 			break
 		}
 		if l.Author == "customer" {

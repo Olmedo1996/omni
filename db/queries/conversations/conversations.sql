@@ -46,7 +46,9 @@ SET status = @status, version = version + 1, updated_at = @now,
     waiting_since = CASE WHEN @status::text = 'open' AND status <> 'open' AND assignee_id IS NULL THEN @now::timestamptz ELSE waiting_since END,
     waiting_reason = CASE WHEN @status::text = status THEN waiting_reason ELSE NULL END,
     -- Spec 0031: snoozing goes through Snooze; any other status forgets the time.
-    snoozed_until = NULL
+    snoozed_until = NULL,
+    -- Spec 0048: the assistant attends only a pending conversation.
+    assistant_since = CASE WHEN @status::text = 'pending' THEN assistant_since END
 WHERE tenant_id = @tenant_id AND id = @id AND (@expected_version::int = 0 OR version = @expected_version::int)
 RETURNING *;
 
@@ -54,7 +56,7 @@ RETURNING *;
 -- Spec 0031: an active conversation snoozed until a time. The caller holds the row lock.
 UPDATE conversations
 SET status = 'snoozed', snoozed_until = @until, version = version + 1, updated_at = @now,
-    waiting_reason = NULL
+    waiting_reason = NULL, assistant_since = NULL
 WHERE tenant_id = @tenant_id AND id = @id
 RETURNING *;
 
@@ -158,8 +160,40 @@ SET assignee_id = NULLIF(@assignee_id::uuid, '00000000-0000-0000-0000-0000000000
     -- Spec 0027: back in the queue, it waits from now; with an owner it waits no more.
     waiting_since = CASE WHEN @assignee_id::uuid = '00000000-0000-0000-0000-000000000000'::uuid THEN @now::timestamptz ELSE NULL END,
     waiting_reason = NULL,
+    -- Spec 0048: an owner ends the assistant's attention; a conversation it left pending
+    -- is open for that person.
+    status = CASE WHEN assistant_since IS NOT NULL AND @assignee_id::uuid <> '00000000-0000-0000-0000-000000000000'::uuid
+                  THEN 'open' ELSE status END,
+    assistant_since = CASE WHEN @assignee_id::uuid = '00000000-0000-0000-0000-000000000000'::uuid THEN assistant_since END,
     version = version + 1, updated_at = @now
 WHERE tenant_id = @tenant_id AND id = @id
+RETURNING *;
+
+-- name: StartAssistant :one
+-- Spec 0048: the assistant attends an active conversation without an owner, which waits as
+-- pending. The caller holds the row lock.
+UPDATE conversations
+SET status = 'pending', assistant_since = @now::timestamptz, assistant_replies = 0, assistant_seq = 0,
+    snoozed_until = NULL, waiting_reason = NULL, version = version + 1, updated_at = @now
+WHERE tenant_id = @tenant_id AND id = @id AND assignee_id IS NULL AND status IN ('open', 'pending')
+RETURNING *;
+
+-- name: AssistantReplied :one
+-- Spec 0048: one more reply of the assistant, to the customer's messages up to @seq. The
+-- caller holds the row lock.
+UPDATE conversations
+SET assistant_replies = assistant_replies + 1, assistant_seq = GREATEST(assistant_seq, @seq::bigint),
+    version = version + 1, updated_at = @now
+WHERE tenant_id = @tenant_id AND id = @id AND assistant_since IS NOT NULL
+RETURNING *;
+
+-- name: EndAssistant :one
+-- Spec 0048: the assistant hands over or is stopped; the conversation is open in the queue.
+-- The caller holds the row lock.
+UPDATE conversations
+SET status = 'open', assistant_since = NULL, waiting_since = @now::timestamptz, waiting_reason = NULL,
+    version = version + 1, updated_at = @now
+WHERE tenant_id = @tenant_id AND id = @id AND assistant_since IS NOT NULL
 RETURNING *;
 
 -- name: SetTeam :one
@@ -191,3 +225,11 @@ FROM messages AS m
 JOIN message_emails AS e ON e.tenant_id = m.tenant_id AND e.message_id = m.id
 WHERE m.tenant_id = @tenant_id AND m.conversation_id = ANY(@ids::uuid[]) AND m.kind = 'message' AND e.subject <> ''
 ORDER BY m.conversation_id, m.seq DESC;
+
+-- name: LastOwnershipKind :one
+-- Spec 0048: how the conversation got its owner, or lost it, last.
+SELECT kind FROM conversation_events
+WHERE tenant_id = @tenant_id AND conversation_id = @conversation_id
+  AND kind IN ('claimed', 'assigned', 'transferred', 'unassigned', 'auto_assigned', 'returned_to_queue')
+ORDER BY created_at DESC, id DESC
+LIMIT 1;

@@ -14,7 +14,7 @@ import (
 )
 
 const activeForPair = `-- name: ActiveForPair :one
-SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes FROM conversations
+SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq FROM conversations
 WHERE tenant_id = $1 AND inbox_id = $2 AND contact_id = $3
   AND status IN ('open', 'pending', 'snoozed')
 FOR UPDATE
@@ -57,6 +57,69 @@ func (q *Queries) ActiveForPair(ctx context.Context, arg ActiveForPairParams) (C
 		&i.CycleRepliedAt,
 		&i.AwaitingReplySince,
 		&i.CustomAttributes,
+		&i.AssistantSince,
+		&i.AssistantReplies,
+		&i.AssistantSeq,
+	)
+	return i, err
+}
+
+const assistantReplied = `-- name: AssistantReplied :one
+UPDATE conversations
+SET assistant_replies = assistant_replies + 1, assistant_seq = GREATEST(assistant_seq, $1::bigint),
+    version = version + 1, updated_at = $2
+WHERE tenant_id = $3 AND id = $4 AND assistant_since IS NOT NULL
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq
+`
+
+type AssistantRepliedParams struct {
+	Seq      int64
+	Now      time.Time
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+// Spec 0048: one more reply of the assistant, to the customer's messages up to @seq. The
+// caller holds the row lock.
+func (q *Queries) AssistantReplied(ctx context.Context, arg AssistantRepliedParams) (Conversation, error) {
+	row := q.db.QueryRow(ctx, assistantReplied,
+		arg.Seq,
+		arg.Now,
+		arg.TenantID,
+		arg.ID,
+	)
+	var i Conversation
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Number,
+		&i.InboxID,
+		&i.ContactID,
+		&i.Status,
+		&i.LastSeq,
+		&i.LastIncomingSeq,
+		&i.Version,
+		&i.LastActivityAt,
+		&i.ResolvedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.AssigneeID,
+		&i.AssignedAt,
+		&i.Priority,
+		&i.LastMessagePreview,
+		&i.LastMessageDirection,
+		&i.FirstReplyAt,
+		&i.TeamID,
+		&i.WaitingSince,
+		&i.WaitingReason,
+		&i.SnoozedUntil,
+		&i.CycleStartedAt,
+		&i.CycleRepliedAt,
+		&i.AwaitingReplySince,
+		&i.CustomAttributes,
+		&i.AssistantSince,
+		&i.AssistantReplies,
+		&i.AssistantSeq,
 	)
 	return i, err
 }
@@ -190,8 +253,62 @@ func (q *Queries) EmailSubjects(ctx context.Context, arg EmailSubjectsParams) ([
 	return items, nil
 }
 
+const endAssistant = `-- name: EndAssistant :one
+UPDATE conversations
+SET status = 'open', assistant_since = NULL, waiting_since = $1::timestamptz, waiting_reason = NULL,
+    version = version + 1, updated_at = $1
+WHERE tenant_id = $2 AND id = $3 AND assistant_since IS NOT NULL
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq
+`
+
+type EndAssistantParams struct {
+	Now      time.Time
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+// Spec 0048: the assistant hands over or is stopped; the conversation is open in the queue.
+// The caller holds the row lock.
+func (q *Queries) EndAssistant(ctx context.Context, arg EndAssistantParams) (Conversation, error) {
+	row := q.db.QueryRow(ctx, endAssistant, arg.Now, arg.TenantID, arg.ID)
+	var i Conversation
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Number,
+		&i.InboxID,
+		&i.ContactID,
+		&i.Status,
+		&i.LastSeq,
+		&i.LastIncomingSeq,
+		&i.Version,
+		&i.LastActivityAt,
+		&i.ResolvedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.AssigneeID,
+		&i.AssignedAt,
+		&i.Priority,
+		&i.LastMessagePreview,
+		&i.LastMessageDirection,
+		&i.FirstReplyAt,
+		&i.TeamID,
+		&i.WaitingSince,
+		&i.WaitingReason,
+		&i.SnoozedUntil,
+		&i.CycleStartedAt,
+		&i.CycleRepliedAt,
+		&i.AwaitingReplySince,
+		&i.CustomAttributes,
+		&i.AssistantSince,
+		&i.AssistantReplies,
+		&i.AssistantSeq,
+	)
+	return i, err
+}
+
 const getConversation = `-- name: GetConversation :one
-SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes FROM conversations WHERE tenant_id = $1 AND id = $2
+SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq FROM conversations WHERE tenant_id = $1 AND id = $2
 `
 
 type GetConversationParams struct {
@@ -230,6 +347,9 @@ func (q *Queries) GetConversation(ctx context.Context, arg GetConversationParams
 		&i.CycleRepliedAt,
 		&i.AwaitingReplySince,
 		&i.CustomAttributes,
+		&i.AssistantSince,
+		&i.AssistantReplies,
+		&i.AssistantSeq,
 	)
 	return i, err
 }
@@ -237,7 +357,7 @@ func (q *Queries) GetConversation(ctx context.Context, arg GetConversationParams
 const insertConversation = `-- name: InsertConversation :one
 INSERT INTO conversations (id, tenant_id, number, inbox_id, contact_id, status, last_activity_at, created_at, updated_at, waiting_since)
 VALUES ($1, $2, $3, $4, $5, 'open', $6, $6, $6, $6)
-RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq
 `
 
 type InsertConversationParams struct {
@@ -287,6 +407,9 @@ func (q *Queries) InsertConversation(ctx context.Context, arg InsertConversation
 		&i.CycleRepliedAt,
 		&i.AwaitingReplySince,
 		&i.CustomAttributes,
+		&i.AssistantSince,
+		&i.AssistantReplies,
+		&i.AssistantSeq,
 	)
 	return i, err
 }
@@ -329,8 +452,29 @@ func (q *Queries) InsertEvent(ctx context.Context, arg InsertEventParams) error 
 	return err
 }
 
+const lastOwnershipKind = `-- name: LastOwnershipKind :one
+SELECT kind FROM conversation_events
+WHERE tenant_id = $1 AND conversation_id = $2
+  AND kind IN ('claimed', 'assigned', 'transferred', 'unassigned', 'auto_assigned', 'returned_to_queue')
+ORDER BY created_at DESC, id DESC
+LIMIT 1
+`
+
+type LastOwnershipKindParams struct {
+	TenantID       uuid.UUID
+	ConversationID uuid.UUID
+}
+
+// Spec 0048: how the conversation got its owner, or lost it, last.
+func (q *Queries) LastOwnershipKind(ctx context.Context, arg LastOwnershipKindParams) (string, error) {
+	row := q.db.QueryRow(ctx, lastOwnershipKind, arg.TenantID, arg.ConversationID)
+	var kind string
+	err := row.Scan(&kind)
+	return kind, err
+}
+
 const lastResolvedForPair = `-- name: LastResolvedForPair :one
-SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes FROM conversations
+SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq FROM conversations
 WHERE tenant_id = $1 AND inbox_id = $2 AND contact_id = $3 AND status = 'resolved'
 ORDER BY resolved_at DESC, id DESC
 LIMIT 1
@@ -374,12 +518,15 @@ func (q *Queries) LastResolvedForPair(ctx context.Context, arg LastResolvedForPa
 		&i.CycleRepliedAt,
 		&i.AwaitingReplySince,
 		&i.CustomAttributes,
+		&i.AssistantSince,
+		&i.AssistantReplies,
+		&i.AssistantSeq,
 	)
 	return i, err
 }
 
 const listConversations = `-- name: ListConversations :many
-SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes FROM conversations
+SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq FROM conversations
 WHERE tenant_id = $1
   AND inbox_id = ANY($2::uuid[])
   AND ($3::text = '' OR status = $3::text)
@@ -473,6 +620,9 @@ func (q *Queries) ListConversations(ctx context.Context, arg ListConversationsPa
 			&i.CycleRepliedAt,
 			&i.AwaitingReplySince,
 			&i.CustomAttributes,
+			&i.AssistantSince,
+			&i.AssistantReplies,
+			&i.AssistantSeq,
 		); err != nil {
 			return nil, err
 		}
@@ -485,7 +635,7 @@ func (q *Queries) ListConversations(ctx context.Context, arg ListConversationsPa
 }
 
 const listConversationsByIDs = `-- name: ListConversationsByIDs :many
-SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes FROM conversations WHERE tenant_id = $1 AND id = ANY($2::uuid[])
+SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq FROM conversations WHERE tenant_id = $1 AND id = ANY($2::uuid[])
 `
 
 type ListConversationsByIDsParams struct {
@@ -531,6 +681,9 @@ func (q *Queries) ListConversationsByIDs(ctx context.Context, arg ListConversati
 			&i.CycleRepliedAt,
 			&i.AwaitingReplySince,
 			&i.CustomAttributes,
+			&i.AssistantSince,
+			&i.AssistantReplies,
+			&i.AssistantSeq,
 		); err != nil {
 			return nil, err
 		}
@@ -592,7 +745,7 @@ func (q *Queries) ListEvents(ctx context.Context, arg ListEventsParams) ([]Conve
 }
 
 const lockConversation = `-- name: LockConversation :one
-SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes FROM conversations WHERE tenant_id = $1 AND id = $2 FOR UPDATE
+SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq FROM conversations WHERE tenant_id = $1 AND id = $2 FOR UPDATE
 `
 
 type LockConversationParams struct {
@@ -631,6 +784,9 @@ func (q *Queries) LockConversation(ctx context.Context, arg LockConversationPara
 		&i.CycleRepliedAt,
 		&i.AwaitingReplySince,
 		&i.CustomAttributes,
+		&i.AssistantSince,
+		&i.AssistantReplies,
+		&i.AssistantSeq,
 	)
 	return i, err
 }
@@ -731,9 +887,14 @@ SET assignee_id = NULLIF($1::uuid, '00000000-0000-0000-0000-000000000000'::uuid)
     -- Spec 0027: back in the queue, it waits from now; with an owner it waits no more.
     waiting_since = CASE WHEN $1::uuid = '00000000-0000-0000-0000-000000000000'::uuid THEN $2::timestamptz ELSE NULL END,
     waiting_reason = NULL,
+    -- Spec 0048: an owner ends the assistant's attention; a conversation it left pending
+    -- is open for that person.
+    status = CASE WHEN assistant_since IS NOT NULL AND $1::uuid <> '00000000-0000-0000-0000-000000000000'::uuid
+                  THEN 'open' ELSE status END,
+    assistant_since = CASE WHEN $1::uuid = '00000000-0000-0000-0000-000000000000'::uuid THEN assistant_since END,
     version = version + 1, updated_at = $2
 WHERE tenant_id = $3 AND id = $4
-RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq
 `
 
 type SetAssigneeParams struct {
@@ -781,6 +942,9 @@ func (q *Queries) SetAssignee(ctx context.Context, arg SetAssigneeParams) (Conve
 		&i.CycleRepliedAt,
 		&i.AwaitingReplySince,
 		&i.CustomAttributes,
+		&i.AssistantSince,
+		&i.AssistantReplies,
+		&i.AssistantSeq,
 	)
 	return i, err
 }
@@ -795,9 +959,11 @@ SET status = $1, version = version + 1, updated_at = $2,
     waiting_since = CASE WHEN $1::text = 'open' AND status <> 'open' AND assignee_id IS NULL THEN $2::timestamptz ELSE waiting_since END,
     waiting_reason = CASE WHEN $1::text = status THEN waiting_reason ELSE NULL END,
     -- Spec 0031: snoozing goes through Snooze; any other status forgets the time.
-    snoozed_until = NULL
+    snoozed_until = NULL,
+    -- Spec 0048: the assistant attends only a pending conversation.
+    assistant_since = CASE WHEN $1::text = 'pending' THEN assistant_since END
 WHERE tenant_id = $4 AND id = $5 AND ($6::int = 0 OR version = $6::int)
-RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq
 `
 
 type SetStatusParams struct {
@@ -849,6 +1015,9 @@ func (q *Queries) SetStatus(ctx context.Context, arg SetStatusParams) (Conversat
 		&i.CycleRepliedAt,
 		&i.AwaitingReplySince,
 		&i.CustomAttributes,
+		&i.AssistantSince,
+		&i.AssistantReplies,
+		&i.AssistantSeq,
 	)
 	return i, err
 }
@@ -858,7 +1027,7 @@ UPDATE conversations
 SET team_id = NULLIF($1::uuid, '00000000-0000-0000-0000-000000000000'::uuid),
     version = version + 1, updated_at = $2
 WHERE tenant_id = $3 AND id = $4
-RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq
 `
 
 type SetTeamParams struct {
@@ -906,6 +1075,9 @@ func (q *Queries) SetTeam(ctx context.Context, arg SetTeamParams) (Conversation,
 		&i.CycleRepliedAt,
 		&i.AwaitingReplySince,
 		&i.CustomAttributes,
+		&i.AssistantSince,
+		&i.AssistantReplies,
+		&i.AssistantSeq,
 	)
 	return i, err
 }
@@ -913,9 +1085,9 @@ func (q *Queries) SetTeam(ctx context.Context, arg SetTeamParams) (Conversation,
 const snooze = `-- name: Snooze :one
 UPDATE conversations
 SET status = 'snoozed', snoozed_until = $1, version = version + 1, updated_at = $2,
-    waiting_reason = NULL
+    waiting_reason = NULL, assistant_since = NULL
 WHERE tenant_id = $3 AND id = $4
-RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq
 `
 
 type SnoozeParams struct {
@@ -962,6 +1134,63 @@ func (q *Queries) Snooze(ctx context.Context, arg SnoozeParams) (Conversation, e
 		&i.CycleRepliedAt,
 		&i.AwaitingReplySince,
 		&i.CustomAttributes,
+		&i.AssistantSince,
+		&i.AssistantReplies,
+		&i.AssistantSeq,
+	)
+	return i, err
+}
+
+const startAssistant = `-- name: StartAssistant :one
+UPDATE conversations
+SET status = 'pending', assistant_since = $1::timestamptz, assistant_replies = 0, assistant_seq = 0,
+    snoozed_until = NULL, waiting_reason = NULL, version = version + 1, updated_at = $1
+WHERE tenant_id = $2 AND id = $3 AND assignee_id IS NULL AND status IN ('open', 'pending')
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq
+`
+
+type StartAssistantParams struct {
+	Now      time.Time
+	TenantID uuid.UUID
+	ID       uuid.UUID
+}
+
+// Spec 0048: the assistant attends an active conversation without an owner, which waits as
+// pending. The caller holds the row lock.
+func (q *Queries) StartAssistant(ctx context.Context, arg StartAssistantParams) (Conversation, error) {
+	row := q.db.QueryRow(ctx, startAssistant, arg.Now, arg.TenantID, arg.ID)
+	var i Conversation
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.Number,
+		&i.InboxID,
+		&i.ContactID,
+		&i.Status,
+		&i.LastSeq,
+		&i.LastIncomingSeq,
+		&i.Version,
+		&i.LastActivityAt,
+		&i.ResolvedAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.AssigneeID,
+		&i.AssignedAt,
+		&i.Priority,
+		&i.LastMessagePreview,
+		&i.LastMessageDirection,
+		&i.FirstReplyAt,
+		&i.TeamID,
+		&i.WaitingSince,
+		&i.WaitingReason,
+		&i.SnoozedUntil,
+		&i.CycleStartedAt,
+		&i.CycleRepliedAt,
+		&i.AwaitingReplySince,
+		&i.CustomAttributes,
+		&i.AssistantSince,
+		&i.AssistantReplies,
+		&i.AssistantSeq,
 	)
 	return i, err
 }

@@ -3,6 +3,7 @@ import { Skeleton } from '@omni/ui/components/skeleton';
 import {
   AlertTriangleIcon,
   BookmarkPlusIcon,
+  BotIcon,
   CheckCheckIcon,
   CheckCircle2Icon,
   CheckIcon,
@@ -308,6 +309,9 @@ const ACTIVITY_ICONS: Partial<Record<ActivityKind, LucideIcon>> = {
   snoozed: ClockIcon,
   automation_applied: WorkflowIcon,
   attributes_changed: SlidersHorizontalIcon,
+  assistant_started: BotIcon,
+  assistant_handoff: BotIcon,
+  assistant_stopped: BotIcon,
 };
 
 /** Something that happened to the conversation (spec 0039): a small centred line between the messages. */
@@ -408,17 +412,19 @@ function Bubble({
       ? t('conversations.thread.contact')
       : m.senderType === 'system'
         ? t('conversations.thread.system')
-        : m.senderType !== 'automation'
-          ? m.senderId !== null && m.senderId === me
-            ? t('conversations.thread.you')
-            : (m.senderId ? files.people?.get(m.senderId) : undefined) || t('conversations.activity.someone')
-          : m.senderLabel === 'greeting'
-            ? t('automations.thread.greeting')
-            : m.senderLabel === 'out_of_office'
-              ? t('automations.thread.out_of_office')
-              : m.senderLabel === 'csat'
-                ? t('csat.thread.sender')
-                : (m.senderLabel ?? t('automations.thread.automatic'));
+        : m.senderType === 'assistant'
+          ? (m.senderLabel ?? t('ai.thread.assistant'))
+          : m.senderType !== 'automation'
+            ? m.senderId !== null && m.senderId === me
+              ? t('conversations.thread.you')
+              : (m.senderId ? files.people?.get(m.senderId) : undefined) || t('conversations.activity.someone')
+            : m.senderLabel === 'greeting'
+              ? t('automations.thread.greeting')
+              : m.senderLabel === 'out_of_office'
+                ? t('automations.thread.out_of_office')
+                : m.senderLabel === 'csat'
+                  ? t('csat.thread.sender')
+                  : (m.senderLabel ?? t('automations.thread.automatic'));
   const hasText = m.body.trim() !== '' && !m.location;
   const time = new Intl.DateTimeFormat(i18n.language, { hour: 'numeric', minute: '2-digit' }).format(m.createdAt);
   return (
@@ -447,6 +453,12 @@ function Bubble({
           )}
           data-focused={focused || undefined}
         >
+          {m.senderType === 'assistant' ? (
+            <span className="mb-1 flex items-center gap-1 text-xs font-medium opacity-80">
+              <BotIcon className="size-3" aria-hidden="true" />
+              {t('ai.thread.assistant')}
+            </span>
+          ) : null}
           {m.senderType === 'automation' ? (
             <span className="mb-1 flex items-center gap-1 text-xs font-medium opacity-80">
               <WorkflowIcon className="size-3" aria-hidden="true" />

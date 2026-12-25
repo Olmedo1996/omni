@@ -6,7 +6,7 @@ import type { Reaction } from './reactions';
 export type ConversationStatus = 'open' | 'pending' | 'snoozed' | 'resolved';
 export type DeliveryStatus = 'none' | 'pending' | 'sent' | 'delivered' | 'read' | 'failed' | 'unknown';
 export type MessageKind = 'message' | 'note';
-export type SenderType = 'contact' | 'user' | 'system' | 'automation';
+export type SenderType = 'contact' | 'user' | 'system' | 'automation' | 'assistant';
 export type BodyFormat = 'text' | 'markdown';
 export type Priority = 'none' | 'low' | 'medium' | 'high' | 'urgent';
 /** What a message carries (spec 0020); attachments are shown as a card, not downloaded yet. */
@@ -77,6 +77,8 @@ export interface Conversation {
   sla: ConversationSla | null;
   /** Its custom attribute values (spec 0038): key → number, boolean or string. */
   customAttributes: Record<string, unknown>;
+  /** The AI assistant answers it now (spec 0048). */
+  assistant: boolean;
 }
 
 /** The targets of an SLA (spec 0034). */

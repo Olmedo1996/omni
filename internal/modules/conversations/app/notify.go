@@ -100,9 +100,21 @@ func (r notifyingMessages) Insert(ctx context.Context, m domain.Message) (domain
 		}); err != nil {
 			return out, err
 		}
+		// Spec 0048: the assistant answers what the contact writes while it attends.
+		if a := r.s.d.Assistant; a != nil {
+			c, err := r.s.d.Repo.Get(ctx, out.ConversationID)
+			if err != nil {
+				return out, err
+			}
+			if c.AssistantSince != nil {
+				if err := a.Queue(ctx, c.ID, out.Seq); err != nil {
+					return out, err
+				}
+			}
+		}
 	}
 	n := r.s.d.Notifier
-	if n == nil || out.SenderType == domain.ActorSystem || out.SenderType == domain.ActorAutomation {
+	if n == nil || out.SenderType == domain.ActorSystem || out.SenderType == domain.ActorAutomation || out.SenderType == domain.ActorAssistant {
 		return out, nil
 	}
 	return out, n.Notify(ctx, NotifyEvent{

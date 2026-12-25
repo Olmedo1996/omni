@@ -60,3 +60,9 @@ export function useCopilotHistory(conversationId: string, enabled = true) {
     enabled,
   });
 }
+
+/** The assistant that answers customers (spec 0048), for its settings tab. */
+export function useAiAssistant() {
+  const c = useContainer();
+  return useQuery({ queryKey: [...AI_KEY, 'assistant'], queryFn: () => c.ai.getAssistant(), staleTime: 30_000 });
+}

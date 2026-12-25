@@ -188,7 +188,7 @@ const setConversationAttributes = `-- name: SetConversationAttributes :one
 UPDATE conversations
 SET custom_attributes = (custom_attributes || $1::jsonb) - $2::text[], updated_at = $3
 WHERE tenant_id = $4 AND id = $5
-RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq
 `
 
 type SetConversationAttributesParams struct {
@@ -237,6 +237,9 @@ func (q *Queries) SetConversationAttributes(ctx context.Context, arg SetConversa
 		&i.CycleRepliedAt,
 		&i.AwaitingReplySince,
 		&i.CustomAttributes,
+		&i.AssistantSince,
+		&i.AssistantReplies,
+		&i.AssistantSeq,
 	)
 	return i, err
 }
@@ -276,7 +279,7 @@ const setPriority = `-- name: SetPriority :one
 UPDATE conversations
 SET priority = $1, version = version + 1, updated_at = $2
 WHERE tenant_id = $3 AND id = $4 AND ($5::int = 0 OR version = $5::int)
-RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes
+RETURNING id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq
 `
 
 type SetPriorityParams struct {
@@ -326,6 +329,9 @@ func (q *Queries) SetPriority(ctx context.Context, arg SetPriorityParams) (Conve
 		&i.CycleRepliedAt,
 		&i.AwaitingReplySince,
 		&i.CustomAttributes,
+		&i.AssistantSince,
+		&i.AssistantReplies,
+		&i.AssistantSeq,
 	)
 	return i, err
 }

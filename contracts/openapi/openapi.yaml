@@ -304,6 +304,8 @@ paths:
     $ref: "./paths/conversations.yaml#/conversationTyping"
   /api/v1/conversations/{id}/claim:
     $ref: "./paths/conversations.yaml#/claimConversation"
+  /api/v1/conversations/{id}/assistant/stop:
+    $ref: "./paths/conversations.yaml#/stopConversationAssistant"
   /api/v1/conversations/{id}/assignee:
     $ref: "./paths/conversations.yaml#/assignConversation"
   /api/v1/conversations/{id}/team:
@@ -442,6 +444,10 @@ paths:
     $ref: "./paths/ai.yaml#/model_test"
   /api/v1/ai/settings:
     $ref: "./paths/ai.yaml#/settings"
+  /api/v1/ai/assistant:
+    $ref: "./paths/ai.yaml#/assistant"
+  /api/v1/ai/assistant/test:
+    $ref: "./paths/ai.yaml#/assistantTest"
   /api/v1/ai/prompts:
     $ref: "./paths/ai.yaml#/prompts"
   /api/v1/ai/prompts/{key}:

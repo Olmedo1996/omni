@@ -17,6 +17,60 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AIAssistantTestAnswerAction.
+const (
+	AIAssistantTestAnswerActionHandoff AIAssistantTestAnswerAction = "handoff"
+	AIAssistantTestAnswerActionReply   AIAssistantTestAnswerAction = "reply"
+)
+
+// Valid indicates whether the value is a known member of the AIAssistantTestAnswerAction enum.
+func (e AIAssistantTestAnswerAction) Valid() bool {
+	switch e {
+	case AIAssistantTestAnswerActionHandoff:
+		return true
+	case AIAssistantTestAnswerActionReply:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AIAssistantTestAnswerReason.
+const (
+	AskedHuman AIAssistantTestAnswerReason = "asked_human"
+	NoAnswer   AIAssistantTestAnswerReason = "no_answer"
+)
+
+// Valid indicates whether the value is a known member of the AIAssistantTestAnswerReason enum.
+func (e AIAssistantTestAnswerReason) Valid() bool {
+	switch e {
+	case AskedHuman:
+		return true
+	case NoAnswer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AIAssistantTestTurnRole.
+const (
+	AIAssistantTestTurnRoleAssistant AIAssistantTestTurnRole = "assistant"
+	AIAssistantTestTurnRoleCustomer  AIAssistantTestTurnRole = "customer"
+)
+
+// Valid indicates whether the value is a known member of the AIAssistantTestTurnRole enum.
+func (e AIAssistantTestTurnRole) Valid() bool {
+	switch e {
+	case AIAssistantTestTurnRoleAssistant:
+		return true
+	case AIAssistantTestTurnRoleCustomer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AICopilotTurnRole.
 const (
 	AICopilotTurnRoleAssistant AICopilotTurnRole = "assistant"
@@ -37,6 +91,7 @@ func (e AICopilotTurnRole) Valid() bool {
 
 // Defines values for AIFeature.
 const (
+	AIFeatureAssistant AIFeature = "assistant"
 	AIFeatureClassify  AIFeature = "classify"
 	AIFeatureCopilot   AIFeature = "copilot"
 	AIFeatureEmbedding AIFeature = "embedding"
@@ -49,6 +104,8 @@ const (
 // Valid indicates whether the value is a known member of the AIFeature enum.
 func (e AIFeature) Valid() bool {
 	switch e {
+	case AIFeatureAssistant:
+		return true
 	case AIFeatureClassify:
 		return true
 	case AIFeatureCopilot:
@@ -268,6 +325,72 @@ type AIActionRequest struct {
 	RequestId *string `json:"request_id,omitempty"`
 }
 
+// AIAssistant The assistant that answers customers when a rule hands it a conversation (spec 0048).
+type AIAssistant struct {
+	// Configured False while the company never saved it.
+	Configured *bool `json:"configured,omitempty"`
+
+	// Enabled Off: rules that hand it a conversation leave it in the queue (ai_disabled).
+	Enabled bool `json:"enabled"`
+
+	// Guardrails What it must never do or promise.
+	Guardrails string `json:"guardrails"`
+
+	// Guidelines How it should answer: tone, what the company does, what to ask.
+	Guidelines string `json:"guidelines"`
+
+	// HandoffMessage Sent to the customer when it hands the conversation to people.
+	HandoffMessage string `json:"handoff_message"`
+
+	// MaxReplies Replies it sends in one conversation before handing it to people.
+	MaxReplies int32 `json:"max_replies"`
+
+	// ModelId A chat model of the company; null uses the model of suggested replies.
+	ModelId *openapi_types.UUID `json:"model_id"`
+
+	// Name How the timeline and the panel name it; customers see its messages as the inbox's.
+	Name string `json:"name"`
+
+	// Version 0 while the company never saved it.
+	Version int32 `json:"version"`
+}
+
+// AIAssistantTestAnswer What the assistant would do: reply with text, or hand over for reason.
+type AIAssistantTestAnswer struct {
+	Action  AIAssistantTestAnswerAction  `json:"action"`
+	CostUsd float64                      `json:"cost_usd"`
+	Reason  *AIAssistantTestAnswerReason `json:"reason,omitempty"`
+	Sources []AIReplySource              `json:"sources"`
+
+	// Text The reply, links not found in the sources removed.
+	Text *string `json:"text,omitempty"`
+}
+
+// AIAssistantTestAnswerAction defines model for AIAssistantTestAnswer.Action.
+type AIAssistantTestAnswerAction string
+
+// AIAssistantTestAnswerReason defines model for AIAssistantTestAnswer.Reason.
+type AIAssistantTestAnswerReason string
+
+// AIAssistantTestRequest defines model for AIAssistantTestRequest.
+type AIAssistantTestRequest struct {
+	// Assistant The assistant that answers customers when a rule hands it a conversation (spec 0048).
+	Assistant AIAssistant `json:"assistant"`
+	RequestId *string     `json:"request_id,omitempty"`
+
+	// Turns The chat so far; the last turn is the customer's.
+	Turns []AIAssistantTestTurn `json:"turns"`
+}
+
+// AIAssistantTestTurn defines model for AIAssistantTestTurn.
+type AIAssistantTestTurn struct {
+	Role AIAssistantTestTurnRole `json:"role"`
+	Text string                  `json:"text"`
+}
+
+// AIAssistantTestTurnRole defines model for AIAssistantTestTurn.Role.
+type AIAssistantTestTurnRole string
+
 // AICopilotAnswer What the copilot answered and the pieces of the knowledge base it used (spec 0041).
 type AICopilotAnswer struct {
 	Sources []AIReplySource `json:"sources"`
@@ -303,7 +426,7 @@ type AIFAQProposal struct {
 	Question string `json:"question"`
 }
 
-// AIFeature What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041).
+// AIFeature What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041); assistant is the assistant that answers customers and its test chat (spec 0048).
 type AIFeature string
 
 // AIFeatureModels The model each feature uses; a feature left out or null has none.
@@ -668,6 +791,12 @@ type GetAIUsageParams struct {
 // GetAIUsageParamsGroup defines parameters for GetAIUsage.
 type GetAIUsageParamsGroup string
 
+// PutAIAssistantJSONRequestBody defines body for PutAIAssistant for application/json ContentType.
+type PutAIAssistantJSONRequestBody = AIAssistant
+
+// TestAIAssistantJSONRequestBody defines body for TestAIAssistant for application/json ContentType.
+type TestAIAssistantJSONRequestBody = AIAssistantTestRequest
+
 // CreateAIModelJSONRequestBody defines body for CreateAIModel for application/json ContentType.
 type CreateAIModelJSONRequestBody = CreateAIModelRequest
 
@@ -703,6 +832,15 @@ type AiCopilotAskJSONRequestBody = AICopilotRequest
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// GetAIAssistant The AI assistant
+	// (GET /api/v1/ai/assistant)
+	GetAIAssistant(w http.ResponseWriter, r *http.Request)
+	// PutAIAssistant Save the AI assistant
+	// (PUT /api/v1/ai/assistant)
+	PutAIAssistant(w http.ResponseWriter, r *http.Request)
+	// TestAIAssistant Try the AI assistant
+	// (POST /api/v1/ai/assistant/test)
+	TestAIAssistant(w http.ResponseWriter, r *http.Request)
 	// ListAIModels AI models
 	// (GET /api/v1/ai/models)
 	ListAIModels(w http.ResponseWriter, r *http.Request)
@@ -779,6 +917,24 @@ type ServerInterface interface {
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 type Unimplemented struct{}
+
+// GetAIAssistant The AI assistant
+// (GET /api/v1/ai/assistant)
+func (_ Unimplemented) GetAIAssistant(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PutAIAssistant Save the AI assistant
+// (PUT /api/v1/ai/assistant)
+func (_ Unimplemented) PutAIAssistant(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// TestAIAssistant Try the AI assistant
+// (POST /api/v1/ai/assistant/test)
+func (_ Unimplemented) TestAIAssistant(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // ListAIModels AI models
 // (GET /api/v1/ai/models)
@@ -932,6 +1088,48 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// GetAIAssistant operation middleware
+func (siw *ServerInterfaceWrapper) GetAIAssistant(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAIAssistant(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutAIAssistant operation middleware
+func (siw *ServerInterfaceWrapper) PutAIAssistant(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutAIAssistant(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TestAIAssistant operation middleware
+func (siw *ServerInterfaceWrapper) TestAIAssistant(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TestAIAssistant(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // ListAIModels operation middleware
 func (siw *ServerInterfaceWrapper) ListAIModels(w http.ResponseWriter, r *http.Request) {
@@ -1632,6 +1830,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Put(options.BaseURL+"/api/v1/ai/settings", wrapper.PutAISettings)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/ai/assistant", wrapper.GetAIAssistant)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/ai/assistant", wrapper.PutAIAssistant)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/ai/assistant/test", wrapper.TestAIAssistant)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/ai/prompts", wrapper.ListAIPrompts)
 	})
 	r.Group(func(r chi.Router) {
@@ -1682,6 +1889,275 @@ type TenantForbiddenApplicationProblemPlusJSONResponse Problem
 type UnauthorizedApplicationProblemPlusJSONResponse Problem
 
 type ValidationFailedApplicationProblemPlusJSONResponse Problem
+
+type GetAIAssistantRequestObject struct {
+}
+
+type GetAIAssistantResponseObject interface {
+	VisitGetAIAssistantResponse(w http.ResponseWriter) error
+}
+
+type GetAIAssistant200JSONResponse AIAssistant
+
+func (response GetAIAssistant200JSONResponse) VisitGetAIAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIAssistant401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetAIAssistant401ApplicationProblemPlusJSONResponse) VisitGetAIAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIAssistant403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetAIAssistant403ApplicationProblemPlusJSONResponse) VisitGetAIAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAIAssistant409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response GetAIAssistant409ApplicationProblemPlusJSONResponse) VisitGetAIAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAIAssistantRequestObject struct {
+	Body *PutAIAssistantJSONRequestBody
+}
+
+type PutAIAssistantResponseObject interface {
+	VisitPutAIAssistantResponse(w http.ResponseWriter) error
+}
+
+type PutAIAssistant200JSONResponse AIAssistant
+
+func (response PutAIAssistant200JSONResponse) VisitPutAIAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAIAssistant401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response PutAIAssistant401ApplicationProblemPlusJSONResponse) VisitPutAIAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAIAssistant403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response PutAIAssistant403ApplicationProblemPlusJSONResponse) VisitPutAIAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAIAssistant409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response PutAIAssistant409ApplicationProblemPlusJSONResponse) VisitPutAIAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAIAssistant422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response PutAIAssistant422ApplicationProblemPlusJSONResponse) VisitPutAIAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestAIAssistantRequestObject struct {
+	Body *TestAIAssistantJSONRequestBody
+}
+
+type TestAIAssistantResponseObject interface {
+	VisitTestAIAssistantResponse(w http.ResponseWriter) error
+}
+
+type TestAIAssistant200JSONResponse AIAssistantTestAnswer
+
+func (response TestAIAssistant200JSONResponse) VisitTestAIAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestAIAssistant401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response TestAIAssistant401ApplicationProblemPlusJSONResponse) VisitTestAIAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestAIAssistant402ApplicationProblemPlusJSONResponse struct {
+	AIUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response TestAIAssistant402ApplicationProblemPlusJSONResponse) VisitTestAIAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.AIUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(402)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestAIAssistant403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response TestAIAssistant403ApplicationProblemPlusJSONResponse) VisitTestAIAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestAIAssistant409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response TestAIAssistant409ApplicationProblemPlusJSONResponse) VisitTestAIAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestAIAssistant422ApplicationProblemPlusJSONResponse Problem
+
+func (response TestAIAssistant422ApplicationProblemPlusJSONResponse) VisitTestAIAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type TestAIAssistant424ApplicationProblemPlusJSONResponse Problem
+
+func (response TestAIAssistant424ApplicationProblemPlusJSONResponse) VisitTestAIAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(424)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type ListAIModelsRequestObject struct {
 }
@@ -3980,6 +4456,15 @@ func (response AiCopilotAsk429ApplicationProblemPlusJSONResponse) VisitAiCopilot
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// GetAIAssistant The AI assistant
+	// (GET /api/v1/ai/assistant)
+	GetAIAssistant(ctx context.Context, request GetAIAssistantRequestObject) (GetAIAssistantResponseObject, error)
+	// PutAIAssistant Save the AI assistant
+	// (PUT /api/v1/ai/assistant)
+	PutAIAssistant(ctx context.Context, request PutAIAssistantRequestObject) (PutAIAssistantResponseObject, error)
+	// TestAIAssistant Try the AI assistant
+	// (POST /api/v1/ai/assistant/test)
+	TestAIAssistant(ctx context.Context, request TestAIAssistantRequestObject) (TestAIAssistantResponseObject, error)
 	// ListAIModels AI models
 	// (GET /api/v1/ai/models)
 	ListAIModels(ctx context.Context, request ListAIModelsRequestObject) (ListAIModelsResponseObject, error)
@@ -4094,6 +4579,92 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// GetAIAssistant operation middleware
+func (sh *strictHandler) GetAIAssistant(w http.ResponseWriter, r *http.Request) {
+	var request GetAIAssistantRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAIAssistant(ctx, request.(GetAIAssistantRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAIAssistant")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAIAssistantResponseObject); ok {
+		if err := validResponse.VisitGetAIAssistantResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutAIAssistant operation middleware
+func (sh *strictHandler) PutAIAssistant(w http.ResponseWriter, r *http.Request) {
+	var request PutAIAssistantRequestObject
+
+	var body PutAIAssistantJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PutAIAssistant(ctx, request.(PutAIAssistantRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutAIAssistant")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutAIAssistantResponseObject); ok {
+		if err := validResponse.VisitPutAIAssistantResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// TestAIAssistant operation middleware
+func (sh *strictHandler) TestAIAssistant(w http.ResponseWriter, r *http.Request) {
+	var request TestAIAssistantRequestObject
+
+	var body TestAIAssistantJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.TestAIAssistant(ctx, request.(TestAIAssistantRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "TestAIAssistant")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(TestAIAssistantResponseObject); ok {
+		if err := validResponse.VisitTestAIAssistantResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // ListAIModels operation middleware

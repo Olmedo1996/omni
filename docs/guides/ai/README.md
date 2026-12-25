@@ -75,6 +75,10 @@ Qué trae:
 5. En unos segundos la conversación tiene prioridad **Alta** y conserva sus etiquetas; el hilo lo muestra como actividad de la regla. El proveedor falso propone además una etiqueta que no existe, y omni la descarta.
 6. El **Historial** de la regla dice «Clasificar con IA: en curso» mientras espera y después «hecho». Sin modelo para clasificar dice «no se pudo (la IA no tiene un modelo para clasificar)», y con el presupuesto agotado, «se alcanzó el presupuesto de IA del mes». En **Uso**, la función **Clasificar** cuenta estas llamadas, sin persona.
 
+## Paso 7 · El asistente que responde a los clientes
+
+Está en su propia guía: [Asistente de IA](./ASSISTANT.md) (spec 0048).
+
 ## Qué falta (llega después)
 
 - Base de conocimiento con búsqueda por significado y el copiloto que responde con ella (spec 0041): por eso ya se puede elegir un modelo de **Embeddings**.

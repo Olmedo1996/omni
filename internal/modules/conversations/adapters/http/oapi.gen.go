@@ -207,6 +207,7 @@ func (e ConversationStatus) Valid() bool {
 
 // Defines values for ConversationEventActorType.
 const (
+	ConversationEventActorTypeAssistant  ConversationEventActorType = "assistant"
 	ConversationEventActorTypeAutomation ConversationEventActorType = "automation"
 	ConversationEventActorTypeContact    ConversationEventActorType = "contact"
 	ConversationEventActorTypeSystem     ConversationEventActorType = "system"
@@ -216,6 +217,8 @@ const (
 // Valid indicates whether the value is a known member of the ConversationEventActorType enum.
 func (e ConversationEventActorType) Valid() bool {
 	switch e {
+	case ConversationEventActorTypeAssistant:
+		return true
 	case ConversationEventActorTypeAutomation:
 		return true
 	case ConversationEventActorTypeContact:
@@ -232,6 +235,9 @@ func (e ConversationEventActorType) Valid() bool {
 // Defines values for ConversationEventKind.
 const (
 	ConversationEventKindAssigned          ConversationEventKind = "assigned"
+	ConversationEventKindAssistantHandoff  ConversationEventKind = "assistant_handoff"
+	ConversationEventKindAssistantStarted  ConversationEventKind = "assistant_started"
+	ConversationEventKindAssistantStopped  ConversationEventKind = "assistant_stopped"
 	ConversationEventKindAttributesChanged ConversationEventKind = "attributes_changed"
 	ConversationEventKindAutoAssigned      ConversationEventKind = "auto_assigned"
 	ConversationEventKindAutomationApplied ConversationEventKind = "automation_applied"
@@ -254,6 +260,12 @@ const (
 func (e ConversationEventKind) Valid() bool {
 	switch e {
 	case ConversationEventKindAssigned:
+		return true
+	case ConversationEventKindAssistantHandoff:
+		return true
+	case ConversationEventKindAssistantStarted:
+		return true
+	case ConversationEventKindAssistantStopped:
 		return true
 	case ConversationEventKindAttributesChanged:
 		return true
@@ -295,12 +307,19 @@ func (e ConversationEventKind) Valid() bool {
 // Defines values for ConversationEventReason.
 const (
 	AccessLost       ConversationEventReason = "access_lost"
+	AgentReplied     ConversationEventReason = "agent_replied"
+	AiUnavailable    ConversationEventReason = "ai_unavailable"
+	AskedHuman       ConversationEventReason = "asked_human"
 	N1               ConversationEventReason = "1"
 	N2               ConversationEventReason = "2"
 	N3               ConversationEventReason = "3"
 	N4               ConversationEventReason = "4"
 	N5               ConversationEventReason = "5"
+	NoAnswer         ConversationEventReason = "no_answer"
+	NoText           ConversationEventReason = "no_text"
 	OwnerUnavailable ConversationEventReason = "owner_unavailable"
+	ReplyLimit       ConversationEventReason = "reply_limit"
+	Stopped          ConversationEventReason = "stopped"
 	Undeliverable    ConversationEventReason = "undeliverable"
 	WindowClosed     ConversationEventReason = "window_closed"
 )
@@ -309,6 +328,12 @@ const (
 func (e ConversationEventReason) Valid() bool {
 	switch e {
 	case AccessLost:
+		return true
+	case AgentReplied:
+		return true
+	case AiUnavailable:
+		return true
+	case AskedHuman:
 		return true
 	case N1:
 		return true
@@ -320,7 +345,15 @@ func (e ConversationEventReason) Valid() bool {
 		return true
 	case N5:
 		return true
+	case NoAnswer:
+		return true
+	case NoText:
+		return true
 	case OwnerUnavailable:
+		return true
+	case ReplyLimit:
+		return true
+	case Stopped:
 		return true
 	case Undeliverable:
 		return true
@@ -471,6 +504,7 @@ func (e MessageKind) Valid() bool {
 
 // Defines values for MessageSenderType.
 const (
+	MessageSenderTypeAssistant  MessageSenderType = "assistant"
 	MessageSenderTypeAutomation MessageSenderType = "automation"
 	MessageSenderTypeContact    MessageSenderType = "contact"
 	MessageSenderTypeSystem     MessageSenderType = "system"
@@ -480,6 +514,8 @@ const (
 // Valid indicates whether the value is a known member of the MessageSenderType enum.
 func (e MessageSenderType) Valid() bool {
 	switch e {
+	case MessageSenderTypeAssistant:
+		return true
 	case MessageSenderTypeAutomation:
 		return true
 	case MessageSenderTypeContact:
@@ -855,6 +891,9 @@ type Conversation struct {
 	// AssigneeId The owner (spec 0014); null while the conversation is in the queue.
 	AssigneeId *openapi_types.UUID `json:"assignee_id"`
 
+	// Assistant Spec 0048. The AI assistant attends the conversation (it is pending, without an owner).
+	Assistant *bool `json:"assistant,omitempty"`
+
 	// AwaitingReplySince Spec 0039. Since when the contact waits for a reply of a person; absent when nobody is waiting.
 	AwaitingReplySince *time.Time `json:"awaiting_reply_since,omitempty"`
 
@@ -946,7 +985,7 @@ type ConversationEvent struct {
 	// ActorId The person or the contact; for automation, the rule (spec 0031).
 	ActorId *openapi_types.UUID `json:"actor_id"`
 
-	// ActorLabel Spec 0031. For automation, the name of the rule when it acted.
+	// ActorLabel Spec 0031. For automation, the name of the rule when it acted. Spec 0048. For assistant, its name.
 	ActorLabel *string                    `json:"actor_label,omitempty"`
 	ActorType  ConversationEventActorType `json:"actor_type"`
 	CreatedAt  time.Time                  `json:"created_at"`
@@ -956,7 +995,7 @@ type ConversationEvent struct {
 	Id     openapi_types.UUID    `json:"id"`
 	Kind   ConversationEventKind `json:"kind"`
 
-	// Reason Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5.
+	// Reason Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped).
 	Reason *ConversationEventReason `json:"reason,omitempty"`
 
 	// TargetId Who it was assigned or transferred to; for team_changed, the new team (null = taken out of its team); for macro_applied, the macro; for auto_assigned, who received it; for returned_to_queue, the previous owner; for automation_applied, the rule.
@@ -969,7 +1008,7 @@ type ConversationEventActorType string
 // ConversationEventKind defines model for ConversationEvent.Kind.
 type ConversationEventKind string
 
-// ConversationEventReason Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5.
+// ConversationEventReason Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable), and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human, reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped).
 type ConversationEventReason string
 
 // ConversationEventList defines model for ConversationEventList.
@@ -1574,6 +1613,9 @@ type ServerInterface interface {
 	// AssignConversation Assign, transfer or release a conversation
 	// (PUT /api/v1/conversations/{id}/assignee)
 	AssignConversation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params AssignConversationParams)
+	// StopConversationAssistant Stop the AI assistant in a conversation ("Detener")
+	// (POST /api/v1/conversations/{id}/assistant/stop)
+	StopConversationAssistant(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// SetConversationAttributes Set or remove custom attribute values of a conversation
 	// (PATCH /api/v1/conversations/{id}/attributes)
 	SetConversationAttributes(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -1660,6 +1702,12 @@ func (_ Unimplemented) GetConversation(w http.ResponseWriter, r *http.Request, i
 // AssignConversation Assign, transfer or release a conversation
 // (PUT /api/v1/conversations/{id}/assignee)
 func (_ Unimplemented) AssignConversation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params AssignConversationParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// StopConversationAssistant Stop the AI assistant in a conversation ("Detener")
+// (POST /api/v1/conversations/{id}/assistant/stop)
+func (_ Unimplemented) StopConversationAssistant(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2029,6 +2077,32 @@ func (siw *ServerInterfaceWrapper) AssignConversation(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AssignConversation(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StopConversationAssistant operation middleware
+func (siw *ServerInterfaceWrapper) StopConversationAssistant(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StopConversationAssistant(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2697,6 +2771,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/conversations/{id}/claim", wrapper.ClaimConversation)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/conversations/{id}/assistant/stop", wrapper.StopConversationAssistant)
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/v1/conversations/{id}/assignee", wrapper.AssignConversation)
@@ -3713,6 +3790,149 @@ type AssignConversation503ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response AssignConversation503ApplicationProblemPlusJSONResponse) VisitAssignConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StopConversationAssistantRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type StopConversationAssistantResponseObject interface {
+	VisitStopConversationAssistantResponse(w http.ResponseWriter) error
+}
+
+type StopConversationAssistant200ResponseHeaders struct {
+	ETag *string
+}
+
+type StopConversationAssistant200JSONResponse struct {
+	Body    Conversation
+	Headers StopConversationAssistant200ResponseHeaders
+}
+
+func (response StopConversationAssistant200JSONResponse) VisitStopConversationAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StopConversationAssistant401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response StopConversationAssistant401ApplicationProblemPlusJSONResponse) VisitStopConversationAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StopConversationAssistant403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response StopConversationAssistant403ApplicationProblemPlusJSONResponse) VisitStopConversationAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StopConversationAssistant404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response StopConversationAssistant404ApplicationProblemPlusJSONResponse) VisitStopConversationAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StopConversationAssistant409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response StopConversationAssistant409ApplicationProblemPlusJSONResponse) VisitStopConversationAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StopConversationAssistant429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response StopConversationAssistant429ApplicationProblemPlusJSONResponse) VisitStopConversationAssistantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StopConversationAssistant503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response StopConversationAssistant503ApplicationProblemPlusJSONResponse) VisitStopConversationAssistantResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
@@ -5820,6 +6040,9 @@ type StrictServerInterface interface {
 	// AssignConversation Assign, transfer or release a conversation
 	// (PUT /api/v1/conversations/{id}/assignee)
 	AssignConversation(ctx context.Context, request AssignConversationRequestObject) (AssignConversationResponseObject, error)
+	// StopConversationAssistant Stop the AI assistant in a conversation ("Detener")
+	// (POST /api/v1/conversations/{id}/assistant/stop)
+	StopConversationAssistant(ctx context.Context, request StopConversationAssistantRequestObject) (StopConversationAssistantResponseObject, error)
 	// SetConversationAttributes Set or remove custom attribute values of a conversation
 	// (PATCH /api/v1/conversations/{id}/attributes)
 	SetConversationAttributes(ctx context.Context, request SetConversationAttributesRequestObject) (SetConversationAttributesResponseObject, error)
@@ -6095,6 +6318,32 @@ func (sh *strictHandler) AssignConversation(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AssignConversationResponseObject); ok {
 		if err := validResponse.VisitAssignConversationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StopConversationAssistant operation middleware
+func (sh *strictHandler) StopConversationAssistant(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request StopConversationAssistantRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StopConversationAssistant(ctx, request.(StopConversationAssistantRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StopConversationAssistant")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StopConversationAssistantResponseObject); ok {
+		if err := validResponse.VisitStopConversationAssistantResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

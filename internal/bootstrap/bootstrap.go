@@ -156,6 +156,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		Pool: pool, Logger: logger, AI: aim, Jobs: knowledgeJobs(infra.Jobs), AllowPrivateNetwork: cfg.AI.AllowPrivateNetwork,
 	})
 	aim.UseKnowledge(kb.ForAI())
+	aim.UseAssistant(conv, aiJobs(infra.Jobs)) // spec 0048: the assistant that answers customers
 	conv.UseAttributes(attr.Checker(), attr.Types(), limiter)
 	srch := search.New(search.Deps{Pool: pool, Logger: logger, Inboxes: inb, Limiter: limiter, Timeout: cfg.SearchTimeout})
 	rpt := analytics.New(analytics.Deps{Pool: pool, Logger: logger, Limiter: limiter})
@@ -471,9 +472,14 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 		AllowPrivateNetwork: cfg.AI.AllowPrivateNetwork, Timeout: cfg.AI.Timeout,
 	})
 	aiw.AddWorkers(ws)
-	knowledge.New(knowledge.Deps{
+	kbw := knowledge.New(knowledge.Deps{
 		Pool: pool, Logger: logger, AI: aiw, Jobs: inserter, AllowPrivateNetwork: cfg.AI.AllowPrivateNetwork,
-	}).AddWorkers(ws)
+	})
+	kbw.AddWorkers(ws)
+	// The assistant (spec 0048) answers here, with the knowledge base; conversations
+	// processed here hand it messages too.
+	aiw.UseKnowledge(kbw.ForAI())
+	aiw.UseAssistant(conv, aiJobs(inserter))
 	// Custom attributes (spec 0038): the cleaning of the values of deleted attributes.
 	attributes.New(attributes.Deps{
 		Pool: pool, Logger: logger, Tenancy: ten, Values: attributeValues{contacts: con, conversations: conv},
@@ -610,6 +616,14 @@ func assignmentJobs(c *jobs.Client) assignments.Inserter {
 }
 
 // knowledgeJobs is jobsInserter for the knowledge module (spec 0041).
+// aiJobs is jobsInserter for the assistant's replies (spec 0048).
+func aiJobs(c *jobs.Client) ai.Inserter {
+	if c == nil {
+		return nil
+	}
+	return c
+}
+
 func knowledgeJobs(c *jobs.Client) knowledge.Inserter {
 	if c == nil {
 		return nil

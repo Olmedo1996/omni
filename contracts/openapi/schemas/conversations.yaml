@@ -27,6 +27,9 @@ Conversation:
       nullable: true
       x-omitempty: true
       description: Spec 0031. Until when a snoozed conversation waits.
+    assistant:
+      type: boolean
+      description: Spec 0048. The AI assistant attends the conversation (it is pending, without an owner).
     assignee_id:
       type: string
       format: uuid
@@ -263,10 +266,10 @@ ConversationEvent:
       format: uuid
     kind:
       type: string
-      enum: [created, reopened, resolved, claimed, assigned, transferred, unassigned, team_changed, macro_applied, auto_assigned, returned_to_queue, snoozed, automation_applied, attributes_changed, csat_sent, csat_not_sent, csat_received]
+      enum: [created, reopened, resolved, claimed, assigned, transferred, unassigned, team_changed, macro_applied, auto_assigned, returned_to_queue, snoozed, automation_applied, attributes_changed, csat_sent, csat_not_sent, csat_received, assistant_started, assistant_handoff, assistant_stopped]
     actor_type:
       type: string
-      enum: [contact, user, system, automation]
+      enum: [contact, user, system, automation, assistant]
     actor_id:
       type: string
       format: uuid
@@ -276,7 +279,7 @@ ConversationEvent:
       type: string
       nullable: true
       x-omitempty: true
-      description: Spec 0031. For automation, the name of the rule when it acted.
+      description: Spec 0031. For automation, the name of the rule when it acted. Spec 0048. For assistant, its name.
     target_id:
       type: string
       format: uuid
@@ -286,11 +289,12 @@ ConversationEvent:
         the macro; for auto_assigned, who received it; for returned_to_queue, the previous owner; for automation_applied, the rule.
     reason:
       type: string
-      enum: [owner_unavailable, access_lost, window_closed, undeliverable, '1', '2', '3', '4', '5']
+      enum: [owner_unavailable, access_lost, window_closed, undeliverable, '1', '2', '3', '4', '5', no_answer, asked_human, reply_limit, ai_unavailable, no_text, agent_replied, stopped]
       x-omitempty: true
       description: >-
         Spec 0027. Why a returned_to_queue happened. Spec 0042: why a csat_not_sent happened (window_closed, undeliverable),
-        and for csat_received the rating from 1 to 5.
+        and for csat_received the rating from 1 to 5. Spec 0048: why the assistant handed over (no_answer, asked_human,
+        reply_limit, ai_unavailable, window_closed, no_text) or who stopped it (agent_replied, stopped).
     fields:
       type: array
       x-omitempty: true
@@ -407,7 +411,7 @@ Message:
       type: string
     sender_type:
       type: string
-      enum: [contact, user, system, automation]
+      enum: [contact, user, system, automation, assistant]
     sender_id:
       type: string
       format: uuid
