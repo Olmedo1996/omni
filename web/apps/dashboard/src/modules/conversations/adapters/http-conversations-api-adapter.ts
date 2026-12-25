@@ -81,7 +81,7 @@ import {
   VersionConflictError,
 } from '../domain/errors';
 import type { Reaction, ReactionActor, ReactionDelivery } from '../domain/reactions';
-import { ACTIVITY_KINDS, type Activity, type ActivityKind } from '../domain/timeline';
+import { ACTIVITY_KINDS, type Activity, type ActivityKind, ASSISTANT_REASONS } from '../domain/timeline';
 import type { ConversationsApiPort } from '../ports/conversations-api-port';
 
 interface Res {
@@ -208,6 +208,7 @@ function toConversation(res: Res, c: unknown): Conversation {
       : {}),
     sla: toSla(c.sla),
     customAttributes: isRec(c.custom_attributes) ? c.custom_attributes : {},
+    assistant: c.assistant === true,
     ...(isRec(c.visitor)
       ? {
           visitor: {
@@ -304,7 +305,8 @@ function toMessage(res: Res, m: unknown): Message {
     (m.sender_type !== 'contact' &&
       m.sender_type !== 'user' &&
       m.sender_type !== 'system' &&
-      m.sender_type !== 'automation') ||
+      m.sender_type !== 'automation' &&
+      m.sender_type !== 'assistant') ||
     !str(m.delivery_status) ||
     !DELIVERY.includes(m.delivery_status as DeliveryStatus)
   ) {
@@ -492,7 +494,10 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
           id: e.id,
           kind: e.kind as ActivityKind,
           at: new Date(e.created_at),
-          actorType: actor === 'contact' || actor === 'system' || actor === 'automation' ? actor : 'user',
+          actorType:
+            actor === 'contact' || actor === 'system' || actor === 'automation' || actor === 'assistant'
+              ? actor
+              : 'user',
           actorId: nullableStr(e.actor_id),
           actorLabel: str(e.actor_label) ? e.actor_label : null,
           targetId: nullableStr(e.target_id),
@@ -500,8 +505,9 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
             e.reason === 'owner_unavailable' ||
             e.reason === 'access_lost' ||
             e.reason === 'window_closed' ||
-            e.reason === 'undeliverable'
-              ? e.reason
+            e.reason === 'undeliverable' ||
+            ASSISTANT_REASONS.some((r) => r === e.reason)
+              ? (e.reason as Activity['reason'])
               : null,
           rating: e.kind === 'csat_received' && /^[1-5]$/.test(str(e.reason) ? e.reason : '') ? Number(e.reason) : null,
           fields: Array.isArray(e.fields) ? e.fields.filter(str) : [],
@@ -565,6 +571,13 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
     const d = res.data as unknown;
     if (!isRec(d) || !Array.isArray(d.items)) throw bad(res);
     return { items: d.items.map((t) => toTemplate(res, t)), nextCursor: nullableStr(d.next_cursor) };
+  }
+
+  async stopAssistant(id: string): Promise<Conversation> {
+    // customFetch keeps this call out of the initial bundle (ADR-0023).
+    const res = await customFetch<Res>(`/api/v1/conversations/${id}/assistant/stop`, { method: 'POST' });
+    ensure(res, 200);
+    return toConversation(res, res.data);
   }
 
   async claim(id: string): Promise<Conversation> {

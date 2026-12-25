@@ -65,6 +65,10 @@ export const automations = {
     policy: 'SLA policy',
     aiClassifyHint:
       'The AI adds up to 3 tags the company already uses (without removing anyone’s) and a priority. It uses the classification model of Settings → AI and counts toward its budget.',
+    aiAssistHint:
+      'The AI assistant answers the customer from the knowledge base and hands the conversation to a person when it does not know or is asked to. Set it up in Settings → AI → Assistant.',
+    aiAssistConflict:
+      '«Handle with AI» cannot go with resolve, snooze or assign: the assistant attends a pending conversation with nobody assigned.',
     snoozeFor: 'Snooze',
     hours: 'Hours',
     nextOpening: 'Until the inbox opens',
@@ -134,6 +138,7 @@ export const automations = {
     snooze: 'Snooze',
     apply_sla: 'Apply SLA',
     ai_classify: 'Classify with AI',
+    ai_assist: 'Handle with AI',
   },
   slaTargets: { first_response: 'First response', next_response: 'Next response', resolution: 'Resolution' },
   ratings: { r1: '1 · Very bad', r2: '2 · Bad', r3: '3 · Okay', r4: '4 · Good', r5: '5 · Excellent' },
@@ -171,11 +176,12 @@ export const automations = {
       invalid: 'invalid value',
       no_opening: 'the inbox has no opening hours',
       unknown_policy: 'the SLA policy does not exist or is archived',
-      ai_not_configured: 'the AI has no model to classify',
+      ai_not_configured: 'the AI has no model or the assistant is not set up',
       ai_disabled: 'the AI is turned off',
       ai_budget_reached: 'the monthly AI budget is used up',
       ai_provider_error: 'the AI provider did not answer',
       ai_no_result: 'the AI chose nothing usable',
+      conversation_owned: 'a person already handles the conversation',
     },
     loadError: 'The history could not be loaded.',
   },

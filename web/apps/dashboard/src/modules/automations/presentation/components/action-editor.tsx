@@ -167,6 +167,9 @@ export function ActionRow({
       {action.type === 'ai_classify' ? (
         <p className="text-muted-foreground text-xs">{t('automations.form.aiClassifyHint')}</p>
       ) : null}
+      {action.type === 'ai_assist' ? (
+        <p className="text-muted-foreground text-xs">{t('automations.form.aiAssistHint')}</p>
+      ) : null}
       {action.type === 'snooze' ? (
         <div className="grid gap-3 sm:grid-cols-2">
           <SelectField

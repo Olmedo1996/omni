@@ -3,6 +3,9 @@ import { customFetch } from '@omni/api-client/custom-fetch';
 import { ApiError, UnauthenticatedError } from '@/shared/http/api-error';
 
 import {
+  type Assistant,
+  type AssistantTestResult,
+  type AssistantTestTurn,
   type CopilotTurn,
   FAILURE_REASONS,
   type FailureReason,
@@ -217,6 +220,40 @@ export function toTurn(d: unknown): CopilotTurn {
   };
 }
 
+export function toAssistant(d: unknown): Assistant {
+  const r = isRec(d) ? d : {};
+  return {
+    enabled: r.enabled === true,
+    name: str(r.name),
+    guidelines: str(r.guidelines),
+    guardrails: str(r.guardrails),
+    handoffMessage: str(r.handoff_message),
+    modelId: typeof r.model_id === 'string' && r.model_id !== '' ? r.model_id : null,
+    maxReplies: num(r.max_replies) || 5,
+    configured: r.configured === true,
+    version: num(r.version),
+  };
+}
+
+const assistantBody = (a: Assistant) => ({
+  enabled: a.enabled,
+  name: a.name.trim(),
+  guidelines: a.guidelines.trim(),
+  guardrails: a.guardrails.trim(),
+  handoff_message: a.handoffMessage.trim(),
+  model_id: a.modelId,
+  max_replies: a.maxReplies,
+  version: a.version,
+});
+
+export function toAssistantTest(d: unknown): AssistantTestResult {
+  const r = isRec(d) ? d : {};
+  const sources = toSources(r);
+  const costUsd = num(r.cost_usd);
+  if (r.action === 'reply') return { action: 'reply', text: str(r.text), sources, costUsd };
+  return { action: 'handoff', reason: r.reason === 'asked_human' ? 'asked_human' : 'no_answer', sources, costUsd };
+}
+
 /** The AI API over HTTP (spec 0040 §7). */
 export class HttpAiApiAdapter implements AiApiPort {
   async listProviders() {
@@ -363,5 +400,18 @@ export class HttpAiApiAdapter implements AiApiPort {
     const d = (await ok(call(`/api/v1/conversations/${conversationId}/ai/faq`, 'POST', body, signal))).data;
     const r = isRec(d) ? d : {};
     return { question: str(r.question), answer: str(r.answer) };
+  }
+
+  async getAssistant() {
+    return toAssistant((await ok(call('/api/v1/ai/assistant', 'GET'))).data);
+  }
+
+  async saveAssistant(a: Assistant) {
+    return toAssistant((await ok(call('/api/v1/ai/assistant', 'PUT', assistantBody(a)))).data);
+  }
+
+  async testAssistant(a: Assistant, turns: AssistantTestTurn[], requestId: string, signal?: AbortSignal) {
+    const body = { assistant: assistantBody(a), turns, request_id: requestId };
+    return toAssistantTest((await ok(call('/api/v1/ai/assistant/test', 'POST', body, signal))).data);
   }
 }

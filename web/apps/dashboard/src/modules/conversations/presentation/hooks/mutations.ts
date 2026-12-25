@@ -48,6 +48,17 @@ export function useClaim(id: string) {
   });
 }
 
+/** «Detener» on a conversation the AI assistant attends (spec 0048). */
+export function useStopAssistant(id: string) {
+  const c = useContainer();
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: () => c.conversations.stopAssistant(id),
+    onSuccess: (conv) => refresh(conv),
+    onError: () => refresh(undefined, id),
+  });
+}
+
 export function useAssign(id: string) {
   const c = useContainer();
   const refresh = useRefresh();

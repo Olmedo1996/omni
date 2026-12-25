@@ -517,7 +517,7 @@ func toAssistant(a domain.Assistant) AIAssistant {
 	configured := a.Configured
 	return AIAssistant{
 		Enabled: a.Enabled, Name: a.Name, Guidelines: a.Guidelines, Guardrails: a.Guardrails,
-		HandoffMessage: a.HandoffMessage, ModelId: a.ModelID, MaxReplies: int32(a.MaxReplies),
+		HandoffMessage: a.HandoffMessage, ModelId: a.ModelID, MaxReplies: int32(min(max(a.MaxReplies, 0), domain.MaxAssistantReplies)), //nolint:gosec // 0 to 20
 		Configured: &configured, Version: a.Version,
 	}
 }

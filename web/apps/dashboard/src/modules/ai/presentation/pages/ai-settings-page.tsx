@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
 
+import { AssistantTab } from './assistant-tab';
 import { FeaturesTab } from './features-tab';
 import { ModelsTab } from './models-tab';
 import { PromptsTab } from './prompts-tab';
@@ -13,7 +14,7 @@ import { UsageTab } from './usage-tab';
 
 loadLazyTexts();
 
-const TABS = ['providers', 'models', 'features', 'prompts', 'usage'] as const;
+const TABS = ['providers', 'models', 'features', 'assistant', 'prompts', 'usage'] as const;
 type Tab = (typeof TABS)[number];
 
 /** /settings/ai (spec 0040 §9): the company's AI, for admins. */
@@ -44,6 +45,7 @@ export function AiSettingsPage() {
         {tab === 'providers' ? <ProvidersTab /> : null}
         {tab === 'models' ? <ModelsTab /> : null}
         {tab === 'features' ? <FeaturesTab /> : null}
+        {tab === 'assistant' ? <AssistantTab /> : null}
         {tab === 'prompts' ? <PromptsTab /> : null}
         {tab === 'usage' ? <UsageTab /> : null}
       </div>

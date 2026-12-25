@@ -699,10 +699,10 @@ const (
 	AssistantNoText       = domain.AssistantNoText
 )
 
-// ErrNotAttended: the assistant does not attend the conversation (any more).
+// ErrNotAttended says the assistant does not attend the conversation (any more).
 var ErrNotAttended = domain.ErrNotAttended
 
-// ErrReplyWindowClosed: the channel takes no free text now (spec 0020).
+// ErrReplyWindowClosed says the channel takes no free text now (spec 0020).
 var ErrReplyWindowClosed = domain.ErrReplyWindowClosed
 
 // UseAssistant connects the AI assistant. Bootstrap calls it once both modules exist.

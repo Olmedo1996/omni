@@ -267,3 +267,62 @@ export function shiftMonth(month: string, by: number): string {
 
 /** A new id for a request, so a retry counts once. */
 export const requestId = () => crypto.randomUUID();
+
+/** The assistant that answers customers when a rule hands it a conversation (spec 0048). */
+export interface Assistant {
+  enabled: boolean;
+  name: string;
+  guidelines: string;
+  guardrails: string;
+  handoffMessage: string;
+  /** A chat model; null uses the model of «Sugerir respuesta». */
+  modelId: string | null;
+  maxReplies: number;
+  /** False while the company never saved it. */
+  configured: boolean;
+  version: number;
+}
+
+export const ASSISTANT_LIMITS = { name: 60, rules: 2000, handoff: 500, minReplies: 1, maxReplies: 20 } as const;
+
+/** Why the assistant hands a conversation over in the test chat. */
+export type HandoffReason = 'no_answer' | 'asked_human';
+
+/** One turn of the test chat. */
+export interface AssistantTestTurn {
+  role: 'customer' | 'assistant';
+  text: string;
+}
+
+/** What the assistant would do with the test chat. */
+export type AssistantTestResult =
+  | { action: 'reply'; text: string; sources: ReplySource[]; costUsd: number }
+  | { action: 'handoff'; reason: HandoffReason; sources: ReplySource[]; costUsd: number };
+
+/** The test chat keeps the newest turns the backend accepts. */
+export const MAX_TEST_TURNS = 20;
+
+/** The fields of the assistant that the form shows as invalid, in the order of the form. */
+export function assistantProblems(
+  a: Assistant,
+): Array<'name' | 'guidelines' | 'guardrails' | 'handoffMessage' | 'maxReplies'> {
+  const out: Array<'name' | 'guidelines' | 'guardrails' | 'handoffMessage' | 'maxReplies'> = [];
+  const n = a.name.trim().length;
+  if (n === 0 || n > ASSISTANT_LIMITS.name) out.push('name');
+  if (a.guidelines.length > ASSISTANT_LIMITS.rules) out.push('guidelines');
+  if (a.guardrails.length > ASSISTANT_LIMITS.rules) out.push('guardrails');
+  const h = a.handoffMessage.trim().length;
+  if (h === 0 || h > ASSISTANT_LIMITS.handoff) out.push('handoffMessage');
+  if (
+    !Number.isInteger(a.maxReplies) ||
+    a.maxReplies < ASSISTANT_LIMITS.minReplies ||
+    a.maxReplies > ASSISTANT_LIMITS.maxReplies
+  )
+    out.push('maxReplies');
+  return out;
+}
+
+/** The test chat with the customer's new line, keeping the newest turns. */
+export function withTurn(turns: AssistantTestTurn[], turn: AssistantTestTurn): AssistantTestTurn[] {
+  return [...turns, turn].slice(-MAX_TEST_TURNS);
+}

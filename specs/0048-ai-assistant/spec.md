@@ -119,3 +119,14 @@ Sin flag: no hace nada hasta que la empresa configura el asistente y una regla u
 
 ## 15. Preguntas abiertas
 Ninguna.
+
+## 16. Notas de implementación
+- **Sin tabla de atenciones.** La atención vive en la conversación: `assistant_since`, `assistant_replies` y `assistant_seq` (el último mensaje del cliente ya contestado), con un `CHECK` que la ata a `pending` sin responsable. El inicio, el traspaso y el fin quedan como eventos de la línea de tiempo con su motivo, que además ve quien lee la conversación. Así no hay dos lugares que puedan contradecirse; la retención es la de las conversaciones.
+- **Un job por mensaje del cliente** (`ai.assistant_reply`, único por conversación y número de mensaje, 3 s después). Cada job contesta todo lo que llegó sin respuesta; uno que encuentra todo contestado termina. La respuesta se guarda solo si, bajo el bloqueo de la conversación, la atención sigue activa y nadie contestó esos mensajes mientras tanto (`assistant_seq` igual al leído); si otro job ganó, vuelve a leer y contesta lo que quede (hasta 3 vueltas). Reemplaza el "un job por conversación" de §6 con el mismo resultado y sin reprogramar jobs que corren.
+- **Una persona manda siempre.** Cualquier respuesta pública de una persona termina la atención (`agent_replied`) y le da la conversación si es miembro de la bandeja. Asignar a alguien, resolver o posponer también la terminan. **Tomar** es la acción de tomar de siempre.
+- **Un mensaje del cliente no la reabre**: una conversación pendiente que atiende el asistente sigue pendiente; antes, cualquier mensaje del cliente la pasaba a abierta.
+- **Asignación automática**: si la regla corre después de que la asignación automática le dio la conversación a alguien que todavía no contestó, el asistente la toma (la deja sin responsable); si una persona ya la tomó o contestó, la acción queda como «no se pudo (una persona ya atiende la conversación)».
+- **La acción no va con resolver, posponer, asignar ni asignar automáticamente** en la misma regla (`ai_assist_conflict`).
+- **Modelo**: el del asistente, o el de **Sugerir respuestas** si no tiene uno. El uso se registra con la función `assistant` y respeta el presupuesto del mes; el chat de prueba también.
+- **Enlaces**: solo quedan los que aparecen (host y ruta) en los fragmentos de la base que recibió el modelo. Si la respuesta queda vacía, pasa la conversación (`no_answer`).
+- **Pendiente para otra PR**: el filtro «Atendidas por IA» de la lista y los números en Informes (§9). El chip **IA** ya marca las conversaciones en la lista.

@@ -25,9 +25,24 @@ function actor(t: TFunction, a: Activity, names: ActivityNames): string {
       return a.actorLabel
         ? t('conversations.activity.rule', { name: a.actorLabel })
         : t('conversations.activity.anyRule');
+    case 'assistant':
+      return a.actorLabel ?? t('ai.thread.assistant');
     default:
       return person(a.actorId, names, t('conversations.activity.someone'), t('conversations.activity.you'));
   }
+}
+
+const HANDOFF_REASONS = [
+  'no_answer',
+  'asked_human',
+  'reply_limit',
+  'ai_unavailable',
+  'window_closed',
+  'no_text',
+] as const;
+
+function handoffReason(r: Activity['reason']): (typeof HANDOFF_REASONS)[number] {
+  return HANDOFF_REASONS.find((h) => h === r) ?? 'no_answer';
 }
 
 /**
@@ -62,6 +77,15 @@ export function activityText(t: TFunction, a: Activity, names: ActivityNames): s
         : t('csat.thread.notSent.undeliverable');
     case 'csat_received':
       return t('csat.thread.received', { rating: a.rating ?? '?' });
+    // The AI assistant (spec 0048): its texts load with the inbox, like the rest of the AI ones.
+    case 'assistant_started':
+      return t('ai.thread.started', { actor: who });
+    case 'assistant_handoff':
+      return t(`ai.thread.handoff.${handoffReason(a.reason)}`);
+    case 'assistant_stopped':
+      return a.reason === 'agent_replied'
+        ? t('ai.thread.stoppedReplied', { actor: who })
+        : t('ai.thread.stopped', { actor: who, context });
     case 'attributes_changed':
       return t('conversations.activity.attributes_changed', {
         actor: who,

@@ -269,6 +269,12 @@ function Row({
             </span>
           ) : null}
           {urgency ? <SlaChip urgency={urgency} now={now} /> : null}
+          {c.assistant ? (
+            <Badge variant="outline" title={t('ai.thread.chipLabel')} data-testid="assistant-chip">
+              <span aria-hidden="true">{t('ai.thread.chip')}</span>
+              <span className="sr-only">{t('ai.thread.chipLabel')}</span>
+            </Badge>
+          ) : null}
           {c.teamId ? <TeamLabel id={c.teamId} /> : null}
           {c.status === 'resolved' ? <Badge variant="outline">{t(`conversations.status.${c.status}`)}</Badge> : null}
           {c.tags.slice(0, 3).map((tag) => (

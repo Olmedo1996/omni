@@ -3,6 +3,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useContainer } from '@/shared/di/container-context';
 
 import {
+  type Assistant,
+  type AssistantTestTurn,
   type ModelFields,
   type PromptKey,
   type ProviderFields,
@@ -133,5 +135,23 @@ export function useProposeFaq(conversationId: string) {
   return useMutation({
     mutationFn: ({ signal }: { signal?: AbortSignal }) => c.ai.proposeFaq(conversationId, requestId(), signal),
     onSettled: () => qc.invalidateQueries({ queryKey: [...AI_KEY, 'summary'] }),
+  });
+}
+
+export function useSaveAssistant() {
+  const c = useContainer();
+  const done = useInvalidate();
+  return useMutation({ mutationFn: (a: Assistant) => c.ai.saveAssistant(a), onSettled: done });
+}
+
+/** A turn of the assistant's test chat; it counts as usage, so the usage queries go stale. */
+export function useTestAssistant() {
+  const c = useContainer();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { assistant: Assistant; turns: AssistantTestTurn[] }) =>
+      c.ai.testAssistant(v.assistant, v.turns, requestId()),
+    // Only the usage changes: the form keeps what the admin typed.
+    onSettled: () => qc.invalidateQueries({ queryKey: [...AI_KEY, 'usage'] }),
   });
 }
