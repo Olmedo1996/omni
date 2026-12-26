@@ -107,7 +107,7 @@ func toModel(m domain.Model, used map[uuid.UUID][]AIFeature) AIModel {
 	return AIModel{
 		Id: m.ID, ProviderId: m.ProviderID, Model: m.Model, Purpose: AIModelPurpose(m.Purpose),
 		InputPricePerMtok: float64(m.InputPriceMicros) / 1e6, OutputPricePerMtok: float64(m.OutputPriceMicros) / 1e6,
-		PricePerMinute: float64(m.MinutePriceMicros) / 1e6, Features: features, Version: m.Version,
+		PricePerMinute: float64(m.MinutePriceMicros) / 1e6, Vision: m.Vision, Features: features, Version: m.Version,
 	}
 }
 
@@ -125,8 +125,8 @@ func toTest(r app.TestResult) AITestResult {
 }
 
 func toSettings(s domain.Settings) AISettings {
-	auto := s.AutoTranscribe
-	out := AISettings{Enabled: s.Enabled, DailyCallsPerUser: s.DailyCallsPerUser, AutoTranscribe: &auto, Version: s.Version}
+	auto, images := s.AutoTranscribe, s.AutoReadImages
+	out := AISettings{Enabled: s.Enabled, DailyCallsPerUser: s.DailyCallsPerUser, AutoTranscribe: &auto, AutoReadImages: &images, Version: s.Version}
 	pick := func(f domain.Feature) *uuid.UUID {
 		if id, ok := s.Models[f]; ok {
 			return &id
@@ -136,7 +136,7 @@ func toSettings(s domain.Settings) AISettings {
 	out.Models = AIFeatureModels{
 		Rewrite: pick(domain.FeatureRewrite), Summary: pick(domain.FeatureSummary), Reply: pick(domain.FeatureReply),
 		Copilot: pick(domain.FeatureCopilot), Classify: pick(domain.FeatureClassify), Embedding: pick(domain.FeatureEmbedding),
-		Transcription: pick(domain.FeatureTranscription),
+		Transcription: pick(domain.FeatureTranscription), Vision: pick(domain.FeatureVision),
 	}
 	if s.BudgetCents != nil {
 		b := float64(*s.BudgetCents) / 100
@@ -242,7 +242,7 @@ func (s *Server) CreateAIModel(ctx context.Context, req CreateAIModelRequestObje
 	m, err := s.svc.CreateModel(ctx, app.ModelInput{
 		ProviderID: req.Body.ProviderId, Model: req.Body.Model, Purpose: domain.Purpose(req.Body.Purpose),
 		InputPriceMicros: micros(req.Body.InputPricePerMtok), OutputPriceMicros: micros(req.Body.OutputPricePerMtok),
-		MinutePriceMicros: micros(req.Body.PricePerMinute),
+		MinutePriceMicros: micros(req.Body.PricePerMinute), Vision: req.Body.Vision != nil && *req.Body.Vision,
 	})
 	if err != nil {
 		return nil, ToHTTP(err)
@@ -268,7 +268,7 @@ func (s *Server) UpdateAIModel(ctx context.Context, req UpdateAIModelRequestObje
 		v := micros(req.Body.OutputPricePerMtok)
 		out = &v
 	}
-	m, err := s.svc.UpdateModel(ctx, req.Id, req.Body.Model, in, out, minute, req.Body.Version)
+	m, err := s.svc.UpdateModel(ctx, req.Id, req.Body.Model, in, out, minute, req.Body.Vision, req.Body.Version)
 	if err != nil {
 		return nil, ToHTTP(err)
 	}
@@ -312,11 +312,11 @@ func (s *Server) PutAISettings(ctx context.Context, req PutAISettingsRequestObje
 	}
 	b := req.Body
 	in := domain.Settings{Enabled: b.Enabled, DailyCallsPerUser: b.DailyCallsPerUser, Models: map[domain.Feature]uuid.UUID{},
-		AutoTranscribe: b.AutoTranscribe != nil && *b.AutoTranscribe}
+		AutoTranscribe: b.AutoTranscribe != nil && *b.AutoTranscribe, AutoReadImages: b.AutoReadImages != nil && *b.AutoReadImages}
 	for f, id := range map[domain.Feature]*uuid.UUID{
 		domain.FeatureRewrite: b.Models.Rewrite, domain.FeatureSummary: b.Models.Summary, domain.FeatureReply: b.Models.Reply,
 		domain.FeatureCopilot: b.Models.Copilot, domain.FeatureClassify: b.Models.Classify, domain.FeatureEmbedding: b.Models.Embedding,
-		domain.FeatureTranscription: b.Models.Transcription,
+		domain.FeatureTranscription: b.Models.Transcription, domain.FeatureVision: b.Models.Vision,
 	} {
 		if id != nil {
 			in.Models[f] = *id
@@ -417,6 +417,8 @@ func (s *Server) GetAIUsageSummary(ctx context.Context, _ GetAIUsageSummaryReque
 	out.Features.Embedding = sum.Features[domain.FeatureEmbedding]
 	transcription := sum.Features[domain.FeatureTranscription]
 	out.Features.Transcription = &transcription
+	vision := sum.Features[domain.FeatureVision]
+	out.Features.Vision = &vision
 	return out, nil
 }
 

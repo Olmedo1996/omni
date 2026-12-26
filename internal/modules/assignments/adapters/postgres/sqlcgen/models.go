@@ -47,6 +47,7 @@ type AiModel struct {
 	CreatedAt          time.Time
 	UpdatedAt          time.Time
 	PricePerMinute     pgtype.Numeric
+	Vision             bool
 }
 
 type AiPrompt struct {
@@ -109,6 +110,8 @@ type AiSetting struct {
 	CopilotModelID       *uuid.UUID
 	TranscriptionModelID *uuid.UUID
 	AutoTranscribe       bool
+	VisionModelID        *uuid.UUID
+	AutoReadImages       bool
 }
 
 type AiUsage struct {

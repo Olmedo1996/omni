@@ -101,7 +101,7 @@ const getModel = `-- name: GetModel :one
 SELECT id, provider_id, model, purpose,
        (input_price_per_mtok * 1000000)::bigint AS input_micros,
        (output_price_per_mtok * 1000000)::bigint AS output_micros,
-       (price_per_minute * 1000000)::bigint AS minute_micros, version
+       (price_per_minute * 1000000)::bigint AS minute_micros, vision, version
 FROM ai_models WHERE id = $1
 `
 
@@ -113,6 +113,7 @@ type GetModelRow struct {
 	InputMicros  int64
 	OutputMicros int64
 	MinuteMicros int64
+	Vision       bool
 	Version      int32
 }
 
@@ -127,6 +128,7 @@ func (q *Queries) GetModel(ctx context.Context, id uuid.UUID) (GetModelRow, erro
 		&i.InputMicros,
 		&i.OutputMicros,
 		&i.MinuteMicros,
+		&i.Vision,
 		&i.Version,
 	)
 	return i, err
@@ -177,7 +179,7 @@ func (q *Queries) GetProvider(ctx context.Context, id uuid.UUID) (GetProviderRow
 
 const getSettings = `-- name: GetSettings :one
 SELECT enabled, rewrite_model_id, summary_model_id, reply_model_id, classify_model_id, embedding_model_id,
-       copilot_model_id, transcription_model_id, auto_transcribe, (monthly_budget_usd IS NOT NULL)::boolean AS has_budget,
+       copilot_model_id, transcription_model_id, auto_transcribe, vision_model_id, auto_read_images, (monthly_budget_usd IS NOT NULL)::boolean AS has_budget,
        COALESCE(monthly_budget_usd * 100, 0)::bigint AS budget_cents, daily_calls_per_user, version
 FROM ai_settings WHERE tenant_id = $1
 `
@@ -192,6 +194,8 @@ type GetSettingsRow struct {
 	CopilotModelID       *uuid.UUID
 	TranscriptionModelID *uuid.UUID
 	AutoTranscribe       bool
+	VisionModelID        *uuid.UUID
+	AutoReadImages       bool
 	HasBudget            bool
 	BudgetCents          int64
 	DailyCallsPerUser    int32
@@ -211,6 +215,8 @@ func (q *Queries) GetSettings(ctx context.Context, tenantID uuid.UUID) (GetSetti
 		&i.CopilotModelID,
 		&i.TranscriptionModelID,
 		&i.AutoTranscribe,
+		&i.VisionModelID,
+		&i.AutoReadImages,
 		&i.HasBudget,
 		&i.BudgetCents,
 		&i.DailyCallsPerUser,
@@ -257,10 +263,10 @@ func (q *Queries) InsertCopilotTurn(ctx context.Context, arg InsertCopilotTurnPa
 
 const insertModel = `-- name: InsertModel :one
 INSERT INTO ai_models (id, tenant_id, provider_id, model, purpose, input_price_per_mtok, output_price_per_mtok,
-                       price_per_minute, created_at, updated_at)
+                       price_per_minute, vision, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5,
         ($6::bigint)::numeric / 1000000, ($7::bigint)::numeric / 1000000,
-        ($8::bigint)::numeric / 1000000, $9, $9)
+        ($8::bigint)::numeric / 1000000, $9, $10, $10)
 RETURNING version
 `
 
@@ -273,6 +279,7 @@ type InsertModelParams struct {
 	InputMicros  int64
 	OutputMicros int64
 	MinuteMicros int64
+	Vision       bool
 	Now          time.Time
 }
 
@@ -286,6 +293,7 @@ func (q *Queries) InsertModel(ctx context.Context, arg InsertModelParams) (int32
 		arg.InputMicros,
 		arg.OutputMicros,
 		arg.MinuteMicros,
+		arg.Vision,
 		arg.Now,
 	)
 	var version int32
@@ -336,10 +344,10 @@ func (q *Queries) InsertProvider(ctx context.Context, arg InsertProviderParams) 
 
 const insertSettings = `-- name: InsertSettings :one
 INSERT INTO ai_settings (tenant_id, enabled, rewrite_model_id, summary_model_id, reply_model_id, classify_model_id,
-                         embedding_model_id, copilot_model_id, transcription_model_id, auto_transcribe,
+                         embedding_model_id, copilot_model_id, transcription_model_id, auto_transcribe, vision_model_id, auto_read_images,
                          monthly_budget_usd, daily_calls_per_user, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6,
-        $7, $8, $9, $10, ($11::bigint)::numeric / 100, $12, $13)
+        $7, $8, $9, $10, $11, $12, ($13::bigint)::numeric / 100, $14, $15)
 ON CONFLICT (tenant_id) DO NOTHING
 RETURNING version
 `
@@ -355,6 +363,8 @@ type InsertSettingsParams struct {
 	CopilotModelID       *uuid.UUID
 	TranscriptionModelID *uuid.UUID
 	AutoTranscribe       bool
+	VisionModelID        *uuid.UUID
+	AutoReadImages       bool
 	BudgetCents          pgtype.Int8
 	DailyCallsPerUser    int32
 	Now                  time.Time
@@ -372,6 +382,8 @@ func (q *Queries) InsertSettings(ctx context.Context, arg InsertSettingsParams) 
 		arg.CopilotModelID,
 		arg.TranscriptionModelID,
 		arg.AutoTranscribe,
+		arg.VisionModelID,
+		arg.AutoReadImages,
 		arg.BudgetCents,
 		arg.DailyCallsPerUser,
 		arg.Now,
@@ -494,7 +506,7 @@ const listModels = `-- name: ListModels :many
 SELECT id, provider_id, model, purpose,
        (input_price_per_mtok * 1000000)::bigint AS input_micros,
        (output_price_per_mtok * 1000000)::bigint AS output_micros,
-       (price_per_minute * 1000000)::bigint AS minute_micros, version
+       (price_per_minute * 1000000)::bigint AS minute_micros, vision, version
 FROM ai_models ORDER BY lower(model), id
 `
 
@@ -506,6 +518,7 @@ type ListModelsRow struct {
 	InputMicros  int64
 	OutputMicros int64
 	MinuteMicros int64
+	Vision       bool
 	Version      int32
 }
 
@@ -526,6 +539,7 @@ func (q *Queries) ListModels(ctx context.Context) ([]ListModelsRow, error) {
 			&i.InputMicros,
 			&i.OutputMicros,
 			&i.MinuteMicros,
+			&i.Vision,
 			&i.Version,
 		); err != nil {
 			return nil, err
@@ -828,9 +842,9 @@ const updateModel = `-- name: UpdateModel :one
 UPDATE ai_models SET model = $1,
     input_price_per_mtok = ($2::bigint)::numeric / 1000000,
     output_price_per_mtok = ($3::bigint)::numeric / 1000000,
-    price_per_minute = ($4::bigint)::numeric / 1000000,
-    version = version + 1, updated_at = $5
-WHERE id = $6 AND version = $7
+    price_per_minute = ($4::bigint)::numeric / 1000000, vision = $5,
+    version = version + 1, updated_at = $6
+WHERE id = $7 AND version = $8
 RETURNING version
 `
 
@@ -839,6 +853,7 @@ type UpdateModelParams struct {
 	InputMicros  int64
 	OutputMicros int64
 	MinuteMicros int64
+	Vision       bool
 	Now          time.Time
 	ID           uuid.UUID
 	Version      int32
@@ -850,6 +865,7 @@ func (q *Queries) UpdateModel(ctx context.Context, arg UpdateModelParams) (int32
 		arg.InputMicros,
 		arg.OutputMicros,
 		arg.MinuteMicros,
+		arg.Vision,
 		arg.Now,
 		arg.ID,
 		arg.Version,
@@ -921,9 +937,9 @@ const updateSettings = `-- name: UpdateSettings :one
 UPDATE ai_settings SET enabled = $1, rewrite_model_id = $2, summary_model_id = $3,
     reply_model_id = $4, classify_model_id = $5, embedding_model_id = $6,
     copilot_model_id = $7, transcription_model_id = $8,
-    auto_transcribe = $9, monthly_budget_usd = ($10::bigint)::numeric / 100, daily_calls_per_user = $11,
-    warned_80_month = NULL, warned_100_month = NULL, version = version + 1, updated_at = $12
-WHERE tenant_id = $13 AND version = $14
+    auto_transcribe = $9, vision_model_id = $10, auto_read_images = $11, monthly_budget_usd = ($12::bigint)::numeric / 100, daily_calls_per_user = $13,
+    warned_80_month = NULL, warned_100_month = NULL, version = version + 1, updated_at = $14
+WHERE tenant_id = $15 AND version = $16
 RETURNING version
 `
 
@@ -937,6 +953,8 @@ type UpdateSettingsParams struct {
 	CopilotModelID       *uuid.UUID
 	TranscriptionModelID *uuid.UUID
 	AutoTranscribe       bool
+	VisionModelID        *uuid.UUID
+	AutoReadImages       bool
 	BudgetCents          pgtype.Int8
 	DailyCallsPerUser    int32
 	Now                  time.Time
@@ -955,6 +973,8 @@ func (q *Queries) UpdateSettings(ctx context.Context, arg UpdateSettingsParams) 
 		arg.CopilotModelID,
 		arg.TranscriptionModelID,
 		arg.AutoTranscribe,
+		arg.VisionModelID,
+		arg.AutoReadImages,
 		arg.BudgetCents,
 		arg.DailyCallsPerUser,
 		arg.Now,

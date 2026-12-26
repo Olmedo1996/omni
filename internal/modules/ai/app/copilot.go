@@ -45,7 +45,7 @@ func (s *Service) Copilot(ctx context.Context, conversation uuid.UUID, message, 
 		if p, err = s.prepare(ctx, c, nil); err != nil {
 			return err
 		}
-		if t, err = s.d.Conversations.Transcript(ctx, conversation, domain.MaxContextMessages*2); err != nil {
+		if t, err = s.transcript(ctx, conversation, domain.MaxContextMessages*2); err != nil {
 			return err
 		}
 		turns, err := s.d.Repo.CopilotTurns(ctx, conversation, user, domain.CopilotKeep)
@@ -175,7 +175,7 @@ func (s *Service) ProposeFAQ(ctx context.Context, conversation uuid.UUID, reques
 		return domain.FAQ{}, err
 	}
 	text, err := s.agentAction(ctx, conversation, domain.FeatureCopilot, requestID, func(ctx context.Context, id uuid.UUID) ([]domain.Message, error) {
-		t, err := s.d.Conversations.Transcript(ctx, id, domain.MaxContextMessages*2)
+		t, err := s.transcript(ctx, id, domain.MaxContextMessages*2)
 		if err != nil {
 			return nil, err
 		}

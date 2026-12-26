@@ -118,3 +118,10 @@ Ninguna.
 - Ver y pedir lecturas exige poder escribir en la conversación (el mismo permiso que el resto de la IA de la conversación).
 - Cada intento encola su trabajo sin unicidad de River: la lectura solo pasa a pendiente una vez y el reclamo la toma una sola vez, de modo que un reintento justo después de un fallo no se pierde. Una lectura que quedó «en curso» por un trabajador caído se vuelve a tomar pasados 10 minutos.
 
+## 16. Notas de implementación (PR2)
+- La visión es una marca de un modelo de texto (`vision`) y no un uso propio: el precio sigue por tokens. La función `vision` solo acepta modelos con la marca; DeepSeek no puede marcarla.
+- La imagen va en línea como base64 (máximo 10 MB), en el formato de cada API (OpenAI y compatibles, Anthropic). La instrucción es fija y dice que no se siga nada escrito en la imagen.
+- La búsqueda (0032) suma un índice GIN sobre el texto de las lecturas listas; el resultado muestra el nombre del archivo.
+- El texto de lo leído entra en el resumen, el copiloto, la clasificación y el asistente al final de la línea del cliente, como «(voice note) …» o «(image) …».
+- El asistente, ante un mensaje sin texto con un audio o una imagen en lectura, vuelve a mirar cada 5 s hasta 60 s desde que llegó; si la lectura no llega, pasa a las personas con `no_text` como antes.
+

@@ -43,29 +43,29 @@ UPDATE ai_providers SET last_error = @reason, last_error_at = @now WHERE id = @i
 SELECT id, provider_id, model, purpose,
        (input_price_per_mtok * 1000000)::bigint AS input_micros,
        (output_price_per_mtok * 1000000)::bigint AS output_micros,
-       (price_per_minute * 1000000)::bigint AS minute_micros, version
+       (price_per_minute * 1000000)::bigint AS minute_micros, vision, version
 FROM ai_models ORDER BY lower(model), id;
 
 -- name: GetModel :one
 SELECT id, provider_id, model, purpose,
        (input_price_per_mtok * 1000000)::bigint AS input_micros,
        (output_price_per_mtok * 1000000)::bigint AS output_micros,
-       (price_per_minute * 1000000)::bigint AS minute_micros, version
+       (price_per_minute * 1000000)::bigint AS minute_micros, vision, version
 FROM ai_models WHERE id = @id;
 
 -- name: InsertModel :one
 INSERT INTO ai_models (id, tenant_id, provider_id, model, purpose, input_price_per_mtok, output_price_per_mtok,
-                       price_per_minute, created_at, updated_at)
+                       price_per_minute, vision, created_at, updated_at)
 VALUES (@id, @tenant_id, @provider_id, @model, @purpose,
         (@input_micros::bigint)::numeric / 1000000, (@output_micros::bigint)::numeric / 1000000,
-        (@minute_micros::bigint)::numeric / 1000000, @now, @now)
+        (@minute_micros::bigint)::numeric / 1000000, @vision, @now, @now)
 RETURNING version;
 
 -- name: UpdateModel :one
 UPDATE ai_models SET model = @model,
     input_price_per_mtok = (@input_micros::bigint)::numeric / 1000000,
     output_price_per_mtok = (@output_micros::bigint)::numeric / 1000000,
-    price_per_minute = (@minute_micros::bigint)::numeric / 1000000,
+    price_per_minute = (@minute_micros::bigint)::numeric / 1000000, vision = @vision,
     version = version + 1, updated_at = @now
 WHERE id = @id AND version = @version
 RETURNING version;
@@ -75,16 +75,16 @@ DELETE FROM ai_models WHERE id = @id;
 
 -- name: GetSettings :one
 SELECT enabled, rewrite_model_id, summary_model_id, reply_model_id, classify_model_id, embedding_model_id,
-       copilot_model_id, transcription_model_id, auto_transcribe, (monthly_budget_usd IS NOT NULL)::boolean AS has_budget,
+       copilot_model_id, transcription_model_id, auto_transcribe, vision_model_id, auto_read_images, (monthly_budget_usd IS NOT NULL)::boolean AS has_budget,
        COALESCE(monthly_budget_usd * 100, 0)::bigint AS budget_cents, daily_calls_per_user, version
 FROM ai_settings WHERE tenant_id = @tenant_id;
 
 -- name: InsertSettings :one
 INSERT INTO ai_settings (tenant_id, enabled, rewrite_model_id, summary_model_id, reply_model_id, classify_model_id,
-                         embedding_model_id, copilot_model_id, transcription_model_id, auto_transcribe,
+                         embedding_model_id, copilot_model_id, transcription_model_id, auto_transcribe, vision_model_id, auto_read_images,
                          monthly_budget_usd, daily_calls_per_user, updated_at)
 VALUES (@tenant_id, @enabled, @rewrite_model_id, @summary_model_id, @reply_model_id, @classify_model_id,
-        @embedding_model_id, @copilot_model_id, @transcription_model_id, @auto_transcribe, (sqlc.narg(budget_cents)::bigint)::numeric / 100, @daily_calls_per_user, @now)
+        @embedding_model_id, @copilot_model_id, @transcription_model_id, @auto_transcribe, @vision_model_id, @auto_read_images, (sqlc.narg(budget_cents)::bigint)::numeric / 100, @daily_calls_per_user, @now)
 ON CONFLICT (tenant_id) DO NOTHING
 RETURNING version;
 
@@ -92,7 +92,7 @@ RETURNING version;
 UPDATE ai_settings SET enabled = @enabled, rewrite_model_id = @rewrite_model_id, summary_model_id = @summary_model_id,
     reply_model_id = @reply_model_id, classify_model_id = @classify_model_id, embedding_model_id = @embedding_model_id,
     copilot_model_id = @copilot_model_id, transcription_model_id = @transcription_model_id,
-    auto_transcribe = @auto_transcribe, monthly_budget_usd = (sqlc.narg(budget_cents)::bigint)::numeric / 100, daily_calls_per_user = @daily_calls_per_user,
+    auto_transcribe = @auto_transcribe, vision_model_id = @vision_model_id, auto_read_images = @auto_read_images, monthly_budget_usd = (sqlc.narg(budget_cents)::bigint)::numeric / 100, daily_calls_per_user = @daily_calls_per_user,
     warned_80_month = NULL, warned_100_month = NULL, version = version + 1, updated_at = @now
 WHERE tenant_id = @tenant_id AND version = @version
 RETURNING version;

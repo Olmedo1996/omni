@@ -274,7 +274,7 @@ func (s *Service) SuggestReply(ctx context.Context, conversation uuid.UUID, requ
 	var sources []Source
 	text, err := s.agentAction(ctx, conversation, domain.FeatureReply, requestID,
 		func(ctx context.Context, id uuid.UUID) ([]domain.Message, error) {
-			t, err := s.d.Conversations.Transcript(ctx, id, domain.MaxContextMessages*2)
+			t, err := s.transcript(ctx, id, domain.MaxContextMessages*2)
 			if err != nil {
 				return nil, err
 			}
@@ -300,7 +300,7 @@ func (s *Service) Summarize(ctx context.Context, conversation uuid.UUID, request
 }
 
 func (s *Service) conversationMessages(ctx context.Context, id uuid.UUID, key domain.PromptKey, withNotes bool) ([]domain.Message, error) {
-	t, err := s.d.Conversations.Transcript(ctx, id, domain.MaxContextMessages*2)
+	t, err := s.transcript(ctx, id, domain.MaxContextMessages*2)
 	if err != nil {
 		return nil, err
 	}
@@ -454,7 +454,7 @@ func (s *Service) Classify(ctx context.Context, conversation, rule uuid.UUID, ke
 		if p, err = s.prepare(ctx, c, nil); err != nil {
 			return err
 		}
-		t, err := s.d.Conversations.Transcript(ctx, conversation, domain.MaxContextMessages*2)
+		t, err := s.transcript(ctx, conversation, domain.MaxContextMessages*2)
 		if err != nil {
 			return err
 		}

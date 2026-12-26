@@ -1,4 +1,5 @@
 import { Button } from '@omni/ui/components/button';
+import { CheckboxField } from '@omni/ui/components/checkbox-field';
 import { FormError } from '@omni/ui/components/form-alert';
 import { SelectField } from '@omni/ui/components/select-field';
 import { TextField } from '@omni/ui/components/text-field';
@@ -12,6 +13,7 @@ import {
   type Provider,
   type Purpose,
   parsePrice,
+  readsImages,
   transcribesAudio,
 } from '../../domain/ai';
 
@@ -40,10 +42,12 @@ export function ModelForm({
   const [input, setInput] = useState(initial ? String(initial.inputPrice) : '');
   const [output, setOutput] = useState(initial ? String(initial.outputPrice) : '');
   const [minute, setMinute] = useState(initial ? String(initial.minutePrice) : '');
+  const [vision, setVision] = useState(initial?.vision ?? false);
   const [checked, setChecked] = useState(false);
   const provider = providers.find((p) => p.id === providerId);
   const embeddingsOk = provider ? makesEmbeddings(provider.kind) : true;
   const audioOk = provider ? transcribesAudio(provider.kind) : true;
+  const visionOk = provider ? readsImages(provider.kind) : true;
   const audio = purpose === 'audio';
   // An audio model is priced by the minute; a text model by tokens (spec 0054).
   const inputPrice = audio ? 0 : parsePrice(input);
@@ -56,6 +60,7 @@ export function ModelForm({
       : audio && !audioOk
         ? t('ai.models.noAudio')
         : serverErrors.purpose;
+  const visionError = purpose === 'chat' && vision && !visionOk ? t('ai.models.noVision') : serverErrors.vision;
   const inputError = inputPrice === null ? t('ai.models.priceInvalid') : serverErrors.input_price_per_mtok;
   const outputError = outputPrice === null ? t('ai.models.priceInvalid') : serverErrors.output_price_per_mtok;
   const minuteError = minutePrice === null ? t('ai.models.priceInvalid') : serverErrors.price_per_minute;
@@ -69,10 +74,19 @@ export function ModelForm({
       outputPrice === null ||
       minutePrice === null ||
       purposeError ||
+      visionError ||
       providerId === ''
     )
       return;
-    onSubmit({ providerId, model: model.trim(), purpose, inputPrice, outputPrice, minutePrice });
+    onSubmit({
+      providerId,
+      model: model.trim(),
+      purpose,
+      inputPrice,
+      outputPrice,
+      minutePrice,
+      vision: purpose === 'chat' && vision,
+    });
   };
 
   return (
@@ -107,6 +121,22 @@ export function ModelForm({
         ]}
         error={purposeError}
       />
+      {purpose === 'chat' ? (
+        <div className="flex flex-col gap-1">
+          <CheckboxField
+            id="ai-model-vision"
+            label={t('ai.models.vision')}
+            checked={vision}
+            onCheckedChange={setVision}
+          />
+          <p className="text-xs text-muted-foreground">{t('ai.models.visionHint')}</p>
+          {visionError ? (
+            <p role="alert" className="text-destructive text-xs">
+              {visionError}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       {audio ? (
         <>
           <TextField

@@ -247,6 +247,58 @@ describe('AI settings (spec 0040 §9)', () => {
     expect(saved[0]).toMatchObject({ models: { transcription: 'm-audio' }, auto_transcribe: true });
   });
 
+  it('marks a chat model with vision and picks it to read images (spec 0054)', async () => {
+    const EYE = { ...MODEL, id: 'm-eye', model: 'gpt-4o-mini', vision: true };
+    const models: Record<string, unknown>[] = [];
+    const saved: Record<string, unknown>[] = [];
+    server.use(
+      ...base(),
+      http.get('*/api/v1/ai/providers', () => HttpResponse.json({ items: [PROVIDER] })),
+      http.get('*/api/v1/ai/models', () => HttpResponse.json({ items: [MODEL, EYE] })),
+      http.post('*/api/v1/ai/models', async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        models.push(body);
+        return HttpResponse.json({ ...EYE, ...body, id: 'm4' }, { status: 201 });
+      }),
+      http.get('*/api/v1/ai/settings', () =>
+        HttpResponse.json({
+          enabled: true,
+          models: {},
+          monthly_budget_usd: null,
+          daily_calls_per_user: 200,
+          version: 0,
+        }),
+      ),
+      http.put('*/api/v1/ai/settings', async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        saved.push(body);
+        return HttpResponse.json({ ...body, version: 1 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/settings/ai');
+    await user.click(await screen.findByRole('tab', { name: 'Modelos' }));
+    const row = (await screen.findByText('gpt-4o-mini')).closest('tr') as HTMLElement;
+    expect(within(row).getByText(/Visión/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Agregar modelo' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Agregar modelo' });
+    await user.type(within(dialog).getByLabelText('Modelo'), 'gpt-4.1');
+    await user.click(within(dialog).getByLabelText('También lee imágenes (visión)'));
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(models).toHaveLength(1));
+    expect(models[0]).toMatchObject({ model: 'gpt-4.1', purpose: 'chat', vision: true });
+
+    await user.click(screen.getByRole('tab', { name: 'Funciones y límites' }));
+    await user.click(await screen.findByRole('combobox', { name: 'Leer imágenes' }));
+    expect(screen.queryByRole('option', { name: 'gpt-4.1-mini · OpenAI' })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('option', { name: 'gpt-4o-mini · OpenAI' }));
+    await user.click(screen.getByLabelText('Leer solas las imágenes de los clientes'));
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]).toMatchObject({ models: { vision: 'm-eye' }, auto_read_images: true });
+  });
+
   it('shows the cost of the month by provider and by feature', async () => {
     const asked: string[] = [];
     server.use(

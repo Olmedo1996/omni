@@ -5,8 +5,8 @@ AIProviderKind:
 
 AIFeature:
   type: string
-  description: 'What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041); assistant is the assistant that answers customers and its test chat (spec 0048); transcription turns audios into text (spec 0054).'
-  enum: [rewrite, summary, reply, copilot, classify, embedding, test, assistant, transcription]
+  description: 'What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041); assistant is the assistant that answers customers and its test chat (spec 0048); transcription turns audios into text and vision reads images (spec 0054).'
+  enum: [rewrite, summary, reply, copilot, classify, embedding, test, assistant, transcription, vision]
 
 AIModelPurpose:
   type: string
@@ -112,7 +112,7 @@ AITestResult:
 
 AIModel:
   type: object
-  required: [id, provider_id, model, purpose, input_price_per_mtok, output_price_per_mtok, price_per_minute, features, version]
+  required: [id, provider_id, model, purpose, input_price_per_mtok, output_price_per_mtok, price_per_minute, vision, features, version]
   properties:
     id:
       type: string
@@ -135,6 +135,9 @@ AIModel:
       type: number
       format: double
       description: 'USD per minute of audio (6 decimals), for an audio model; 0 otherwise.'
+    vision:
+      type: boolean
+      description: 'A chat model that also takes images; only such a model reads images (spec 0054).'
     features:
       type: array
       description: 'The features that use it.'
@@ -178,6 +181,9 @@ CreateAIModelRequest:
       format: double
       minimum: 0
       description: 'Only for an audio model.'
+    vision:
+      type: boolean
+      description: 'Only for a chat model of a provider that takes images.'
 
 UpdateAIModelRequest:
   type: object
@@ -198,6 +204,8 @@ UpdateAIModelRequest:
       type: number
       format: double
       minimum: 0
+    vision:
+      type: boolean
     version:
       type: integer
       format: int32
@@ -236,6 +244,11 @@ AIFeatureModels:
       format: uuid
       nullable: true
       description: 'An audio model (spec 0054).'
+    vision:
+      type: string
+      format: uuid
+      nullable: true
+      description: 'A chat model with vision (spec 0054).'
 
 AISettings:
   type: object
@@ -260,6 +273,9 @@ AISettings:
     auto_transcribe:
       type: boolean
       description: 'Spec 0054: transcribe by itself every audio a customer sends. Needs a transcription model.'
+    auto_read_images:
+      type: boolean
+      description: 'Spec 0054: read by itself every image a customer sends. Needs a vision model.'
     version:
       type: integer
       format: int32
@@ -339,6 +355,9 @@ AIUsageSummary:
         transcription:
           type: boolean
           description: 'Spec 0054: the panel offers «Transcribir» on audios.'
+        vision:
+          type: boolean
+          description: 'Spec 0054: the panel offers «Leer imagen» on images.'
     daily_cap:
       type: integer
       format: int32
@@ -621,8 +640,8 @@ AIAssistantTestAnswer:
 
 AIReadingKind:
   type: string
-  description: 'transcript is the words of an audio (spec 0054).'
-  enum: [transcript]
+  description: 'transcript is the words of an audio; image is what an image shows and the text in it (spec 0054).'
+  enum: [transcript, image]
 
 AIReadingStatus:
   type: string
