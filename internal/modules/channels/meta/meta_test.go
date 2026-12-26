@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -228,4 +229,41 @@ func TestReceiveChecksSignature(t *testing.T) {
 	assert.Equal(t, "123", ch)
 	_, ok = a.Handshake("tok", map[string][]string{"hub.mode": {"subscribe"}, "hub.verify_token": {"bad"}, "hub.challenge": {"123"}})
 	assert.False(t, ok)
+}
+
+type renewer struct{ stored map[string]string }
+
+func (r *renewer) RenewCredentials(_ context.Context, _ uuid.UUID, keep func(map[string]string) bool, next map[string]string) (map[string]string, error) {
+	if !keep(r.stored) {
+		return r.stored, nil
+	}
+	r.stored = next
+	return next, nil
+}
+
+func TestInstagramHealthRenewsTheToken(t *testing.T) {
+	_, c := world(t)
+	now := time.Date(2026, 12, 26, 0, 0, 0, 0, time.UTC)
+	rn := &renewer{stored: map[string]string{"access_token": igToken, "app_secret": secret}}
+	p := meta.Provider{Channel: meta.Instagram, Client: c, Renew: rn, Now: func() time.Time { return now }}
+	acc := func() integrations.Account {
+		return integrations.Account{ExternalID: ig.ID, ConnectionID: uuid.New(), Credentials: rn.stored}
+	}
+
+	// First check: no date yet, so today becomes the date and the token stays.
+	_, err := p.CheckHealth(context.Background(), acc(), "")
+	require.NoError(t, err)
+	assert.Equal(t, igToken, rn.stored["access_token"])
+	assert.NotEmpty(t, rn.stored[meta.CredRefreshedAt])
+
+	// Within a week nothing changes; after it, Meta renews the token.
+	now = now.Add(3 * 24 * time.Hour)
+	_, err = p.CheckHealth(context.Background(), acc(), "")
+	require.NoError(t, err)
+	assert.Equal(t, igToken, rn.stored["access_token"])
+	now = now.Add(5 * 24 * time.Hour)
+	_, err = p.CheckHealth(context.Background(), acc(), "")
+	require.NoError(t, err)
+	assert.NotEqual(t, igToken, rn.stored["access_token"])
+	assert.Equal(t, secret, rn.stored["app_secret"])
 }

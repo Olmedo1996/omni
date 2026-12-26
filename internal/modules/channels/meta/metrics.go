@@ -19,7 +19,13 @@ var (
 		metric.WithDescription("Time of a send to Meta, by provider and result."))
 	apiErrors, _ = meter.Int64Counter("omni.meta.api.errors",
 		metric.WithDescription("Failed calls to Meta by class and code."))
+	tokenRefreshes, _ = meter.Int64Counter("omni.meta.token.refresh",
+		metric.WithDescription("Instagram token renewals by result (renewed|failed)."))
 )
+
+func refreshes(ctx context.Context, result string) {
+	tokenRefreshes.Add(ctx, 1, metric.WithAttributes(attribute.String("result", result)))
+}
 
 func count(provider, kind string) {
 	webhookEvents.Add(context.Background(), 1, metric.WithAttributes(

@@ -12,6 +12,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/attachments"
 	"github.com/Olmedo1996/omni/internal/modules/channels"
 	"github.com/Olmedo1996/omni/internal/modules/channels/email"
+	"github.com/Olmedo1996/omni/internal/modules/channels/meta/metajobs"
 	"github.com/Olmedo1996/omni/internal/modules/contacts"
 	"github.com/Olmedo1996/omni/internal/modules/conversations"
 	"github.com/Olmedo1996/omni/internal/modules/identity"
@@ -192,6 +193,10 @@ type conversationSink struct {
 	conversations *conversations.Module
 	inboxes       *inboxes.Module
 	attachments   *attachments.Module // spec 0029; nil knows no sent files
+	// Spec 0051: a Messenger or Instagram message brings no name; its contact's profile is
+	// read later by a job. Nil queues none.
+	integrations *integrations.Module
+	metaJobs     metajobs.Inserter
 }
 
 var _ channels.Sink = conversationSink{}
@@ -231,7 +236,10 @@ func (s conversationSink) Accept(ctx context.Context, a channels.Accepted) error
 		if errors.Is(err, conversations.ErrInvalidMessage) {
 			return nil // an empty or oversized text is dropped, not retried for a day
 		}
-		return err
+		if err != nil {
+			return err
+		}
+		return s.queueProfile(ctx, a)
 	case channels.KindStatus:
 		_, err := s.conversations.ApplyDelivery(ctx, a.ConnectionID, a.Event.MessageID, conversations.DeliveryReport{
 			State: conversations.Delivery(a.Event.Status), Code: a.Event.FailureCode,
@@ -260,6 +268,19 @@ func (s conversationSink) Accept(ctx context.Context, a channels.Accepted) error
 		return err
 	}
 	return nil
+}
+
+// queueProfile queues the reading of the contact's name when the provider sent none and
+// the channel is Messenger or Instagram (spec 0051 §4), in the receipt's transaction.
+func (s conversationSink) queueProfile(ctx context.Context, a channels.Accepted) error {
+	if s.metaJobs == nil || s.integrations == nil || a.Event.ContactName != "" {
+		return nil
+	}
+	conn, err := s.integrations.Get(ctx, a.ConnectionID)
+	if err != nil || !isMeta(conn.Provider) {
+		return err
+	}
+	return metajobs.Queue(ctx, s.metaJobs, a.ConnectionID, a.Event.ContactRef)
 }
 
 // sentFile reports whether the provider id is of a file sent with a message (spec 0029).

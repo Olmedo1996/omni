@@ -17,6 +17,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/attachments"
 	"github.com/Olmedo1996/omni/internal/modules/channels"
 	"github.com/Olmedo1996/omni/internal/modules/channels/email"
+	"github.com/Olmedo1996/omni/internal/modules/channels/meta"
 	"github.com/Olmedo1996/omni/internal/modules/channels/telegram"
 	"github.com/Olmedo1996/omni/internal/modules/channels/whatsapp"
 	"github.com/Olmedo1996/omni/internal/modules/conversations"
@@ -50,7 +51,7 @@ func buildAttachments(cfg config.Config, pool *pgxpool.Pool, inserter *jobs.Clie
 func wireAttachments(att *attachments.Module, conv *conversations.Module, integ *integrations.Module, cfg config.Config) {
 	att.UseNotifier(attachmentNotifier{conversations: conv})
 	att.UseFetcher(attachmentFetcher{
-		integrations: integ, maxBytes: att.MaxBytes(), graph: graphClient(cfg), telegram: telegramClient(cfg), email: emailNetwork(cfg),
+		integrations: integ, maxBytes: att.MaxBytes(), graph: graphClient(cfg), telegram: telegramClient(cfg), meta: metaClient(cfg), email: emailNetwork(cfg),
 		tokens: newEmailTokens(cfg, integ),
 	})
 	conv.UseFiles(conversationFiles{attachments: att})
@@ -153,6 +154,7 @@ type attachmentFetcher struct {
 	maxBytes     int64
 	graph        *whatsapp.Client
 	telegram     *telegram.Client
+	meta         *meta.Client // spec 0051: files are links Meta signed
 	email        email.Network
 	tokens       email.Tokens // renews the token of an OAuth mailbox (spec 0044)
 }
@@ -173,6 +175,8 @@ func (f attachmentFetcher) Fetch(ctx context.Context, connection uuid.UUID, ref 
 		dl, err = f.graph.Download(ctx, s.Credentials[whatsapp.FieldAccessToken], ref, f.maxBytes)
 	case telegram.Key:
 		dl, err = f.telegram.Download(ctx, s.Credentials[telegram.FieldBotToken], ref, f.maxBytes)
+	case meta.Messenger, meta.Instagram:
+		dl, err = f.meta.Download(ctx, ref, f.maxBytes)
 	case email.Key:
 		creds := s.Credentials
 		if f.tokens != nil {

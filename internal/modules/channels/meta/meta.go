@@ -7,12 +7,17 @@ package meta
 
 import (
 	"context"
+	"errors"
+	"maps"
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/integrations"
 )
@@ -32,9 +37,19 @@ const (
 	// Filled from Meta when the connection is verified, shown on the connection tab.
 	ConfigPageName = "page_name"
 	ConfigUsername = "username"
-	// ConfigTokenRefreshedAt is when omni last renewed an Instagram token (RFC 3339).
-	ConfigTokenRefreshedAt = "token_refreshed_at"
+	// CredRefreshedAt is when omni last renewed an Instagram token (Unix seconds), kept
+	// with the token. Omni writes it; it is never typed.
+	CredRefreshedAt = "refreshed_at"
 )
+
+// RefreshEvery is how often omni renews an Instagram token, well inside its 60 days.
+const RefreshEvery = 7 * 24 * time.Hour
+
+// Renewer stores renewed credentials of a connection when the stored ones are still
+// those that were renewed (integrations.Module.RenewCredentials).
+type Renewer interface {
+	RenewCredentials(ctx context.Context, id uuid.UUID, keep func(stored map[string]string) bool, next map[string]string) (map[string]string, error)
+}
 
 // RejectMissingPermission is the coded rejection of a token that cannot subscribe the app.
 const RejectMissingPermission = "credentials_missing_permission"
@@ -66,6 +81,10 @@ type Provider struct {
 	// Channel is Messenger or Instagram.
 	Channel string
 	Client  *Client
+	// Renew stores a renewed Instagram token (spec 0051 §4); nil never renews.
+	Renew Renewer
+	// Now is the clock of the renewals (nil: time.Now).
+	Now func() time.Time
 }
 
 var (
@@ -222,7 +241,54 @@ func (p Provider) CheckHealth(ctx context.Context, a integrations.Account, _ str
 	if err != nil {
 		return integrations.HealthReport{}, verifyError(err, "")
 	}
+	if p.Channel == Instagram {
+		if err := p.renew(ctx, a); err != nil {
+			return integrations.HealthReport{}, err
+		}
+	}
 	return integrations.HealthReport{Details: map[string]string{}}, nil
+}
+
+// renew keeps an Instagram token alive (spec 0051 §4): a token omni has not seen renewed
+// gets today as its date (Meta refuses to renew one younger than a day), and one renewed
+// more than RefreshEvery ago is renewed. Only a token Meta no longer takes fails the check.
+func (p Provider) renew(ctx context.Context, a integrations.Account) error {
+	if p.Renew == nil || a.ConnectionID == uuid.Nil {
+		return nil
+	}
+	now := time.Now()
+	if p.Now != nil {
+		now = p.Now()
+	}
+	old := a.Credentials[FieldAccessToken]
+	next := maps.Clone(a.Credentials)
+	last, err := strconv.ParseInt(a.Credentials[CredRefreshedAt], 10, 64)
+	switch {
+	case err != nil || last <= 0:
+		next[CredRefreshedAt] = strconv.FormatInt(now.Unix(), 10)
+	case now.Sub(time.Unix(last, 0)) < RefreshEvery:
+		return nil
+	default:
+		r, err := p.Client.RefreshInstagramToken(ctx, old, now)
+		switch {
+		case errors.Is(err, integrations.ErrRejected):
+			return err
+		case err != nil:
+			refreshes(ctx, "failed")
+			return nil // tried again at the next check
+		}
+		next[FieldAccessToken] = r.Token
+		next[CredRefreshedAt] = strconv.FormatInt(now.Unix(), 10)
+	}
+	if _, err := p.Renew.RenewCredentials(ctx, a.ConnectionID, func(stored map[string]string) bool {
+		return stored[FieldAccessToken] == old
+	}, next); err != nil {
+		return err
+	}
+	if next[FieldAccessToken] != old {
+		refreshes(ctx, "renewed")
+	}
+	return nil
 }
 
 // Refreshed is an Instagram token Meta renewed.
