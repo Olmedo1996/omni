@@ -83,8 +83,9 @@ ORDER BY 1`, userScoped)
 // userScopedTables may have, besides the tenant policy, a read-only policy per user
 // (ADR-0037): memberships, to list "my companies" without an active company;
 // tenant_auth_settings, so the login asks whether any company of the person requires
-// two-step sign-in before any company is active (spec 0036).
-var userScopedTables = []string{"memberships", "tenant_auth_settings"}
+// two-step sign-in before any company is active (spec 0036); custom_roles, so "my companies"
+// carries the permissions of the person's custom role (spec 0056).
+var userScopedTables = []string{"memberships", "tenant_auth_settings", "custom_roles"}
 
 // Acceptance criterion 2: every migration of every later spec must keep this test green.
 // A new table with tenant_id but without forced RLS fails here, naming the table.
