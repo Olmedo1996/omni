@@ -162,3 +162,59 @@ func (w *assistantWorker) Work(ctx context.Context, job *river.Job[AssistantArgs
 func AddAssistantWorker(ws *jobs.Workers, r AssistantRunner) {
 	jobs.AddWorker(ws, &assistantWorker{r: r})
 }
+
+// ReadArgs is one attempt at what the AI reads from a file (spec 0054).
+type ReadArgs struct {
+	Tenant  uuid.UUID `json:"tenant_id" river:"unique"`
+	Reading uuid.UUID `json:"reading_id" river:"unique"`
+}
+
+// Kind is the job kind.
+func (ReadArgs) Kind() string { return "ai.read_file" }
+
+// TenantID is the company of the file.
+func (a ReadArgs) TenantID() uuid.UUID { return a.Tenant }
+
+// InsertOpts asks River for no uniqueness: a job is queued only when the reading turns
+// pending (QueueReading returns no row otherwise), and a reading asked again after it failed
+// must queue a new job even while River has not yet recorded the last one as done. Two jobs
+// of one reading never both read it: the claim takes it once. Each attempt is one of the
+// reading's own attempts.
+func (ReadArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{MaxAttempts: domain.ReadingAttempts + 1}
+}
+
+// ReadingEnqueuer queues the readings (app.ReadingJobs).
+type ReadingEnqueuer struct{ Jobs Inserter }
+
+// EnqueueReading queues the reading, in the transaction of ctx.
+func (e ReadingEnqueuer) EnqueueReading(ctx context.Context, tenant, reading uuid.UUID) error {
+	_, err := e.Jobs.InsertTx(ctx, ReadArgs{Tenant: tenant, Reading: reading}, nil)
+	return err
+}
+
+// Reader is the reading use case (*app.Service).
+type Reader interface {
+	Read(ctx context.Context, tenant, reading uuid.UUID) error
+}
+
+type readWorker struct {
+	river.WorkerDefaults[ReadArgs]
+	r Reader
+}
+
+// Timeout leaves room for the upload of the audio and the provider's own timeout.
+func (*readWorker) Timeout(*river.Job[ReadArgs]) time.Duration { return 5 * time.Minute }
+
+func (w *readWorker) Work(ctx context.Context, job *river.Job[ReadArgs]) error {
+	err := w.r.Read(ctx, job.Args.Tenant, job.Args.Reading)
+	if errors.Is(err, domain.ErrJobTenantMismatch) {
+		return river.JobCancel(err)
+	}
+	return err
+}
+
+// AddReadWorker registers the worker of the readings.
+func AddReadWorker(ws *jobs.Workers, r Reader) {
+	jobs.AddWorker(ws, &readWorker{r: r})
+}

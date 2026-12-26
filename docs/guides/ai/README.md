@@ -79,6 +79,27 @@ Qué trae:
 
 Está en su propia guía: [Asistente de IA](./ASSISTANT.md) (spec 0048).
 
+## Paso 8 · Transcribir audios
+
+Spec 0054. Necesita los adjuntos funcionando: sigue el paso 0 de la [guía de adjuntos](../attachments/README.md) (`make dev` ya trae el bucket local).
+
+1. Pestaña **Modelos** → **Agregar modelo**: proveedor «IA falsa», modelo `fake-whisper`, uso **Audio (transcripción)**, precio `0,006` por minuto. Las casillas de tokens desaparecen: el audio se cobra por minuto. La fila dice «US$ 0,006 por minuto».
+2. Pestaña **Funciones y límites**: elige `fake-whisper · IA falsa` en **Transcribir audios**. Aparece **Transcribir solos los audios de los clientes**: déjala apagada por ahora y **Guardar**.
+3. Un cliente manda un audio por el WhatsApp falso:
+   ```bash
+   curl -X POST localhost:9099/_fake/inbound -d '{"from":"5491155550000","name":"Beto","file":"audio"}'
+   ```
+   Bajo el reproductor aparece **Transcribir**. Púlsalo: dice «Transcribiendo…» y en un momento muestra «Transcripción: N bytes» (el proveedor falso responde con el tamaño del archivo).
+4. Vuelve a **Funciones y límites**, marca **Transcribir solos los audios de los clientes** y **Guardar**. Manda otro audio con el mismo `curl`: llega ya transcrito, sin botón. Un audio que envía el equipo nunca se transcribe solo.
+5. Prueba un error: con el proveedor falso fallando
+   ```bash
+   curl -X POST localhost:9095/_fake/fail -d '{"status":402,"code":"insufficient_quota"}'
+   ```
+   manda un audio: bajo él aparece «No se pudo transcribir: el proveedor no tiene saldo o cuota.» con **Reintentar**. Quita el fallo (`curl -X POST localhost:9095/_fake/fail -d 'null'`) y pulsa **Reintentar**.
+6. Pestaña **Uso**: agrupa por **Función**; «Transcribir» aparece con su costo y la columna **Minutos de audio**.
+
+Con una cuenta real sirven `whisper-1` o `gpt-4o-mini-transcribe` de OpenAI y `whisper-large-v3` de Groq. El audio va entero al proveedor: no transcribas automáticamente si tus clientes no esperan que su voz salga de omni.
+
 ## Qué falta (llega después)
 
 - Base de conocimiento con búsqueda por significado y el copiloto que responde con ella (spec 0041): por eso ya se puede elegir un modelo de **Embeddings**.

@@ -26,12 +26,15 @@ export function MessageFiles({
   files,
   onOpenImage,
   settingsLink,
+  audioExtra,
 }: {
   files: readonly Attachment[];
   /** Opens the viewer on one of `images`, the ready images of the message in order. */
   onOpenImage: (images: Attachment[], index: number) => void;
   /** Where an admin changes the kinds the inbox accepts; absent for everyone else. */
   settingsLink?: ReactNode;
+  /** Drawn under a ready audio: its transcript (spec 0054). */
+  audioExtra?: (file: Attachment) => ReactNode;
 }) {
   const { images, others } = splitFiles(files);
   if (files.length === 0) return null;
@@ -45,7 +48,7 @@ export function MessageFiles({
         </div>
       ) : null}
       {others.map((f) => (
-        <OtherFile key={f.id} file={f} settingsLink={settingsLink} />
+        <OtherFile key={f.id} file={f} settingsLink={settingsLink} audioExtra={audioExtra} />
       ))}
     </div>
   );
@@ -94,7 +97,15 @@ function ImageTile({ file, square, onOpen }: { file: Attachment; square: boolean
   );
 }
 
-function OtherFile({ file, settingsLink }: { file: Attachment; settingsLink?: ReactNode }) {
+function OtherFile({
+  file,
+  settingsLink,
+  audioExtra,
+}: {
+  file: Attachment;
+  settingsLink?: ReactNode;
+  audioExtra?: (file: Attachment) => ReactNode;
+}) {
   const { t } = useTranslation();
   const bytes = useBytesText();
   if (file.status === 'pending') {
@@ -125,8 +136,11 @@ function OtherFile({ file, settingsLink }: { file: Attachment; settingsLink?: Re
   const url = attachmentUrl(file.id);
   if (file.kind === 'audio') {
     return (
-      // biome-ignore lint/a11y/useMediaCaption: customers' voice notes come with no captions.
-      <audio controls preload="none" src={url} className="w-[280px] max-w-full" aria-label={file.filename} />
+      <div className="flex flex-col gap-1">
+        {/* biome-ignore lint/a11y/useMediaCaption: customers' voice notes come with no captions; the transcript is under it. */}
+        <audio controls preload="none" src={url} className="w-[280px] max-w-full" aria-label={file.filename} />
+        {audioExtra?.(file)}
+      </div>
     );
   }
   if (file.kind === 'video') {

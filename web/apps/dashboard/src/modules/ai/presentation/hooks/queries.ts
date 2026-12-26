@@ -66,3 +66,20 @@ export function useAiAssistant() {
   const c = useContainer();
   return useQuery({ queryKey: [...AI_KEY, 'assistant'], queryFn: () => c.ai.getAssistant(), staleTime: 30_000 });
 }
+
+/**
+ * What the AI read from the files of a conversation (spec 0054): one query for every audio of
+ * the thread. A message.updated of the conversation makes it stale; while a reading waits it
+ * also asks again now and then, in case the event was missed.
+ */
+export function useReadings(conversationId: string, enabled = true) {
+  const c = useContainer();
+  return useQuery({
+    queryKey: [...AI_KEY, 'readings', conversationId],
+    queryFn: () => c.ai.readings(conversationId),
+    staleTime: 30_000,
+    enabled,
+    refetchInterval: (q) =>
+      q.state.data?.some((r) => r.status === 'pending' || r.status === 'running') ? 5_000 : false,
+  });
+}

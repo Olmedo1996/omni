@@ -7,6 +7,7 @@ const Menu = lazy(() => import('./pages/composer-ai-menu').then((m) => ({ defaul
 const Summary = lazy(() => import('./pages/summary-button').then((m) => ({ default: m.SummaryButton })));
 const Copilot = lazy(() => import('./pages/copilot-panel').then((m) => ({ default: m.CopilotPanel })));
 const Faq = lazy(() => import('./pages/faq-button').then((m) => ({ default: m.FaqButton })));
+const Transcript = lazy(() => import('./pages/audio-transcript').then((m) => ({ default: m.AudioTranscript })));
 
 export function ComposerAiMenu(props: ComponentProps<typeof Menu>) {
   return (
@@ -38,6 +39,15 @@ export function ConversationFaqButton(props: ComponentProps<typeof Faq>) {
   return (
     <Suspense fallback={null}>
       <Faq {...props} />
+    </Suspense>
+  );
+}
+
+/** The transcript of an audio of the thread (spec 0054). */
+export function AudioTranscript(props: ComponentProps<typeof Transcript>) {
+  return (
+    <Suspense fallback={null}>
+      <Transcript {...props} />
     </Suspense>
   );
 }

@@ -180,6 +180,18 @@ func (m *Module) Open(ctx context.Context, tenant, id uuid.UUID, rng string, che
 	return m.svc.Open(ctx, tenant, id, rng, check)
 }
 
+// Get is an attachment of the company, in the transaction of ctx; domain ErrNotFound when the
+// company has none with that id.
+func (m *Module) Get(ctx context.Context, tenant, id uuid.UUID) (Attachment, error) {
+	return m.svc.Get(ctx, tenant, id)
+}
+
+// UseReadyHook sets who hears, in the transaction of ctx, that a file of a message is ready
+// (bootstrap, once the AI exists).
+func (m *Module) UseReadyHook(h func(ctx context.Context, a Attachment) error) {
+	m.svc.UseReadyHook(h)
+}
+
 // Read gives a ready attachment and its file, for sending it to a provider.
 func (m *Module) Read(ctx context.Context, tenant, id uuid.UUID) (Attachment, Object, error) {
 	return m.svc.Read(ctx, tenant, id)

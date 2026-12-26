@@ -11,6 +11,7 @@ import (
 	aijobs "github.com/Olmedo1996/omni/internal/modules/ai/adapters/jobs"
 	"github.com/Olmedo1996/omni/internal/modules/ai/aitest"
 	"github.com/Olmedo1996/omni/internal/modules/ai/domain"
+	attdomain "github.com/Olmedo1996/omni/internal/modules/attachments/domain"
 	"github.com/Olmedo1996/omni/internal/platform/config"
 	"github.com/Olmedo1996/omni/internal/platform/credcrypt"
 	"github.com/Olmedo1996/omni/internal/platform/id"
@@ -39,10 +40,13 @@ func aiModule() Module {
 	model := Ref(func(c Company) uuid.UUID { return c.AIModelID })
 	conversation := Ref(func(c Company) uuid.UUID { return c.ConversationID })
 	featureModels, featureRejections := map[string]Ref{}, map[string]Rejection{}
-	for _, f := range []string{"rewrite", "summary", "reply", "copilot", "classify", "embedding"} {
+	for _, f := range []string{"rewrite", "summary", "reply", "copilot", "classify", "embedding", "transcription"} {
 		featureModels["models."+f] = model
-		if f == "embedding" {
+		switch f {
+		case "embedding":
 			featureModels["models."+f] = Ref(func(c Company) uuid.UUID { return c.AIEmbeddingModelID })
+		case "transcription":
+			featureModels["models."+f] = Ref(func(c Company) uuid.UUID { return c.AIAudioModelID })
 		}
 		featureRejections["models."+f] = Rejection{Status: 422, Code: "validation_failed"}
 	}
@@ -92,6 +96,10 @@ func aiModule() Module {
 			}},
 			{ID: "aiCopilotClear", Class: Tenant, PathIDs: map[string]Ref{"id": conversation}},
 			{ID: "aiProposeFAQ", Class: Tenant, PathIDs: map[string]Ref{"id": Ref(func(c Company) uuid.UUID { return c.ResolvedConversationID })}, Body: request},
+			// Spec 0054: what the AI read from the files of a conversation, and the button.
+			{ID: "listConversationReadings", Class: Tenant, PathIDs: map[string]Ref{"id": conversation}},
+			{ID: "requestAttachmentReading", Class: Tenant, PathIDs: map[string]Ref{"id": Ref(func(c Company) uuid.UUID { return c.AudioID })},
+				Body: func(Company) map[string]any { return map[string]any{"kind": "transcript"} }},
 			{ID: "getAIAssistant", Class: Tenant},
 			// A model of another company is like one that does not exist: an invalid field.
 			{ID: "putAIAssistant", Class: Tenant, BodyIDs: map[string]Ref{"model_id": model}, Body: func(c Company) map[string]any {
@@ -106,6 +114,9 @@ func aiModule() Module {
 			{Kind: "ai.purge_usage", Class: SystemJob}, {Kind: "ai.purge_copilot", Class: SystemJob},
 			{Kind: "ai.assistant_reply", Class: TenantJob, NoEmail: true, Args: func(argsTenant uuid.UUID, object Company) river.JobArgs {
 				return aijobs.AssistantArgs{Tenant: argsTenant, Conversation: object.AssistantConversationID, Seq: 1}
+			}},
+			{Kind: "ai.read_file", Class: TenantJob, NoEmail: true, Args: func(argsTenant uuid.UUID, object Company) river.JobArgs {
+				return aijobs.ReadArgs{Tenant: argsTenant, Reading: object.ReadingID}
 			}},
 		},
 	}
@@ -127,8 +138,23 @@ func seedAI(e *testkit.Env, c *Company) {
 		VALUES ($1, $2, $3, 'fake-chat', 'chat', 0.4, 1.6, now(), now())`, c.AIModelID, c.ID, c.AIProviderID)
 	e.Exec(`INSERT INTO ai_models (id, tenant_id, provider_id, model, purpose, created_at, updated_at)
 		VALUES ($1, $2, $3, 'fake-embedding', 'embedding', now(), now())`, c.AIEmbeddingModelID, c.ID, c.AIProviderID)
-	e.Exec(`INSERT INTO ai_settings (tenant_id, rewrite_model_id, summary_model_id, reply_model_id, daily_calls_per_user, updated_at)
-		VALUES ($1, $2, $2, $2, 0, now())`, c.ID, c.AIModelID)
+	c.AIAudioModelID = id.New()
+	e.Exec(`INSERT INTO ai_models (id, tenant_id, provider_id, model, purpose, price_per_minute, created_at, updated_at)
+		VALUES ($1, $2, $3, 'fake-whisper', 'audio', 0.006, now(), now())`, c.AIAudioModelID, c.ID, c.AIProviderID)
+	e.Exec(`INSERT INTO ai_settings (tenant_id, rewrite_model_id, summary_model_id, reply_model_id, transcription_model_id, daily_calls_per_user, updated_at)
+		VALUES ($1, $2, $2, $2, $3, 0, now())`, c.ID, c.AIModelID, c.AIAudioModelID)
+	// Two customer audios in the conversation (spec 0054): one nobody transcribed yet, for the
+	// button, and one whose transcription waits, for the job.
+	c.AudioID, c.ReadingID = id.New(), id.New()
+	waiting := id.New()
+	for _, a := range []uuid.UUID{c.AudioID, waiting} {
+		audio := []byte("OggS audio of " + c.Mark + " " + a.String())
+		fakeBucket().Put(attdomain.StorageKey(c.ID, a), "audio/ogg", audio)
+		e.Exec(`INSERT INTO attachments (id, tenant_id, conversation_id, uploaded_by_type, kind, filename, content_type, size_bytes, status)
+			VALUES ($1, $2, $3, 'provider', 'audio', $4, 'audio/ogg', $5, 'ready')`, a, c.ID, c.ConversationID, c.Mark+" nota.ogg", len(audio))
+	}
+	e.Exec(`INSERT INTO ai_readings (id, tenant_id, attachment_id, conversation_id, kind, status, created_at, updated_at)
+		VALUES ($1, $2, $3, $4, 'transcript', 'pending', now(), now())`, c.ReadingID, c.ID, waiting, c.ConversationID)
 	e.Exec(`INSERT INTO ai_prompts (tenant_id, key, content, updated_by, updated_at) VALUES ($1, 'fix', $2, $3, now())`,
 		c.ID, "You rewrite a draft. "+c.Mark, c.AdminID)
 	e.Exec(`INSERT INTO ai_usage (id, tenant_id, created_at, feature, provider_id, provider_name, provider_kind, model, user_id,

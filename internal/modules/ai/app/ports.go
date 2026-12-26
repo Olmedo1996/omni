@@ -5,6 +5,7 @@ package app
 
 import (
 	"context"
+	"io"
 	"log/slog"
 	"time"
 
@@ -78,6 +79,20 @@ type Answer struct {
 	// their order.
 	Dimensions int
 	Vectors    [][]float32
+	// AudioSeconds is how long a transcribed audio was (Reported when the provider said it);
+	// Language is the language it heard (spec 0054).
+	AudioSeconds int
+	Language     string
+}
+
+// AudioFile is an audio to transcribe. Body is read once.
+type AudioFile struct {
+	Body        io.Reader
+	Filename    string
+	ContentType string
+	Size        int64
+	// Language is a hint of the language spoken (ISO 639-1); empty lets the model detect it.
+	Language string
 }
 
 // LLM calls the providers. Failures are a *domain.ProviderError or context.Canceled.
@@ -85,6 +100,8 @@ type LLM interface {
 	Chat(ctx context.Context, t Target, msgs []domain.Message, maxTokens int) (Answer, error)
 	Embed(ctx context.Context, t Target, texts []string) (Answer, error)
 	Models(ctx context.Context, t Target) ([]string, error)
+	// Transcribe turns an audio into text (spec 0054).
+	Transcribe(ctx context.Context, t Target, f AudioFile) (Answer, error)
 }
 
 // Publisher announces in the transaction of ctx that the AI spending of the company changed
@@ -117,7 +134,9 @@ type Usage struct {
 	Result         string
 	Duration       time.Duration
 	IdempotencyKey string
-	CreatedAt      time.Time
+	// AudioSeconds is how long a transcribed audio was (spec 0054).
+	AudioSeconds int
+	CreatedAt    time.Time
 }
 
 // UsageGroup is the total of a month for one provider, model, feature or person.
@@ -129,6 +148,7 @@ type UsageGroup struct {
 	OutputTokens int64
 	CostE8       int64
 	Estimated    int64
+	AudioSeconds int64
 }
 
 // Group of the usage screen.
@@ -251,9 +271,15 @@ type Deps struct {
 	// set with UseAssistant, nil until then (then it never attends a conversation).
 	Attended      Attended
 	AssistantJobs AssistantJobs
-	Clock         clock.Clock
-	IDs           id.Generator
-	Logger        *slog.Logger
+	// Readings keeps what the AI read from files; Files, ReadingJobs and Messages serve the
+	// transcriptions (spec 0054), set with UseFiles; without them nothing is transcribed.
+	Readings    ReadingRepository
+	Files       Files
+	ReadingJobs ReadingJobs
+	Messages    Messages
+	Clock       clock.Clock
+	IDs         id.Generator
+	Logger      *slog.Logger
 }
 
 // Source is a piece of the knowledge base a suggested reply leaned on (spec 0041).

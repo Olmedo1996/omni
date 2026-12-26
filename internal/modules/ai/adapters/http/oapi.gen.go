@@ -91,14 +91,15 @@ func (e AICopilotTurnRole) Valid() bool {
 
 // Defines values for AIFeature.
 const (
-	AIFeatureAssistant AIFeature = "assistant"
-	AIFeatureClassify  AIFeature = "classify"
-	AIFeatureCopilot   AIFeature = "copilot"
-	AIFeatureEmbedding AIFeature = "embedding"
-	AIFeatureReply     AIFeature = "reply"
-	AIFeatureRewrite   AIFeature = "rewrite"
-	AIFeatureSummary   AIFeature = "summary"
-	AIFeatureTest      AIFeature = "test"
+	AIFeatureAssistant     AIFeature = "assistant"
+	AIFeatureClassify      AIFeature = "classify"
+	AIFeatureCopilot       AIFeature = "copilot"
+	AIFeatureEmbedding     AIFeature = "embedding"
+	AIFeatureReply         AIFeature = "reply"
+	AIFeatureRewrite       AIFeature = "rewrite"
+	AIFeatureSummary       AIFeature = "summary"
+	AIFeatureTest          AIFeature = "test"
+	AIFeatureTranscription AIFeature = "transcription"
 )
 
 // Valid indicates whether the value is a known member of the AIFeature enum.
@@ -120,6 +121,8 @@ func (e AIFeature) Valid() bool {
 		return true
 	case AIFeatureTest:
 		return true
+	case AIFeatureTranscription:
+		return true
 	default:
 		return false
 	}
@@ -127,6 +130,7 @@ func (e AIFeature) Valid() bool {
 
 // Defines values for AIModelPurpose.
 const (
+	AIModelPurposeAudio     AIModelPurpose = "audio"
 	AIModelPurposeChat      AIModelPurpose = "chat"
 	AIModelPurposeEmbedding AIModelPurpose = "embedding"
 )
@@ -134,6 +138,8 @@ const (
 // Valid indicates whether the value is a known member of the AIModelPurpose enum.
 func (e AIModelPurpose) Valid() bool {
 	switch e {
+	case AIModelPurposeAudio:
+		return true
 	case AIModelPurposeChat:
 		return true
 	case AIModelPurposeEmbedding:
@@ -218,6 +224,48 @@ func (e AIProviderKind) Valid() bool {
 	case OpenaiCompatible:
 		return true
 	case Openrouter:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AIReadingKind.
+const (
+	Transcript AIReadingKind = "transcript"
+)
+
+// Valid indicates whether the value is a known member of the AIReadingKind enum.
+func (e AIReadingKind) Valid() bool {
+	switch e {
+	case Transcript:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AIReadingStatus.
+const (
+	Done    AIReadingStatus = "done"
+	Failed  AIReadingStatus = "failed"
+	Pending AIReadingStatus = "pending"
+	Running AIReadingStatus = "running"
+	Skipped AIReadingStatus = "skipped"
+)
+
+// Valid indicates whether the value is a known member of the AIReadingStatus enum.
+func (e AIReadingStatus) Valid() bool {
+	switch e {
+	case Done:
+		return true
+	case Failed:
+		return true
+	case Pending:
+		return true
+	case Running:
+		return true
+	case Skipped:
 		return true
 	default:
 		return false
@@ -426,7 +474,7 @@ type AIFAQProposal struct {
 	Question string `json:"question"`
 }
 
-// AIFeature What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041); assistant is the assistant that answers customers and its test chat (spec 0048).
+// AIFeature What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041); assistant is the assistant that answers customers and its test chat (spec 0048); transcription turns audios into text (spec 0054).
 type AIFeature string
 
 // AIFeatureModels The model each feature uses; a feature left out or null has none.
@@ -439,6 +487,9 @@ type AIFeatureModels struct {
 	Reply     *openapi_types.UUID `json:"reply"`
 	Rewrite   *openapi_types.UUID `json:"rewrite"`
 	Summary   *openapi_types.UUID `json:"summary"`
+
+	// Transcription An audio model (spec 0054).
+	Transcription *openapi_types.UUID `json:"transcription"`
 }
 
 // AIModel defines model for AIModel.
@@ -448,12 +499,17 @@ type AIModel struct {
 	Id       openapi_types.UUID `json:"id"`
 
 	// InputPricePerMtok USD per million tokens of input (6 decimals). 0 counts the model as free.
-	InputPricePerMtok  float64            `json:"input_price_per_mtok"`
-	Model              string             `json:"model"`
-	OutputPricePerMtok float64            `json:"output_price_per_mtok"`
-	ProviderId         openapi_types.UUID `json:"provider_id"`
-	Purpose            AIModelPurpose     `json:"purpose"`
-	Version            int32              `json:"version"`
+	InputPricePerMtok  float64 `json:"input_price_per_mtok"`
+	Model              string  `json:"model"`
+	OutputPricePerMtok float64 `json:"output_price_per_mtok"`
+
+	// PricePerMinute USD per minute of audio (6 decimals), for an audio model; 0 otherwise.
+	PricePerMinute float64            `json:"price_per_minute"`
+	ProviderId     openapi_types.UUID `json:"provider_id"`
+
+	// Purpose audio is a transcription model, priced per minute (spec 0054).
+	Purpose AIModelPurpose `json:"purpose"`
+	Version int32          `json:"version"`
 }
 
 // AIModelList defines model for AIModelList.
@@ -461,7 +517,7 @@ type AIModelList struct {
 	Items []AIModel `json:"items"`
 }
 
-// AIModelPurpose defines model for AIModelPurpose.
+// AIModelPurpose audio is a transcription model, priced per minute (spec 0054).
 type AIModelPurpose string
 
 // AIPrompt defines model for AIPrompt.
@@ -511,6 +567,39 @@ type AIProviderList struct {
 	Items []AIProvider `json:"items"`
 }
 
+// AIReading What the AI read from a file of a conversation (spec 0054). text is the customer's content.
+type AIReading struct {
+	AttachmentId openapi_types.UUID `json:"attachment_id"`
+
+	// Kind transcript is the words of an audio (spec 0054).
+	Kind     AIReadingKind `json:"kind"`
+	Language string        `json:"language"`
+
+	// Reason Why it failed or was skipped: too_large, too_long, not_supported, file_unavailable, not_configured, disabled, budget_reached, no_speech, or a reason of the provider (invalid_key, quota, rate_limited, timeout, unavailable...).
+	Reason    *string         `json:"reason"`
+	Seconds   int32           `json:"seconds"`
+	Status    AIReadingStatus `json:"status"`
+	Text      string          `json:"text"`
+	UpdatedAt time.Time       `json:"updated_at"`
+}
+
+// AIReadingKind transcript is the words of an audio (spec 0054).
+type AIReadingKind string
+
+// AIReadingList defines model for AIReadingList.
+type AIReadingList struct {
+	Items []AIReading `json:"items"`
+}
+
+// AIReadingRequest defines model for AIReadingRequest.
+type AIReadingRequest struct {
+	// Kind transcript is the words of an audio (spec 0054).
+	Kind AIReadingKind `json:"kind"`
+}
+
+// AIReadingStatus defines model for AIReadingStatus.
+type AIReadingStatus string
+
 // AIReply A suggested reply and the pieces of the knowledge base given to the model with it (spec 0041).
 type AIReply struct {
 	Sources []AIReplySource `json:"sources"`
@@ -543,6 +632,9 @@ type AIRewriteStyle string
 
 // AISettings defines model for AISettings.
 type AISettings struct {
+	// AutoTranscribe Spec 0054: transcribe by itself every audio a customer sends. Needs a transcription model.
+	AutoTranscribe *bool `json:"auto_transcribe,omitempty"`
+
 	// DailyCallsPerUser Successful calls a person may make per day; 0 has no cap.
 	DailyCallsPerUser int32 `json:"daily_calls_per_user"`
 
@@ -576,8 +668,10 @@ type AIText struct {
 
 // AIUsageGroup defines model for AIUsageGroup.
 type AIUsageGroup struct {
-	Calls   int64   `json:"calls"`
-	CostUsd float64 `json:"cost_usd"`
+	// AudioSeconds Seconds of audio transcribed (spec 0054).
+	AudioSeconds *int64  `json:"audio_seconds,omitempty"`
+	Calls        int64   `json:"calls"`
+	CostUsd      float64 `json:"cost_usd"`
 
 	// Estimated Calls whose tokens the provider did not report and were estimated.
 	Estimated   int64 `json:"estimated"`
@@ -614,6 +708,9 @@ type AIUsageSummary struct {
 		Reply     bool `json:"reply"`
 		Rewrite   bool `json:"rewrite"`
 		Summary   bool `json:"summary"`
+
+		// Transcription Spec 0054: the panel offers «Transcribir» on audios.
+		Transcription *bool `json:"transcription,omitempty"`
 	} `json:"features"`
 
 	// Month YYYY-MM in the company's time zone.
@@ -625,11 +722,16 @@ type AIUsageSummary struct {
 
 // CreateAIModelRequest defines model for CreateAIModelRequest.
 type CreateAIModelRequest struct {
-	InputPricePerMtok  *float64           `json:"input_price_per_mtok,omitempty"`
-	Model              string             `json:"model"`
-	OutputPricePerMtok *float64           `json:"output_price_per_mtok,omitempty"`
-	ProviderId         openapi_types.UUID `json:"provider_id"`
-	Purpose            AIModelPurpose     `json:"purpose"`
+	InputPricePerMtok  *float64 `json:"input_price_per_mtok,omitempty"`
+	Model              string   `json:"model"`
+	OutputPricePerMtok *float64 `json:"output_price_per_mtok,omitempty"`
+
+	// PricePerMinute Only for an audio model.
+	PricePerMinute *float64           `json:"price_per_minute,omitempty"`
+	ProviderId     openapi_types.UUID `json:"provider_id"`
+
+	// Purpose audio is a transcription model, priced per minute (spec 0054).
+	Purpose AIModelPurpose `json:"purpose"`
 }
 
 // CreateAIProviderRequest defines model for CreateAIProviderRequest.
@@ -721,6 +823,7 @@ type UpdateAIModelRequest struct {
 	InputPricePerMtok  *float64 `json:"input_price_per_mtok,omitempty"`
 	Model              *string  `json:"model,omitempty"`
 	OutputPricePerMtok *float64 `json:"output_price_per_mtok,omitempty"`
+	PricePerMinute     *float64 `json:"price_per_minute,omitempty"`
 	Version            int32    `json:"version"`
 }
 
@@ -815,6 +918,9 @@ type UpdateAIProviderJSONRequestBody = UpdateAIProviderRequest
 // PutAISettingsJSONRequestBody defines body for PutAISettings for application/json ContentType.
 type PutAISettingsJSONRequestBody = AISettings
 
+// RequestAttachmentReadingJSONRequestBody defines body for RequestAttachmentReading for application/json ContentType.
+type RequestAttachmentReadingJSONRequestBody = AIReadingRequest
+
 // AiProposeFAQJSONRequestBody defines body for AiProposeFAQ for application/json ContentType.
 type AiProposeFAQJSONRequestBody = AIActionRequest
 
@@ -892,9 +998,15 @@ type ServerInterface interface {
 	// GetAIUsageSummary Whether the AI is available
 	// (GET /api/v1/ai/usage/summary)
 	GetAIUsageSummary(w http.ResponseWriter, r *http.Request)
+	// RequestAttachmentReading Transcribe a file with AI
+	// (POST /api/v1/attachments/{id}/reading)
+	RequestAttachmentReading(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// AiProposeFAQ Write a FAQ from a resolved conversation with AI
 	// (POST /api/v1/conversations/{id}/ai/faq)
 	AiProposeFAQ(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListConversationReadings What the AI read from the files of a conversation
+	// (GET /api/v1/conversations/{id}/ai/readings)
+	ListConversationReadings(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// AiSuggestReply Suggest a reply with AI
 	// (POST /api/v1/conversations/{id}/ai/reply)
 	AiSuggestReply(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -1038,9 +1150,21 @@ func (_ Unimplemented) GetAIUsageSummary(w http.ResponseWriter, r *http.Request)
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// RequestAttachmentReading Transcribe a file with AI
+// (POST /api/v1/attachments/{id}/reading)
+func (_ Unimplemented) RequestAttachmentReading(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // AiProposeFAQ Write a FAQ from a resolved conversation with AI
 // (POST /api/v1/conversations/{id}/ai/faq)
 func (_ Unimplemented) AiProposeFAQ(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListConversationReadings What the AI read from the files of a conversation
+// (GET /api/v1/conversations/{id}/ai/readings)
+func (_ Unimplemented) ListConversationReadings(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1497,6 +1621,32 @@ func (siw *ServerInterfaceWrapper) GetAIUsageSummary(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// RequestAttachmentReading operation middleware
+func (siw *ServerInterfaceWrapper) RequestAttachmentReading(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestAttachmentReading(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // AiProposeFAQ operation middleware
 func (siw *ServerInterfaceWrapper) AiProposeFAQ(w http.ResponseWriter, r *http.Request) {
 
@@ -1514,6 +1664,32 @@ func (siw *ServerInterfaceWrapper) AiProposeFAQ(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AiProposeFAQ(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListConversationReadings operation middleware
+func (siw *ServerInterfaceWrapper) ListConversationReadings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListConversationReadings(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1873,6 +2049,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/conversations/{id}/copilot", wrapper.AiCopilotAsk)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/conversations/{id}/ai/readings", wrapper.ListConversationReadings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/attachments/{id}/reading", wrapper.RequestAttachmentReading)
 	})
 
 	return r
@@ -3563,6 +3745,107 @@ func (response GetAIUsageSummary409ApplicationProblemPlusJSONResponse) VisitGetA
 	return err
 }
 
+type RequestAttachmentReadingRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *RequestAttachmentReadingJSONRequestBody
+}
+
+type RequestAttachmentReadingResponseObject interface {
+	VisitRequestAttachmentReadingResponse(w http.ResponseWriter) error
+}
+
+type RequestAttachmentReading202JSONResponse AIReading
+
+func (response RequestAttachmentReading202JSONResponse) VisitRequestAttachmentReadingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestAttachmentReading401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response RequestAttachmentReading401ApplicationProblemPlusJSONResponse) VisitRequestAttachmentReadingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestAttachmentReading403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response RequestAttachmentReading403ApplicationProblemPlusJSONResponse) VisitRequestAttachmentReadingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestAttachmentReading404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RequestAttachmentReading404ApplicationProblemPlusJSONResponse) VisitRequestAttachmentReadingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestAttachmentReading409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response RequestAttachmentReading409ApplicationProblemPlusJSONResponse) VisitRequestAttachmentReadingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestAttachmentReading422ApplicationProblemPlusJSONResponse Problem
+
+func (response RequestAttachmentReading422ApplicationProblemPlusJSONResponse) VisitRequestAttachmentReadingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type AiProposeFAQRequestObject struct {
 	Id   openapi_types.UUID `json:"id"`
 	Body *AiProposeFAQJSONRequestBody
@@ -3704,6 +3987,92 @@ func (response AiProposeFAQ429ApplicationProblemPlusJSONResponse) VisitAiPropose
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConversationReadingsRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type ListConversationReadingsResponseObject interface {
+	VisitListConversationReadingsResponse(w http.ResponseWriter) error
+}
+
+type ListConversationReadings200JSONResponse AIReadingList
+
+func (response ListConversationReadings200JSONResponse) VisitListConversationReadingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConversationReadings401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListConversationReadings401ApplicationProblemPlusJSONResponse) VisitListConversationReadingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConversationReadings403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListConversationReadings403ApplicationProblemPlusJSONResponse) VisitListConversationReadingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConversationReadings404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListConversationReadings404ApplicationProblemPlusJSONResponse) VisitListConversationReadingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConversationReadings409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response ListConversationReadings409ApplicationProblemPlusJSONResponse) VisitListConversationReadingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4516,9 +4885,15 @@ type StrictServerInterface interface {
 	// GetAIUsageSummary Whether the AI is available
 	// (GET /api/v1/ai/usage/summary)
 	GetAIUsageSummary(ctx context.Context, request GetAIUsageSummaryRequestObject) (GetAIUsageSummaryResponseObject, error)
+	// RequestAttachmentReading Transcribe a file with AI
+	// (POST /api/v1/attachments/{id}/reading)
+	RequestAttachmentReading(ctx context.Context, request RequestAttachmentReadingRequestObject) (RequestAttachmentReadingResponseObject, error)
 	// AiProposeFAQ Write a FAQ from a resolved conversation with AI
 	// (POST /api/v1/conversations/{id}/ai/faq)
 	AiProposeFAQ(ctx context.Context, request AiProposeFAQRequestObject) (AiProposeFAQResponseObject, error)
+	// ListConversationReadings What the AI read from the files of a conversation
+	// (GET /api/v1/conversations/{id}/ai/readings)
+	ListConversationReadings(ctx context.Context, request ListConversationReadingsRequestObject) (ListConversationReadingsResponseObject, error)
 	// AiSuggestReply Suggest a reply with AI
 	// (POST /api/v1/conversations/{id}/ai/reply)
 	AiSuggestReply(ctx context.Context, request AiSuggestReplyRequestObject) (AiSuggestReplyResponseObject, error)
@@ -5135,6 +5510,39 @@ func (sh *strictHandler) GetAIUsageSummary(w http.ResponseWriter, r *http.Reques
 	}
 }
 
+// RequestAttachmentReading operation middleware
+func (sh *strictHandler) RequestAttachmentReading(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request RequestAttachmentReadingRequestObject
+
+	request.Id = id
+
+	var body RequestAttachmentReadingJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RequestAttachmentReading(ctx, request.(RequestAttachmentReadingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RequestAttachmentReading")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RequestAttachmentReadingResponseObject); ok {
+		if err := validResponse.VisitRequestAttachmentReadingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // AiProposeFAQ operation middleware
 func (sh *strictHandler) AiProposeFAQ(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	var request AiProposeFAQRequestObject
@@ -5164,6 +5572,32 @@ func (sh *strictHandler) AiProposeFAQ(w http.ResponseWriter, r *http.Request, id
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AiProposeFAQResponseObject); ok {
 		if err := validResponse.VisitAiProposeFAQResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListConversationReadings operation middleware
+func (sh *strictHandler) ListConversationReadings(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request ListConversationReadingsRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListConversationReadings(ctx, request.(ListConversationReadingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListConversationReadings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListConversationReadingsResponseObject); ok {
+		if err := validResponse.VisitListConversationReadingsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

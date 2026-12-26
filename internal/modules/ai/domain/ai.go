@@ -70,6 +70,16 @@ func (k Kind) Embeddings() bool {
 	return false
 }
 
+// Audio reports whether the kind transcribes audio: the ones that speak OpenAI's
+// /audio/transcriptions (spec 0054).
+func (k Kind) Audio() bool {
+	switch k {
+	case KindOpenAI, KindGroq, KindMistral, KindOpenAICompatible:
+		return true
+	}
+	return false
+}
+
 // BaseURL returns the address to call: the one given, or the kind's own.
 func (k Kind) BaseURL(given string) string {
 	if g := strings.TrimRight(strings.TrimSpace(given), "/"); g != "" {
@@ -94,26 +104,32 @@ const (
 	// FeatureAssistant is the assistant that answers customers (spec 0048). Its model is set
 	// with the assistant; without one it uses the model of suggested replies.
 	FeatureAssistant Feature = "assistant"
+	// FeatureTranscription turns audios into text (spec 0054); its model is an audio one.
+	FeatureTranscription Feature = "transcription"
 	// FeatureTest is the "Test" button of a provider; it is recorded but has no model setting.
 	FeatureTest Feature = "test"
 )
 
 // Features are the features with a model setting, in the order the settings show them.
-var Features = []Feature{FeatureRewrite, FeatureSummary, FeatureReply, FeatureCopilot, FeatureClassify, FeatureEmbedding}
+var Features = []Feature{FeatureRewrite, FeatureSummary, FeatureReply, FeatureCopilot, FeatureClassify, FeatureEmbedding, FeatureTranscription}
 
-// Purpose is what a model is for: chat (text) or embeddings.
+// Purpose is what a model is for: chat (text), embeddings or audio transcription.
 type Purpose string
 
 // Purposes of a model.
 const (
 	PurposeChat      Purpose = "chat"
 	PurposeEmbedding Purpose = "embedding"
+	PurposeAudio     Purpose = "audio"
 )
 
 // Purpose returns what kind of model a feature needs.
 func (f Feature) Purpose() Purpose {
-	if f == FeatureEmbedding {
+	switch f {
+	case FeatureEmbedding:
 		return PurposeEmbedding
+	case FeatureTranscription:
+		return PurposeAudio
 	}
 	return PurposeChat
 }
@@ -134,8 +150,8 @@ type Provider struct {
 	UpdatedAt   time.Time
 }
 
-// Model is one model of a provider, with its price in USD per million tokens, in millionths of
-// a dollar (6 decimals, like the column).
+// Model is one model of a provider, with its price in USD per million tokens (or, for an audio
+// model, per minute), in millionths of a dollar (6 decimals, like the column).
 type Model struct {
 	ID                uuid.UUID
 	ProviderID        uuid.UUID
@@ -143,6 +159,8 @@ type Model struct {
 	Purpose           Purpose
 	InputPriceMicros  int64
 	OutputPriceMicros int64
+	// MinutePriceMicros is the price of a minute of audio (an audio model).
+	MinutePriceMicros int64
 	Version           int32
 }
 
@@ -157,7 +175,9 @@ type Settings struct {
 	// BudgetCents is the monthly budget in USD cents; nil has no budget.
 	BudgetCents       *int64
 	DailyCallsPerUser int32
-	Version           int32
+	// AutoTranscribe transcribes by itself every audio a customer sends (spec 0054).
+	AutoTranscribe bool
+	Version        int32
 }
 
 // Limits of what is sent to a provider (spec 0040 §5).
@@ -258,6 +278,13 @@ func CostE8(inputTokens, outputTokens int, inputMicros, outputMicros int64) int6
 	// micros per million tokens = 1e-12 USD per token = 1e-4 of a 1e-8 unit.
 	total := int64(inputTokens)*inputMicros + int64(outputTokens)*outputMicros
 	return (total + 5000) / 10000
+}
+
+// AudioCostE8 is what a transcription costs: its seconds at the model's price per minute, in
+// hundred-millionths of a dollar.
+func AudioCostE8(seconds int, minuteMicros int64) int64 {
+	// micros per minute = 100 e8 per minute; per second, a sixtieth of it.
+	return (int64(seconds)*minuteMicros*100 + 30) / 60
 }
 
 // EstimateTokens guesses the tokens of a text when the provider does not say: a quarter of

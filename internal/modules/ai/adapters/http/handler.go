@@ -107,7 +107,7 @@ func toModel(m domain.Model, used map[uuid.UUID][]AIFeature) AIModel {
 	return AIModel{
 		Id: m.ID, ProviderId: m.ProviderID, Model: m.Model, Purpose: AIModelPurpose(m.Purpose),
 		InputPricePerMtok: float64(m.InputPriceMicros) / 1e6, OutputPricePerMtok: float64(m.OutputPriceMicros) / 1e6,
-		Features: features, Version: m.Version,
+		PricePerMinute: float64(m.MinutePriceMicros) / 1e6, Features: features, Version: m.Version,
 	}
 }
 
@@ -125,7 +125,8 @@ func toTest(r app.TestResult) AITestResult {
 }
 
 func toSettings(s domain.Settings) AISettings {
-	out := AISettings{Enabled: s.Enabled, DailyCallsPerUser: s.DailyCallsPerUser, Version: s.Version}
+	auto := s.AutoTranscribe
+	out := AISettings{Enabled: s.Enabled, DailyCallsPerUser: s.DailyCallsPerUser, AutoTranscribe: &auto, Version: s.Version}
 	pick := func(f domain.Feature) *uuid.UUID {
 		if id, ok := s.Models[f]; ok {
 			return &id
@@ -135,6 +136,7 @@ func toSettings(s domain.Settings) AISettings {
 	out.Models = AIFeatureModels{
 		Rewrite: pick(domain.FeatureRewrite), Summary: pick(domain.FeatureSummary), Reply: pick(domain.FeatureReply),
 		Copilot: pick(domain.FeatureCopilot), Classify: pick(domain.FeatureClassify), Embedding: pick(domain.FeatureEmbedding),
+		Transcription: pick(domain.FeatureTranscription),
 	}
 	if s.BudgetCents != nil {
 		b := float64(*s.BudgetCents) / 100
@@ -240,6 +242,7 @@ func (s *Server) CreateAIModel(ctx context.Context, req CreateAIModelRequestObje
 	m, err := s.svc.CreateModel(ctx, app.ModelInput{
 		ProviderID: req.Body.ProviderId, Model: req.Body.Model, Purpose: domain.Purpose(req.Body.Purpose),
 		InputPriceMicros: micros(req.Body.InputPricePerMtok), OutputPriceMicros: micros(req.Body.OutputPricePerMtok),
+		MinutePriceMicros: micros(req.Body.PricePerMinute),
 	})
 	if err != nil {
 		return nil, ToHTTP(err)
@@ -252,7 +255,11 @@ func (s *Server) UpdateAIModel(ctx context.Context, req UpdateAIModelRequestObje
 	if req.Body == nil {
 		return nil, httpx.BadRequest("missing body")
 	}
-	var in, out *int64
+	var in, out, minute *int64
+	if req.Body.PricePerMinute != nil {
+		v := micros(req.Body.PricePerMinute)
+		minute = &v
+	}
 	if req.Body.InputPricePerMtok != nil {
 		v := micros(req.Body.InputPricePerMtok)
 		in = &v
@@ -261,7 +268,7 @@ func (s *Server) UpdateAIModel(ctx context.Context, req UpdateAIModelRequestObje
 		v := micros(req.Body.OutputPricePerMtok)
 		out = &v
 	}
-	m, err := s.svc.UpdateModel(ctx, req.Id, req.Body.Model, in, out, req.Body.Version)
+	m, err := s.svc.UpdateModel(ctx, req.Id, req.Body.Model, in, out, minute, req.Body.Version)
 	if err != nil {
 		return nil, ToHTTP(err)
 	}
@@ -304,10 +311,12 @@ func (s *Server) PutAISettings(ctx context.Context, req PutAISettingsRequestObje
 		return nil, httpx.BadRequest("missing body")
 	}
 	b := req.Body
-	in := domain.Settings{Enabled: b.Enabled, DailyCallsPerUser: b.DailyCallsPerUser, Models: map[domain.Feature]uuid.UUID{}}
+	in := domain.Settings{Enabled: b.Enabled, DailyCallsPerUser: b.DailyCallsPerUser, Models: map[domain.Feature]uuid.UUID{},
+		AutoTranscribe: b.AutoTranscribe != nil && *b.AutoTranscribe}
 	for f, id := range map[domain.Feature]*uuid.UUID{
 		domain.FeatureRewrite: b.Models.Rewrite, domain.FeatureSummary: b.Models.Summary, domain.FeatureReply: b.Models.Reply,
 		domain.FeatureCopilot: b.Models.Copilot, domain.FeatureClassify: b.Models.Classify, domain.FeatureEmbedding: b.Models.Embedding,
+		domain.FeatureTranscription: b.Models.Transcription,
 	} {
 		if id != nil {
 			in.Models[f] = *id
@@ -362,7 +371,7 @@ func (s *Server) ResetAIPrompt(ctx context.Context, req ResetAIPromptRequestObje
 func toGroup(g app.UsageGroup) AIUsageGroup {
 	return AIUsageGroup{
 		Key: g.Key, Calls: g.Calls, Failed: g.Failed, InputTokens: g.InputTokens, OutputTokens: g.OutputTokens,
-		CostUsd: usd(g.CostE8), Estimated: g.Estimated,
+		CostUsd: usd(g.CostE8), Estimated: g.Estimated, AudioSeconds: &g.AudioSeconds,
 	}
 }
 
@@ -406,6 +415,8 @@ func (s *Server) GetAIUsageSummary(ctx context.Context, _ GetAIUsageSummaryReque
 	out.Features.Copilot = sum.Features[domain.FeatureCopilot]
 	out.Features.Classify = sum.Features[domain.FeatureClassify]
 	out.Features.Embedding = sum.Features[domain.FeatureEmbedding]
+	transcription := sum.Features[domain.FeatureTranscription]
+	out.Features.Transcription = &transcription
 	return out, nil
 }
 
@@ -572,4 +583,41 @@ func (s *Server) TestAIAssistant(ctx context.Context, req TestAIAssistantRequest
 		out.Action, out.Text = AIAssistantTestAnswerActionReply, &text
 	}
 	return out, nil
+}
+
+func toReading(r domain.Reading) AIReading {
+	out := AIReading{
+		AttachmentId: r.AttachmentID, Kind: AIReadingKind(r.Kind), Status: AIReadingStatus(r.Status), Text: r.Text,
+		Language: r.Language, Seconds: int32(min(r.Seconds, math.MaxInt32)), UpdatedAt: r.UpdatedAt, //nolint:gosec // capped just before
+	}
+	if r.Reason != "" {
+		reason := r.Reason
+		out.Reason = &reason
+	}
+	return out
+}
+
+// ListConversationReadings implements StrictServerInterface (spec 0054).
+func (s *Server) ListConversationReadings(ctx context.Context, req ListConversationReadingsRequestObject) (ListConversationReadingsResponseObject, error) {
+	rs, err := s.svc.Readings(ctx, req.Id)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	items := make([]AIReading, len(rs))
+	for i, r := range rs {
+		items[i] = toReading(r)
+	}
+	return ListConversationReadings200JSONResponse{Items: items}, nil
+}
+
+// RequestAttachmentReading implements StrictServerInterface (spec 0054).
+func (s *Server) RequestAttachmentReading(ctx context.Context, req RequestAttachmentReadingRequestObject) (RequestAttachmentReadingResponseObject, error) {
+	if req.Body == nil {
+		return nil, httpx.BadRequest("missing body")
+	}
+	r, err := s.svc.RequestReading(ctx, req.Id, domain.ReadingKind(req.Body.Kind))
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return RequestAttachmentReading202JSONResponse(toReading(r)), nil
 }

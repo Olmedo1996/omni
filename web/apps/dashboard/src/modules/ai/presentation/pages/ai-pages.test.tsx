@@ -192,6 +192,61 @@ describe('AI settings (spec 0040 §9)', () => {
     });
   });
 
+  it('adds an audio model priced by the minute and turns on automatic transcription (spec 0054)', async () => {
+    const AUDIO = { ...MODEL, id: 'm-audio', model: 'whisper-1', purpose: 'audio', price_per_minute: 0.006 };
+    const models: Record<string, unknown>[] = [];
+    const saved: Record<string, unknown>[] = [];
+    server.use(
+      ...base(),
+      http.get('*/api/v1/ai/providers', () => HttpResponse.json({ items: [PROVIDER] })),
+      http.get('*/api/v1/ai/models', () => HttpResponse.json({ items: [MODEL, AUDIO] })),
+      http.post('*/api/v1/ai/models', async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        models.push(body);
+        return HttpResponse.json({ ...AUDIO, ...body, id: 'm3' }, { status: 201 });
+      }),
+      http.get('*/api/v1/ai/settings', () =>
+        HttpResponse.json({
+          enabled: true,
+          models: {},
+          monthly_budget_usd: null,
+          daily_calls_per_user: 200,
+          version: 0,
+        }),
+      ),
+      http.put('*/api/v1/ai/settings', async ({ request }) => {
+        const body = (await request.json()) as Record<string, unknown>;
+        saved.push(body);
+        return HttpResponse.json({ ...body, version: 1 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/settings/ai');
+    await user.click(await screen.findByRole('tab', { name: 'Modelos' }));
+    const row = (await screen.findByText('whisper-1')).closest('tr') as HTMLElement;
+    expect(within(row).getByText(/0,006.*por minuto/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Agregar modelo' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Agregar modelo' });
+    await user.type(within(dialog).getByLabelText('Modelo'), 'whisper-large-v3');
+    await user.click(within(dialog).getByRole('combobox', { name: 'Uso' }));
+    await user.click(await screen.findByRole('option', { name: 'Audio (transcripción)' }));
+    expect(within(dialog).queryByLabelText('Entrada (USD por millón de tokens)')).not.toBeInTheDocument();
+    await user.type(within(dialog).getByLabelText('Precio (USD por minuto)'), '0,002');
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(models).toHaveLength(1));
+    expect(models[0]).toMatchObject({ model: 'whisper-large-v3', purpose: 'audio', price_per_minute: 0.002 });
+
+    await user.click(screen.getByRole('tab', { name: 'Funciones y límites' }));
+    expect(screen.queryByLabelText('Transcribir solos los audios de los clientes')).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('combobox', { name: 'Transcribir audios' }));
+    await user.click(await screen.findByRole('option', { name: 'whisper-1 · OpenAI' }));
+    await user.click(screen.getByLabelText('Transcribir solos los audios de los clientes'));
+    await user.click(screen.getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]).toMatchObject({ models: { transcription: 'm-audio' }, auto_transcribe: true });
+  });
+
   it('shows the cost of the month by provider and by feature', async () => {
     const asked: string[] = [];
     server.use(

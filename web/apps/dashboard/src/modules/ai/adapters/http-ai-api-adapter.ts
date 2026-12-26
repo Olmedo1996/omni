@@ -22,6 +22,8 @@ import {
   type Provider,
   type ProviderFields,
   type ProviderKind,
+  type Reading,
+  type ReadingStatus,
   type ReplySource,
   type RewriteStyle,
   type Settings,
@@ -138,9 +140,10 @@ export function toModel(d: unknown): Model {
     id: str(r.id),
     providerId: str(r.provider_id),
     model: str(r.model),
-    purpose: r.purpose === 'embedding' ? 'embedding' : 'chat',
+    purpose: r.purpose === 'embedding' ? 'embedding' : r.purpose === 'audio' ? 'audio' : 'chat',
     inputPrice: num(r.input_price_per_mtok),
     outputPrice: num(r.output_price_per_mtok),
+    minutePrice: num(r.price_per_minute),
     features: features.filter((f): f is Feature => (FEATURES as readonly unknown[]).includes(f)),
     version: num(r.version),
   };
@@ -156,7 +159,24 @@ export function toSettings(d: unknown): Settings {
     models,
     monthlyBudgetUsd: numOrNull(r.monthly_budget_usd),
     dailyCallsPerUser: num(r.daily_calls_per_user),
+    autoTranscribe: r.auto_transcribe === true,
     version: num(r.version),
+  };
+}
+
+const READING_STATUSES: readonly ReadingStatus[] = ['pending', 'running', 'done', 'failed', 'skipped'];
+
+export function toReading(d: unknown): Reading {
+  const r = isRec(d) ? d : {};
+  const status = READING_STATUSES.find((s) => s === r.status) ?? 'failed';
+  return {
+    attachmentId: str(r.attachment_id),
+    kind: 'transcript',
+    status,
+    reason: typeof r.reason === 'string' && r.reason !== '' ? r.reason : null,
+    text: str(r.text),
+    language: str(r.language),
+    seconds: num(r.seconds),
   };
 }
 
@@ -179,6 +199,7 @@ function toGroup(d: unknown): UsageGroup {
     outputTokens: num(r.output_tokens),
     costUsd: num(r.cost_usd),
     estimated: num(r.estimated),
+    audioSeconds: num(r.audio_seconds),
   };
 }
 
@@ -293,6 +314,7 @@ export class HttpAiApiAdapter implements AiApiPort {
       purpose: f.purpose,
       input_price_per_mtok: f.inputPrice,
       output_price_per_mtok: f.outputPrice,
+      price_per_minute: f.minutePrice,
     };
     return toModel((await ok(call('/api/v1/ai/models', 'POST', body), 201)).data);
   }
@@ -302,6 +324,7 @@ export class HttpAiApiAdapter implements AiApiPort {
     if (f.model !== undefined) body.model = f.model;
     if (f.inputPrice !== undefined) body.input_price_per_mtok = f.inputPrice;
     if (f.outputPrice !== undefined) body.output_price_per_mtok = f.outputPrice;
+    if (f.minutePrice !== undefined) body.price_per_minute = f.minutePrice;
     return toModel((await ok(call(`/api/v1/ai/models/${id}`, 'PATCH', body))).data);
   }
 
@@ -324,6 +347,7 @@ export class HttpAiApiAdapter implements AiApiPort {
       models,
       monthly_budget_usd: s.monthlyBudgetUsd,
       daily_calls_per_user: s.dailyCallsPerUser,
+      auto_transcribe: s.autoTranscribe,
       version: s.version,
     };
     return toSettings((await ok(call('/api/v1/ai/settings', 'PUT', body))).data);
@@ -379,6 +403,16 @@ export class HttpAiApiAdapter implements AiApiPort {
   async summarize(conversationId: string, requestId: string, signal?: AbortSignal) {
     const body = { request_id: requestId };
     return text((await ok(call(`/api/v1/conversations/${conversationId}/ai/summary`, 'POST', body, signal))).data);
+  }
+
+  async readings(conversationId: string) {
+    return items((await ok(call(`/api/v1/conversations/${conversationId}/ai/readings`, 'GET'))).data).map(toReading);
+  }
+
+  async requestReading(attachmentId: string) {
+    return toReading(
+      (await ok(call(`/api/v1/attachments/${attachmentId}/reading`, 'POST', { kind: 'transcript' }), 202)).data,
+    );
   }
 
   async copilotHistory(conversationId: string) {

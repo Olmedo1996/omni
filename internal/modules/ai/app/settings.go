@@ -250,17 +250,19 @@ type ModelInput struct {
 	Purpose           domain.Purpose
 	InputPriceMicros  int64
 	OutputPriceMicros int64
+	// MinutePriceMicros is the price of a minute of audio, for an audio model (spec 0054).
+	MinutePriceMicros int64
 }
 
 // MaxPriceMicros is the largest price per million tokens: 999 999 USD.
 const MaxPriceMicros = 999_999_999_999
 
-func validateModel(name string, purpose domain.Purpose, in, out int64) error {
+func validateModel(name string, purpose domain.Purpose, in, out, minute int64) error {
 	var fields []domain.FieldError
 	if n := strings.TrimSpace(name); n == "" || len([]rune(n)) > 120 {
 		fields = append(fields, domain.FieldError{Field: "model", Code: "invalid"})
 	}
-	if purpose != domain.PurposeChat && purpose != domain.PurposeEmbedding {
+	if purpose != domain.PurposeChat && purpose != domain.PurposeEmbedding && purpose != domain.PurposeAudio {
 		fields = append(fields, domain.FieldError{Field: "purpose", Code: "invalid"})
 	}
 	if in < 0 || in > MaxPriceMicros {
@@ -268,6 +270,9 @@ func validateModel(name string, purpose domain.Purpose, in, out int64) error {
 	}
 	if out < 0 || out > MaxPriceMicros {
 		fields = append(fields, domain.FieldError{Field: "output_price_per_mtok", Code: "invalid"})
+	}
+	if minute < 0 || minute > MaxPriceMicros || (minute > 0 && purpose != domain.PurposeAudio) {
+		fields = append(fields, domain.FieldError{Field: "price_per_minute", Code: "invalid"})
 	}
 	if len(fields) > 0 {
 		return &domain.ValidationError{Fields: fields}
@@ -296,7 +301,7 @@ func (s *Service) CreateModel(ctx context.Context, in ModelInput) (domain.Model,
 		return domain.Model{}, err
 	}
 	in.Model = strings.TrimSpace(in.Model)
-	if err := validateModel(in.Model, in.Purpose, in.InputPriceMicros, in.OutputPriceMicros); err != nil {
+	if err := validateModel(in.Model, in.Purpose, in.InputPriceMicros, in.OutputPriceMicros, in.MinutePriceMicros); err != nil {
 		return domain.Model{}, err
 	}
 	var out domain.Model
@@ -305,12 +310,12 @@ func (s *Service) CreateModel(ctx context.Context, in ModelInput) (domain.Model,
 		if err != nil {
 			return &domain.ValidationError{Fields: []domain.FieldError{{Field: "provider_id", Code: "not_found"}}}
 		}
-		if in.Purpose == domain.PurposeEmbedding && !p.Kind.Embeddings() {
+		if (in.Purpose == domain.PurposeEmbedding && !p.Kind.Embeddings()) || (in.Purpose == domain.PurposeAudio && !p.Kind.Audio()) {
 			return &domain.ValidationError{Fields: []domain.FieldError{{Field: "purpose", Code: "unsupported"}}}
 		}
 		out, err = s.d.Repo.InsertModel(ctx, a.TenantID, domain.Model{
 			ID: s.d.IDs.New(), ProviderID: in.ProviderID, Model: in.Model, Purpose: in.Purpose,
-			InputPriceMicros: in.InputPriceMicros, OutputPriceMicros: in.OutputPriceMicros,
+			InputPriceMicros: in.InputPriceMicros, OutputPriceMicros: in.OutputPriceMicros, MinutePriceMicros: in.MinutePriceMicros,
 		}, s.d.Clock.Now())
 		if err != nil {
 			return err
@@ -325,7 +330,7 @@ func (s *Service) CreateModel(ctx context.Context, in ModelInput) (domain.Model,
 }
 
 // UpdateModel changes the name or the prices of a model at version.
-func (s *Service) UpdateModel(ctx context.Context, id uuid.UUID, name *string, inPrice, outPrice *int64, version int32) (domain.Model, error) {
+func (s *Service) UpdateModel(ctx context.Context, id uuid.UUID, name *string, inPrice, outPrice, minutePrice *int64, version int32) (domain.Model, error) {
 	a, err := s.d.Auth.Manage(ctx)
 	if err != nil {
 		return domain.Model{}, err
@@ -349,7 +354,10 @@ func (s *Service) UpdateModel(ctx context.Context, id uuid.UUID, name *string, i
 		if outPrice != nil {
 			m.OutputPriceMicros = *outPrice
 		}
-		if err := validateModel(m.Model, m.Purpose, m.InputPriceMicros, m.OutputPriceMicros); err != nil {
+		if minutePrice != nil {
+			m.MinutePriceMicros = *minutePrice
+		}
+		if err := validateModel(m.Model, m.Purpose, m.InputPriceMicros, m.OutputPriceMicros, m.MinutePriceMicros); err != nil {
 			return err
 		}
 		if out, err = s.d.Repo.UpdateModel(ctx, m, version, s.d.Clock.Now()); err != nil {

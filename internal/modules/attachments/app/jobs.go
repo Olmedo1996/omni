@@ -114,7 +114,10 @@ func (s *Service) fetch(ctx context.Context, a domain.Attachment, in FetchInput)
 		if err != nil || !changed {
 			return err
 		}
-		return s.announce(ctx, a)
+		if err := s.announce(ctx, a); err != nil {
+			return err
+		}
+		return s.ready(ctx, a.TenantID, a.ID)
 	})
 	if err != nil {
 		return "retry", err
@@ -135,6 +138,18 @@ func (s *Service) fail(ctx context.Context, a domain.Attachment, reason string) 
 		}
 		return s.announce(ctx, a)
 	})
+}
+
+// ready tells the hook that a file is ready, as it is now.
+func (s *Service) ready(ctx context.Context, tenant, id uuid.UUID) error {
+	if s.d.Ready == nil {
+		return nil
+	}
+	a, err := s.d.Repo.Get(ctx, tenant, id)
+	if err != nil {
+		return err
+	}
+	return s.d.Ready(ctx, a)
 }
 
 func (s *Service) announce(ctx context.Context, a domain.Attachment) error {

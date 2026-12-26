@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useCompanyMembers } from '@/modules/tenancy';
 
-import { shiftMonth, USAGE_GROUPS, type UsageGroup, type UsageGroupBy } from '../../domain/ai';
+import { audioMinutes, shiftMonth, USAGE_GROUPS, type UsageGroup, type UsageGroupBy } from '../../domain/ai';
 import { useAiUsage } from '../hooks/queries';
 import { count, monthName, usd } from '../view-models/format';
 import { Loading } from './loading';
@@ -29,6 +29,8 @@ export function UsageTab() {
   };
   const total = usage.data?.total;
   const max = Math.max(...(usage.data?.items ?? []).map((g) => g.costUsd), 0);
+  // The minutes column shows only in a month with transcriptions (spec 0054).
+  const audio = (usage.data?.items ?? []).some((g) => g.audioSeconds > 0);
 
   return (
     <div className="flex flex-col gap-4">
@@ -112,6 +114,11 @@ export function UsageTab() {
                   <TableHead scope="col" className="text-right">
                     {t('ai.usage.tokens')}
                   </TableHead>
+                  {audio ? (
+                    <TableHead scope="col" className="text-right">
+                      {t('ai.usage.minutes')}
+                    </TableHead>
+                  ) : null}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -132,6 +139,11 @@ export function UsageTab() {
                     <TableCell className="text-right tabular-nums">
                       {count(g.inputTokens, i18n.language)} / {count(g.outputTokens, i18n.language)}
                     </TableCell>
+                    {audio ? (
+                      <TableCell className="text-right tabular-nums">
+                        {count(audioMinutes(g.audioSeconds), i18n.language)}
+                      </TableCell>
+                    ) : null}
                   </TableRow>
                 ))}
               </TableBody>

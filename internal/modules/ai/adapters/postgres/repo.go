@@ -179,8 +179,9 @@ func (Repo) MarkProvider(ctx context.Context, id uuid.UUID, reason string, now t
 	}))
 }
 
-func toModel(id, provider uuid.UUID, model, purpose string, in, out int64, version int32) domain.Model {
-	return domain.Model{ID: id, ProviderID: provider, Model: model, Purpose: domain.Purpose(purpose), InputPriceMicros: in, OutputPriceMicros: out, Version: version}
+func toModel(id, provider uuid.UUID, model, purpose string, in, out, minute int64, version int32) domain.Model {
+	return domain.Model{ID: id, ProviderID: provider, Model: model, Purpose: domain.Purpose(purpose), InputPriceMicros: in,
+		OutputPriceMicros: out, MinutePriceMicros: minute, Version: version}
 }
 
 // ListModels implements app.Repository.
@@ -192,7 +193,7 @@ func (Repo) ListModels(ctx context.Context) ([]domain.Model, error) {
 		}
 		out := make([]domain.Model, len(rows))
 		for i, r := range rows {
-			out[i] = toModel(r.ID, r.ProviderID, r.Model, r.Purpose, r.InputMicros, r.OutputMicros, r.Version)
+			out[i] = toModel(r.ID, r.ProviderID, r.Model, r.Purpose, r.InputMicros, r.OutputMicros, r.MinuteMicros, r.Version)
 		}
 		return out, nil
 	})
@@ -205,7 +206,7 @@ func (Repo) GetModel(ctx context.Context, id uuid.UUID) (domain.Model, error) {
 		if err != nil {
 			return domain.Model{}, err
 		}
-		return toModel(r.ID, r.ProviderID, r.Model, r.Purpose, r.InputMicros, r.OutputMicros, r.Version), nil
+		return toModel(r.ID, r.ProviderID, r.Model, r.Purpose, r.InputMicros, r.OutputMicros, r.MinuteMicros, r.Version), nil
 	})
 }
 
@@ -214,7 +215,7 @@ func (Repo) InsertModel(ctx context.Context, tenant uuid.UUID, m domain.Model, n
 	return run(ctx, "insert model", func(ctx context.Context, q *sqlcgen.Queries) (domain.Model, error) {
 		v, err := q.InsertModel(ctx, sqlcgen.InsertModelParams{
 			ID: m.ID, TenantID: tenant, ProviderID: m.ProviderID, Model: m.Model, Purpose: string(m.Purpose),
-			InputMicros: m.InputPriceMicros, OutputMicros: m.OutputPriceMicros, Now: now,
+			InputMicros: m.InputPriceMicros, OutputMicros: m.OutputPriceMicros, MinuteMicros: m.MinutePriceMicros, Now: now,
 		})
 		m.Version = v
 		return m, err
@@ -225,7 +226,8 @@ func (Repo) InsertModel(ctx context.Context, tenant uuid.UUID, m domain.Model, n
 func (Repo) UpdateModel(ctx context.Context, m domain.Model, version int32, now time.Time) (domain.Model, error) {
 	out, err := run(ctx, "update model", func(ctx context.Context, q *sqlcgen.Queries) (domain.Model, error) {
 		v, err := q.UpdateModel(ctx, sqlcgen.UpdateModelParams{
-			Model: m.Model, InputMicros: m.InputPriceMicros, OutputMicros: m.OutputPriceMicros, Now: now, ID: m.ID, Version: version,
+			Model: m.Model, InputMicros: m.InputPriceMicros, OutputMicros: m.OutputPriceMicros, MinuteMicros: m.MinutePriceMicros,
+			Now: now, ID: m.ID, Version: version,
 		})
 		m.Version = v
 		return m, err
@@ -254,11 +256,12 @@ func (Repo) Settings(ctx context.Context, tenant uuid.UUID) (domain.Settings, er
 		if err != nil {
 			return domain.Settings{}, err
 		}
-		s := domain.Settings{Enabled: r.Enabled, Models: map[domain.Feature]uuid.UUID{}, DailyCallsPerUser: r.DailyCallsPerUser, Version: r.Version}
+		s := domain.Settings{Enabled: r.Enabled, Models: map[domain.Feature]uuid.UUID{}, DailyCallsPerUser: r.DailyCallsPerUser,
+			AutoTranscribe: r.AutoTranscribe, Version: r.Version}
 		for f, id := range map[domain.Feature]*uuid.UUID{
 			domain.FeatureRewrite: r.RewriteModelID, domain.FeatureSummary: r.SummaryModelID, domain.FeatureReply: r.ReplyModelID,
 			domain.FeatureClassify: r.ClassifyModelID, domain.FeatureEmbedding: r.EmbeddingModelID,
-			domain.FeatureCopilot: r.CopilotModelID,
+			domain.FeatureCopilot: r.CopilotModelID, domain.FeatureTranscription: r.TranscriptionModelID,
 		} {
 			if id != nil {
 				s.Models[f] = *id
@@ -295,16 +298,17 @@ func (Repo) SaveSettings(ctx context.Context, tenant uuid.UUID, s domain.Setting
 				TenantID: tenant, Enabled: s.Enabled, RewriteModelID: modelPtr(s.Models, domain.FeatureRewrite),
 				SummaryModelID: modelPtr(s.Models, domain.FeatureSummary), ReplyModelID: modelPtr(s.Models, domain.FeatureReply),
 				ClassifyModelID: modelPtr(s.Models, domain.FeatureClassify), EmbeddingModelID: modelPtr(s.Models, domain.FeatureEmbedding),
-				CopilotModelID: modelPtr(s.Models, domain.FeatureCopilot),
-				BudgetCents:    budget, DailyCallsPerUser: s.DailyCallsPerUser, Now: now,
+				CopilotModelID: modelPtr(s.Models, domain.FeatureCopilot), TranscriptionModelID: modelPtr(s.Models, domain.FeatureTranscription),
+				AutoTranscribe: s.AutoTranscribe, BudgetCents: budget, DailyCallsPerUser: s.DailyCallsPerUser, Now: now,
 			})
 		}
 		return q.UpdateSettings(ctx, sqlcgen.UpdateSettingsParams{
 			Enabled: s.Enabled, RewriteModelID: modelPtr(s.Models, domain.FeatureRewrite),
 			SummaryModelID: modelPtr(s.Models, domain.FeatureSummary), ReplyModelID: modelPtr(s.Models, domain.FeatureReply),
 			ClassifyModelID: modelPtr(s.Models, domain.FeatureClassify), EmbeddingModelID: modelPtr(s.Models, domain.FeatureEmbedding),
-			CopilotModelID: modelPtr(s.Models, domain.FeatureCopilot),
-			BudgetCents:    budget, DailyCallsPerUser: s.DailyCallsPerUser, Now: now, TenantID: tenant, Version: version,
+			CopilotModelID: modelPtr(s.Models, domain.FeatureCopilot), TranscriptionModelID: modelPtr(s.Models, domain.FeatureTranscription),
+			AutoTranscribe: s.AutoTranscribe, BudgetCents: budget, DailyCallsPerUser: s.DailyCallsPerUser, Now: now, TenantID: tenant,
+			Version: version,
 		})
 	})
 	if errors.Is(err, domain.ErrNotFound) {
@@ -395,6 +399,7 @@ func (Repo) InsertUsage(ctx context.Context, tenant uuid.UUID, u app.Usage) (boo
 			RuleID: u.RuleID, ConversationID: u.ConversationID, InputTokens: clampInt32(u.InputTokens),
 			OutputTokens: clampInt32(u.OutputTokens), Estimated: u.Estimated, CostE8: u.CostE8, Result: u.Result,
 			DurationMs: clampInt32(int(u.Duration.Milliseconds())), IdempotencyKey: u.IdempotencyKey,
+			AudioSeconds: clampInt32(u.AudioSeconds),
 		})
 	})
 	return n > 0, err
@@ -409,7 +414,8 @@ func (Repo) UsageByGroup(ctx context.Context, group string, from, to time.Time) 
 		}
 		out := make([]app.UsageGroup, len(rows))
 		for i, r := range rows {
-			out[i] = app.UsageGroup{Key: r.Key, Calls: r.Calls, Failed: r.Failed, InputTokens: r.InputTokens, OutputTokens: r.OutputTokens, CostE8: r.CostE8, Estimated: r.Estimated}
+			out[i] = app.UsageGroup{Key: r.Key, Calls: r.Calls, Failed: r.Failed, InputTokens: r.InputTokens, OutputTokens: r.OutputTokens, CostE8: r.CostE8, Estimated: r.Estimated,
+				AudioSeconds: r.AudioSeconds}
 		}
 		return out, nil
 	})
