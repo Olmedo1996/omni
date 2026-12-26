@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { linkFromEmail, login, logout, uniqueEmail, userMenu } from './helpers';
+import { linkFromEmail, login, logout, uniqueEmail } from './helpers';
 
 // Journeys of spec 0003 §11 against the real backend, worker and Mailpit.
 
@@ -34,9 +34,7 @@ test('sign up, confirm by email, log in, close other sessions and log out', asyn
 
   await login(page, email, password);
   await expect(page.getByRole('heading', { name: 'Bienvenido/a' })).toBeVisible();
-  // The profile is in the person's menu (spec 0057 §4).
-  await userMenu(page).click();
-  await page.getByRole('menuitem', { name: 'Perfil' }).click();
+  await page.getByRole('link', { name: 'Perfil' }).click();
   const sessions = page.getByRole('region', { name: 'Sesiones activas' });
   await expect(sessions.getByRole('listitem')).toHaveCount(2);
   await sessions.getByRole('button', { name: 'Cerrar las demás sesiones' }).click();
