@@ -751,3 +751,10 @@ SetReactionRequest:
       type: string
       maxLength: 32
       description: One emoji; "" removes the reaction.
+ResolveRequest:
+  type: object
+  description: 'Spec 0053: values of custom attributes to store before resolving, in the same step (an empty value removes the key).'
+  properties:
+    attributes:
+      type: object
+      additionalProperties: true

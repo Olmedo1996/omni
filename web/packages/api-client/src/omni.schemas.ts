@@ -2681,6 +2681,10 @@ export interface AttributeDefinition {
   type: AttributeType;
   description: string;
   options: AttributeOption[];
+  /** Spec 0053: a conversation with this attribute empty cannot be resolved (conversations only). */
+  required_to_resolve: boolean;
+  /** The inboxes where it is required; empty is every inbox. */
+  resolve_inbox_ids: string[];
   version: number;
   created_at: string;
   updated_at: string;
@@ -2708,6 +2712,13 @@ export interface CreateAttributeRequest {
      * @items.maxLength 60
      */
   options?: string[];
+  /** Spec 0053: only for model conversation (422 otherwise). */
+  required_to_resolve?: boolean;
+  /**
+     * The inboxes where it is required, each of the company; empty is every inbox. Only with required_to_resolve.
+     * @maxItems 50
+     */
+  resolve_inbox_ids?: string[];
 }
 
 export interface UpdateAttributeRequest {
@@ -2722,6 +2733,13 @@ export interface UpdateAttributeRequest {
      * @maxItems 50
      */
   options?: AttributeOptionInput[];
+  /** Spec 0053: only for model conversation (422 otherwise). */
+  required_to_resolve?: boolean;
+  /**
+     * The inboxes where it is required, each of the company; empty is every inbox. Only with required_to_resolve.
+     * @maxItems 50
+     */
+  resolve_inbox_ids?: string[];
 }
 
 export interface AttributeUsage {
@@ -4540,6 +4558,15 @@ export interface ConversationCounts {
   open: number;
   /** @minimum 0 */
   resolved: number;
+}
+
+export type ResolveRequestAttributes = { [key: string]: unknown };
+
+/**
+ * Spec 0053: values of custom attributes to store before resolving, in the same step (an empty value removes the key).
+ */
+export interface ResolveRequest {
+  attributes?: ResolveRequestAttributes;
 }
 
 export interface MessageEmailBody {

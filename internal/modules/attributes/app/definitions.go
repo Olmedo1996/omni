@@ -77,6 +77,9 @@ func (s *Service) Create(ctx context.Context, in domain.NewDefinition) (domain.D
 		if left > 0 {
 			return domain.ErrKeyBeingCleaned
 		}
+		if err := s.checkInboxes(ctx, d); err != nil {
+			return err
+		}
 		out, err = s.d.Repo.Insert(ctx, d, s.d.Clock.Now())
 		if err != nil {
 			return err
@@ -110,6 +113,9 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, version int32, p dom
 		}
 		next, removed, err := domain.Apply(cur, p, newOptionID)
 		if err != nil {
+			return err
+		}
+		if err := s.checkInboxes(ctx, next); err != nil {
 			return err
 		}
 		if len(removed) > 0 {
@@ -186,4 +192,18 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 		s.securityEvent(ctx, "attribute.deleted", a, d)
 		return audit.Record(ctx, audit.Event{Action: "attribute.deleted", TargetType: audit.TargetAttribute, TargetID: d.ID, TargetLabel: d.Name})
 	})
+}
+
+// checkInboxes refuses inboxes that are not of the company (spec 0053), in the transaction of ctx.
+func (s *Service) checkInboxes(ctx context.Context, d domain.Definition) error {
+	for _, id := range d.ResolveInboxes {
+		ok, err := s.d.Values.InboxExists(ctx, id)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return &domain.ValidationError{Fields: []domain.FieldError{{Field: "resolve_inbox_ids", Code: domain.CodeInvalid}}}
+		}
+	}
+	return nil
 }

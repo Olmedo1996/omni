@@ -59,6 +59,7 @@ func toDefinition(r sqlcgen.AttributeDefinition) (domain.Definition, error) {
 	return domain.Definition{
 		ID: r.ID, TenantID: r.TenantID, Model: domain.Model(r.Model), Key: r.Key, Name: r.Name,
 		Type: domain.Type(r.Type), Description: r.Description, Options: opts, Version: r.Version,
+		RequiredToResolve: r.RequiredToResolve, ResolveInboxes: r.ResolveInboxIds,
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 	}, nil
 }
@@ -156,6 +157,7 @@ func (Repo) Insert(ctx context.Context, d domain.Definition, now time.Time) (dom
 		return q.InsertDefinition(ctx, sqlcgen.InsertDefinitionParams{
 			ID: d.ID, TenantID: d.TenantID, Model: string(d.Model), Key: d.Key, Name: d.Name,
 			Type: string(d.Type), Description: d.Description, Options: opts, Now: now,
+			RequiredToResolve: d.RequiredToResolve, ResolveInboxIds: inboxIDs(d.ResolveInboxes),
 		})
 	})
 	if errors.Is(err, domain.ErrNotFound) {
@@ -177,6 +179,7 @@ func (Repo) Update(ctx context.Context, d domain.Definition, version int32, now 
 	r, err := run(ctx, "update", func(ctx context.Context, q *sqlcgen.Queries) (sqlcgen.AttributeDefinition, error) {
 		return q.UpdateDefinition(ctx, sqlcgen.UpdateDefinitionParams{
 			Name: d.Name, Description: d.Description, Options: opts, Now: now,
+			RequiredToResolve: d.RequiredToResolve, ResolveInboxIds: inboxIDs(d.ResolveInboxes),
 			TenantID: d.TenantID, ID: d.ID, Version: version,
 		})
 	})
@@ -198,4 +201,12 @@ func (Repo) Delete(ctx context.Context, tenant, id uuid.UUID) error {
 		err = domain.ErrNotFound
 	}
 	return err
+}
+
+// inboxIDs never sends NULL: the column is NOT NULL with an empty array for every inbox.
+func inboxIDs(ids []uuid.UUID) []uuid.UUID {
+	if ids == nil {
+		return []uuid.UUID{}
+	}
+	return ids
 }

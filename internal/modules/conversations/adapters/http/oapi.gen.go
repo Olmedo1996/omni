@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"time"
 
@@ -1316,6 +1317,11 @@ type ReplyWindow struct {
 // ReplyWindowState defines model for ReplyWindow.State.
 type ReplyWindowState string
 
+// ResolveRequest Spec 0053: values of custom attributes to store before resolving, in the same step (an empty value removes the key).
+type ResolveRequest struct {
+	Attributes *map[string]any `json:"attributes,omitempty"`
+}
+
 // SendMessageRequest defines model for SendMessageRequest.
 type SendMessageRequest struct {
 	// AttachmentIds Uploads of the person in this conversation (POST /conversations/{id}/uploads), in the order to send them. Not with kind template.
@@ -1604,6 +1610,9 @@ type SetConversationPriorityJSONRequestBody = SetPriorityRequest
 
 // MarkConversationReadJSONRequestBody defines body for MarkConversationRead for application/json ContentType.
 type MarkConversationReadJSONRequestBody = MarkReadRequest
+
+// ResolveConversationJSONRequestBody defines body for ResolveConversation for application/json ContentType.
+type ResolveConversationJSONRequestBody = ResolveRequest
 
 // SetConversationTagsJSONRequestBody defines body for SetConversationTags for application/json ContentType.
 type SetConversationTagsJSONRequestBody = SetTagsRequest
@@ -5444,6 +5453,7 @@ func (response ReopenConversation503ApplicationProblemPlusJSONResponse) VisitReo
 type ResolveConversationRequestObject struct {
 	Id     openapi_types.UUID `json:"id"`
 	Params ResolveConversationParams
+	Body   *ResolveConversationJSONRequestBody
 }
 
 type ResolveConversationResponseObject interface {
@@ -5538,6 +5548,20 @@ func (response ResolveConversation409ApplicationProblemPlusJSONResponse) VisitRe
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResolveConversation422ApplicationProblemPlusJSONResponse Problem
+
+func (response ResolveConversation422ApplicationProblemPlusJSONResponse) VisitResolveConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -6694,6 +6718,16 @@ func (sh *strictHandler) ResolveConversation(w http.ResponseWriter, r *http.Requ
 
 	request.Id = id
 	request.Params = params
+
+	var body ResolveConversationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.ResolveConversation(ctx, request.(ResolveConversationRequestObject))

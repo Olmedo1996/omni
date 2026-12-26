@@ -6,6 +6,7 @@ package attributes
 
 import (
 	"context"
+	"github.com/google/uuid"
 	"log/slog"
 	"time"
 
@@ -44,6 +45,8 @@ type Values interface {
 	Count(ctx context.Context, model Model, key string) (int64, error)
 	CountOptions(ctx context.Context, model Model, key string, options []string) (int64, error)
 	Purge(ctx context.Context, model Model, key string, limit int) (int64, error)
+	// InboxExists reports whether the inbox belongs to the company of ctx (spec 0053).
+	InboxExists(ctx context.Context, inbox uuid.UUID) (bool, error)
 }
 
 // Deps are what the module needs. Jobs is nil in a process that only runs workers.
@@ -129,6 +132,10 @@ func (a valuesAdapter) CountOptions(ctx context.Context, model domain.Model, key
 
 func (a valuesAdapter) Purge(ctx context.Context, model domain.Model, key string, limit int) (int64, error) {
 	return a.v.Purge(ctx, model, key, limit)
+}
+
+func (a valuesAdapter) InboxExists(ctx context.Context, inbox uuid.UUID) (bool, error) {
+	return a.v.InboxExists(ctx, inbox)
 }
 
 // publisher announces attributes.changed to every member of the company of ctx when the

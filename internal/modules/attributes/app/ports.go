@@ -70,6 +70,8 @@ type Values interface {
 	CountOptions(ctx context.Context, model domain.Model, key string, options []string) (int64, error)
 	// Purge removes key from up to limit rows of the model and says how many it changed.
 	Purge(ctx context.Context, model domain.Model, key string, limit int) (int64, error)
+	// InboxExists reports whether the inbox belongs to the company of ctx (spec 0053).
+	InboxExists(ctx context.Context, inbox uuid.UUID) (bool, error)
 }
 
 // Enqueuer enqueues the purge of the values of a deleted definition in the transaction of ctx.

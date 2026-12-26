@@ -3766,7 +3766,7 @@ paths:
     post:
       operationId: resolveConversation
       summary: Resolve a conversation
-      description: Permission conversations.write. Requires X-CSRF-Token and If-Match with the version read. Only an active conversation can be resolved (409 invalid_transition). If the contact wrote meanwhile the version changed and it is a 409 version_conflict.
+      description: 'Permission conversations.write. Requires X-CSRF-Token and If-Match with the version read. Only an active conversation can be resolved (409 invalid_transition). If the contact wrote meanwhile the version changed and it is a 409 version_conflict. Spec 0053: an attribute required to resolve that is empty is a 422 required_attributes_missing, with one entry per attribute in errors (field = its key, code = required); the body can carry those values to store them and resolve in one step.'
       tags:
         - conversations
       parameters:
@@ -3777,6 +3777,12 @@ paths:
             type: string
             format: uuid
         - $ref: '#/components/parameters/IfMatchParameter'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolveRequest'
       responses:
         '200':
           description: The resolved conversation.
@@ -3797,6 +3803,12 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           description: 'Codes: version_conflict, invalid_transition. Also active_tenant_changed when X-Omni-Tenant names another company than the session''s active one.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: 'Codes: required_attributes_missing (errors lists each empty attribute), unknown_attribute, invalid_attribute_value.'
           content:
             application/problem+json:
               schema:
@@ -14030,6 +14042,8 @@ components:
         - type
         - description
         - options
+        - required_to_resolve
+        - resolve_inbox_ids
         - version
         - created_at
         - updated_at
@@ -14051,6 +14065,15 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/AttributeOption'
+        required_to_resolve:
+          type: boolean
+          description: 'Spec 0053: a conversation with this attribute empty cannot be resolved (conversations only).'
+        resolve_inbox_ids:
+          type: array
+          description: The inboxes where it is required; empty is every inbox.
+          items:
+            type: string
+            format: uuid
         version:
           type: integer
           format: int32
@@ -14098,6 +14121,16 @@ components:
           items:
             type: string
             maxLength: 60
+        required_to_resolve:
+          type: boolean
+          description: 'Spec 0053: only for model conversation (422 otherwise).'
+        resolve_inbox_ids:
+          type: array
+          maxItems: 50
+          description: The inboxes where it is required, each of the company; empty is every inbox. Only with required_to_resolve.
+          items:
+            type: string
+            format: uuid
     UpdateAttributeRequest:
       type: object
       required:
@@ -14119,6 +14152,16 @@ components:
           description: Every option that stays, in order. An option left out is removed, which fails with attribute_option_in_use while values use it.
           items:
             $ref: '#/components/schemas/AttributeOptionInput'
+        required_to_resolve:
+          type: boolean
+          description: 'Spec 0053: only for model conversation (422 otherwise).'
+        resolve_inbox_ids:
+          type: array
+          maxItems: 50
+          description: The inboxes where it is required, each of the company; empty is every inbox. Only with required_to_resolve.
+          items:
+            type: string
+            format: uuid
     AttributeUsage:
       type: object
       required:
@@ -17081,6 +17124,13 @@ components:
         resolved:
           type: integer
           minimum: 0
+    ResolveRequest:
+      type: object
+      description: 'Spec 0053: values of custom attributes to store before resolving, in the same step (an empty value removes the key).'
+      properties:
+        attributes:
+          type: object
+          additionalProperties: true
     Scope:
       type: string
       description: shared is seen by the whole company; personal only by its owner, nobody else (spec 0024 §3).

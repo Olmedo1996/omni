@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/conversations/domain"
+	"github.com/Olmedo1996/omni/internal/platform/customattrs"
 )
 
 // Step kinds of a macro (spec 0024 §5.4), already resolved by the replies module.
@@ -237,6 +238,10 @@ func stepProblem(err error) string {
 	var ue *AssistantUnavailableError
 	if errors.As(err, &ue) {
 		return ue.Reason
+	}
+	var me *customattrs.MissingError
+	if errors.As(err, &me) {
+		return domain.ReasonRequiredAttributes
 	}
 	return ""
 }

@@ -204,7 +204,7 @@ resolveConversation:
     operationId: resolveConversation
     summary: Resolve a conversation
     description: >-
-      Permission conversations.write. Requires X-CSRF-Token and If-Match with the version read. Only an active conversation can be resolved (409 invalid_transition). If the contact wrote meanwhile the version changed and it is a 409 version_conflict.
+      Permission conversations.write. Requires X-CSRF-Token and If-Match with the version read. Only an active conversation can be resolved (409 invalid_transition). If the contact wrote meanwhile the version changed and it is a 409 version_conflict. Spec 0053: an attribute required to resolve that is empty is a 422 required_attributes_missing, with one entry per attribute in errors (field = its key, code = required); the body can carry those values to store them and resolve in one step.
     tags:
     - conversations
     parameters:
@@ -215,6 +215,12 @@ resolveConversation:
         type: string
         format: uuid
     - $ref: ../responses/errors.yaml#/IfMatchParameter
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/conversations.yaml#/ResolveRequest
     responses:
       '200':
         description: The resolved conversation.
@@ -233,6 +239,13 @@ resolveConversation:
         $ref: ../responses/errors.yaml#/TenantForbidden
       '404':
         $ref: ../responses/errors.yaml#/NotFound
+      '422':
+        description: >-
+          Codes: required_attributes_missing (errors lists each empty attribute), unknown_attribute, invalid_attribute_value.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
       '409':
         description: >-
           Codes: version_conflict, invalid_transition. Also active_tenant_changed when X-Omni-Tenant names another company than the session's active one.
