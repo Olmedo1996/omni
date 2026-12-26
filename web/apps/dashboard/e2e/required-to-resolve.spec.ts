@@ -25,6 +25,15 @@ test('resolving asks for the required attribute and resolves with it', async ({ 
   const inbox = `Cierre ${stamp}`;
   const attribute = `Motivo ${stamp}`;
   const reason = `Resuelto ${stamp}`;
+  // Stay on the conversation after resolving to check its value, instead of opening the next
+  // one (spec 0026, on by default and stored in the browser).
+  await page.addInitScript(() => {
+    try {
+      localStorage.setItem('omni.nextOnResolve', 'off');
+    } catch {
+      // about:blank has no storage; the app's own pages do.
+    }
+  });
 
   await login(page);
   await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
