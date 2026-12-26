@@ -2,7 +2,7 @@ import { Button } from '@omni/ui/components/button';
 import { ConfirmDialog } from '@omni/ui/components/confirm-dialog';
 import { Textarea } from '@omni/ui/components/textarea';
 import { PencilIcon, Trash2Icon } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { Message, MessageVersion } from '../../domain/conversation';
@@ -33,6 +33,7 @@ export function EditBox({
   const { t } = useTranslation();
   const [body, setBody] = useState(m.body);
   const [saving, setSaving] = useState(false);
+  const input = useRef<HTMLTextAreaElement>(null);
   const empty = body.trim() === '';
   const save = () => {
     if (empty || saving) return;
@@ -41,7 +42,12 @@ export function EditBox({
       return;
     }
     setSaving(true);
-    onSave(body).then(onCancel, () => setSaving(false));
+    // A refused save leaves the text to fix: the focus goes back to it, since Guardar was disabled
+    // while saving and the browser had moved the focus away (Escape would then reach nothing).
+    onSave(body).then(onCancel, () => {
+      setSaving(false);
+      requestAnimationFrame(() => input.current?.focus());
+    });
   };
   return (
     // Escape cancels from anywhere in the editor, also after a refused Guardar left the focus on it.
@@ -57,6 +63,7 @@ export function EditBox({
       }}
     >
       <Textarea
+        ref={input}
         aria-label={t('conversations.changes.editLabel')}
         value={body}
         autoFocus

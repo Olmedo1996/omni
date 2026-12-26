@@ -174,7 +174,8 @@ describe('editing and deleting messages (spec 0055)', () => {
     await user.click(within(row).getByRole('button', { name: 'Guardar' }));
     await waitFor(() => expect(calls.edits).toHaveLength(1));
     expect(await screen.findByText('El canal no aceptó el cambio; el mensaje quedó como estaba.')).toBeInTheDocument();
-    expect(within(row).getByRole('textbox', { name: 'Nuevo texto del mensaje' })).toBeInTheDocument();
+    // The focus goes back to the text to fix, so Escape reaches the editor.
+    await waitFor(() => expect(within(row).getByRole('textbox', { name: 'Nuevo texto del mensaje' })).toHaveFocus());
     await user.keyboard('{Escape}');
     expect(within(row).queryByRole('textbox', { name: 'Nuevo texto del mensaje' })).not.toBeInTheDocument();
     expect(within(row).getByText('Hola, ya lo enviamos')).toBeInTheDocument();
