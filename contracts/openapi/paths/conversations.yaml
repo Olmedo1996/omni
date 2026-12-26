@@ -260,12 +260,69 @@ resolveConversation:
       '503':
         $ref: ../responses/errors.yaml#/ServiceUnavailable
 
+snoozeConversation:
+  post:
+    operationId: snoozeConversation
+    summary: Snooze a conversation
+    description: >-
+      Permission conversations.write. Requires X-CSRF-Token (spec 0052). Puts an active conversation aside until a time, or without one until the customer writes; a message of the customer, the time coming or reopenConversation opens it again. Snoozing again at the same time changes nothing.
+    tags:
+    - conversations
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/conversations.yaml#/SnoozeRequest
+    responses:
+      '200':
+        description: The snoozed conversation.
+        headers:
+          ETag:
+            description: The version of the conversation, like "3". Send it back in If-Match.
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/conversations.yaml#/Conversation
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: >-
+          Codes: conversation_resolved (only an active conversation can be snoozed). Also active_tenant_changed.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        description: validation_failed (until in the past or more than 365 days ahead).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+
 reopenConversation:
   post:
     operationId: reopenConversation
-    summary: Reopen a resolved conversation
+    summary: Reopen a resolved or snoozed conversation
     description: >-
-      Permission conversations.write. Requires X-CSRF-Token and If-Match. Only a resolved conversation can be reopened (409 invalid_transition); if the contact already has another active conversation in the inbox it is a 409 active_conversation_exists.
+      Permission conversations.write. Requires X-CSRF-Token and If-Match. Only a resolved or snoozed conversation can be reopened (409 invalid_transition; snoozed since spec 0052); if the contact already has another active conversation in the inbox it is a 409 active_conversation_exists.
     tags:
     - conversations
     parameters:

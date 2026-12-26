@@ -59,6 +59,8 @@ func conversationsModule() Module {
 					return map[string]any{"attributes": map[string]any{"seed_order": c.Mark}}
 				}},
 			{ID: "reopenConversation", Class: Tenant, PathIDs: map[string]Ref{"id": resolved}, Headers: ifMatch},
+			{ID: "snoozeConversation", Class: Tenant, PathIDs: map[string]Ref{"id": conv},
+				Body: func(Company) map[string]any { return map[string]any{"until": nil} }},
 			{ID: "markConversationRead", Class: Tenant, PathIDs: map[string]Ref{"id": conv},
 				Body: func(Company) map[string]any { return map[string]any{"seq": 0} }},
 			{ID: "setConversationTyping", Class: Tenant, PathIDs: map[string]Ref{"id": conv},

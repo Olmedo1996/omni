@@ -82,7 +82,7 @@ func (d notificationDirectory) Conversation(ctx context.Context, id uuid.UUID) (
 	if err != nil {
 		return notifications.Conversation{}, err
 	}
-	return notifications.Conversation{ID: c.ID, InboxID: c.InboxID, AssigneeID: c.AssigneeID, ContactBlocked: blocked}, nil
+	return notifications.Conversation{ID: c.ID, InboxID: c.InboxID, AssigneeID: c.AssigneeID, ContactBlocked: blocked, LastIncomingSeq: c.LastIncomingSeq}, nil
 }
 
 func (d notificationDirectory) Briefs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]notifications.Brief, error) {
@@ -92,7 +92,7 @@ func (d notificationDirectory) Briefs(ctx context.Context, ids []uuid.UUID) (map
 	}
 	out := make(map[uuid.UUID]notifications.Brief, len(list))
 	for _, c := range list {
-		out[c.ID] = notifications.Brief{Number: c.Number, ContactID: c.ContactID}
+		out[c.ID] = notifications.Brief{Number: c.Number, ContactID: c.ContactID, InboxID: c.InboxID}
 	}
 	return out, nil
 }

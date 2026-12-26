@@ -33,6 +33,7 @@ export const notifications = {
     mention: '{{name}} te mencionó',
     mentionSomeone: 'Te mencionaron en una nota',
     slaMissed: 'Se incumplió un objetivo del SLA',
+    reminder: 'Tienes un recordatorio',
   },
   settings: {
     title: 'Avisos',
@@ -51,6 +52,7 @@ export const notifications = {
       new_conversation: 'Conversación nueva sin asignar en mis bandejas',
       mention: 'Me mencionan en una nota',
       sla_missed: 'Se incumple un objetivo del SLA en mis conversaciones',
+      reminder: 'Llega la hora de uno de mis recordatorios',
     },
     save: 'Guardar',
     saving: 'Guardando…',

@@ -52,6 +52,8 @@ export interface ConversationsApiPort {
   /** attributes: values stored in the same step, for the attributes required to resolve (spec 0053). */
   resolve(id: string, version: number, attributes?: Record<string, ResolveValue>): Promise<Conversation>;
   reopen(id: string, version: number): Promise<Conversation>;
+  /** Spec 0052: until a time, or with null until the customer writes. */
+  snooze(id: string, until: Date | null): Promise<Conversation>;
   markRead(id: string, seq: number): Promise<void>;
   /** Tells the web chat visitor that the person is writing, or stopped (spec 0028). */
   setTyping(id: string, typing: boolean): Promise<void>;

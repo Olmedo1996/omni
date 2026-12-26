@@ -15,6 +15,8 @@ const (
 	EventMessage     = "message"
 	// EventSLAMissed is a target of an SLA missed (spec 0034).
 	EventSLAMissed = "sla_missed"
+	// EventReminder is a reminder whose time came (spec 0052): TargetID is its person.
+	EventReminder = "reminder"
 )
 
 // Event is what happened in a conversation, as the fan-out job receives it.
@@ -39,6 +41,8 @@ type Conversation struct {
 	ID, InboxID    uuid.UUID
 	AssigneeID     *uuid.UUID
 	ContactBlocked bool
+	// LastIncomingSeq is the position of the last message of the contact (spec 0052).
+	LastIncomingSeq int64
 }
 
 // Target is one person who may get a notice, before checking access and preferences.
@@ -87,6 +91,10 @@ func Targets(e Event, c Conversation, members []uuid.UUID) []Target {
 		}
 		for _, m := range members {
 			add(m, ReasonSLAMissed)
+		}
+	case EventReminder:
+		if e.TargetID != nil {
+			add(*e.TargetID, ReasonReminder) // a person may remind themselves: the actor is the system
 		}
 	case EventMessage:
 		if e.ActorType == ActorSystem {

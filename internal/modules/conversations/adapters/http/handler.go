@@ -6,6 +6,7 @@ import (
 	"math"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -30,6 +31,7 @@ type UseCases interface {
 	Resolve(ctx context.Context, id uuid.UUID, version int32) (app.View, error)
 	ResolveWith(ctx context.Context, id uuid.UUID, version int32, r customattrs.Request) (app.View, error)
 	Reopen(ctx context.Context, id uuid.UUID, version int32) (app.View, error)
+	SnoozeAs(ctx context.Context, id uuid.UUID, until *time.Time) (app.View, error)
 	MarkRead(ctx context.Context, id uuid.UUID, seq int64) error
 	SetTyping(ctx context.Context, id uuid.UUID, on bool) error
 	Claim(ctx context.Context, id uuid.UUID) (app.View, error)
@@ -356,6 +358,21 @@ func (s *Server) ReopenConversation(ctx context.Context, req ReopenConversationR
 		return nil, ToHTTP(err)
 	}
 	return ReopenConversation200JSONResponse{Body: toConversation(v), Headers: ReopenConversation200ResponseHeaders{ETag: etag(v.Version)}}, nil
+}
+
+// SnoozeConversation implements POST /api/v1/conversations/{id}/snooze (spec 0052).
+func (s *Server) SnoozeConversation(ctx context.Context, req SnoozeConversationRequestObject) (SnoozeConversationResponseObject, error) {
+	if req.Body == nil {
+		return nil, httpx.BadRequest("A JSON body is required.")
+	}
+	v, err := s.uc.SnoozeAs(ctx, req.Id, req.Body.Until)
+	if errors.Is(err, domain.ErrInvalidSnooze) {
+		return nil, httpx.Validation(httpx.FieldError{Field: "until", Code: "invalid"})
+	}
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return SnoozeConversation200JSONResponse{Body: toConversation(v), Headers: SnoozeConversation200ResponseHeaders{ETag: etag(v.Version)}}, nil
 }
 
 // MarkConversationRead implements PUT /api/v1/conversations/{id}/read.

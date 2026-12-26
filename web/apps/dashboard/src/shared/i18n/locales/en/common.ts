@@ -31,6 +31,7 @@ export const common = {
     search: 'Search',
     reports: 'Reports',
     myMetrics: 'My metrics',
+    reminders: 'Reminders',
     signIn: 'Sign-in',
     contacts: 'Contacts',
     profile: 'Profile',

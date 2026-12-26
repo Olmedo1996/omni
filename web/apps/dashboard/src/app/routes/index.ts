@@ -13,6 +13,7 @@ import { createIdentityRoutes } from '@/modules/identity';
 import { createInboxesRoutes } from '@/modules/inboxes';
 import { createKnowledgeRoutes } from '@/modules/knowledge';
 import { createNotificationsRoutes } from '@/modules/notifications';
+import { createRemindersRoutes } from '@/modules/reminders';
 import { createRepliesRoutes } from '@/modules/replies';
 import { createReportsRoutes } from '@/modules/reports';
 import { createSearchRoutes } from '@/modules/search';
@@ -70,6 +71,7 @@ export const routeTree = rootRoute.addChildren([
         ...sso.settings(tenancy.tenantLayout),
         ...createContactsRoutes(tenancy.tenantLayout),
         ...createNotificationsRoutes(tenancy.tenantLayout),
+        ...createRemindersRoutes(tenancy.tenantLayout),
       ]),
     ]),
   ]),

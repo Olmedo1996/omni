@@ -215,8 +215,9 @@ type Repository interface {
 	CountAttributeOptions(ctx context.Context, key string, options []string) (int64, error)
 	PurgeAttribute(ctx context.Context, key string, limit int) (int64, error)
 	TagSuggestions(ctx context.Context, inboxes []uuid.UUID) ([]TagUse, error)
-	// Spec 0031. Snooze snoozes a locked conversation until a time.
-	Snooze(ctx context.Context, id uuid.UUID, until, now time.Time) (domain.Conversation, error)
+	// Spec 0031. Snooze snoozes a locked conversation until a time; nil until the contact
+	// writes (spec 0052).
+	Snooze(ctx context.Context, id uuid.UUID, until *time.Time, now time.Time) (domain.Conversation, error)
 	DueSnoozed(ctx context.Context, now time.Time, limit int) ([]uuid.UUID, error)
 	TenantsToWake(ctx context.Context) ([]uuid.UUID, error)
 	// CountForContact is how many conversations the contact has in the company.

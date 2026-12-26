@@ -1387,6 +1387,12 @@ type SlaTargetStatus struct {
 // SlaTargetStatusStatus defines model for SlaTargetStatus.Status.
 type SlaTargetStatusStatus string
 
+// SnoozeRequest defines model for SnoozeRequest.
+type SnoozeRequest struct {
+	// Until Spec 0052. Absent or null snoozes until the customer writes.
+	Until *time.Time `json:"until"`
+}
+
 // StartConversationRequest defines model for StartConversationRequest.
 type StartConversationRequest struct {
 	ContactId openapi_types.UUID `json:"contact_id"`
@@ -1617,6 +1623,9 @@ type MarkConversationReadJSONRequestBody = MarkReadRequest
 // ResolveConversationJSONRequestBody defines body for ResolveConversation for application/json ContentType.
 type ResolveConversationJSONRequestBody = ResolveRequest
 
+// SnoozeConversationJSONRequestBody defines body for SnoozeConversation for application/json ContentType.
+type SnoozeConversationJSONRequestBody = SnoozeRequest
+
 // SetConversationTagsJSONRequestBody defines body for SetConversationTags for application/json ContentType.
 type SetConversationTagsJSONRequestBody = SetTagsRequest
 
@@ -1679,12 +1688,15 @@ type ServerInterface interface {
 	// MarkConversationRead Mark a conversation as read up to a message
 	// (PUT /api/v1/conversations/{id}/read)
 	MarkConversationRead(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
-	// ReopenConversation Reopen a resolved conversation
+	// ReopenConversation Reopen a resolved or snoozed conversation
 	// (POST /api/v1/conversations/{id}/reopen)
 	ReopenConversation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ReopenConversationParams)
 	// ResolveConversation Resolve a conversation
 	// (POST /api/v1/conversations/{id}/resolve)
 	ResolveConversation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ResolveConversationParams)
+	// SnoozeConversation Snooze a conversation
+	// (POST /api/v1/conversations/{id}/snooze)
+	SnoozeConversation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// SetConversationTags Replace the tags of a conversation
 	// (PUT /api/v1/conversations/{id}/tags)
 	SetConversationTags(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
@@ -1801,7 +1813,7 @@ func (_ Unimplemented) MarkConversationRead(w http.ResponseWriter, r *http.Reque
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ReopenConversation Reopen a resolved conversation
+// ReopenConversation Reopen a resolved or snoozed conversation
 // (POST /api/v1/conversations/{id}/reopen)
 func (_ Unimplemented) ReopenConversation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ReopenConversationParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -1810,6 +1822,12 @@ func (_ Unimplemented) ReopenConversation(w http.ResponseWriter, r *http.Request
 // ResolveConversation Resolve a conversation
 // (POST /api/v1/conversations/{id}/resolve)
 func (_ Unimplemented) ResolveConversation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID, params ResolveConversationParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SnoozeConversation Snooze a conversation
+// (POST /api/v1/conversations/{id}/snooze)
+func (_ Unimplemented) SnoozeConversation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2566,6 +2584,32 @@ func (siw *ServerInterfaceWrapper) ResolveConversation(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// SnoozeConversation operation middleware
+func (siw *ServerInterfaceWrapper) SnoozeConversation(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SnoozeConversation(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SetConversationTags operation middleware
 func (siw *ServerInterfaceWrapper) SetConversationTags(w http.ResponseWriter, r *http.Request) {
 
@@ -2799,6 +2843,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/conversations/{id}/resolve", wrapper.ResolveConversation)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/conversations/{id}/snooze", wrapper.SnoozeConversation)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/conversations/{id}/reopen", wrapper.ReopenConversation)
@@ -5626,6 +5673,162 @@ func (response ResolveConversation503ApplicationProblemPlusJSONResponse) VisitRe
 	return err
 }
 
+type SnoozeConversationRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *SnoozeConversationJSONRequestBody
+}
+
+type SnoozeConversationResponseObject interface {
+	VisitSnoozeConversationResponse(w http.ResponseWriter) error
+}
+
+type SnoozeConversation200ResponseHeaders struct {
+	ETag *string
+}
+
+type SnoozeConversation200JSONResponse struct {
+	Body    Conversation
+	Headers SnoozeConversation200ResponseHeaders
+}
+
+func (response SnoozeConversation200JSONResponse) VisitSnoozeConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.ETag != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "ETag", *response.Headers.ETag, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header ETag: %w", err)
+			}
+			w.Header().Set("ETag", v)
+		}
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SnoozeConversation401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response SnoozeConversation401ApplicationProblemPlusJSONResponse) VisitSnoozeConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SnoozeConversation403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response SnoozeConversation403ApplicationProblemPlusJSONResponse) VisitSnoozeConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SnoozeConversation404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SnoozeConversation404ApplicationProblemPlusJSONResponse) VisitSnoozeConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SnoozeConversation409ApplicationProblemPlusJSONResponse Problem
+
+func (response SnoozeConversation409ApplicationProblemPlusJSONResponse) VisitSnoozeConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SnoozeConversation422ApplicationProblemPlusJSONResponse Problem
+
+func (response SnoozeConversation422ApplicationProblemPlusJSONResponse) VisitSnoozeConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SnoozeConversation429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SnoozeConversation429ApplicationProblemPlusJSONResponse) VisitSnoozeConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SnoozeConversation503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response SnoozeConversation503ApplicationProblemPlusJSONResponse) VisitSnoozeConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SetConversationTagsRequestObject struct {
 	Id   openapi_types.UUID `json:"id"`
 	Body *SetConversationTagsJSONRequestBody
@@ -6134,12 +6337,15 @@ type StrictServerInterface interface {
 	// MarkConversationRead Mark a conversation as read up to a message
 	// (PUT /api/v1/conversations/{id}/read)
 	MarkConversationRead(ctx context.Context, request MarkConversationReadRequestObject) (MarkConversationReadResponseObject, error)
-	// ReopenConversation Reopen a resolved conversation
+	// ReopenConversation Reopen a resolved or snoozed conversation
 	// (POST /api/v1/conversations/{id}/reopen)
 	ReopenConversation(ctx context.Context, request ReopenConversationRequestObject) (ReopenConversationResponseObject, error)
 	// ResolveConversation Resolve a conversation
 	// (POST /api/v1/conversations/{id}/resolve)
 	ResolveConversation(ctx context.Context, request ResolveConversationRequestObject) (ResolveConversationResponseObject, error)
+	// SnoozeConversation Snooze a conversation
+	// (POST /api/v1/conversations/{id}/snooze)
+	SnoozeConversation(ctx context.Context, request SnoozeConversationRequestObject) (SnoozeConversationResponseObject, error)
 	// SetConversationTags Replace the tags of a conversation
 	// (PUT /api/v1/conversations/{id}/tags)
 	SetConversationTags(ctx context.Context, request SetConversationTagsRequestObject) (SetConversationTagsResponseObject, error)
@@ -6745,6 +6951,39 @@ func (sh *strictHandler) ResolveConversation(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ResolveConversationResponseObject); ok {
 		if err := validResponse.VisitResolveConversationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SnoozeConversation operation middleware
+func (sh *strictHandler) SnoozeConversation(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request SnoozeConversationRequestObject
+
+	request.Id = id
+
+	var body SnoozeConversationJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SnoozeConversation(ctx, request.(SnoozeConversationRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SnoozeConversation")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SnoozeConversationResponseObject); ok {
+		if err := validResponse.VisitSnoozeConversationResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

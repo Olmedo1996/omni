@@ -94,6 +94,7 @@ import type {
   CreateKnowledgeCategoryRequest,
   CreateKnowledgeSourceRequest,
   CreateMacroRequest,
+  CreateReminderRequest,
   CreateReplyRequest,
   CreateTeamRequest,
   CreateTenantRequest,
@@ -155,6 +156,7 @@ import type {
   ListInboxTemplatesParams,
   ListInboxesParams,
   ListKnowledgeSourcesParams,
+  ListMyRemindersParams,
   ListNotificationsParams,
   ListRepliesParams,
   ListSLAPoliciesParams,
@@ -207,6 +209,9 @@ import type {
   PushUnsubscribeRequest,
   PutAIPromptRequest,
   ReconnectInboxRequest,
+  Reminder,
+  ReminderList,
+  ReminderPage,
   RemovePasskeyRequest,
   RenamePasskeyRequest,
   ReorderAutomationsRequest,
@@ -253,6 +258,7 @@ import type {
   SlaPolicyInput,
   SlaPolicyList,
   SlaReport,
+  SnoozeRequest,
   SsoCallbackParams,
   StartConversationRequest,
   StartEmailOAuthRequest,
@@ -284,6 +290,7 @@ import type {
   UpdateMacroRequest,
   UpdateMeRequest,
   UpdateMemberRequest,
+  UpdateReminderRequest,
   UpdateReplyRequest,
   UpdateTeamRequest,
   UpdateTenantRequest,
@@ -7178,6 +7185,81 @@ export const resolveConversation = async (id: string,
 
 
 
+export type snoozeConversationResponse200 = {
+  data: Conversation
+  status: 200
+}
+
+export type snoozeConversationResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type snoozeConversationResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type snoozeConversationResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type snoozeConversationResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type snoozeConversationResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type snoozeConversationResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type snoozeConversationResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type snoozeConversationResponseSuccess = (snoozeConversationResponse200) & {
+  headers: Headers;
+};
+export type snoozeConversationResponseError = (snoozeConversationResponse401 | snoozeConversationResponse403 | snoozeConversationResponse404 | snoozeConversationResponse409 | snoozeConversationResponse422 | snoozeConversationResponse429 | snoozeConversationResponse503) & {
+  headers: Headers;
+};
+
+export type snoozeConversationResponse = (snoozeConversationResponseSuccess | snoozeConversationResponseError)
+
+export const getSnoozeConversationUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/snooze`
+}
+
+/**
+ * Permission conversations.write. Requires X-CSRF-Token (spec 0052). Puts an active conversation aside until a time, or without one until the customer writes; a message of the customer, the time coming or reopenConversation opens it again. Snoozing again at the same time changes nothing.
+ * @summary Snooze a conversation
+ */
+export const snoozeConversation = async (id: string,
+    snoozeRequest: SnoozeRequest, options?: Parameters<typeof customFetch>[1]): Promise<snoozeConversationResponse> => {
+
+  return customFetch<snoozeConversationResponse>(getSnoozeConversationUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(snoozeRequest)
+  }
+);}
+
+
+
 export type reopenConversationResponse200 = {
   data: Conversation
   status: 200
@@ -7236,8 +7318,8 @@ export const getReopenConversationUrl = (id: string,) => {
 }
 
 /**
- * Permission conversations.write. Requires X-CSRF-Token and If-Match. Only a resolved conversation can be reopened (409 invalid_transition); if the contact already has another active conversation in the inbox it is a 409 active_conversation_exists.
- * @summary Reopen a resolved conversation
+ * Permission conversations.write. Requires X-CSRF-Token and If-Match. Only a resolved or snoozed conversation can be reopened (409 invalid_transition; snoozed since spec 0052); if the contact already has another active conversation in the inbox it is a 409 active_conversation_exists.
+ * @summary Reopen a resolved or snoozed conversation
  */
 export const reopenConversation = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<reopenConversationResponse> => {
 
@@ -10503,6 +10585,345 @@ export const markNotificationUnread = async (id: string, options?: Parameters<ty
   {
     ...options,
     method: 'POST'
+
+
+  }
+);}
+
+
+
+export type listConversationRemindersResponse200 = {
+  data: ReminderList
+  status: 200
+}
+
+export type listConversationRemindersResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listConversationRemindersResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listConversationRemindersResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type listConversationRemindersResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listConversationRemindersResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listConversationRemindersResponseSuccess = (listConversationRemindersResponse200) & {
+  headers: Headers;
+};
+export type listConversationRemindersResponseError = (listConversationRemindersResponse401 | listConversationRemindersResponse403 | listConversationRemindersResponse404 | listConversationRemindersResponse409 | listConversationRemindersResponse429) & {
+  headers: Headers;
+};
+
+export type listConversationRemindersResponse = (listConversationRemindersResponseSuccess | listConversationRemindersResponseError)
+
+export const getListConversationRemindersUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/reminders`
+}
+
+/**
+ * Any member who sees the conversation (spec 0052). The reminders of the conversation that are the signed-in person's or that they set for someone else, done ones last.
+ * @summary Reminders of a conversation
+ */
+export const listConversationReminders = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<listConversationRemindersResponse> => {
+
+  return customFetch<listConversationRemindersResponse>(getListConversationRemindersUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createReminderResponse201 = {
+  data: Reminder
+  status: 201
+}
+
+export type createReminderResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type createReminderResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type createReminderResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type createReminderResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type createReminderResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type createReminderResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type createReminderResponseSuccess = (createReminderResponse201) & {
+  headers: Headers;
+};
+export type createReminderResponseError = (createReminderResponse401 | createReminderResponse403 | createReminderResponse404 | createReminderResponse409 | createReminderResponse422 | createReminderResponse429) & {
+  headers: Headers;
+};
+
+export type createReminderResponse = (createReminderResponseSuccess | createReminderResponseError)
+
+export const getCreateReminderUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/reminders`
+}
+
+/**
+ * Requires X-CSRF-Token. Any member who sees the conversation, for themselves or for another member who sees it (spec 0052). At its time the person gets a notice; the conversation does not change.
+ * @summary Set a reminder about a conversation
+ */
+export const createReminder = async (id: string,
+    createReminderRequest: CreateReminderRequest, options?: Parameters<typeof customFetch>[1]): Promise<createReminderResponse> => {
+
+  return customFetch<createReminderResponse>(getCreateReminderUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(createReminderRequest)
+  }
+);}
+
+
+
+export type listMyRemindersResponse200 = {
+  data: ReminderPage
+  status: 200
+}
+
+export type listMyRemindersResponse400 = {
+  data: Problem
+  status: 400
+}
+
+export type listMyRemindersResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listMyRemindersResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listMyRemindersResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listMyRemindersResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listMyRemindersResponseSuccess = (listMyRemindersResponse200) & {
+  headers: Headers;
+};
+export type listMyRemindersResponseError = (listMyRemindersResponse400 | listMyRemindersResponse401 | listMyRemindersResponse403 | listMyRemindersResponse409 | listMyRemindersResponse429) & {
+  headers: Headers;
+};
+
+export type listMyRemindersResponse = (listMyRemindersResponseSuccess | listMyRemindersResponseError)
+
+export const getListMyRemindersUrl = (params?: ListMyRemindersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/reminders?${stringifiedParams}` : `/api/v1/reminders`
+}
+
+/**
+ * Any member of the company (spec 0052). The signed-in person's reminders in one status, of the conversations they see: pending and due soonest first, done newest first; 50 per page.
+ * @summary My reminders
+ */
+export const listMyReminders = async (params?: ListMyRemindersParams, options?: Parameters<typeof customFetch>[1]): Promise<listMyRemindersResponse> => {
+
+  return customFetch<listMyRemindersResponse>(getListMyRemindersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type updateReminderResponse200 = {
+  data: Reminder
+  status: 200
+}
+
+export type updateReminderResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateReminderResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type updateReminderResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type updateReminderResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type updateReminderResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type updateReminderResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type updateReminderResponseSuccess = (updateReminderResponse200) & {
+  headers: Headers;
+};
+export type updateReminderResponseError = (updateReminderResponse401 | updateReminderResponse403 | updateReminderResponse404 | updateReminderResponse409 | updateReminderResponse422 | updateReminderResponse429) & {
+  headers: Headers;
+};
+
+export type updateReminderResponse = (updateReminderResponseSuccess | updateReminderResponseError)
+
+export const getUpdateReminderUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/reminders/${id}`
+}
+
+/**
+ * Requires X-CSRF-Token. Its person or who set it (anything else is a 404). A new due_at, or status pending, sets it pending again; status done marks it done.
+ * @summary Change a reminder
+ */
+export const updateReminder = async (id: string,
+    updateReminderRequest: UpdateReminderRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateReminderResponse> => {
+
+  return customFetch<updateReminderResponse>(getUpdateReminderUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateReminderRequest)
+  }
+);}
+
+
+
+export type deleteReminderResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteReminderResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type deleteReminderResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type deleteReminderResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type deleteReminderResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type deleteReminderResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type deleteReminderResponseSuccess = (deleteReminderResponse204) & {
+  headers: Headers;
+};
+export type deleteReminderResponseError = (deleteReminderResponse401 | deleteReminderResponse403 | deleteReminderResponse404 | deleteReminderResponse409 | deleteReminderResponse429) & {
+  headers: Headers;
+};
+
+export type deleteReminderResponse = (deleteReminderResponseSuccess | deleteReminderResponseError)
+
+export const getDeleteReminderUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/reminders/${id}`
+}
+
+/**
+ * Requires X-CSRF-Token. Its person or who set it (anything else is a 404).
+ * @summary Delete a reminder
+ */
+export const deleteReminder = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<deleteReminderResponse> => {
+
+  return customFetch<deleteReminderResponse>(getDeleteReminderUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
 
 
   }

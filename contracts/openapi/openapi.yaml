@@ -295,6 +295,8 @@ paths:
     $ref: "./paths/conversations.yaml#/conversation"
   /api/v1/conversations/{id}/resolve:
     $ref: "./paths/conversations.yaml#/resolveConversation"
+  /api/v1/conversations/{id}/snooze:
+    $ref: "./paths/conversations.yaml#/snoozeConversation"
   /api/v1/conversations/{id}/reopen:
     $ref: "./paths/conversations.yaml#/reopenConversation"
   /api/v1/conversations/tags:
@@ -365,6 +367,12 @@ paths:
     $ref: "./paths/notifications.yaml#/notificationRead"
   /api/v1/notifications/{id}/unread:
     $ref: "./paths/notifications.yaml#/notificationUnread"
+  /api/v1/conversations/{id}/reminders:
+    $ref: "./paths/notifications.yaml#/conversationReminders"
+  /api/v1/reminders:
+    $ref: "./paths/notifications.yaml#/reminders"
+  /api/v1/reminders/{id}:
+    $ref: "./paths/notifications.yaml#/reminder"
   /api/v1/auth/sso/discover:
     $ref: "./paths/sso.yaml#/ssoDiscover"
   /api/v1/auth/sso/tenants/{tenant_id}:
@@ -579,6 +587,10 @@ components:
       $ref: "./schemas/notifications.yaml#/Notification"
     NotificationPreferences:
       $ref: "./schemas/notifications.yaml#/NotificationPreferences"
+    ReminderStatus:
+      $ref: "./schemas/notifications.yaml#/ReminderStatus"
+    Reminder:
+      $ref: "./schemas/notifications.yaml#/Reminder"
     SSOProviderKind:
       $ref: "./schemas/sso.yaml#/SSOProviderKind"
     SSOProviderStatus:

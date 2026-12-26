@@ -32,6 +32,13 @@ type UseCases interface {
 	PushPublicKey(ctx context.Context) (string, error)
 	Subscribe(ctx context.Context, sub domain.Subscription, userAgent string) error
 	Unsubscribe(ctx context.Context, endpoint string) error
+
+	// Reminders (spec 0052).
+	ConversationReminders(ctx context.Context, conversation uuid.UUID) ([]domain.Reminder, error)
+	CreateReminder(ctx context.Context, conversation uuid.UUID, in app.ReminderInput) (domain.Reminder, error)
+	UpdateReminder(ctx context.Context, id uuid.UUID, ch app.ReminderChange) (domain.Reminder, error)
+	DeleteReminder(ctx context.Context, id uuid.UUID) error
+	MyReminders(ctx context.Context, status domain.ReminderStatus, after *app.Cursor) (app.ReminderPage, error)
 }
 
 // Server implements the generated StrictServerInterface for the notifications tag.
@@ -181,6 +188,7 @@ func toPreferences(v app.PreferencesView) NotificationPreferences {
 	out.Types.NewConversation = media(domain.ReasonNewConversation)
 	out.Types.Mention = media(domain.ReasonMention)
 	out.Types.SlaMissed = media(domain.ReasonSLAMissed)
+	out.Types.Reminder = media(domain.ReasonReminder)
 	out.Sound.Mode = NotificationPreferencesSoundMode(v.Settings.SoundMode)
 	out.Sound.Always = v.Settings.SoundAlways
 	return out
@@ -197,6 +205,7 @@ func fromPreferences(p NotificationPreferences) app.PreferencesView {
 			domain.ReasonNewConversation: media(p.Types.NewConversation),
 			domain.ReasonMention:         media(p.Types.Mention),
 			domain.ReasonSLAMissed:       media(p.Types.SlaMissed),
+			domain.ReasonReminder:        media(p.Types.Reminder),
 		},
 		Settings: domain.Settings{SoundMode: string(p.Sound.Mode), SoundAlways: p.Sound.Always},
 	}
