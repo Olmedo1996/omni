@@ -141,3 +141,7 @@ Exit: measured workload meets approved service objectives.
 ## Prioritization rule
 
 Do not start advanced automation, campaigns or autonomous AI before the message lifecycle, tenant isolation, delivery reliability and audit trail are dependable.
+
+## After the current work
+
+Ideas gathered on 2026-12-26, checked against what omni has and ordered: [docs/plan/07_IDEAS_DESPUES_DEL_MVP.md](plan/07_IDEAS_DESPUES_DEL_MVP.md).
