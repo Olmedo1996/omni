@@ -5708,7 +5708,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Problem'
         '422':
-          description: 'validation_failed: due_at too_soon or too_late, note too_long, client_id too_long; reminder_person when user_id is not a member who sees the conversation.'
+          description: 'validation_failed: due_at too_soon or too_late, note too_long, client_id too_long; reminder_person when user_id is a member who does not see the conversation (404 when it is no member of the company).'
           content:
             application/problem+json:
               schema:

@@ -141,4 +141,3 @@ func (Repo) DeleteOldReminders(ctx context.Context, before time.Time) (int64, er
 		return q.DeleteOldReminders(ctx, before)
 	})
 }
-

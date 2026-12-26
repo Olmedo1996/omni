@@ -167,7 +167,7 @@ type RemindersArgs struct{}
 // Kind is the job kind.
 func (RemindersArgs) Kind() string { return "notifications.reminders" }
 
-// InsertOpts: a failed run is not retried, the next one comes in RemindersEvery.
+// InsertOpts says a failed run is not retried: the next one comes in RemindersEvery.
 func (RemindersArgs) InsertOpts() river.InsertOpts { return river.InsertOpts{MaxAttempts: 1} }
 
 // RemindersPeriodicJob runs the reminders every RemindersEvery.
