@@ -12,6 +12,7 @@ import {
   type Provider,
   type Purpose,
   parsePrice,
+  transcribesAudio,
 } from '../../domain/ai';
 
 /** Adds a model of a provider with its prices, or changes its name and prices (spec 0040 §9). */
@@ -38,21 +39,40 @@ export function ModelForm({
   const [model, setModel] = useState(initial?.model ?? '');
   const [input, setInput] = useState(initial ? String(initial.inputPrice) : '');
   const [output, setOutput] = useState(initial ? String(initial.outputPrice) : '');
+  const [minute, setMinute] = useState(initial ? String(initial.minutePrice) : '');
   const [checked, setChecked] = useState(false);
   const provider = providers.find((p) => p.id === providerId);
   const embeddingsOk = provider ? makesEmbeddings(provider.kind) : true;
-  const inputPrice = parsePrice(input);
-  const outputPrice = parsePrice(output);
+  const audioOk = provider ? transcribesAudio(provider.kind) : true;
+  const audio = purpose === 'audio';
+  // An audio model is priced by the minute; a text model by tokens (spec 0054).
+  const inputPrice = audio ? 0 : parsePrice(input);
+  const outputPrice = audio ? 0 : parsePrice(output);
+  const minutePrice = audio ? parsePrice(minute) : 0;
   const modelError = checked && model.trim() === '' ? t('common.fieldErrors.required') : serverErrors.model;
-  const purposeError = purpose === 'embedding' && !embeddingsOk ? t('ai.models.noEmbeddings') : serverErrors.purpose;
+  const purposeError =
+    purpose === 'embedding' && !embeddingsOk
+      ? t('ai.models.noEmbeddings')
+      : audio && !audioOk
+        ? t('ai.models.noAudio')
+        : serverErrors.purpose;
   const inputError = inputPrice === null ? t('ai.models.priceInvalid') : serverErrors.input_price_per_mtok;
   const outputError = outputPrice === null ? t('ai.models.priceInvalid') : serverErrors.output_price_per_mtok;
+  const minuteError = minutePrice === null ? t('ai.models.priceInvalid') : serverErrors.price_per_minute;
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
     setChecked(true);
-    if (model.trim() === '' || inputPrice === null || outputPrice === null || purposeError || providerId === '') return;
-    onSubmit({ providerId, model: model.trim(), purpose, inputPrice, outputPrice });
+    if (
+      model.trim() === '' ||
+      inputPrice === null ||
+      outputPrice === null ||
+      minutePrice === null ||
+      purposeError ||
+      providerId === ''
+    )
+      return;
+    onSubmit({ providerId, model: model.trim(), purpose, inputPrice, outputPrice, minutePrice });
   };
 
   return (
@@ -83,27 +103,42 @@ export function ModelForm({
         options={[
           { value: 'chat', label: t('ai.models.purposes.chat') },
           { value: 'embedding', label: t('ai.models.purposes.embedding') },
+          { value: 'audio', label: t('ai.models.purposes.audio') },
         ]}
         error={purposeError}
       />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <TextField
-          id="ai-model-input"
-          inputMode="decimal"
-          label={t('ai.models.inputPrice')}
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          error={inputError}
-        />
-        <TextField
-          id="ai-model-output"
-          inputMode="decimal"
-          label={t('ai.models.outputPrice')}
-          value={output}
-          onChange={(e) => setOutput(e.target.value)}
-          error={outputError}
-        />
-      </div>
+      {audio ? (
+        <>
+          <TextField
+            id="ai-model-minute"
+            inputMode="decimal"
+            label={t('ai.models.minutePrice')}
+            value={minute}
+            onChange={(e) => setMinute(e.target.value)}
+            error={minuteError}
+          />
+          <p className="text-xs text-muted-foreground">{t('ai.models.audioHint')}</p>
+        </>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextField
+            id="ai-model-input"
+            inputMode="decimal"
+            label={t('ai.models.inputPrice')}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            error={inputError}
+          />
+          <TextField
+            id="ai-model-output"
+            inputMode="decimal"
+            label={t('ai.models.outputPrice')}
+            value={output}
+            onChange={(e) => setOutput(e.target.value)}
+            error={outputError}
+          />
+        </div>
+      )}
       <p className="text-xs text-muted-foreground">{t('ai.models.pricesHint')}</p>
       {error ? <FormError message={error} /> : null}
       <div className="flex justify-end gap-2">

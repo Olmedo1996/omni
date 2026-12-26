@@ -45,6 +45,7 @@ function FeaturesForm({ initial, version }: { initial: Settings; version: number
   const [picked, setPicked] = useState<Partial<Record<Feature, string>>>(initial.models);
   const [budget, setBudget] = useState(initial.monthlyBudgetUsd === null ? '' : String(initial.monthlyBudgetUsd));
   const [daily, setDaily] = useState(String(initial.dailyCallsPerUser));
+  const [autoTranscribe, setAutoTranscribe] = useState(initial.autoTranscribe);
   const [notice, setNotice] = useState('');
   const budgetValue = parseBudget(budget);
   const dailyValue = /^\d{1,6}$/.test(daily.trim()) && Number(daily) <= 100_000 ? Number(daily) : null;
@@ -54,7 +55,14 @@ function FeaturesForm({ initial, version }: { initial: Settings; version: number
     e.preventDefault();
     if (budgetValue === undefined || dailyValue === null) return;
     save.mutate(
-      { enabled, models: picked, monthlyBudgetUsd: budgetValue, dailyCallsPerUser: dailyValue, version },
+      {
+        enabled,
+        models: picked,
+        monthlyBudgetUsd: budgetValue,
+        dailyCallsPerUser: dailyValue,
+        autoTranscribe,
+        version,
+      },
       { onSuccess: () => setNotice(t('ai.saved')) },
     );
   };
@@ -83,6 +91,17 @@ function FeaturesForm({ initial, version }: { initial: Settings; version: number
                   options={[{ value: NONE, label: t('ai.features.none') }, ...options]}
                 />
                 <p className="text-xs text-muted-foreground">{t(`ai.features.hints.${f}`)}</p>
+                {f === 'transcription' && picked.transcription ? (
+                  <div className="mt-1 flex flex-col gap-1">
+                    <CheckboxField
+                      id="ai-auto-transcribe"
+                      label={t('ai.features.autoTranscribe')}
+                      checked={autoTranscribe}
+                      onCheckedChange={setAutoTranscribe}
+                    />
+                    <p className="text-xs text-muted-foreground">{t('ai.features.autoTranscribeHint')}</p>
+                  </div>
+                ) : null}
               </div>
             );
           })}

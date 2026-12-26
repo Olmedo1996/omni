@@ -8,6 +8,7 @@ import {
   type ModelFields,
   type PromptKey,
   type ProviderFields,
+  type Reading,
   type RewriteStyle,
   requestId,
   type Settings,
@@ -53,6 +54,7 @@ export function useSaveModel() {
             model: v.fields.model,
             inputPrice: v.fields.inputPrice,
             outputPrice: v.fields.outputPrice,
+            minutePrice: v.fields.minutePrice,
           }),
     onSettled: done,
   });
@@ -153,5 +155,19 @@ export function useTestAssistant() {
       c.ai.testAssistant(v.assistant, v.turns, requestId()),
     // Only the usage changes: the form keeps what the admin typed.
     onSettled: () => qc.invalidateQueries({ queryKey: [...AI_KEY, 'usage'] }),
+  });
+}
+
+/** «Transcribir» or «Reintentar» on an audio (spec 0054); the readings refetch after it. */
+export function useRequestReading(conversationId: string) {
+  const c = useContainer();
+  const qc = useQueryClient();
+  const key = [...AI_KEY, 'readings', conversationId];
+  return useMutation({
+    mutationFn: (attachmentId: string) => c.ai.requestReading(attachmentId),
+    onSuccess: (r) => {
+      qc.setQueryData<Reading[]>(key, (old) => [...(old ?? []).filter((x) => x.attachmentId !== r.attachmentId), r]);
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: key }),
   });
 }

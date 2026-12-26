@@ -8,7 +8,11 @@ import {
   needsUrl,
   parseBudget,
   parsePrice,
+  purposeOf,
+  retriable,
   shiftMonth,
+  transcribesAudio,
+  transcriptPreview,
   type UsageSummary,
   unavailable,
 } from './ai';
@@ -19,7 +23,15 @@ const SUMMARY: UsageSummary = {
   spentUsd: 1,
   monthlyBudgetUsd: 10,
   budgetReached: false,
-  features: { rewrite: true, summary: false, reply: true, copilot: false, classify: false, embedding: false },
+  features: {
+    rewrite: true,
+    summary: false,
+    reply: true,
+    copilot: false,
+    classify: false,
+    embedding: false,
+    transcription: false,
+  },
   dailyCap: 200,
   usedToday: 3,
 };
@@ -72,5 +84,27 @@ describe('AI domain (spec 0040)', () => {
   it('moves between months', () => {
     expect(shiftMonth('2026-12', 1)).toBe('2027-01');
     expect(shiftMonth('2027-01', -1)).toBe('2026-12');
+  });
+
+  it('transcribes audio only with an audio model of a provider that can (spec 0054)', () => {
+    expect(purposeOf('transcription')).toBe('audio');
+    expect(transcribesAudio('groq')).toBe(true);
+    expect(transcribesAudio('anthropic')).toBe(false);
+  });
+
+  it('shows the start of a long transcript, cut at a word', () => {
+    expect(transcriptPreview('hola')).toEqual({ text: 'hola', cut: false });
+    const long = 'palabra '.repeat(60);
+    const p = transcriptPreview(long);
+    expect(p.cut).toBe(true);
+    expect(p.text.endsWith('palabra…')).toBe(true);
+    expect([...p.text].length).toBeLessThanOrEqual(281);
+  });
+
+  it('offers to try again a failed reading, not silence', () => {
+    const r = { attachmentId: 'a', kind: 'transcript' as const, text: '', language: '', seconds: 0 };
+    expect(retriable({ ...r, status: 'failed', reason: 'timeout' })).toBe(true);
+    expect(retriable({ ...r, status: 'skipped', reason: 'no_speech' })).toBe(false);
+    expect(retriable({ ...r, status: 'done', reason: null })).toBe(false);
   });
 });

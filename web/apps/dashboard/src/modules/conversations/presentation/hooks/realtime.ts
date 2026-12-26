@@ -51,6 +51,8 @@ export function staleKeys(raw: string): (readonly unknown[])[] {
     [...CONVERSATIONS_KEY, 'detail', id],
   ];
   if (f.type === 'message.created' || f.type === 'message.updated') keys.push([...CONVERSATIONS_KEY, 'messages', id]);
+  // A file of the conversation was read by the AI (spec 0054): its transcripts refetch.
+  if (f.type === 'message.updated') keys.push([...AI_KEY, 'readings', id]);
   return keys;
 }
 
