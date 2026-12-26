@@ -3,11 +3,12 @@ import { useRouter } from '@tanstack/react-router';
 
 import { useContainer } from '@/shared/di/container-context';
 
+import type { Appearance } from '../../domain/appearance';
 import type { CustomRoleInput, RoleChoice } from '../../domain/custom-role';
 import type { NewAccount, SetupInput } from '../../domain/member';
 import type { Role } from '../../domain/role';
 import type { NewTenant, SettingsChanges } from '../../domain/tenant';
-import { INVITATIONS_KEY, MEMBERS_KEY, ROLES_KEY, SETTINGS_KEY } from './queries';
+import { APPEARANCE_KEY, INVITATIONS_KEY, MEMBERS_KEY, ROLES_KEY, SETTINGS_KEY } from './queries';
 
 /**
  * After the active company changes (switch, create, accept, leave) nothing cached may belong to
@@ -177,4 +178,16 @@ export function useLogoutForInvitation() {
 export function useRunSetup() {
   const c = useContainer();
   return useMutation({ mutationFn: (input: SetupInput) => c.tenancy.runSetup(input) });
+}
+
+/** Saves the company's look; the cache takes the answer, so the panel wears it at once. */
+export function useUpdateAppearance() {
+  const c = useContainer();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ look, version }: { look: Omit<Appearance, 'version'>; version: number }) =>
+      c.appearance.update(look, version),
+    onSuccess: (a) => qc.setQueryData(APPEARANCE_KEY, a),
+    onError: () => qc.invalidateQueries({ queryKey: APPEARANCE_KEY }),
+  });
 }

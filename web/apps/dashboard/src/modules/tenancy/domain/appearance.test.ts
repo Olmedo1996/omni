@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest';
+
+import { contrast, DEFAULT_APPEARANCE, textOnPrimary, themeCss, themeVars, toOklch } from './appearance';
+
+describe('company look (spec 0057 §5)', () => {
+  it('leaves Omni its own theme', () => {
+    expect(themeCss(DEFAULT_APPEARANCE)).toBe('');
+  });
+
+  it('reads a colour as OKLCH', () => {
+    const { l, c, h } = toOklch('#6e62cd');
+    expect(l).toBeCloseTo(0.56, 2);
+    expect(c).toBeCloseTo(0.16, 2);
+    expect(h).toBeCloseTo(285, 0);
+  });
+
+  it('puts white on a dark colour and ink on a light one', () => {
+    expect(textOnPrimary('#6e62cd')).toBe('light');
+    expect(textOnPrimary('#f6c453')).toBe('dark');
+    expect(contrast('#000000', '#ffffff')).toBeCloseTo(21, 0);
+  });
+
+  it('makes every colour from the one chosen, for both themes', () => {
+    const { light, dark } = themeVars({ primaryColor: '#0F8A7E', radius: 'round', fontSize: 'large' });
+    expect(light['--primary']).toBe('#0f8a7e');
+    expect(light['--radius']).toBe('1rem');
+    expect(light['--accent']).toMatch(/^oklch\(0\.950 /);
+    expect(dark['--primary']).toMatch(/^oklch\(0\.780 /);
+    const css = themeCss({ primaryColor: '#0f8a7e', radius: 'round', fontSize: 'large' });
+    expect(css.startsWith('html{font-size:106.25%;}:root{')).toBe(true);
+    expect(css).toContain('.dark{--primary:oklch(0.780');
+  });
+});

@@ -17,7 +17,7 @@ describe('menu (spec 0057 §4)', () => {
 
   it('groups every settings page for an admin', () => {
     expect(keys(settingsGroups({ isAdmin: true, canReadReports: true }))).toEqual({
-      company: ['general', 'signIn'],
+      company: ['general', 'appearance', 'signIn'],
       channels: ['inboxes'],
       conversations: ['attributes', 'sla', 'automations'],
       productivity: ['replies', 'macros'],

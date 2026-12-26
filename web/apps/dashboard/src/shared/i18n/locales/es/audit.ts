@@ -44,6 +44,7 @@ export const audit = {
   },
   actions: {
     'company.settings_changed': 'Cambió los ajustes de la empresa',
+    'company.appearance_changed': 'Cambió la apariencia de la empresa',
     'member.invited': 'Invitó a una persona',
     'member.invitation_revoked': 'Revocó una invitación',
     'member.role_changed': 'Cambió el rol de un miembro',

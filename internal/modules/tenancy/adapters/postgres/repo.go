@@ -109,6 +109,26 @@ func (Tenants) UpsertDev(ctx context.Context, id uuid.UUID, name string, created
 	})
 }
 
+// GetAppearance returns the company's look (spec 0057).
+func (Tenants) GetAppearance(ctx context.Context, id uuid.UUID) (app.Appearance, error) {
+	return run(ctx, "get tenant appearance", domain.ErrNotFound, func(ctx context.Context, q *sqlcgen.Queries) (app.Appearance, error) {
+		r, err := q.GetTenantAppearance(ctx, id)
+		return app.Appearance{Appearance: domain.Appearance{PrimaryColor: r.PrimaryColor, Radius: r.UiRadius, FontSize: r.UiFontSize},
+			Version: r.AppearanceVersion}, err
+	})
+}
+
+// UpdateAppearance saves the look if its version still matches, else domain.ErrVersionConflict.
+func (Tenants) UpdateAppearance(ctx context.Context, id uuid.UUID, version int32, a domain.Appearance, now time.Time) (app.Appearance, error) {
+	return run(ctx, "update tenant appearance", domain.ErrVersionConflict, func(ctx context.Context, q *sqlcgen.Queries) (app.Appearance, error) {
+		r, err := q.UpdateTenantAppearance(ctx, sqlcgen.UpdateTenantAppearanceParams{
+			ID: id, Version: version, PrimaryColor: a.PrimaryColor, UiRadius: a.Radius, UiFontSize: a.FontSize, Now: now,
+		})
+		return app.Appearance{Appearance: domain.Appearance{PrimaryColor: r.PrimaryColor, Radius: r.UiRadius, FontSize: r.UiFontSize},
+			Version: r.AppearanceVersion}, err
+	})
+}
+
 // ---- memberships ----
 
 // Memberships is the memberships repository.

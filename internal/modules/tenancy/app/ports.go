@@ -41,6 +41,17 @@ type Tenants interface {
 	Update(ctx context.Context, id uuid.UUID, version int32, s domain.Settings, now time.Time) (Tenant, error)
 	// UpsertDev creates the development company if absent.
 	UpsertDev(ctx context.Context, id uuid.UUID, name string, createdBy uuid.UUID, now time.Time) error
+	// GetAppearance returns the company's look (spec 0057); domain.ErrNotFound without it.
+	GetAppearance(ctx context.Context, id uuid.UUID) (Appearance, error)
+	// UpdateAppearance saves a if the look's version is still version; else
+	// domain.ErrVersionConflict.
+	UpdateAppearance(ctx context.Context, id uuid.UUID, version int32, a domain.Appearance, now time.Time) (Appearance, error)
+}
+
+// Appearance is the company's look with its version (spec 0057).
+type Appearance struct {
+	domain.Appearance
+	Version int32
 }
 
 // Membership is the role of a user in a company.

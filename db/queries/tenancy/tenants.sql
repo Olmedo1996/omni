@@ -29,3 +29,17 @@ RETURNING id, name, default_locale, time_zone, version;
 INSERT INTO tenants (id, name, created_by, created_at, updated_at)
 VALUES (@id, @name, @created_by, @now::timestamptz, @now::timestamptz)
 ON CONFLICT (id) DO NOTHING;
+
+-- name: GetTenantAppearance :one
+-- Spec 0057: the company's look.
+SELECT primary_color, ui_radius, ui_font_size, appearance_version
+FROM tenants
+WHERE id = $1;
+
+-- name: UpdateTenantAppearance :one
+-- Optimistic concurrency: no row when the look changed since the client read it.
+UPDATE tenants
+SET primary_color = sqlc.narg(primary_color), ui_radius = @ui_radius, ui_font_size = @ui_font_size,
+    appearance_version = appearance_version + 1, updated_at = @now::timestamptz
+WHERE id = @id AND appearance_version = @version
+RETURNING primary_color, ui_radius, ui_font_size, appearance_version;

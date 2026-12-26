@@ -27,7 +27,8 @@ const (
 // Actions are every action the log knows (spec 0050 §8), with the type of their target. The
 // panel names each one; Record refuses any other.
 var Actions = map[string]string{
-	"company.settings_changed": TargetCompany,
+	"company.settings_changed":   TargetCompany,
+	"company.appearance_changed": TargetCompany,
 
 	"member.invited":            TargetInvitation,
 	"member.invitation_revoked": TargetInvitation,

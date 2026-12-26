@@ -4497,6 +4497,57 @@ export interface PasskeyLoginOptionsRequest {
 }
 
 /**
+ * How round corners are (spec 0057), 0.25, 0.5, 0.75 and 1 rem.
+ */
+export type UiRadius = typeof UiRadius[keyof typeof UiRadius];
+
+
+export const UiRadius = {
+  square: 'square',
+  soft: 'soft',
+  medium: 'medium',
+  round: 'round',
+} as const;
+
+/**
+ * The base size of the text (spec 0057).
+ */
+export type UiFontSize = typeof UiFontSize[keyof typeof UiFontSize];
+
+
+export const UiFontSize = {
+  small: 'small',
+  normal: 'normal',
+  large: 'large',
+} as const;
+
+export interface TenantAppearance {
+  /**
+     * The primary colour as `#rrggbb`; null is Omni's own.
+     * @nullable
+     * @pattern ^#[0-9a-f]{6}$
+     */
+  primary_color: string | null;
+  radius: UiRadius;
+  font_size: UiFontSize;
+  version: number;
+}
+
+/**
+ * The whole look. An empty or null colour goes back to Omni's.
+ */
+export interface UpdateTenantAppearanceRequest {
+  /**
+     * @maxLength 7
+     * @nullable
+     */
+  primary_color?: string | null;
+  radius: UiRadius;
+  font_size: UiFontSize;
+  version: number;
+}
+
+/**
  * New credentials for the same account of an active connection. The webhook URL does not change.
  */
 export interface ReplaceCredentialsRequest {

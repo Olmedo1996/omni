@@ -15,7 +15,8 @@
 // 0041) with its own page, and the API keys (spec 0043) with the integrations page, and the
 // audit log (spec 0050) with its settings page, and reminders (spec 0052) with the conversation
 // panel and their own page, editing and deleting messages (spec 0055) with the inbox, and
-// custom roles (spec 0056) with the roles and members pages.
+// custom roles (spec 0056) with the roles and members pages, and the company's look (spec 0057)
+// with its settings page.
 // 0041) with its own page. Satisfaction surveys (spec 0042) load with the inbox settings, the
 // reports, the conversation and the public survey page.
 // The page imports `loadLazyTexts` from this file's module and calls it at module level, so
@@ -24,6 +25,7 @@ import i18n from './index';
 
 import { ai as enAi } from './locales/en/ai';
 import { apikeys as enApikeys } from './locales/en/apikeys';
+import { appearance as enAppearance } from './locales/en/appearance';
 import { assignment as enAssignment } from './locales/en/assignment';
 import { attachments as enAttachments } from './locales/en/attachments';
 import { attributes as enAttributes } from './locales/en/attributes';
@@ -51,6 +53,7 @@ import { teamsSettings as enTeamsSettings } from './locales/en/teams-settings';
 import { webchat as enWebchat } from './locales/en/webchat';
 import { ai as esAi } from './locales/es/ai';
 import { apikeys as esApikeys } from './locales/es/apikeys';
+import { appearance as esAppearance } from './locales/es/appearance';
 import { assignment as esAssignment } from './locales/es/assignment';
 import { attachments as esAttachments } from './locales/es/attachments';
 import { attributes as esAttributes } from './locales/es/attributes';
@@ -108,6 +111,7 @@ export const lazyTexts = {
     // Merged into `conversations`: editing and deleting messages (spec 0055) load with the inbox.
     conversations: esMessageChanges,
     roles: esRoles,
+    appearance: esAppearance,
   },
   en: {
     ssoSettings: enSsoSettings,
@@ -137,6 +141,7 @@ export const lazyTexts = {
     reminders: enReminders,
     conversations: enMessageChanges,
     roles: enRoles,
+    appearance: enAppearance,
   },
 };
 

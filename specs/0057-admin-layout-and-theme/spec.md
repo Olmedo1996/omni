@@ -98,7 +98,8 @@ libredesk agrupa los ajustes en un submenú Admin y usa todo el ancho; su color 
 
 ## 13. Rollout
 - PR1: riel con columnas, menú Admin agrupado, perfil y avisos en el menú de la persona, páginas anchas y estilo nuevo por defecto (lista de conversaciones incluida).
-- PR2: tema de la empresa (datos, API, imágenes, Apariencia con vista previa, aplicación antes del primer dibujo).
+- PR2: tema de la empresa sin imágenes (color, redondeo y tamaño de letra: datos, API, Apariencia con vista previa, aplicación antes del primer dibujo).
+- PR3: logo claro, logo oscuro y favicon (almacenamiento de archivos y rutas de imágenes).
 
 ## 14. Clarificaciones
 Recomendaciones revisadas y aprobadas según la regla de trabajo de Diego («Continúa automáticamente», 24 de diciembre de 2026):
@@ -122,3 +123,11 @@ Recomendaciones revisadas y aprobadas según la regla de trabajo de Diego («Con
 - Tokens nuevos en `docs/design/tokens.md`: primario `oklch(0.56 0.16 285)` (blanco encima 4,7:1), secundario y acento pastel, radio 0.75rem.
 - Lista de conversaciones: avatar sin foto en gris para todos y sin la barra de color de la abierta.
 - E2E: el helper `openSettings` abre una página de Ajustes desde el riel; el perfil se abre desde el menú de la persona.
+
+## 17. Notas de implementación (PR2)
+- Datos: columnas nuevas en `tenants` (`primary_color`, `ui_radius`, `ui_font_size`, `appearance_version`), no una tabla aparte: `tenants` es global y ya se lee por empresa. La apariencia tiene su propia versión, así guardar la apariencia y los ajustes generales a la vez no choca.
+- API: `GET` y `PUT /api/v1/tenant/appearance` con los tres valores y `version` (el `PUT` manda la apariencia completa). Las rutas de imágenes quedan para la parte 3.
+- El servidor solo valida el formato (`#rrggbb` y los pasos). El panel elige el texto sobre el color (blanco si llega a 4,5:1, si no tinta), así que nunca hay un color que no se pueda usar.
+- El panel genera desde el color, con el mismo tono en OKLCH, el primario oscuro, el anillo, el acento, el secundario y el fondo de la bandeja (`domain/appearance.ts`, con test). El tamaño de letra cambia el `font-size` de la raíz (15, 16 o 17 px) y todo lo que está en rem lo sigue.
+- La hoja de estilo de la empresa se guarda en el navegador y se pone en `main.tsx` antes del primer dibujo; `CompanyThemeSlot` en el shell la cambia por la actual de la API.
+- La vista previa aplica las variables solo a su bloque; nada cambia hasta guardar.

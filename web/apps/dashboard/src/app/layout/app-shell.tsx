@@ -31,6 +31,7 @@ import {
   KeyRoundIcon,
   type LucideIcon,
   MessageSquareTextIcon,
+  PaletteIcon,
   PlugIcon,
   ScrollTextIcon,
   SearchIcon,
@@ -52,7 +53,7 @@ import { ViewsNavSlot } from '@/modules/attributes';
 import { UserMenuSlot } from '@/modules/identity';
 import { NotificationBellSlot } from '@/modules/notifications';
 import { TeamsNavSlot } from '@/modules/teams';
-import { hasPermission, TenantSwitcherSlot, useActiveTenant } from '@/modules/tenancy';
+import { CompanyThemeSlot, hasPermission, TenantSwitcherSlot, useActiveTenant } from '@/modules/tenancy';
 import { useSidebarOpen } from '@/shared/preferences/sidebar';
 
 import {
@@ -77,6 +78,7 @@ const ICONS: Record<NavKey, LucideIcon> = {
   myMetrics: GaugeIcon,
   settings: Settings2Icon,
   general: Building2Icon,
+  appearance: PaletteIcon,
   signIn: KeyRoundIcon,
   inboxes: PlugIcon,
   attributes: TagsIcon,
@@ -287,6 +289,8 @@ export function AppShell() {
         </a>
         <CloseDrawerOnNavigation />
         <SearchShortcut />
+        {/* The company's look (spec 0057). */}
+        <CompanyThemeSlot />
         <UpdateNotice />
         <AppSidebar />
         <SidebarInset>

@@ -1367,6 +1367,65 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/tenant/appearance:
+    get:
+      operationId: getTenantAppearance
+      summary: Company appearance
+      description: 'The look of the active company (spec 0057): its primary colour, radius and font size. A null colour is Omni''s own. Every member reads it, since everyone''s panel wears it. Permission tenant.read.'
+      tags:
+        - tenancy
+      responses:
+        '200':
+          description: The appearance.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantAppearance'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    put:
+      operationId: updateTenantAppearance
+      summary: Change the company appearance
+      description: Saves the whole look of the active company. Permission tenant.update. Requires X-CSRF-Token.
+      tags:
+        - tenancy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTenantAppearanceRequest'
+      responses:
+        '200':
+          description: The saved appearance.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TenantAppearance'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          description: Someone saved the appearance since version was read (code version_conflict); reload. Also code active_tenant_changed.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tenant/roles:
     get:
       operationId: listCustomRoles
@@ -17341,6 +17400,58 @@ components:
         challenge:
           type: string
           description: The challenge of a second step, to ask a passkey of that person; empty asks a passkey of anyone (sign in without email).
+    UiRadius:
+      type: string
+      description: How round corners are (spec 0057), 0.25, 0.5, 0.75 and 1 rem.
+      enum:
+        - square
+        - soft
+        - medium
+        - round
+    UiFontSize:
+      type: string
+      description: The base size of the text (spec 0057).
+      enum:
+        - small
+        - normal
+        - large
+    TenantAppearance:
+      type: object
+      required:
+        - primary_color
+        - radius
+        - font_size
+        - version
+      properties:
+        primary_color:
+          type: string
+          nullable: true
+          description: The primary colour as `#rrggbb`; null is Omni's own.
+          pattern: ^#[0-9a-f]{6}$
+        radius:
+          $ref: '#/components/schemas/UiRadius'
+        font_size:
+          $ref: '#/components/schemas/UiFontSize'
+        version:
+          type: integer
+    UpdateTenantAppearanceRequest:
+      type: object
+      description: The whole look. An empty or null colour goes back to Omni's.
+      required:
+        - radius
+        - font_size
+        - version
+      properties:
+        primary_color:
+          type: string
+          nullable: true
+          maxLength: 7
+        radius:
+          $ref: '#/components/schemas/UiRadius'
+        font_size:
+          $ref: '#/components/schemas/UiFontSize'
+        version:
+          type: integer
     ProviderCapabilities:
       type: object
       description: What the channel supports (spec 0020). The interface adapts to these, never to the provider key.

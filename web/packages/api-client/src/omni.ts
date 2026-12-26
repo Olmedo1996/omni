@@ -277,6 +277,7 @@ import type {
   TeamList,
   TeamMemberList,
   Tenant,
+  TenantAppearance,
   TenantForbiddenResponse,
   TenantMembershipList,
   TokenRequest,
@@ -302,6 +303,7 @@ import type {
   UpdateReminderRequest,
   UpdateReplyRequest,
   UpdateTeamRequest,
+  UpdateTenantAppearanceRequest,
   UpdateTenantRequest,
   UpdateViewRequest,
   UpdateWebhookRequest,
@@ -2906,6 +2908,139 @@ export const resetMemberMFA = async (userId: string, options?: Parameters<typeof
     method: 'POST'
 
 
+  }
+);}
+
+
+
+export type getTenantAppearanceResponse200 = {
+  data: TenantAppearance
+  status: 200
+}
+
+export type getTenantAppearanceResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type getTenantAppearanceResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type getTenantAppearanceResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type getTenantAppearanceResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type getTenantAppearanceResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type getTenantAppearanceResponseSuccess = (getTenantAppearanceResponse200) & {
+  headers: Headers;
+};
+export type getTenantAppearanceResponseError = (getTenantAppearanceResponse401 | getTenantAppearanceResponse403 | getTenantAppearanceResponse409 | getTenantAppearanceResponse429 | getTenantAppearanceResponse503) & {
+  headers: Headers;
+};
+
+export type getTenantAppearanceResponse = (getTenantAppearanceResponseSuccess | getTenantAppearanceResponseError)
+
+export const getGetTenantAppearanceUrl = () => {
+
+
+
+
+  return `/api/v1/tenant/appearance`
+}
+
+/**
+ * The look of the active company (spec 0057): its primary colour, radius and font size. A null colour is Omni's own. Every member reads it, since everyone's panel wears it. Permission tenant.read.
+ * @summary Company appearance
+ */
+export const getTenantAppearance = async ( options?: Parameters<typeof customFetch>[1]): Promise<getTenantAppearanceResponse> => {
+
+  return customFetch<getTenantAppearanceResponse>(getGetTenantAppearanceUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type updateTenantAppearanceResponse200 = {
+  data: TenantAppearance
+  status: 200
+}
+
+export type updateTenantAppearanceResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateTenantAppearanceResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type updateTenantAppearanceResponse409 = {
+  data: Problem
+  status: 409
+}
+
+export type updateTenantAppearanceResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type updateTenantAppearanceResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type updateTenantAppearanceResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type updateTenantAppearanceResponseSuccess = (updateTenantAppearanceResponse200) & {
+  headers: Headers;
+};
+export type updateTenantAppearanceResponseError = (updateTenantAppearanceResponse401 | updateTenantAppearanceResponse403 | updateTenantAppearanceResponse409 | updateTenantAppearanceResponse422 | updateTenantAppearanceResponse429 | updateTenantAppearanceResponse503) & {
+  headers: Headers;
+};
+
+export type updateTenantAppearanceResponse = (updateTenantAppearanceResponseSuccess | updateTenantAppearanceResponseError)
+
+export const getUpdateTenantAppearanceUrl = () => {
+
+
+
+
+  return `/api/v1/tenant/appearance`
+}
+
+/**
+ * Saves the whole look of the active company. Permission tenant.update. Requires X-CSRF-Token.
+ * @summary Change the company appearance
+ */
+export const updateTenantAppearance = async (updateTenantAppearanceRequest: UpdateTenantAppearanceRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateTenantAppearanceResponse> => {
+
+  return customFetch<updateTenantAppearanceResponse>(getUpdateTenantAppearanceUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(updateTenantAppearanceRequest)
   }
 );}
 

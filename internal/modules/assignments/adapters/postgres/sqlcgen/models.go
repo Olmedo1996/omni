@@ -1122,14 +1122,18 @@ type TeamMember struct {
 }
 
 type Tenant struct {
-	ID            uuid.UUID
-	Name          string
-	DefaultLocale string
-	TimeZone      string
-	Version       int32
-	CreatedBy     *uuid.UUID
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
+	ID                uuid.UUID
+	Name              string
+	DefaultLocale     string
+	TimeZone          string
+	Version           int32
+	CreatedBy         *uuid.UUID
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	PrimaryColor      pgtype.Text
+	UiRadius          string
+	UiFontSize        string
+	AppearanceVersion int32
 }
 
 type TenantAuthDomain struct {
