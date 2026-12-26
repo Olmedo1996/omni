@@ -82,6 +82,18 @@ function Bubble({ m }: { m: Message }) {
   return (
     <li class={mine ? 'msg mine' : 'msg'}>
       {!mine && <span class="msg-name">{who}</span>}
+      {m.quote && (
+        <div class="quote">
+          {m.quote.available ? (
+            <>
+              <span class="quote-who">{m.quote.from === 'visitor' ? t('chat.you') : t('chat.agent')}</span>
+              <span>{m.quote.excerpt || t('chat.quoteFile')}</span>
+            </>
+          ) : (
+            <span>{t('chat.quoteUnavailable')}</span>
+          )}
+        </div>
+      )}
       <Files files={m.files} />
       {(m.body || m.files.length === 0) && (
         <div class="bubble">

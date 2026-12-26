@@ -77,6 +77,14 @@ export class UnknownTeamError extends Error {
   }
 }
 
+/** The quoted message is not in the conversation, or a message quotes a note (422 reply_to_not_found, spec 0055). */
+export class ReplyToNotFoundError extends Error {
+  constructor() {
+    super('reply_to_not_found');
+    this.name = 'ReplyToNotFoundError';
+  }
+}
+
 /** The contact has not written within the channel's window: only a template can go (422 reply_window_closed). */
 export class ReplyWindowClosedError extends Error {
   constructor() {

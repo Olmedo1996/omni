@@ -148,6 +148,17 @@ type Message struct {
 	Attachments []File
 	// Reactions are the contact's and the company's (spec 0045), never the team's own.
 	Reactions []Reaction
+	// Quote is the message this one quotes (spec 0055), nil for none.
+	Quote *Quote
+}
+
+// Quote is a quoted message as the visitor sees it: whose it is and the start of its text.
+// Available is false when omni does not have it.
+type Quote struct {
+	MessageID *uuid.UUID
+	Available bool
+	Visitor   bool
+	Excerpt   string
 }
 
 // Reaction is an emoji on a message as the visitor sees it: theirs (Visitor) or the company's.
@@ -172,6 +183,8 @@ type Incoming struct {
 	ProviderID, Body                    string
 	// Files are the visitor's uploads to send with it, in order.
 	Files []uuid.UUID
+	// ReplyTo is the message of the conversation the visitor quoted (spec 0055), nil for none.
+	ReplyTo *uuid.UUID
 }
 
 // Conversations are what the widget needs of conversations, in the transaction of ctx.

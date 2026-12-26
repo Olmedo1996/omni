@@ -184,6 +184,11 @@ func toMessage(m conversations.Message) app.Message {
 			out.Reactions = append(out.Reactions, app.Reaction{Emoji: r.Emoji})
 		}
 	}
+	if q := m.Quote; q != nil {
+		out.Quote = &app.Quote{
+			MessageID: q.ID, Available: q.Available, Visitor: q.Direction == conversations.DirectionIncoming, Excerpt: q.Excerpt,
+		}
+	}
 	for _, a := range m.Attachments {
 		out.Attachments = append(out.Attachments, app.File{
 			ID: a.ID, Kind: a.Kind, Filename: a.Filename, ContentType: a.ContentType, Size: a.Size,
@@ -211,7 +216,7 @@ func (a conversationsAdapter) Latest(ctx context.Context, inbox, contact uuid.UU
 func (a conversationsAdapter) Record(ctx context.Context, in app.Incoming) (app.Message, uuid.UUID, bool, error) {
 	m, created, err := a.m.RecordIncoming(ctx, conversations.IncomingMessage{
 		Inbox: in.Inbox, Contact: in.Contact, Connection: in.Connection, ProviderMessageID: in.ProviderID, Body: in.Body,
-		Uploads: in.Files, Visitor: in.Visitor,
+		Uploads: in.Files, Visitor: in.Visitor, ReplyTo: in.ReplyTo,
 	})
 	if errors.Is(err, conversations.ErrAttachmentNotAvailable) {
 		return app.Message{}, uuid.Nil, false, domain.ErrAttachmentNotAvailable

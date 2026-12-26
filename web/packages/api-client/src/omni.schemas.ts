@@ -1471,6 +1471,8 @@ export interface ChannelFeatures {
   email?: boolean;
   /** Spec 0045. The contact sees the company's reactions to its messages and reacts itself. Absent on other channels, where reactions stay with the team. */
   reactions?: boolean;
+  /** Spec 0055. The contact sees which message a reply answers. Absent on other channels, where a quote stays in omni and the contact gets the text alone. */
+  quote?: boolean;
   /** Spec 0045. How many days old a message of the contact can be to take a reaction; absent when unlimited. */
   reaction_max_age_days?: number;
 }
@@ -2335,6 +2337,8 @@ export interface SendMessageRequest {
      */
   last_seen_seq?: number;
   email?: EmailReplyOptions;
+  /** Spec 0055. The message of this conversation the new one answers. A message to the contact cannot quote an internal note; a message of another conversation, or a note quoted by a message, is a 422 reply_to_not_found. */
+  reply_to_message_id?: string;
 }
 
 export type MessageDirection = typeof MessageDirection[keyof typeof MessageDirection];
@@ -2468,6 +2472,45 @@ export interface MessageReaction {
   failure_code?: string;
 }
 
+export type MessageQuoteSenderType = typeof MessageQuoteSenderType[keyof typeof MessageQuoteSenderType];
+
+
+export const MessageQuoteSenderType = {
+  contact: 'contact',
+  user: 'user',
+  system: 'system',
+  automation: 'automation',
+  assistant: 'assistant',
+  channel: 'channel',
+} as const;
+
+export type MessageQuoteDirection = typeof MessageQuoteDirection[keyof typeof MessageQuoteDirection];
+
+
+export const MessageQuoteDirection = {
+  incoming: 'incoming',
+  outgoing: 'outgoing',
+} as const;
+
+/**
+ * The message a message quotes, as the quote shows it (spec 0055). available is false when omni does not have it (another chat, or one before the inbox existed); then only available comes.
+ */
+export interface MessageQuote {
+  available: boolean;
+  message_id?: string;
+  sender_type?: MessageQuoteSenderType;
+  sender_id?: string;
+  /** The rule that sent it (sender_type automation). */
+  sender_label?: string;
+  direction?: MessageQuoteDirection;
+  content_type?: string;
+  /**
+     * The start of its text, on one line; empty for a file without caption.
+     * @maxLength 140
+     */
+  excerpt?: string;
+}
+
 export interface Message {
   format: BodyFormat;
   id: string;
@@ -2506,6 +2549,8 @@ export interface Message {
   email?: MessageEmail | null;
   /** Spec 0045. The reactions shown on the message, oldest first. */
   reactions?: MessageReaction[];
+  /** Spec 0055. The message this one quotes; absent when it quotes none. */
+  reply_to?: MessageQuote | null;
   created_at: string;
 }
 

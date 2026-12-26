@@ -29,6 +29,7 @@ func toMessage(m sqlcgen.Message) domain.Message {
 		Delivery: domain.Delivery(m.DeliveryStatus), FailureCode: m.FailureCode, CreatedAt: m.CreatedAt, UpdatedAt: m.UpdatedAt,
 		ContentType: m.ContentType, TemplateName: m.TemplateName, TemplateLanguage: m.TemplateLanguage,
 		PricingCategory: m.PricingCategory, MentionIDs: m.MentionIds, SenderLabel: m.SenderLabel,
+		ReplyToID: m.ReplyToMessageID, ReplyToProviderID: m.ReplyToProviderID,
 	}
 	if m.Billable.Valid {
 		b := m.Billable.Bool
@@ -89,6 +90,7 @@ func (Messages) Insert(ctx context.Context, m domain.Message) (domain.Message, e
 		TemplateLanguage: m.TemplateLanguage, TemplateVariables: vars, Now: m.CreatedAt,
 		LocationLatitude: lat, LocationLongitude: lng, LocationName: name, LocationAddress: addr,
 		MentionIds: m.MentionIDs, SenderLabel: m.SenderLabel, Format: string(m.Format.OrText()),
+		ReplyToMessageID: m.ReplyToID, ReplyToProviderID: m.ReplyToProviderID,
 	})
 	if err != nil {
 		return domain.Message{}, fmt.Errorf("conversations: insert message: %w", err)
@@ -349,4 +351,28 @@ func (Messages) LastTeamMessageAt(ctx context.Context, conversation uuid.UUID) (
 		return nil, fmt.Errorf("conversations: last team message: %w", err)
 	}
 	return &t, nil
+}
+
+// Quoted implements app.MessageRepository.
+func (Messages) Quoted(ctx context.Context, ids []uuid.UUID) ([]domain.Message, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer cancel()
+	rows, err := q.QuotedMessages(ctx, sqlcgen.QuotedMessagesParams{TenantID: tenant, Ids: ids})
+	if err != nil {
+		return nil, fmt.Errorf("conversations: quoted messages: %w", err)
+	}
+	out := make([]domain.Message, len(rows))
+	for i, r := range rows {
+		out[i] = domain.Message{
+			ID: r.ID, ConversationID: r.ConversationID, Kind: domain.MessageKind(r.Kind), Direction: domain.Direction(r.Direction),
+			SenderType: r.SenderType, SenderID: r.SenderID, SenderLabel: r.SenderLabel, Body: r.Body, ContentType: r.ContentType,
+		}
+	}
+	return out, nil
 }

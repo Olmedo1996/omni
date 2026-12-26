@@ -806,6 +806,8 @@ type Message struct {
 	MentionIds        []uuid.UUID
 	SenderLabel       *string
 	Format            string
+	ReplyToMessageID  *uuid.UUID
+	ReplyToProviderID *string
 }
 
 type MessageEmail struct {

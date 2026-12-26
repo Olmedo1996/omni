@@ -187,6 +187,10 @@ type message struct {
 	Button struct {
 		Text string `json:"text"`
 	} `json:"button"`
+	// Context: the contact answered the message ID (spec 0055); a forward carries none.
+	Context *struct {
+		ID string `json:"id"`
+	} `json:"context"`
 	// Reaction: the contact reacted to MessageID; no Emoji means it removed it (spec 0045).
 	Reaction struct {
 		MessageID string `json:"message_id"`
@@ -308,6 +312,9 @@ func messageEvent(m message, account string, names, bsuids map[string]string) (c
 	}
 	if IsPhoneID(m.From) {
 		ev.ContactPhone = "+" + m.From
+	}
+	if m.Context != nil {
+		ev.ReplyTo = m.Context.ID
 	}
 	if n := names[ref]; n != "" {
 		ev.ContactName = clip(n, 200)

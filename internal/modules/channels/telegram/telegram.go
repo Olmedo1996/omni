@@ -67,7 +67,7 @@ func (Provider) Capabilities() integrations.Capabilities {
 	return integrations.Capabilities{
 		MaxTextLength: MaxTextLen, WebhookRegistration: true,
 		FileFits: func(_ string, size int64) bool { return Fits(size) }, MaxDownloadBytes: MaxDownloadBytes,
-		Reactions: true,
+		Reactions: true, Quote: true,
 	}
 }
 

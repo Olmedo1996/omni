@@ -82,15 +82,18 @@ func conversationsModule() Module {
 				Plain: map[string]string{"before_seq": "10", "limit": "10"}},
 			bulkOperation(conv, team),
 			{ID: "sendConversationMessage", Class: Tenant, PathIDs: map[string]Ref{"id": conv},
-				BodyIDs: map[string]Ref{"attachment_ids[]": upload, "mention_ids[]": Ref(func(c Company) uuid.UUID { return c.AgentID })},
+				BodyIDs: map[string]Ref{"attachment_ids[]": upload, "mention_ids[]": Ref(func(c Company) uuid.UUID { return c.AgentID }),
+					"reply_to_message_id": Ref(func(c Company) uuid.UUID { return c.MessageID })},
 				Body: func(Company) map[string]any {
 					return map[string]any{"kind": "note", "body": "internal", "client_message_id": "iso-note"}
 				},
 				// A file of another company is answered like one that does not exist (spec 0029).
-				// A person of another company cannot be mentioned (spec 0030).
+				// A person of another company cannot be mentioned (spec 0030), nor a message quoted.
 				Rejections: map[string]Rejection{
 					"attachment_ids[]": {Status: http.StatusConflict, Code: "attachment_not_available"},
 					"mention_ids[]":    {Status: http.StatusUnprocessableEntity, Code: "invalid_mention"},
+					// A message of another company is not in the conversation (spec 0055).
+					"reply_to_message_id": {Status: http.StatusUnprocessableEntity, Code: "reply_to_not_found"},
 				}},
 		},
 		Jobs: []Job{

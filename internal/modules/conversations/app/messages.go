@@ -59,6 +59,8 @@ type MessageRepository interface {
 	EmailHTML(ctx context.Context, messageID uuid.UUID) (uuid.UUID, string, bool, error)
 	// LastIncomingEmail returns the contact's latest mail of a conversation.
 	LastIncomingEmail(ctx context.Context, conversation uuid.UUID) (ParentEmail, error)
+	// Quoted returns, of the messages of ids, who wrote them and their text (spec 0055).
+	Quoted(ctx context.Context, ids []uuid.UUID) ([]domain.Message, error)
 }
 
 // Enqueuer queues the delivery of a message in the transaction of ctx.
@@ -75,6 +77,9 @@ type DeliveryRequest struct {
 	Format domain.BodyFormat
 	// ContactRef is the contact's id at the provider (the identity it wrote from last).
 	ContactRef string
+	// ReplyToRef is the provider's id of the message this one quotes (spec 0055), empty for
+	// none or when the quoted one never went through this connection.
+	ReplyToRef string
 	// Template is set when the message is a provider template (spec 0020).
 	Template *TemplateRef
 	// Files of the message in order (spec 0029). One already sent has its provider id.
@@ -120,6 +125,8 @@ type SendInput struct {
 	MentionIDs []uuid.UUID
 	// Email sets CC, BCC, subject and quoting of a reply in an email inbox (spec 0035).
 	Email *EmailInput
+	// ReplyTo is the message of the conversation this one quotes (spec 0055), nil for none.
+	ReplyTo *uuid.UUID
 	// survey: the satisfaction survey of a resolution (spec 0042), the one message that goes
 	// to a resolved conversation. Only SendSurvey sets it.
 	survey bool
@@ -219,6 +226,15 @@ func (s *Service) Send(ctx context.Context, conversation uuid.UUID, in SendInput
 		if err != nil {
 			return err
 		}
+		if in.ReplyTo != nil {
+			q, err := s.d.Messages.Get(ctx, *in.ReplyTo)
+			if errors.Is(err, domain.ErrNotFound) || (err == nil && !domain.CanQuote(in.Kind, q, conversation)) {
+				return domain.ErrReplyToNotFound
+			}
+			if err != nil {
+				return err
+			}
+		}
 		mentions := domain.Mentions(in.MentionIDs, a.UserID)
 		if err := s.checkMentions(ctx, c, mentions); err != nil {
 			return err
@@ -228,7 +244,7 @@ func (s *Service) Send(ctx context.Context, conversation uuid.UUID, in SendInput
 		msg := domain.Message{
 			ID: s.d.IDs.New(), ConversationID: conversation, Seq: seq, Direction: domain.DirectionOutgoing, Kind: in.Kind,
 			Body: body, Format: in.Format.OrText(), SenderType: who.Type, SenderID: who.ID, SenderLabel: who.Label, ClientMessageID: &cid, Delivery: delivery,
-			CreatedAt: now, UpdatedAt: now, MentionIDs: mentions,
+			CreatedAt: now, UpdatedAt: now, MentionIDs: mentions, ReplyToID: in.ReplyTo,
 		}
 		if t := in.Template; t != nil {
 			name, lang := t.Name, t.Language
@@ -239,7 +255,7 @@ func (s *Service) Send(ctx context.Context, conversation uuid.UUID, in SendInput
 			return err
 		}
 		if caps != nil && caps.Email {
-			e, err := s.emailOf(ctx, conversation, in.Email)
+			e, err := s.emailOf(ctx, conversation, in.Email, in.ReplyTo)
 			if err != nil {
 				return err
 			}
@@ -450,6 +466,11 @@ type IncomingMessage struct {
 	// Email is the mail side of a message of an email inbox (spec 0035), nil otherwise. An
 	// automatic reply or a bounce triggers no automation rule.
 	Email *domain.MessageEmail
+	// ReplyToProviderID is the provider's id of the message the contact quoted (spec 0055),
+	// empty for none; ReplyTo is the quoted message itself when the sender names it by omni's
+	// id (a web widget visitor).
+	ReplyToProviderID string
+	ReplyTo           *uuid.UUID
 }
 
 // RecordIncoming stores a message of the contact in its conversation (found, reopened or
@@ -508,13 +529,17 @@ func (s *Service) RecordIncoming(ctx context.Context, in IncomingMessage) (domai
 	if err != nil {
 		return domain.Message{}, false, err
 	}
+	replyTo, replyRef, err := s.incomingQuote(ctx, o.Conversation.ID, in)
+	if err != nil {
+		return domain.Message{}, false, err
+	}
 	cid, pid := in.Contact, in.ProviderMessageID
 	conn := in.Connection
 	m, err := s.d.Messages.Insert(ctx, domain.Message{
 		ID: s.d.IDs.New(), ConversationID: o.Conversation.ID, Seq: seq, Direction: domain.DirectionIncoming,
 		Kind: domain.KindMessage, Body: in.Body, Format: domain.FormatText, SenderType: domain.ActorContact, SenderID: &cid,
 		ConnectionID: &conn, ProviderMessageID: &pid, Delivery: domain.DeliveryNone, ContentType: in.ContentType,
-		Location: in.Location, CreatedAt: now, UpdatedAt: now,
+		Location: in.Location, CreatedAt: now, UpdatedAt: now, ReplyToID: replyTo, ReplyToProviderID: replyRef,
 	})
 	if err != nil {
 		return domain.Message{}, false, err
@@ -536,7 +561,49 @@ func (s *Service) RecordIncoming(ctx context.Context, in IncomingMessage) (domai
 	if err := s.d.Repo.SetLastMessage(ctx, o.Conversation.ID, domain.MessagePreview(m.Body, m.ContentType), string(domain.DirectionIncoming), false, now); err != nil {
 		return domain.Message{}, false, err
 	}
+	if m.ReplyToID != nil || m.ReplyToProviderID != nil {
+		list := []domain.Message{m}
+		if err := s.withQuotes(ctx, list); err != nil {
+			return domain.Message{}, false, err
+		}
+		m = list[0]
+	}
 	return m, true, s.announce(ctx, NoticeMessageCreated, o.Conversation, &m)
+}
+
+// incomingQuote resolves what a message of the contact quotes (spec 0055 §4): the quoted
+// message when it is in the conversation, and the provider's id of it. A quote of a note
+// or of another conversation is dropped: the contact cannot have seen it.
+func (s *Service) incomingQuote(ctx context.Context, conversation uuid.UUID, in IncomingMessage) (*uuid.UUID, *string, error) {
+	if in.ReplyTo != nil {
+		q, err := s.d.Messages.Get(ctx, *in.ReplyTo)
+		switch {
+		case errors.Is(err, domain.ErrNotFound):
+			return nil, nil, nil
+		case err != nil:
+			return nil, nil, err
+		case !domain.CanQuote(domain.KindMessage, q, conversation):
+			return nil, nil, nil
+		}
+		id := q.ID
+		return &id, nil, nil
+	}
+	ref := in.ReplyToProviderID
+	if ref == "" || len(ref) > domain.MaxProviderIDLen {
+		return nil, nil, nil
+	}
+	q, err := s.d.Messages.ByProviderID(ctx, in.Connection, ref)
+	switch {
+	case errors.Is(err, domain.ErrNotFound):
+		return nil, &ref, nil
+	case err != nil:
+		return nil, nil, err
+	case !domain.CanQuote(domain.KindMessage, q, conversation):
+		return nil, &ref, nil
+	}
+	// Both are kept: the quote still says what it was if the quoted message is deleted.
+	id := q.ID
+	return &id, &ref, nil
 }
 
 // DeliveryReport is a delivery state a provider reported for a message omni sent.
@@ -627,6 +694,17 @@ func (s *Service) Deliver(ctx context.Context, tenantID, messageID uuid.UUID) er
 				if req.HumanAgent, err = s.humanAgent(ctx, c.InboxID, caps); err != nil {
 					return err
 				}
+			}
+		}
+		if m.ReplyToID != nil {
+			// The channel shows the quote only when the quoted message has its id there.
+			q, err := s.d.Messages.Get(ctx, *m.ReplyToID)
+			switch {
+			case errors.Is(err, domain.ErrNotFound):
+			case err != nil:
+				return err
+			case q.ProviderMessageID != nil && q.ConnectionID != nil && *q.ConnectionID == conn:
+				req.ReplyToRef = *q.ProviderMessageID
 			}
 		}
 		if m.ContentType == domain.ContentTemplate && m.TemplateName != nil && m.TemplateLanguage != nil {

@@ -25,6 +25,16 @@ export interface ApiMessage {
   attachments?: ApiFile[];
   /** Reactions to the message (spec 0045): the visitor's own and the company's. */
   reactions?: ApiReaction[];
+  /** The message this one answers (spec 0055); available false when it is gone. */
+  reply_to?: ApiQuote;
+}
+
+/** A quoted message, seen from the visitor's side (spec 0055). */
+export interface ApiQuote {
+  available: boolean;
+  message_id?: string;
+  from?: 'visitor' | 'agent';
+  excerpt?: string;
 }
 
 /** One reaction to a message, seen from the visitor's side (spec 0045). */

@@ -2,6 +2,7 @@ package telegram
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"mime"
@@ -141,6 +142,12 @@ func (s Sender) SendFile(ctx context.Context, contactRef string, f channels.Outb
 		err := writeFile(form, contactRef, field, caption, f)
 		if err == nil && s.HTML && strings.TrimSpace(caption) != "" {
 			err = form.WriteField("parse_mode", "HTML")
+		}
+		if r := s.replyTo(contactRef); err == nil && r != nil {
+			var b []byte
+			if b, err = json.Marshal(r); err == nil {
+				err = form.WriteField("reply_parameters", string(b))
+			}
 		}
 		if err == nil {
 			err = form.Close()

@@ -26,6 +26,23 @@ type Sender struct {
 	// HTML sends text and captions with parse_mode HTML (spec 0039): the caller passes the
 	// subset of HTML the Bot API reads, with everything else escaped.
 	HTML bool
+	// ReplyTo is the omni ref ("chat:message") of the message a text or a file answers (spec
+	// 0055); a message of another chat is not quoted. Empty quotes nothing.
+	ReplyTo string
+}
+
+// replyTo is the Bot API reply_parameters for ReplyTo in chat, or nil. A quoted message
+// Telegram no longer has still sends the text (allow_sending_without_reply).
+func (s Sender) replyTo(chat string) map[string]any {
+	c, m, ok := strings.Cut(s.ReplyTo, ":")
+	if !ok || c != chat {
+		return nil
+	}
+	id, err := strconv.ParseInt(m, 10, 64)
+	if err != nil || id <= 0 {
+		return nil
+	}
+	return map[string]any{"message_id": id, "allow_sending_without_reply": true}
 }
 
 type sentMessage struct {
@@ -58,6 +75,9 @@ func (s Sender) SendText(ctx context.Context, contactRef, text string) (_ string
 	}
 	if s.HTML {
 		body["parse_mode"] = "HTML"
+	}
+	if r := s.replyTo(contactRef); r != nil {
+		body["reply_parameters"] = r
 	}
 	var out sentMessage
 	if err := s.API.call(ctx, s.Token, "sendMessage", body, &out, true); err != nil {

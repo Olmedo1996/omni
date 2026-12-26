@@ -113,6 +113,7 @@ func ToHTTP(err error) error {
 		{domain.ErrInvalidMention, http.StatusUnprocessableEntity, "invalid_mention", "A note may mention at most 10 people who can see the conversation; other messages mention nobody."},
 		{domain.ErrInvalidReaction, http.StatusUnprocessableEntity, "invalid_reaction", "A reaction is one emoji."},
 		{domain.ErrEmailFieldsNotAllowed, http.StatusUnprocessableEntity, "email_fields_not_allowed", "CC, BCC and subject are only for replies in an email inbox."},
+		{domain.ErrReplyToNotFound, http.StatusUnprocessableEntity, "reply_to_not_found", "The quoted message is not in this conversation."},
 	} {
 		if errors.Is(err, m.err) {
 			e := httpx.NewError(m.status, m.code, m.detail)
@@ -197,6 +198,10 @@ func toConversation(v app.View) Conversation {
 		if c.Email {
 			email := true
 			out.Channel.Email = &email
+		}
+		if c.Quote {
+			quote := true
+			out.Channel.Quote = &quote
 		}
 		if c.Reactions {
 			reactions := true
@@ -437,8 +442,23 @@ func toMessage(m domain.Message) Message {
 		CreatedAt: m.CreatedAt, ContentType: MessageContentType(content), TemplateName: m.TemplateName,
 		TemplateLanguage: m.TemplateLanguage, Attachments: toAttachments(m.Attachments), Location: toLocation(m.Location),
 		MentionIds: toMentions(m.MentionIDs), SenderLabel: m.SenderLabel, Email: toMessageEmail(m.Email),
-		Reactions: toReactions(m.Reactions),
+		Reactions: toReactions(m.Reactions), ReplyTo: toQuote(m.Quote),
 	}
+}
+
+// toQuote is nil when the message quotes nothing (spec 0055).
+func toQuote(q *domain.Quote) *MessageQuote {
+	if q == nil {
+		return nil
+	}
+	out := &MessageQuote{Available: q.Available}
+	if !q.Available {
+		return out
+	}
+	st, dir, ct, ex := MessageQuoteSenderType(q.SenderType), MessageQuoteDirection(q.Direction), q.ContentType, q.Excerpt
+	out.MessageId, out.SenderType, out.SenderId, out.SenderLabel = q.ID, &st, q.SenderID, q.SenderLabel
+	out.Direction, out.ContentType, out.Excerpt = &dir, &ct, &ex
+	return out
 }
 
 // toReactions is nil for none, so a message without reactions leaves the field out.
@@ -551,7 +571,7 @@ func (s *Server) SendConversationMessage(ctx context.Context, req SendConversati
 	}
 	in := app.SendInput{
 		Kind: domain.MessageKind(req.Body.Kind), Body: deref(req.Body.Body), ClientMessageID: req.Body.ClientMessageId,
-		LastSeenSeq: req.Body.LastSeenSeq,
+		LastSeenSeq: req.Body.LastSeenSeq, ReplyTo: req.Body.ReplyToMessageId,
 	}
 	if req.Body.Format != nil {
 		in.Format = domain.BodyFormat(*req.Body.Format)

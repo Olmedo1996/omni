@@ -228,6 +228,8 @@ type SendInput struct {
 	// Files are the visitor's uploads to send with the message (spec 0029); the text may
 	// then be empty.
 	Files []uuid.UUID
+	// ReplyTo is the message of the conversation the visitor quotes (spec 0055).
+	ReplyTo *uuid.UUID
 }
 
 // Sent is the answer to a message. Ignored: the contact is blocked and the message was
@@ -277,6 +279,7 @@ func (s *Service) Send(ctx context.Context, c Caller, in SendInput) (Sent, error
 		m, conv, created, err := s.d.Conversations.Record(ctx, Incoming{
 			Inbox: sc.inbox.ID, Contact: contact.ID, Connection: sc.widget.ConnectionID, Visitor: sc.visitor.ID,
 			ProviderID: domain.ProviderMessageID(sc.visitor.ID, in.ClientMessageID), Body: body, Files: in.Files,
+			ReplyTo: in.ReplyTo,
 		})
 		if err != nil {
 			return err

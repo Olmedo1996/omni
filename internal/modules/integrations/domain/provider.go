@@ -266,6 +266,9 @@ type Capabilities struct {
 	// answer when the inbox turns the human agent tag on (Meta's HUMAN_AGENT, spec 0051
 	// §5.2); 0 means the channel has none.
 	HumanAgentWindow time.Duration
+	// Quote: the contact sees which message a reply answers (spec 0055). Without it a quote
+	// stays in omni and the contact gets the text alone.
+	Quote bool
 }
 
 // WebhookRegistrar is implemented by a provider whose webhook omni registers through the

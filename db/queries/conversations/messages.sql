@@ -15,12 +15,14 @@ RETURNING last_seq;
 INSERT INTO messages (id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, sender_label,
                       client_message_id, connection_id, provider_message_id, delivery_status,
                       content_type, template_name, template_language, template_variables,
-                      location_latitude, location_longitude, location_name, location_address, mention_ids, format, created_at, updated_at)
+                      location_latitude, location_longitude, location_name, location_address, mention_ids, format,
+                      reply_to_message_id, reply_to_provider_id, created_at, updated_at)
 VALUES (@id, @tenant_id, @conversation_id, @seq, @direction, @kind, @body, @sender_type, @sender_id, sqlc.narg(sender_label)::text,
         @client_message_id, @connection_id, @provider_message_id, @delivery_status,
         @content_type, @template_name, @template_language, @template_variables,
         sqlc.narg(location_latitude)::double precision, sqlc.narg(location_longitude)::double precision,
-        sqlc.narg(location_name)::text, sqlc.narg(location_address)::text, sqlc.narg(mention_ids)::uuid[], @format, @now, @now)
+        sqlc.narg(location_name)::text, sqlc.narg(location_address)::text, sqlc.narg(mention_ids)::uuid[], @format,
+        sqlc.narg(reply_to_message_id)::uuid, sqlc.narg(reply_to_provider_id)::text, @now, @now)
 RETURNING *;
 
 -- name: MessageByClientID :one
@@ -177,3 +179,10 @@ UPDATE messages SET body = '', content_type = 'deleted',
 WHERE tenant_id = @tenant_id AND connection_id = @connection_id AND provider_message_id = @provider_message_id
   AND direction = 'incoming' AND content_type <> 'deleted'
 RETURNING *;
+
+-- name: QuotedMessages :many
+-- What the quotes of a page of messages show (spec 0055): who wrote the quoted message and
+-- its text. The excerpt is cut by the caller.
+SELECT id, conversation_id, kind, direction, sender_type, sender_id, sender_label, body, content_type
+FROM messages
+WHERE tenant_id = @tenant_id AND id = ANY(@ids::uuid[]);

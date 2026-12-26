@@ -168,6 +168,12 @@ ChannelFeatures:
         Spec 0045. The contact sees the company's reactions to its messages and reacts itself. Absent on other
         channels, where reactions stay with the team.
       x-omitempty: true
+    quote:
+      type: boolean
+      description: >-
+        Spec 0055. The contact sees which message a reply answers. Absent on other channels, where a quote stays in omni
+        and the contact gets the text alone.
+      x-omitempty: true
     reaction_max_age_days:
       type: integer
       description: Spec 0045. How many days old a message of the contact can be to take a reaction; absent when unlimited.
@@ -368,6 +374,12 @@ SendMessageRequest:
       description: Last contact message the composer had on screen; if the contact wrote after it the answer is 409 new_messages.
     email:
       $ref: '#/EmailReplyOptions'
+    reply_to_message_id:
+      type: string
+      format: uuid
+      description: >-
+        Spec 0055. The message of this conversation the new one answers. A message to the contact cannot quote an
+        internal note; a message of another conversation, or a note quoted by a message, is a 422 reply_to_not_found.
 TemplateToSend:
   type: object
   required: [name, language]
@@ -479,9 +491,52 @@ Message:
       description: Spec 0045. The reactions shown on the message, oldest first.
       items:
         $ref: '#/MessageReaction'
+    reply_to:
+      allOf:
+      - $ref: '#/MessageQuote'
+      nullable: true
+      x-omitempty: true
+      description: Spec 0055. The message this one quotes; absent when it quotes none.
     created_at:
       type: string
       format: date-time
+MessageQuote:
+  type: object
+  description: >-
+    The message a message quotes, as the quote shows it (spec 0055). available is false when omni does not have it
+    (another chat, or one before the inbox existed); then only available comes.
+  required: [available]
+  properties:
+    available:
+      type: boolean
+    message_id:
+      type: string
+      format: uuid
+      x-omitempty: true
+    sender_type:
+      type: string
+      enum: [contact, user, system, automation, assistant, channel]
+      x-omitempty: true
+    sender_id:
+      type: string
+      format: uuid
+      x-omitempty: true
+    sender_label:
+      type: string
+      x-omitempty: true
+      description: The rule that sent it (sender_type automation).
+    direction:
+      type: string
+      enum: [incoming, outgoing]
+      x-omitempty: true
+    content_type:
+      type: string
+      x-omitempty: true
+    excerpt:
+      type: string
+      maxLength: 140
+      x-omitempty: true
+      description: The start of its text, on one line; empty for a file without caption.
 MessageEmail:
   type: object
   description: >-

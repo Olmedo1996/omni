@@ -39,6 +39,16 @@ type Sender struct {
 	Graph         *Client
 	PhoneNumberID string
 	AccessToken   string
+	// ReplyTo is the wamid of the message a text or a file answers (spec 0055); the contact
+	// sees it quoted. Empty sends no context.
+	ReplyTo string
+}
+
+// quote adds the context of ReplyTo to a message.
+func (s Sender) quote(msg map[string]any) {
+	if s.ReplyTo != "" && len(s.ReplyTo) <= 255 {
+		msg["context"] = map[string]any{"message_id": s.ReplyTo}
+	}
 }
 
 type sendResponse struct {
@@ -89,6 +99,7 @@ func (s Sender) SendText(ctx context.Context, to, text string) (string, error) {
 	}
 	msg["type"] = "text"
 	msg["text"] = map[string]any{"body": text, "preview_url": false}
+	s.quote(msg)
 	return s.post(ctx, msg)
 }
 

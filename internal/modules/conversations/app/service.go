@@ -77,6 +77,8 @@ type ChannelCaps struct {
 	// HumanAgentWindow is how long a person may still answer with the human agent tag,
 	// when the inbox turns it on (spec 0051 §5.2); 0: the channel has none.
 	HumanAgentWindow time.Duration
+	// Quote: the contact sees which message a reply answers (spec 0055).
+	Quote bool
 }
 
 // HumanAgentInboxes is what an Inboxes may also answer: whether an inbox turned the human
