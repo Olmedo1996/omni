@@ -19,8 +19,6 @@ const ME = {
   time_zone: 'UTC',
   email_verified: true,
 };
-const BRUNO = '0193a6a4-0000-7000-8000-000000000002';
-const CARLA = '0193a6a4-0000-7000-8000-000000000003';
 const ACME = '0193a6a4-0000-7000-8000-00000000ac00';
 const conv = {
   id: 'k1',
