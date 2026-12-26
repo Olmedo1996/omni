@@ -178,7 +178,7 @@ func Excerpt(body string) string {
 	return strings.TrimRightFunc(string(r[:QuoteExcerptLen-1]), unicode.IsSpace) + "…"
 }
 
-// ErrReplyToNotFound: the quoted message is not a message of the conversation, or a message
+// ErrReplyToNotFound means the quoted message is not a message of the conversation, or a message
 // to the contact quotes an internal note (spec 0055 §7).
 var ErrReplyToNotFound = errors.New("conversations: the quoted message is not in the conversation")
 
