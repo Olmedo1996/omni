@@ -56,6 +56,9 @@ type Files interface {
 	Incoming(ctx context.Context, in IncomingFiles) error
 	// ForMessages returns the files of each message, in order.
 	ForMessages(ctx context.Context, tenant uuid.UUID, messages []uuid.UUID) (map[uuid.UUID][]File, error)
+	// RemoveForMessage deletes the files of a message the team took back (spec 0055); they
+	// leave the storage like every deleted file.
+	RemoveForMessage(ctx context.Context, tenant, message uuid.UUID) error
 }
 
 // UseFiles connects the attachments module (spec 0029).

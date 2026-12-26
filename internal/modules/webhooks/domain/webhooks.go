@@ -25,6 +25,8 @@ const (
 	EventConversationStatusChanged = "conversation.status_changed"
 	EventConversationAssigned      = "conversation.assigned"
 	EventMessageCreated            = "message.created"
+	EventMessageUpdated            = "message.updated" // spec 0055: edited by the team or the contact
+	EventMessageDeleted            = "message.deleted" // spec 0055: taken back by the team or the contact
 	EventContactCreated            = "contact.created"
 	EventContactUpdated            = "contact.updated"
 	EventCSATReceived              = "csat.received"
@@ -35,7 +37,7 @@ const (
 // Events are the events a webhook can subscribe to, in the order the panel shows them.
 var Events = []string{
 	EventConversationCreated, EventConversationStatusChanged, EventConversationAssigned, EventMessageCreated,
-	EventContactCreated, EventContactUpdated, EventCSATReceived,
+	EventMessageUpdated, EventMessageDeleted, EventContactCreated, EventContactUpdated, EventCSATReceived,
 }
 
 // Version is the version of the body (spec 0043 §5.7).

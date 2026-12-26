@@ -175,6 +175,7 @@ func toMessage(m conversations.Message) app.Message {
 	out := app.Message{
 		ID: m.ID, Seq: m.Seq, Incoming: m.Direction == conversations.DirectionIncoming, Body: body,
 		SenderID: m.SenderID, Delivery: string(m.Delivery), CreatedAt: m.CreatedAt,
+		Edited: m.EditedAt != nil, Deleted: m.DeletedAt != nil,
 	}
 	for _, r := range m.Reactions {
 		switch r.Actor {
@@ -186,7 +187,8 @@ func toMessage(m conversations.Message) app.Message {
 	}
 	if q := m.Quote; q != nil {
 		out.Quote = &app.Quote{
-			MessageID: q.ID, Available: q.Available, Visitor: q.Direction == conversations.DirectionIncoming, Excerpt: q.Excerpt,
+			MessageID: q.ID, Available: q.Available && q.ContentType != conversations.ContentDeleted,
+			Visitor: q.Direction == conversations.DirectionIncoming, Excerpt: q.Excerpt,
 		}
 	}
 	for _, a := range m.Attachments {

@@ -30,6 +30,8 @@ func toMessage(m sqlcgen.Message) domain.Message {
 		ContentType: m.ContentType, TemplateName: m.TemplateName, TemplateLanguage: m.TemplateLanguage,
 		PricingCategory: m.PricingCategory, MentionIDs: m.MentionIds, SenderLabel: m.SenderLabel,
 		ReplyToID: m.ReplyToMessageID, ReplyToProviderID: m.ReplyToProviderID,
+		EditVersion: m.EditVersion, EditedAt: m.EditedAt, DeletedAt: m.DeletedAt, DeletedBy: m.DeletedBy,
+		DeletedByContact: m.DeletedByContact,
 	}
 	if m.Billable.Valid {
 		b := m.Billable.Bool
@@ -266,13 +268,13 @@ func (Messages) ReplaceUnsupported(ctx context.Context, id uuid.UUID, body, cont
 }
 
 // MarkDeleted implements app.MessageRepository.
-func (Messages) MarkDeleted(ctx context.Context, connection uuid.UUID, providerID string, now time.Time) (domain.Message, bool, error) {
+func (Messages) MarkDeleted(ctx context.Context, id uuid.UUID, now time.Time) (domain.Message, bool, error) {
 	q, tenant, ctx, cancel, err := querier(ctx)
 	if err != nil {
 		return domain.Message{}, false, err
 	}
 	defer cancel()
-	row, err := q.MarkDeleted(ctx, sqlcgen.MarkDeletedParams{Now: now, TenantID: tenant, ConnectionID: &connection, ProviderMessageID: &providerID})
+	row, err := q.MarkDeleted(ctx, sqlcgen.MarkDeletedParams{Now: now, TenantID: tenant, ID: id})
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return domain.Message{}, false, nil
@@ -280,6 +282,88 @@ func (Messages) MarkDeleted(ctx context.Context, connection uuid.UUID, providerI
 		return domain.Message{}, false, fmt.Errorf("conversations: mark deleted: %w", err)
 	}
 	return toMessage(row), true, nil
+}
+
+// Lock implements app.MessageRepository.
+func (Messages) Lock(ctx context.Context, id uuid.UUID) (domain.Message, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return domain.Message{}, err
+	}
+	defer cancel()
+	row, err := q.LockMessage(ctx, sqlcgen.LockMessageParams{TenantID: tenant, ID: id})
+	return one(row, err, "lock message")
+}
+
+// Edit implements app.MessageRepository.
+func (Messages) Edit(ctx context.Context, id uuid.UUID, version int32, body string, format domain.BodyFormat, now time.Time) (domain.Message, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return domain.Message{}, err
+	}
+	defer cancel()
+	row, err := q.EditMessage(ctx, sqlcgen.EditMessageParams{
+		Body: body, Format: string(format.OrText()), Now: now, TenantID: tenant, ID: id, EditVersion: version,
+	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Message{}, domain.ErrVersionConflict
+	}
+	return one(row, err, "edit message")
+}
+
+// DeleteContent implements app.MessageRepository.
+func (Messages) DeleteContent(ctx context.Context, id uuid.UUID, by *uuid.UUID, now time.Time) (domain.Message, bool, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return domain.Message{}, false, err
+	}
+	defer cancel()
+	row, err := q.DeleteMessageContent(ctx, sqlcgen.DeleteMessageContentParams{Now: now, DeletedBy: by, TenantID: tenant, ID: id})
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return domain.Message{}, false, nil
+	case err != nil:
+		return domain.Message{}, false, fmt.Errorf("conversations: delete message: %w", err)
+	}
+	if err := q.DeleteMessageVersions(ctx, sqlcgen.DeleteMessageVersionsParams{TenantID: tenant, MessageID: id}); err != nil {
+		return domain.Message{}, false, fmt.Errorf("conversations: delete message versions: %w", err)
+	}
+	return toMessage(row), true, nil
+}
+
+// InsertVersion implements app.MessageRepository.
+func (Messages) InsertVersion(ctx context.Context, message uuid.UUID, v domain.Version) error {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return err
+	}
+	defer cancel()
+	err = q.InsertMessageVersion(ctx, sqlcgen.InsertMessageVersionParams{
+		ID: v.ID, TenantID: tenant, MessageID: message, Body: v.Body, Format: string(v.Format.OrText()),
+		Retracted: v.Retracted, Now: v.CreatedAt,
+	})
+	if err != nil {
+		return fmt.Errorf("conversations: insert message version: %w", err)
+	}
+	return nil
+}
+
+// Versions implements app.MessageRepository.
+func (Messages) Versions(ctx context.Context, message uuid.UUID, admin bool) ([]domain.Version, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer cancel()
+	rows, err := q.MessageVersions(ctx, sqlcgen.MessageVersionsParams{TenantID: tenant, MessageID: message, Admin: admin})
+	if err != nil {
+		return nil, fmt.Errorf("conversations: message versions: %w", err)
+	}
+	out := make([]domain.Version, len(rows))
+	for i, r := range rows {
+		out[i] = domain.Version{ID: r.ID, Body: r.Body, Format: domain.BodyFormat(r.Format), Retracted: r.Retracted, CreatedAt: r.CreatedAt}
+	}
+	return out, nil
 }
 
 // SetContentType implements app.MessageRepository.

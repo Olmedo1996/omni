@@ -85,6 +85,8 @@ const (
 	ConversationStatusChanged WebhookEvent = "conversation.status_changed"
 	CsatReceived              WebhookEvent = "csat.received"
 	MessageCreated            WebhookEvent = "message.created"
+	MessageDeleted            WebhookEvent = "message.deleted"
+	MessageUpdated            WebhookEvent = "message.updated"
 )
 
 // Valid indicates whether the value is a known member of the WebhookEvent enum.
@@ -103,6 +105,10 @@ func (e WebhookEvent) Valid() bool {
 	case CsatReceived:
 		return true
 	case MessageCreated:
+		return true
+	case MessageDeleted:
+		return true
+	case MessageUpdated:
 		return true
 	default:
 		return false

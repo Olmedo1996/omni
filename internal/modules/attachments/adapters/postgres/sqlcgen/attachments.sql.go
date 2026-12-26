@@ -22,6 +22,25 @@ func (q *Queries) DeleteDeletion(ctx context.Context, storageKey string) error {
 	return err
 }
 
+const deleteForMessage = `-- name: DeleteForMessage :execrows
+DELETE FROM attachments WHERE tenant_id = $1 AND message_id = $2
+`
+
+type DeleteForMessageParams struct {
+	TenantID  uuid.UUID
+	MessageID *uuid.UUID
+}
+
+// The files of a message the team took back (spec 0055); the trigger queues their removal
+// from the storage.
+func (q *Queries) DeleteForMessage(ctx context.Context, arg DeleteForMessageParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteForMessage, arg.TenantID, arg.MessageID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteUnsent = `-- name: DeleteUnsent :execrows
 DELETE FROM attachments
 WHERE id IN (SELECT u.id FROM attachments u
