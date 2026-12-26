@@ -163,7 +163,8 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		ReaderKey: cfg.RateLimitKey,
 	})
 	aim.UseKnowledge(kb.ForAI())
-	aim.UseAssistant(conv, aiJobs(infra.Jobs)) // spec 0048: the assistant that answers customers
+	aim.UseAssistant(conv, aiJobs(infra.Jobs))  // spec 0048: the assistant that answers customers
+	aim.UseFiles(att, conv, aiJobs(infra.Jobs)) // spec 0054: the transcription of audios
 	conv.UseAttributes(attr.Checker(), attr.Types(), limiter)
 	srch := search.New(search.Deps{Pool: pool, Logger: logger, Inboxes: inb, Limiter: limiter, Timeout: cfg.SearchTimeout})
 	rpt := analytics.New(analytics.Deps{Pool: pool, Logger: logger, Limiter: limiter})
@@ -505,6 +506,8 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	// processed here hand it messages too.
 	aiw.UseKnowledge(kbw.ForAI())
 	aiw.UseAssistant(conv, aiJobs(inserter))
+	// Spec 0054: the audios downloaded here are transcribed, and the transcriptions run here.
+	aiw.UseFiles(att, conv, aiJobs(inserter))
 	// Custom attributes (spec 0038): the cleaning of the values of deleted attributes.
 	attributes.New(attributes.Deps{
 		Pool: pool, Logger: logger, Tenancy: ten, Values: attributeValues{contacts: con, conversations: conv},

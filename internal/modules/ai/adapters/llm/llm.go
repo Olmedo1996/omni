@@ -10,8 +10,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
+	"mime/multipart"
 	"net"
 	"net/http"
+	"net/textproto"
 	"net/url"
 	"strings"
 	"syscall"
@@ -254,28 +257,34 @@ func (c *Client) Models(ctx context.Context, t app.Target) ([]string, error) {
 }
 
 func (c *Client) do(ctx context.Context, t app.Target, method, path string, in, out any) error {
-	base := t.Kind.BaseURL(t.BaseURL)
-	u, err := url.Parse(base + path)
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") {
-		return &domain.ProviderError{Reason: domain.ReasonUnavailable}
-	}
 	var body io.Reader
+	contentType := ""
 	if in != nil {
 		b, err := json.Marshal(in)
 		if err != nil {
 			return fmt.Errorf("ai: encode request: %w", err)
 		}
-		body = bytes.NewReader(b)
+		body, contentType = bytes.NewReader(b), "application/json"
 	}
-	ctx, cancel := context.WithTimeout(ctx, c.opts.Timeout)
+	return c.send(ctx, t, method, path, body, contentType, c.opts.Timeout, out)
+}
+
+// send makes one request to the provider and decodes its JSON answer into out.
+func (c *Client) send(ctx context.Context, t app.Target, method, path string, body io.Reader, contentType string, timeout time.Duration, out any) error {
+	base := t.Kind.BaseURL(t.BaseURL)
+	u, err := url.Parse(base + path)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") {
+		return &domain.ProviderError{Reason: domain.ReasonUnavailable}
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, method, u.String(), body)
 	if err != nil {
 		return &domain.ProviderError{Reason: domain.ReasonUnavailable}
 	}
 	req.Header.Set("Accept", "application/json")
-	if in != nil {
-		req.Header.Set("Content-Type", "application/json")
+	if contentType != "" {
+		req.Header.Set("Content-Type", contentType)
 	}
 	req.Header.Set("User-Agent", "omni")
 	if t.Kind == domain.KindAnthropic {
@@ -302,6 +311,62 @@ func (c *Client) do(ctx context.Context, t app.Target, method, path string, in, 
 		return &domain.ProviderError{Reason: domain.ReasonBadResponse}
 	}
 	return nil
+}
+
+// transcribeTimeout bounds a transcription: the upload of the audio and its decoding take
+// longer than a chat answer.
+func (c *Client) transcribeTimeout() time.Duration { return 4 * c.opts.Timeout }
+
+// Transcribe sends an audio to /audio/transcriptions, as OpenAI and those like it take it.
+// The seconds come from the provider when it says them (duration or usage.seconds).
+func (c *Client) Transcribe(ctx context.Context, t app.Target, f app.AudioFile) (app.Answer, error) {
+	if !t.Kind.Audio() {
+		return app.Answer{}, &domain.ProviderError{Reason: domain.ReasonModelNotFound}
+	}
+	var buf bytes.Buffer
+	w := multipart.NewWriter(&buf)
+	_ = w.WriteField("model", t.Model)
+	_ = w.WriteField("response_format", "json")
+	if f.Language != "" {
+		_ = w.WriteField("language", f.Language)
+	}
+	h := make(textproto.MIMEHeader)
+	name := f.Filename
+	if name == "" {
+		name = "audio"
+	}
+	h.Set("Content-Disposition", fmt.Sprintf(`form-data; name="file"; filename=%q`, name))
+	h.Set("Content-Type", f.ContentType)
+	part, err := w.CreatePart(h)
+	if err != nil {
+		return app.Answer{}, fmt.Errorf("ai: encode audio: %w", err)
+	}
+	if _, err := io.Copy(part, io.LimitReader(f.Body, domain.MaxAudioBytes+1)); err != nil {
+		return app.Answer{}, fmt.Errorf("ai: read audio: %w", err)
+	}
+	if err := w.Close(); err != nil {
+		return app.Answer{}, fmt.Errorf("ai: encode audio: %w", err)
+	}
+	var out struct {
+		Text     string   `json:"text"`
+		Language string   `json:"language"`
+		Duration *float64 `json:"duration"`
+		Usage    *struct {
+			Type    string   `json:"type"`
+			Seconds *float64 `json:"seconds"`
+		} `json:"usage"`
+	}
+	if err := c.send(ctx, t, http.MethodPost, "/audio/transcriptions", &buf, w.FormDataContentType(), c.transcribeTimeout(), &out); err != nil {
+		return app.Answer{}, err
+	}
+	a := app.Answer{Text: out.Text, Language: out.Language}
+	switch {
+	case out.Duration != nil && *out.Duration > 0:
+		a.AudioSeconds, a.Reported = int(math.Ceil(*out.Duration)), true
+	case out.Usage != nil && out.Usage.Seconds != nil && *out.Usage.Seconds > 0:
+		a.AudioSeconds, a.Reported = int(math.Ceil(*out.Usage.Seconds)), true
+	}
+	return a, nil
 }
 
 func transportError(ctx context.Context, err error) error {

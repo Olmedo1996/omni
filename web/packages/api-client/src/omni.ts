@@ -22,6 +22,9 @@ import type {
   AIPromptList,
   AIProvider,
   AIProviderList,
+  AIReading,
+  AIReadingList,
+  AIReadingRequest,
   AIReply,
   AIRewriteRequest,
   AISettings,
@@ -15698,6 +15701,130 @@ export const aiCopilotClear = async (id: string, options?: Parameters<typeof cus
     method: 'DELETE'
 
 
+  }
+);}
+
+
+
+export type listConversationReadingsResponse200 = {
+  data: AIReadingList
+  status: 200
+}
+
+export type listConversationReadingsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listConversationReadingsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listConversationReadingsResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type listConversationReadingsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listConversationReadingsResponseSuccess = (listConversationReadingsResponse200) & {
+  headers: Headers;
+};
+export type listConversationReadingsResponseError = (listConversationReadingsResponse401 | listConversationReadingsResponse403 | listConversationReadingsResponse404 | listConversationReadingsResponse409) & {
+  headers: Headers;
+};
+
+export type listConversationReadingsResponse = (listConversationReadingsResponseSuccess | listConversationReadingsResponseError)
+
+export const getListConversationReadingsUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/ai/readings`
+}
+
+/**
+ * Spec 0054: the transcriptions of its audios, with where each stands. Any person who can see the conversation.
+ * @summary What the AI read from the files of a conversation
+ */
+export const listConversationReadings = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<listConversationReadingsResponse> => {
+
+  return customFetch<listConversationReadingsResponse>(getListConversationReadingsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type requestAttachmentReadingResponse202 = {
+  data: AIReading
+  status: 202
+}
+
+export type requestAttachmentReadingResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type requestAttachmentReadingResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type requestAttachmentReadingResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type requestAttachmentReadingResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type requestAttachmentReadingResponse422 = {
+  data: Problem
+  status: 422
+}
+
+export type requestAttachmentReadingResponseSuccess = (requestAttachmentReadingResponse202) & {
+  headers: Headers;
+};
+export type requestAttachmentReadingResponseError = (requestAttachmentReadingResponse401 | requestAttachmentReadingResponse403 | requestAttachmentReadingResponse404 | requestAttachmentReadingResponse409 | requestAttachmentReadingResponse422) & {
+  headers: Headers;
+};
+
+export type requestAttachmentReadingResponse = (requestAttachmentReadingResponseSuccess | requestAttachmentReadingResponseError)
+
+export const getRequestAttachmentReadingUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/attachments/${id}/reading`
+}
+
+/**
+ * Spec 0054: queues the transcription of an audio of a conversation the person may write in, or again one that failed. A file already transcribed or in progress stays as it is. Requires X-CSRF-Token.
+ * @summary Transcribe a file with AI
+ */
+export const requestAttachmentReading = async (id: string,
+    aIReadingRequest: AIReadingRequest, options?: Parameters<typeof customFetch>[1]): Promise<requestAttachmentReadingResponse> => {
+
+  return customFetch<requestAttachmentReadingResponse>(getRequestAttachmentReadingUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(aIReadingRequest)
   }
 );}
 

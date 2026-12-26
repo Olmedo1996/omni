@@ -844,3 +844,73 @@ assistantTest:
               $ref: ../schemas/problem.yaml#/Problem
       '424':
         $ref: ../responses/errors.yaml#/AIUnavailable
+readings:
+  get:
+    operationId: listConversationReadings
+    summary: What the AI read from the files of a conversation
+    description: 'Spec 0054: the transcriptions of its audios, with where each stands. Any person who can see the conversation.'
+    tags:
+    - ai
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The readings, oldest first.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AIReadingList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+attachmentReading:
+  post:
+    operationId: requestAttachmentReading
+    summary: Transcribe a file with AI
+    description: 'Spec 0054: queues the transcription of an audio of a conversation the person may write in, or again one that failed. A file already transcribed or in progress stays as it is. Requires X-CSRF-Token.'
+    tags:
+    - ai
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/ai.yaml#/AIReadingRequest
+    responses:
+      '202':
+        description: The reading, as it stands now.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/ai.yaml#/AIReading
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        description: The file is not an audio or is not ready (validation_failed), the feature has no model (ai_not_configured) or the AI is off (ai_disabled).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem

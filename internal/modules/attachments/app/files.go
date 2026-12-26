@@ -127,7 +127,18 @@ func (s *Service) Link(ctx context.Context, in LinkInput) ([]domain.Attachment, 
 	if len(got) != len(in.IDs) {
 		return nil, domain.ErrNotAvailable
 	}
-	return s.d.Repo.ListByMessages(ctx, in.TenantID, []uuid.UUID{in.MessageID})
+	out, err := s.d.Repo.ListByMessages(ctx, in.TenantID, []uuid.UUID{in.MessageID})
+	if err != nil || s.d.Ready == nil {
+		return out, err
+	}
+	for _, a := range out {
+		if a.Status == domain.StatusReady {
+			if err := s.d.Ready(ctx, a); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return out, nil
 }
 
 // IncomingFile is a file a customer sent through a provider.
@@ -272,6 +283,11 @@ func (s *Service) Open(ctx context.Context, tenant, id uuid.UUID, rng string, ch
 	}
 	c.Object = &o
 	return c, nil
+}
+
+// Get is an attachment of the company, in the transaction of ctx.
+func (s *Service) Get(ctx context.Context, tenant, id uuid.UUID) (domain.Attachment, error) {
+	return s.d.Repo.Get(ctx, tenant, id)
 }
 
 // Read gives a ready attachment and its whole file, for sending it to a provider. It runs

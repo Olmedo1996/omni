@@ -109,6 +109,11 @@ type Notifier interface {
 	MessageUpdated(ctx context.Context, conversation, message uuid.UUID) error
 }
 
+// ReadyHook hears, in the transaction of ctx, that a file of a message is ready: downloaded
+// from its provider, or a visitor's upload sent in a message. The AI transcribes it (spec
+// 0054).
+type ReadyHook func(ctx context.Context, a domain.Attachment) error
+
 // Deps are what the service needs.
 type Deps struct {
 	Tx       TxRunner
@@ -117,9 +122,11 @@ type Deps struct {
 	Fetchers Fetcher
 	Jobs     Enqueuer
 	Notifier Notifier
-	Clock    clock.Clock
-	IDs      id.Generator
-	Logger   *slog.Logger
+	// Ready is told of every file of a message that became ready; nil hears nothing.
+	Ready  ReadyHook
+	Clock  clock.Clock
+	IDs    id.Generator
+	Logger *slog.Logger
 	// MaxBytes is the size limit of one file (ATTACHMENTS_MAX_MB).
 	MaxBytes int64
 	// TempDir holds files while they are checked; "" is the system default.
@@ -142,6 +149,10 @@ func NewService(d Deps) *Service {
 
 // UseFetcher sets the provider downloads (bootstrap, before any job runs).
 func (s *Service) UseFetcher(f Fetcher) { s.d.Fetchers = f }
+
+// UseReadyHook sets who hears that a file of a message is ready (bootstrap, before any job
+// runs).
+func (s *Service) UseReadyHook(h ReadyHook) { s.d.Ready = h }
 
 // UseNotifier sets who announces changed messages (bootstrap, before any job runs).
 func (s *Service) UseNotifier(n Notifier) { s.d.Notifier = n }

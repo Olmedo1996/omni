@@ -46,6 +46,7 @@ type AiModel struct {
 	Version            int32
 	CreatedAt          time.Time
 	UpdatedAt          time.Time
+	PricePerMinute     pgtype.Numeric
 }
 
 type AiPrompt struct {
@@ -73,21 +74,41 @@ type AiProvider struct {
 	UpdatedAt     time.Time
 }
 
+type AiReading struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	AttachmentID   uuid.UUID
+	ConversationID uuid.UUID
+	Kind           string
+	Status         string
+	Reason         pgtype.Text
+	Text           string
+	Language       string
+	Seconds        int32
+	ModelID        *uuid.UUID
+	Attempt        int16
+	RequestedBy    *uuid.UUID
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
 type AiSetting struct {
-	TenantID          uuid.UUID
-	Enabled           bool
-	RewriteModelID    *uuid.UUID
-	SummaryModelID    *uuid.UUID
-	ReplyModelID      *uuid.UUID
-	ClassifyModelID   *uuid.UUID
-	EmbeddingModelID  *uuid.UUID
-	MonthlyBudgetUsd  pgtype.Numeric
-	DailyCallsPerUser int32
-	Warned80Month     pgtype.Text
-	Warned100Month    pgtype.Text
-	Version           int32
-	UpdatedAt         time.Time
-	CopilotModelID    *uuid.UUID
+	TenantID             uuid.UUID
+	Enabled              bool
+	RewriteModelID       *uuid.UUID
+	SummaryModelID       *uuid.UUID
+	ReplyModelID         *uuid.UUID
+	ClassifyModelID      *uuid.UUID
+	EmbeddingModelID     *uuid.UUID
+	MonthlyBudgetUsd     pgtype.Numeric
+	DailyCallsPerUser    int32
+	Warned80Month        pgtype.Text
+	Warned100Month       pgtype.Text
+	Version              int32
+	UpdatedAt            time.Time
+	CopilotModelID       *uuid.UUID
+	TranscriptionModelID *uuid.UUID
+	AutoTranscribe       bool
 }
 
 type AiUsage struct {
@@ -109,6 +130,7 @@ type AiUsage struct {
 	Result         string
 	DurationMs     int32
 	IdempotencyKey string
+	AudioSeconds   int32
 }
 
 type ApiKey struct {

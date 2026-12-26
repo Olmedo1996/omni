@@ -7,6 +7,7 @@ package ai
 import (
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"time"
 
@@ -21,6 +22,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/ai/adapters/postgres"
 	"github.com/Olmedo1996/omni/internal/modules/ai/app"
 	"github.com/Olmedo1996/omni/internal/modules/ai/domain"
+	"github.com/Olmedo1996/omni/internal/modules/attachments"
 	"github.com/Olmedo1996/omni/internal/modules/contacts"
 	"github.com/Olmedo1996/omni/internal/modules/conversations"
 	"github.com/Olmedo1996/omni/internal/modules/realtime"
@@ -71,8 +73,8 @@ func New(d Deps) *Module {
 	}
 	return &Module{logger: d.Logger, clock: d.Clock, svc: app.NewService(app.Deps{
 		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{},
-		Conversations: conversationsAdapter{conversations: d.Conversations, contacts: d.Contacts},
-		Tenants:       tenantsAdapter{d.Tenancy}, Keyring: d.Keyring, LLM: d.LLM, Publisher: publisher{},
+		Conversations: conversationsAdapter{conversations: d.Conversations, contacts: d.Contacts}, Readings: postgres.Repo{},
+		Tenants: tenantsAdapter{d.Tenancy}, Keyring: d.Keyring, LLM: d.LLM, Publisher: publisher{},
 		Clock: d.Clock, IDs: id.Random{}, Logger: d.Logger,
 	})}
 }
@@ -94,6 +96,53 @@ func (m *Module) AddWorkers(ws *jobs.Workers) {
 	aijobs.AddPurgeWorker(ws, m.svc, m.logger)
 	aijobs.AddPurgeCopilotWorker(ws, m.svc, m.logger)
 	aijobs.AddAssistantWorker(ws, m.svc)
+	aijobs.AddReadWorker(ws, m.svc)
+}
+
+// UseFiles connects the transcription of audios (spec 0054): the attachments module tells it
+// which files are ready and gives their content, the jobs read them, and the conversations
+// module announces the message whose file was read. Without jobs nothing is transcribed.
+func (m *Module) UseFiles(att *attachments.Module, conv *conversations.Module, j Inserter) {
+	if j == nil || att == nil {
+		return
+	}
+	f := filesAdapter{att}
+	m.svc.UseFiles(f, aijobs.ReadingEnqueuer{Jobs: j}, conv)
+	att.UseReadyHook(func(ctx context.Context, a attachments.Attachment) error {
+		return m.svc.FileReady(ctx, a.TenantID, fileInfo(a))
+	})
+}
+
+// filesAdapter reads the files of the attachments module.
+type filesAdapter struct{ m *attachments.Module }
+
+var _ app.Files = filesAdapter{}
+
+func fileInfo(a attachments.Attachment) app.FileInfo {
+	return app.FileInfo{
+		ID: a.ID, ConversationID: a.ConversationID, MessageID: a.MessageID, Kind: string(a.Kind), Filename: a.Filename,
+		ContentType: a.ContentType, Size: a.SizeBytes, Ready: a.Status == attachments.StatusReady,
+		FromCustomer: a.UploadedByType == attachments.ByProvider || a.UploadedByType == attachments.ByVisitor,
+	}
+}
+
+func (f filesAdapter) File(ctx context.Context, tenant, id uuid.UUID) (app.FileInfo, error) {
+	a, err := f.m.Get(ctx, tenant, id)
+	if errors.Is(err, attachments.ErrNotFound) {
+		return app.FileInfo{}, domain.ErrNotFound
+	}
+	return fileInfo(a), err
+}
+
+func (f filesAdapter) Open(ctx context.Context, tenant, id uuid.UUID) (app.FileInfo, io.ReadCloser, error) {
+	a, o, err := f.m.Read(ctx, tenant, id)
+	if errors.Is(err, attachments.ErrNotFound) {
+		return app.FileInfo{}, nil, domain.ErrNotFound
+	}
+	if err != nil {
+		return app.FileInfo{}, nil, err
+	}
+	return fileInfo(a), o.Body, nil
 }
 
 // Inserter queues jobs in the transaction of the context (*jobs.Client).
