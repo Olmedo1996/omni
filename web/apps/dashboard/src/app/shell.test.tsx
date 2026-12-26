@@ -51,10 +51,28 @@ describe('shell (spec 0006 §9)', () => {
     expect(await inbox()).toBeInTheDocument();
     expect(await screen.findByText('Aún no hay conversaciones')).toBeInTheDocument();
     const nav = await mainNav();
-    await waitFor(() => expect(within(nav).getByRole('link', { name: 'Miembros' })).toBeInTheDocument());
+    await waitFor(() => expect(within(nav).getByRole('link', { name: 'Ajustes' })).toBeInTheDocument());
     expect(within(nav).getByRole('link', { name: 'Bandeja' })).toHaveAttribute('aria-current', 'page');
-    expect(within(nav).getByRole('link', { name: 'Empresa' })).not.toHaveAttribute('aria-current');
+    // The settings live in their own column (spec 0057 §4), not under the inbox.
+    expect(within(nav).queryByRole('link', { name: 'Miembros' })).not.toBeInTheDocument();
     expect(document.title).toBe('Bandeja · omni');
+  });
+
+  it('opens the settings in groups that fold (spec 0057 §4)', async () => {
+    signedIn();
+    server.use(http.get('*/api/v1/tenant', () => HttpResponse.json({ id: ACME, name: 'Acme' })));
+    renderApp('/');
+    await inbox();
+    const user = userEvent.setup();
+    const nav = await mainNav();
+    await user.click(await within(nav).findByRole('link', { name: 'Ajustes' }));
+    expect(await within(nav).findByRole('link', { name: 'General' })).toHaveAttribute('aria-current', 'page');
+    expect(within(nav).getByRole('link', { name: 'Roles' })).toBeInTheDocument();
+    const team = within(nav).getByRole('button', { name: 'Equipo' });
+    expect(team).toHaveAttribute('aria-expanded', 'true');
+    await user.click(team);
+    expect(team).toHaveAttribute('aria-expanded', 'false');
+    expect(within(nav).queryByRole('link', { name: 'Miembros' })).not.toBeInTheDocument();
   });
 
   it('with one company shows it without a dropdown', async () => {
@@ -131,7 +149,7 @@ describe('shell (spec 0006 §9)', () => {
     signedIn();
     const { router } = renderApp('/');
     await inbox();
-    expect(screen.queryByRole('link', { name: 'Perfil' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Ajustes' })).not.toBeInTheDocument();
 
     const user = userEvent.setup();
     const trigger = screen.getByRole('button', { name: 'Mostrar u ocultar el menú' });
@@ -142,9 +160,9 @@ describe('shell (spec 0006 §9)', () => {
     await waitFor(() => expect(trigger).toHaveFocus());
 
     await user.click(trigger);
-    await user.click(await screen.findByRole('link', { name: 'Perfil' }));
+    await user.click(await screen.findByRole('link', { name: 'Ajustes' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(router.state.location.pathname).toBe('/settings/profile');
+    expect(router.state.location.pathname).toBe('/settings/general');
   });
 });
 

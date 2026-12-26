@@ -1,11 +1,10 @@
-// The shell of the pages with menu (spec 0006 §9): it composes what the modules export.
+// The shell of the pages with menu (spec 0006 §9, rail and columns of spec 0057): it composes what
+// the modules export.
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
@@ -15,8 +14,8 @@ import {
   SidebarTrigger,
   useSidebar,
 } from '@omni/ui/components/sidebar';
-import { TooltipProvider } from '@omni/ui/components/tooltip';
-import { Link, Outlet, useRouter } from '@tanstack/react-router';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@omni/ui/components/tooltip';
+import { Link, Outlet, useRouter, useRouterState } from '@tanstack/react-router';
 import {
   AlarmClockIcon,
   BarChart3Icon,
@@ -24,6 +23,7 @@ import {
   BookOpenIcon,
   Building2Icon,
   CableIcon,
+  ChevronDownIcon,
   ContactIcon,
   GaugeIcon,
   HouseIcon,
@@ -34,6 +34,7 @@ import {
   PlugIcon,
   ScrollTextIcon,
   SearchIcon,
+  Settings2Icon,
   ShieldCheckIcon,
   SparklesIcon,
   TagsIcon,
@@ -44,7 +45,7 @@ import {
   WandSparklesIcon,
   WorkflowIcon,
 } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ViewsNavSlot } from '@/modules/attributes';
@@ -54,163 +55,180 @@ import { TeamsNavSlot } from '@/modules/teams';
 import { hasPermission, TenantSwitcherSlot, useActiveTenant } from '@/modules/tenancy';
 import { useSidebarOpen } from '@/shared/preferences/sidebar';
 
+import {
+  type GroupKey,
+  type NavCompany,
+  type NavEntry,
+  type NavKey,
+  railEntries,
+  type Section,
+  sectionOf,
+  settingsGroups,
+} from './nav';
 import { InstallMenuEntry, UpdateNotice } from './pwa';
 
-interface Entry {
-  to:
-    | '/'
-    | '/welcome'
-    | '/contacts'
-    | '/reminders'
-    | '/search'
-    | '/reports'
-    | '/reports/me'
-    | '/settings/general'
-    | '/settings/members'
-    | '/settings/roles'
-    | '/settings/inboxes'
-    | '/settings/teams'
-    | '/settings/replies'
-    | '/settings/macros'
-    | '/settings/automations'
-    | '/settings/sla'
-    | '/settings/attributes'
-    | '/settings/ai'
-    | '/settings/integrations'
-    | '/settings/audit'
-    | '/settings/knowledge'
-    | '/settings/security/sign-in'
-    | '/settings/notifications'
-    | '/settings/profile';
-  label: string;
-  icon: LucideIcon;
+const ICONS: Record<NavKey, LucideIcon> = {
+  inbox: InboxIcon,
+  home: HouseIcon,
+  search: SearchIcon,
+  contacts: ContactIcon,
+  reminders: AlarmClockIcon,
+  reports: BarChart3Icon,
+  myMetrics: GaugeIcon,
+  settings: Settings2Icon,
+  general: Building2Icon,
+  signIn: KeyRoundIcon,
+  inboxes: PlugIcon,
+  attributes: TagsIcon,
+  sla: TimerIcon,
+  automations: WorkflowIcon,
+  replies: MessageSquareTextIcon,
+  macros: WandSparklesIcon,
+  members: UsersIcon,
+  roles: ShieldCheckIcon,
+  teams: UsersRoundIcon,
+  audit: ScrollTextIcon,
+  ai: SparklesIcon,
+  knowledge: BookOpenIcon,
+  integrations: CableIcon,
+  profile: UserIcon,
+  notifications: BellIcon,
+};
+
+const CURRENT =
+  'aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-sidebar-accent-foreground';
+
+/** One icon of the rail, named by its tooltip and for screen readers (spec 0057 §9). */
+function RailLink({ entry, active }: { entry: NavEntry; active: boolean }) {
+  const { t } = useTranslation();
+  const Icon = ICONS[entry.key];
+  const label = t(`common.shell.${entry.key}`);
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        {/* The router marks the exact page with aria-current; the section is marked by data-active. */}
+        <Link
+          to={entry.to}
+          activeOptions={{ exact: true }}
+          data-active={active || undefined}
+          className="flex size-9 items-center justify-center rounded-md text-sidebar-foreground/70 ring-sidebar-ring outline-hidden hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 data-active:bg-sidebar-accent data-active:text-sidebar-accent-foreground [&_svg]:size-[1.125rem]"
+        >
+          <Icon aria-hidden="true" />
+          <span className="sr-only">{label}</span>
+        </Link>
+      </TooltipTrigger>
+      <TooltipContent side="right">{label}</TooltipContent>
+    </Tooltip>
+  );
 }
 
-function Entries({ entries }: { entries: Entry[] }) {
+function Entries({ entries }: { entries: NavEntry[] }) {
+  const { t } = useTranslation();
   return (
     <SidebarMenu>
-      {entries.map(({ to, label, icon: Icon }) => (
-        <SidebarMenuItem key={to}>
-          <SidebarMenuButton
-            asChild
-            tooltip={label}
-            className="aria-[current=page]:bg-sidebar-accent aria-[current=page]:font-medium aria-[current=page]:text-sidebar-accent-foreground"
-          >
-            {/* The router marks the current one with aria-current. */}
-            <Link to={to} activeOptions={{ exact: true }}>
-              <Icon aria-hidden="true" />
-              <span>{label}</span>
-            </Link>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-      ))}
+      {entries.map((entry) => {
+        const Icon = ICONS[entry.key];
+        return (
+          <SidebarMenuItem key={entry.to}>
+            <SidebarMenuButton asChild className={CURRENT}>
+              <Link to={entry.to} activeOptions={{ exact: true }}>
+                <Icon aria-hidden="true" />
+                <span>{t(`common.shell.${entry.key}`)}</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        );
+      })}
     </SidebarMenu>
+  );
+}
+
+/** A group of the Settings column, folded with its heading; open until the person folds it. */
+function Group({ name, entries }: { name: GroupKey; entries: NavEntry[] }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(true);
+  const id = useId();
+  return (
+    <SidebarGroup className="py-1">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen((v) => !v)}
+        className="flex h-7 items-center gap-1 rounded-md px-2 text-left text-xs font-medium text-sidebar-foreground/70 ring-sidebar-ring outline-hidden hover:text-sidebar-foreground focus-visible:ring-2"
+      >
+        <span className="flex-1">{t(`common.shell.groups.${name}`)}</span>
+        <ChevronDownIcon aria-hidden="true" className={`size-3.5 transition-transform ${open ? '' : '-rotate-90'}`} />
+      </button>
+      <SidebarGroupContent id={id} hidden={!open}>
+        <Entries entries={entries} />
+      </SidebarGroupContent>
+    </SidebarGroup>
+  );
+}
+
+/** The column beside the rail: the Settings groups there, the inbox's teams and views elsewhere. */
+function SectionColumn({ section, company }: { section: Section; company: NavCompany | null }) {
+  if (section === 'settings') {
+    return (
+      <>
+        {settingsGroups(company).map((g) => (
+          <Group key={g.key} name={g.key} entries={g.entries} />
+        ))}
+      </>
+    );
+  }
+  if (!company) return null;
+  return (
+    <>
+      <TeamsNavSlot />
+      {/* The saved views of the inbox and of the contacts (spec 0038 §9). */}
+      <ViewsNavSlot />
+    </>
   );
 }
 
 function AppSidebar() {
   const { t } = useTranslation();
   // Without a company there is nothing of a company to go to, only the way back to /welcome.
-  const company = useActiveTenant().data;
-  const hasCompany = Boolean(company);
-  const profile: Entry = { to: '/settings/profile', label: t('common.shell.profile'), icon: UserIcon };
-  const settings: Entry[] = hasCompany
-    ? [
-        { to: '/settings/general', label: t('common.shell.company'), icon: Building2Icon },
-        { to: '/settings/members', label: t('common.shell.members'), icon: UsersIcon },
-        { to: '/settings/inboxes', label: t('common.shell.inboxes'), icon: PlugIcon },
-        // Everyone has replies and macros: the shared ones, and their own (spec 0024 §3).
-        { to: '/settings/replies', label: t('common.shell.replies'), icon: MessageSquareTextIcon },
-        { to: '/settings/macros', label: t('common.shell.macros'), icon: WandSparklesIcon },
-        // Everyone reads the knowledge base; admins and supervisors write it (spec 0041 §3).
-        { to: '/settings/knowledge', label: t('common.shell.knowledge'), icon: BookOpenIcon },
-        // Only admins manage teams (spec 0019 §8); the others meet them in the inbox.
-        ...(company?.role === 'admin'
-          ? [
-              // Only admins make custom roles (spec 0056 §3).
-              { to: '/settings/roles', label: t('common.shell.roles'), icon: ShieldCheckIcon } as Entry,
-              { to: '/settings/teams', label: t('common.shell.teams'), icon: UsersRoundIcon } as Entry,
-              // Only admins manage automation rules (spec 0031 §3).
-              { to: '/settings/automations', label: t('common.shell.automations'), icon: WorkflowIcon } as Entry,
-              // Only admins manage SLA policies (spec 0034 §3).
-              { to: '/settings/sla', label: t('common.shell.sla'), icon: TimerIcon } as Entry,
-              // Only admins define custom attributes (spec 0038 §3).
-              { to: '/settings/attributes', label: t('common.shell.attributes'), icon: TagsIcon } as Entry,
-              // Only admins connect AI providers and see what they cost (spec 0040 §3).
-              { to: '/settings/ai', label: t('common.shell.ai'), icon: SparklesIcon } as Entry,
-              // Only admins create API keys and webhooks (spec 0043 §3).
-              { to: '/settings/integrations', label: t('common.shell.integrations'), icon: CableIcon } as Entry,
-              // Only admins read the audit log (spec 0050 §3).
-              { to: '/settings/audit', label: t('common.shell.audit'), icon: ScrollTextIcon } as Entry,
-              // Only admins choose how people sign in (spec 0022 §8).
-              { to: '/settings/security/sign-in', label: t('common.shell.signIn'), icon: KeyRoundIcon } as Entry,
-            ]
-          : []),
-        { to: '/settings/notifications', label: t('common.shell.notifications'), icon: BellIcon },
-        profile,
-      ]
-    : [profile];
+  const tenant = useActiveTenant().data;
+  const pathname = useRouterState({ select: (s) => s.location.pathname });
+  const section = sectionOf(pathname);
+  const company: NavCompany | null = tenant
+    ? { isAdmin: tenant.role === 'admin', canReadReports: hasPermission(tenant, 'reports.read') }
+    : null;
   return (
     <Sidebar
       title={t('common.shell.menu')}
       description={t('common.shell.menuDescription')}
       closeLabel={t('common.shell.closeMenu')}
     >
-      <SidebarHeader>
-        <TenantSwitcherSlot />
-      </SidebarHeader>
-      <SidebarContent>
-        <nav aria-label={t('common.shell.mainNav')}>
+      <nav aria-label={t('common.shell.mainNav')} className="flex min-h-0 flex-1">
+        {/* The rail of sections (spec 0057 §4): it stays when the column is folded. */}
+        <div className="flex w-(--sidebar-width-icon) shrink-0 flex-col items-center gap-1 border-r border-sidebar-border py-2">
           {/* Undefined while we do not know yet. */}
-          {company === undefined ? null : (
-            <SidebarGroup>
-              <SidebarGroupContent>
-                <Entries
-                  entries={[
-                    hasCompany
-                      ? { to: '/', label: t('common.shell.inbox'), icon: InboxIcon }
-                      : { to: '/welcome', label: t('common.shell.home'), icon: HouseIcon },
-                    ...(hasCompany
-                      ? [
-                          // Search of the company (spec 0032); `/` opens it from anywhere.
-                          { to: '/search', label: t('common.shell.search'), icon: SearchIcon } as Entry,
-                          { to: '/contacts', label: t('common.shell.contacts'), icon: ContactIcon } as Entry,
-                          // The person's reminders (spec 0052).
-                          { to: '/reminders', label: t('common.shell.reminders'), icon: AlarmClockIcon } as Entry,
-                          // The company's reports are for admins and supervisors; everyone has
-                          // their own numbers (spec 0033 §3).
-                          ...(hasPermission(company, 'reports.read')
-                            ? [{ to: '/reports', label: t('common.shell.reports'), icon: BarChart3Icon } as Entry]
-                            : []),
-                          { to: '/reports/me', label: t('common.shell.myMetrics'), icon: GaugeIcon } as Entry,
-                        ]
-                      : []),
-                  ]}
-                />
-              </SidebarGroupContent>
-            </SidebarGroup>
-          )}
-          {hasCompany ? <TeamsNavSlot /> : null}
-          {/* The saved views of the inbox (spec 0038 §9). */}
-          {hasCompany ? <ViewsNavSlot /> : null}
-          <SidebarGroup>
-            <SidebarGroupLabel>{t('common.shell.settings')}</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <Entries entries={settings} />
-            </SidebarGroupContent>
-          </SidebarGroup>
-        </nav>
-      </SidebarContent>
-      <SidebarFooter>
-        {/* Side by side when open; stacked when the menu shows only icons, so both fit. */}
-        <div className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col-reverse">
-          <div className="min-w-0 flex-1">
+          {tenant === undefined
+            ? null
+            : railEntries(company).map((entry) => (
+                <RailLink key={entry.to} entry={entry} active={entry.section === section} />
+              ))}
+          <div className="flex-1" />
+          {/* The rail always shows the icon form of the bell and the person's menu. */}
+          <div data-slot="sidebar-footer" className="group flex flex-col items-center gap-1" data-collapsible="icon">
+            {/* The notices are of a company (spec 0030 §3). */}
+            {tenant ? <NotificationBellSlot /> : null}
             <UserMenuSlot extra={<InstallMenuEntry />} />
           </div>
-          {/* The notices are of a company (spec 0030 §3). */}
-          {hasCompany ? <NotificationBellSlot /> : null}
         </div>
-      </SidebarFooter>
+        <div className="flex min-w-0 flex-1 flex-col group-data-[collapsible=icon]:hidden">
+          <SidebarHeader>
+            <TenantSwitcherSlot />
+          </SidebarHeader>
+          <SidebarContent>
+            {tenant === undefined ? null : <SectionColumn section={section} company={company} />}
+          </SidebarContent>
+        </div>
+      </nav>
     </Sidebar>
   );
 }

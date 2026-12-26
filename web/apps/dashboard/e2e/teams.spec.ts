@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { login, newAgent, useDemoCompany } from './helpers';
+import { login, newAgent, openSettings, useDemoCompany } from './helpers';
 
 // Journey of spec 0019 §8 against the real backend: an admin creates a team and adds an agent,
 // who then finds it in the Teams section of the menu; the admin renames it and deletes it.
@@ -14,11 +14,13 @@ test('an admin creates a team and adds an agent, who sees it in the menu', async
   const agent = await newAgent(page, browser);
 
   // Agents have no settings entry for teams.
-  await expect(
-    agent.page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Equipos' }),
-  ).toHaveCount(0);
+  const agentNav = agent.page.getByRole('navigation', { name: 'Principal' });
+  await agentNav.getByRole('link', { name: 'Ajustes', exact: true }).click();
+  await expect(agentNav.getByRole('link', { name: 'Miembros', exact: true })).toBeVisible();
+  await expect(agentNav.getByRole('link', { name: 'Equipos', exact: true })).toHaveCount(0);
+  await agent.page.goto('/');
 
-  await page.getByRole('link', { name: 'Equipos' }).click();
+  await openSettings(page, 'Equipos');
   await expect(page.getByRole('heading', { level: 1, name: 'Equipos' })).toBeVisible();
   await page.getByRole('button', { name: 'Nuevo equipo' }).click();
   await page.getByRole('dialog').getByLabel('Nombre').fill(name);

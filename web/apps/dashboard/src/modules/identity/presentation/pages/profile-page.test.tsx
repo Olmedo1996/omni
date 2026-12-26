@@ -91,7 +91,9 @@ describe('/settings/profile', () => {
     );
     renderApp('/');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('link', { name: 'Perfil' }));
+    // From the person's menu (spec 0057 §4).
+    await user.click(await screen.findByRole('button', { name: /Dev/ }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Perfil' }));
 
     const name = await screen.findByLabelText('Nombre');
     expect(name).toHaveValue('Dev');

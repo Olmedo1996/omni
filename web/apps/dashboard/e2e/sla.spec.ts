@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { login, useDemoCompany } from './helpers';
+import { login, openSettings, useDemoCompany } from './helpers';
 
 // Journey of spec 0034 against the real backend: an admin creates an SLA policy, archives it,
 // finds it among the archived ones and opens the SLA tab of the reports.
@@ -11,7 +11,7 @@ test('an admin creates an SLA policy, archives it and reads the SLA report', asy
   await useDemoCompany(page);
   const name = `SLA e2e ${Date.now()}`;
 
-  await page.getByRole('link', { name: 'SLA', exact: true }).click();
+  await openSettings(page, 'SLA');
   await expect(page.getByRole('heading', { name: 'SLA', level: 1 })).toBeVisible();
   await page.getByRole('button', { name: 'Nueva política' }).click();
   const dialog = page.getByRole('dialog', { name: 'Nueva política' });

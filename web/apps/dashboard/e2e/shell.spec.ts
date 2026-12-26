@@ -137,7 +137,7 @@ test('with reduced motion nothing animates', async ({ page }) => {
 });
 
 /** Presses `key` until `target` has the focus, as a person without a mouse would. */
-async function focusWith(page: Page, key: 'Tab' | 'ArrowDown', target: Locator) {
+async function focusWith(page: Page, key: 'Tab' | 'Shift+Tab' | 'ArrowDown', target: Locator) {
   await expect(target).toBeVisible();
   for (let i = 0; i < 60; i++) {
     if (await target.evaluate((el) => el === document.activeElement)) return;
@@ -178,7 +178,7 @@ test.describe
         await page.goto(path);
         await expect(page.getByRole('heading', { name: heading, level: 1 })).toBeVisible();
         await expectNoHorizontalScroll(page);
-        await expect(page.getByRole('link', { name: 'Perfil' })).toHaveCount(0);
+        await expect(page.getByRole('link', { name: 'Ajustes', exact: true })).toHaveCount(0);
       }
 
       const trigger = page.getByRole('button', { name: 'Mostrar u ocultar el menú' });
@@ -207,7 +207,8 @@ test.describe
       await page.keyboard.press('Enter');
       await expect(companyBlock(page).getByText(/Distribuidora/)).toBeVisible();
 
-      await focusWith(page, 'Tab', userMenu(page));
+      // The person's menu is at the foot of the rail, just before the company (spec 0057 §4).
+      await focusWith(page, 'Shift+Tab', userMenu(page));
       await page.keyboard.press('Enter');
       await focusWith(page, 'ArrowDown', page.getByRole('menuitemradio', { name: 'Oscuro' }));
       await page.keyboard.press('Enter');
@@ -219,7 +220,10 @@ test.describe
       await page.keyboard.press('Enter');
       await expect(page.getByRole('heading', { name: 'Inbox' })).toBeVisible();
 
-      await focusWith(page, 'Tab', page.getByRole('link', { name: 'Members' }));
+      // Settings is on the rail, before the person's menu; Members is in its column.
+      await focusWith(page, 'Shift+Tab', page.getByRole('link', { name: 'Settings', exact: true }));
+      await page.keyboard.press('Enter');
+      await focusWith(page, 'Tab', page.getByRole('link', { name: 'Members', exact: true }));
       await page.keyboard.press('Enter');
       await expect(page.getByRole('heading', { name: 'Members', level: 1 })).toBeVisible();
       const invited = uniqueEmail('keyboard-invited');

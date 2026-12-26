@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { login, useDemoCompany } from './helpers';
+import { login, openSettings, useDemoCompany } from './helpers';
 
 // Journey of spec 0022 §8 against the real backend and the fake OIDC provider (cmd/fakeoidc,
 // started by scripts/e2e.sh): an admin connects the company's provider, tests and activates it,
@@ -22,7 +22,7 @@ test('a company connects its provider and a new person signs in with it', async 
   await login(page);
   await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
   await useDemoCompany(page);
-  await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Inicio de sesión' }).click();
+  await openSettings(page, 'Inicio de sesión');
   await expect(page.getByRole('heading', { level: 1, name: 'Inicio de sesión' })).toBeVisible();
 
   // Add the provider with the fake's issuer and client.
