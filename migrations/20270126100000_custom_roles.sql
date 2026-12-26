@@ -39,6 +39,7 @@ CREATE POLICY custom_roles_read_own ON custom_roles FOR SELECT
       AND m.user_id = NULLIF(current_setting('app.user_id', true), '')::uuid));
 
 -- +goose Down
+DROP POLICY custom_roles_read_own ON custom_roles;
 ALTER TABLE memberships DROP CONSTRAINT memberships_custom_role_is_agent;
 ALTER TABLE memberships DROP CONSTRAINT memberships_custom_role;
 ALTER TABLE memberships DROP COLUMN custom_role_id;
