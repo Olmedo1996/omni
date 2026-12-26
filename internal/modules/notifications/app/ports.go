@@ -100,12 +100,30 @@ type Repository interface {
 	Trim(ctx context.Context, keep int) (int64, error)
 	// TenantIDs runs in a global transaction.
 	TenantIDs(ctx context.Context) ([]uuid.UUID, error)
+
+	// Reminders (spec 0052). InsertReminder returns ok false when the client id of the
+	// person was used already.
+	InsertReminder(ctx context.Context, r domain.Reminder) (out domain.Reminder, ok bool, err error)
+	ReminderByClientID(ctx context.Context, user uuid.UUID, clientID string) (domain.Reminder, error)
+	GetReminder(ctx context.Context, id uuid.UUID) (domain.Reminder, error)
+	LockReminder(ctx context.Context, id uuid.UUID) (domain.Reminder, error)
+	UpdateReminder(ctx context.Context, r domain.Reminder, now time.Time) (domain.Reminder, error)
+	DeleteReminder(ctx context.Context, id uuid.UUID) error
+	ConversationReminders(ctx context.Context, conversation, user uuid.UUID) ([]domain.Reminder, error)
+	PersonReminders(ctx context.Context, user uuid.UUID, status domain.ReminderStatus, after *Cursor, limit int) ([]domain.Reminder, error)
+	// CountPendingReminders is how many pending reminders the person has, in all and in the
+	// conversation.
+	CountPendingReminders(ctx context.Context, user, conversation uuid.UUID) (total, inConversation int, err error)
+	// ClaimDueReminders locks the pending reminders whose time came; a second worker skips them.
+	ClaimDueReminders(ctx context.Context, now time.Time, limit int) ([]domain.Reminder, error)
+	DeleteOldReminders(ctx context.Context, before time.Time) (int64, error)
 }
 
 // Brief is what the notice center shows of a conversation.
 type Brief struct {
 	Number    int64
 	ContactID uuid.UUID
+	InboxID   uuid.UUID
 }
 
 // Recipient is a person an email goes to.

@@ -72,6 +72,9 @@ func pushBody(endpoint string) map[string]any {
 // counted, the admin's preferences and sound settings, and a browser of the admin.
 func notificationsModule() Module {
 	notice := Ref(func(c Company) uuid.UUID { return c.NotificationID })
+	reminder := Ref(func(c Company) uuid.UUID { return c.ReminderID })
+	conv := Ref(func(c Company) uuid.UUID { return c.ConversationID })
+	admin := Ref(func(c Company) uuid.UUID { return c.AdminID })
 	media := map[string]any{"in_app": true, "email": false, "push": true}
 	return Module{
 		Name: "notifications",
@@ -96,6 +99,16 @@ func notificationsModule() Module {
 			{ID: "unsubscribePush", Class: Tenant, Body: func(c Company) map[string]any {
 				return map[string]any{"endpoint": pushEndpoint(c)}
 			}},
+			// Spec 0052.
+			{ID: "listConversationReminders", Class: Tenant, PathIDs: map[string]Ref{"id": conv}},
+			{ID: "createReminder", Class: Tenant, PathIDs: map[string]Ref{"id": conv}, BodyIDs: map[string]Ref{"user_id": admin}, Body: func(Company) map[string]any {
+				return map[string]any{"due_at": time.Now().Add(time.Hour).UTC().Format(time.RFC3339), "note": "llamar"}
+			}},
+			{ID: "listMyReminders", Class: Tenant, Plain: map[string]string{"status": "pending", "cursor": ""}},
+			{ID: "updateReminder", Class: Tenant, PathIDs: map[string]Ref{"id": reminder}, Body: func(Company) map[string]any {
+				return map[string]any{"note": "otra nota"}
+			}},
+			{ID: "deleteReminder", Class: Tenant, PathIDs: map[string]Ref{"id": reminder}},
 		},
 		Jobs: []Job{
 			{Kind: "notifications.fanout", Class: TenantJob, NoEmail: true,
@@ -116,6 +129,8 @@ func notificationsModule() Module {
 				}},
 			// Global: the retention lists the companies, then works inside each one.
 			{Kind: "notifications.sweep", Class: SystemJob},
+			// Global: the reminders whose time came, company by company (spec 0052).
+			{Kind: "notifications.reminders", Class: SystemJob},
 		},
 	}
 }
@@ -134,6 +149,9 @@ func seedNotifications(e *testkit.Env, c *Company) {
 	e.Exec(`INSERT INTO notification_preferences (tenant_id, user_id, reason, in_app, email, push)
 		VALUES ($1, $2, 'mention', true, true, true)`, c.ID, c.AdminID)
 	e.Exec(`INSERT INTO notification_settings (tenant_id, user_id, sound_mode, sound_always) VALUES ($1, $2, 'mine', false)`, c.ID, c.AdminID)
+	c.ReminderID = id.New()
+	e.Exec(`INSERT INTO reminders (id, tenant_id, conversation_id, user_id, created_by, due_at, note, armed_at)
+		VALUES ($1, $2, $3, $4, $4, now() + interval '1 day', $5, now())`, c.ReminderID, c.ID, c.ConversationID, c.AdminID, c.Mark+" llamar")
 
 	endpoint := pushEndpoint(*c)
 	hash := sha256.Sum256([]byte(endpoint))

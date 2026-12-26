@@ -80,6 +80,17 @@ export function useSetResolved(id: string) {
   });
 }
 
+/** Snoozes the conversation until a time, or with null until the customer writes (spec 0052). */
+export function useSnooze(id: string) {
+  const c = useContainer();
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (until: Date | null) => c.conversations.snooze(id, until),
+    onSuccess: (conv) => refresh(conv),
+    onError: () => refresh(undefined, id),
+  });
+}
+
 export function useMarkRead(id: string) {
   const c = useContainer();
   const refresh = useRefresh();

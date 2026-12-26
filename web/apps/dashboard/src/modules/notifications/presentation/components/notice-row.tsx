@@ -5,7 +5,15 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@omni/ui/components/dropdown-menu';
-import { AtSignIcon, EllipsisIcon, InboxIcon, MessageCircleIcon, TimerIcon, UserCheckIcon } from 'lucide-react';
+import {
+  AlarmClockIcon,
+  AtSignIcon,
+  EllipsisIcon,
+  InboxIcon,
+  MessageCircleIcon,
+  TimerIcon,
+  UserCheckIcon,
+} from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { Notice, Reason } from '../../domain/notification';
@@ -16,6 +24,7 @@ const ICONS: Record<Reason, typeof InboxIcon> = {
   new_conversation: InboxIcon,
   mention: AtSignIcon,
   sla_missed: TimerIcon,
+  reminder: AlarmClockIcon,
 };
 
 /** One notice of the center: what, why, where and when, with a dot when unread. */

@@ -888,6 +888,25 @@ type PushSubscription struct {
 	LastUsedAt   *time.Time
 }
 
+type Reminder struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	ConversationID uuid.UUID
+	UserID         uuid.UUID
+	CreatedBy      *uuid.UUID
+	DueAt          time.Time
+	Note           string
+	OnlyIfNoReply  bool
+	Status         string
+	ArmedAt        time.Time
+	ArmedSeq       int64
+	NotifiedAt     *time.Time
+	DoneAt         *time.Time
+	ClientID       *string
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
+}
+
 type ReportDaily struct {
 	TenantID           uuid.UUID
 	Day                pgtype.Date

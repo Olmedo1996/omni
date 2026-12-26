@@ -22,6 +22,7 @@ describe('staleKeys', () => {
     expect(staleKeys(JSON.stringify({ v: 1, type: 'resync' }))).toEqual([
       ['conversations'],
       ['notifications'],
+      ['reminders'],
       ['attributes'],
       ['views'],
     ]);
@@ -33,7 +34,10 @@ describe('staleKeys', () => {
   });
 
   it('a notice change refetches only the notices (spec 0030)', () => {
-    expect(staleKeys(JSON.stringify({ v: 1, type: 'notification.changed' }))).toEqual([['notifications']]);
+    expect(staleKeys(JSON.stringify({ v: 1, type: 'notification.changed' }))).toEqual([
+      ['notifications'],
+      ['reminders'],
+    ]);
   });
 
   it('ignores unknown versions, bad JSON and events without a conversation', () => {

@@ -31,6 +31,11 @@ func pushText(locale string, r domain.Reason, n int32) string {
 			return "A target of the SLA was missed"
 		}
 		return "Se incumplió un objetivo del SLA"
+	case domain.ReasonReminder:
+		if en {
+			return "You have a reminder about this conversation"
+		}
+		return "Tienes un recordatorio de esta conversación"
 	}
 	switch {
 	case n > 1 && en:

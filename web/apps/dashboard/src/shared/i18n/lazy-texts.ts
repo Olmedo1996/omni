@@ -13,7 +13,8 @@
 // load with their settings page, the inbox, the contacts pages and the views in the menu.
 // The AI (spec 0040) loads with its settings page and the inbox, and the knowledge base (spec
 // 0041) with its own page, and the API keys (spec 0043) with the integrations page, and the
-// audit log (spec 0050) with its settings page.
+// audit log (spec 0050) with its settings page, and reminders (spec 0052) with the conversation
+// panel and their own page.
 // 0041) with its own page. Satisfaction surveys (spec 0042) load with the inbox settings, the
 // reports, the conversation and the public survey page.
 // The page imports `loadLazyTexts` from this file's module and calls it at module level, so
@@ -37,6 +38,7 @@ import { knowledge as enKnowledge } from './locales/en/knowledge';
 import { mfa as enMfa } from './locales/en/mfa';
 import { notifications as enNotifications } from './locales/en/notifications';
 import { pwa as enPwa } from './locales/en/pwa';
+import { reminders as enReminders } from './locales/en/reminders';
 import { replies as enReplies } from './locales/en/replies';
 import { reports as enReports } from './locales/en/reports';
 import { search as enSearch } from './locales/en/search';
@@ -61,6 +63,7 @@ import { knowledge as esKnowledge } from './locales/es/knowledge';
 import { mfa as esMfa } from './locales/es/mfa';
 import { notifications as esNotifications } from './locales/es/notifications';
 import { pwa as esPwa } from './locales/es/pwa';
+import { reminders as esReminders } from './locales/es/reminders';
 import { replies as esReplies } from './locales/es/replies';
 import { reports as esReports } from './locales/es/reports';
 import { search as esSearch } from './locales/es/search';
@@ -96,6 +99,7 @@ export const lazyTexts = {
     knowledge: esKnowledge,
     apikeys: esApikeys,
     audit: esAudit,
+    reminders: esReminders,
   },
   en: {
     ssoSettings: enSsoSettings,
@@ -122,6 +126,7 @@ export const lazyTexts = {
     knowledge: enKnowledge,
     apikeys: enApikeys,
     audit: enAudit,
+    reminders: enReminders,
   },
 };
 

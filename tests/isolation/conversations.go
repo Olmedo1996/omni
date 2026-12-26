@@ -56,6 +56,8 @@ func conversationsModule() Module {
 				Body: func(Company) map[string]any { return map[string]any{"emoji": "🎉"} }},
 			{ID: "resolveConversation", Class: Tenant, PathIDs: map[string]Ref{"id": conv}, Headers: ifMatch},
 			{ID: "reopenConversation", Class: Tenant, PathIDs: map[string]Ref{"id": resolved}, Headers: ifMatch},
+			{ID: "snoozeConversation", Class: Tenant, PathIDs: map[string]Ref{"id": conv},
+				Body: func(Company) map[string]any { return map[string]any{"until": nil} }},
 			{ID: "markConversationRead", Class: Tenant, PathIDs: map[string]Ref{"id": conv},
 				Body: func(Company) map[string]any { return map[string]any{"seq": 0} }},
 			{ID: "setConversationTyping", Class: Tenant, PathIDs: map[string]Ref{"id": conv},

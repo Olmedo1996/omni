@@ -359,6 +359,63 @@ func (s *Service) transition(ctx context.Context, id uuid.UUID, version int32, t
 	return out, err
 }
 
+// MaxSnoozeAhead is how far ahead a person may snooze a conversation (spec 0052 §7).
+const MaxSnoozeAhead = 365 * 24 * time.Hour
+
+// SnoozeAs puts an active conversation aside until a time, or without one until the contact
+// writes (spec 0052 §4). Snoozing again at the same time changes nothing.
+func (s *Service) SnoozeAs(ctx context.Context, id uuid.UUID, until *time.Time) (View, error) {
+	a, err := s.d.Auth.Write(ctx)
+	if err != nil {
+		return View{}, err
+	}
+	now := s.d.Clock.Now()
+	if until != nil && (!until.After(now) || until.After(now.Add(MaxSnoozeAhead))) {
+		return View{}, domain.ErrInvalidSnooze
+	}
+	var out View
+	err = s.d.Tx.WithTenant(ctxTenant(ctx, a), func(ctx context.Context) error {
+		c, err := s.d.Repo.Lock(ctx, id)
+		if err != nil {
+			return err
+		}
+		if err := s.visible(ctx, a, c); err != nil {
+			return err
+		}
+		if !c.Status.Active() {
+			return domain.ErrConversationResolved
+		}
+		same := c.Status == domain.StatusSnoozed &&
+			((until == nil && c.SnoozedUntil == nil) || (until != nil && c.SnoozedUntil != nil && c.SnoozedUntil.Equal(*until)))
+		if !same {
+			if c, err = s.d.Repo.Snooze(ctx, id, until, now); err != nil {
+				return err
+			}
+			if err := s.d.Repo.InsertEvent(ctx, a.stamp(domain.Event{ID: s.d.IDs.New(), ConversationID: id, Kind: domain.EventSnoozed, CreatedAt: now})); err != nil {
+				return err
+			}
+			if err := s.announce(ctx, NoticeConversationUpdated, c, nil); err != nil {
+				return err
+			}
+		}
+		vs, err := s.views(ctx, a, []domain.Conversation{c})
+		if err != nil {
+			return err
+		}
+		out = vs[0]
+		if s.d.Channels == nil {
+			return nil
+		}
+		w, caps, err := s.window(ctx, c)
+		if err != nil {
+			return err
+		}
+		out.ReplyWindow, out.Channel = &w, &caps
+		return nil
+	})
+	return out, err
+}
+
 // MarkRead moves the person's read position forward to seq (never back, never past the last
 // message). It is idempotent.
 func (s *Service) MarkRead(ctx context.Context, id uuid.UUID, seq int64) error {

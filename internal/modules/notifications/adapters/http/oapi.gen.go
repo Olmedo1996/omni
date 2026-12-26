@@ -60,25 +60,70 @@ func (e NotificationPreferencesSoundMode) Valid() bool {
 
 // Defines values for NotificationReason.
 const (
-	Assigned        NotificationReason = "assigned"
-	Mention         NotificationReason = "mention"
-	NewConversation NotificationReason = "new_conversation"
-	NewMessage      NotificationReason = "new_message"
-	SlaMissed       NotificationReason = "sla_missed"
+	NotificationReasonAssigned        NotificationReason = "assigned"
+	NotificationReasonMention         NotificationReason = "mention"
+	NotificationReasonNewConversation NotificationReason = "new_conversation"
+	NotificationReasonNewMessage      NotificationReason = "new_message"
+	NotificationReasonReminder        NotificationReason = "reminder"
+	NotificationReasonSlaMissed       NotificationReason = "sla_missed"
 )
 
 // Valid indicates whether the value is a known member of the NotificationReason enum.
 func (e NotificationReason) Valid() bool {
 	switch e {
-	case Assigned:
+	case NotificationReasonAssigned:
 		return true
-	case Mention:
+	case NotificationReasonMention:
 		return true
-	case NewConversation:
+	case NotificationReasonNewConversation:
 		return true
-	case NewMessage:
+	case NotificationReasonNewMessage:
 		return true
-	case SlaMissed:
+	case NotificationReasonReminder:
+		return true
+	case NotificationReasonSlaMissed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ReminderStatus.
+const (
+	ReminderStatusCancelled ReminderStatus = "cancelled"
+	ReminderStatusDone      ReminderStatus = "done"
+	ReminderStatusDue       ReminderStatus = "due"
+	ReminderStatusPending   ReminderStatus = "pending"
+)
+
+// Valid indicates whether the value is a known member of the ReminderStatus enum.
+func (e ReminderStatus) Valid() bool {
+	switch e {
+	case ReminderStatusCancelled:
+		return true
+	case ReminderStatusDone:
+		return true
+	case ReminderStatusDue:
+		return true
+	case ReminderStatusPending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UpdateReminderRequestStatus.
+const (
+	UpdateReminderRequestStatusDone    UpdateReminderRequestStatus = "done"
+	UpdateReminderRequestStatusPending UpdateReminderRequestStatus = "pending"
+)
+
+// Valid indicates whether the value is a known member of the UpdateReminderRequestStatus enum.
+func (e UpdateReminderRequestStatus) Valid() bool {
+	switch e {
+	case UpdateReminderRequestStatusDone:
+		return true
+	case UpdateReminderRequestStatusPending:
 		return true
 	default:
 		return false
@@ -101,6 +146,41 @@ func (e ListNotificationsParamsStatus) Valid() bool {
 	default:
 		return false
 	}
+}
+
+// Defines values for ListMyRemindersParamsStatus.
+const (
+	ListMyRemindersParamsStatusDone    ListMyRemindersParamsStatus = "done"
+	ListMyRemindersParamsStatusDue     ListMyRemindersParamsStatus = "due"
+	ListMyRemindersParamsStatusPending ListMyRemindersParamsStatus = "pending"
+)
+
+// Valid indicates whether the value is a known member of the ListMyRemindersParamsStatus enum.
+func (e ListMyRemindersParamsStatus) Valid() bool {
+	switch e {
+	case ListMyRemindersParamsStatusDone:
+		return true
+	case ListMyRemindersParamsStatusDue:
+		return true
+	case ListMyRemindersParamsStatusPending:
+		return true
+	default:
+		return false
+	}
+}
+
+// CreateReminderRequest defines model for CreateReminderRequest.
+type CreateReminderRequest struct {
+	// ClientId Makes a retry of the same request return the first reminder.
+	ClientId *string `json:"client_id,omitempty"`
+
+	// DueAt Between 5 minutes and 365 days from now.
+	DueAt         time.Time `json:"due_at"`
+	Note          *string   `json:"note,omitempty"`
+	OnlyIfNoReply *bool     `json:"only_if_no_reply,omitempty"`
+
+	// UserId Another member who sees the conversation; the signed-in person when absent.
+	UserId *openapi_types.UUID `json:"user_id,omitempty"`
 }
 
 // FieldError defines model for FieldError.
@@ -133,7 +213,7 @@ type Notification struct {
 	LastActivityAt time.Time          `json:"last_activity_at"`
 	Read           bool               `json:"read"`
 
-	// Reason Why the person has the notice (spec 0030 §5.1).
+	// Reason Why the person has the notice (spec 0030 §5.1; reminder, spec 0052).
 	Reason NotificationReason `json:"reason"`
 }
 
@@ -176,6 +256,7 @@ type NotificationPreferences struct {
 		Mention         NotificationMedia `json:"mention"`
 		NewConversation NotificationMedia `json:"new_conversation"`
 		NewMessage      NotificationMedia `json:"new_message"`
+		Reminder        NotificationMedia `json:"reminder"`
 		SlaMissed       NotificationMedia `json:"sla_missed"`
 	} `json:"types"`
 }
@@ -183,7 +264,7 @@ type NotificationPreferences struct {
 // NotificationPreferencesSoundMode Which new notices play a sound.
 type NotificationPreferencesSoundMode string
 
-// NotificationReason Why the person has the notice (spec 0030 §5.1).
+// NotificationReason Why the person has the notice (spec 0030 §5.1; reminder, spec 0052).
 type NotificationReason string
 
 // Problem RFC 9457 problem details. Every API error uses it. Clients translate by `code`, never
@@ -258,11 +339,75 @@ type PushUnsubscribeRequest struct {
 	Endpoint string `json:"endpoint"`
 }
 
+// Reminder defines model for Reminder.
+type Reminder struct {
+	ConversationId openapi_types.UUID `json:"conversation_id"`
+	CreatedAt      time.Time          `json:"created_at"`
+
+	// CreatedBy Who set it; null once that person left the company.
+	CreatedBy *openapi_types.UUID `json:"created_by"`
+	DoneAt    *time.Time          `json:"done_at"`
+	DueAt     time.Time           `json:"due_at"`
+	Id        openapi_types.UUID  `json:"id"`
+
+	// Note Never shown to the customer.
+	Note       string     `json:"note"`
+	NotifiedAt *time.Time `json:"notified_at"`
+
+	// OnlyIfNoReply Cancelled without a notice if the customer writes after it was set or moved.
+	OnlyIfNoReply bool `json:"only_if_no_reply"`
+
+	// Status Spec 0052. pending waits for its time; due notified its person; done was marked done; cancelled was cancelled because the customer replied first (only_if_no_reply).
+	Status    ReminderStatus `json:"status"`
+	UpdatedAt time.Time      `json:"updated_at"`
+
+	// UserId Who gets the notice.
+	UserId openapi_types.UUID `json:"user_id"`
+}
+
+// ReminderItem defines model for ReminderItem.
+type ReminderItem struct {
+	Conversation struct {
+		ContactId openapi_types.UUID `json:"contact_id"`
+		Id        openapi_types.UUID `json:"id"`
+		InboxId   openapi_types.UUID `json:"inbox_id"`
+		Number    int64              `json:"number"`
+	} `json:"conversation"`
+	Reminder Reminder `json:"reminder"`
+}
+
+// ReminderList defines model for ReminderList.
+type ReminderList struct {
+	Items []Reminder `json:"items"`
+}
+
+// ReminderPage defines model for ReminderPage.
+type ReminderPage struct {
+	Items []ReminderItem `json:"items"`
+
+	// NextCursor Pass it as cursor for the next page; null on the last one.
+	NextCursor *string `json:"next_cursor"`
+}
+
+// ReminderStatus Spec 0052. pending waits for its time; due notified its person; done was marked done; cancelled was cancelled because the customer replied first (only_if_no_reply).
+type ReminderStatus string
+
 // UnreadCount defines model for UnreadCount.
 type UnreadCount struct {
 	// Count Unread notices of the inboxes the person sees, at most 1000.
 	Count int32 `json:"count"`
 }
+
+// UpdateReminderRequest defines model for UpdateReminderRequest.
+type UpdateReminderRequest struct {
+	// DueAt A new time sets the reminder pending again.
+	DueAt  *time.Time                   `json:"due_at,omitempty"`
+	Note   *string                      `json:"note,omitempty"`
+	Status *UpdateReminderRequestStatus `json:"status,omitempty"`
+}
+
+// UpdateReminderRequestStatus defines model for UpdateReminderRequest.Status.
+type UpdateReminderRequestStatus string
 
 // ActiveTenantChanged RFC 9457 problem details. Every API error uses it. Clients translate by `code`, never
 // by `title` or `detail`. Generic codes: bad_request (400), validation_failed (422),
@@ -313,6 +458,18 @@ type ListNotificationsParams struct {
 // ListNotificationsParamsStatus defines parameters for ListNotifications.
 type ListNotificationsParamsStatus string
 
+// ListMyRemindersParams defines parameters for ListMyReminders.
+type ListMyRemindersParams struct {
+	Status *ListMyRemindersParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+	Cursor *string                      `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListMyRemindersParamsStatus defines parameters for ListMyReminders.
+type ListMyRemindersParamsStatus string
+
+// CreateReminderJSONRequestBody defines body for CreateReminder for application/json ContentType.
+type CreateReminderJSONRequestBody = CreateReminderRequest
+
 // PutNotificationPreferencesJSONRequestBody defines body for PutNotificationPreferences for application/json ContentType.
 type PutNotificationPreferencesJSONRequestBody = NotificationPreferences
 
@@ -322,8 +479,17 @@ type UnsubscribePushJSONRequestBody = PushUnsubscribeRequest
 // SubscribePushJSONRequestBody defines body for SubscribePush for application/json ContentType.
 type SubscribePushJSONRequestBody = PushSubscriptionRequest
 
+// UpdateReminderJSONRequestBody defines body for UpdateReminder for application/json ContentType.
+type UpdateReminderJSONRequestBody = UpdateReminderRequest
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ListConversationReminders Reminders of a conversation
+	// (GET /api/v1/conversations/{id}/reminders)
+	ListConversationReminders(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// CreateReminder Set a reminder about a conversation
+	// (POST /api/v1/conversations/{id}/reminders)
+	CreateReminder(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 	// ListNotifications My notifications
 	// (GET /api/v1/notifications)
 	ListNotifications(w http.ResponseWriter, r *http.Request, params ListNotificationsParams)
@@ -354,10 +520,31 @@ type ServerInterface interface {
 	// MarkNotificationUnread Mark a notification unread
 	// (POST /api/v1/notifications/{id}/unread)
 	MarkNotificationUnread(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// ListMyReminders My reminders
+	// (GET /api/v1/reminders)
+	ListMyReminders(w http.ResponseWriter, r *http.Request, params ListMyRemindersParams)
+	// DeleteReminder Delete a reminder
+	// (DELETE /api/v1/reminders/{id})
+	DeleteReminder(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
+	// UpdateReminder Change a reminder
+	// (PATCH /api/v1/reminders/{id})
+	UpdateReminder(w http.ResponseWriter, r *http.Request, id openapi_types.UUID)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 type Unimplemented struct{}
+
+// ListConversationReminders Reminders of a conversation
+// (GET /api/v1/conversations/{id}/reminders)
+func (_ Unimplemented) ListConversationReminders(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateReminder Set a reminder about a conversation
+// (POST /api/v1/conversations/{id}/reminders)
+func (_ Unimplemented) CreateReminder(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // ListNotifications My notifications
 // (GET /api/v1/notifications)
@@ -419,6 +606,24 @@ func (_ Unimplemented) MarkNotificationUnread(w http.ResponseWriter, r *http.Req
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListMyReminders My reminders
+// (GET /api/v1/reminders)
+func (_ Unimplemented) ListMyReminders(w http.ResponseWriter, r *http.Request, params ListMyRemindersParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteReminder Delete a reminder
+// (DELETE /api/v1/reminders/{id})
+func (_ Unimplemented) DeleteReminder(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateReminder Change a reminder
+// (PATCH /api/v1/reminders/{id})
+func (_ Unimplemented) UpdateReminder(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ServerInterfaceWrapper converts contexts to parameters.
 type ServerInterfaceWrapper struct {
 	Handler            ServerInterface
@@ -427,6 +632,58 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ListConversationReminders operation middleware
+func (siw *ServerInterfaceWrapper) ListConversationReminders(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListConversationReminders(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateReminder operation middleware
+func (siw *ServerInterfaceWrapper) CreateReminder(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateReminder(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // ListNotifications operation middleware
 func (siw *ServerInterfaceWrapper) ListNotifications(w http.ResponseWriter, r *http.Request) {
@@ -624,6 +881,104 @@ func (siw *ServerInterfaceWrapper) MarkNotificationUnread(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// ListMyReminders operation middleware
+func (siw *ServerInterfaceWrapper) ListMyReminders(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMyRemindersParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyReminders(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteReminder operation middleware
+func (siw *ServerInterfaceWrapper) DeleteReminder(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteReminder(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateReminder operation middleware
+func (siw *ServerInterfaceWrapper) UpdateReminder(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", chi.URLParam(r, "id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateReminder(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -768,6 +1123,21 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/notifications/{id}/unread", wrapper.MarkNotificationUnread)
 	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/conversations/{id}/reminders", wrapper.ListConversationReminders)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/conversations/{id}/reminders", wrapper.CreateReminder)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/reminders", wrapper.ListMyReminders)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/reminders/{id}", wrapper.DeleteReminder)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/reminders/{id}", wrapper.UpdateReminder)
+	})
 
 	return r
 }
@@ -788,6 +1158,241 @@ type TooManyRequestsApplicationProblemPlusJSONResponse struct {
 }
 
 type UnauthorizedApplicationProblemPlusJSONResponse Problem
+
+type ListConversationRemindersRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type ListConversationRemindersResponseObject interface {
+	VisitListConversationRemindersResponse(w http.ResponseWriter) error
+}
+
+type ListConversationReminders200JSONResponse ReminderList
+
+func (response ListConversationReminders200JSONResponse) VisitListConversationRemindersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConversationReminders401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListConversationReminders401ApplicationProblemPlusJSONResponse) VisitListConversationRemindersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConversationReminders403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListConversationReminders403ApplicationProblemPlusJSONResponse) VisitListConversationRemindersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConversationReminders404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ListConversationReminders404ApplicationProblemPlusJSONResponse) VisitListConversationRemindersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConversationReminders409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response ListConversationReminders409ApplicationProblemPlusJSONResponse) VisitListConversationRemindersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConversationReminders429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListConversationReminders429ApplicationProblemPlusJSONResponse) VisitListConversationRemindersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateReminderRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *CreateReminderJSONRequestBody
+}
+
+type CreateReminderResponseObject interface {
+	VisitCreateReminderResponse(w http.ResponseWriter) error
+}
+
+type CreateReminder201JSONResponse Reminder
+
+func (response CreateReminder201JSONResponse) VisitCreateReminderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateReminder401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateReminder401ApplicationProblemPlusJSONResponse) VisitCreateReminderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateReminder403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateReminder403ApplicationProblemPlusJSONResponse) VisitCreateReminderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateReminder404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CreateReminder404ApplicationProblemPlusJSONResponse) VisitCreateReminderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateReminder409ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateReminder409ApplicationProblemPlusJSONResponse) VisitCreateReminderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateReminder422ApplicationProblemPlusJSONResponse Problem
+
+func (response CreateReminder422ApplicationProblemPlusJSONResponse) VisitCreateReminderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateReminder429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CreateReminder429ApplicationProblemPlusJSONResponse) VisitCreateReminderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
 
 type ListNotificationsRequestObject struct {
 	Params ListNotificationsParams
@@ -1819,8 +2424,354 @@ func (response MarkNotificationUnread429ApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
+type ListMyRemindersRequestObject struct {
+	Params ListMyRemindersParams
+}
+
+type ListMyRemindersResponseObject interface {
+	VisitListMyRemindersResponse(w http.ResponseWriter) error
+}
+
+type ListMyReminders200JSONResponse ReminderPage
+
+func (response ListMyReminders200JSONResponse) VisitListMyRemindersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyReminders400ApplicationProblemPlusJSONResponse Problem
+
+func (response ListMyReminders400ApplicationProblemPlusJSONResponse) VisitListMyRemindersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyReminders401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyReminders401ApplicationProblemPlusJSONResponse) VisitListMyRemindersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyReminders403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyReminders403ApplicationProblemPlusJSONResponse) VisitListMyRemindersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyReminders409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyReminders409ApplicationProblemPlusJSONResponse) VisitListMyRemindersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyReminders429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListMyReminders429ApplicationProblemPlusJSONResponse) VisitListMyRemindersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteReminderRequestObject struct {
+	Id openapi_types.UUID `json:"id"`
+}
+
+type DeleteReminderResponseObject interface {
+	VisitDeleteReminderResponse(w http.ResponseWriter) error
+}
+
+type DeleteReminder204Response struct {
+}
+
+func (response DeleteReminder204Response) VisitDeleteReminderResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteReminder401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteReminder401ApplicationProblemPlusJSONResponse) VisitDeleteReminderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteReminder403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteReminder403ApplicationProblemPlusJSONResponse) VisitDeleteReminderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteReminder404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteReminder404ApplicationProblemPlusJSONResponse) VisitDeleteReminderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteReminder409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteReminder409ApplicationProblemPlusJSONResponse) VisitDeleteReminderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteReminder429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteReminder429ApplicationProblemPlusJSONResponse) VisitDeleteReminderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateReminderRequestObject struct {
+	Id   openapi_types.UUID `json:"id"`
+	Body *UpdateReminderJSONRequestBody
+}
+
+type UpdateReminderResponseObject interface {
+	VisitUpdateReminderResponse(w http.ResponseWriter) error
+}
+
+type UpdateReminder200JSONResponse Reminder
+
+func (response UpdateReminder200JSONResponse) VisitUpdateReminderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateReminder401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateReminder401ApplicationProblemPlusJSONResponse) VisitUpdateReminderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateReminder403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateReminder403ApplicationProblemPlusJSONResponse) VisitUpdateReminderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateReminder404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateReminder404ApplicationProblemPlusJSONResponse) VisitUpdateReminderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateReminder409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateReminder409ApplicationProblemPlusJSONResponse) VisitUpdateReminderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateReminder422ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateReminder422ApplicationProblemPlusJSONResponse) VisitUpdateReminderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateReminder429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateReminder429ApplicationProblemPlusJSONResponse) VisitUpdateReminderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// ListConversationReminders Reminders of a conversation
+	// (GET /api/v1/conversations/{id}/reminders)
+	ListConversationReminders(ctx context.Context, request ListConversationRemindersRequestObject) (ListConversationRemindersResponseObject, error)
+	// CreateReminder Set a reminder about a conversation
+	// (POST /api/v1/conversations/{id}/reminders)
+	CreateReminder(ctx context.Context, request CreateReminderRequestObject) (CreateReminderResponseObject, error)
 	// ListNotifications My notifications
 	// (GET /api/v1/notifications)
 	ListNotifications(ctx context.Context, request ListNotificationsRequestObject) (ListNotificationsResponseObject, error)
@@ -1851,6 +2802,15 @@ type StrictServerInterface interface {
 	// MarkNotificationUnread Mark a notification unread
 	// (POST /api/v1/notifications/{id}/unread)
 	MarkNotificationUnread(ctx context.Context, request MarkNotificationUnreadRequestObject) (MarkNotificationUnreadResponseObject, error)
+	// ListMyReminders My reminders
+	// (GET /api/v1/reminders)
+	ListMyReminders(ctx context.Context, request ListMyRemindersRequestObject) (ListMyRemindersResponseObject, error)
+	// DeleteReminder Delete a reminder
+	// (DELETE /api/v1/reminders/{id})
+	DeleteReminder(ctx context.Context, request DeleteReminderRequestObject) (DeleteReminderResponseObject, error)
+	// UpdateReminder Change a reminder
+	// (PATCH /api/v1/reminders/{id})
+	UpdateReminder(ctx context.Context, request UpdateReminderRequestObject) (UpdateReminderResponseObject, error)
 }
 
 // StrictHandlerFunc and StrictMiddlewareFunc are type aliases rather than
@@ -1893,6 +2853,65 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// ListConversationReminders operation middleware
+func (sh *strictHandler) ListConversationReminders(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request ListConversationRemindersRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListConversationReminders(ctx, request.(ListConversationRemindersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListConversationReminders")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListConversationRemindersResponseObject); ok {
+		if err := validResponse.VisitListConversationRemindersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateReminder operation middleware
+func (sh *strictHandler) CreateReminder(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request CreateReminderRequestObject
+
+	request.Id = id
+
+	var body CreateReminderJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateReminder(ctx, request.(CreateReminderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateReminder")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateReminderResponseObject); ok {
+		if err := validResponse.VisitCreateReminderResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // ListNotifications operation middleware
@@ -2155,6 +3174,91 @@ func (sh *strictHandler) MarkNotificationUnread(w http.ResponseWriter, r *http.R
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(MarkNotificationUnreadResponseObject); ok {
 		if err := validResponse.VisitMarkNotificationUnreadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMyReminders operation middleware
+func (sh *strictHandler) ListMyReminders(w http.ResponseWriter, r *http.Request, params ListMyRemindersParams) {
+	var request ListMyRemindersRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListMyReminders(ctx, request.(ListMyRemindersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMyReminders")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMyRemindersResponseObject); ok {
+		if err := validResponse.VisitListMyRemindersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteReminder operation middleware
+func (sh *strictHandler) DeleteReminder(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request DeleteReminderRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteReminder(ctx, request.(DeleteReminderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteReminder")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteReminderResponseObject); ok {
+		if err := validResponse.VisitDeleteReminderResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateReminder operation middleware
+func (sh *strictHandler) UpdateReminder(w http.ResponseWriter, r *http.Request, id openapi_types.UUID) {
+	var request UpdateReminderRequestObject
+
+	request.Id = id
+
+	var body UpdateReminderJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateReminder(ctx, request.(UpdateReminderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateReminder")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateReminderResponseObject); ok {
+		if err := validResponse.VisitUpdateReminderResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

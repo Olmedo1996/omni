@@ -106,6 +106,7 @@ import type { WebchatApiPort } from '@/modules/inboxes/ports/webchat-api-port';
 import type { WebhooksApiPort } from '@/modules/inboxes/ports/webhooks-api-port';
 import type { KnowledgeApiPort } from '@/modules/knowledge/ports/knowledge-api-port';
 import type { NotificationsApiPort } from '@/modules/notifications/ports/notifications-api-port';
+import type { RemindersApiPort } from '@/modules/reminders/ports/reminders-api-port';
 import type { RepliesApiPort } from '@/modules/replies/ports/replies-api-port';
 import type { ReportsApiPort } from '@/modules/reports/ports/reports-api-port';
 import type { SearchApiPort } from '@/modules/search/ports/search-api-port';
@@ -211,6 +212,8 @@ export interface Container {
   /** Outgoing webhooks of the company (spec 0043): plain calls. */
   outgoingWebhooks: OutgoingWebhooksApiPort;
   csat: CsatApiPort;
+  /** Reminders of a person about a conversation (spec 0052): plain calls. */
+  reminders: RemindersApiPort;
   /** Custom attributes and saved views (spec 0038). */
   attributes: AttributesApiPort;
   /** The AI foundation (spec 0040): settings for admins, the actions of a conversation. */
@@ -331,6 +334,7 @@ export interface ContainerPorts {
   auditApi: AuditApiPort;
   outgoingWebhooksApi: OutgoingWebhooksApiPort;
   csatApi: CsatApiPort;
+  remindersApi: RemindersApiPort;
   attributesApi: AttributesApiPort;
   aiApi: AiApiPort;
   knowledgeApi: KnowledgeApiPort;
@@ -418,6 +422,11 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
     csatApi:
       overrides.csatApi ??
       lazyPort(() => import('@/modules/csat/adapters/http-csat-api-adapter').then((m) => new m.HttpCsatApiAdapter())),
+    remindersApi:
+      overrides.remindersApi ??
+      lazyPort(() =>
+        import('@/modules/reminders/adapters/http-reminders-api-adapter').then((m) => new m.HttpRemindersApiAdapter()),
+      ),
     aiApi:
       overrides.aiApi ??
       lazyPort(() => import('@/modules/ai/adapters/http-ai-api-adapter').then((m) => new m.HttpAiApiAdapter())),
@@ -491,6 +500,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
     audit: ports.auditApi,
     outgoingWebhooks: ports.outgoingWebhooksApi,
     csat: ports.csatApi,
+    reminders: ports.remindersApi,
     attributes: ports.attributesApi,
     ai: ports.aiApi,
     knowledge: ports.knowledgeApi,

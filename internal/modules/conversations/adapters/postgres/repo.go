@@ -531,13 +531,13 @@ func optInt4(n *int) pgtype.Int4 {
 }
 
 // Snooze implements app.Repository.
-func (Repo) Snooze(ctx context.Context, id uuid.UUID, until, now time.Time) (domain.Conversation, error) {
+func (Repo) Snooze(ctx context.Context, id uuid.UUID, until *time.Time, now time.Time) (domain.Conversation, error) {
 	q, tenant, ctx, cancel, err := querier(ctx)
 	if err != nil {
 		return domain.Conversation{}, err
 	}
 	defer cancel()
-	row, err := q.Snooze(ctx, sqlcgen.SnoozeParams{TenantID: tenant, ID: id, Until: &until, Now: now})
+	row, err := q.Snooze(ctx, sqlcgen.SnoozeParams{TenantID: tenant, ID: id, Until: until, Now: now})
 	if err != nil {
 		return domain.Conversation{}, notFound(err, "snooze")
 	}

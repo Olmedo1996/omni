@@ -751,3 +751,12 @@ SetReactionRequest:
       type: string
       maxLength: 32
       description: One emoji; "" removes the reaction.
+SnoozeRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    until:
+      type: string
+      format: date-time
+      nullable: true
+      description: Spec 0052. Absent or null snoozes until the customer writes.

@@ -286,3 +286,195 @@ pushSubscriptions:
         $ref: ../responses/errors.yaml#/ActiveTenantChanged
       '429':
         $ref: ../responses/errors.yaml#/TooManyRequests
+conversationReminders:
+  get:
+    operationId: listConversationReminders
+    summary: Reminders of a conversation
+    description: >-
+      Any member who sees the conversation (spec 0052). The reminders of the conversation that are the signed-in person's or that they set for someone else, done ones last.
+    tags:
+    - notifications
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The reminders.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/notifications.yaml#/ReminderList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+  post:
+    operationId: createReminder
+    summary: Set a reminder about a conversation
+    description: >-
+      Requires X-CSRF-Token. Any member who sees the conversation, for themselves or for another member who sees it (spec 0052). At its time the person gets a notice; the conversation does not change.
+    tags:
+    - notifications
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/notifications.yaml#/CreateReminderRequest
+    responses:
+      '201':
+        description: The reminder (the first one again for a repeated client_id).
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/notifications.yaml#/Reminder
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        description: >-
+          Codes: reminder_limit (20 pending per person and conversation, 500 per person). Also active_tenant_changed.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        description: >-
+          validation_failed: due_at too_soon or too_late, note too_long, client_id too_long; reminder_person when user_id is a member who does not see the conversation (404 when it is no member of the company).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+reminders:
+  get:
+    operationId: listMyReminders
+    summary: My reminders
+    description: >-
+      Any member of the company (spec 0052). The signed-in person's reminders in one status, of the conversations they see: pending and due soonest first, done newest first; 50 per page.
+    tags:
+    - notifications
+    parameters:
+    - name: status
+      in: query
+      schema:
+        type: string
+        enum: [pending, due, done]
+        default: pending
+    - name: cursor
+      in: query
+      schema:
+        type: string
+        maxLength: 200
+    responses:
+      '200':
+        description: A page of reminders.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/notifications.yaml#/ReminderPage
+      '400':
+        description: The cursor is not one this API gave (code bad_request).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+reminder:
+  patch:
+    operationId: updateReminder
+    summary: Change a reminder
+    description: >-
+      Requires X-CSRF-Token. Its person or who set it (anything else is a 404). A new due_at, or status pending, sets it pending again; status done marks it done.
+    tags:
+    - notifications
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/notifications.yaml#/UpdateReminderRequest
+    responses:
+      '200':
+        description: The reminder.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/notifications.yaml#/Reminder
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        description: validation_failed (due_at too_soon or too_late, note too_long, status invalid).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+  delete:
+    operationId: deleteReminder
+    summary: Delete a reminder
+    description: Requires X-CSRF-Token. Its person or who set it (anything else is a 404).
+    tags:
+    - notifications
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204':
+        description: Deleted.
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
