@@ -9,6 +9,7 @@
 //	curl -X POST localhost:9099/_fake/inbound -d '{"from":"5491155550000","file":"document"}'   # also audio, archive
 //	curl -X POST localhost:9099/_fake/inbound -d '{"from":"5491155550000","latitude":-34.6037,"longitude":-58.3816,"place":"Obelisco","address":"Av. 9 de Julio"}'
 //	curl -X POST localhost:9099/_fake/inbound -d '{"from":"5491155550000","react_to":"<wamid>","emoji":"👍"}'   # "" removes it
+//	curl -X POST localhost:9099/_fake/inbound -d '{"from":"5491155550000","text":"esa","reply_to":"<wamid>"}'  # answers a message
 //	curl localhost:9099/_fake/sent
 //	curl -X POST localhost:9099/_fake/token -d '{"ok":false}'   # the token "expires"
 //	curl -X POST localhost:9099/_fake/health -d '{"quality":"RED"}'          # quality drops
@@ -185,6 +186,8 @@ func (f *fake) inbound(w http.ResponseWriter, r *http.Request) {
 		// ReactTo and Emoji send a reaction to a message (spec 0045); an empty Emoji removes it.
 		ReactTo string `json:"react_to"`
 		Emoji   string `json:"emoji"`
+		// ReplyTo is the wamid the contact answers (spec 0055).
+		ReplyTo string `json:"reply_to"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&b); err != nil || b.From == "" {
 		http.Error(w, `send {"from": "5491155550000", "name": "Beto", "text": "Hola"}`, http.StatusBadRequest)
@@ -192,7 +195,7 @@ func (f *fake) inbound(w http.ResponseWriter, r *http.Request) {
 	}
 	n := f.seq.Add(1)
 	wamid := "wamid.IN" + strconv.FormatInt(n, 10) + "." + strconv.FormatInt(time.Now().UnixNano(), 36)
-	in := whatsapptest.Inbound{WAMID: wamid, From: b.From, Name: b.Name, Text: b.Text, Type: b.Type, Caption: b.Caption, At: time.Now()}
+	in := whatsapptest.Inbound{WAMID: wamid, From: b.From, Name: b.Name, Text: b.Text, Type: b.Type, Caption: b.Caption, At: time.Now(), ReplyTo: b.ReplyTo}
 	if b.File != "" {
 		sample, ok := samplefiles.For(b.File)
 		if !ok {

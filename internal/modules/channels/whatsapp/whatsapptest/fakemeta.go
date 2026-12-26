@@ -521,6 +521,8 @@ type Inbound struct {
 	// ReactTo is the message a reaction (Type "reaction") points at; Text is its emoji,
 	// and an empty Text removes it, as Meta sends no emoji then.
 	ReactTo string
+	// ReplyTo is the wamid the message answers (its context, spec 0055).
+	ReplyTo string
 }
 
 // Status is a delivery state of a message omni sent.
@@ -590,6 +592,9 @@ func Webhook(n Number, msgs []Inbound, statuses []Status) []byte {
 				re["emoji"] = in.Text
 			}
 			msg["reaction"] = re
+		}
+		if in.ReplyTo != "" {
+			msg["context"] = map[string]any{"id": in.ReplyTo}
 		}
 		messages = append(messages, msg)
 	}

@@ -126,3 +126,11 @@ Recomendaciones revisadas y aprobadas según la regla de trabajo de Diego («Con
 
 ## 15. Preguntas abiertas
 Ninguna.
+
+## 16. Notas de implementación (PR1)
+- Una cita entrante guarda el id del mensaje citado y también el id del proveedor: si el citado se borra, la cita sigue diciendo que era una respuesta («Mensaje no disponible»).
+- Telegram cita con `reply_parameters` y `allow_sending_without_reply`: si Telegram ya no tiene el citado, el texto sale igual.
+- En el correo, citar un correo pone su Message-ID en In-Reply-To; el asunto sigue siendo el de la conversación.
+- Un mensaje al cliente que cita una nota responde 422 `reply_to_not_found`; el editor no la manda si la persona cambió de nota a mensaje.
+- El widget muestra las citas del equipo; que el visitante cite desde el widget queda para la segunda parte (la API pública ya acepta `reply_to_message_id`).
+
