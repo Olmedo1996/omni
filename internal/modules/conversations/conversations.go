@@ -29,6 +29,8 @@ import (
 
 // Types other modules use.
 type (
+	// EchoMessage is a message the company's account sent from the provider's app (spec 0051).
+	EchoMessage = app.EchoMessage
 	// Conversation is the unit of attention.
 	Conversation = domain.Conversation
 	// Assigner is automatic assignment (spec 0027; bootstrap connects it with UseAssigner).
@@ -332,6 +334,27 @@ func (m *Module) FindOrCreateForIncoming(ctx context.Context, inbox, contact uui
 // transaction of ctx and checks no permission (spec 0012). The bool is false for a replay.
 func (m *Module) RecordIncoming(ctx context.Context, in IncomingMessage) (Message, bool, error) {
 	return m.svc.RecordIncoming(ctx, in)
+}
+
+// EchoPrefix starts the metadata omni sends with a message to Meta, "omni:<message id>".
+const EchoPrefix = domain.EchoPrefix
+
+// IsOwnEcho reports whether an echo the provider sent is the copy of a message omni sent:
+// stored with providerID, or the outgoing message echoOf names ("omni:<id>").
+func (m *Module) IsOwnEcho(ctx context.Context, connection uuid.UUID, providerID, echoOf string) (bool, error) {
+	return m.svc.IsOwnEcho(ctx, connection, providerID, echoOf)
+}
+
+// RecordEcho stores a message the company sent from the provider's own app (spec 0051
+// §5.4) in the conversation of the contact, without reopening it or starting anything. It
+// runs in the transaction of ctx; the bool is false for a replay.
+func (m *Module) RecordEcho(ctx context.Context, in EchoMessage) (Message, bool, error) {
+	return m.svc.RecordEcho(ctx, in)
+}
+
+// MarkDeleted empties a message of the contact that the provider says was deleted.
+func (m *Module) MarkDeleted(ctx context.Context, connection uuid.UUID, providerMessageID string) error {
+	return m.svc.MarkDeleted(ctx, connection, providerMessageID)
 }
 
 // ApplyDelivery records a delivery state the provider reported for an outgoing message;

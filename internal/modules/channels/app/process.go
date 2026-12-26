@@ -53,11 +53,9 @@ func (s *Service) Process(ctx context.Context, tenantID, receiptID uuid.UUID) er
 
 func (s *Service) decide(ctx context.Context, r Receipt) (status, outcome string, err error) {
 	switch r.Kind {
-	case domain.KindEcho:
-		// A message the account sent outside omni, or the echo of one omni sent. It is
-		// not something the contact wrote: matching it to our own sends is spec 0012.
-		return domain.ReceiptDiscarded, domain.OutcomeOwnEcho, nil
-	case domain.KindMessage, domain.KindStatus, domain.KindReaction:
+	case domain.KindMessage, domain.KindStatus, domain.KindReaction, domain.KindEcho:
+		// An echo is a message the account sent: the copy of one of omni's, or one written
+		// in the provider's own app (spec 0051 §5.4). The Sink tells them apart.
 	default:
 		return domain.ReceiptDiscarded, domain.OutcomeUnsupported, nil
 	}
@@ -77,7 +75,12 @@ func (s *Service) decide(ctx context.Context, r Receipt) (status, outcome string
 		return domain.ReceiptDiscarded, domain.OutcomeContactBlocked, nil
 	}
 	if s.d.Sink != nil {
-		if err := s.d.Sink.Accept(ctx, Accepted{ReceiptID: r.ID, ConnectionID: r.ConnectionID, ContactID: res.ContactID, Event: r.Event}); err != nil {
+		a := Accepted{ReceiptID: r.ID, ConnectionID: r.ConnectionID, ContactID: res.ContactID, Event: r.Event,
+			Age: s.d.Clock.Now().Sub(r.Event.OccurredAt)}
+		if err := s.d.Sink.Accept(ctx, a); err != nil {
+			if errors.Is(err, domain.ErrOwnEcho) {
+				return domain.ReceiptDiscarded, domain.OutcomeOwnEcho, nil
+			}
 			if errors.Is(err, domain.ErrNotYet) {
 				return "", "", domain.ErrNotYet
 			}

@@ -245,6 +245,29 @@ describe('WhatsApp composer (spec 0020)', () => {
     expect(screen.getByText('Mensaje no compatible')).toBeInTheDocument();
   });
 
+  it('labels what came from Messenger and Instagram and what the team sent from the Meta app (spec 0051)', async () => {
+    server.use(
+      ...base(conv({ reply_window: open() }), [
+        message({ id: 'a', seq: 1, content_type: 'share', body: 'https://www.instagram.com/p/1' }),
+        message({ id: 'b', seq: 2, content_type: 'story_reply', body: 'me encanta' }),
+        message({ id: 'c', seq: 3, content_type: 'deleted', body: '' }),
+        message({
+          id: 'd',
+          seq: 4,
+          direction: 'outgoing',
+          sender_type: 'channel',
+          body: 'Te escribo desde el celular',
+        }),
+      ]),
+    );
+    renderApp('/c/k1');
+    expect(await screen.findByText('Publicación compartida')).toBeInTheDocument();
+    expect(screen.getByText('Respondió a tu historia')).toBeInTheDocument();
+    expect(screen.getByText('El contacto borró este mensaje')).toBeInTheDocument();
+    expect(screen.getByText('Desde la app de Meta')).toBeInTheDocument();
+    expect(screen.getByText('Te escribo desde el celular')).toBeInTheDocument();
+  });
+
   it('says why a Telegram message failed when the agent can act on it (spec 0021)', async () => {
     const out = { direction: 'outgoing', sender_type: 'user', sender_id: ME.id, delivery_status: 'failed' };
     server.use(

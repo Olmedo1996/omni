@@ -79,6 +79,11 @@ const (
 	ContentLocation    = domain.ContentLocation
 	ContentContacts    = domain.ContentContacts
 	ContentUnsupported = domain.ContentUnsupported
+
+	ContentShare        = domain.ContentShare
+	ContentStoryMention = domain.ContentStoryMention
+	ContentStoryReply   = domain.ContentStoryReply
+	ContentDeleted      = domain.ContentDeleted
 )
 
 // ErrUnauthorized and ErrMalformed are what an Adapter returns for a webhook it refuses.

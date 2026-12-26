@@ -153,13 +153,23 @@ const (
 	ContentContacts    = "contacts"
 	ContentUnsupported = "unsupported"
 	ContentTemplate    = "template"
+	// Messenger and Instagram content (spec 0051 §5.3): a shared post (the body holds its
+	// link), a mention in a story, an answer to a story, and a message the contact deleted.
+	ContentShare        = "share"
+	ContentStoryMention = "story_mention"
+	ContentStoryReply   = "story_reply"
+	ContentDeleted      = "deleted"
 )
+
+// EchoPrefix starts the metadata omni sends with a message to Meta ("omni:<message id>"), so
+// the echo of it is known as omni's own (spec 0051 §5.4).
+const EchoPrefix = "omni:"
 
 // ValidIncomingContent reports whether t is a content type a contact can send ("" is text).
 func ValidIncomingContent(t string) bool {
 	switch t {
 	case "", ContentText, ContentImage, ContentAudio, ContentVideo, ContentDocument, ContentSticker,
-		ContentLocation, ContentContacts, ContentUnsupported:
+		ContentLocation, ContentContacts, ContentUnsupported, ContentShare, ContentStoryMention, ContentStoryReply:
 		return true
 	}
 	return false

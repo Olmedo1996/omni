@@ -86,4 +86,12 @@ test('an admin connects a Facebook page and answers a Messenger contact', async 
       return sent.some((s) => s.Text === `Sí, a todo el país ${stamp}` && s.MessagingType === 'RESPONSE');
     })
     .toBe(true);
+
+  // Meta echoes omni's reply (it is not shown twice), and what the team writes in the Meta app
+  // shows up as sent from there (spec 0051 §5.4).
+  const fromApp = `Lo mando hoy ${stamp}`;
+  await page.request.post(`${META}/_fake/echo`, { data: { channel: 'messenger', to: '7100000001', text: fromApp } });
+  await expect(thread.getByText(fromApp)).toBeVisible();
+  await expect(thread.getByText('Desde la app de Meta').first()).toBeVisible();
+  await expect(thread.getByText(`Sí, a todo el país ${stamp}`)).toHaveCount(1);
 });

@@ -269,7 +269,7 @@ ConversationEvent:
       enum: [created, reopened, resolved, claimed, assigned, transferred, unassigned, team_changed, macro_applied, auto_assigned, returned_to_queue, snoozed, automation_applied, attributes_changed, csat_sent, csat_not_sent, csat_received, assistant_started, assistant_handoff, assistant_stopped]
     actor_type:
       type: string
-      enum: [contact, user, system, automation, assistant]
+      enum: [contact, user, system, automation, assistant, channel]
     actor_id:
       type: string
       format: uuid
@@ -411,7 +411,7 @@ Message:
       type: string
     sender_type:
       type: string
-      enum: [contact, user, system, automation, assistant]
+      enum: [contact, user, system, automation, assistant, channel]
     sender_id:
       type: string
       format: uuid
@@ -433,7 +433,7 @@ Message:
       nullable: true
     content_type:
       type: string
-      enum: [text, image, audio, video, document, sticker, location, contacts, unsupported, template]
+      enum: [text, image, audio, video, document, sticker, location, contacts, unsupported, template, share, story_mention, story_reply, deleted]
       description: What the message is. For files, body holds the caption, possibly empty (spec 0029).
     attachments:
       type: array

@@ -191,3 +191,60 @@ func TestMeta_MessengerAndInstagram(t *testing.T) {
 	got := testkit.Decode[metaInbox](t, w.admin.Do(http.MethodGet, "/api/v1/inboxes/"+fb.ID, ""), http.StatusOK)
 	require.Equal(t, "invalid", got.Connection.CredentialsState)
 }
+
+// Spec 0051 §5.4 and §5.3: the echo of omni's own reply changes nothing, a message the team
+// wrote in Meta's app shows up as the channel's without reopening the window, and a message
+// the contact deleted loses its text.
+func TestMeta_EchoesAndDeletedMessages(t *testing.T) {
+	w := newMeta(t)
+	ctx := context.Background()
+	fb := w.create("messenger", fbPage)
+
+	at := time.Now().Add(-time.Hour)
+	require.Equal(t, http.StatusOK, w.post(fb, metatest.Inbound(fbPage, metatest.Message{From: "555000111", MID: "m_in_1", Text: "Hola", At: at}), fbSecret))
+	w.settle()
+	conv := w.conversation("555000111")
+	inbound := func() time.Time {
+		var t0 time.Time
+		require.NoError(t, w.e.DB.Pool.QueryRow(ctx, `SELECT last_inbound_at FROM contact_identities WHERE external_id = '555000111'`).Scan(&t0))
+		return t0
+	}
+	window := inbound()
+
+	// omni's reply carries its id; Meta's echo of it is omni's own.
+	msg := testkit.Decode[msgBody](t, w.admin.Do(http.MethodPost, "/api/v1/conversations/"+conv+"/messages", sendBody("c-1", "Sí, ¿qué buscas?")), http.StatusCreated)
+	waitFor(t, "sent", func() bool {
+		return w.e.Count(`SELECT count(*) FROM messages WHERE id = $1 AND delivery_status = 'sent'`, msg.ID) == 1
+	})
+	sent := w.fake.Sent()
+	require.Len(t, sent, 1)
+	require.Equal(t, "omni:"+msg.ID, sent[0].Metadata)
+	require.Equal(t, http.StatusOK, w.post(fb, metatest.Echo(fbPage, "555000111", sent[0].ID, sent[0].Text, sent[0].Metadata, time.Now()), fbSecret))
+	// The same echo without metadata is still known by its stored id.
+	require.Equal(t, http.StatusOK, w.post(fb, metatest.Echo(fbPage, "555000111", sent[0].ID, sent[0].Text, "", time.Now().Add(time.Second)), fbSecret))
+	w.settle()
+	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM messages WHERE conversation_id = $1 AND direction = 'outgoing'`, conv))
+	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM webhook_receipts WHERE tenant_id = $1 AND outcome = 'own_echo'`, w.tenant))
+
+	// The team answers from Meta's app: stored once as the channel's, already sent.
+	echo := metatest.Echo(fbPage, "555000111", "m_app_1", "Te escribo desde el celular", "", time.Now().Add(-3*time.Minute))
+	for range 2 {
+		require.Equal(t, http.StatusOK, w.post(fb, echo, fbSecret))
+	}
+	w.settle()
+	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM messages WHERE conversation_id = $1 AND sender_type = 'channel'
+		AND direction = 'outgoing' AND delivery_status = 'sent' AND sender_id IS NULL AND body = 'Te escribo desde el celular'`, conv))
+	require.True(t, inbound().Equal(window), "an echo does not open the reply window")
+
+	// A message from Meta's app to someone who never wrote starts a conversation.
+	require.Equal(t, http.StatusOK, w.post(fb, metatest.Echo(fbPage, "777000333", "m_app_2", "Hola, te escribe Tienda Sol", "", time.Now().Add(-3*time.Minute)), fbSecret))
+	w.settle()
+	other := w.conversation("777000333")
+	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM messages WHERE conversation_id = $1 AND sender_type = 'channel'`, other))
+
+	// The contact deletes their message: it stays, without its text.
+	require.Equal(t, http.StatusOK, w.post(fb, metatest.Deleted(fbPage, "555000111", "m_in_1"), fbSecret))
+	w.settle()
+	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM messages WHERE conversation_id = $1 AND provider_message_id = 'm_in_1'
+		AND content_type = 'deleted' AND body = ''`, conv))
+}

@@ -203,7 +203,13 @@ var _ channels.Sink = conversationSink{}
 
 func (s conversationSink) Accept(ctx context.Context, a channels.Accepted) error {
 	switch a.Event.Kind {
+	case channels.KindEcho:
+		return s.acceptEcho(ctx, a)
 	case channels.KindMessage:
+		if a.Event.ContentType == channels.ContentDeleted {
+			// The contact deleted it at the provider (spec 0051 §5.3).
+			return s.conversations.MarkDeleted(ctx, a.ConnectionID, a.Event.MessageID)
+		}
 		inbox, err := s.inboxes.ByConnection(ctx, a.ConnectionID)
 		if err != nil {
 			return err
@@ -268,6 +274,46 @@ func (s conversationSink) Accept(ctx context.Context, a channels.Accepted) error
 		return err
 	}
 	return nil
+}
+
+// acceptEcho stores what the company sent from the provider's own app (spec 0051 §5.4).
+// The copy of a message omni sent changes nothing; an echo that names no message of omni
+// waits EchoWait for omni's send to store the provider id before it is taken as written
+// outside omni.
+func (s conversationSink) acceptEcho(ctx context.Context, a channels.Accepted) error {
+	own, err := s.conversations.IsOwnEcho(ctx, a.ConnectionID, a.Event.MessageID, a.Event.EchoOf)
+	if err != nil {
+		return err
+	}
+	if !own {
+		if own, err = s.sentFile(ctx, a.Event.MessageID); err != nil {
+			return err
+		}
+	}
+	if own {
+		return channels.ErrOwnEcho
+	}
+	if a.Age < channels.EchoWait {
+		return channels.ErrNotYet
+	}
+	inbox, err := s.inboxes.ByConnection(ctx, a.ConnectionID)
+	if err != nil {
+		return err
+	}
+	in := conversations.EchoMessage{
+		Inbox: inbox.ID, Contact: a.ContactID, Connection: a.ConnectionID, ProviderMessageID: a.Event.MessageID,
+		Body: a.Event.Text, ContentType: a.Event.ContentType, Accept: inbox.IncomingFileKinds,
+	}
+	for _, m := range a.Event.Media {
+		in.Files = append(in.Files, conversations.IncomingFile{
+			Ref: m.Ref, Filename: m.Filename, ContentType: m.MimeType, Class: m.Class, Size: m.Size,
+		})
+	}
+	_, _, err = s.conversations.RecordEcho(ctx, in)
+	if errors.Is(err, conversations.ErrInvalidMessage) {
+		return nil
+	}
+	return err
 }
 
 // queueProfile queues the reading of the contact's name when the provider sent none and

@@ -554,6 +554,66 @@ func (q *Queries) LockMessage(ctx context.Context, arg LockMessageParams) (Messa
 	return i, err
 }
 
+const markDeleted = `-- name: MarkDeleted :one
+UPDATE messages SET body = '', content_type = 'deleted',
+    location_latitude = NULL, location_longitude = NULL, location_name = NULL, location_address = NULL,
+    updated_at = $1
+WHERE tenant_id = $2 AND connection_id = $3 AND provider_message_id = $4
+  AND direction = 'incoming' AND content_type <> 'deleted'
+RETURNING id, tenant_id, conversation_id, seq, direction, kind, body, sender_type, sender_id, client_message_id, connection_id, provider_message_id, delivery_status, failure_code, created_at, updated_at, content_type, template_name, template_language, template_variables, pricing_category, billable, location_latitude, location_longitude, location_name, location_address, mention_ids, sender_label, format
+`
+
+type MarkDeletedParams struct {
+	Now               time.Time
+	TenantID          uuid.UUID
+	ConnectionID      *uuid.UUID
+	ProviderMessageID *string
+}
+
+// The contact deleted a message at the provider (spec 0051 §5.3): its text goes, and the
+// message stays as deleted. Only a message of the contact is ever marked.
+func (q *Queries) MarkDeleted(ctx context.Context, arg MarkDeletedParams) (Message, error) {
+	row := q.db.QueryRow(ctx, markDeleted,
+		arg.Now,
+		arg.TenantID,
+		arg.ConnectionID,
+		arg.ProviderMessageID,
+	)
+	var i Message
+	err := row.Scan(
+		&i.ID,
+		&i.TenantID,
+		&i.ConversationID,
+		&i.Seq,
+		&i.Direction,
+		&i.Kind,
+		&i.Body,
+		&i.SenderType,
+		&i.SenderID,
+		&i.ClientMessageID,
+		&i.ConnectionID,
+		&i.ProviderMessageID,
+		&i.DeliveryStatus,
+		&i.FailureCode,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ContentType,
+		&i.TemplateName,
+		&i.TemplateLanguage,
+		&i.TemplateVariables,
+		&i.PricingCategory,
+		&i.Billable,
+		&i.LocationLatitude,
+		&i.LocationLongitude,
+		&i.LocationName,
+		&i.LocationAddress,
+		&i.MentionIds,
+		&i.SenderLabel,
+		&i.Format,
+	)
+	return i, err
+}
+
 const markDispatched = `-- name: MarkDispatched :one
 UPDATE messages
 SET provider_message_id = $1, connection_id = $2,

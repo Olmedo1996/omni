@@ -122,6 +122,8 @@ type Contacts interface {
 type Accepted struct {
 	ReceiptID, ConnectionID, ContactID uuid.UUID
 	Event                              domain.InboundEvent
+	// Age is how long ago the event happened, by the provider's clock.
+	Age time.Duration
 }
 
 // Sink consumes accepted events. Optional until spec 0011.

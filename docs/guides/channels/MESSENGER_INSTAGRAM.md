@@ -38,9 +38,24 @@ La instalación las activa con `MESSENGER_ENABLED=true` e `INSTAGRAM_ENABLED=tru
 5. Responde desde omni. `curl localhost:9094/_fake/sent` muestra lo que recibió Meta; el Meta
    falso contesta con el aviso de entrega y el mensaje pasa a «Entregado». Puedes adjuntar una
    imagen o un PDF.
-6. Repite con **Instagram** (ID de la cuenta, `"channel":"instagram"`, contacto `7200000001`).
+6. Lo que el equipo responde desde la app de Meta (Meta Business Suite, el celular) también
+   aparece en omni, marcado «Desde la app de Meta», sin abrir la ventana ni contar como respuesta
+   del equipo en los informes:
+
+   ```
+   curl -X POST localhost:9094/_fake/echo -d '{"channel":"messenger","to":"7100000001","text":"Te escribo desde el celular"}'
+   ```
+
+   Si el cliente borra un mensaje, el mensaje queda en la conversación sin su texto, con el aviso
+   «El contacto borró este mensaje» (usa el `mid` que devolvió `/_fake/inbound`):
+
+   ```
+   curl -X POST localhost:9094/_fake/delete -d '{"channel":"messenger","from":"7100000001","mid":"<mid>"}'
+   ```
+
+7. Repite con **Instagram** (ID de la cuenta, `"channel":"instagram"`, contacto `7200000001`).
    En Instagram los mensajes tienen hasta 1000 bytes y aún no se envían archivos.
-7. Ventana de 24 h: pasado un día desde el último mensaje del cliente, el composer avisa que la
+8. Ventana de 24 h: pasado un día desde el último mensaje del cliente, el composer avisa que la
    ventana está cerrada y omni no deja enviar texto.
 
 ## Con una app de Meta real
@@ -68,7 +83,6 @@ La instalación las activa con `MESSENGER_ENABLED=true` e `INSTAGRAM_ENABLED=tru
 
 ## Qué queda para la próxima entrega
 
-- Lo que el equipo responde desde la app de Meta (ecos) todavía no aparece en omni.
 - La etiqueta de agente humano (responder hasta 7 días) y las reacciones que envía omni.
 - Las lecturas de Messenger (llegan como «leído hasta esta hora») y los archivos salientes en
   Instagram (Meta los pide por un enlace público).

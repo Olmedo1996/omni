@@ -146,3 +146,13 @@ JOIN messages m ON m.tenant_id = e.tenant_id AND m.id = e.message_id
 WHERE e.tenant_id = @tenant_id AND m.conversation_id = @conversation_id AND m.direction = 'incoming'
 ORDER BY m.seq DESC
 LIMIT 1;
+
+-- name: MarkDeleted :one
+-- The contact deleted a message at the provider (spec 0051 §5.3): its text goes, and the
+-- message stays as deleted. Only a message of the contact is ever marked.
+UPDATE messages SET body = '', content_type = 'deleted',
+    location_latitude = NULL, location_longitude = NULL, location_name = NULL, location_address = NULL,
+    updated_at = @now
+WHERE tenant_id = @tenant_id AND connection_id = @connection_id AND provider_message_id = @provider_message_id
+  AND direction = 'incoming' AND content_type <> 'deleted'
+RETURNING *;

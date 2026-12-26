@@ -303,15 +303,23 @@ func TestProcess_BlockedContactIsDiscarded(t *testing.T) {
 	require.Empty(t, e.sink.got)
 }
 
-func TestProcess_EchoesDoNotReachTheContact(t *testing.T) {
+// Spec 0051 §5.4: an echo reaches the Sink, which says whether it is omni's own, without
+// opening the reply window of the contact.
+func TestProcess_EchoesReachTheSinkWithoutOpeningTheWindow(t *testing.T) {
 	e := newEnv(t)
 	echo := msg("e1")
 	echo.Kind = domain.KindEcho
 	id := receipt(t, e, echo)
 	require.NoError(t, e.svc.Process(ctxOf(tenant), tenant, id))
-	require.Equal(t, [2]string{domain.ReceiptDiscarded, domain.OutcomeOwnEcho}, e.repo.finished[id])
+	require.Equal(t, [2]string{domain.ReceiptProcessed, domain.OutcomeAccepted}, e.repo.finished[id])
+	require.Len(t, e.sink.got, 1)
+	require.Equal(t, domain.KindEcho, e.sink.got[0].Event.Kind)
+	require.True(t, e.contacts.inputs[0].InboundAt.IsZero(), "an echo is not the contact writing")
 
-	require.Zero(t, e.contacts.calls)
+	e.sink.err = domain.ErrOwnEcho
+	id = receipt(t, e, msg("e2"))
+	require.NoError(t, e.svc.Process(ctxOf(tenant), tenant, id))
+	require.Equal(t, [2]string{domain.ReceiptDiscarded, domain.OutcomeOwnEcho}, e.repo.finished[id])
 }
 
 // Spec 0045: a reaction of the contact reaches conversations like a message.

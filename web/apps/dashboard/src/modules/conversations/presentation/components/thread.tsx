@@ -2,6 +2,7 @@ import { Button } from '@omni/ui/components/button';
 import { Skeleton } from '@omni/ui/components/skeleton';
 import {
   AlertTriangleIcon,
+  AtSignIcon,
   BookmarkPlusIcon,
   BotIcon,
   CheckCheckIcon,
@@ -19,10 +20,14 @@ import {
   MapPinIcon,
   MessageSquarePlusIcon,
   MicIcon,
+  ReplyIcon,
   RotateCcwIcon,
+  Share2Icon,
   SlidersHorizontalIcon,
+  SmartphoneIcon,
   SmileIcon,
   StickyNoteIcon,
+  Trash2Icon,
   UserIcon,
   UsersIcon,
   VideoIcon,
@@ -137,7 +142,14 @@ const CONTENT_ICONS: Partial<Record<ContentType, LucideIcon>> = {
   contacts: ContactIcon,
   unsupported: HelpCircleIcon,
   template: FileTextIcon,
+  share: Share2Icon,
+  story_mention: AtSignIcon,
+  story_reply: ReplyIcon,
+  deleted: Trash2Icon,
 };
+
+/** Kinds whose label shows even beside their file (spec 0051): the file alone does not say it. */
+const LABEL_WITH_FILES: ReadonlySet<ContentType> = new Set(['story_mention', 'story_reply', 'share']);
 
 /**
  * What a message carries when it is not plain text (spec 0020): a label with its kind, for what
@@ -414,17 +426,19 @@ function Bubble({
         ? t('conversations.thread.system')
         : m.senderType === 'assistant'
           ? (m.senderLabel ?? t('ai.thread.assistant'))
-          : m.senderType !== 'automation'
-            ? m.senderId !== null && m.senderId === me
-              ? t('conversations.thread.you')
-              : (m.senderId ? files.people?.get(m.senderId) : undefined) || t('conversations.activity.someone')
-            : m.senderLabel === 'greeting'
-              ? t('automations.thread.greeting')
-              : m.senderLabel === 'out_of_office'
-                ? t('automations.thread.out_of_office')
-                : m.senderLabel === 'csat'
-                  ? t('csat.thread.sender')
-                  : (m.senderLabel ?? t('automations.thread.automatic'));
+          : m.senderType === 'channel'
+            ? t('conversations.thread.channel')
+            : m.senderType !== 'automation'
+              ? m.senderId !== null && m.senderId === me
+                ? t('conversations.thread.you')
+                : (m.senderId ? files.people?.get(m.senderId) : undefined) || t('conversations.activity.someone')
+              : m.senderLabel === 'greeting'
+                ? t('automations.thread.greeting')
+                : m.senderLabel === 'out_of_office'
+                  ? t('automations.thread.out_of_office')
+                  : m.senderLabel === 'csat'
+                    ? t('csat.thread.sender')
+                    : (m.senderLabel ?? t('automations.thread.automatic'));
   const hasText = m.body.trim() !== '' && !m.location;
   const time = new Intl.DateTimeFormat(i18n.language, { hour: 'numeric', minute: '2-digit' }).format(m.createdAt);
   return (
@@ -459,6 +473,12 @@ function Bubble({
               {t('ai.thread.assistant')}
             </span>
           ) : null}
+          {m.senderType === 'channel' ? (
+            <span className="mb-1 flex items-center gap-1 text-xs font-medium opacity-80">
+              <SmartphoneIcon className="size-3" aria-hidden="true" />
+              {t('conversations.thread.fromProviderApp')}
+            </span>
+          ) : null}
           {m.senderType === 'automation' ? (
             <span className="mb-1 flex items-center gap-1 text-xs font-medium opacity-80">
               <WorkflowIcon className="size-3" aria-hidden="true" />
@@ -472,7 +492,9 @@ function Bubble({
             </span>
           ) : null}
           <EmailHeader m={m} />
-          {m.attachments.length === 0 && !m.location ? <ContentLabel m={m} /> : null}
+          {(m.attachments.length === 0 && !m.location) || LABEL_WITH_FILES.has(m.contentType) ? (
+            <ContentLabel m={m} />
+          ) : null}
           <MessageFiles files={m.attachments} onOpenImage={files.onOpenImage} settingsLink={files.settingsLink} />
           {m.location ? (
             <LocationCard location={m.location} tilesUrl={files.tilesUrl} />

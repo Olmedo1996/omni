@@ -142,6 +142,9 @@ const (
 	ActorAutomation = "automation"
 	// ActorAssistant is the AI assistant of the company (spec 0048): ActorLabel is its name.
 	ActorAssistant = "assistant"
+	// ActorChannel is the company's own account at the provider, writing from the provider's
+	// app outside omni (spec 0051 §5.4): a message of the channel has no author in omni.
+	ActorChannel = "channel"
 )
 
 // Event kinds of the timeline.

@@ -75,6 +75,14 @@ var ErrUnknownWebhook = domain.ErrUnknownWebhook
 // receipt is tried again for a while (see domain.ErrNotYet).
 var ErrNotYet = domain.ErrNotYet
 
+// ErrOwnEcho is what a Sink returns for the echo of a message omni sent; the receipt is
+// discarded as its own echo.
+var ErrOwnEcho = domain.ErrOwnEcho
+
+// EchoWait is how long an echo waits for omni's send to store its provider id before it is
+// taken as a message written outside omni (spec 0051 §5.4).
+const EchoWait = domain.EchoWait
+
 // ErrInboxNotFound is what an Inboxes port returns for an inbox the company does not have.
 var ErrInboxNotFound = domain.ErrInboxNotFound
 

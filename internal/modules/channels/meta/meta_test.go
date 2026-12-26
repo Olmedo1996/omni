@@ -175,7 +175,7 @@ func TestParse(t *testing.T) {
 	assert.ErrorIs(t, err, channels.ErrMalformed)
 
 	raw := `{"object":"page","entry":[{"id":"100200300400","messaging":[
-	 {"sender":{"id":"100200300400"},"recipient":{"id":"555000111"},"timestamp":1766700000000,"message":{"mid":"m_echo","text":"desde el celular","is_echo":true}},
+	 {"sender":{"id":"100200300400"},"recipient":{"id":"555000111"},"timestamp":1766700000000,"message":{"mid":"m_echo","text":"desde el celular","is_echo":true,"metadata":"omni:0190a1b2-0000-7000-8000-000000000001"}},
 	 {"sender":{"id":"555000111"},"recipient":{"id":"100200300400"},"timestamp":1766700000001,"delivery":{"mids":["m_a","m_b"]}},
 	 {"sender":{"id":"555000111"},"recipient":{"id":"100200300400"},"timestamp":1766700000002,"read":{"watermark":1766700000000}},
 	 {"sender":{"id":"555000111"},"recipient":{"id":"100200300400"},"timestamp":1766700000003,"reaction":{"mid":"m_a","action":"react","emoji":"\u2764"}},
@@ -183,7 +183,8 @@ func TestParse(t *testing.T) {
 	 {"sender":{"id":"555000111"},"recipient":{"id":"100200300400"},"timestamp":1766700000005,"postback":{"mid":"m_pb","title":"Ver precios"}},
 	 {"sender":{"id":"555000111"},"recipient":{"id":"100200300400"},"timestamp":1766700000006,"message":{"mid":"m_del","is_deleted":true}},
 	 {"sender":{"id":"555000111"},"recipient":{"id":"100200300400"},"timestamp":1766700000007,"message":{"mid":"m_sh","attachments":[{"type":"share","payload":{"url":"https://www.facebook.com/p/1"}}]}},
-	 {"sender":{"id":"555000111"},"recipient":{"id":"100200300400"},"timestamp":1766700000008,"message":{"mid":"m_un","is_unsupported":true}}
+	 {"sender":{"id":"555000111"},"recipient":{"id":"100200300400"},"timestamp":1766700000008,"message":{"mid":"m_un","is_unsupported":true}},
+	 {"sender":{"id":"555000111"},"recipient":{"id":"100200300400"},"timestamp":1766700000009,"message":{"mid":"m_rs","text":"me encanta","reply_to":{"story":{"url":"https://lookaside.fbsbx.com/st","id":"9"}}}}
 	]}]}`
 	evs, err = meta.Parse(meta.Messenger, []byte(raw))
 	require.NoError(t, err)
@@ -194,11 +195,18 @@ func TestParse(t *testing.T) {
 	assert.Equal(t, []string{
 		"echo:m_echo:echo", "status:m_a:delivered", "status:m_b:delivered",
 		"reaction:m_a:reaction:1766700000003", "reaction:m_a:reaction:1766700000004",
-		"message:m_pb", "message:m_sh", "message:m_un:unsupported",
+		"message:m_pb", "message:m_del:deleted", "message:m_sh", "message:m_un:unsupported", "message:m_rs",
 	}, kinds)
 	assert.Equal(t, "555000111", evs[0].ContactRef) // the echo's contact is the recipient
-	assert.Equal(t, "", evs[4].Text)                // unreact removes it
-	assert.Equal(t, "https://www.facebook.com/p/1", evs[6].Text)
+	assert.Equal(t, "desde el celular", evs[0].Text)
+	assert.Equal(t, "omni:0190a1b2-0000-7000-8000-000000000001", evs[0].EchoOf)
+	assert.Equal(t, "", evs[4].Text) // unreact removes it
+	assert.Equal(t, channels.ContentDeleted, evs[6].ContentType)
+	assert.Equal(t, "m_del", evs[6].MessageID)
+	assert.Equal(t, "https://www.facebook.com/p/1", evs[7].Text)
+	assert.Equal(t, channels.ContentShare, evs[7].ContentType)
+	assert.Equal(t, channels.ContentStoryReply, evs[9].ContentType)
+	assert.Equal(t, "me encanta", evs[9].Text)
 
 	igRead := `{"object":"instagram","entry":[{"id":"178414000000","messaging":[
 	 {"sender":{"id":"555000111"},"recipient":{"id":"178414000000"},"timestamp":1766700000000,"read":{"mid":"m_x"}},
@@ -207,7 +215,8 @@ func TestParse(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, evs, 2)
 	assert.Equal(t, channels.StatusRead, evs[0].Status)
-	assert.Equal(t, channels.ContentImage, evs[1].ContentType)
+	assert.Equal(t, channels.ContentStoryMention, evs[1].ContentType)
+	require.Len(t, evs[1].Media, 1)
 }
 
 func TestReceiveChecksSignature(t *testing.T) {

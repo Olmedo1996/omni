@@ -209,6 +209,7 @@ func (e ConversationStatus) Valid() bool {
 const (
 	ConversationEventActorTypeAssistant  ConversationEventActorType = "assistant"
 	ConversationEventActorTypeAutomation ConversationEventActorType = "automation"
+	ConversationEventActorTypeChannel    ConversationEventActorType = "channel"
 	ConversationEventActorTypeContact    ConversationEventActorType = "contact"
 	ConversationEventActorTypeSystem     ConversationEventActorType = "system"
 	ConversationEventActorTypeUser       ConversationEventActorType = "user"
@@ -220,6 +221,8 @@ func (e ConversationEventActorType) Valid() bool {
 	case ConversationEventActorTypeAssistant:
 		return true
 	case ConversationEventActorTypeAutomation:
+		return true
+	case ConversationEventActorTypeChannel:
 		return true
 	case ConversationEventActorTypeContact:
 		return true
@@ -393,16 +396,20 @@ func (e ConversationPriority) Valid() bool {
 
 // Defines values for MessageContentType.
 const (
-	MessageContentTypeAudio       MessageContentType = "audio"
-	MessageContentTypeContacts    MessageContentType = "contacts"
-	MessageContentTypeDocument    MessageContentType = "document"
-	MessageContentTypeImage       MessageContentType = "image"
-	MessageContentTypeLocation    MessageContentType = "location"
-	MessageContentTypeSticker     MessageContentType = "sticker"
-	MessageContentTypeTemplate    MessageContentType = "template"
-	MessageContentTypeText        MessageContentType = "text"
-	MessageContentTypeUnsupported MessageContentType = "unsupported"
-	MessageContentTypeVideo       MessageContentType = "video"
+	MessageContentTypeAudio        MessageContentType = "audio"
+	MessageContentTypeContacts     MessageContentType = "contacts"
+	MessageContentTypeDeleted      MessageContentType = "deleted"
+	MessageContentTypeDocument     MessageContentType = "document"
+	MessageContentTypeImage        MessageContentType = "image"
+	MessageContentTypeLocation     MessageContentType = "location"
+	MessageContentTypeShare        MessageContentType = "share"
+	MessageContentTypeSticker      MessageContentType = "sticker"
+	MessageContentTypeStoryMention MessageContentType = "story_mention"
+	MessageContentTypeStoryReply   MessageContentType = "story_reply"
+	MessageContentTypeTemplate     MessageContentType = "template"
+	MessageContentTypeText         MessageContentType = "text"
+	MessageContentTypeUnsupported  MessageContentType = "unsupported"
+	MessageContentTypeVideo        MessageContentType = "video"
 )
 
 // Valid indicates whether the value is a known member of the MessageContentType enum.
@@ -412,13 +419,21 @@ func (e MessageContentType) Valid() bool {
 		return true
 	case MessageContentTypeContacts:
 		return true
+	case MessageContentTypeDeleted:
+		return true
 	case MessageContentTypeDocument:
 		return true
 	case MessageContentTypeImage:
 		return true
 	case MessageContentTypeLocation:
 		return true
+	case MessageContentTypeShare:
+		return true
 	case MessageContentTypeSticker:
+		return true
+	case MessageContentTypeStoryMention:
+		return true
+	case MessageContentTypeStoryReply:
 		return true
 	case MessageContentTypeTemplate:
 		return true
@@ -506,6 +521,7 @@ func (e MessageKind) Valid() bool {
 const (
 	MessageSenderTypeAssistant  MessageSenderType = "assistant"
 	MessageSenderTypeAutomation MessageSenderType = "automation"
+	MessageSenderTypeChannel    MessageSenderType = "channel"
 	MessageSenderTypeContact    MessageSenderType = "contact"
 	MessageSenderTypeSystem     MessageSenderType = "system"
 	MessageSenderTypeUser       MessageSenderType = "user"
@@ -517,6 +533,8 @@ func (e MessageSenderType) Valid() bool {
 	case MessageSenderTypeAssistant:
 		return true
 	case MessageSenderTypeAutomation:
+		return true
+	case MessageSenderTypeChannel:
 		return true
 	case MessageSenderTypeContact:
 		return true

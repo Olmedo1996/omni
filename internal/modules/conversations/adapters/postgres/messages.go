@@ -263,6 +263,23 @@ func (Messages) ReplaceUnsupported(ctx context.Context, id uuid.UUID, body, cont
 	return toMessage(row), true, nil
 }
 
+// MarkDeleted implements app.MessageRepository.
+func (Messages) MarkDeleted(ctx context.Context, connection uuid.UUID, providerID string, now time.Time) (domain.Message, bool, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return domain.Message{}, false, err
+	}
+	defer cancel()
+	row, err := q.MarkDeleted(ctx, sqlcgen.MarkDeletedParams{Now: now, TenantID: tenant, ConnectionID: &connection, ProviderMessageID: &providerID})
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return domain.Message{}, false, nil
+	case err != nil:
+		return domain.Message{}, false, fmt.Errorf("conversations: mark deleted: %w", err)
+	}
+	return toMessage(row), true, nil
+}
+
 // SetContentType implements app.MessageRepository.
 func (Messages) SetContentType(ctx context.Context, id uuid.UUID, contentType string, now time.Time) error {
 	q, tenant, ctx, cancel, err := querier(ctx)

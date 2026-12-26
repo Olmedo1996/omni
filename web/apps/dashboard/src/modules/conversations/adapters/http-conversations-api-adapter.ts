@@ -306,7 +306,8 @@ function toMessage(res: Res, m: unknown): Message {
       m.sender_type !== 'user' &&
       m.sender_type !== 'system' &&
       m.sender_type !== 'automation' &&
-      m.sender_type !== 'assistant') ||
+      m.sender_type !== 'assistant' &&
+      m.sender_type !== 'channel') ||
     !str(m.delivery_status) ||
     !DELIVERY.includes(m.delivery_status as DeliveryStatus)
   ) {
