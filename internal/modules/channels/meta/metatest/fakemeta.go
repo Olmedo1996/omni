@@ -229,7 +229,7 @@ func (m *Meta) send(w http.ResponseWriter, r *http.Request, acc Account) {
 	s := Sent{AccountID: acc.ID}
 	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/") {
 		r.Body = http.MaxBytesReader(w, r.Body, 64<<20)
-		if err := r.ParseMultipartForm(32 << 20); err != nil {
+		if err := r.ParseMultipartForm(32 << 20); err != nil { //nolint:gosec // bounded by MaxBytesReader above
 			writeError(w, http.StatusBadRequest, 100)
 			return
 		}
