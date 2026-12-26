@@ -100,6 +100,23 @@ Spec 0054. Necesita los adjuntos funcionando: sigue el paso 0 de la [guía de ad
 
 Con una cuenta real sirven `whisper-1` o `gpt-4o-mini-transcribe` de OpenAI y `whisper-large-v3` de Groq. El audio va entero al proveedor: no transcribas automáticamente si tus clientes no esperan que su voz salga de omni.
 
+## Paso 9 · Leer imágenes, buscar y el contexto de la IA
+
+Spec 0054, segunda parte. Sigue al paso 8.
+
+1. Pestaña **Modelos** → **Agregar modelo**: proveedor «IA falsa», modelo `fake-vision`, uso **Texto**, marca **También lee imágenes (visión)**, entrada `1` y salida `2`. La fila dice «Texto · Visión».
+2. **Funciones y límites**: elige `fake-vision · IA falsa` en **Leer imágenes** (solo aparecen los modelos con visión), marca **Leer solas las imágenes de los clientes** y **Guardar**.
+3. El cliente manda una imagen:
+   ```bash
+   curl -X POST localhost:9099/_fake/inbound -d '{"from":"5491155550000","name":"Beto","file":"image"}'
+   ```
+   Bajo la imagen aparece «Leyendo la imagen…» y luego **Texto de la imagen** con «Imagen de prueba» y su tamaño. Con lo automático apagado se usa el botón **Leer imagen**.
+4. Buscar: en **Buscar** escribe `prueba` (o una palabra de un audio transcrito): aparece la conversación, por el archivo.
+5. **Resumir** la conversación: el resumen ya cuenta con lo que dicen los audios y las imágenes, como texto del cliente.
+6. Asistente (si lo activaste en la [guía del asistente](./ASSISTANT.md)): un cliente nuevo manda solo una nota de voz. Con la transcripción automática encendida, el asistente espera hasta un minuto a que esté lista y responde a lo que se dijo; sin ella, pasa la conversación a las personas como antes.
+
+Con una cuenta real, un modelo con visión es por ejemplo `gpt-4o-mini` en OpenAI o `claude-3-5-sonnet` en Anthropic. DeepSeek no lee imágenes. La imagen se cobra por tokens, como el resto del texto.
+
 ## Qué falta (llega después)
 
 - Base de conocimiento con búsqueda por significado y el copiloto que responde con ella (spec 0041): por eso ya se puede elegir un modelo de **Embeddings**.
