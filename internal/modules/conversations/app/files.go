@@ -148,6 +148,9 @@ func (s *Service) MessageChanged(ctx context.Context, message uuid.UUID) error {
 
 // withFiles fills the attachments of the messages, in the transaction of ctx.
 func (s *Service) withFiles(ctx context.Context, tenant uuid.UUID, list []domain.Message) error {
+	if err := s.withQuotes(ctx, list); err != nil {
+		return err
+	}
 	if err := s.withEmails(ctx, list); err != nil {
 		return err
 	}

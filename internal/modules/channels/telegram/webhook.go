@@ -91,6 +91,10 @@ type Message struct {
 	Date      int64  `json:"date"`
 	Text      string `json:"text,omitempty"`
 	Caption   string `json:"caption,omitempty"`
+	// ReplyToMessage is the message this one answers (spec 0055); only its id is read.
+	ReplyToMessage *struct {
+		MessageID int64 `json:"message_id"`
+	} `json:"reply_to_message,omitempty"`
 	Photo     []file `json:"photo,omitempty"`
 	Video     *file  `json:"video,omitempty"`
 	VideoNote *file  `json:"video_note,omitempty"`
@@ -206,6 +210,9 @@ func messageEvent(m Message) (channels.InboundEvent, bool) {
 		OccurredAt:  time.Unix(m.Date, 0).UTC(),
 	}
 	content(&ev, m)
+	if r := m.ReplyToMessage; r != nil && r.MessageID > 0 {
+		ev.ReplyTo = MessageRef(m.Chat.ID, r.MessageID)
+	}
 	ev.Text = clip(ev.Text, MaxText)
 	if ev.Validate() != nil {
 		return channels.InboundEvent{}, false

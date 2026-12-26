@@ -803,6 +803,8 @@ type Message struct {
 	MentionIds        []uuid.UUID
 	SenderLabel       pgtype.Text
 	Format            string
+	ReplyToMessageID  *uuid.UUID
+	ReplyToProviderID pgtype.Text
 }
 
 type MessageEmail struct {

@@ -1,5 +1,6 @@
 import { Button } from '@omni/ui/components/button';
 import { Skeleton } from '@omni/ui/components/skeleton';
+import type { TFunction } from 'i18next';
 import {
   AlertTriangleIcon,
   AtSignIcon,
@@ -34,9 +35,9 @@ import {
   WorkflowIcon,
   ZapIcon,
 } from 'lucide-react';
-import { lazy, type ReactNode, Suspense, useMemo, useState } from 'react';
+import { lazy, type ReactNode, Suspense, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Attachment, ContentType, Message } from '../../domain/conversation';
+import type { Attachment, ContentType, Message, Quote } from '../../domain/conversation';
 import { type Inline, parseMarkdown } from '../../domain/markdown';
 import { splitMentions } from '../../domain/mentions';
 import type { ReactionMode } from '../../domain/reactions';
@@ -392,12 +393,75 @@ interface MessageActions {
   onSaveReply?: (m: Message) => void;
   /** What a reaction to the message is (spec 0045), and sending one; absent shows reactions read-only. */
   reactions?: ThreadReactions;
+  /** Answers the message from the composer (spec 0055); absent hides «Responder». */
+  onReply?: (m: Message) => void;
+  /** Brings a quoted message into view. */
+  onJump: (id: string) => void;
 }
 
 /** Reactions in the thread (spec 0045): the page decides what a reaction to each message is. */
 export interface ThreadReactions {
   mode: (m: Message) => ReactionMode;
   onReact: (m: Message, emoji: string) => void;
+}
+
+type Sender = Pick<Message, 'senderType' | 'senderId' | 'senderLabel'>;
+
+/** Who wrote a message, as the thread names it. */
+export function senderName(
+  t: TFunction,
+  m: Sender,
+  people: ReadonlyMap<string, string> | undefined,
+  me: string | null | undefined,
+): string {
+  if (m.senderType === 'contact') return t('conversations.thread.contact');
+  if (m.senderType === 'system') return t('conversations.thread.system');
+  if (m.senderType === 'assistant') return m.senderLabel ?? t('ai.thread.assistant');
+  if (m.senderType === 'channel') return t('conversations.thread.channel');
+  if (m.senderType !== 'automation') {
+    if (m.senderId !== null && m.senderId === me) return t('conversations.thread.you');
+    return (m.senderId ? people?.get(m.senderId) : undefined) || t('conversations.activity.someone');
+  }
+  if (m.senderLabel === 'greeting') return t('automations.thread.greeting');
+  if (m.senderLabel === 'out_of_office') return t('automations.thread.out_of_office');
+  if (m.senderLabel === 'csat') return t('csat.thread.sender');
+  return m.senderLabel ?? t('automations.thread.automatic');
+}
+
+/** The quoted message on top of a bubble (spec 0055); a click brings it into view. */
+function QuoteBlock({
+  quote,
+  people,
+  me,
+  mine,
+  onJump,
+}: {
+  quote: Quote;
+  people?: ReadonlyMap<string, string>;
+  me?: string | null;
+  mine: boolean;
+  onJump: (id: string) => void;
+}) {
+  const { t } = useTranslation();
+  const cls = cn(
+    'mb-1 block w-full rounded-md border-l-4 px-2 py-1 text-left text-xs',
+    mine ? 'border-primary-foreground/60 bg-primary-foreground/10' : 'border-primary/60 bg-background/60',
+  );
+  if (!quote.available) {
+    return <span className={cn(cls, 'italic opacity-80')}>{t('conversations.thread.quoteUnavailable')}</span>;
+  }
+  const name = senderName(t, quote, people, me);
+  return (
+    <button
+      type="button"
+      className={cls}
+      aria-label={t('conversations.thread.goToQuoted', { name })}
+      onClick={() => onJump(quote.messageId)}
+    >
+      <span className="block font-medium">{name}</span>
+      <span className="line-clamp-2 opacity-80">{quote.excerpt || t('conversations.thread.quoteFile')}</span>
+    </button>
+  );
 }
 
 function Bubble({
@@ -421,26 +485,7 @@ function Bubble({
   const { i18n } = useTranslation();
   const mine = m.direction === 'outgoing';
   const note = m.kind === 'note';
-  const who =
-    m.senderType === 'contact'
-      ? t('conversations.thread.contact')
-      : m.senderType === 'system'
-        ? t('conversations.thread.system')
-        : m.senderType === 'assistant'
-          ? (m.senderLabel ?? t('ai.thread.assistant'))
-          : m.senderType === 'channel'
-            ? t('conversations.thread.channel')
-            : m.senderType !== 'automation'
-              ? m.senderId !== null && m.senderId === me
-                ? t('conversations.thread.you')
-                : (m.senderId ? files.people?.get(m.senderId) : undefined) || t('conversations.activity.someone')
-              : m.senderLabel === 'greeting'
-                ? t('automations.thread.greeting')
-                : m.senderLabel === 'out_of_office'
-                  ? t('automations.thread.out_of_office')
-                  : m.senderLabel === 'csat'
-                    ? t('csat.thread.sender')
-                    : (m.senderLabel ?? t('automations.thread.automatic'));
+  const who = senderName(t, m, files.people, me);
   const hasText = m.body.trim() !== '' && !m.location;
   const time = new Intl.DateTimeFormat(i18n.language, { hour: 'numeric', minute: '2-digit' }).format(m.createdAt);
   return (
@@ -493,6 +538,9 @@ function Bubble({
               {t('conversations.thread.note')}
             </span>
           ) : null}
+          {m.replyTo ? (
+            <QuoteBlock quote={m.replyTo} people={files.people} me={me} mine={mine && !note} onJump={actions.onJump} />
+          ) : null}
           <EmailHeader m={m} />
           {(m.attachments.length === 0 && !m.location) || LABEL_WITH_FILES.has(m.contentType) ? (
             <ContentLabel m={m} />
@@ -514,23 +562,38 @@ function Bubble({
           ) : null}
           <EmailOriginalToggle m={m} render={files.emailOriginal} />
         </div>
-        {hasText ? (
+        {hasText || actions.onReply ? (
           <fieldset
             aria-label={t('conversations.thread.messageActions')}
             className="m-0 flex shrink-0 gap-0.5 border-0 p-0 opacity-0 transition-opacity group-hover/msg:opacity-100 focus-within:opacity-100"
           >
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="size-7"
-              aria-label={t('conversations.thread.copy')}
-              title={t('conversations.thread.copy')}
-              onClick={() => actions.onCopy(m)}
-            >
-              <CopyIcon aria-hidden="true" />
-            </Button>
-            {actions.onSaveReply && !note ? (
+            {actions.onReply ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-7"
+                aria-label={t('conversations.thread.reply')}
+                title={t('conversations.thread.reply')}
+                onClick={() => actions.onReply?.(m)}
+              >
+                <ReplyIcon aria-hidden="true" />
+              </Button>
+            ) : null}
+            {hasText ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-7"
+                aria-label={t('conversations.thread.copy')}
+                title={t('conversations.thread.copy')}
+                onClick={() => actions.onCopy(m)}
+              >
+                <CopyIcon aria-hidden="true" />
+              </Button>
+            ) : null}
+            {actions.onSaveReply && !note && hasText ? (
               <Button
                 type="button"
                 variant="ghost"
@@ -586,6 +649,7 @@ export function Thread({
   emailOriginal,
   onSaveReply,
   reactions,
+  onReply,
   audioExtra,
 }: {
   messages: readonly Message[];
@@ -615,6 +679,8 @@ export function Thread({
   onSaveReply?: (body: string) => void;
   /** Reacting to messages (spec 0045); absent shows the reactions without the button. */
   reactions?: ThreadReactions;
+  /** «Responder» on a message (spec 0055); absent hides it. */
+  onReply?: (m: Message) => void;
   /** Drawn under a ready audio: its transcript (spec 0054). */
   audioExtra?: (file: Attachment) => ReactNode;
 }) {
@@ -622,6 +688,13 @@ export function Thread({
   const dayLabel = useDayLabel();
   const [viewing, setViewing] = useState<{ images: Attachment[]; index: number } | null>(null);
   const [notice, setNotice] = useState('');
+  // A quote clicked brings its message into view and marks it, like a search result.
+  const [jump, setJump] = useState<{ id: string; at: number } | null>(null);
+  useEffect(() => {
+    if (!jump) return;
+    const timer = setTimeout(() => setJump(null), 2000);
+    return () => clearTimeout(timer);
+  }, [jump]);
   const files: FileProps = {
     people,
     tilesUrl,
@@ -639,6 +712,8 @@ export function Thread({
     },
     onSaveReply: onSaveReply ? (m) => onSaveReply(m.body) : undefined,
     reactions,
+    onReply,
+    onJump: (id) => setJump({ id, at: Date.now() }),
   };
   const names: ActivityNames = { people, teams, me };
   const items = useMemo(
@@ -674,7 +749,7 @@ export function Thread({
         itemKey={itemKey}
         estimate={64}
         stickToEnd
-        focusKey={focusId}
+        focusKey={jump && messages.some((m) => m.id === jump.id) ? `${jump.id}` : focusId}
         revealEnd={sent}
         header={hasOlder ? <OlderButton disabled={loadingOlder} onClick={onOlder} /> : undefined}
         overlay={(start) => {
@@ -689,7 +764,14 @@ export function Thread({
           x.kind === 'day' ? (
             <DaySeparator day={x.day} />
           ) : x.kind === 'message' ? (
-            <Bubble m={x.m} first={x.first} files={files} actions={actions} me={me} focused={x.m.id === focusId} />
+            <Bubble
+              m={x.m}
+              first={x.first}
+              files={files}
+              actions={actions}
+              me={me}
+              focused={x.m.id === (jump?.id ?? focusId)}
+            />
           ) : (
             <ActivityLine a={x.a} names={names} />
           )

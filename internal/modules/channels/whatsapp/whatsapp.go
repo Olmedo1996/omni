@@ -70,7 +70,7 @@ const ReactionMaxAge = 30 * 24 * time.Hour
 func (Provider) Capabilities() integrations.Capabilities {
 	return integrations.Capabilities{
 		ReplyWindow: ReplyWindow, Templates: true, WebhookVerification: true, MaxTextLength: MaxTextLen, FileFits: Fits,
-		Reactions: true, ReactionMaxAge: ReactionMaxAge,
+		Reactions: true, ReactionMaxAge: ReactionMaxAge, Quote: true,
 	}
 }
 

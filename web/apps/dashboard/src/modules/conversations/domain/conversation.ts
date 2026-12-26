@@ -190,6 +190,8 @@ export interface ChannelFeatures {
   reactions?: boolean;
   /** How many days old a message of the contact can be to take a reaction; null for no limit. */
   reactionMaxAgeDays?: number | null;
+  /** The contact sees which message a reply answers (spec 0055); otherwise the quote stays in omni. */
+  quote?: boolean;
 }
 
 /** The window as it stands at `now`: an open one closes on its own at closesAt. */
@@ -287,6 +289,67 @@ export interface Message {
   email?: MessageEmail | null;
   /** The reactions shown on the message (spec 0045), oldest first; absent means none. */
   reactions?: Reaction[];
+  /** The message this one quotes (spec 0055); absent or null when it quotes none. */
+  replyTo?: Quote | null;
+}
+
+/**
+ * A quoted message as the quote shows it (spec 0055). A quote that is not available is one
+ * omni does not have (another chat, or one before the inbox existed): only that it was a reply.
+ */
+export type Quote =
+  | { available: false }
+  | {
+      available: true;
+      messageId: string;
+      senderType: SenderType;
+      senderId: string | null;
+      senderLabel: string | null;
+      direction: 'incoming' | 'outgoing';
+      contentType: string;
+      /** The start of its text, on one line; empty for a file without caption. */
+      excerpt: string;
+    };
+
+/** What the composer shows of the message it answers (spec 0055). */
+export interface ReplyDraft {
+  id: string;
+  kind: MessageKind;
+  senderType: SenderType;
+  senderId: string | null;
+  senderLabel: string | null;
+  excerpt: string;
+  contentType: ContentType;
+}
+
+/** The start of a text on one line, at most max characters, as the backend cuts a quote. */
+export function excerpt(body: string, max = 140): string {
+  const one = body.split(/\s+/).filter(Boolean).join(' ');
+  const chars = [...one];
+  return chars.length <= max
+    ? one
+    : `${chars
+        .slice(0, max - 1)
+        .join('')
+        .trimEnd()}…`;
+}
+
+/** The reply draft of a message, to answer it from the composer. */
+export function replyDraft(m: Message): ReplyDraft {
+  return {
+    id: m.id,
+    kind: m.kind,
+    senderType: m.senderType,
+    senderId: m.senderId,
+    senderLabel: m.senderLabel,
+    excerpt: excerpt(m.body),
+    contentType: m.contentType,
+  };
+}
+
+/** A message to the contact never quotes a note (spec 0055 §5): the contact never saw it. */
+export function canQuote(kind: MessageKind | 'template', quoted: ReplyDraft): boolean {
+  return kind === 'note' || (kind === 'message' && quoted.kind !== 'note');
 }
 
 /** Subject, addresses and flags of a mail (spec 0035). Its HTML is read apart. */
@@ -440,6 +503,8 @@ export interface OutgoingMessage {
   mentionIds?: string[];
   /** CC, BCC, subject and quoting of a reply in an email inbox (spec 0035). */
   email?: EmailReplyOptions;
+  /** The message of the conversation it answers (spec 0055). */
+  replyToMessageId?: string;
   /** Stable per draft: sending twice returns the same message (spec 0012). */
   clientMessageId: string;
   lastSeenSeq: number;
