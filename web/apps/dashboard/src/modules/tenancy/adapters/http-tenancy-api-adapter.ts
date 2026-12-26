@@ -21,7 +21,7 @@ import {
 import { customFetch, setExpectedTenant } from '@omni/api-client/custom-fetch';
 
 import { ApiError, UnauthenticatedError } from '@/shared/http/api-error';
-
+import { type CustomRoleRef, isScope } from '../domain/custom-role';
 import {
   AccountExistsError,
   ActiveTenantChangedError,
@@ -39,6 +39,8 @@ import {
   NoActiveTenantError,
   NotFoundError,
   RateLimitedError,
+  RoleLimitError,
+  RoleNameTakenError,
   SetupDoneError,
   TenantCreationDisabledError,
   ValidationError,
@@ -82,6 +84,8 @@ const CODES: Record<string, () => Error> = {
   email_not_verified: () => new EmailNotVerifiedError(),
   invalid_setup_code: () => new InvalidSetupCodeError(),
   setup_done: () => new SetupDoneError(),
+  role_name_taken: () => new RoleNameTakenError(),
+  role_limit: () => new RoleLimitError(),
 };
 
 /** Translates a failed response (problem+json) into a domain error. */
@@ -132,13 +136,20 @@ function toSettings(res: Res): TenantSettings {
   };
 }
 
-function toMember(res: Res, m: unknown): Member {
+/** The custom role of a member or a company of the person (spec 0056); null when none. */
+export function toCustomRef(d: unknown): CustomRoleRef | null {
+  if (!isRec(d) || !str(d.id) || !str(d.name)) return null;
+  return { id: d.id, name: d.name, scope: isScope(d.conversation_scope) ? d.conversation_scope : 'all' };
+}
+
+export function toMember(res: Res, m: unknown): Member {
   if (!isRec(m) || !str(m.user_id) || !str(m.display_name) || !str(m.email) || !str(m.joined_at)) throw bad(res);
   return {
     userId: m.user_id,
     displayName: m.display_name,
     email: m.email,
     role: role(res, m.role),
+    customRole: toCustomRef(m.custom_role),
     joinedAt: new Date(m.joined_at),
     ...(typeof m.mfa_enabled === 'boolean' ? { mfaEnabled: m.mfa_enabled } : {}),
   };
@@ -183,7 +194,14 @@ export class HttpTenancyApiAdapter implements TenancyApiPort {
     ensureStatus(res, 200);
     const list = items(res).map((t) => {
       if (!isRec(t) || !str(t.id) || !str(t.name)) throw bad(res);
-      return { id: t.id, name: t.name, role: role(res, t.role), lastUsedAt: date(t.last_used_at) };
+      return {
+        id: t.id,
+        name: t.name,
+        role: role(res, t.role),
+        lastUsedAt: date(t.last_used_at),
+        permissions: Array.isArray(t.permissions) ? t.permissions.filter(str) : undefined,
+        customRole: toCustomRef(t.custom_role),
+      };
     });
     const active = isRec(res.data) && str(res.data.active_tenant_id) ? res.data.active_tenant_id : null;
     setExpectedTenant(active);

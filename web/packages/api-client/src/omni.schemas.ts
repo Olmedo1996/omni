@@ -660,11 +660,35 @@ export interface ActiveTenant {
   role: Role;
 }
 
+/**
+ * Which conversations of their inboxes the members of a custom role see (spec 0056).
+ */
+export type ConversationScope = typeof ConversationScope[keyof typeof ConversationScope];
+
+
+export const ConversationScope = {
+  all: 'all',
+  unassigned_and_own: 'unassigned_and_own',
+  participating: 'participating',
+} as const;
+
+/**
+ * The custom role of a member (spec 0056); their role is then agent.
+ */
+export interface CustomRoleRef {
+  id: string;
+  name: string;
+  conversation_scope: ConversationScope;
+}
+
 export interface TenantMembership {
   /** Company id. */
   id: string;
   name: string;
   role: Role;
+  custom_role?: CustomRoleRef;
+  /** What the user may do in the company, with their custom role (spec 0056). The panel shows what these allow. */
+  permissions?: string[];
   /**
      * Last time the user made this company active. Null if never.
      * @nullable
@@ -698,6 +722,7 @@ export interface Member {
   display_name: string;
   email: string;
   role: Role;
+  custom_role?: CustomRoleRef;
   joined_at: string;
   /** Whether they have two-step sign-in on (spec 0036). Only present for admins. */
   mfa_enabled?: boolean;
@@ -707,8 +732,60 @@ export interface MemberList {
   items: Member[];
 }
 
+/**
+ * A fixed role (role) or a custom role (custom_role_id, spec 0056); exactly one of them.
+ */
 export interface UpdateMemberRequest {
-  role: Role;
+  role?: Role;
+  custom_role_id?: string;
+}
+
+/**
+ * What a custom role may add to the agent's permissions (spec 0056 §5).
+ */
+export type GrantablePermission = typeof GrantablePermission[keyof typeof GrantablePermission];
+
+
+export const GrantablePermission = {
+  conversationsreassign: 'conversations.reassign',
+  slaapply: 'sla.apply',
+  contactsblock: 'contacts.block',
+  contactsdelete: 'contacts.delete',
+  contactsmerge: 'contacts.merge',
+  repliesmanage: 'replies.manage',
+  reportsread: 'reports.read',
+  knowledgemanage: 'knowledge.manage',
+} as const;
+
+export interface CustomRole {
+  id: string;
+  /** @maxLength 40 */
+  name: string;
+  /** @maxLength 200 */
+  description: string;
+  conversation_scope: ConversationScope;
+  permissions: GrantablePermission[];
+  /** How many members have it. */
+  members: number;
+  version: number;
+}
+
+export interface CustomRoleList {
+  items: CustomRole[];
+  /** What a custom role may add, in the order to show it. */
+  grantable: GrantablePermission[];
+}
+
+export interface CustomRoleRequest {
+  /** @maxLength 40 */
+  name: string;
+  /** @maxLength 200 */
+  description?: string;
+  conversation_scope?: ConversationScope;
+  /** @maxItems 20 */
+  permissions: GrantablePermission[];
+  /** The version read; required to change a role, ignored to create one. */
+  version?: number;
 }
 
 /**
@@ -5570,6 +5647,12 @@ export type AuditTargetIDParameter = string;
 export type AuditFromParameter = string;
 
 export type AuditToParameter = string;
+
+export type DeleteCustomRoleParams = {
+  version: number;
+  /** @maxLength 36 */
+  move_to?: string;
+};
 
 export type ListInboxesParams = {
   include_archived?: boolean;

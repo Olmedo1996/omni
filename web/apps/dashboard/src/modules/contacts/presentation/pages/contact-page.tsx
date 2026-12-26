@@ -8,12 +8,11 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AttributesSection } from '@/modules/attributes';
 import { useCurrentUser } from '@/modules/identity';
-import { useActiveTenant } from '@/modules/tenancy';
 import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
 import { useTranslateMessage } from '@/shared/i18n/message';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
 
-import { type ContactFields, can, displayName } from '../../domain/contact';
+import { type ContactFields, displayName } from '../../domain/contact';
 import { DuplicateContactError, VersionConflictError } from '../../domain/errors';
 import { ContactActions } from '../components/contact-actions';
 import { ContactForm } from '../components/contact-form';
@@ -22,6 +21,7 @@ import { MergePanel } from '../components/merge-panel';
 import { NotesPanel } from '../components/notes-panel';
 import { useMerges } from '../hooks/merge-queries';
 import { useContactAction, useMergeActions, useNoteActions, useUpdateContact } from '../hooks/mutations';
+import { useContactPermissions } from '../hooks/permissions';
 import { CONTACTS_KEY, useContact, useHistory, useNotes } from '../hooks/queries';
 import { useContactMerge } from '../hooks/use-contact-merge';
 import { useDateText } from '../view-models/dates';
@@ -49,7 +49,7 @@ export function ContactPage() {
   const queryClient = useQueryClient();
   const dateText = useDateText();
   useDocumentTitle('contacts.list.title');
-  const role = useActiveTenant().data?.role;
+  const can = useContactPermissions();
   const me = useCurrentUser().data?.id;
   const contact = useContact(contactId);
   const update = useUpdateContact(contactId);
@@ -59,7 +59,7 @@ export function ContactPage() {
   const erased = contact.data?.erased ?? false;
   const notes = useNotes(contactId, contact.data !== undefined && !erased);
   const [saved, setSaved] = useState(false);
-  const canMerge = can(role, 'merge');
+  const canMerge = can('merge');
   const live = contact.data !== undefined && !contact.data.deleted && !erased;
   const merges = useMerges(contactId, canMerge && live);
   const mergeFlow = useContactMerge(contactId);
@@ -96,7 +96,7 @@ export function ContactPage() {
     );
   }
   const c = contact.data;
-  const editable = can(role, 'write') && !c.deleted && !c.erased;
+  const editable = can('write') && !c.deleted && !c.erased;
   const current: ContactFields = { name: c.name ?? '', email: c.email ?? '', phone: c.phone ?? '' };
   const actionError = [actions.block, actions.unblock, actions.restore, actions.remove, actions.erase]
     .map((m) => m.error)
@@ -161,9 +161,9 @@ export function ContactPage() {
         blocked={c.blocked}
         deleted={c.deleted}
         erased={c.erased}
-        canBlock={can(role, 'block')}
-        canDelete={can(role, 'delete')}
-        canErase={can(role, 'erase')}
+        canBlock={can('block')}
+        canDelete={can('delete')}
+        canErase={can('erase')}
         pending={busy}
         onBlock={(reason) => actions.block.mutate(reason)}
         onUnblock={() => actions.unblock.mutate()}
@@ -257,7 +257,7 @@ export function ContactPage() {
             myUserId={me}
             canAdd={editable}
             canEdit={editable}
-            canDeleteAny={can(role, 'delete')}
+            canDeleteAny={can('delete')}
             hasMore={notes.hasNextPage}
             loadingMore={notes.isFetchingNextPage}
             pending={noteActions.add.isPending || noteActions.edit.isPending || noteActions.remove.isPending}

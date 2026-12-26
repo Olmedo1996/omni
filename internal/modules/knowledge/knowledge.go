@@ -177,7 +177,7 @@ func (authAdapter) Member(ctx context.Context) (app.Actor, error) {
 	if err != nil {
 		return app.Actor{}, err
 	}
-	return app.Actor{TenantID: m.TenantID, UserID: m.UserID, Manage: m.Role.Can(tenancy.PermKnowledgeManage)}, nil
+	return app.Actor{TenantID: m.TenantID, UserID: m.UserID, Manage: m.Can(tenancy.PermKnowledgeManage)}, nil
 }
 
 func (authAdapter) Manage(ctx context.Context) (app.Actor, error) {

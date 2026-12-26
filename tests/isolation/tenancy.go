@@ -22,6 +22,8 @@ import (
 func tenancyModule() Module {
 	member := Ref(func(c Company) uuid.UUID { return c.AgentID })
 	invitation := Ref(func(c Company) uuid.UUID { return c.InvitationID })
+	role := Ref(func(c Company) uuid.UUID { return c.CustomRoleID })
+	spare := Ref(func(c Company) uuid.UUID { return c.SpareRoleID })
 	body := func(m map[string]any) func(Company) map[string]any {
 		return func(Company) map[string]any { return m }
 	}
@@ -36,11 +38,28 @@ func tenancyModule() Module {
 			{ID: "updateTenant", Class: Tenant, Body: body(map[string]any{"name": "Renamed", "version": 1})},
 			{ID: "listMembers", Class: Tenant},
 			{ID: "updateMember", Class: Tenant, PathIDs: map[string]Ref{"user_id": member},
-				Body: body(map[string]any{"role": "supervisor"})},
+				// Gives the member a custom role; one of B is invalid for A, like one that does not
+				// exist (spec 0056). Changing to a fixed role sends role instead, with no id.
+				Body:       body(map[string]any{}),
+				BodyIDs:    map[string]Ref{"custom_role_id": role},
+				Rejections: map[string]Rejection{"custom_role_id": {Status: http.StatusUnprocessableEntity, Code: "validation_failed"}}},
 			{ID: "removeMember", Class: Tenant, PathIDs: map[string]Ref{"user_id": member}},
 			{ID: "resetMemberMFA", Class: Tenant, PathIDs: map[string]Ref{"user_id": member},
 				ReadOnly: "it changes only the person's own global rows (two-step sign-in, sessions), never a company's (spec 0036)"},
 			{ID: "leaveTenant", Class: Tenant},
+			{ID: "listCustomRoles", Class: Tenant},
+			{ID: "createCustomRole", Class: Tenant,
+				Body: func(Company) map[string]any {
+					return map[string]any{"name": "Rol " + id.New().String()[:8], "permissions": []any{"reports.read"}}
+				}},
+			{ID: "updateCustomRole", Class: Tenant, PathIDs: map[string]Ref{"role_id": role},
+				Body: func(c Company) map[string]any {
+					return map[string]any{"name": c.Mark + " changed", "permissions": []any{}, "version": 1}
+				}},
+			// move_to holds another role of the company: one of B is invalid, like one that does not exist.
+			{ID: "deleteCustomRole", Class: Tenant, PathIDs: map[string]Ref{"role_id": role, "move_to": spare},
+				Plain:      map[string]string{"version": "1"},
+				Rejections: map[string]Rejection{"move_to": {Status: http.StatusUnprocessableEntity, Code: "validation_failed"}}},
 			{ID: "listInvitations", Class: Tenant},
 			{ID: "createInvitation", Class: Tenant,
 				Body: body(map[string]any{"email": "guest@example.com", "role": "agent"})},
@@ -76,8 +95,13 @@ func tenancyModule() Module {
 	}
 }
 
-// seedTenancy adds a pending invitation (memberships come with the company).
+// seedTenancy adds a pending invitation and two custom roles nobody has (memberships come
+// with the company).
 func seedTenancy(e *testkit.Env, c *Company) {
+	c.CustomRoleID, c.SpareRoleID = id.New(), id.New()
+	e.Exec(`INSERT INTO custom_roles (id, tenant_id, name, description, permissions) VALUES
+		($1, $3, $4, $5, '{reports.read}'), ($2, $3, $6, '', '{}')`,
+		c.CustomRoleID, c.SpareRoleID, c.ID, c.Mark+" role", c.Mark+" sees the reports", c.Mark+" spare role")
 	c.InvitationID = id.New()
 	c.InvitationEmail = fmt.Sprintf("%s-invitee-%s@example.com", c.Mark, c.InvitationID)
 	e.Exec(`INSERT INTO invitations (id, tenant_id, email, role, invited_by, expires_at)

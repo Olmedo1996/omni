@@ -72,6 +72,9 @@ type Company struct {
 	ConversationID, ResolvedConversationID uuid.UUID
 	// TeamID is a team with AgentID as its member (spec 0019).
 	TeamID uuid.UUID
+	// CustomRoleID is a custom role nobody has and SpareRoleID another one, where the members
+	// of a deleted role can go (spec 0056).
+	CustomRoleID, SpareRoleID uuid.UUID
 	// ReplyID is a shared canned reply and MacroID a shared macro that tags a conversation
 	// (spec 0024).
 	ReplyID, MacroID uuid.UUID
@@ -134,7 +137,7 @@ type Company struct {
 
 // IDs are the ids that belong to the company only.
 func (c Company) IDs() []uuid.UUID {
-	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID, c.OffConnectionID, c.OffInboxID, c.OAuthInboxID, c.ContactID, c.NoteID, c.BlockedContactID, c.DeletedContactID, c.ReceiptID, c.FailedReceiptID, c.MessageID, c.ReactedNoteID, c.ConversationID, c.ResolvedConversationID, c.TeamID, c.ReplyID, c.MacroID, c.SSOProviderID, c.SSODraftProviderID, c.SSODomainID, c.SSOPendingDomainID, c.WebchatConnectionID, c.WebchatInboxID, c.VisitorID, c.AttachmentID, c.NotificationID, c.ReminderID, c.AutomationID, c.SLAPolicyID, c.ConversationSLAID, c.KnowledgeSourceID, c.KnowledgePageID, c.KnowledgePDFID, c.KnowledgeCategoryID, c.APIKeyID, c.WebhookID, c.WebhookDeliveryID, c.WebhookPendingID, c.AssistantConversationID, c.AIAudioModelID, c.AudioID, c.ReadingID, c.AIVisionModelID}
+	return []uuid.UUID{c.ID, c.AdminID, c.SecondAdmin, c.AgentID, c.InvitationID, c.ConnectionID, c.InboxID, c.OffConnectionID, c.OffInboxID, c.OAuthInboxID, c.ContactID, c.NoteID, c.BlockedContactID, c.DeletedContactID, c.ReceiptID, c.FailedReceiptID, c.MessageID, c.ReactedNoteID, c.ConversationID, c.ResolvedConversationID, c.TeamID, c.CustomRoleID, c.SpareRoleID, c.ReplyID, c.MacroID, c.SSOProviderID, c.SSODraftProviderID, c.SSODomainID, c.SSOPendingDomainID, c.WebchatConnectionID, c.WebchatInboxID, c.VisitorID, c.AttachmentID, c.NotificationID, c.ReminderID, c.AutomationID, c.SLAPolicyID, c.ConversationSLAID, c.KnowledgeSourceID, c.KnowledgePageID, c.KnowledgePDFID, c.KnowledgeCategoryID, c.APIKeyID, c.WebhookID, c.WebhookDeliveryID, c.WebhookPendingID, c.AssistantConversationID, c.AIAudioModelID, c.AudioID, c.ReadingID, c.AIVisionModelID}
 }
 
 // World is the environment of the attacks: A attacks, B is attacked. B is seeded once and

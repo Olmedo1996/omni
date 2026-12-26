@@ -113,7 +113,7 @@ var permissions = map[Role]map[Permission]bool{
 		PermInboxesRead: true, PermInboxesManage: true,
 		PermContactsRead: true, PermContactsWrite: true, PermContactsBlock: true,
 		PermContactsDelete: true, PermContactsErase: true, PermContactsMerge: true,
-		PermConversationsRead: true, PermConversationsWrite: true,
+		PermConversationsRead: true, PermConversationsWrite: true, PermConversationsReassign: true,
 		PermTeamsRead: true, PermTeamsManage: true,
 		PermAuthSettingsManage: true, PermAutomationsManage: true, PermReportsRead: true,
 		PermSLAManage: true, PermSLAApply: true, PermAttributesManage: true, PermAIManage: true, PermKnowledgeManage: true, PermIntegrationsManage: true, PermAuditRead: true,
@@ -122,7 +122,7 @@ var permissions = map[Role]map[Permission]bool{
 	RoleSupervisor: {
 		PermTenantRead: true, PermMembersRead: true, PermInboxesRead: true,
 		PermContactsRead: true, PermContactsWrite: true, PermContactsBlock: true, PermContactsMerge: true,
-		PermConversationsRead: true, PermConversationsWrite: true,
+		PermConversationsRead: true, PermConversationsWrite: true, PermConversationsReassign: true,
 		PermTeamsRead:   true,
 		PermRepliesRead: true, PermRepliesWriteOwn: true, PermRepliesManage: true,
 		PermReportsRead: true, PermSLAApply: true, PermKnowledgeManage: true,

@@ -564,6 +564,18 @@ type CsatSurvey struct {
 	ExpiresAt      time.Time
 }
 
+type CustomRole struct {
+	ID                uuid.UUID
+	TenantID          uuid.UUID
+	Name              string
+	Description       string
+	ConversationScope string
+	Permissions       []string
+	Version           int32
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
 type EmailMailbox struct {
 	ConnectionID  uuid.UUID
 	TenantID      uuid.UUID
@@ -768,12 +780,13 @@ type MacroApplication struct {
 }
 
 type Membership struct {
-	TenantID   uuid.UUID
-	UserID     uuid.UUID
-	Role       string
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
-	LastUsedAt *time.Time
+	TenantID     uuid.UUID
+	UserID       uuid.UUID
+	Role         string
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	LastUsedAt   *time.Time
+	CustomRoleID *uuid.UUID
 }
 
 type Message struct {

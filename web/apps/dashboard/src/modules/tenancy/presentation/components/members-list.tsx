@@ -1,27 +1,47 @@
 import { Badge } from '@omni/ui/components/badge';
 import { Button } from '@omni/ui/components/button';
 import { ConfirmDialog } from '@omni/ui/components/confirm-dialog';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@omni/ui/components/select';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from '@omni/ui/components/select';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@omni/ui/components/table';
 import { Trash2Icon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import { type CustomRoleRef, choiceValue, parseChoice, type RoleChoice } from '../../domain/custom-role';
 import type { Member } from '../../domain/member';
-import { ROLES, type Role } from '../../domain/role';
+import { ROLES } from '../../domain/role';
 
 export interface MembersListProps {
   members: Member[];
   canManage: boolean;
   /** The member whose change is in flight. */
   busyId?: string;
-  onChangeRole: (userId: string, role: Role) => void;
+  /** The company's custom roles, offered after the fixed ones (spec 0056). */
+  customRoles?: CustomRoleRef[];
+  onChangeRole: (userId: string, choice: RoleChoice) => void;
   onRemove: (userId: string) => void;
   /** Admins only: turns off a member's two-step sign-in. Without it the column is hidden. */
   onResetMfa?: (userId: string) => void;
 }
 
 /** Members with their role; admins change roles and remove (asking first). */
-export function MembersList({ members, canManage, busyId, onChangeRole, onRemove, onResetMfa }: MembersListProps) {
+export function MembersList({
+  members,
+  canManage,
+  busyId,
+  customRoles = [],
+  onChangeRole,
+  onRemove,
+  onResetMfa,
+}: MembersListProps) {
   const { t } = useTranslation();
   // The two-step column shows only to admins, the ones the API tells (spec 0036).
   const showMfa = canManage && members.some((m) => m.mfaEnabled !== undefined);
@@ -51,9 +71,12 @@ export function MembersList({ members, canManage, busyId, onChangeRole, onRemove
             <TableCell>
               {canManage ? (
                 <Select
-                  value={m.role}
+                  value={roleValue(m)}
                   disabled={busyId === m.userId}
-                  onValueChange={(v) => onChangeRole(m.userId, v as Role)}
+                  onValueChange={(v) => {
+                    const choice = parseChoice(v);
+                    if (choice) onChangeRole(m.userId, choice);
+                  }}
                 >
                   <SelectTrigger size="sm" aria-label={t('tenancy.members.roleOf', { name: m.displayName })}>
                     <SelectValue />
@@ -64,10 +87,23 @@ export function MembersList({ members, canManage, busyId, onChangeRole, onRemove
                         {t(`tenancy.roles.${r}`)}
                       </SelectItem>
                     ))}
+                    {withOwn(customRoles, m.customRole).length > 0 ? (
+                      <>
+                        <SelectSeparator />
+                        <SelectGroup>
+                          <SelectLabel>{t('roles.custom.title')}</SelectLabel>
+                          {withOwn(customRoles, m.customRole).map((r) => (
+                            <SelectItem key={r.id} value={choiceValue({ kind: 'custom', id: r.id })}>
+                              {r.name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </>
+                    ) : null}
                   </SelectContent>
                 </Select>
               ) : (
-                <Badge variant="secondary">{t(`tenancy.roles.${m.role}`)}</Badge>
+                <Badge variant="secondary">{m.customRole?.name ?? t(`tenancy.roles.${m.role}`)}</Badge>
               )}
             </TableCell>
             {showMfa ? (
@@ -121,4 +157,14 @@ export function MembersList({ members, canManage, busyId, onChangeRole, onRemove
       </TableBody>
     </Table>
   );
+}
+
+/** The select's value of a member: their custom role when they have one. */
+function roleValue(m: Member): string {
+  return choiceValue(m.customRole ? { kind: 'custom', id: m.customRole.id } : { kind: 'fixed', role: m.role });
+}
+
+/** The roles to offer, with the member's own even before the list of roles has loaded. */
+function withOwn(roles: CustomRoleRef[], own: CustomRoleRef | null | undefined): CustomRoleRef[] {
+  return own && !roles.some((r) => r.id === own.id) ? [...roles, own] : roles;
 }

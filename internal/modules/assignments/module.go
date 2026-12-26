@@ -27,7 +27,7 @@ func (authAdapter) Member(ctx context.Context) (app.Actor, error) {
 	}
 	return app.Actor{
 		TenantID: m.TenantID, UserID: m.UserID,
-		ManageInboxes: m.Role.Can(tenancy.PermInboxesManage), Supervisor: m.Role == tenancy.RoleSupervisor,
+		ManageInboxes: m.Can(tenancy.PermInboxesManage), Supervisor: m.Role == tenancy.RoleSupervisor,
 	}, nil
 }
 

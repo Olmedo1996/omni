@@ -50,6 +50,53 @@ type Membership struct {
 	Role       domain.Role
 	CreatedAt  time.Time
 	LastUsedAt *time.Time
+	// Custom is the member's custom role (spec 0056); Role is then agent.
+	Custom *CustomRoleRef
+}
+
+// Can reports whether the member's role, with its custom role, has p.
+func (m Membership) Can(p domain.Permission) bool { return domain.CanWith(m.Role, m.Custom.extra(), p) }
+
+// CustomRoleRef is the custom role of a member, as their permissions need it (spec 0056).
+type CustomRoleRef struct {
+	ID    uuid.UUID
+	Name  string
+	Scope domain.ConversationScope
+	Extra []domain.Permission
+}
+
+func (c *CustomRoleRef) extra() []domain.Permission {
+	if c == nil {
+		return nil
+	}
+	return c.Extra
+}
+
+// CustomRole is a role the company made (spec 0056 §8), with how many members have it.
+type CustomRole struct {
+	ID       uuid.UUID
+	TenantID uuid.UUID
+	domain.CustomRole
+	Version   int32
+	Members   int
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+// CustomRoles is the custom roles repository. Every method runs in WithTenant.
+type CustomRoles interface {
+	// Insert fails with domain.ErrRoleNameTaken when the company has a role of that name.
+	Insert(ctx context.Context, r CustomRole, now time.Time) (CustomRole, error)
+	List(ctx context.Context, tenantID uuid.UUID) ([]CustomRole, error)
+	// Get and Lock return domain.ErrNotFound when there is no such role in the company.
+	Get(ctx context.Context, tenantID, id uuid.UUID) (CustomRole, error)
+	// Lock takes the row lock of the role until the transaction ends.
+	Lock(ctx context.Context, tenantID, id uuid.UUID) (CustomRole, error)
+	Count(ctx context.Context, tenantID uuid.UUID) (int64, error)
+	// Update saves r at version; domain.ErrVersionConflict when it changed, or
+	// domain.ErrRoleNameTaken.
+	Update(ctx context.Context, r CustomRole, version int32, now time.Time) (CustomRole, error)
+	Delete(ctx context.Context, tenantID, id uuid.UUID) error
 }
 
 // MyMembership is one of the companies of the current user.
@@ -58,6 +105,8 @@ type MyMembership struct {
 	Name       string
 	Role       domain.Role
 	LastUsedAt *time.Time
+	// Custom is the user's custom role there (spec 0056).
+	Custom *CustomRoleRef
 }
 
 // Memberships is the memberships repository. Every method runs in the transaction of
@@ -70,6 +119,11 @@ type Memberships interface {
 	List(ctx context.Context, tenantID uuid.UUID) ([]Membership, error)
 	// UpdateRole and Delete return false when there was no membership.
 	UpdateRole(ctx context.Context, tenantID, userID uuid.UUID, role domain.Role, now time.Time) (bool, error)
+	// SetCustomRole gives the member a custom role (spec 0056); false when not a member.
+	SetCustomRole(ctx context.Context, tenantID, userID, roleID uuid.UUID, now time.Time) (bool, error)
+	// MoveRoleMembers moves every member of the custom role from to role, or to the custom
+	// role toCustom when it is set; it returns how many moved.
+	MoveRoleMembers(ctx context.Context, tenantID, from uuid.UUID, role domain.Role, toCustom *uuid.UUID, now time.Time) (int64, error)
 	Delete(ctx context.Context, tenantID, userID uuid.UUID) (bool, error)
 	CountAdmins(ctx context.Context, tenantID uuid.UUID) (int64, error)
 	TouchLastUsed(ctx context.Context, tenantID, userID uuid.UUID, now time.Time) error

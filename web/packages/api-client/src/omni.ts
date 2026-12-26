@@ -106,6 +106,10 @@ import type {
   CsatReport,
   CsatResponseList,
   CsatSurveyList,
+  CustomRole,
+  CustomRoleList,
+  CustomRoleRequest,
+  DeleteCustomRoleParams,
   EditMessageRequest,
   EmailOAuthProvider,
   EmailOAuthProviders,
@@ -2900,6 +2904,292 @@ export const resetMemberMFA = async (userId: string, options?: Parameters<typeof
   {
     ...options,
     method: 'POST'
+
+
+  }
+);}
+
+
+
+export type listCustomRolesResponse200 = {
+  data: CustomRoleList
+  status: 200
+}
+
+export type listCustomRolesResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listCustomRolesResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listCustomRolesResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listCustomRolesResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listCustomRolesResponseSuccess = (listCustomRolesResponse200) & {
+  headers: Headers;
+};
+export type listCustomRolesResponseError = (listCustomRolesResponse401 | listCustomRolesResponse403 | listCustomRolesResponse429 | listCustomRolesResponse503) & {
+  headers: Headers;
+};
+
+export type listCustomRolesResponse = (listCustomRolesResponseSuccess | listCustomRolesResponseError)
+
+export const getListCustomRolesUrl = () => {
+
+
+
+
+  return `/api/v1/tenant/roles`
+}
+
+/**
+ * Permission members.read (spec 0056).
+ * @summary The company's custom roles
+ */
+export const listCustomRoles = async ( options?: Parameters<typeof customFetch>[1]): Promise<listCustomRolesResponse> => {
+
+  return customFetch<listCustomRolesResponse>(getListCustomRolesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type createCustomRoleResponse201 = {
+  data: CustomRole
+  status: 201
+}
+
+export type createCustomRoleResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type createCustomRoleResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type createCustomRoleResponse409 = {
+  data: ConflictResponse
+  status: 409
+}
+
+export type createCustomRoleResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type createCustomRoleResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type createCustomRoleResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type createCustomRoleResponseSuccess = (createCustomRoleResponse201) & {
+  headers: Headers;
+};
+export type createCustomRoleResponseError = (createCustomRoleResponse401 | createCustomRoleResponse403 | createCustomRoleResponse409 | createCustomRoleResponse422 | createCustomRoleResponse429 | createCustomRoleResponse503) & {
+  headers: Headers;
+};
+
+export type createCustomRoleResponse = (createCustomRoleResponseSuccess | createCustomRoleResponseError)
+
+export const getCreateCustomRoleUrl = () => {
+
+
+
+
+  return `/api/v1/tenant/roles`
+}
+
+/**
+ * Permission members.manage. Requires X-CSRF-Token. 422 role_name_taken, role_limit (50 per company) or invalid_permission (a permission only administrators have).
+ * @summary Make a custom role
+ */
+export const createCustomRole = async (customRoleRequest: CustomRoleRequest, options?: Parameters<typeof customFetch>[1]): Promise<createCustomRoleResponse> => {
+
+  return customFetch<createCustomRoleResponse>(getCreateCustomRoleUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(customRoleRequest)
+  }
+);}
+
+
+
+export type updateCustomRoleResponse200 = {
+  data: CustomRole
+  status: 200
+}
+
+export type updateCustomRoleResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type updateCustomRoleResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type updateCustomRoleResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type updateCustomRoleResponse409 = {
+  data: ConflictResponse
+  status: 409
+}
+
+export type updateCustomRoleResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type updateCustomRoleResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type updateCustomRoleResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type updateCustomRoleResponseSuccess = (updateCustomRoleResponse200) & {
+  headers: Headers;
+};
+export type updateCustomRoleResponseError = (updateCustomRoleResponse401 | updateCustomRoleResponse403 | updateCustomRoleResponse404 | updateCustomRoleResponse409 | updateCustomRoleResponse422 | updateCustomRoleResponse429 | updateCustomRoleResponse503) & {
+  headers: Headers;
+};
+
+export type updateCustomRoleResponse = (updateCustomRoleResponseSuccess | updateCustomRoleResponseError)
+
+export const getUpdateCustomRoleUrl = (roleId: string,) => {
+
+
+
+
+  return `/api/v1/tenant/roles/${roleId}`
+}
+
+/**
+ * Permission members.manage. Requires X-CSRF-Token. Its members act with the new permissions from their next request. 409 version_conflict when someone changed it.
+ * @summary Change a custom role
+ */
+export const updateCustomRole = async (roleId: string,
+    customRoleRequest: CustomRoleRequest, options?: Parameters<typeof customFetch>[1]): Promise<updateCustomRoleResponse> => {
+
+  return customFetch<updateCustomRoleResponse>(getUpdateCustomRoleUrl(roleId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(customRoleRequest)
+  }
+);}
+
+
+
+export type deleteCustomRoleResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteCustomRoleResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type deleteCustomRoleResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type deleteCustomRoleResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type deleteCustomRoleResponse409 = {
+  data: ConflictResponse
+  status: 409
+}
+
+export type deleteCustomRoleResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type deleteCustomRoleResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type deleteCustomRoleResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type deleteCustomRoleResponseSuccess = (deleteCustomRoleResponse204) & {
+  headers: Headers;
+};
+export type deleteCustomRoleResponseError = (deleteCustomRoleResponse401 | deleteCustomRoleResponse403 | deleteCustomRoleResponse404 | deleteCustomRoleResponse409 | deleteCustomRoleResponse422 | deleteCustomRoleResponse429 | deleteCustomRoleResponse503) & {
+  headers: Headers;
+};
+
+export type deleteCustomRoleResponse = (deleteCustomRoleResponseSuccess | deleteCustomRoleResponseError)
+
+export const getDeleteCustomRoleUrl = (roleId: string,
+    params: DeleteCustomRoleParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/tenant/roles/${roleId}?${stringifiedParams}` : `/api/v1/tenant/roles/${roleId}`
+}
+
+/**
+ * Permission members.manage. Requires X-CSRF-Token. Its members first go to move_to: a fixed role (admin, supervisor, agent; agent when absent) or the id of another custom role.
+ * @summary Delete a custom role
+ */
+export const deleteCustomRole = async (roleId: string,
+    params: DeleteCustomRoleParams, options?: Parameters<typeof customFetch>[1]): Promise<deleteCustomRoleResponse> => {
+
+  return customFetch<deleteCustomRoleResponse>(getDeleteCustomRoleUrl(roleId,params),
+  {
+    ...options,
+    method: 'DELETE'
 
 
   }

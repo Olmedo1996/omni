@@ -626,3 +626,144 @@ memberMFAReset:
         $ref: ../responses/errors.yaml#/TooManyRequests
       '503':
         $ref: ../responses/errors.yaml#/ServiceUnavailable
+roles:
+  get:
+    operationId: listCustomRoles
+    summary: The company's custom roles
+    description: Permission members.read (spec 0056).
+    tags:
+    - tenancy
+    responses:
+      '200':
+        description: The roles, by name, and what a role may add.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/tenancy.yaml#/CustomRoleList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  post:
+    operationId: createCustomRole
+    summary: Make a custom role
+    description: >-
+      Permission members.manage. Requires X-CSRF-Token. 422 role_name_taken, role_limit (50 per
+      company) or invalid_permission (a permission only administrators have).
+    tags:
+    - tenancy
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/tenancy.yaml#/CustomRoleRequest
+    responses:
+      '201':
+        description: The new role.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/tenancy.yaml#/CustomRole
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/Conflict
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+role:
+  patch:
+    operationId: updateCustomRole
+    summary: Change a custom role
+    description: >-
+      Permission members.manage. Requires X-CSRF-Token. Its members act with the new permissions
+      from their next request. 409 version_conflict when someone changed it.
+    tags:
+    - tenancy
+    parameters:
+    - name: role_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/tenancy.yaml#/CustomRoleRequest
+    responses:
+      '200':
+        description: The role as it is now.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/tenancy.yaml#/CustomRole
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/Conflict
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  delete:
+    operationId: deleteCustomRole
+    summary: Delete a custom role
+    description: >-
+      Permission members.manage. Requires X-CSRF-Token. Its members first go to move_to: a fixed
+      role (admin, supervisor, agent; agent when absent) or the id of another custom role.
+    tags:
+    - tenancy
+    parameters:
+    - name: role_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: version
+      in: query
+      required: true
+      schema:
+        type: integer
+    - name: move_to
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 36
+    responses:
+      '204':
+        description: Deleted.
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/Conflict
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable

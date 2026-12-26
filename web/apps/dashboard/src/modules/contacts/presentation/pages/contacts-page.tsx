@@ -12,15 +12,15 @@ import { useTranslation } from 'react-i18next';
 
 import { type Choices, type ListAddress, ListFilterBar, ListViews } from '@/modules/attributes';
 import { useInboxes } from '@/modules/inboxes';
-import { useActiveTenant } from '@/modules/tenancy';
 import { useTranslateMessage } from '@/shared/i18n/message';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
 
-import { type ContactSort, can } from '../../domain/contact';
+import type { ContactSort } from '../../domain/contact';
 import { InvalidCursorError } from '../../domain/errors';
 import { ContactForm } from '../components/contact-form';
 import { ContactTable } from '../components/contact-table';
 import { useCreateContact } from '../hooks/mutations';
+import { useContactPermissions } from '../hooks/permissions';
 import { useContactList } from '../hooks/queries';
 import { duplicateOf, errorMessage, fieldErrors } from '../view-models/messages';
 
@@ -59,9 +59,9 @@ export function ContactsPage() {
   const translate = useTranslateMessage();
   const navigate = useNavigate();
   useDocumentTitle('contacts.list.title');
-  const role = useActiveTenant().data?.role;
-  const canWrite = can(role, 'write');
-  const canSeeDeleted = can(role, 'delete');
+  const can = useContactPermissions();
+  const canWrite = can('write');
+  const canSeeDeleted = can('delete');
 
   const searchRef = useRef<HTMLInputElement>(null);
   useSlashFocus(searchRef);

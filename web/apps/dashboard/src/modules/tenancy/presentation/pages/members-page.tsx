@@ -24,10 +24,10 @@ import {
   useResetMemberMfa,
   useRevokeInvitation,
 } from '../hooks/mutations';
-import { useActiveTenant, useInvitations, useMembers } from '../hooks/queries';
+import { useActiveTenant, useCustomRoles, useInvitations, useMembers } from '../hooks/queries';
 import { errorMessage, fieldErrors } from '../view-models/messages';
 
-// The two-step texts (spec 0036) load with this page, not with the first screen.
+// The two-step texts (spec 0036) and the custom role texts (spec 0056) load with this page.
 loadLazyTexts();
 
 /** /settings/members (spec 0004 §9): members and, for admins, invitations. */
@@ -40,6 +40,8 @@ export function MembersPage() {
   const role = active.data?.role ?? 'agent';
   const canManage = can(role, 'members.manage');
   const members = useMembers();
+  // Custom roles (spec 0056) only matter to whoever changes roles.
+  const customRoles = useCustomRoles(canManage);
   const invitations = useInvitations(can(role, 'invitations.manage'));
   const changeRole = useChangeRole();
   const remove = useRemoveMember();
@@ -59,6 +61,7 @@ export function MembersPage() {
         <MembersList
           members={members.data}
           canManage={canManage}
+          customRoles={customRoles.data?.items}
           busyId={
             changeRole.isPending
               ? changeRole.variables?.userId
@@ -68,9 +71,9 @@ export function MembersPage() {
                   ? resetMfa.variables
                   : undefined
           }
-          onChangeRole={(userId, r) => {
+          onChangeRole={(userId, choice) => {
             remove.reset();
-            changeRole.mutate({ userId, role: r });
+            changeRole.mutate({ userId, choice });
           }}
           onRemove={(userId) => {
             changeRole.reset();

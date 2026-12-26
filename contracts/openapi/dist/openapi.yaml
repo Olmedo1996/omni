@@ -1367,6 +1367,141 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/tenant/roles:
+    get:
+      operationId: listCustomRoles
+      summary: The company's custom roles
+      description: Permission members.read (spec 0056).
+      tags:
+        - tenancy
+      responses:
+        '200':
+          description: The roles, by name, and what a role may add.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomRoleList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    post:
+      operationId: createCustomRole
+      summary: Make a custom role
+      description: Permission members.manage. Requires X-CSRF-Token. 422 role_name_taken, role_limit (50 per company) or invalid_permission (a permission only administrators have).
+      tags:
+        - tenancy
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomRoleRequest'
+      responses:
+        '201':
+          description: The new role.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomRole'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/tenant/roles/{role_id}:
+    patch:
+      operationId: updateCustomRole
+      summary: Change a custom role
+      description: Permission members.manage. Requires X-CSRF-Token. Its members act with the new permissions from their next request. 409 version_conflict when someone changed it.
+      tags:
+        - tenancy
+      parameters:
+        - name: role_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomRoleRequest'
+      responses:
+        '200':
+          description: The role as it is now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomRole'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: deleteCustomRole
+      summary: Delete a custom role
+      description: 'Permission members.manage. Requires X-CSRF-Token. Its members first go to move_to: a fixed role (admin, supervisor, agent; agent when absent) or the id of another custom role.'
+      tags:
+        - tenancy
+      parameters:
+        - name: role_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: version
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: move_to
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 36
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/tenant/leave:
     post:
       operationId: leaveTenant
@@ -12047,6 +12182,13 @@ components:
           type: string
         role:
           $ref: '#/components/schemas/Role'
+        custom_role:
+          $ref: '#/components/schemas/CustomRoleRef'
+        permissions:
+          type: array
+          description: What the user may do in the company, with their custom role (spec 0056). The panel shows what these allow.
+          items:
+            type: string
         last_used_at:
           type: string
           format: date-time
@@ -12106,6 +12248,8 @@ components:
           type: string
         role:
           $ref: '#/components/schemas/Role'
+        custom_role:
+          $ref: '#/components/schemas/CustomRoleRef'
         joined_at:
           type: string
           format: date-time
@@ -12123,11 +12267,115 @@ components:
             $ref: '#/components/schemas/Member'
     UpdateMemberRequest:
       type: object
-      required:
-        - role
+      description: A fixed role (role) or a custom role (custom_role_id, spec 0056); exactly one of them.
       properties:
         role:
           $ref: '#/components/schemas/Role'
+        custom_role_id:
+          type: string
+          format: uuid
+    ConversationScope:
+      type: string
+      description: Which conversations of their inboxes the members of a custom role see (spec 0056).
+      enum:
+        - all
+        - unassigned_and_own
+        - participating
+    GrantablePermission:
+      type: string
+      description: What a custom role may add to the agent's permissions (spec 0056 §5).
+      enum:
+        - conversations.reassign
+        - sla.apply
+        - contacts.block
+        - contacts.delete
+        - contacts.merge
+        - replies.manage
+        - reports.read
+        - knowledge.manage
+    CustomRoleRef:
+      type: object
+      description: The custom role of a member (spec 0056); their role is then agent.
+      required:
+        - id
+        - name
+        - conversation_scope
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        conversation_scope:
+          $ref: '#/components/schemas/ConversationScope'
+    CustomRole:
+      type: object
+      required:
+        - id
+        - name
+        - description
+        - conversation_scope
+        - permissions
+        - members
+        - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 40
+        description:
+          type: string
+          maxLength: 200
+        conversation_scope:
+          $ref: '#/components/schemas/ConversationScope'
+        permissions:
+          type: array
+          items:
+            $ref: '#/components/schemas/GrantablePermission'
+        members:
+          type: integer
+          description: How many members have it.
+        version:
+          type: integer
+    CustomRoleList:
+      type: object
+      required:
+        - items
+        - grantable
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomRole'
+        grantable:
+          type: array
+          description: What a custom role may add, in the order to show it.
+          items:
+            $ref: '#/components/schemas/GrantablePermission'
+    CustomRoleRequest:
+      type: object
+      required:
+        - name
+        - permissions
+      properties:
+        name:
+          type: string
+          maxLength: 40
+        description:
+          type: string
+          maxLength: 200
+        conversation_scope:
+          $ref: '#/components/schemas/ConversationScope'
+        permissions:
+          type: array
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/GrantablePermission'
+        version:
+          type: integer
+          description: The version read; required to change a role, ignored to create one.
     InvitationStatus:
       type: string
       description: pending (can be accepted) or expired (can be resent).

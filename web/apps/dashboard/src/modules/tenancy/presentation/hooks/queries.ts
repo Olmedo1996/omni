@@ -2,6 +2,7 @@ import { queryOptions, useQuery } from '@tanstack/react-query';
 
 import type { Container } from '@/shared/di/container';
 import { useContainer } from '@/shared/di/container-context';
+import { hasPermission } from '../../domain/custom-role';
 
 export const TENANCY_KEY = ['tenancy'] as const;
 
@@ -15,6 +16,22 @@ export function activeTenantQueryOptions(container: Container) {
 
 export function useActiveTenant() {
   return useQuery(activeTenantQueryOptions(useContainer()));
+}
+
+/**
+ * Whether the person may do p in the active company (spec 0056): their permissions, custom role
+ * included. Only to show or hide actions: the backend decides.
+ */
+export function useCan(p: string): boolean {
+  return hasPermission(useActiveTenant().data, p);
+}
+
+export const ROLES_KEY = [...TENANCY_KEY, 'roles'] as const;
+
+/** The company's custom roles (spec 0056); enabled for the pages that show them. */
+export function useCustomRoles(enabled = true) {
+  const c = useContainer();
+  return useQuery({ queryKey: ROLES_KEY, queryFn: () => c.roles.list(), enabled });
 }
 
 export function useMyTenants() {

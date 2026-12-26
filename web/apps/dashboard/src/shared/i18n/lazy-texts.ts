@@ -14,7 +14,8 @@
 // The AI (spec 0040) loads with its settings page and the inbox, and the knowledge base (spec
 // 0041) with its own page, and the API keys (spec 0043) with the integrations page, and the
 // audit log (spec 0050) with its settings page, and reminders (spec 0052) with the conversation
-// panel and their own page, and editing and deleting messages (spec 0055) with the inbox.
+// panel and their own page, editing and deleting messages (spec 0055) with the inbox, and
+// custom roles (spec 0056) with the roles and members pages.
 // 0041) with its own page. Satisfaction surveys (spec 0042) load with the inbox settings, the
 // reports, the conversation and the public survey page.
 // The page imports `loadLazyTexts` from this file's module and calls it at module level, so
@@ -42,6 +43,7 @@ import { pwa as enPwa } from './locales/en/pwa';
 import { reminders as enReminders } from './locales/en/reminders';
 import { replies as enReplies } from './locales/en/replies';
 import { reports as enReports } from './locales/en/reports';
+import { roles as enRoles } from './locales/en/roles';
 import { search as enSearch } from './locales/en/search';
 import { sla as enSla } from './locales/en/sla';
 import { ssoSettings as enSsoSettings } from './locales/en/sso-settings';
@@ -68,6 +70,7 @@ import { pwa as esPwa } from './locales/es/pwa';
 import { reminders as esReminders } from './locales/es/reminders';
 import { replies as esReplies } from './locales/es/replies';
 import { reports as esReports } from './locales/es/reports';
+import { roles as esRoles } from './locales/es/roles';
 import { search as esSearch } from './locales/es/search';
 import { sla as esSla } from './locales/es/sla';
 import { ssoSettings as esSsoSettings } from './locales/es/sso-settings';
@@ -104,6 +107,7 @@ export const lazyTexts = {
     reminders: esReminders,
     // Merged into `conversations`: editing and deleting messages (spec 0055) load with the inbox.
     conversations: esMessageChanges,
+    roles: esRoles,
   },
   en: {
     ssoSettings: enSsoSettings,
@@ -132,6 +136,7 @@ export const lazyTexts = {
     audit: enAudit,
     reminders: enReminders,
     conversations: enMessageChanges,
+    roles: enRoles,
   },
 };
 

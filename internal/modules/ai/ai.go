@@ -236,7 +236,7 @@ func (authAdapter) Member(ctx context.Context) (app.Actor, error) {
 	if err != nil {
 		return app.Actor{}, err
 	}
-	return app.Actor{TenantID: m.TenantID, UserID: m.UserID, Admin: m.Role.Can(tenancy.PermAIManage)}, nil
+	return app.Actor{TenantID: m.TenantID, UserID: m.UserID, Admin: m.Can(tenancy.PermAIManage)}, nil
 }
 
 func (authAdapter) ManageKnowledge(ctx context.Context) (app.Actor, error) {
@@ -244,7 +244,7 @@ func (authAdapter) ManageKnowledge(ctx context.Context) (app.Actor, error) {
 	if err != nil {
 		return app.Actor{}, err
 	}
-	return app.Actor{TenantID: m.TenantID, UserID: m.UserID, Admin: m.Role.Can(tenancy.PermAIManage)}, nil
+	return app.Actor{TenantID: m.TenantID, UserID: m.UserID, Admin: m.Can(tenancy.PermAIManage)}, nil
 }
 
 // tenantsAdapter reads the company's time zone.

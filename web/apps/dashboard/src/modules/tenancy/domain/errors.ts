@@ -127,3 +127,15 @@ export class MfaOtherCompaniesError extends TenancyError {
     super('MfaOtherCompaniesError', 'member belongs to other companies');
   }
 }
+/** Another custom role of the company has that name (spec 0056). */
+export class RoleNameTakenError extends TenancyError {
+  constructor() {
+    super('RoleNameTakenError', 'role name taken');
+  }
+}
+/** The company already has the most custom roles it may have (spec 0056). */
+export class RoleLimitError extends TenancyError {
+  constructor() {
+    super('RoleLimitError', 'role limit');
+  }
+}

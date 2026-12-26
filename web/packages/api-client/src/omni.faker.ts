@@ -30,8 +30,10 @@ import {
   BulkFailureReason,
   BulkOutcome,
   ConversationPriority,
+  ConversationScope,
   EmailOAuthProvider,
   FileKind,
+  GrantablePermission,
   HealthReasonCode,
   HealthState,
   InvitationStatus,
@@ -119,6 +121,8 @@ import type {
   CsatReport,
   CsatResponseList,
   CsatSurveyList,
+  CustomRole,
+  CustomRoleList,
   EmailOAuthProviders,
   EmailOAuthStart,
   Health,
@@ -255,7 +259,7 @@ export const getForgotPasswordResponseMock = (overrideResponse: Partial<Extract<
 
 export const getCreateTenantResponseMock = (overrideResponse: Partial<Extract<ActiveTenant, object>> = {}): ActiveTenant => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(Role)), ...overrideResponse})
 
-export const getListMyTenantsResponseMock = (overrideResponse: Partial<Extract<TenantMembershipList, object>> = {}): TenantMembershipList => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(Role)), last_used_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null])})), active_tenant_id: faker.helpers.arrayElement([faker.string.uuid(), null]), ...overrideResponse})
+export const getListMyTenantsResponseMock = (overrideResponse: Partial<Extract<TenantMembershipList, object>> = {}): TenantMembershipList => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(Role)), custom_role: faker.helpers.arrayElement([{id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), conversation_scope: faker.helpers.arrayElement(Object.values(ConversationScope))}, undefined]), permissions: faker.helpers.arrayElement([Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => (faker.string.alpha({length: {min: 10, max: 20}}))), undefined]), last_used_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null])})), active_tenant_id: faker.helpers.arrayElement([faker.string.uuid(), null]), ...overrideResponse})
 
 export const getSetActiveTenantResponseMock = (overrideResponse: Partial<Extract<ActiveTenant, object>> = {}): ActiveTenant => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(Role)), ...overrideResponse})
 
@@ -263,9 +267,15 @@ export const getGetTenantResponseMock = (overrideResponse: Partial<Extract<Tenan
 
 export const getUpdateTenantResponseMock = (overrideResponse: Partial<Extract<Tenant, object>> = {}): Tenant => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 100}}), default_locale: faker.helpers.arrayElement(Object.values(Locale)), time_zone: faker.string.alpha({length: {min: 10, max: 20}}), version: faker.number.int(), my_role: faker.helpers.arrayElement(Object.values(Role)), ...overrideResponse})
 
-export const getListMembersResponseMock = (overrideResponse: Partial<Extract<MemberList, object>> = {}): MemberList => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({user_id: faker.string.uuid(), display_name: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(Role)), joined_at: faker.date.past().toISOString().slice(0, 19) + 'Z', mfa_enabled: faker.helpers.arrayElement([faker.datatype.boolean(), undefined])})), ...overrideResponse})
+export const getListMembersResponseMock = (overrideResponse: Partial<Extract<MemberList, object>> = {}): MemberList => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({user_id: faker.string.uuid(), display_name: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(Role)), custom_role: faker.helpers.arrayElement([{id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), conversation_scope: faker.helpers.arrayElement(Object.values(ConversationScope))}, undefined]), joined_at: faker.date.past().toISOString().slice(0, 19) + 'Z', mfa_enabled: faker.helpers.arrayElement([faker.datatype.boolean(), undefined])})), ...overrideResponse})
 
-export const getUpdateMemberResponseMock = (overrideResponse: Partial<Extract<Member, object>> = {}): Member => ({user_id: faker.string.uuid(), display_name: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(Role)), joined_at: faker.date.past().toISOString().slice(0, 19) + 'Z', mfa_enabled: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), ...overrideResponse})
+export const getUpdateMemberResponseMock = (overrideResponse: Partial<Extract<Member, object>> = {}): Member => ({user_id: faker.string.uuid(), display_name: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(Role)), custom_role: faker.helpers.arrayElement([{id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), conversation_scope: faker.helpers.arrayElement(Object.values(ConversationScope))}, undefined]), joined_at: faker.date.past().toISOString().slice(0, 19) + 'Z', mfa_enabled: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), ...overrideResponse})
+
+export const getListCustomRolesResponseMock = (overrideResponse: Partial<Extract<CustomRoleList, object>> = {}): CustomRoleList => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 40}}), description: faker.string.alpha({length: {min: 10, max: 200}}), conversation_scope: faker.helpers.arrayElement(Object.values(ConversationScope)), permissions: faker.helpers.arrayElements(Object.values(GrantablePermission)), members: faker.number.int(), version: faker.number.int()})), grantable: faker.helpers.arrayElements(Object.values(GrantablePermission)), ...overrideResponse})
+
+export const getCreateCustomRoleResponseMock = (overrideResponse: Partial<Extract<CustomRole, object>> = {}): CustomRole => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 40}}), description: faker.string.alpha({length: {min: 10, max: 200}}), conversation_scope: faker.helpers.arrayElement(Object.values(ConversationScope)), permissions: faker.helpers.arrayElements(Object.values(GrantablePermission)), members: faker.number.int(), version: faker.number.int(), ...overrideResponse})
+
+export const getUpdateCustomRoleResponseMock = (overrideResponse: Partial<Extract<CustomRole, object>> = {}): CustomRole => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 40}}), description: faker.string.alpha({length: {min: 10, max: 200}}), conversation_scope: faker.helpers.arrayElement(Object.values(ConversationScope)), permissions: faker.helpers.arrayElements(Object.values(GrantablePermission)), members: faker.number.int(), version: faker.number.int(), ...overrideResponse})
 
 export const getListInvitationsResponseMock = (overrideResponse: Partial<Extract<InvitationList, object>> = {}): InvitationList => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), email: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(Role)), invited_by: {user_id: faker.helpers.arrayElement([faker.string.uuid(), null]), display_name: faker.string.alpha({length: {min: 10, max: 20}})}, status: faker.helpers.arrayElement(Object.values(InvitationStatus)), last_sent_at: faker.helpers.arrayElement([faker.date.past().toISOString().slice(0, 19) + 'Z', null]), expires_at: faker.date.past().toISOString().slice(0, 19) + 'Z'})), ...overrideResponse})
 

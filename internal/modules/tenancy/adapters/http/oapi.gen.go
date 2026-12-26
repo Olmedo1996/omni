@@ -6,6 +6,7 @@ package http
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -30,6 +31,63 @@ func (e AccountState) Valid() bool {
 	case Unverified:
 		return true
 	case Verified:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ConversationScope.
+const (
+	All              ConversationScope = "all"
+	Participating    ConversationScope = "participating"
+	UnassignedAndOwn ConversationScope = "unassigned_and_own"
+)
+
+// Valid indicates whether the value is a known member of the ConversationScope enum.
+func (e ConversationScope) Valid() bool {
+	switch e {
+	case All:
+		return true
+	case Participating:
+		return true
+	case UnassignedAndOwn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GrantablePermission.
+const (
+	ContactsBlock         GrantablePermission = "contacts.block"
+	ContactsDelete        GrantablePermission = "contacts.delete"
+	ContactsMerge         GrantablePermission = "contacts.merge"
+	ConversationsReassign GrantablePermission = "conversations.reassign"
+	KnowledgeManage       GrantablePermission = "knowledge.manage"
+	RepliesManage         GrantablePermission = "replies.manage"
+	ReportsRead           GrantablePermission = "reports.read"
+	SlaApply              GrantablePermission = "sla.apply"
+)
+
+// Valid indicates whether the value is a known member of the GrantablePermission enum.
+func (e GrantablePermission) Valid() bool {
+	switch e {
+	case ContactsBlock:
+		return true
+	case ContactsDelete:
+		return true
+	case ContactsMerge:
+		return true
+	case ConversationsReassign:
+		return true
+	case KnowledgeManage:
+		return true
+	case RepliesManage:
+		return true
+	case ReportsRead:
+		return true
+	case SlaApply:
 		return true
 	default:
 		return false
@@ -114,6 +172,9 @@ type ActiveTenant struct {
 	Role Role `json:"role"`
 }
 
+// ConversationScope Which conversations of their inboxes the members of a custom role see (spec 0056).
+type ConversationScope string
+
 // CreateInvitationRequest defines model for CreateInvitationRequest.
 type CreateInvitationRequest struct {
 	Email string `json:"email"`
@@ -131,6 +192,47 @@ type CreateTenantRequest struct {
 	TimeZone *string `json:"time_zone,omitempty"`
 }
 
+// CustomRole defines model for CustomRole.
+type CustomRole struct {
+	// ConversationScope Which conversations of their inboxes the members of a custom role see (spec 0056).
+	ConversationScope ConversationScope  `json:"conversation_scope"`
+	Description       string             `json:"description"`
+	Id                openapi_types.UUID `json:"id"`
+
+	// Members How many members have it.
+	Members     int                   `json:"members"`
+	Name        string                `json:"name"`
+	Permissions []GrantablePermission `json:"permissions"`
+	Version     int                   `json:"version"`
+}
+
+// CustomRoleList defines model for CustomRoleList.
+type CustomRoleList struct {
+	// Grantable What a custom role may add, in the order to show it.
+	Grantable []GrantablePermission `json:"grantable"`
+	Items     []CustomRole          `json:"items"`
+}
+
+// CustomRoleRef The custom role of a member (spec 0056); their role is then agent.
+type CustomRoleRef struct {
+	// ConversationScope Which conversations of their inboxes the members of a custom role see (spec 0056).
+	ConversationScope ConversationScope  `json:"conversation_scope"`
+	Id                openapi_types.UUID `json:"id"`
+	Name              string             `json:"name"`
+}
+
+// CustomRoleRequest defines model for CustomRoleRequest.
+type CustomRoleRequest struct {
+	// ConversationScope Which conversations of their inboxes the members of a custom role see (spec 0056).
+	ConversationScope *ConversationScope    `json:"conversation_scope,omitempty"`
+	Description       *string               `json:"description,omitempty"`
+	Name              string                `json:"name"`
+	Permissions       []GrantablePermission `json:"permissions"`
+
+	// Version The version read; required to change a role, ignored to create one.
+	Version *int `json:"version,omitempty"`
+}
+
 // FieldError defines model for FieldError.
 type FieldError struct {
 	// Code Stable snake_case code of the field error.
@@ -146,6 +248,9 @@ type FieldError struct {
 	// Example: address.city
 	Field string `json:"field"`
 }
+
+// GrantablePermission What a custom role may add to the agent's permissions (spec 0056 §5).
+type GrantablePermission string
 
 // Invitation defines model for Invitation.
 type Invitation struct {
@@ -207,9 +312,11 @@ type Locale string
 
 // Member defines model for Member.
 type Member struct {
-	DisplayName string    `json:"display_name"`
-	Email       string    `json:"email"`
-	JoinedAt    time.Time `json:"joined_at"`
+	// CustomRole The custom role of a member (spec 0056); their role is then agent.
+	CustomRole  *CustomRoleRef `json:"custom_role,omitempty"`
+	DisplayName string         `json:"display_name"`
+	Email       string         `json:"email"`
+	JoinedAt    time.Time      `json:"joined_at"`
 
 	// MfaEnabled Whether they have two-step sign-in on (spec 0036). Only present for admins.
 	MfaEnabled *bool `json:"mfa_enabled,omitempty"`
@@ -321,12 +428,18 @@ type Tenant struct {
 
 // TenantMembership defines model for TenantMembership.
 type TenantMembership struct {
+	// CustomRole The custom role of a member (spec 0056); their role is then agent.
+	CustomRole *CustomRoleRef `json:"custom_role,omitempty"`
+
 	// Id Company id.
 	Id openapi_types.UUID `json:"id"`
 
 	// LastUsedAt Last time the user made this company active. Null if never.
 	LastUsedAt *time.Time `json:"last_used_at"`
 	Name       string     `json:"name"`
+
+	// Permissions What the user may do in the company, with their custom role (spec 0056). The panel shows what these allow.
+	Permissions *[]string `json:"permissions,omitempty"`
 
 	// Role Fixed role of a member in a company. Permissions per role live in the code (spec 0004 §3).
 	Role Role `json:"role"`
@@ -339,10 +452,12 @@ type TenantMembershipList struct {
 	Items          []TenantMembership  `json:"items"`
 }
 
-// UpdateMemberRequest defines model for UpdateMemberRequest.
+// UpdateMemberRequest A fixed role (role) or a custom role (custom_role_id, spec 0056); exactly one of them.
 type UpdateMemberRequest struct {
+	CustomRoleId *openapi_types.UUID `json:"custom_role_id,omitempty"`
+
 	// Role Fixed role of a member in a company. Permissions per role live in the code (spec 0004 §3).
-	Role Role `json:"role"`
+	Role *Role `json:"role,omitempty"`
 }
 
 // UpdateTenantRequest Only the fields present change. version is the one the form was loaded with.
@@ -362,6 +477,14 @@ type UpdateTenantRequest struct {
 // internal (500), service_unavailable (503). Modules add codes with their prefix
 // (for example identity.email_taken).
 type ActiveTenantChanged = Problem
+
+// Conflict RFC 9457 problem details. Every API error uses it. Clients translate by `code`, never
+// by `title` or `detail`. Generic codes: bad_request (400), validation_failed (422),
+// unauthorized (401), forbidden (403), not_found (404, also when the resource belongs
+// to another tenant), method_not_allowed (405), conflict (409), rate_limited (429),
+// internal (500), service_unavailable (503). Modules add codes with their prefix
+// (for example identity.email_taken).
+type Conflict = Problem
 
 // Forbidden RFC 9457 problem details. Every API error uses it. Clients translate by `code`, never
 // by `title` or `detail`. Generic codes: bad_request (400), validation_failed (422),
@@ -427,6 +550,12 @@ type Unauthorized = Problem
 // (for example identity.email_taken).
 type ValidationFailed = Problem
 
+// DeleteCustomRoleParams defines parameters for DeleteCustomRole.
+type DeleteCustomRoleParams struct {
+	Version int     `form:"version" json:"version"`
+	MoveTo  *string `form:"move_to,omitempty" json:"move_to,omitempty"`
+}
+
 // AcceptInvitationJSONRequestBody defines body for AcceptInvitation for application/json ContentType.
 type AcceptInvitationJSONRequestBody = InvitationTokenRequest
 
@@ -450,6 +579,12 @@ type CreateInvitationJSONRequestBody = CreateInvitationRequest
 
 // UpdateMemberJSONRequestBody defines body for UpdateMember for application/json ContentType.
 type UpdateMemberJSONRequestBody = UpdateMemberRequest
+
+// CreateCustomRoleJSONRequestBody defines body for CreateCustomRole for application/json ContentType.
+type CreateCustomRoleJSONRequestBody = CustomRoleRequest
+
+// UpdateCustomRoleJSONRequestBody defines body for UpdateCustomRole for application/json ContentType.
+type UpdateCustomRoleJSONRequestBody = CustomRoleRequest
 
 // CreateTenantJSONRequestBody defines body for CreateTenant for application/json ContentType.
 type CreateTenantJSONRequestBody = CreateTenantRequest
@@ -510,6 +645,18 @@ type ServerInterface interface {
 	// ResetMemberMFA Reset a member's two-step sign-in
 	// (POST /api/v1/tenant/members/{user_id}/mfa/reset)
 	ResetMemberMFA(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
+	// ListCustomRoles The company's custom roles
+	// (GET /api/v1/tenant/roles)
+	ListCustomRoles(w http.ResponseWriter, r *http.Request)
+	// CreateCustomRole Make a custom role
+	// (POST /api/v1/tenant/roles)
+	CreateCustomRole(w http.ResponseWriter, r *http.Request)
+	// DeleteCustomRole Delete a custom role
+	// (DELETE /api/v1/tenant/roles/{role_id})
+	DeleteCustomRole(w http.ResponseWriter, r *http.Request, roleId openapi_types.UUID, params DeleteCustomRoleParams)
+	// UpdateCustomRole Change a custom role
+	// (PATCH /api/v1/tenant/roles/{role_id})
+	UpdateCustomRole(w http.ResponseWriter, r *http.Request, roleId openapi_types.UUID)
 	// CreateTenant Create a company
 	// (POST /api/v1/tenants)
 	CreateTenant(w http.ResponseWriter, r *http.Request)
@@ -623,6 +770,30 @@ func (_ Unimplemented) UpdateMember(w http.ResponseWriter, r *http.Request, user
 // ResetMemberMFA Reset a member's two-step sign-in
 // (POST /api/v1/tenant/members/{user_id}/mfa/reset)
 func (_ Unimplemented) ResetMemberMFA(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListCustomRoles The company's custom roles
+// (GET /api/v1/tenant/roles)
+func (_ Unimplemented) ListCustomRoles(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateCustomRole Make a custom role
+// (POST /api/v1/tenant/roles)
+func (_ Unimplemented) CreateCustomRole(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteCustomRole Delete a custom role
+// (DELETE /api/v1/tenant/roles/{role_id})
+func (_ Unimplemented) DeleteCustomRole(w http.ResponseWriter, r *http.Request, roleId openapi_types.UUID, params DeleteCustomRoleParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateCustomRole Change a custom role
+// (PATCH /api/v1/tenant/roles/{role_id})
+func (_ Unimplemented) UpdateCustomRole(w http.ResponseWriter, r *http.Request, roleId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -953,6 +1124,115 @@ func (siw *ServerInterfaceWrapper) ResetMemberMFA(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ListCustomRoles operation middleware
+func (siw *ServerInterfaceWrapper) ListCustomRoles(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCustomRoles(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateCustomRole operation middleware
+func (siw *ServerInterfaceWrapper) CreateCustomRole(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateCustomRole(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteCustomRole operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCustomRole(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "role_id" -------------
+	var roleId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "role_id", chi.URLParam(r, "role_id"), &roleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "role_id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteCustomRoleParams
+
+	// ------------- Required query parameter "version" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "version", r.URL.Query(), &params.Version, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "version"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "move_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "move_to", r.URL.Query(), &params.MoveTo, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "move_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "move_to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteCustomRole(w, r, roleId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateCustomRole operation middleware
+func (siw *ServerInterfaceWrapper) UpdateCustomRole(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "role_id" -------------
+	var roleId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "role_id", chi.URLParam(r, "role_id"), &roleId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "role_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateCustomRole(w, r, roleId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CreateTenant operation middleware
 func (siw *ServerInterfaceWrapper) CreateTenant(w http.ResponseWriter, r *http.Request) {
 
@@ -1109,6 +1389,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/tenant/members/{user_id}/mfa/reset", wrapper.ResetMemberMFA)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/tenant/roles", wrapper.ListCustomRoles)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/tenant/roles", wrapper.CreateCustomRole)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/tenant/roles/{role_id}", wrapper.DeleteCustomRole)
+	})
+	r.Group(func(r chi.Router) {
+		r.Patch(options.BaseURL+"/api/v1/tenant/roles/{role_id}", wrapper.UpdateCustomRole)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/tenant/leave", wrapper.LeaveTenant)
 	})
 	r.Group(func(r chi.Router) {
@@ -1143,6 +1435,8 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 }
 
 type ActiveTenantChangedApplicationProblemPlusJSONResponse Problem
+
+type ConflictApplicationProblemPlusJSONResponse Problem
 
 type ForbiddenApplicationProblemPlusJSONResponse Problem
 
@@ -3117,6 +3411,509 @@ func (response ResetMemberMFA503ApplicationProblemPlusJSONResponse) VisitResetMe
 	return err
 }
 
+type ListCustomRolesRequestObject struct {
+}
+
+type ListCustomRolesResponseObject interface {
+	VisitListCustomRolesResponse(w http.ResponseWriter) error
+}
+
+type ListCustomRoles200JSONResponse CustomRoleList
+
+func (response ListCustomRoles200JSONResponse) VisitListCustomRolesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCustomRoles401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response ListCustomRoles401ApplicationProblemPlusJSONResponse) VisitListCustomRolesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCustomRoles403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response ListCustomRoles403ApplicationProblemPlusJSONResponse) VisitListCustomRolesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCustomRoles429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListCustomRoles429ApplicationProblemPlusJSONResponse) VisitListCustomRolesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListCustomRoles503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response ListCustomRoles503ApplicationProblemPlusJSONResponse) VisitListCustomRolesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCustomRoleRequestObject struct {
+	Body *CreateCustomRoleJSONRequestBody
+}
+
+type CreateCustomRoleResponseObject interface {
+	VisitCreateCustomRoleResponse(w http.ResponseWriter) error
+}
+
+type CreateCustomRole201JSONResponse CustomRole
+
+func (response CreateCustomRole201JSONResponse) VisitCreateCustomRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCustomRole401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCustomRole401ApplicationProblemPlusJSONResponse) VisitCreateCustomRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCustomRole403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCustomRole403ApplicationProblemPlusJSONResponse) VisitCreateCustomRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCustomRole409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCustomRole409ApplicationProblemPlusJSONResponse) VisitCreateCustomRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCustomRole422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCustomRole422ApplicationProblemPlusJSONResponse) VisitCreateCustomRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCustomRole429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCustomRole429ApplicationProblemPlusJSONResponse) VisitCreateCustomRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateCustomRole503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response CreateCustomRole503ApplicationProblemPlusJSONResponse) VisitCreateCustomRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCustomRoleRequestObject struct {
+	RoleId openapi_types.UUID `json:"role_id"`
+	Params DeleteCustomRoleParams
+}
+
+type DeleteCustomRoleResponseObject interface {
+	VisitDeleteCustomRoleResponse(w http.ResponseWriter) error
+}
+
+type DeleteCustomRole204Response struct {
+}
+
+func (response DeleteCustomRole204Response) VisitDeleteCustomRoleResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteCustomRole401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCustomRole401ApplicationProblemPlusJSONResponse) VisitDeleteCustomRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCustomRole403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCustomRole403ApplicationProblemPlusJSONResponse) VisitDeleteCustomRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCustomRole404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCustomRole404ApplicationProblemPlusJSONResponse) VisitDeleteCustomRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCustomRole409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCustomRole409ApplicationProblemPlusJSONResponse) VisitDeleteCustomRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCustomRole422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCustomRole422ApplicationProblemPlusJSONResponse) VisitDeleteCustomRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCustomRole429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCustomRole429ApplicationProblemPlusJSONResponse) VisitDeleteCustomRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCustomRole503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCustomRole503ApplicationProblemPlusJSONResponse) VisitDeleteCustomRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCustomRoleRequestObject struct {
+	RoleId openapi_types.UUID `json:"role_id"`
+	Body   *UpdateCustomRoleJSONRequestBody
+}
+
+type UpdateCustomRoleResponseObject interface {
+	VisitUpdateCustomRoleResponse(w http.ResponseWriter) error
+}
+
+type UpdateCustomRole200JSONResponse CustomRole
+
+func (response UpdateCustomRole200JSONResponse) VisitUpdateCustomRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCustomRole401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCustomRole401ApplicationProblemPlusJSONResponse) VisitUpdateCustomRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCustomRole403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCustomRole403ApplicationProblemPlusJSONResponse) VisitUpdateCustomRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCustomRole404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCustomRole404ApplicationProblemPlusJSONResponse) VisitUpdateCustomRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCustomRole409ApplicationProblemPlusJSONResponse struct {
+	ConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCustomRole409ApplicationProblemPlusJSONResponse) VisitUpdateCustomRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCustomRole422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCustomRole422ApplicationProblemPlusJSONResponse) VisitUpdateCustomRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCustomRole429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCustomRole429ApplicationProblemPlusJSONResponse) VisitUpdateCustomRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateCustomRole503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateCustomRole503ApplicationProblemPlusJSONResponse) VisitUpdateCustomRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CreateTenantRequestObject struct {
 	Body *CreateTenantJSONRequestBody
 }
@@ -3282,6 +4079,18 @@ type StrictServerInterface interface {
 	// ResetMemberMFA Reset a member's two-step sign-in
 	// (POST /api/v1/tenant/members/{user_id}/mfa/reset)
 	ResetMemberMFA(ctx context.Context, request ResetMemberMFARequestObject) (ResetMemberMFAResponseObject, error)
+	// ListCustomRoles The company's custom roles
+	// (GET /api/v1/tenant/roles)
+	ListCustomRoles(ctx context.Context, request ListCustomRolesRequestObject) (ListCustomRolesResponseObject, error)
+	// CreateCustomRole Make a custom role
+	// (POST /api/v1/tenant/roles)
+	CreateCustomRole(ctx context.Context, request CreateCustomRoleRequestObject) (CreateCustomRoleResponseObject, error)
+	// DeleteCustomRole Delete a custom role
+	// (DELETE /api/v1/tenant/roles/{role_id})
+	DeleteCustomRole(ctx context.Context, request DeleteCustomRoleRequestObject) (DeleteCustomRoleResponseObject, error)
+	// UpdateCustomRole Change a custom role
+	// (PATCH /api/v1/tenant/roles/{role_id})
+	UpdateCustomRole(ctx context.Context, request UpdateCustomRoleRequestObject) (UpdateCustomRoleResponseObject, error)
 	// CreateTenant Create a company
 	// (POST /api/v1/tenants)
 	CreateTenant(ctx context.Context, request CreateTenantRequestObject) (CreateTenantResponseObject, error)
@@ -3820,6 +4629,121 @@ func (sh *strictHandler) ResetMemberMFA(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ResetMemberMFAResponseObject); ok {
 		if err := validResponse.VisitResetMemberMFAResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListCustomRoles operation middleware
+func (sh *strictHandler) ListCustomRoles(w http.ResponseWriter, r *http.Request) {
+	var request ListCustomRolesRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListCustomRoles(ctx, request.(ListCustomRolesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListCustomRoles")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListCustomRolesResponseObject); ok {
+		if err := validResponse.VisitListCustomRolesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateCustomRole operation middleware
+func (sh *strictHandler) CreateCustomRole(w http.ResponseWriter, r *http.Request) {
+	var request CreateCustomRoleRequestObject
+
+	var body CreateCustomRoleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateCustomRole(ctx, request.(CreateCustomRoleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateCustomRole")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateCustomRoleResponseObject); ok {
+		if err := validResponse.VisitCreateCustomRoleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteCustomRole operation middleware
+func (sh *strictHandler) DeleteCustomRole(w http.ResponseWriter, r *http.Request, roleId openapi_types.UUID, params DeleteCustomRoleParams) {
+	var request DeleteCustomRoleRequestObject
+
+	request.RoleId = roleId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteCustomRole(ctx, request.(DeleteCustomRoleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteCustomRole")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteCustomRoleResponseObject); ok {
+		if err := validResponse.VisitDeleteCustomRoleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateCustomRole operation middleware
+func (sh *strictHandler) UpdateCustomRole(w http.ResponseWriter, r *http.Request, roleId openapi_types.UUID) {
+	var request UpdateCustomRoleRequestObject
+
+	request.RoleId = roleId
+
+	var body UpdateCustomRoleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateCustomRole(ctx, request.(UpdateCustomRoleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateCustomRole")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateCustomRoleResponseObject); ok {
+		if err := validResponse.VisitUpdateCustomRoleResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -1,3 +1,4 @@
+import type { CustomRoleRef } from './custom-role';
 import type { Role } from './role';
 
 export interface Member {
@@ -5,6 +6,8 @@ export interface Member {
   displayName: string;
   email: string;
   role: Role;
+  /** Their custom role (spec 0056); role is then agent. */
+  customRole?: CustomRoleRef | null;
   joinedAt: Date;
   /** Whether two-step sign-in is on; only admins see it (spec 0036), undefined otherwise. */
   mfaEnabled?: boolean;

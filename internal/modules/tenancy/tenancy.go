@@ -120,6 +120,9 @@ const PermAttributesManage = domain.PermAttributesManage
 // PermSLAApply lets a role apply or remove the SLA of a conversation by hand (spec 0034).
 const PermSLAApply = domain.PermSLAApply
 
+// PermConversationsReassign lets a member hand someone else's conversation over (spec 0056).
+const PermConversationsReassign = domain.PermConversationsReassign
+
 // ParseRole validates a role name.
 func ParseRole(s string) (Role, error) { return domain.ParseRole(s) }
 
@@ -274,6 +277,7 @@ func New(d Deps) *Module {
 		Tx:                    tx.NewRunner(d.Pool, d.Logger),
 		Tenants:               postgres.Tenants{},
 		Memberships:           postgres.Memberships{},
+		CustomRoles:           postgres.CustomRoles{},
 		Invitations:           postgres.Invitations{},
 		Installation:          postgres.Installation{},
 		Identity:              identityAdapter{m: d.Identity},

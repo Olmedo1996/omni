@@ -34,6 +34,7 @@ import {
   PlugIcon,
   ScrollTextIcon,
   SearchIcon,
+  ShieldCheckIcon,
   SparklesIcon,
   TagsIcon,
   TimerIcon,
@@ -50,7 +51,7 @@ import { ViewsNavSlot } from '@/modules/attributes';
 import { UserMenuSlot } from '@/modules/identity';
 import { NotificationBellSlot } from '@/modules/notifications';
 import { TeamsNavSlot } from '@/modules/teams';
-import { TenantSwitcherSlot, useActiveTenant } from '@/modules/tenancy';
+import { hasPermission, TenantSwitcherSlot, useActiveTenant } from '@/modules/tenancy';
 import { useSidebarOpen } from '@/shared/preferences/sidebar';
 
 import { InstallMenuEntry, UpdateNotice } from './pwa';
@@ -66,6 +67,7 @@ interface Entry {
     | '/reports/me'
     | '/settings/general'
     | '/settings/members'
+    | '/settings/roles'
     | '/settings/inboxes'
     | '/settings/teams'
     | '/settings/replies'
@@ -125,6 +127,8 @@ function AppSidebar() {
         // Only admins manage teams (spec 0019 §8); the others meet them in the inbox.
         ...(company?.role === 'admin'
           ? [
+              // Only admins make custom roles (spec 0056 §3).
+              { to: '/settings/roles', label: t('common.shell.roles'), icon: ShieldCheckIcon } as Entry,
               { to: '/settings/teams', label: t('common.shell.teams'), icon: UsersRoundIcon } as Entry,
               // Only admins manage automation rules (spec 0031 §3).
               { to: '/settings/automations', label: t('common.shell.automations'), icon: WorkflowIcon } as Entry,
@@ -175,7 +179,7 @@ function AppSidebar() {
                           { to: '/reminders', label: t('common.shell.reminders'), icon: AlarmClockIcon } as Entry,
                           // The company's reports are for admins and supervisors; everyone has
                           // their own numbers (spec 0033 §3).
-                          ...(company?.role === 'admin' || company?.role === 'supervisor'
+                          ...(hasPermission(company, 'reports.read')
                             ? [{ to: '/reports', label: t('common.shell.reports'), icon: BarChart3Icon } as Entry]
                             : []),
                           { to: '/reports/me', label: t('common.shell.myMetrics'), icon: GaugeIcon } as Entry,

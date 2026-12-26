@@ -184,3 +184,36 @@ func TestRequestedLocale(t *testing.T) {
 		require.Equal(t, want, domain.RequestedLocale(header), header)
 	}
 }
+
+func TestNormalizeCustomRole(t *testing.T) {
+	r, err := domain.NormalizeCustomRole(domain.CustomRole{Name: "  Agente con informes ", Extra: []domain.Permission{domain.PermReportsRead, domain.PermSLAApply, domain.PermReportsRead}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Name != "Agente con informes" || r.Scope != domain.ScopeAll || len(r.Extra) != 2 || r.Extra[0] != domain.PermReportsRead {
+		t.Fatalf("got %+v", r)
+	}
+	for _, p := range []domain.Permission{domain.PermMembersManage, domain.PermInvitationsManage, domain.PermAuthSettingsManage, domain.PermIntegrationsManage, domain.PermAIManage, domain.PermInboxesManage, domain.PermAuditRead, domain.PermContactsErase} {
+		if _, err := domain.NormalizeCustomRole(domain.CustomRole{Name: "x", Extra: []domain.Permission{p}}); err == nil {
+			t.Fatalf("%s must not be grantable", p)
+		}
+	}
+	if _, err := domain.NormalizeCustomRole(domain.CustomRole{Name: "", Scope: "everything"}); err == nil {
+		t.Fatal("empty name and unknown scope must fail")
+	}
+}
+
+func TestCanWith(t *testing.T) {
+	if !domain.CanWith(domain.RoleAgent, []domain.Permission{domain.PermReportsRead}, domain.PermReportsRead) {
+		t.Fatal("the extra permission counts")
+	}
+	if domain.CanWith(domain.RoleAgent, []domain.Permission{domain.PermMembersManage}, domain.PermMembersManage) {
+		t.Fatal("a stored admin permission must never count")
+	}
+	if !domain.CanWith(domain.RoleAgent, nil, domain.PermConversationsWrite) || domain.CanWith(domain.RoleAgent, nil, domain.PermReportsRead) {
+		t.Fatal("the agent's own permissions stay as they are")
+	}
+	if !domain.RoleSupervisor.Can(domain.PermConversationsReassign) || domain.RoleAgent.Can(domain.PermConversationsReassign) {
+		t.Fatal("reassign is the supervisor's")
+	}
+}

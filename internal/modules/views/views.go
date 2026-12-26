@@ -79,7 +79,7 @@ func (authAdapter) Authorize(ctx context.Context) (app.Actor, error) {
 	if err != nil {
 		return app.Actor{}, err
 	}
-	return app.Actor{TenantID: m.TenantID, UserID: m.UserID, Admin: m.Role.Can(tenancy.PermAttributesManage)}, nil
+	return app.Actor{TenantID: m.TenantID, UserID: m.UserID, Admin: m.Can(tenancy.PermAttributesManage)}, nil
 }
 
 // publisher announces views.changed to every member of the company of ctx at commit.

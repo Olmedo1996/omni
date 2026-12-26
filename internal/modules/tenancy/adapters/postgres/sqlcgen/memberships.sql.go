@@ -43,9 +43,11 @@ func (q *Queries) DeleteMembership(ctx context.Context, arg DeleteMembershipPara
 }
 
 const getMembership = `-- name: GetMembership :one
-SELECT tenant_id, user_id, role, created_at, last_used_at
-FROM memberships
-WHERE tenant_id = $1 AND user_id = $2
+SELECT m.tenant_id, m.user_id, m.role, m.created_at, m.last_used_at, m.custom_role_id,
+       r.name AS custom_role_name, r.conversation_scope AS custom_role_scope, r.permissions AS custom_role_permissions
+FROM memberships m
+LEFT JOIN custom_roles r ON r.tenant_id = m.tenant_id AND r.id = m.custom_role_id
+WHERE m.tenant_id = $1 AND m.user_id = $2
 `
 
 type GetMembershipParams struct {
@@ -54,13 +56,18 @@ type GetMembershipParams struct {
 }
 
 type GetMembershipRow struct {
-	TenantID   uuid.UUID
-	UserID     uuid.UUID
-	Role       string
-	CreatedAt  time.Time
-	LastUsedAt *time.Time
+	TenantID              uuid.UUID
+	UserID                uuid.UUID
+	Role                  string
+	CreatedAt             time.Time
+	LastUsedAt            *time.Time
+	CustomRoleID          *uuid.UUID
+	CustomRoleName        *string
+	CustomRoleScope       *string
+	CustomRolePermissions []string
 }
 
+// With the member's custom role (spec 0056), if any.
 func (q *Queries) GetMembership(ctx context.Context, arg GetMembershipParams) (GetMembershipRow, error) {
 	row := q.db.QueryRow(ctx, getMembership, arg.TenantID, arg.UserID)
 	var i GetMembershipRow
@@ -70,14 +77,20 @@ func (q *Queries) GetMembership(ctx context.Context, arg GetMembershipParams) (G
 		&i.Role,
 		&i.CreatedAt,
 		&i.LastUsedAt,
+		&i.CustomRoleID,
+		&i.CustomRoleName,
+		&i.CustomRoleScope,
+		&i.CustomRolePermissions,
 	)
 	return i, err
 }
 
 const getMyMembership = `-- name: GetMyMembership :one
-SELECT t.id, t.name, m.role
+SELECT t.id, t.name, m.role, m.custom_role_id,
+       r.name AS custom_role_name, r.conversation_scope AS custom_role_scope, r.permissions AS custom_role_permissions
 FROM memberships m
 JOIN tenants t ON t.id = m.tenant_id
+LEFT JOIN custom_roles r ON r.tenant_id = m.tenant_id AND r.id = m.custom_role_id
 WHERE m.user_id = $1 AND m.tenant_id = $2
 `
 
@@ -87,16 +100,28 @@ type GetMyMembershipParams struct {
 }
 
 type GetMyMembershipRow struct {
-	ID   uuid.UUID
-	Name string
-	Role string
+	ID                    uuid.UUID
+	Name                  string
+	Role                  string
+	CustomRoleID          *uuid.UUID
+	CustomRoleName        *string
+	CustomRoleScope       *string
+	CustomRolePermissions []string
 }
 
 // Inside tx.ForUser: the tenant id from the browser only filters the user's own rows.
 func (q *Queries) GetMyMembership(ctx context.Context, arg GetMyMembershipParams) (GetMyMembershipRow, error) {
 	row := q.db.QueryRow(ctx, getMyMembership, arg.UserID, arg.TenantID)
 	var i GetMyMembershipRow
-	err := row.Scan(&i.ID, &i.Name, &i.Role)
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Role,
+		&i.CustomRoleID,
+		&i.CustomRoleName,
+		&i.CustomRoleScope,
+		&i.CustomRolePermissions,
+	)
 	return i, err
 }
 
@@ -132,16 +157,22 @@ func (q *Queries) InsertMembership(ctx context.Context, arg InsertMembershipPara
 }
 
 const listMembers = `-- name: ListMembers :many
-SELECT user_id, role, created_at
-FROM memberships
-WHERE tenant_id = $1
-ORDER BY created_at, user_id
+SELECT m.user_id, m.role, m.created_at, m.custom_role_id,
+       r.name AS custom_role_name, r.conversation_scope AS custom_role_scope, r.permissions AS custom_role_permissions
+FROM memberships m
+LEFT JOIN custom_roles r ON r.tenant_id = m.tenant_id AND r.id = m.custom_role_id
+WHERE m.tenant_id = $1
+ORDER BY m.created_at, m.user_id
 `
 
 type ListMembersRow struct {
-	UserID    uuid.UUID
-	Role      string
-	CreatedAt time.Time
+	UserID                uuid.UUID
+	Role                  string
+	CreatedAt             time.Time
+	CustomRoleID          *uuid.UUID
+	CustomRoleName        *string
+	CustomRoleScope       *string
+	CustomRolePermissions []string
 }
 
 func (q *Queries) ListMembers(ctx context.Context, tenantID uuid.UUID) ([]ListMembersRow, error) {
@@ -153,7 +184,15 @@ func (q *Queries) ListMembers(ctx context.Context, tenantID uuid.UUID) ([]ListMe
 	var items []ListMembersRow
 	for rows.Next() {
 		var i ListMembersRow
-		if err := rows.Scan(&i.UserID, &i.Role, &i.CreatedAt); err != nil {
+		if err := rows.Scan(
+			&i.UserID,
+			&i.Role,
+			&i.CreatedAt,
+			&i.CustomRoleID,
+			&i.CustomRoleName,
+			&i.CustomRoleScope,
+			&i.CustomRolePermissions,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -165,18 +204,24 @@ func (q *Queries) ListMembers(ctx context.Context, tenantID uuid.UUID) ([]ListMe
 }
 
 const listMyMemberships = `-- name: ListMyMemberships :many
-SELECT t.id, t.name, m.role, m.last_used_at
+SELECT t.id, t.name, m.role, m.last_used_at, m.custom_role_id,
+       r.name AS custom_role_name, r.conversation_scope AS custom_role_scope, r.permissions AS custom_role_permissions
 FROM memberships m
 JOIN tenants t ON t.id = m.tenant_id
+LEFT JOIN custom_roles r ON r.tenant_id = m.tenant_id AND r.id = m.custom_role_id
 WHERE m.user_id = $1
 ORDER BY m.last_used_at DESC NULLS LAST, t.name, t.id
 `
 
 type ListMyMembershipsRow struct {
-	ID         uuid.UUID
-	Name       string
-	Role       string
-	LastUsedAt *time.Time
+	ID                    uuid.UUID
+	Name                  string
+	Role                  string
+	LastUsedAt            *time.Time
+	CustomRoleID          *uuid.UUID
+	CustomRoleName        *string
+	CustomRoleScope       *string
+	CustomRolePermissions []string
 }
 
 // Inside tx.ForUser: the memberships_read_own policy lets the user see their own rows of
@@ -195,6 +240,10 @@ func (q *Queries) ListMyMemberships(ctx context.Context, userID uuid.UUID) ([]Li
 			&i.Name,
 			&i.Role,
 			&i.LastUsedAt,
+			&i.CustomRoleID,
+			&i.CustomRoleName,
+			&i.CustomRoleScope,
+			&i.CustomRolePermissions,
 		); err != nil {
 			return nil, err
 		}
@@ -204,6 +253,62 @@ func (q *Queries) ListMyMemberships(ctx context.Context, userID uuid.UUID) ([]Li
 		return nil, err
 	}
 	return items, nil
+}
+
+const moveRoleMembers = `-- name: MoveRoleMembers :execrows
+UPDATE memberships
+SET role = $1, custom_role_id = $2, updated_at = $3::timestamptz
+WHERE tenant_id = $4 AND custom_role_id = $5
+`
+
+type MoveRoleMembersParams struct {
+	Role           string
+	ToCustomRoleID *uuid.UUID
+	Now            time.Time
+	TenantID       uuid.UUID
+	CustomRoleID   *uuid.UUID
+}
+
+// The members of a custom role about to be deleted go to another role (spec 0056 §4).
+func (q *Queries) MoveRoleMembers(ctx context.Context, arg MoveRoleMembersParams) (int64, error) {
+	result, err := q.db.Exec(ctx, moveRoleMembers,
+		arg.Role,
+		arg.ToCustomRoleID,
+		arg.Now,
+		arg.TenantID,
+		arg.CustomRoleID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setCustomRole = `-- name: SetCustomRole :execrows
+UPDATE memberships
+SET role = 'agent', custom_role_id = $1, updated_at = $2::timestamptz
+WHERE tenant_id = $3 AND user_id = $4
+`
+
+type SetCustomRoleParams struct {
+	CustomRoleID *uuid.UUID
+	Now          time.Time
+	TenantID     uuid.UUID
+	UserID       uuid.UUID
+}
+
+// A custom role (spec 0056): the member keeps role 'agent' underneath.
+func (q *Queries) SetCustomRole(ctx context.Context, arg SetCustomRoleParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setCustomRole,
+		arg.CustomRoleID,
+		arg.Now,
+		arg.TenantID,
+		arg.UserID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const touchLastUsed = `-- name: TouchLastUsed :exec
@@ -225,7 +330,7 @@ func (q *Queries) TouchLastUsed(ctx context.Context, arg TouchLastUsedParams) er
 
 const updateRole = `-- name: UpdateRole :execrows
 UPDATE memberships
-SET role = $1, updated_at = $2::timestamptz
+SET role = $1, custom_role_id = NULL, updated_at = $2::timestamptz
 WHERE tenant_id = $3 AND user_id = $4
 `
 
@@ -236,6 +341,7 @@ type UpdateRoleParams struct {
 	UserID   uuid.UUID
 }
 
+// A fixed role; it takes away the custom role, if any.
 func (q *Queries) UpdateRole(ctx context.Context, arg UpdateRoleParams) (int64, error) {
 	result, err := q.db.Exec(ctx, updateRole,
 		arg.Role,
