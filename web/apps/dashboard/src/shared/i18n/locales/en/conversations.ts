@@ -333,6 +333,7 @@ export const conversations = {
     notAssignee: 'Only the assigned person can reply in this inbox.',
     forbidden: 'You do not have permission to do this.',
     versionConflict: 'The conversation changed. It was refreshed; try again.',
+    requiredAttributes: 'Fill in the required attributes to resolve it.',
     notAssignable: 'That person cannot take this conversation.',
     rateLimited: 'Too many actions in a row. Wait {{seconds}} s.',
     generic: 'The action could not be completed. Try again.',

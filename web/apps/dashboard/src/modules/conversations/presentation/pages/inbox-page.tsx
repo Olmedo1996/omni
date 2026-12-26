@@ -60,6 +60,7 @@ import { ContactPanel } from './contact-panel';
 import { ConversationHeader } from './conversation-header';
 import { ConversationList, FilterBar } from './conversation-list';
 import { InboxCommands } from './inbox-commands';
+import { ResolvePromptHost } from './resolve-prompt-host';
 import { TemplatePicker } from './template-picker';
 import { VisitorPresence } from './visitor-presence';
 
@@ -461,6 +462,7 @@ export function InboxPage() {
         onResolved={resolvedOpen}
       />
       <ShortcutsHelp open={help} onOpenChange={setHelp} />
+      <ResolvePromptHost onResolved={(done) => (done === id ? resolvedOpen() : undefined)} />
     </>
   );
 }

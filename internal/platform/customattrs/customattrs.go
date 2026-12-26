@@ -7,9 +7,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"slices"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 // Models of the values.
@@ -102,7 +106,48 @@ type Types interface {
 type Field struct {
 	Type    string
 	Options []string
+	// Name, RequiredToResolve and ResolveInboxes: spec 0053. ResolveInboxes empty is every
+	// inbox.
+	Name              string
+	RequiredToResolve bool
+	ResolveInboxes    []uuid.UUID
 }
+
+// MissingField is a required attribute a conversation has empty (spec 0053).
+type MissingField struct{ Key, Name string }
+
+// MissingToResolve lists, sorted by key, the attributes required to resolve a conversation of
+// inbox that values leave empty: absent, null or blank text; a checkbox is filled with false
+// too (spec 0053 §5).
+func MissingToResolve(fields map[string]Field, values map[string]any, inbox uuid.UUID) []MissingField {
+	var out []MissingField
+	for key, f := range fields {
+		if !f.RequiredToResolve || (len(f.ResolveInboxes) > 0 && !slices.Contains(f.ResolveInboxes, inbox)) {
+			continue
+		}
+		if !emptyValue(values[key]) {
+			continue
+		}
+		out = append(out, MissingField{Key: key, Name: f.Name})
+	}
+	slices.SortFunc(out, func(a, b MissingField) int { return strings.Compare(a.Key, b.Key) })
+	return out
+}
+
+func emptyValue(v any) bool {
+	switch x := v.(type) {
+	case nil:
+		return true
+	case string:
+		return strings.TrimSpace(x) == ""
+	}
+	return false
+}
+
+// MissingError says a conversation cannot be resolved while the attributes are empty.
+type MissingError struct{ Missing []MissingField }
+
+func (e *MissingError) Error() string { return "required attributes missing" }
 
 // Merge returns the values of kept after taking from other the keys kept does not have (spec
 // 0038 §5.9: merging contacts fills the empty attributes).

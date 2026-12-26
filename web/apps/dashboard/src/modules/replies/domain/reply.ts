@@ -92,6 +92,7 @@ export type ProblemReason =
   | 'contact_blocked'
   | 'not_assignee'
   | 'too_many_tags'
+  | 'required_attributes_missing'
   | 'invalid';
 
 export interface PreviewAction {

@@ -10,6 +10,7 @@ import type {
   MessagePage,
   OutgoingMessage,
   Priority,
+  ResolveValue,
   TagUse,
   TeamScope,
   TemplatePage,
@@ -48,7 +49,8 @@ export interface ConversationsApiPort {
   stopAssistant(id: string): Promise<Conversation>;
   /** `userId` null returns the conversation to the queue. */
   assign(id: string, userId: string | null, version: number): Promise<Conversation>;
-  resolve(id: string, version: number): Promise<Conversation>;
+  /** attributes: values stored in the same step, for the attributes required to resolve (spec 0053). */
+  resolve(id: string, version: number, attributes?: Record<string, ResolveValue>): Promise<Conversation>;
   reopen(id: string, version: number): Promise<Conversation>;
   /** Spec 0052: until a time, or with null until the customer writes. */
   snooze(id: string, until: Date | null): Promise<Conversation>;

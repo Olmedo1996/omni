@@ -6,6 +6,7 @@ import { type ComponentProps, lazy, Suspense } from 'react';
 const Section = lazy(() => import('./pages/attributes-section').then((m) => ({ default: m.AttributesSection })));
 const Bar = lazy(() => import('./pages/list-filter-bar').then((m) => ({ default: m.ListFilterBar })));
 const Nav = lazy(() => import('./pages/views-nav-slot').then((m) => ({ default: m.ViewsNavSlot })));
+const Resolve = lazy(() => import('./pages/resolve-dialog').then((m) => ({ default: m.ResolveDialog })));
 const Views = lazy(() => import('./pages/list-views').then((m) => ({ default: m.ListViews })));
 
 export function AttributesSection(props: ComponentProps<typeof Section>) {
@@ -36,6 +37,15 @@ export function ListViews(props: ComponentProps<typeof Views>) {
   return (
     <Suspense fallback={null}>
       <Views {...props} />
+    </Suspense>
+  );
+}
+
+/** «Completa para resolver» (spec 0053): asks for the attributes required to resolve. */
+export function ResolveDialog(props: ComponentProps<typeof Resolve>) {
+  return (
+    <Suspense fallback={null}>
+      <Resolve {...props} />
     </Suspense>
   );
 }

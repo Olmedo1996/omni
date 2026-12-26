@@ -126,24 +126,8 @@ func (s *Service) SetAttributes(ctx context.Context, id uuid.UUID, r customattrs
 		if err := s.visible(ctx, a, c); err != nil {
 			return err
 		}
-		ch, err := s.d.Attributes.CheckTx(ctx, customattrs.ModelConversation, r.Set, r.Unset)
-		if err != nil {
+		if c, err = s.applyAttributes(ctx, a, c, r); err != nil {
 			return err
-		}
-		if keys := ch.ChangedKeys(c.CustomAttributes); len(keys) > 0 {
-			if c, err = s.d.Repo.SetAttributes(ctx, id, ch.SetJSON(), ch.Unset, s.d.Clock.Now()); err != nil {
-				return err
-			}
-			uid := a.UserID
-			if err := s.d.Repo.InsertEvent(ctx, domain.Event{
-				ID: s.d.IDs.New(), ConversationID: id, Kind: domain.EventAttributesChanged, ActorType: domain.ActorUser,
-				ActorID: &uid, CreatedAt: s.d.Clock.Now(), Fields: keys,
-			}); err != nil {
-				return err
-			}
-			if err := s.announce(ctx, NoticeConversationUpdated, c, nil); err != nil {
-				return err
-			}
 		}
 		vs, err := s.views(ctx, a, []domain.Conversation{c})
 		if err != nil {
@@ -170,4 +154,45 @@ func (s *Service) CountAttributeOptionsTx(ctx context.Context, key string, optio
 // PurgeAttributeTx removes the attribute from up to limit conversations, in the caller's transaction.
 func (s *Service) PurgeAttributeTx(ctx context.Context, key string, limit int) (int64, error) {
 	return s.d.Repo.PurgeAttribute(ctx, key, limit)
+}
+
+// applyAttributes checks and stores a change of the conversation's values under its row lock,
+// with its timeline line and notice when something changed (spec 0038; also spec 0053, where
+// resolve carries the missing values).
+func (s *Service) applyAttributes(ctx context.Context, a Actor, c domain.Conversation, r customattrs.Request) (domain.Conversation, error) {
+	id := c.ID
+	ch, err := s.d.Attributes.CheckTx(ctx, customattrs.ModelConversation, r.Set, r.Unset)
+	if err != nil {
+		return c, err
+	}
+	keys := ch.ChangedKeys(c.CustomAttributes)
+	if len(keys) == 0 {
+		return c, nil
+	}
+	if c, err = s.d.Repo.SetAttributes(ctx, id, ch.SetJSON(), ch.Unset, s.d.Clock.Now()); err != nil {
+		return c, err
+	}
+	ev := a.stamp(domain.Event{ID: s.d.IDs.New(), ConversationID: id, Kind: domain.EventAttributesChanged, CreatedAt: s.d.Clock.Now(), Fields: keys})
+	if err := s.d.Repo.InsertEvent(ctx, ev); err != nil {
+		return c, err
+	}
+	return c, s.announce(ctx, NoticeConversationUpdated, c, nil)
+}
+
+// requireToResolve refuses to resolve c while an attribute required in its inbox is empty
+// (spec 0053), in the transaction of ctx. Without the attributes module nothing is required.
+func (s *Service) requireToResolve(ctx context.Context, a Actor, c domain.Conversation) error {
+	if s.types == nil {
+		return nil
+	}
+	fields, err := s.types.TypesTx(ctx, customattrs.ModelConversation)
+	if err != nil {
+		return err
+	}
+	missing := customattrs.MissingToResolve(fields, c.CustomAttributes, c.InboxID)
+	if len(missing) == 0 {
+		return nil
+	}
+	resolveBlocked(ctx, a)
+	return &customattrs.MissingError{Missing: missing}
 }

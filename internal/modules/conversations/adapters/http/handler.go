@@ -29,6 +29,7 @@ type UseCases interface {
 	Events(ctx context.Context, id uuid.UUID) ([]domain.Event, error)
 	Start(ctx context.Context, inbox, contact uuid.UUID) (app.View, bool, error)
 	Resolve(ctx context.Context, id uuid.UUID, version int32) (app.View, error)
+	ResolveWith(ctx context.Context, id uuid.UUID, version int32, r customattrs.Request) (app.View, error)
 	Reopen(ctx context.Context, id uuid.UUID, version int32) (app.View, error)
 	SnoozeAs(ctx context.Context, id uuid.UUID, until *time.Time) (app.View, error)
 	MarkRead(ctx context.Context, id uuid.UUID, seq int64) error
@@ -328,7 +329,18 @@ func (s *Server) ResolveConversation(ctx context.Context, req ResolveConversatio
 	if herr != nil {
 		return nil, herr
 	}
-	v, err := s.uc.Resolve(ctx, req.Id, version)
+	var v app.View
+	var err error
+	if req.Body != nil && req.Body.Attributes != nil && len(*req.Body.Attributes) > 0 {
+		// Spec 0053: the values the person filled in to be able to resolve.
+		r, rerr := customattrs.RequestFrom(*req.Body.Attributes, nil)
+		if rerr != nil {
+			return nil, ToHTTP(rerr)
+		}
+		v, err = s.uc.ResolveWith(ctx, req.Id, version, r)
+	} else {
+		v, err = s.uc.Resolve(ctx, req.Id, version)
+	}
 	if err != nil {
 		return nil, ToHTTP(err)
 	}

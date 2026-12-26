@@ -2,11 +2,15 @@ package bootstrap
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/Olmedo1996/omni/internal/modules/attributes"
+	"github.com/google/uuid"
+
 	"github.com/Olmedo1996/omni/internal/modules/contacts"
 	"github.com/Olmedo1996/omni/internal/modules/conversations"
+	"github.com/Olmedo1996/omni/internal/modules/inboxes"
 )
 
 // attributeValues lets the attributes module count and clean the values stored on contacts and
@@ -14,6 +18,22 @@ import (
 type attributeValues struct {
 	contacts      *contacts.Module
 	conversations *conversations.Module
+	inboxes       *inboxes.Module
+}
+
+// InboxExists implements attributes.Values (spec 0053).
+func (a attributeValues) InboxExists(ctx context.Context, inbox uuid.UUID) (bool, error) {
+	if a.inboxes == nil {
+		return false, nil
+	}
+	_, err := a.inboxes.Get(ctx, inbox)
+	switch {
+	case errors.Is(err, inboxes.ErrNotFound):
+		return false, nil
+	case err != nil:
+		return false, err
+	}
+	return true, nil
 }
 
 var _ attributes.Values = attributeValues{}

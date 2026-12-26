@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/require"
 
 	"github.com/Olmedo1996/omni/internal/platform/customattrs"
@@ -46,4 +47,21 @@ func TestMergeKeepsOwnValues(t *testing.T) {
 
 func TestPath(t *testing.T) {
 	require.Equal(t, `$."order_id"`, customattrs.Path("order_id"))
+}
+
+func TestMissingToResolve(t *testing.T) {
+	sales, support := uuid.New(), uuid.New()
+	fields := map[string]customattrs.Field{
+		"reason":  {Type: "list", Name: "Motivo", RequiredToResolve: true},
+		"order":   {Type: "text", Name: "Pedido", RequiredToResolve: true, ResolveInboxes: []uuid.UUID{sales}},
+		"signed":  {Type: "checkbox", Name: "Firmado", RequiredToResolve: true},
+		"comment": {Type: "text", Name: "Comentario"},
+	}
+	got := customattrs.MissingToResolve(fields, map[string]any{"order": "  ", "signed": false}, sales)
+	if len(got) != 2 || got[0].Key != "order" || got[1].Key != "reason" {
+		t.Fatalf("sales: %+v", got)
+	}
+	if got := customattrs.MissingToResolve(fields, map[string]any{"reason": "opt1", "signed": true}, support); len(got) != 0 {
+		t.Fatalf("support: %+v", got)
+	}
 }

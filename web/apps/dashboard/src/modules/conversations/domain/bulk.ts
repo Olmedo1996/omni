@@ -29,6 +29,7 @@ export const BULK_REASONS = [
   'tags_limit',
   'macro_not_applicable',
   'conversation_changed',
+  'required_attributes_missing',
 ] as const;
 export type BulkReason = (typeof BULK_REASONS)[number];
 
