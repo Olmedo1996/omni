@@ -454,8 +454,11 @@ type Inbox struct {
 	CreatedAt  time.Time  `json:"created_at"`
 
 	// HealthState Health of the inbox's active connection (spec 0023): unknown (not checked yet), ok, warning (worth a look), problem (messages are probably not arriving or not being sent). Absent for a disconnected inbox. Everybody who sees the inbox sees it; the details are in GET /inboxes/{id}/health.
-	HealthState *HealthState       `json:"health_state,omitempty"`
-	Id          openapi_types.UUID `json:"id"`
+	HealthState *HealthState `json:"health_state,omitempty"`
+
+	// HumanAgentTag Spec 0051. People may answer a Messenger or Instagram customer up to 7 days after their last message, with Meta's HUMAN_AGENT tag (the Meta app needs that permission).
+	HumanAgentTag *bool              `json:"human_agent_tag,omitempty"`
+	Id            openapi_types.UUID `json:"id"`
 
 	// IncomingFileKinds Spec 0029. The kinds of file the inbox accepts from its customers; others are not downloaded.
 	IncomingFileKinds []FileKind    `json:"incoming_file_kinds"`
@@ -616,6 +619,9 @@ type ProviderCapabilities struct {
 	// Email Messages are mails (spec 0035): replies carry a subject, CC, BCC and the thread headers.
 	Email *bool `json:"email,omitempty"`
 
+	// HumanAgentWindowHours Spec 0051. Hours after the contact's last message during which a person may still answer with the human agent tag, when the inbox turns it on (human_agent_tag); absent when the channel has none.
+	HumanAgentWindowHours *int `json:"human_agent_window_hours,omitempty"`
+
 	// MaxTextLength Most characters of a text message; 0 means only the general limit.
 	MaxTextLength int `json:"max_text_length"`
 
@@ -694,6 +700,9 @@ type UpdateInboxRequest struct {
 	// AutoAssignMaxPerAgent Spec 0027. 1 to 100 sets the limit per person; 0 removes it.
 	AutoAssignMaxPerAgent *int    `json:"auto_assign_max_per_agent,omitempty"`
 	BusinessName          *string `json:"business_name"`
+
+	// HumanAgentTag Spec 0051. Turns the human agent tag on or off; only for a channel with human_agent_window_hours (409 capability_unsupported otherwise).
+	HumanAgentTag *bool `json:"human_agent_tag,omitempty"`
 
 	// IncomingFileKinds Spec 0029. The whole list of kinds of file the inbox accepts from its customers (image, audio, video, document, archive). Another value is refused with 422.
 	IncomingFileKinds *[]string `json:"incoming_file_kinds,omitempty"`

@@ -186,6 +186,13 @@ ReplyWindow:
       type: string
       format: date-time
       x-omitempty: true
+    human_agent_closes_at:
+      type: string
+      format: date-time
+      x-omitempty: true
+      description: >-
+        Spec 0051. Until when a person (not a rule or the assistant) may still answer with the human agent tag.
+        With state open and no closes_at, only a person can answer now.
 ConversationPriority:
   type: string
   enum: [none, low, medium, high, urgent]

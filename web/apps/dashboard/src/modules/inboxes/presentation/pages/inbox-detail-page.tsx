@@ -166,8 +166,11 @@ function GeneralTab({ id }: { id: string }) {
   const inbox = useInbox(id).data;
   const update = useUpdateInbox(id);
   const archive = useArchive(id);
+  const providers = useProviders(inbox?.myAccess === 'admin');
   if (!inbox) return null;
   const canEdit = inbox.myAccess === 'admin' && !inbox.archived;
+  const hours =
+    providers.data?.find((p) => p.key === inbox.connection.provider)?.capabilities.humanAgentWindowHours ?? 0;
   return (
     <div className="flex flex-col gap-6">
       <GeneralForm
@@ -179,6 +182,7 @@ function GeneralTab({ id }: { id: string }) {
         conflict={update.error instanceof VersionConflictError}
         fieldErrors={fieldErrors(update.error)}
         onSubmit={(changes) => update.mutate({ changes, version: inbox.version })}
+        humanAgentDays={Math.floor(hours / 24)}
         onReload={() => {
           update.reset();
           void queryClient.invalidateQueries({ queryKey: INBOXES_KEY });

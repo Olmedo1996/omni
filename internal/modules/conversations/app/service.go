@@ -74,6 +74,15 @@ type ChannelCaps struct {
 	Reactions      bool
 	ReactionsLocal bool
 	ReactionMaxAge time.Duration
+	// HumanAgentWindow is how long a person may still answer with the human agent tag,
+	// when the inbox turns it on (spec 0051 §5.2); 0: the channel has none.
+	HumanAgentWindow time.Duration
+}
+
+// HumanAgentInboxes is what an Inboxes may also answer: whether an inbox turned the human
+// agent tag on (spec 0051 §5.2). An Inboxes without it has the tag off everywhere.
+type HumanAgentInboxes interface {
+	HumanAgentTag(ctx context.Context, inbox uuid.UUID) (bool, error)
 }
 
 // Channels is what conversations needs of the providers (integrations, adapted).

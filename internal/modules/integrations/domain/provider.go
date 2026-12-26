@@ -262,6 +262,10 @@ type Capabilities struct {
 	ReactionsLocal bool
 	// ReactionMaxAge is how old a message can be to take a reaction; 0 means no limit.
 	ReactionMaxAge time.Duration
+	// HumanAgentWindow is how long after the contact's last message a person may still
+	// answer when the inbox turns the human agent tag on (Meta's HUMAN_AGENT, spec 0051
+	// §5.2); 0 means the channel has none.
+	HumanAgentWindow time.Duration
 }
 
 // WebhookRegistrar is implemented by a provider whose webhook omni registers through the

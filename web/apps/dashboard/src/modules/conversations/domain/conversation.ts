@@ -172,6 +172,8 @@ export interface WidgetVisitor {
 export interface ReplyWindow {
   state: 'open' | 'closed' | 'none';
   closesAt: Date | null;
+  /** Spec 0051: until when a person may still answer with Meta's human agent tag. */
+  humanAgentClosesAt?: Date | null;
 }
 
 export interface ChannelFeatures {
@@ -191,8 +193,18 @@ export interface ChannelFeatures {
 /** The window as it stands at `now`: an open one closes on its own at closesAt. */
 export function windowAt(w: ReplyWindow | undefined, now: Date): ReplyWindow['state'] {
   if (!w) return 'none';
-  if (w.state === 'open' && w.closesAt && now.getTime() >= w.closesAt.getTime()) return 'closed';
-  return w.state;
+  if (w.state !== 'open') return w.state;
+  const t = now.getTime();
+  if (w.closesAt && t < w.closesAt.getTime()) return 'open';
+  if (w.humanAgentClosesAt) return t < w.humanAgentClosesAt.getTime() ? 'open' : 'closed';
+  return w.closesAt ? 'closed' : 'open';
+}
+
+/** The next moment the window changes on its own, or null. */
+export function windowDeadline(w: ReplyWindow | undefined, now: Date): Date | null {
+  if (w?.state !== 'open') return null;
+  for (const d of [w.closesAt, w.humanAgentClosesAt]) if (d && d.getTime() > now.getTime()) return d;
+  return null;
 }
 
 /** An approved template of the inbox's channel; variables are the keys of the body, in order. */

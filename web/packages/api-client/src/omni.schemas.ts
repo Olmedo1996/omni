@@ -828,6 +828,11 @@ export interface ProviderCapabilities {
   max_text_length: number;
   /** Messages are mails (spec 0035): replies carry a subject, CC, BCC and the thread headers. */
   email?: boolean;
+  /**
+     * Spec 0051. Hours after the contact's last message during which a person may still answer with the human agent tag, when the inbox turns it on (human_agent_tag); absent when the channel has none.
+     * @minimum 0
+     */
+  human_agent_window_hours?: number;
 }
 
 /**
@@ -993,6 +998,8 @@ export interface Inbox {
   silence_alert_hours?: number;
   /** Spec 0027. Whether new conversations are handed out automatically to the connected members. */
   auto_assign: boolean;
+  /** Spec 0051. People may answer a Messenger or Instagram customer up to 7 days after their last message, with Meta's HUMAN_AGENT tag (the Meta app needs that permission). */
+  human_agent_tag?: boolean;
   /**
      * Spec 0027. Most open or pending conversations of this inbox one person receives automatically. Absent when there is no limit.
      * @minimum 1
@@ -1047,6 +1054,8 @@ export interface UpdateInboxRequest {
   silence_alert_hours?: number;
   /** Spec 0027. Turns automatic assignment on or off. Turning it off keeps the current owners. */
   auto_assign?: boolean;
+  /** Spec 0051. Turns the human agent tag on or off; only for a channel with human_agent_window_hours (409 capability_unsupported otherwise). */
+  human_agent_tag?: boolean;
   /**
      * Spec 0027. 1 to 100 sets the limit per person; 0 removes it.
      * @minimum 0
@@ -1402,6 +1411,8 @@ export const ReplyWindowState = {
 export interface ReplyWindow {
   state: ReplyWindowState;
   closes_at?: string;
+  /** Spec 0051. Until when a person (not a rule or the assistant) may still answer with the human agent tag. With state open and no closes_at, only a person can answer now. */
+  human_agent_closes_at?: string;
 }
 
 /**

@@ -59,6 +59,9 @@ type Settings struct {
 	// IncomingFileKinds are the kinds of file the inbox takes from its customers (spec 0029
 	// P9), in FileKinds order. Others are not downloaded.
 	IncomingFileKinds []string
+	// HumanAgentTag lets people answer a Messenger or Instagram customer up to 7 days after
+	// their last message, with Meta's HUMAN_AGENT tag (spec 0051 §5.2).
+	HumanAgentTag bool
 }
 
 // FileKinds are the kinds of file an inbox can accept, in display order (spec 0029 §5.14).
@@ -150,6 +153,8 @@ type Patch struct {
 	AutoAssignMax *int
 	// Spec 0029: the full list of accepted kinds (it may be empty).
 	IncomingFileKinds *[]string
+	// Spec 0051: only for a channel with a human agent window.
+	HumanAgentTag *bool
 }
 
 // Apply returns s with p applied and the names of the fields that actually changed (for
@@ -172,6 +177,9 @@ func (s Settings) Apply(p Patch) (Settings, []string, error) {
 	}
 	if p.AutoAssign != nil {
 		out.AutoAssign = *p.AutoAssign
+	}
+	if p.HumanAgentTag != nil {
+		out.HumanAgentTag = *p.HumanAgentTag
 	}
 	if m := p.AutoAssignMax; m != nil {
 		switch {
@@ -197,6 +205,9 @@ func (s Settings) Apply(p Patch) (Settings, []string, error) {
 	}
 	if out.AutoAssign != s.AutoAssign {
 		changed = append(changed, "auto_assign")
+	}
+	if out.HumanAgentTag != s.HumanAgentTag {
+		changed = append(changed, "human_agent_tag")
 	}
 	if !sameInt(out.AutoAssignMax, s.AutoAssignMax) {
 		changed = append(changed, "auto_assign_max_per_agent")

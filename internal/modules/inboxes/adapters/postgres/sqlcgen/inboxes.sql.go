@@ -71,7 +71,7 @@ func (q *Queries) CountActiveInboxes(ctx context.Context, tenantID uuid.UUID) (i
 }
 
 const getInbox = `-- name: GetInbox :one
-SELECT i.id, i.tenant_id, i.connection_id, i.name, i.reply_policy, i.reopen_window_days, i.sender_name_style, i.business_name, i.version, i.archived_at, i.created_by, i.created_at, i.updated_at, i.silence_alert_hours, i.auto_assign, i.auto_assign_max_per_agent, i.incoming_file_kinds, (SELECT count(*) FROM inbox_members m WHERE m.tenant_id = i.tenant_id AND m.inbox_id = i.id) AS member_count
+SELECT i.id, i.tenant_id, i.connection_id, i.name, i.reply_policy, i.reopen_window_days, i.sender_name_style, i.business_name, i.version, i.archived_at, i.created_by, i.created_at, i.updated_at, i.silence_alert_hours, i.auto_assign, i.auto_assign_max_per_agent, i.incoming_file_kinds, i.human_agent_tag, (SELECT count(*) FROM inbox_members m WHERE m.tenant_id = i.tenant_id AND m.inbox_id = i.id) AS member_count
 FROM inboxes i
 WHERE i.tenant_id = $1 AND i.id = $2
 `
@@ -99,6 +99,7 @@ type GetInboxRow struct {
 	AutoAssign            bool
 	AutoAssignMaxPerAgent pgtype.Int2
 	IncomingFileKinds     []string
+	HumanAgentTag         bool
 	MemberCount           int64
 }
 
@@ -123,13 +124,14 @@ func (q *Queries) GetInbox(ctx context.Context, arg GetInboxParams) (GetInboxRow
 		&i.AutoAssign,
 		&i.AutoAssignMaxPerAgent,
 		&i.IncomingFileKinds,
+		&i.HumanAgentTag,
 		&i.MemberCount,
 	)
 	return i, err
 }
 
 const getInboxByConnection = `-- name: GetInboxByConnection :one
-SELECT id, tenant_id, connection_id, name, reply_policy, reopen_window_days, sender_name_style, business_name, version, archived_at, created_by, created_at, updated_at, silence_alert_hours, auto_assign, auto_assign_max_per_agent, incoming_file_kinds FROM inboxes WHERE tenant_id = $1 AND connection_id = $2
+SELECT id, tenant_id, connection_id, name, reply_policy, reopen_window_days, sender_name_style, business_name, version, archived_at, created_by, created_at, updated_at, silence_alert_hours, auto_assign, auto_assign_max_per_agent, incoming_file_kinds, human_agent_tag FROM inboxes WHERE tenant_id = $1 AND connection_id = $2
 `
 
 type GetInboxByConnectionParams struct {
@@ -158,12 +160,13 @@ func (q *Queries) GetInboxByConnection(ctx context.Context, arg GetInboxByConnec
 		&i.AutoAssign,
 		&i.AutoAssignMaxPerAgent,
 		&i.IncomingFileKinds,
+		&i.HumanAgentTag,
 	)
 	return i, err
 }
 
 const getInboxForAssignment = `-- name: GetInboxForAssignment :one
-SELECT id, tenant_id, connection_id, name, reply_policy, reopen_window_days, sender_name_style, business_name, version, archived_at, created_by, created_at, updated_at, silence_alert_hours, auto_assign, auto_assign_max_per_agent, incoming_file_kinds FROM inboxes WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE
+SELECT id, tenant_id, connection_id, name, reply_policy, reopen_window_days, sender_name_style, business_name, version, archived_at, created_by, created_at, updated_at, silence_alert_hours, auto_assign, auto_assign_max_per_agent, incoming_file_kinds, human_agent_tag FROM inboxes WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE
 `
 
 type GetInboxForAssignmentParams struct {
@@ -195,12 +198,13 @@ func (q *Queries) GetInboxForAssignment(ctx context.Context, arg GetInboxForAssi
 		&i.AutoAssign,
 		&i.AutoAssignMaxPerAgent,
 		&i.IncomingFileKinds,
+		&i.HumanAgentTag,
 	)
 	return i, err
 }
 
 const getInboxForShare = `-- name: GetInboxForShare :one
-SELECT id, tenant_id, connection_id, name, reply_policy, reopen_window_days, sender_name_style, business_name, version, archived_at, created_by, created_at, updated_at, silence_alert_hours, auto_assign, auto_assign_max_per_agent, incoming_file_kinds FROM inboxes WHERE tenant_id = $1 AND id = $2 FOR SHARE
+SELECT id, tenant_id, connection_id, name, reply_policy, reopen_window_days, sender_name_style, business_name, version, archived_at, created_by, created_at, updated_at, silence_alert_hours, auto_assign, auto_assign_max_per_agent, incoming_file_kinds, human_agent_tag FROM inboxes WHERE tenant_id = $1 AND id = $2 FOR SHARE
 `
 
 type GetInboxForShareParams struct {
@@ -230,12 +234,13 @@ func (q *Queries) GetInboxForShare(ctx context.Context, arg GetInboxForSharePara
 		&i.AutoAssign,
 		&i.AutoAssignMaxPerAgent,
 		&i.IncomingFileKinds,
+		&i.HumanAgentTag,
 	)
 	return i, err
 }
 
 const getInboxForUpdate = `-- name: GetInboxForUpdate :one
-SELECT id, tenant_id, connection_id, name, reply_policy, reopen_window_days, sender_name_style, business_name, version, archived_at, created_by, created_at, updated_at, silence_alert_hours, auto_assign, auto_assign_max_per_agent, incoming_file_kinds FROM inboxes WHERE tenant_id = $1 AND id = $2 FOR UPDATE
+SELECT id, tenant_id, connection_id, name, reply_policy, reopen_window_days, sender_name_style, business_name, version, archived_at, created_by, created_at, updated_at, silence_alert_hours, auto_assign, auto_assign_max_per_agent, incoming_file_kinds, human_agent_tag FROM inboxes WHERE tenant_id = $1 AND id = $2 FOR UPDATE
 `
 
 type GetInboxForUpdateParams struct {
@@ -265,6 +270,7 @@ func (q *Queries) GetInboxForUpdate(ctx context.Context, arg GetInboxForUpdatePa
 		&i.AutoAssign,
 		&i.AutoAssignMaxPerAgent,
 		&i.IncomingFileKinds,
+		&i.HumanAgentTag,
 	)
 	return i, err
 }
@@ -314,7 +320,7 @@ func (q *Queries) InsertInbox(ctx context.Context, arg InsertInboxParams) error 
 }
 
 const listInboxesAdmin = `-- name: ListInboxesAdmin :many
-SELECT i.id, i.tenant_id, i.connection_id, i.name, i.reply_policy, i.reopen_window_days, i.sender_name_style, i.business_name, i.version, i.archived_at, i.created_by, i.created_at, i.updated_at, i.silence_alert_hours, i.auto_assign, i.auto_assign_max_per_agent, i.incoming_file_kinds, (SELECT count(*) FROM inbox_members m WHERE m.tenant_id = i.tenant_id AND m.inbox_id = i.id) AS member_count
+SELECT i.id, i.tenant_id, i.connection_id, i.name, i.reply_policy, i.reopen_window_days, i.sender_name_style, i.business_name, i.version, i.archived_at, i.created_by, i.created_at, i.updated_at, i.silence_alert_hours, i.auto_assign, i.auto_assign_max_per_agent, i.incoming_file_kinds, i.human_agent_tag, (SELECT count(*) FROM inbox_members m WHERE m.tenant_id = i.tenant_id AND m.inbox_id = i.id) AS member_count
 FROM inboxes i
 WHERE i.tenant_id = $1 AND ($2::boolean OR i.archived_at IS NULL)
 ORDER BY lower(i.name), i.id
@@ -343,6 +349,7 @@ type ListInboxesAdminRow struct {
 	AutoAssign            bool
 	AutoAssignMaxPerAgent pgtype.Int2
 	IncomingFileKinds     []string
+	HumanAgentTag         bool
 	MemberCount           int64
 }
 
@@ -373,6 +380,7 @@ func (q *Queries) ListInboxesAdmin(ctx context.Context, arg ListInboxesAdminPara
 			&i.AutoAssign,
 			&i.AutoAssignMaxPerAgent,
 			&i.IncomingFileKinds,
+			&i.HumanAgentTag,
 			&i.MemberCount,
 		); err != nil {
 			return nil, err
@@ -386,7 +394,7 @@ func (q *Queries) ListInboxesAdmin(ctx context.Context, arg ListInboxesAdminPara
 }
 
 const listInboxesForUser = `-- name: ListInboxesForUser :many
-SELECT i.id, i.tenant_id, i.connection_id, i.name, i.reply_policy, i.reopen_window_days, i.sender_name_style, i.business_name, i.version, i.archived_at, i.created_by, i.created_at, i.updated_at, i.silence_alert_hours, i.auto_assign, i.auto_assign_max_per_agent, i.incoming_file_kinds, (SELECT count(*) FROM inbox_members m WHERE m.tenant_id = i.tenant_id AND m.inbox_id = i.id) AS member_count
+SELECT i.id, i.tenant_id, i.connection_id, i.name, i.reply_policy, i.reopen_window_days, i.sender_name_style, i.business_name, i.version, i.archived_at, i.created_by, i.created_at, i.updated_at, i.silence_alert_hours, i.auto_assign, i.auto_assign_max_per_agent, i.incoming_file_kinds, i.human_agent_tag, (SELECT count(*) FROM inbox_members m WHERE m.tenant_id = i.tenant_id AND m.inbox_id = i.id) AS member_count
 FROM inboxes i
 JOIN inbox_members me ON me.tenant_id = i.tenant_id AND me.inbox_id = i.id AND me.user_id = $1
 WHERE i.tenant_id = $2 AND i.archived_at IS NULL
@@ -416,6 +424,7 @@ type ListInboxesForUserRow struct {
 	AutoAssign            bool
 	AutoAssignMaxPerAgent pgtype.Int2
 	IncomingFileKinds     []string
+	HumanAgentTag         bool
 	MemberCount           int64
 }
 
@@ -446,6 +455,7 @@ func (q *Queries) ListInboxesForUser(ctx context.Context, arg ListInboxesForUser
 			&i.AutoAssign,
 			&i.AutoAssignMaxPerAgent,
 			&i.IncomingFileKinds,
+			&i.HumanAgentTag,
 			&i.MemberCount,
 		); err != nil {
 			return nil, err
@@ -465,9 +475,10 @@ SET name = $1, reply_policy = $2, reopen_window_days = $3,
     silence_alert_hours = $6::smallint,
     auto_assign = $7, auto_assign_max_per_agent = $8::smallint,
     incoming_file_kinds = $9::text[],
-    version = version + 1, updated_at = $10::timestamptz
-WHERE tenant_id = $11 AND id = $12 AND version = $13 AND archived_at IS NULL
-RETURNING id, tenant_id, connection_id, name, reply_policy, reopen_window_days, sender_name_style, business_name, version, archived_at, created_by, created_at, updated_at, silence_alert_hours, auto_assign, auto_assign_max_per_agent, incoming_file_kinds
+    human_agent_tag = $10,
+    version = version + 1, updated_at = $11::timestamptz
+WHERE tenant_id = $12 AND id = $13 AND version = $14 AND archived_at IS NULL
+RETURNING id, tenant_id, connection_id, name, reply_policy, reopen_window_days, sender_name_style, business_name, version, archived_at, created_by, created_at, updated_at, silence_alert_hours, auto_assign, auto_assign_max_per_agent, incoming_file_kinds, human_agent_tag
 `
 
 type UpdateInboxParams struct {
@@ -480,6 +491,7 @@ type UpdateInboxParams struct {
 	AutoAssign            bool
 	AutoAssignMaxPerAgent pgtype.Int2
 	IncomingFileKinds     []string
+	HumanAgentTag         bool
 	Now                   time.Time
 	TenantID              uuid.UUID
 	ID                    uuid.UUID
@@ -498,6 +510,7 @@ func (q *Queries) UpdateInbox(ctx context.Context, arg UpdateInboxParams) (Inbox
 		arg.AutoAssign,
 		arg.AutoAssignMaxPerAgent,
 		arg.IncomingFileKinds,
+		arg.HumanAgentTag,
 		arg.Now,
 		arg.TenantID,
 		arg.ID,
@@ -522,6 +535,7 @@ func (q *Queries) UpdateInbox(ctx context.Context, arg UpdateInboxParams) (Inbox
 		&i.AutoAssign,
 		&i.AutoAssignMaxPerAgent,
 		&i.IncomingFileKinds,
+		&i.HumanAgentTag,
 	)
 	return i, err
 }

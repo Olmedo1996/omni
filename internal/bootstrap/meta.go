@@ -75,7 +75,7 @@ func (d metaDeliverer) Deliver(ctx context.Context, r conversations.DeliveryRequ
 		return "", &conversations.PermanentError{Code: "credentials_invalid"}
 	}
 	sender := meta.Sender{Client: d.client, Channel: d.channel, AccountID: s.Connection.ExternalID, Token: s.Credentials[meta.FieldAccessToken],
-		Metadata: conversations.EchoPrefix + r.MessageID.String()}
+		Metadata: conversations.EchoPrefix + r.MessageID.String(), HumanAgent: r.HumanAgent}
 	r, _ = converted(ctx, d.channel, r, richtext.Plain)
 	var id string
 	if len(r.Files) > 0 && d.files != nil {

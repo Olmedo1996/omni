@@ -179,7 +179,7 @@ func toConversation(v app.View) Conversation {
 		out.LastMessageDirection = &d
 	}
 	if w := v.ReplyWindow; w != nil {
-		out.ReplyWindow = &ReplyWindow{State: ReplyWindowState(w.State), ClosesAt: w.ClosesAt}
+		out.ReplyWindow = &ReplyWindow{State: ReplyWindowState(w.State), ClosesAt: w.ClosesAt, HumanAgentClosesAt: w.HumanAgentClosesAt}
 	}
 	if c := v.Channel; c != nil {
 		out.Channel = &ChannelFeatures{Templates: c.Templates}

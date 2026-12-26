@@ -251,6 +251,7 @@ export const conversations = {
   },
   window: {
     openUntil: '24-hour window open until {{date}}',
+    humanAgentUntil: 'Human agent window until {{date}}',
     closed: '24-hour window closed',
     closedHelp:
       'The contact has not written in the last 24 hours. WhatsApp only allows an approved template; the window opens again when they reply.',

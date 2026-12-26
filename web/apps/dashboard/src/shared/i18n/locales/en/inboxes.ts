@@ -49,6 +49,10 @@ export const inboxes = {
     senderNameStyles: { friendly: 'Name of the person (Ana)', professional: 'Name and company (Ana · Acme)' },
     businessName: 'Business name',
     businessNameHint: 'Optional. Shown with the professional name.',
+    humanAgent_one: 'Answer up to {{count}} day after the last message (human agent)',
+    humanAgent_other: 'Answer up to {{count}} days after the last message (human agent)',
+    humanAgentHint:
+      "After 24 hours only a person can answer, with Meta's human agent tag. Your Meta app needs that permission; rules and the assistant stay limited to 24 hours.",
     save: 'Save',
     saving: 'Saving…',
     saved: 'Saved.',

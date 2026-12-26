@@ -78,6 +78,9 @@ type DeliveryRequest struct {
 	Files []File
 	// Email is the mail side of a reply in an email inbox (spec 0035), nil otherwise.
 	Email *EmailDelivery
+	// HumanAgent: a person answers past the channel's window, with the human agent tag
+	// (spec 0051 §5.2).
+	HumanAgent bool
 }
 
 // TemplateRef is a provider template with the values of its body variables.
@@ -304,7 +307,8 @@ func (s *Service) canAnswer(ctx context.Context, a Actor, c domain.Conversation,
 	if caps.MaxTextLength > 0 && utf8.RuneCountInString(in.Body) > caps.MaxTextLength {
 		return ChannelCaps{}, domain.ErrInvalidMessage
 	}
-	if w.State == domain.WindowClosed {
+	if w.State == domain.WindowClosed || (w.HumanAgentOnly() && (a.Rule != nil || a.Assistant != nil)) {
+		// Past the channel's window only a person may answer, with the human agent tag.
 		return ChannelCaps{}, domain.ErrReplyWindowClosed
 	}
 	return caps, nil
@@ -325,7 +329,22 @@ func (s *Service) window(ctx context.Context, c domain.Conversation) (domain.Rep
 	if err != nil && !errors.Is(err, domain.ErrNotFound) {
 		return domain.ReplyWindow{}, ChannelCaps{}, err
 	}
-	return domain.WindowAt(caps.ReplyWindow, last, s.d.Clock.Now()), caps, nil
+	now := s.d.Clock.Now()
+	w := domain.WindowAt(caps.ReplyWindow, last, now)
+	on, err := s.humanAgent(ctx, c.InboxID, caps)
+	if err != nil || !on {
+		return w, caps, err
+	}
+	return w.WithHumanAgent(caps.HumanAgentWindow, last, now), caps, nil
+}
+
+// humanAgent reports whether people of the inbox may answer with the human agent tag.
+func (s *Service) humanAgent(ctx context.Context, inbox uuid.UUID, caps ChannelCaps) (bool, error) {
+	h, ok := s.d.Inboxes.(HumanAgentInboxes)
+	if !ok || caps.HumanAgentWindow <= 0 {
+		return false, nil
+	}
+	return h.HumanAgentTag(ctx, inbox)
 }
 
 // sentBefore finds, in a short read, the message an earlier request with the same client
@@ -591,7 +610,7 @@ func (s *Service) Deliver(ctx context.Context, tenantID, messageID uuid.UUID) er
 			return err
 		}
 		req = DeliveryRequest{ConnectionID: conn, Provider: provider, ContactID: c.ContactID, MessageID: m.ID, Body: m.Body, Format: m.Format.OrText()}
-		ref, _, err := s.d.Contacts.ReplyTarget(ctx, c.ContactID, conn)
+		ref, last, err := s.d.Contacts.ReplyTarget(ctx, c.ContactID, conn)
 		switch {
 		case errors.Is(err, domain.ErrNotFound):
 			noTarget = true
@@ -599,6 +618,14 @@ func (s *Service) Deliver(ctx context.Context, tenantID, messageID uuid.UUID) er
 			return err
 		}
 		req.ContactRef = ref
+		if s.d.Channels != nil && m.SenderType == domain.ActorUser {
+			caps := s.caps(provider)
+			if w := domain.WindowAt(caps.ReplyWindow, last, s.d.Clock.Now()); w.State == domain.WindowClosed {
+				if req.HumanAgent, err = s.humanAgent(ctx, c.InboxID, caps); err != nil {
+					return err
+				}
+			}
+		}
 		if m.ContentType == domain.ContentTemplate && m.TemplateName != nil && m.TemplateLanguage != nil {
 			req.Template = &TemplateRef{Name: *m.TemplateName, Language: *m.TemplateLanguage, Variables: m.TemplateVariables}
 		}

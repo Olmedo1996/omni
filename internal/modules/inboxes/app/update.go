@@ -32,6 +32,16 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, version int32, p dom
 		if err != nil {
 			return err
 		}
+		if next.HumanAgentTag && !cur.HumanAgentTag {
+			// Only a channel with a human agent window takes the tag (spec 0051 §7).
+			c, err := s.d.Connections.Get(ctx, cur.ConnectionID)
+			if err != nil {
+				return translate(err)
+			}
+			if s.d.Connections.Capabilities(c.Provider).HumanAgentWindow <= 0 {
+				return domain.ErrCapabilityUnsupported
+			}
+		}
 		if len(changed) > 0 {
 			_, ok, err := s.d.Repo.Update(ctx, a.TenantID, id, version, next, s.now())
 			if err != nil {

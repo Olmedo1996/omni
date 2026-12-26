@@ -25,6 +25,31 @@ const (
 type ReplyWindow struct {
 	State    WindowState
 	ClosesAt *time.Time
+	// HumanAgentClosesAt is set while a person (not a rule or the assistant) may still
+	// answer with the human agent tag (spec 0051 §5.2); the window is then open for people.
+	HumanAgentClosesAt *time.Time
+}
+
+// HumanAgentOnly reports whether only a person may answer now, with the human agent tag.
+func (w ReplyWindow) HumanAgentOnly() bool {
+	return w.State == WindowOpen && w.ClosesAt == nil && w.HumanAgentClosesAt != nil
+}
+
+// WithHumanAgent extends a window that the channel's own window closes with the human
+// agent window, for people only. A window of none stays as it is.
+func (w ReplyWindow) WithHumanAgent(window time.Duration, lastInbound *time.Time, now time.Time) ReplyWindow {
+	if window <= 0 || w.State == WindowNone || lastInbound == nil {
+		return w
+	}
+	closes := lastInbound.Add(window)
+	if !now.Before(closes) {
+		return w
+	}
+	w.HumanAgentClosesAt = &closes
+	if w.State == WindowClosed {
+		w.State = WindowOpen
+	}
+	return w
 }
 
 // WindowAt computes the reply window of a channel whose window lasts window, for a

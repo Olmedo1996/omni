@@ -55,6 +55,12 @@ type Sent struct {
 	Metadata string
 }
 
+// Reaction is a reaction the account sent on Instagram: Love false removes it.
+type Reaction struct {
+	To, MID string
+	Love    bool
+}
+
 // Meta is the fake. Create it with New and serve it with httptest.NewServer(m).
 type Meta struct {
 	mu         sync.Mutex
@@ -63,6 +69,7 @@ type Meta struct {
 	refused    map[string]bool    // tokens answered with 190
 	people     map[string]Person
 	sent       []Sent
+	reactions  []Reaction
 	subscribed map[string][]string
 	files      map[string][]byte
 	next       int
@@ -114,6 +121,13 @@ func (m *Meta) Sent() []Sent {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return append([]Sent(nil), m.sent...)
+}
+
+// Reactions returns the reactions omni sent, in order.
+func (m *Meta) Reactions() []Reaction {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]Reaction(nil), m.reactions...)
 }
 
 // Subscribed returns the webhook fields an account was subscribed to.
@@ -253,7 +267,7 @@ func (m *Meta) send(w http.ResponseWriter, r *http.Request, acc Account) {
 		}
 		body, _ := io.ReadAll(f)
 		s.To, s.Attachment, s.Filename, s.Size, s.Metadata = rec.ID, msg.Attachment.Type, h.Filename, len(body), msg.Metadata
-		s.MessagingType = r.FormValue("messaging_type")
+		s.MessagingType, s.Tag = r.FormValue("messaging_type"), r.FormValue("tag")
 	} else {
 		var in struct {
 			Recipient struct {
@@ -261,13 +275,25 @@ func (m *Meta) send(w http.ResponseWriter, r *http.Request, acc Account) {
 			} `json:"recipient"`
 			MessagingType string `json:"messaging_type"`
 			Tag           string `json:"tag"`
-			Message       struct {
+			SenderAction  string `json:"sender_action"`
+			Payload       struct {
+				MessageID string `json:"message_id"`
+				Reaction  string `json:"reaction"`
+			} `json:"payload"`
+			Message struct {
 				Text     string `json:"text"`
 				Metadata string `json:"metadata"`
 			} `json:"message"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&in); err != nil || in.Recipient.ID == "" {
 			writeError(w, http.StatusBadRequest, 100)
+			return
+		}
+		if in.SenderAction == "react" || in.SenderAction == "unreact" {
+			m.mu.Lock()
+			m.reactions = append(m.reactions, Reaction{To: in.Recipient.ID, MID: in.Payload.MessageID, Love: in.Payload.Reaction == "love"})
+			m.mu.Unlock()
+			writeJSON(w, map[string]any{"recipient_id": in.Recipient.ID})
 			return
 		}
 		s.To, s.Text, s.MessagingType, s.Tag, s.Metadata = in.Recipient.ID, in.Message.Text, in.MessagingType, in.Tag, in.Message.Metadata
