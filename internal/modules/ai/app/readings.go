@@ -245,11 +245,11 @@ var ErrRetryReading = errors.New("ai: reading will be tried again")
 
 // Read does one attempt of a reading (the job). A reading that is not pending ends at once.
 // A failure of the provider that may go away returns ErrRetryReading while attempts remain.
+// It runs with the company of ctx, which must be the one of its args.
 func (s *Service) Read(ctx context.Context, tenant, id uuid.UUID) error {
-	if t, ok := ptenancy.TenantID(ctx); ok && t != tenant {
+	if t, ok := ptenancy.TenantID(ctx); !ok || t != tenant {
 		return domain.ErrJobTenantMismatch
 	}
-	ctx = ptenancy.WithTenantID(ctx, tenant)
 	if s.d.Files == nil {
 		return nil
 	}
