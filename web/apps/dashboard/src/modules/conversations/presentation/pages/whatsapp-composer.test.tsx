@@ -245,6 +245,14 @@ describe('WhatsApp composer (spec 0020)', () => {
     expect(screen.getByText('Mensaje no compatible')).toBeInTheDocument();
   });
 
+  it('says until when a person can answer with the human agent tag (spec 0051)', async () => {
+    const later = new Date(Date.now() + 3 * 24 * 3_600_000).toISOString();
+    server.use(...base(conv({ reply_window: { state: 'open', human_agent_closes_at: later } }), []));
+    renderApp('/c/k1');
+    expect(await screen.findByText(/^Ventana de agente humano hasta/)).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Escribe tu respuesta' })).toBeEnabled();
+  });
+
   it('labels what came from Messenger and Instagram and what the team sent from the Meta app (spec 0051)', async () => {
     server.use(
       ...base(conv({ reply_window: open() }), [

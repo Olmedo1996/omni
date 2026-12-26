@@ -1306,8 +1306,11 @@ type Problem struct {
 
 // ReplyWindow Whether free text can be sent now (spec 0020). none: the channel has no window. open: until closes_at. closed: only a template can be sent. Only in GET /conversations/{id}.
 type ReplyWindow struct {
-	ClosesAt *time.Time       `json:"closes_at,omitempty"`
-	State    ReplyWindowState `json:"state"`
+	ClosesAt *time.Time `json:"closes_at,omitempty"`
+
+	// HumanAgentClosesAt Spec 0051. Until when a person (not a rule or the assistant) may still answer with the human agent tag. With state open and no closes_at, only a person can answer now.
+	HumanAgentClosesAt *time.Time       `json:"human_agent_closes_at,omitempty"`
+	State              ReplyWindowState `json:"state"`
 }
 
 // ReplyWindowState defines model for ReplyWindow.State.

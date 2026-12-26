@@ -72,6 +72,20 @@ type Sender struct {
 	// Metadata goes with every message and comes back in its echo: omni sends
 	// "omni:<message id>" so the echo is known as its own (spec 0051 §5.4).
 	Metadata string
+	// HumanAgent sends with Meta's HUMAN_AGENT tag: a person answers after the 24-hour
+	// window (spec 0051 §5.2).
+	HumanAgent bool
+}
+
+// tagging is the messaging type and tag of a send.
+func (s Sender) tagging() (messagingType, tag string) {
+	switch {
+	case s.HumanAgent:
+		return "MESSAGE_TAG", "HUMAN_AGENT"
+	case s.Channel == Messenger:
+		return "RESPONSE", ""
+	}
+	return "", ""
 }
 
 type sendResponse struct {
@@ -114,8 +128,11 @@ func (s Sender) message(to string, message map[string]any) map[string]any {
 		message["metadata"] = s.Metadata
 	}
 	m := map[string]any{"recipient": map[string]any{"id": to}, "message": message}
-	if s.Channel == Messenger {
-		m["messaging_type"] = "RESPONSE"
+	if kind, tag := s.tagging(); kind != "" {
+		m["messaging_type"] = kind
+		if tag != "" {
+			m["tag"] = tag
+		}
 	}
 	return m
 }
@@ -143,6 +160,34 @@ func (s Sender) SendText(ctx context.Context, to, text string) (string, error) {
 	return s.post(ctx, s.message(to, map[string]any{"text": text}))
 }
 
+// ErrBadReaction says Instagram takes no such reaction: only a heart (spec 0051 §5.5).
+var ErrBadReaction = errors.New("meta: instagram takes only a heart as a reaction")
+
+// heart is the one reaction Instagram's Send API takes ("love").
+var heart = map[string]bool{"\u2764": true, "\u2764\ufe0f": true}
+
+// SendReaction puts (emoji a heart) or removes (emoji "") the account's reaction to the
+// contact's message on Instagram (sender_action react or unreact).
+func (s Sender) SendReaction(ctx context.Context, to, mid, emoji string) error {
+	if !validRecipient(to) {
+		return ErrBadRecipient
+	}
+	if s.Channel != Instagram || mid == "" || (emoji != "" && !heart[emoji]) {
+		return ErrBadReaction
+	}
+	body := map[string]any{"recipient": map[string]any{"id": to}, "sender_action": "unreact",
+		"payload": map[string]any{"message_id": mid}}
+	if emoji != "" {
+		body["sender_action"] = "react"
+		body["payload"] = map[string]any{"message_id": mid, "reaction": "love"}
+	}
+	base, path, err := s.path()
+	if err != nil {
+		return err
+	}
+	return s.Client.call(ctx, base, http.MethodPost, path, s.Token, nil, body, nil)
+}
+
 // SendFile sends a file to a Messenger contact in the same request (multipart upload)
 // and returns Meta's message id. Instagram takes files only by a public link.
 func (s Sender) SendFile(ctx context.Context, to string, f channels.OutboundFile) (_ string, err error) {
@@ -167,8 +212,9 @@ func (s Sender) SendFile(ctx context.Context, to string, f channels.OutboundFile
 	pr, pw := io.Pipe()
 	form := multipart.NewWriter(pw)
 	go func() {
+		kind, tag := s.tagging()
 		err := writeFile(form, map[string]string{"recipient": string(recipient), "message": string(message),
-			"messaging_type": "RESPONSE"}, f)
+			"messaging_type": kind, "tag": tag}, f)
 		if err == nil {
 			err = form.Close()
 		}
@@ -187,7 +233,10 @@ func (s Sender) SendFile(ctx context.Context, to string, f channels.OutboundFile
 }
 
 func writeFile(form *multipart.Writer, fields map[string]string, f channels.OutboundFile) error {
-	for _, k := range []string{"recipient", "message", "messaging_type"} {
+	for _, k := range []string{"recipient", "message", "messaging_type", "tag"} {
+		if fields[k] == "" {
+			continue
+		}
 		if err := form.WriteField(k, fields[k]); err != nil {
 			return err
 		}

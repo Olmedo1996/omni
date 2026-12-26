@@ -33,6 +33,8 @@ export interface GeneralFormProps {
   fieldErrors: Record<string, string>;
   onSubmit: (changes: InboxChanges) => void;
   onReload: () => void;
+  /** Days a person may answer with Meta's human agent tag (spec 0051); 0 when the channel has none. */
+  humanAgentDays?: number;
 }
 
 /** Name and settings of the inbox, with the explanation of the reopen window. */
@@ -42,10 +44,22 @@ export function GeneralForm(props: GeneralFormProps) {
 }
 
 function GeneralFormBody(props: GeneralFormProps) {
-  const { inbox, canEdit, pending, saved, error, conflict, fieldErrors, onSubmit, onReload } = props;
+  const {
+    inbox,
+    canEdit,
+    pending,
+    saved,
+    error,
+    conflict,
+    fieldErrors,
+    onSubmit,
+    onReload,
+    humanAgentDays = 0,
+  } = props;
   const { t } = useTranslation();
   const translate = useTranslateMessage();
   const [kinds, setKinds] = useState<FileKind[]>(inbox.incomingFileKinds);
+  const [humanAgent, setHumanAgent] = useState(inbox.humanAgentTag);
   const toggle = (kind: FileKind, on: boolean) =>
     setKinds((now) => FILE_KINDS.filter((k) => (k === kind ? on : now.includes(k))));
   const submit = (e: FormEvent<HTMLFormElement>) => {
@@ -58,6 +72,7 @@ function GeneralFormBody(props: GeneralFormProps) {
       senderNameStyle: f.get('sender_name_style') === 'professional' ? 'professional' : 'friendly',
       businessName: String(f.get('business_name') ?? ''),
       incomingFileKinds: kinds,
+      ...(humanAgentDays > 0 ? { humanAgentTag: humanAgent } : {}),
     });
   };
   return (
@@ -126,6 +141,18 @@ function GeneralFormBody(props: GeneralFormProps) {
               <p className="text-destructive text-sm">{translate(fieldErrors.incoming_file_kinds)}</p>
             ) : null}
           </FieldSet>
+          {humanAgentDays > 0 ? (
+            <div className="flex flex-col gap-1">
+              <CheckboxField
+                id="inbox-human-agent"
+                label={t('inboxes.general.humanAgent', { count: humanAgentDays })}
+                checked={humanAgent}
+                onCheckedChange={setHumanAgent}
+                disabled={!canEdit || pending}
+              />
+              <p className="text-muted-foreground text-sm">{t('inboxes.general.humanAgentHint')}</p>
+            </div>
+          ) : null}
         </FieldSet>
         {saved ? <FormStatus>{t('inboxes.general.saved')}</FormStatus> : null}
         <FormError message={translate(error)}>

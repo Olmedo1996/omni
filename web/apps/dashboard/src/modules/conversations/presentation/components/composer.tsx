@@ -28,6 +28,7 @@ import {
   type TemplateToSend,
   type UploadedFile,
   windowAt,
+  windowDeadline,
 } from '../../domain/conversation';
 import { AttachmentNotSupportedError, NewMessagesError } from '../../domain/errors';
 import { type Edit, insertLink, type Mark, shortcutMark, toggleList, toggleMark } from '../../domain/format';
@@ -56,8 +57,9 @@ function useWindowState(w: ReplyWindow | undefined): ReplyWindow['state'] {
   const [now, setNow] = useState(() => new Date());
   // biome-ignore lint/correctness/useExhaustiveDependencies: `now` re-arms the timer after a capped wait.
   useEffect(() => {
-    if (w?.state !== 'open' || !w.closesAt) return;
-    const wait = w.closesAt.getTime() - Date.now();
+    const deadline = windowDeadline(w, new Date());
+    if (!deadline) return;
+    const wait = deadline.getTime() - Date.now();
     if (wait <= 0) return;
     const id = setTimeout(() => setNow(new Date()), Math.min(wait + 50, MAX_TIMER));
     return () => clearTimeout(id);
@@ -66,11 +68,13 @@ function useWindowState(w: ReplyWindow | undefined): ReplyWindow['state'] {
 }
 
 /** The pill that says whether free text can go now (spec 0020). Nothing for a channel without a window. */
-function WindowPill({ state, closesAt }: { state: ReplyWindow['state']; closesAt: Date | null }) {
+function WindowPill({ state, window }: { state: ReplyWindow['state']; window: ReplyWindow | undefined }) {
   const { t } = useTranslation();
   const date = useDateText();
   if (state === 'none') return null;
   const open = state === 'open';
+  const closesAt = window?.closesAt && window.closesAt.getTime() > Date.now() ? window.closesAt : null;
+  const humanAgent = !closesAt ? (window?.humanAgentClosesAt ?? null) : null;
   return (
     <span
       role="status"
@@ -84,7 +88,9 @@ function WindowPill({ state, closesAt }: { state: ReplyWindow['state']; closesAt
       <ClockIcon className="size-3" aria-hidden="true" />
       {open && closesAt
         ? t('conversations.window.openUntil', { date: date(closesAt) })
-        : t('conversations.window.closed')}
+        : open && humanAgent
+          ? t('conversations.window.humanAgentUntil', { date: date(humanAgent) })
+          : t('conversations.window.closed')}
     </span>
   );
 }
@@ -522,7 +528,7 @@ export function Composer({
               </Button>
             ))}
           </fieldset>
-          {kind === 'message' ? <WindowPill state={state} closesAt={window?.closesAt ?? null} /> : null}
+          {kind === 'message' ? <WindowPill state={state} window={window} /> : null}
         </div>
         {closed ? (
           <div className="flex flex-col items-start gap-2 rounded-md border border-dashed p-3 text-sm">

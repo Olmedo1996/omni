@@ -588,6 +588,7 @@ type Inbox struct {
 	AutoAssign            bool
 	AutoAssignMaxPerAgent pgtype.Int2
 	IncomingFileKinds     []string
+	HumanAgentTag         bool
 }
 
 type InboxAutoReply struct {

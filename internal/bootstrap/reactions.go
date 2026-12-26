@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Olmedo1996/omni/internal/modules/channels/meta"
 	"github.com/Olmedo1996/omni/internal/modules/channels/telegram"
 	"github.com/Olmedo1996/omni/internal/modules/channels/whatsapp"
 	"github.com/Olmedo1996/omni/internal/modules/conversations"
@@ -53,6 +54,42 @@ func (d whatsappDeliverer) React(ctx context.Context, r conversations.ReactionRe
 		return "", fmt.Errorf("whatsapp: reaction outcome unknown, sending it again: %w", err)
 	}
 	return "", ferr
+}
+
+// React sends the account's reaction on Instagram (spec 0051 §5.5): only a heart.
+func (d metaDeliverer) React(ctx context.Context, r conversations.ReactionRequest) (string, error) {
+	s, err := d.integrations.SendingCredentials(ctx, r.ConnectionID)
+	switch {
+	case errors.Is(err, integrations.ErrNotFound):
+		return "", &conversations.PermanentError{Code: "connection_inactive"}
+	case err != nil:
+		return "", err
+	case s.Connection.CredentialsState == integrations.CredentialsInvalid:
+		return "", &conversations.PermanentError{Code: "credentials_invalid"}
+	}
+	sender := meta.Sender{Client: d.client, Channel: d.channel, AccountID: s.Connection.ExternalID, Token: s.Credentials[meta.FieldAccessToken]}
+	err = sender.SendReaction(ctx, r.ContactRef, r.ProviderMessageID, r.Emoji)
+	switch {
+	case err == nil:
+		return "", nil
+	case errors.Is(err, meta.ErrBadReaction):
+		return "", &conversations.PermanentError{Code: "invalid_reaction"}
+	case errors.Is(err, meta.ErrBadRecipient):
+		return "", &conversations.PermanentError{Code: "invalid_recipient"}
+	}
+	e, ok := meta.AsError(err)
+	if !ok {
+		return "", err
+	}
+	switch e.Class {
+	case meta.ClassRetry, meta.ClassUnknown:
+		return "", err // a reaction sent twice is the same reaction
+	case meta.ClassToken:
+		if _, merr := d.integrations.MarkCredentialsInvalid(ctx, r.ConnectionID, s.Connection.CredentialsVersion); merr != nil {
+			return "", merr
+		}
+	}
+	return "", &conversations.PermanentError{Code: e.CodeString()}
 }
 
 // React sets the bot's reaction with setMessageReaction.

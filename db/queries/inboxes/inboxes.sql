@@ -51,6 +51,7 @@ SET name = @name, reply_policy = @reply_policy, reopen_window_days = @reopen_win
     silence_alert_hours = sqlc.narg(silence_alert_hours)::smallint,
     auto_assign = @auto_assign, auto_assign_max_per_agent = sqlc.narg(auto_assign_max_per_agent)::smallint,
     incoming_file_kinds = @incoming_file_kinds::text[],
+    human_agent_tag = @human_agent_tag,
     version = version + 1, updated_at = @now::timestamptz
 WHERE tenant_id = @tenant_id AND id = @id AND version = @version AND archived_at IS NULL
 RETURNING *;

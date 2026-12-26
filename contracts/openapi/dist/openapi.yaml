@@ -11943,6 +11943,9 @@ components:
         auto_assign:
           type: boolean
           description: Spec 0027. Whether new conversations are handed out automatically to the connected members.
+        human_agent_tag:
+          type: boolean
+          description: Spec 0051. People may answer a Messenger or Instagram customer up to 7 days after their last message, with Meta's HUMAN_AGENT tag (the Meta app needs that permission).
         auto_assign_max_per_agent:
           type: integer
           minimum: 1
@@ -12029,6 +12032,9 @@ components:
         auto_assign:
           type: boolean
           description: Spec 0027. Turns automatic assignment on or off. Turning it off keeps the current owners.
+        human_agent_tag:
+          type: boolean
+          description: Spec 0051. Turns the human agent tag on or off; only for a channel with human_agent_window_hours (409 capability_unsupported otherwise).
         auto_assign_max_per_agent:
           type: integer
           minimum: 0
@@ -16461,6 +16467,11 @@ components:
         email:
           type: boolean
           description: 'Messages are mails (spec 0035): replies carry a subject, CC, BCC and the thread headers.'
+        human_agent_window_hours:
+          type: integer
+          minimum: 0
+          x-omitempty: true
+          description: Spec 0051. Hours after the contact's last message during which a person may still answer with the human agent tag, when the inbox turns it on (human_agent_tag); absent when the channel has none.
     WebhookRegistration:
       type: object
       description: Whether the provider accepted the webhook URL omni registered (spec 0021 §5.1). Only for providers with the webhook_registration capability, only for people with inboxes.manage. pending means it was never tried with the current credentials; POST /inboxes/{id}/webhook-registration tries again.
@@ -16863,6 +16874,11 @@ components:
           type: string
           format: date-time
           x-omitempty: true
+        human_agent_closes_at:
+          type: string
+          format: date-time
+          x-omitempty: true
+          description: Spec 0051. Until when a person (not a rule or the assistant) may still answer with the human agent tag. With state open and no closes_at, only a person can answer now.
     ChannelFeatures:
       type: object
       description: What the channel of the conversation can send (spec 0020), so the composer offers only that. Only in GET /conversations/{id}.

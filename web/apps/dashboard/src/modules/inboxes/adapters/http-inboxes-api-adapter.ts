@@ -207,6 +207,7 @@ function toInbox(res: Res, i: unknown = res.data): Inbox {
     silenceAlertHours: typeof i.silence_alert_hours === 'number' ? i.silence_alert_hours : null,
     autoAssign: i.auto_assign === true,
     autoAssignMaxPerAgent: typeof i.auto_assign_max_per_agent === 'number' ? i.auto_assign_max_per_agent : null,
+    humanAgentTag: i.human_agent_tag === true,
     incomingFileKinds: Array.isArray(i.incoming_file_kinds)
       ? FILE_KINDS.filter((k) => (i.incoming_file_kinds as unknown[]).includes(k))
       : [...DEFAULT_FILE_KINDS],
@@ -253,6 +254,7 @@ export class HttpInboxesApiAdapter implements InboxesApiPort {
           maxTextLength: int(caps.max_text_length),
           webhookRegistration: caps.webhook_registration === true,
           email: caps.email === true,
+          humanAgentWindowHours: int(caps.human_agent_window_hours),
         },
         fields: (p.fields as unknown[]).map((f) => {
           if (!isRec(f) || !str(f.key)) throw bad(res);
@@ -307,6 +309,7 @@ export class HttpInboxesApiAdapter implements InboxesApiPort {
       auto_assign: changes.autoAssign,
       auto_assign_max_per_agent: changes.autoAssignMaxPerAgent,
       incoming_file_kinds: changes.incomingFileKinds,
+      human_agent_tag: changes.humanAgentTag,
     });
     ensureStatus(res, 200);
     return toInbox(res);

@@ -248,6 +248,7 @@ export const conversations = {
   },
   window: {
     openUntil: 'Ventana de 24 h abierta hasta {{date}}',
+    humanAgentUntil: 'Ventana de agente humano hasta {{date}}',
     closed: 'Ventana de 24 h cerrada',
     closedHelp:
       'El contacto no escribió en las últimas 24 horas. WhatsApp solo permite enviarle una plantilla aprobada; la ventana se abre de nuevo cuando responda.',

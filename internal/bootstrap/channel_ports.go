@@ -144,6 +144,15 @@ func (c conversationInboxes) AssigneeOnly(ctx context.Context, inbox uuid.UUID) 
 	return p.ReplyPolicy == inboxes.ReplyAssigneeOnly, nil
 }
 
+// HumanAgentTag implements conversations.HumanAgentInboxes (spec 0051 §5.2).
+func (c conversationInboxes) HumanAgentTag(ctx context.Context, inbox uuid.UUID) (bool, error) {
+	in, err := c.inboxes.Get(ctx, inbox)
+	if err != nil {
+		return false, err
+	}
+	return in.HumanAgentTag, nil
+}
+
 func (c conversationInboxes) Channel(ctx context.Context, inbox uuid.UUID) (uuid.UUID, string, error) {
 	in, err := c.inboxes.Get(ctx, inbox)
 	if err != nil {

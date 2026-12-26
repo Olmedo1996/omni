@@ -245,7 +245,11 @@ function toSla(s: unknown): ConversationSla | null {
 
 function toWindow(w: unknown): ReplyWindow | undefined {
   if (!isRec(w) || (w.state !== 'open' && w.state !== 'closed' && w.state !== 'none')) return undefined;
-  return { state: w.state, closesAt: str(w.closes_at) ? new Date(w.closes_at) : null };
+  return {
+    state: w.state,
+    closesAt: str(w.closes_at) ? new Date(w.closes_at) : null,
+    humanAgentClosesAt: str(w.human_agent_closes_at) ? new Date(w.human_agent_closes_at) : null,
+  };
 }
 
 function toTemplate(res: Res, t: unknown): MessageTemplate {

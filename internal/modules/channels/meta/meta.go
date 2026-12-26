@@ -107,13 +107,18 @@ func (p Provider) idField() string {
 // Capabilities implements integrations.Capable.
 func (p Provider) Capabilities() integrations.Capabilities {
 	c := integrations.Capabilities{ReplyWindow: ReplyWindow, WebhookVerification: true, MaxTextLength: MaxMessengerText,
-		FileFits: MessengerFileFits, MaxDownloadBytes: MaxDownloadBytes}
+		FileFits: MessengerFileFits, MaxDownloadBytes: MaxDownloadBytes, HumanAgentWindow: HumanAgentWindow}
 	if p.Channel == Instagram {
-		// Instagram takes files only by a public link, which omni does not give yet.
-		c.MaxTextLength, c.FileFits = MaxInstagramText, noFiles
+		// Instagram takes files only by a public link, which omni does not give yet. Its
+		// contacts see the company's reactions; Messenger's Send API has none (§5.5).
+		c.MaxTextLength, c.FileFits, c.Reactions = MaxInstagramText, noFiles, true
 	}
 	return c
 }
+
+// HumanAgentWindow is how long after the contact's last message a person may answer with
+// Meta's HUMAN_AGENT tag, when the inbox turns it on (spec 0051 §5.2).
+const HumanAgentWindow = 7 * 24 * time.Hour
 
 // Fields implements integrations.Provider.
 func (p Provider) Fields() []integrations.Field {

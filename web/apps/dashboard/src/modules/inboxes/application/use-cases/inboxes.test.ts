@@ -37,6 +37,7 @@ const inbox = (name: string, archived = false): Inbox => ({
   autoAssign: false,
   autoAssignMaxPerAgent: null,
   incomingFileKinds: ['image', 'audio', 'video', 'document'],
+  humanAgentTag: false,
 });
 
 describe('inboxes use cases', () => {

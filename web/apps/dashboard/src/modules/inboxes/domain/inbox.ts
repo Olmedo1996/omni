@@ -63,6 +63,8 @@ export interface Inbox {
   autoAssignMaxPerAgent: number | null;
   /** Kinds of file the inbox downloads from its customers (spec 0029); the rest only leave a note. */
   incomingFileKinds: FileKind[];
+  /** People may answer up to 7 days after the customer's last message (Meta's human agent tag, spec 0051). */
+  humanAgentTag: boolean;
 }
 
 /** One field a channel asks for, from GET /providers. */
@@ -87,6 +89,8 @@ export interface ProviderCapabilities {
   webhookRegistration: boolean;
   /** A mailbox read by IMAP and answered by SMTP (spec 0035): no webhook, a server form. */
   email?: boolean;
+  /** Hours a person may answer with the human agent tag when the inbox turns it on (spec 0051); 0 = none. */
+  humanAgentWindowHours?: number;
 }
 
 export interface Provider {
@@ -138,6 +142,8 @@ export interface InboxChanges {
   autoAssignMaxPerAgent?: number;
   /** The whole list of kinds of file the inbox accepts from its customers. */
   incomingFileKinds?: FileKind[];
+  /** Turns Meta's human agent tag on or off (spec 0051). */
+  humanAgentTag?: boolean;
 }
 
 export interface Reconnection {

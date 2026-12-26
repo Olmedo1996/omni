@@ -55,7 +55,19 @@ La instalación las activa con `MESSENGER_ENABLED=true` e `INSTAGRAM_ENABLED=tru
 
 7. Repite con **Instagram** (ID de la cuenta, `"channel":"instagram"`, contacto `7200000001`).
    En Instagram los mensajes tienen hasta 1000 bytes y aún no se envían archivos.
-8. Ventana de 24 h: pasado un día desde el último mensaje del cliente, el composer avisa que la
+8. Agente humano: en **Ajustes → Bandejas → (la bandeja) → General**, marca «Responder hasta 7
+   días después del último mensaje (agente humano)». Pasadas 24 horas, el composer dice «Ventana
+   de agente humano hasta …» y lo que escribe una persona sale con la etiqueta `HUMAN_AGENT` de
+   Meta (en `/_fake/sent` se ve `Tag: HUMAN_AGENT`). Las reglas y el asistente siguen con 24 h.
+   Para probarlo sin esperar un día, adelanta la hora del último mensaje del cliente:
+
+   ```
+   psql "$DATABASE_URL" -c "UPDATE contact_identities SET last_inbound_at = now() - interval '2 days' WHERE external_id = '7100000001'"
+   ```
+
+9. Reacciones en Instagram: un corazón sobre un mensaje del cliente le llega a Instagram (es la
+   única reacción que acepta su API). En Messenger las reacciones quedan solo para el equipo.
+10. Ventana de 24 h: pasado un día desde el último mensaje del cliente, el composer avisa que la
    ventana está cerrada y omni no deja enviar texto.
 
 ## Con una app de Meta real
@@ -79,10 +91,9 @@ La instalación las activa con `MESSENGER_ENABLED=true` e `INSTAGRAM_ENABLED=tru
 6. La URL del webhook necesita HTTPS público (`PUBLIC_BASE_URL`); en local usa `make tunnel`.
 7. Para hablar con personas que no son de prueba, Meta pide la revisión de la app (App Review)
    con los permisos `pages_messaging` (Messenger) e `instagram_business_manage_messages`
-   (Instagram).
+   (Instagram). Para la etiqueta de agente humano, pide también el permiso «Human Agent».
 
 ## Qué queda para la próxima entrega
 
-- La etiqueta de agente humano (responder hasta 7 días) y las reacciones que envía omni.
 - Las lecturas de Messenger (llegan como «leído hasta esta hora») y los archivos salientes en
   Instagram (Meta los pide por un enlace público).

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -247,4 +248,69 @@ func TestMeta_EchoesAndDeletedMessages(t *testing.T) {
 	w.settle()
 	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM messages WHERE conversation_id = $1 AND provider_message_id = 'm_in_1'
 		AND content_type = 'deleted' AND body = ''`, conv))
+}
+
+// Spec 0051 §5.2 and §5.5: with the human agent tag a person answers up to 7 days after the
+// customer's last message (rules and the assistant still can't), and the company's heart
+// reaches an Instagram customer.
+func TestMeta_HumanAgentTagAndInstagramReactions(t *testing.T) {
+	w := newMeta(t)
+	ctx := context.Background()
+	fb := w.create("messenger", fbPage)
+	require.Equal(t, http.StatusOK, w.post(fb, metatest.Inbound(fbPage, metatest.Message{From: "555000111", MID: "m_in_1", Text: "Hola"}), fbSecret))
+	w.settle()
+	conv := w.conversation("555000111")
+	_, err := w.e.DB.Pool.Exec(ctx, `UPDATE contact_identities SET last_inbound_at = now() - interval '2 days' WHERE external_id = '555000111'`)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusUnprocessableEntity, w.admin.Do(http.MethodPost, "/api/v1/conversations/"+conv+"/messages", sendBody("c-1", "¿Sigue ahí?")).Code)
+
+	type inboxBody struct {
+		Version       int  `json:"version"`
+		HumanAgentTag bool `json:"human_agent_tag"`
+	}
+	cur := testkit.Decode[inboxBody](t, w.admin.Do(http.MethodGet, "/api/v1/inboxes/"+fb.ID, ""), http.StatusOK)
+	require.False(t, cur.HumanAgentTag)
+	on := testkit.Decode[inboxBody](t, w.admin.Do(http.MethodPatch, "/api/v1/inboxes/"+fb.ID,
+		`{"version":`+strconv.Itoa(cur.Version)+`,"human_agent_tag":true}`), http.StatusOK)
+	require.True(t, on.HumanAgentTag)
+
+	type window struct {
+		ReplyWindow struct {
+			State              string     `json:"state"`
+			ClosesAt           *time.Time `json:"closes_at"`
+			HumanAgentClosesAt *time.Time `json:"human_agent_closes_at"`
+		} `json:"reply_window"`
+	}
+	got := testkit.Decode[window](t, w.admin.Do(http.MethodGet, "/api/v1/conversations/"+conv, ""), http.StatusOK)
+	require.Equal(t, "open", got.ReplyWindow.State)
+	require.Nil(t, got.ReplyWindow.ClosesAt)
+	require.NotNil(t, got.ReplyWindow.HumanAgentClosesAt)
+	require.WithinDuration(t, time.Now().Add(5*24*time.Hour), *got.ReplyWindow.HumanAgentClosesAt, time.Minute)
+
+	msg := testkit.Decode[msgBody](t, w.admin.Do(http.MethodPost, "/api/v1/conversations/"+conv+"/messages", sendBody("c-2", "Perdón la demora, ya está listo.")), http.StatusCreated)
+	waitFor(t, "sent", func() bool {
+		return w.e.Count(`SELECT count(*) FROM messages WHERE id = $1 AND delivery_status = 'sent'`, msg.ID) == 1
+	})
+	sent := w.fake.Sent()
+	require.Len(t, sent, 1)
+	require.Equal(t, "MESSAGE_TAG", sent[0].MessagingType)
+	require.Equal(t, "HUMAN_AGENT", sent[0].Tag)
+
+	// Past 7 days not even a person can.
+	_, err = w.e.DB.Pool.Exec(ctx, `UPDATE contact_identities SET last_inbound_at = now() - interval '8 days' WHERE external_id = '555000111'`)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusUnprocessableEntity, w.admin.Do(http.MethodPost, "/api/v1/conversations/"+conv+"/messages", sendBody("c-3", "Hola")).Code)
+
+	// Instagram: a heart on the customer's message reaches Meta; another emoji is refused there.
+	ig := w.create("instagram", igAcct)
+	require.Equal(t, http.StatusOK, w.post(ig, metatest.Inbound(igAcct, metatest.Message{From: "666000222", MID: "m_ig_1", Text: "Me encantó"}), fbSecret))
+	w.settle()
+	igConv := w.conversation("666000222")
+	var mid string
+	require.NoError(t, w.e.DB.Pool.QueryRow(ctx, `SELECT id::text FROM messages WHERE provider_message_id = 'm_ig_1'`).Scan(&mid))
+	require.Equal(t, http.StatusOK, w.admin.Do(http.MethodPut, "/api/v1/conversations/"+igConv+"/messages/"+mid+"/reaction", `{"emoji":"\u2764\ufe0f"}`).Code)
+	waitFor(t, "reaction sent", func() bool {
+		r := w.fake.Reactions()
+		return len(r) == 1 && r[0].MID == "m_ig_1" && r[0].Love && r[0].To == "666000222"
+	})
 }
