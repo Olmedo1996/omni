@@ -113,12 +113,32 @@ func (s *Service) visible(ctx context.Context, a Actor, c domain.Conversation) e
 	if err != nil {
 		return err
 	}
-	for _, id := range ids {
-		if id == c.InboxID {
+	if !contains(ids, c.InboxID) {
+		return domain.ErrNotFound
+	}
+	return s.inScope(ctx, a, c)
+}
+
+// inScope returns domain.ErrNotFound for a conversation the scope of the person's role hides
+// (spec 0056 §5): the same as if it did not exist.
+func (s *Service) inScope(ctx context.Context, a Actor, c domain.Conversation) error {
+	if !a.Scope.Narrows() || (c.AssigneeID != nil && *c.AssigneeID == a.UserID) {
+		return nil
+	}
+	if a.Scope == ScopeUnassignedAndOwn {
+		if c.AssigneeID == nil {
 			return nil
 		}
+		return domain.ErrNotFound
 	}
-	return domain.ErrNotFound
+	wrote, err := s.d.Repo.WroteIn(ctx, c.ID, a.UserID)
+	if err != nil {
+		return err
+	}
+	if !wrote {
+		return domain.ErrNotFound
+	}
+	return nil
 }
 
 // List returns the conversations of the inboxes the person can see, newest activity first.
@@ -142,6 +162,7 @@ func (s *Service) List(ctx context.Context, f ListFilter) (Page, error) {
 	if f.Mine {
 		f.Assignee, f.Unassigned = a.UserID, false
 	}
+	f.Scope, f.ScopeUser = a.Scope, a.UserID
 	var page Page
 	err = s.d.Tx.WithTenant(ctxTenant(ctx, a), func(ctx context.Context) error {
 		inboxes, err := s.d.Inboxes.VisibleIDs(ctx, a.UserID, a.Admin)
@@ -191,7 +212,7 @@ func (s *Service) Counts(ctx context.Context) (Counts, error) {
 		if err != nil {
 			return err
 		}
-		out, err = s.d.Repo.Count(ctx, inboxes, a.UserID)
+		out, err = s.d.Repo.Count(ctx, inboxes, a.UserID, a.Scope)
 		return err
 	})
 	return out, err
@@ -280,6 +301,12 @@ func (s *Service) Start(ctx context.Context, inbox, contact uuid.UUID) (v View, 
 			return err
 		}
 		created = o.Created
+		if !created {
+			// An active conversation the person's role does not see stays hidden (spec 0056).
+			if err := s.inScope(ctx, a, o.Conversation); err != nil {
+				return err
+			}
+		}
 		v = View{Conversation: o.Conversation}
 		return nil
 	})

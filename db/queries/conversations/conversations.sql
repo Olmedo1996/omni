@@ -77,7 +77,7 @@ SELECT id FROM tenants ORDER BY id;
 -- Keyset pagination on (last_activity_at, id), newest first. @inbox_ids limits the inboxes
 -- the caller can see; empty array = none.
 SELECT * FROM conversations
-WHERE tenant_id = @tenant_id
+WHERE conversations.tenant_id = @tenant_id
   AND inbox_id = ANY(@inbox_ids::uuid[])
   AND (@status::text = '' OR status = @status::text)
   AND (@filter_inbox::uuid = '00000000-0000-0000-0000-000000000000' OR inbox_id = @filter_inbox::uuid)
@@ -95,6 +95,15 @@ WHERE tenant_id = @tenant_id
   AND (@has_cursor::boolean = false OR (last_activity_at, id) < (@cursor_at::timestamptz, @cursor_id::uuid))
   -- Spec 0048: only the conversations the AI assistant attends now.
   AND (@assistant_only::boolean = false OR assistant_since IS NOT NULL)
+  -- Spec 0056: the conversation scope of a custom role. '' or 'all' = every one of the inboxes;
+  -- 'unassigned_and_own' = without an owner or owned by @scope_user; 'participating' = owned by
+  -- @scope_user or where they wrote a message or a note.
+  AND (@scope::text IN ('', 'all')
+       OR (@scope::text = 'unassigned_and_own' AND (assignee_id IS NULL OR assignee_id = @scope_user::uuid))
+       OR (@scope::text = 'participating' AND (assignee_id = @scope_user::uuid OR EXISTS (
+            SELECT 1 FROM messages AS sm
+            WHERE sm.tenant_id = conversations.tenant_id AND sm.sender_id = @scope_user::uuid
+              AND sm.conversation_id = conversations.id AND sm.sender_type = 'user'))))
 ORDER BY last_activity_at DESC, id DESC
 LIMIT @page_size;
 
@@ -107,8 +116,17 @@ SELECT
   count(*) FILTER (WHERE status = 'open')                                   AS open,
   count(*) FILTER (WHERE status = 'resolved')                               AS resolved
 FROM conversations
-WHERE tenant_id = @tenant_id
-  AND inbox_id = ANY(@inbox_ids::uuid[]);
+WHERE conversations.tenant_id = @tenant_id
+  AND inbox_id = ANY(@inbox_ids::uuid[])
+  -- Spec 0056: the conversation scope of a custom role. '' or 'all' = every one of the inboxes;
+  -- 'unassigned_and_own' = without an owner or owned by @scope_user; 'participating' = owned by
+  -- @scope_user or where they wrote a message or a note.
+  AND (@scope::text IN ('', 'all')
+       OR (@scope::text = 'unassigned_and_own' AND (assignee_id IS NULL OR assignee_id = @scope_user::uuid))
+       OR (@scope::text = 'participating' AND (assignee_id = @scope_user::uuid OR EXISTS (
+            SELECT 1 FROM messages AS sm
+            WHERE sm.tenant_id = conversations.tenant_id AND sm.sender_id = @scope_user::uuid
+              AND sm.conversation_id = conversations.id AND sm.sender_type = 'user'))));
 
 -- name: InsertEvent :exec
 INSERT INTO conversation_events (id, tenant_id, conversation_id, kind, actor_type, actor_id, target_id, created_at, reason, active_count, actor_label, fields)
@@ -235,3 +253,10 @@ WHERE tenant_id = @tenant_id AND conversation_id = @conversation_id
   AND kind IN ('claimed', 'assigned', 'transferred', 'unassigned', 'auto_assigned', 'returned_to_queue')
 ORDER BY created_at DESC, id DESC
 LIMIT 1;
+
+-- name: WroteIn :one
+-- Spec 0056: whether the person wrote a message or a note in the conversation.
+SELECT EXISTS (
+    SELECT 1 FROM messages
+    WHERE tenant_id = @tenant_id AND sender_id = @user_id::uuid AND conversation_id = @conversation_id AND sender_type = 'user'
+) AS wrote;

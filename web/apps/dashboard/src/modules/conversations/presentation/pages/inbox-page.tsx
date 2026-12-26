@@ -355,6 +355,8 @@ function useListTitle(scope: TeamScope | null): string {
 /** The inbox: filters and list on the left, the open conversation on the right (spec 0015). */
 export function InboxPage() {
   const { t } = useTranslation();
+  // A custom role that sees only part of the inbox says so above the list (spec 0056 §9).
+  const roleScope = useActiveTenant().data?.customRole?.scope;
   useDocumentTitle('conversations.inbox.title');
   const params = useParams({ strict: false }) as { conversationId?: string };
   const id = params.conversationId ?? null;
@@ -455,6 +457,9 @@ export function InboxPage() {
           list={
             <>
               <h1 className="border-b p-4 text-base font-semibold">{title}</h1>
+              {roleScope && roleScope !== 'all' ? (
+                <p className="border-b px-4 py-1 text-xs text-muted-foreground">{t(`roles.scopeNote.${roleScope}`)}</p>
+              ) : null}
               <FilterBar value={filter} onChange={setFilter} scoped={scope !== null} />
               <AdvancedFilter search={listSearch} conversationId={id} />
               {live === 'reconnecting' ? (

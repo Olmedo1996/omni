@@ -66,11 +66,12 @@ func (r Repo) SetTimeout(ctx context.Context, d time.Duration) error {
 }
 
 // Messages returns the messages that match, newest first.
-func (r Repo) Messages(ctx context.Context, tenant uuid.UUID, inboxes []uuid.UUID, qr domain.Query, f domain.Filters, after *app.MessageCursor, limit int) ([]app.MessageHit, error) {
+func (r Repo) Messages(ctx context.Context, tenant uuid.UUID, inboxes []uuid.UUID, scope app.Scope, qr domain.Query, f domain.Filters, after *app.MessageCursor, limit int) ([]app.MessageHit, error) {
 	return run(ctx, r, "messages", func(ctx context.Context, q *sqlcgen.Queries) ([]app.MessageHit, error) {
 		p := sqlcgen.SearchMessagesParams{
 			Tsquery: qr.TSQuery, TenantID: tenant, InboxIds: inboxes, Since: f.Since, Until: f.Until,
 			Statuses: nonNil(f.Statuses), AgentID: f.AgentID, Lim: lim(limit),
+			Scope: scope.Kind, ScopeUser: scope.User,
 		}
 		if f.Sender != "" {
 			s := string(f.Sender)
@@ -96,10 +97,26 @@ func (r Repo) Messages(ctx context.Context, tenant uuid.UUID, inboxes []uuid.UUI
 	})
 }
 
+// WroteIn returns the conversations where the person wrote a message or a note.
+func (r Repo) WroteIn(ctx context.Context, tenant, user uuid.UUID) ([]uuid.UUID, error) {
+	return run(ctx, r, "wrote in", func(ctx context.Context, q *sqlcgen.Queries) ([]uuid.UUID, error) {
+		return q.SearchWroteIn(ctx, sqlcgen.SearchWroteInParams{TenantID: tenant, UserID: user})
+	})
+}
+
+func nonNilIDs(ids []uuid.UUID) []uuid.UUID {
+	if ids == nil {
+		return []uuid.UUID{}
+	}
+	return ids
+}
+
 // ConversationByNumber returns the conversation with that number, or nil.
-func (r Repo) ConversationByNumber(ctx context.Context, tenant uuid.UUID, number int64, inboxes []uuid.UUID) (*app.ConversationHit, error) {
+func (r Repo) ConversationByNumber(ctx context.Context, tenant uuid.UUID, number int64, inboxes []uuid.UUID, scope app.Scope) (*app.ConversationHit, error) {
 	return run(ctx, r, "conversation by number", func(ctx context.Context, q *sqlcgen.Queries) (*app.ConversationHit, error) {
-		c, err := q.SearchConversationByNumber(ctx, sqlcgen.SearchConversationByNumberParams{TenantID: tenant, Number: number, InboxIds: inboxes})
+		c, err := q.SearchConversationByNumber(ctx, sqlcgen.SearchConversationByNumberParams{
+			TenantID: tenant, Number: number, InboxIds: inboxes, Scope: scope.Kind, ScopeUser: scope.User, WroteIn: nonNilIDs(scope.WroteIn),
+		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil
 		}
@@ -114,12 +131,12 @@ func (r Repo) ConversationByNumber(ctx context.Context, tenant uuid.UUID, number
 }
 
 // Conversations returns the conversations whose contact matches, newest activity first.
-func (r Repo) Conversations(ctx context.Context, tenant uuid.UUID, inboxes []uuid.UUID, qr domain.Query, f domain.Filters, exclude *uuid.UUID, after *app.MessageCursor, limit int) ([]app.ConversationHit, error) {
+func (r Repo) Conversations(ctx context.Context, tenant uuid.UUID, inboxes []uuid.UUID, scope app.Scope, qr domain.Query, f domain.Filters, exclude *uuid.UUID, after *app.MessageCursor, limit int) ([]app.ConversationHit, error) {
 	return run(ctx, r, "conversations", func(ctx context.Context, q *sqlcgen.Queries) ([]app.ConversationHit, error) {
 		p := sqlcgen.SearchConversationsParams{
 			TenantID: tenant, InboxIds: inboxes, NamePattern: &qr.Contains, PhonePattern: opt(qr.Phone),
 			IDPrefix: &qr.IDPrefix, Since: f.Since, Until: f.Until, Statuses: nonNil(f.Statuses), Exclude: exclude,
-			Lim: lim(limit),
+			Lim: lim(limit), Scope: scope.Kind, ScopeUser: scope.User, WroteIn: nonNilIDs(scope.WroteIn),
 		}
 		if after != nil {
 			p.AfterSet, p.AfterAt, p.AfterID = true, after.At, after.ID

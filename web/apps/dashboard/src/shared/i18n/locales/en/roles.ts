@@ -19,6 +19,7 @@ export const roles = {
     delete: 'Delete',
     editNamed: 'Edit the {{name}} role',
     deleteNamed: 'Delete the {{name}} role',
+    scope: 'Sees: {{scope}}',
     limit: 'You reached the maximum of {{count}} custom roles.',
   },
   close: 'Close',
@@ -60,6 +61,10 @@ export const roles = {
     all: 'All of their inboxes',
     unassigned_and_own: 'Unassigned ones and their own',
     participating: 'Only those they take part in',
+  },
+  scopeNote: {
+    unassigned_and_own: 'You see the unassigned ones and yours.',
+    participating: 'You see yours and the ones you wrote in.',
   },
   errors: {
     nameTaken: "There's already a role with that name.",

@@ -166,12 +166,21 @@ SELECT c.id, c.number, c.inbox_id, c.status, c.contact_id, c.assignee_id, c.last
 FROM conversations c
 JOIN contacts ct ON ct.tenant_id = c.tenant_id AND ct.id = c.contact_id
 WHERE c.tenant_id = $1 AND c.number = $2 AND c.inbox_id = ANY($3::uuid[])
+  -- Spec 0056: the conversation scope of the person's custom role ('' or 'all' = no limit). For
+  -- 'participating', @wrote_in are the conversations where the person wrote: the query does not
+  -- read messages, so a search of conversations never waits on that table.
+  AND ($4::text IN ('', 'all')
+       OR ($4::text = 'unassigned_and_own' AND (c.assignee_id IS NULL OR c.assignee_id = $5::uuid))
+       OR ($4::text = 'participating' AND (c.assignee_id = $5::uuid OR c.id = ANY($6::uuid[]))))
 `
 
 type SearchConversationByNumberParams struct {
-	TenantID uuid.UUID
-	Number   int64
-	InboxIds []uuid.UUID
+	TenantID  uuid.UUID
+	Number    int64
+	InboxIds  []uuid.UUID
+	Scope     string
+	ScopeUser uuid.UUID
+	WroteIn   []uuid.UUID
 }
 
 type SearchConversationByNumberRow struct {
@@ -187,7 +196,14 @@ type SearchConversationByNumberRow struct {
 
 // The exact number (#1532), only if it is in an inbox the person may see.
 func (q *Queries) SearchConversationByNumber(ctx context.Context, arg SearchConversationByNumberParams) (SearchConversationByNumberRow, error) {
-	row := q.db.QueryRow(ctx, searchConversationByNumber, arg.TenantID, arg.Number, arg.InboxIds)
+	row := q.db.QueryRow(ctx, searchConversationByNumber,
+		arg.TenantID,
+		arg.Number,
+		arg.InboxIds,
+		arg.Scope,
+		arg.ScopeUser,
+		arg.WroteIn,
+	)
 	var i SearchConversationByNumberRow
 	err := row.Scan(
 		&i.ID,
@@ -208,29 +224,38 @@ FROM conversations c
 JOIN contacts ct ON ct.tenant_id = c.tenant_id AND ct.id = c.contact_id
 WHERE c.tenant_id = $1
   AND c.inbox_id = ANY($2::uuid[])
+  -- Spec 0056: the conversation scope of the person's custom role ('' or 'all' = no limit). For
+  -- 'participating', @wrote_in are the conversations where the person wrote: the query does not
+  -- read messages, so a search of conversations never waits on that table.
+  AND ($3::text IN ('', 'all')
+       OR ($3::text = 'unassigned_and_own' AND (c.assignee_id IS NULL OR c.assignee_id = $4::uuid))
+       OR ($3::text = 'participating' AND (c.assignee_id = $4::uuid OR c.id = ANY($5::uuid[]))))
   AND c.contact_id IN (
       SELECT k.id FROM contacts k
       WHERE k.tenant_id = $1
-        AND (($3::text IS NOT NULL AND omni_unaccent(lower(k.name)) LIKE omni_unaccent($3::text))
-          OR ($3::text IS NOT NULL AND k.email LIKE $3::text)
-          OR ($4::text IS NOT NULL AND k.phone LIKE $4::text))
+        AND (($6::text IS NOT NULL AND omni_unaccent(lower(k.name)) LIKE omni_unaccent($6::text))
+          OR ($6::text IS NOT NULL AND k.email LIKE $6::text)
+          OR ($7::text IS NOT NULL AND k.phone LIKE $7::text))
       UNION
       SELECT i.contact_id FROM contact_identities i
-      WHERE i.tenant_id = $1 AND $5::text IS NOT NULL
-        AND i.external_id LIKE $5::text
+      WHERE i.tenant_id = $1 AND $8::text IS NOT NULL
+        AND i.external_id LIKE $8::text
   )
-  AND ($6::timestamptz IS NULL OR c.last_activity_at >= $6::timestamptz)
-  AND ($7::timestamptz IS NULL OR c.last_activity_at < $7::timestamptz)
-  AND (cardinality($8::text[]) = 0 OR c.status = ANY($8::text[]))
-  AND ($9::uuid IS NULL OR c.id <> $9::uuid)
-  AND (NOT $10::bool OR (c.last_activity_at, c.id) < ($11::timestamptz, $12::uuid))
+  AND ($9::timestamptz IS NULL OR c.last_activity_at >= $9::timestamptz)
+  AND ($10::timestamptz IS NULL OR c.last_activity_at < $10::timestamptz)
+  AND (cardinality($11::text[]) = 0 OR c.status = ANY($11::text[]))
+  AND ($12::uuid IS NULL OR c.id <> $12::uuid)
+  AND (NOT $13::bool OR (c.last_activity_at, c.id) < ($14::timestamptz, $15::uuid))
 ORDER BY c.last_activity_at DESC, c.id DESC
-LIMIT $13
+LIMIT $16
 `
 
 type SearchConversationsParams struct {
 	TenantID     uuid.UUID
 	InboxIds     []uuid.UUID
+	Scope        string
+	ScopeUser    uuid.UUID
+	WroteIn      []uuid.UUID
 	NamePattern  *string
 	PhonePattern *string
 	IDPrefix     *string
@@ -261,6 +286,9 @@ func (q *Queries) SearchConversations(ctx context.Context, arg SearchConversatio
 	rows, err := q.db.Query(ctx, searchConversations,
 		arg.TenantID,
 		arg.InboxIds,
+		arg.Scope,
+		arg.ScopeUser,
+		arg.WroteIn,
 		arg.NamePattern,
 		arg.PhonePattern,
 		arg.IDPrefix,
@@ -302,7 +330,7 @@ func (q *Queries) SearchConversations(ctx context.Context, arg SearchConversatio
 
 const searchMessages = `-- name: SearchMessages :many
 WITH q AS (
-    SELECT to_tsquery('simple'::regconfig, omni_unaccent(lower($12::text))) AS tsq
+    SELECT to_tsquery('simple'::regconfig, omni_unaccent(lower($14::text))) AS tsq
 ), hits AS (
     SELECT m.id, NULL::text AS filename
     FROM messages m, q
@@ -328,35 +356,44 @@ JOIN messages m ON m.tenant_id = $1 AND m.id = b.id
 JOIN conversations c ON c.tenant_id = m.tenant_id AND c.id = m.conversation_id
 JOIN contacts ct ON ct.tenant_id = c.tenant_id AND ct.id = c.contact_id
 WHERE c.inbox_id = ANY($2::uuid[])
+  -- Spec 0056: the conversation scope of the person's custom role ('' or 'all' = no limit).
+  AND ($3::text IN ('', 'all')
+       OR ($3::text = 'unassigned_and_own' AND (c.assignee_id IS NULL OR c.assignee_id = $4::uuid))
+       OR ($3::text = 'participating' AND (c.assignee_id = $4::uuid OR EXISTS (
+            SELECT 1 FROM messages AS sm
+            WHERE sm.tenant_id = c.tenant_id AND sm.sender_id = $4::uuid
+              AND sm.conversation_id = c.id AND sm.sender_type = 'user'))))
   AND m.sender_type <> 'system'
-  AND ($3::timestamptz IS NULL OR m.created_at >= $3::timestamptz)
-  AND ($4::timestamptz IS NULL OR m.created_at < $4::timestamptz)
-  AND (cardinality($5::text[]) = 0 OR c.status = ANY($5::text[]))
-  AND ($6::text IS NULL OR CASE $6::text
+  AND ($5::timestamptz IS NULL OR m.created_at >= $5::timestamptz)
+  AND ($6::timestamptz IS NULL OR m.created_at < $6::timestamptz)
+  AND (cardinality($7::text[]) = 0 OR c.status = ANY($7::text[]))
+  AND ($8::text IS NULL OR CASE $8::text
         WHEN 'contact' THEN m.sender_type = 'contact'
         WHEN 'agent' THEN m.sender_type = 'user' AND m.kind = 'message'
         WHEN 'automation' THEN m.sender_type = 'automation'
         WHEN 'note' THEN m.kind = 'note'
         ELSE false END)
-  AND ($7::uuid IS NULL OR (m.sender_type = 'user' AND m.sender_id = $7::uuid))
-  AND (NOT $8::bool OR (m.created_at, m.id) < ($9::timestamptz, $10::uuid))
+  AND ($9::uuid IS NULL OR (m.sender_type = 'user' AND m.sender_id = $9::uuid))
+  AND (NOT $10::bool OR (m.created_at, m.id) < ($11::timestamptz, $12::uuid))
 ORDER BY m.created_at DESC, m.id DESC
-LIMIT $11
+LIMIT $13
 `
 
 type SearchMessagesParams struct {
-	TenantID uuid.UUID
-	InboxIds []uuid.UUID
-	Since    *time.Time
-	Until    *time.Time
-	Statuses []string
-	Sender   *string
-	AgentID  *uuid.UUID
-	AfterSet bool
-	AfterAt  time.Time
-	AfterID  uuid.UUID
-	Lim      int32
-	Tsquery  string
+	TenantID  uuid.UUID
+	InboxIds  []uuid.UUID
+	Scope     string
+	ScopeUser uuid.UUID
+	Since     *time.Time
+	Until     *time.Time
+	Statuses  []string
+	Sender    *string
+	AgentID   *uuid.UUID
+	AfterSet  bool
+	AfterAt   time.Time
+	AfterID   uuid.UUID
+	Lim       int32
+	Tsquery   string
 }
 
 type SearchMessagesRow struct {
@@ -384,6 +421,8 @@ func (q *Queries) SearchMessages(ctx context.Context, arg SearchMessagesParams) 
 	rows, err := q.db.Query(ctx, searchMessages,
 		arg.TenantID,
 		arg.InboxIds,
+		arg.Scope,
+		arg.ScopeUser,
 		arg.Since,
 		arg.Until,
 		arg.Statuses,
@@ -422,6 +461,37 @@ func (q *Queries) SearchMessages(ctx context.Context, arg SearchMessagesParams) 
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const searchWroteIn = `-- name: SearchWroteIn :many
+SELECT DISTINCT conversation_id FROM messages
+WHERE tenant_id = $1 AND sender_id = $2::uuid AND sender_type = 'user'
+`
+
+type SearchWroteInParams struct {
+	TenantID uuid.UUID
+	UserID   uuid.UUID
+}
+
+// Spec 0056: the conversations where the person wrote a message or a note (index messages_by_user_sender).
+func (q *Queries) SearchWroteIn(ctx context.Context, arg SearchWroteInParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, searchWroteIn, arg.TenantID, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var conversation_id uuid.UUID
+		if err := rows.Scan(&conversation_id); err != nil {
+			return nil, err
+		}
+		items = append(items, conversation_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

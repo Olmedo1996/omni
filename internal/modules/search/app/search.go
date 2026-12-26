@@ -184,7 +184,7 @@ func (s *Service) messages(ctx context.Context, a Actor, q domain.Query, f domai
 	}
 	var page MessagePage
 	err := s.read(ctx, a, domain.KindMessages, f.Inboxes, func(ctx context.Context, inboxes []uuid.UUID) error {
-		hits, err := s.d.Repo.Messages(ctx, a.TenantID, inboxes, q, f, after, limit+1)
+		hits, err := s.d.Repo.Messages(ctx, a.TenantID, inboxes, ScopeOf(a), q, f, after, limit+1)
 		if err != nil {
 			return err
 		}
@@ -205,9 +205,17 @@ func (s *Service) messages(ctx context.Context, a Actor, q domain.Query, f domai
 func (s *Service) conversations(ctx context.Context, a Actor, q domain.Query, f domain.Filters, after *MessageCursor, limit int) (ConversationPage, error) {
 	var page ConversationPage
 	err := s.read(ctx, a, domain.KindConversations, f.Inboxes, func(ctx context.Context, inboxes []uuid.UUID) error {
+		scope := ScopeOf(a)
+		if scope.Kind == "participating" {
+			wrote, err := s.d.Repo.WroteIn(ctx, a.TenantID, a.UserID)
+			if err != nil {
+				return err
+			}
+			scope.WroteIn = wrote
+		}
 		var exclude *uuid.UUID
 		if q.Number != nil {
-			exact, err := s.d.Repo.ConversationByNumber(ctx, a.TenantID, *q.Number, inboxes)
+			exact, err := s.d.Repo.ConversationByNumber(ctx, a.TenantID, *q.Number, inboxes, scope)
 			if err != nil {
 				return err
 			}
@@ -218,7 +226,7 @@ func (s *Service) conversations(ctx context.Context, a Actor, q domain.Query, f 
 				}
 			}
 		}
-		hits, err := s.d.Repo.Conversations(ctx, a.TenantID, inboxes, q, f, exclude, after, limit+1-len(page.Items))
+		hits, err := s.d.Repo.Conversations(ctx, a.TenantID, inboxes, scope, q, f, exclude, after, limit+1-len(page.Items))
 		if err != nil {
 			return err
 		}

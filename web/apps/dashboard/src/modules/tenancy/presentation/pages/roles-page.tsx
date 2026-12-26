@@ -88,6 +88,9 @@ export function RolesPage() {
                   <Badge variant="secondary">{t('roles.custom.members', { count: r.members })}</Badge>
                 </div>
                 {r.description ? <p className="text-sm text-muted-foreground wrap-anywhere">{r.description}</p> : null}
+                {r.scope !== 'all' ? (
+                  <p className="text-sm">{t('roles.custom.scope', { scope: t(`roles.scopes.${r.scope}`) })}</p>
+                ) : null}
                 <PermissionList permissions={r.permissions} />
                 {canManage ? (
                   <div className="flex flex-wrap gap-2">

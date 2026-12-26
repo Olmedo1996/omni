@@ -37,6 +37,13 @@ JOIN messages m ON m.tenant_id = @tenant_id AND m.id = b.id
 JOIN conversations c ON c.tenant_id = m.tenant_id AND c.id = m.conversation_id
 JOIN contacts ct ON ct.tenant_id = c.tenant_id AND ct.id = c.contact_id
 WHERE c.inbox_id = ANY(@inbox_ids::uuid[])
+  -- Spec 0056: the conversation scope of the person's custom role ('' or 'all' = no limit).
+  AND (@scope::text IN ('', 'all')
+       OR (@scope::text = 'unassigned_and_own' AND (c.assignee_id IS NULL OR c.assignee_id = @scope_user::uuid))
+       OR (@scope::text = 'participating' AND (c.assignee_id = @scope_user::uuid OR EXISTS (
+            SELECT 1 FROM messages AS sm
+            WHERE sm.tenant_id = c.tenant_id AND sm.sender_id = @scope_user::uuid
+              AND sm.conversation_id = c.id AND sm.sender_type = 'user'))))
   AND m.sender_type <> 'system'
   AND (sqlc.narg('since')::timestamptz IS NULL OR m.created_at >= sqlc.narg('since')::timestamptz)
   AND (sqlc.narg('until')::timestamptz IS NULL OR m.created_at < sqlc.narg('until')::timestamptz)
@@ -57,7 +64,13 @@ LIMIT @lim;
 SELECT c.id, c.number, c.inbox_id, c.status, c.contact_id, c.assignee_id, c.last_activity_at, ct.name AS contact_name
 FROM conversations c
 JOIN contacts ct ON ct.tenant_id = c.tenant_id AND ct.id = c.contact_id
-WHERE c.tenant_id = @tenant_id AND c.number = @number AND c.inbox_id = ANY(@inbox_ids::uuid[]);
+WHERE c.tenant_id = @tenant_id AND c.number = @number AND c.inbox_id = ANY(@inbox_ids::uuid[])
+  -- Spec 0056: the conversation scope of the person's custom role ('' or 'all' = no limit). For
+  -- 'participating', @wrote_in are the conversations where the person wrote: the query does not
+  -- read messages, so a search of conversations never waits on that table.
+  AND (@scope::text IN ('', 'all')
+       OR (@scope::text = 'unassigned_and_own' AND (c.assignee_id IS NULL OR c.assignee_id = @scope_user::uuid))
+       OR (@scope::text = 'participating' AND (c.assignee_id = @scope_user::uuid OR c.id = ANY(@wrote_in::uuid[]))));
 
 -- name: SearchConversations :many
 -- Conversations whose contact matches: name (no accents), email, phone digits or a channel
@@ -67,6 +80,12 @@ FROM conversations c
 JOIN contacts ct ON ct.tenant_id = c.tenant_id AND ct.id = c.contact_id
 WHERE c.tenant_id = @tenant_id
   AND c.inbox_id = ANY(@inbox_ids::uuid[])
+  -- Spec 0056: the conversation scope of the person's custom role ('' or 'all' = no limit). For
+  -- 'participating', @wrote_in are the conversations where the person wrote: the query does not
+  -- read messages, so a search of conversations never waits on that table.
+  AND (@scope::text IN ('', 'all')
+       OR (@scope::text = 'unassigned_and_own' AND (c.assignee_id IS NULL OR c.assignee_id = @scope_user::uuid))
+       OR (@scope::text = 'participating' AND (c.assignee_id = @scope_user::uuid OR c.id = ANY(@wrote_in::uuid[]))))
   AND c.contact_id IN (
       SELECT k.id FROM contacts k
       WHERE k.tenant_id = @tenant_id
@@ -118,3 +137,8 @@ WHERE c.tenant_id = @tenant_id AND c.deleted_at IS NULL
        OR ((c.name IS NULL), COALESCE(omni_unaccent(lower(c.name)), ''), c.id) > (@after_unnamed::bool, @after_key::text, @after_id::uuid))
 ORDER BY (c.name IS NULL), COALESCE(omni_unaccent(lower(c.name)), ''), c.id
 LIMIT @lim;
+
+-- name: SearchWroteIn :many
+-- Spec 0056: the conversations where the person wrote a message or a note (index messages_by_user_sender).
+SELECT DISTINCT conversation_id FROM messages
+WHERE tenant_id = @tenant_id AND sender_id = @user_id::uuid AND sender_type = 'user';

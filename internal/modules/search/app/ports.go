@@ -16,7 +16,22 @@ import (
 type Actor struct {
 	TenantID, UserID uuid.UUID
 	Admin            bool
+	// Scope is the conversation scope of the person's custom role (spec 0056): "", "all",
+	// "unassigned_and_own" or "participating".
+	Scope string
 }
+
+// Scope narrows the conversations of a search to what the person's role sees (spec 0056 §5).
+type Scope struct {
+	Kind string
+	User uuid.UUID
+	// WroteIn are the conversations where User wrote; only searches of conversations with the
+	// scope "participating" fill it.
+	WroteIn []uuid.UUID
+}
+
+// ScopeOf is the scope of the person who searches.
+func ScopeOf(a Actor) Scope { return Scope{Kind: a.Scope, User: a.UserID} }
 
 // Authorizer checks the permission of each kind of result (§3).
 type Authorizer interface {
@@ -90,9 +105,11 @@ type ContactHit struct {
 // back as domain.ErrTimeout.
 type Repository interface {
 	SetTimeout(ctx context.Context, d time.Duration) error
-	Messages(ctx context.Context, tenant uuid.UUID, inboxes []uuid.UUID, q domain.Query, f domain.Filters, after *MessageCursor, limit int) ([]MessageHit, error)
-	ConversationByNumber(ctx context.Context, tenant uuid.UUID, number int64, inboxes []uuid.UUID) (*ConversationHit, error)
-	Conversations(ctx context.Context, tenant uuid.UUID, inboxes []uuid.UUID, q domain.Query, f domain.Filters, exclude *uuid.UUID, after *MessageCursor, limit int) ([]ConversationHit, error)
+	Messages(ctx context.Context, tenant uuid.UUID, inboxes []uuid.UUID, scope Scope, q domain.Query, f domain.Filters, after *MessageCursor, limit int) ([]MessageHit, error)
+	// WroteIn are the conversations where the person wrote a message or a note (spec 0056).
+	WroteIn(ctx context.Context, tenant, user uuid.UUID) ([]uuid.UUID, error)
+	ConversationByNumber(ctx context.Context, tenant uuid.UUID, number int64, inboxes []uuid.UUID, scope Scope) (*ConversationHit, error)
+	Conversations(ctx context.Context, tenant uuid.UUID, inboxes []uuid.UUID, scope Scope, q domain.Query, f domain.Filters, exclude *uuid.UUID, after *MessageCursor, limit int) ([]ConversationHit, error)
 	ContactsExact(ctx context.Context, tenant uuid.UUID, inboxes []uuid.UUID, email, phone string) ([]ContactHit, error)
 	Contacts(ctx context.Context, tenant uuid.UUID, inboxes []uuid.UUID, q domain.Query, exclude []uuid.UUID, after *ContactCursor, limit int) ([]ContactHit, error)
 }

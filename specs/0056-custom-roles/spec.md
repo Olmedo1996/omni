@@ -114,4 +114,10 @@ Ninguna.
 - `GET /me/tenants` suma `custom_role` y `permissions`; `permissions` es opcional en el contrato para que un panel nuevo funcione con un servidor viejo (sin ella, el panel decide por el rol fijo).
 - Se suma el permiso `conversations.reassign`, que tenían admin y supervisor sin nombre propio.
 - El selector de miembros muestra el nombre del rol a medida; la descripción queda en la pantalla de roles.
-- El alcance se guarda (por defecto `all`) pero todavía no se aplica ni se elige en la pantalla: llega en el PR2.
+- El alcance se guarda (por defecto `all`); el PR2 lo aplica y lo muestra en la pantalla.
+
+## 17. Notas de implementación (PR2)
+- El alcance se aplica en la lista (también con filtros avanzados), los contadores de las pestañas, el detalle y cada acción sobre una conversación (pasan por la misma comprobación), al empezar una conversación con un contacto y en la búsqueda de mensajes, de conversaciones y por número.
+- «Donde participa» cuenta los mensajes y las notas que la persona escribió (`sender_type = 'user'`), con el índice parcial `messages_by_user_sender`. En la búsqueda de conversaciones se calcula antes la lista de esas conversaciones, para que esa búsqueda no lea la tabla de mensajes.
+- Los eventos en tiempo real solo llevan identificadores; el panel vuelve a pedir los datos a la API, que ya aplica el alcance. Un aviso de mención en una conversación fuera del alcance abre «no encontrada».
+- Las sugerencias de etiquetas siguen saliendo de todas las bandejas de la persona.

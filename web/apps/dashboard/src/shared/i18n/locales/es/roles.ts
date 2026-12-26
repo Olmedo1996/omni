@@ -19,6 +19,7 @@ export const roles = {
     delete: 'Borrar',
     editNamed: 'Editar el rol {{name}}',
     deleteNamed: 'Borrar el rol {{name}}',
+    scope: 'Ve: {{scope}}',
     limit: 'Llegaste al máximo de {{count}} roles a medida.',
   },
   close: 'Cerrar',
@@ -60,6 +61,10 @@ export const roles = {
     all: 'Todas las de sus bandejas',
     unassigned_and_own: 'Las sin asignar y las suyas',
     participating: 'Solo aquellas en las que participa',
+  },
+  scopeNote: {
+    unassigned_and_own: 'Ves las sin asignar y las tuyas.',
+    participating: 'Ves las tuyas y aquellas en las que escribiste.',
   },
   errors: {
     nameTaken: 'Ya hay un rol con ese nombre.',

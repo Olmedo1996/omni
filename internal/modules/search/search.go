@@ -82,7 +82,9 @@ func (authAdapter) actor(ctx context.Context, p tenancy.Permission) (app.Actor, 
 	if err != nil {
 		return app.Actor{}, err
 	}
-	return app.Actor{TenantID: m.TenantID, UserID: m.UserID, Admin: m.Role == tenancy.RoleAdmin}, nil
+	return app.Actor{
+		TenantID: m.TenantID, UserID: m.UserID, Admin: m.Role == tenancy.RoleAdmin, Scope: string(m.ConversationScope()),
+	}, nil
 }
 
 func (a authAdapter) Conversations(ctx context.Context) (app.Actor, error) {

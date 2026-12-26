@@ -35,7 +35,27 @@ los nombres no se repiten, sin distinguir mayúsculas.
 7. En **Ajustes → Registro de auditoría** quedan «Creó un rol», «Cambió un rol», «Borró un rol» y
    el cambio de rol del miembro.
 
-## Lo que falta (PR2)
+## Qué conversaciones ve un rol
 
-Elegir qué conversaciones ve un rol: todas las de sus bandejas, las sin asignar y las suyas, o solo
-aquellas en las que participa. Hoy todos los roles a medida ven todas las de sus bandejas.
+Cada rol a medida elige qué conversaciones de sus bandejas ven sus miembros:
+
+- **Todas las de sus bandejas**, como un agente (por defecto).
+- **Las sin asignar y las suyas**: una conversación asignada a otra persona no aparece en la
+  lista, ni en los contadores, ni en la búsqueda, y abrirla por su dirección responde «no
+  encontrada».
+- **Solo aquellas en las que participa**: las asignadas a la persona y aquellas donde escribió un
+  mensaje o una nota, aunque después pasen a otra persona.
+
+Quien tiene un alcance limitado ve una nota sobre la lista de la bandeja. «Mis métricas» no
+cambia.
+
+### Probarlo
+
+1. En **Ajustes → Roles**, edita el rol y en **Qué conversaciones ve** elige «Las sin asignar y
+   las suyas».
+2. Con el administrador, toma una conversación de una bandeja de la persona (o asígnasela a otra).
+3. En la ventana de la persona, recarga la bandeja: esa conversación ya no está, los contadores
+   bajan y la búsqueda no la encuentra. Arriba de la lista aparece «Ves las sin asignar y las
+   tuyas».
+4. Cambia el rol a «Solo aquellas en las que participa»: la persona ve solo las suyas y aquellas
+   donde dejó un mensaje o una nota.
