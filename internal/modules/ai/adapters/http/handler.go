@@ -588,7 +588,7 @@ func (s *Server) TestAIAssistant(ctx context.Context, req TestAIAssistantRequest
 func toReading(r domain.Reading) AIReading {
 	out := AIReading{
 		AttachmentId: r.AttachmentID, Kind: AIReadingKind(r.Kind), Status: AIReadingStatus(r.Status), Text: r.Text,
-		Language: r.Language, Seconds: int32(min(r.Seconds, math.MaxInt32)), UpdatedAt: r.UpdatedAt,
+		Language: r.Language, Seconds: int32(min(r.Seconds, math.MaxInt32)), UpdatedAt: r.UpdatedAt, //nolint:gosec // capped just before
 	}
 	if r.Reason != "" {
 		reason := r.Reason

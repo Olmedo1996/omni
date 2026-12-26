@@ -77,7 +77,7 @@ type Reading struct {
 	UpdatedAt      time.Time
 }
 
-// ErrReadingNotSupported: the file is not of a kind the reading takes.
+// ErrReadingNotSupported says the file is not of a kind the reading takes.
 var ErrReadingNotSupported = &ValidationError{Fields: []FieldError{{"kind", "not_supported"}}}
 
 // TrimTranscript keeps a transcription within MaxTranscriptChars, cut at a space when it can.

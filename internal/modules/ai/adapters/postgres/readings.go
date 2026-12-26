@@ -77,7 +77,7 @@ func (Repo) FinishReading(ctx context.Context, tenant uuid.UUID, r domain.Readin
 	n, err := run(ctx, "finish reading", func(ctx context.Context, q *sqlcgen.Queries) (int64, error) {
 		return q.FinishReading(ctx, sqlcgen.FinishReadingParams{
 			Status: string(r.Status), Reason: reason, Text: r.Text, Language: truncate(r.Language, 20),
-			Seconds: clampInt32(r.Seconds), ModelID: r.ModelID, Now: now, TenantID: tenant, ID: r.ID, Attempt: int16(r.Attempt),
+			Seconds: clampInt32(r.Seconds), ModelID: r.ModelID, Now: now, TenantID: tenant, ID: r.ID, Attempt: int16(r.Attempt), //nolint:gosec // at most domain.ReadingAttempts
 		})
 	})
 	return n > 0, err
@@ -86,7 +86,7 @@ func (Repo) FinishReading(ctx context.Context, tenant uuid.UUID, r domain.Readin
 // RetryReading implements app.ReadingRepository.
 func (Repo) RetryReading(ctx context.Context, tenant, id uuid.UUID, attempt int, now time.Time) error {
 	_, err := run(ctx, "retry reading", func(ctx context.Context, q *sqlcgen.Queries) (int64, error) {
-		return q.RetryReading(ctx, sqlcgen.RetryReadingParams{Now: now, TenantID: tenant, ID: id, Attempt: int16(attempt)})
+		return q.RetryReading(ctx, sqlcgen.RetryReadingParams{Now: now, TenantID: tenant, ID: id, Attempt: int16(attempt)}) //nolint:gosec // at most domain.ReadingAttempts
 	})
 	return err
 }

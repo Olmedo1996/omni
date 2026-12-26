@@ -323,7 +323,8 @@ func (f *Fake) embeddings(w http.ResponseWriter, r *http.Request) {
 const MaxAudio = 25 << 20
 
 func (f *Fake) transcribe(w http.ResponseWriter, r *http.Request) {
-	if err := r.ParseMultipartForm(1 << 20); err != nil {
+	r.Body = http.MaxBytesReader(w, r.Body, MaxAudio+1<<20)
+	if err := r.ParseMultipartForm(1 << 20); err != nil { //nolint:gosec // the body is capped by MaxBytesReader above
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": map[string]any{"code": "invalid_request"}})
 		return
 	}
