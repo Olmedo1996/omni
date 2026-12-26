@@ -117,9 +117,16 @@ describe('/settings/roles (spec 0056)', () => {
     const name = within(edit).getByLabelText('Nombre');
     await user.clear(name);
     await user.type(name, 'Líder');
+    await user.click(within(edit).getByRole('combobox', { name: 'Qué conversaciones ve' }));
+    await user.click(await screen.findByRole('option', { name: 'Solo aquellas en las que participa' }));
     await user.click(within(edit).getByRole('button', { name: 'Guardar' }));
     expect(await screen.findByText('Líder')).toBeInTheDocument();
-    expect(bodies[2]).toMatchObject({ name: 'Líder', version: 1, permissions: ['reports.read'] });
+    expect(bodies[2]).toMatchObject({
+      name: 'Líder',
+      version: 1,
+      permissions: ['reports.read'],
+      conversation_scope: 'participating',
+    });
 
     await user.click(screen.getByRole('button', { name: 'Borrar el rol Líder' }));
     const remove = await screen.findByRole('dialog', { name: '¿Borrar el rol Líder?' });
