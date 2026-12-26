@@ -13,17 +13,21 @@ import {
   ListOrderedIcon,
   MessageSquareTextIcon,
   PaperclipIcon,
+  ReplyIcon,
   StrikethroughIcon,
   TypeIcon,
+  XIcon,
 } from 'lucide-react';
 import { lazy, type ReactNode, Suspense, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   type ChannelFeatures,
+  canQuote,
   type EmailDefaults,
   type EmailReplyOptions,
   type MessageKind,
   type OutgoingMessage,
+  type ReplyDraft,
   type ReplyWindow,
   type TemplateToSend,
   type UploadedFile,
@@ -204,6 +208,8 @@ export function Composer({
   draftKey,
   formatting = false,
   offer,
+  replyTo,
+  onCancelReply,
 }: {
   lastSeenSeq: number;
   disabledHint: string | null;
@@ -233,6 +239,10 @@ export function Composer({
   formatting?: boolean;
   /** A text to propose, as the AI menu's results are: the person uses it or not. */
   offer?: ComposerOffer | null;
+  /** The message the reply answers (spec 0055), with its author's name; null for none. */
+  replyTo?: { draft: ReplyDraft; name: string } | null;
+  /** Takes the quote away: the person removed it or the message went. */
+  onCancelReply?: () => void;
 }) {
   const { t } = useTranslation();
   const [saved] = useState(() => (draftKey ? readDraft(draftKey) : { message: '', note: '' }));
@@ -248,6 +258,11 @@ export function Composer({
   const templateDraftId = useRef(crypto.randomUUID());
   const state = useWindowState(window);
   const area = useRef<HTMLTextAreaElement>(null);
+  const quotedId = replyTo?.draft.id;
+  // Answering a message puts the person in the editor.
+  useEffect(() => {
+    if (quotedId) area.current?.focus();
+  }, [quotedId]);
   const menuKeys = useRef<MenuKeyHandler | null>(null);
   const [slash, setSlash] = useState<Slash | null>(null);
   const [inserted, setInserted] = useState<string[]>([]);
@@ -456,6 +471,7 @@ export function Composer({
         ...(mentioned.length > 0 ? { mentionIds: mentioned } : {}),
         ...(rich ? { format: 'markdown' as const } : {}),
         ...(mailing && mail ? { email: mail } : {}),
+        ...(replyTo && canQuote(kind, replyTo.draft) ? { replyToMessageId: replyTo.draft.id } : {}),
         clientMessageId: draftId.current,
         lastSeenSeq,
       });
@@ -465,6 +481,7 @@ export function Composer({
       setNotice(null);
       setInserted([]);
       setPicked([]);
+      onCancelReply?.();
       draftId.current = crypto.randomUUID();
     } catch (e) {
       setError(e);
@@ -548,6 +565,31 @@ export function Composer({
               <Suspense fallback={null}>
                 <EmailReplyFields defaults={emailDefaults ?? null} value={mail} onChange={setMail} disabled={busy} />
               </Suspense>
+            ) : null}
+            {replyTo ? (
+              <div className="flex items-start gap-2 rounded-md border-l-4 border-primary/60 bg-muted/60 px-2 py-1 text-xs">
+                <ReplyIcon className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">{t('conversations.thread.replyingTo', { name: replyTo.name })}</p>
+                  <p className="line-clamp-2 text-muted-foreground">
+                    {replyTo.draft.excerpt || t('conversations.thread.quoteFile')}
+                  </p>
+                  {kind === 'message' && channel && !channel.quote ? (
+                    <p className="text-muted-foreground">{t('conversations.thread.quoteLocal')}</p>
+                  ) : null}
+                </div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-6"
+                  aria-label={t('conversations.thread.cancelReply')}
+                  title={t('conversations.thread.cancelReply')}
+                  onClick={() => onCancelReply?.()}
+                >
+                  <XIcon aria-hidden="true" />
+                </Button>
+              </div>
             ) : null}
             <ComposerFiles files={files} onRemove={removeFile} />
             {menuOpen
@@ -754,6 +796,12 @@ export function Composer({
                 }
                 if (!modified && mentionKey(e.key)) {
                   e.preventDefault();
+                  return;
+                }
+                if (e.key === 'Escape' && !modified && replyTo) {
+                  // Escape takes the quote away (spec 0055 §9); the text stays.
+                  e.preventDefault();
+                  onCancelReply?.();
                   return;
                 }
                 if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {

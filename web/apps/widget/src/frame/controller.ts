@@ -7,6 +7,7 @@ import {
   ApiError,
   type ApiFile,
   type ApiMessage,
+  type ApiQuote,
   type ApiReaction,
   type ApiThread,
   type ContactFields,
@@ -26,6 +27,8 @@ export interface Message {
   files: ApiFile[];
   /** Reactions to the message (spec 0045). */
   reactions: ApiReaction[];
+  /** The message it answers (spec 0055), null for none. */
+  quote: ApiQuote | null;
   /** Only on the visitor's messages not yet stored. */
   local?: 'sending' | 'failed';
 }
@@ -92,6 +95,7 @@ function fromApi(m: ApiMessage): Message {
     createdAt: m.created_at,
     files: Array.isArray(m.attachments) ? m.attachments : [],
     reactions: Array.isArray(m.reactions) ? m.reactions : [],
+    quote: m.reply_to && typeof m.reply_to.available === 'boolean' ? m.reply_to : null,
   };
 }
 
@@ -287,6 +291,7 @@ export class Controller {
       createdAt: new Date().toISOString(),
       files: drafts.flatMap((d) => (d.file ? [d.file] : [])),
       reactions: [],
+      quote: null,
       local: 'sending',
     };
     this.known.add(id);

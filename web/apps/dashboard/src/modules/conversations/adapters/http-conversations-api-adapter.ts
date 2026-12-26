@@ -47,8 +47,10 @@ import {
   type OutgoingMessage,
   PRIORITIES,
   type Priority,
+  type Quote,
   type ReplyWindow,
   type ResolveValue,
+  type SenderType,
   type SlaTarget,
   type TagUse,
   type TeamScope,
@@ -74,6 +76,7 @@ import {
   NotAssigneeError,
   NotFoundError,
   RateLimitedError,
+  ReplyToNotFoundError,
   ReplyWindowClosedError,
   RequiredAttributesMissingError,
   StorageUnavailableError,
@@ -114,6 +117,7 @@ const CODES: Record<string, () => Error> = {
   invalid_tags: () => new InvalidTagsError(),
   unknown_team: () => new UnknownTeamError(),
   reply_window_closed: () => new ReplyWindowClosedError(),
+  reply_to_not_found: () => new ReplyToNotFoundError(),
   template_not_found: () => new TemplateNotFoundError(),
   template_variables: () => new TemplateVariablesError(),
   invalid_message: () => new InvalidMessageError(),
@@ -214,6 +218,7 @@ function toConversation(res: Res, c: unknown): Conversation {
             typing: c.channel.typing === true,
             email: c.channel.email === true,
             reactions: c.channel.reactions === true,
+            quote: c.channel.quote === true,
             reactionMaxAgeDays: num(c.channel.reaction_max_age_days) ? c.channel.reaction_max_age_days : null,
             maxTextLength: num(c.channel.max_text_length) ? c.channel.max_text_length : null,
           },
@@ -354,6 +359,7 @@ function toMessage(res: Res, m: unknown): Message {
     mentionIds: Array.isArray(m.mention_ids) ? m.mention_ids.filter(str) : [],
     email: toMessageEmail(m.email),
     reactions: toReactions(m.reactions),
+    replyTo: toQuote(m.reply_to),
   };
 }
 
@@ -375,6 +381,24 @@ function toReactions(v: unknown): Reaction[] {
       },
     ];
   });
+}
+
+const SENDER_TYPES: readonly SenderType[] = ['contact', 'user', 'system', 'automation', 'assistant', 'channel'];
+
+/** The quote of a message (spec 0055); null when it quotes none, unavailable when unreadable. */
+function toQuote(q: unknown): Quote | null {
+  if (!isRec(q)) return null;
+  if (q.available !== true || !str(q.message_id)) return { available: false };
+  return {
+    available: true,
+    messageId: q.message_id,
+    senderType: SENDER_TYPES.find((s) => s === q.sender_type) ?? 'system',
+    senderId: nullableStr(q.sender_id),
+    senderLabel: nullableStr(q.sender_label),
+    direction: q.direction === 'outgoing' ? 'outgoing' : 'incoming',
+    contentType: str(q.content_type) ? q.content_type : 'text',
+    excerpt: str(q.excerpt) ? q.excerpt : '',
+  };
 }
 
 function toMessageEmail(e: unknown): MessageEmail | null {
@@ -562,6 +586,7 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
             ...(message.body !== '' || !message.attachmentIds?.length ? { body: message.body } : {}),
             ...(message.attachmentIds?.length ? { attachment_ids: message.attachmentIds } : {}),
             ...(message.mentionIds?.length ? { mention_ids: message.mentionIds } : {}),
+            ...(message.replyToMessageId ? { reply_to_message_id: message.replyToMessageId } : {}),
             ...(message.format === 'markdown' ? { format: 'markdown' as const } : {}),
             ...(message.email
               ? {

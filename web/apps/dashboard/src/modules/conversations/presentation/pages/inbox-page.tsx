@@ -37,6 +37,8 @@ import {
   lastContactSeq,
   type OutgoingMessage,
   parseTeamScope,
+  type ReplyDraft,
+  replyDraft,
   type TeamScope,
   teamScopeParam,
   windowAt,
@@ -47,7 +49,7 @@ import { reactionMode } from '../../domain/reactions';
 import { neighbor, shortcutFor } from '../../domain/shortcuts';
 import { Composer } from '../components/composer';
 import { ShortcutsHelp } from '../components/shortcuts-help';
-import { Thread } from '../components/thread';
+import { senderName, Thread } from '../components/thread';
 import { useComposerOffer } from '../hooks/composer-offer';
 import { useMentionables, usePeopleNames } from '../hooks/mentionables';
 import { useMarkRead, useSendMessage, useSetReaction, useUploadFile } from '../hooks/mutations';
@@ -81,6 +83,8 @@ function ReplyingComposer({
   openReplies,
   send,
   emailDefaults,
+  replyTo,
+  onCancelReply,
 }: {
   c: Conversation;
   lastSeenSeq: number;
@@ -88,6 +92,8 @@ function ReplyingComposer({
   hint: string | null;
   openReplies: number;
   send: (m: OutgoingMessage) => Promise<unknown>;
+  replyTo: { draft: ReplyDraft; name: string } | null;
+  onCancelReply: () => void;
 }) {
   const contact = useContact(c.contactId).data;
   const inbox = useInbox(c.inboxId).data;
@@ -128,6 +134,8 @@ function ReplyingComposer({
       draftKey={me ? `${me.id}:${c.id}` : undefined}
       formatting={FORMATTING_PROVIDERS.includes(inbox?.connection.provider ?? '')}
       offer={offer}
+      replyTo={replyTo}
+      onCancelReply={onCancelReply}
     />
   );
 }
@@ -157,6 +165,8 @@ function OpenConversation({
   const teamList = useTeams().data;
   const teams = useMemo(() => new Map((teamList ?? []).map((team) => [team.id, team.name])), [teamList]);
   const [replyBody, setReplyBody] = useState<string | null>(null);
+  // The message the composer answers (spec 0055); kept per conversation.
+  const [quoting, setQuoting] = useState<{ conversation: string; draft: ReplyDraft } | null>(null);
   const [notice, setNotice] = useState('');
   const focusId = (useSearch({ strict: false }) as { msg?: string }).msg;
   const { mutate: markRead } = useMarkRead(id);
@@ -229,6 +239,7 @@ function OpenConversation({
         showActivity={showActivity}
         focusId={focusId}
         onSaveReply={setReplyBody}
+        onReply={(m) => setQuoting({ conversation: id, draft: replyDraft(m) })}
         reactions={{
           mode: (m) =>
             reactionMode(
@@ -260,6 +271,12 @@ function OpenConversation({
         hint={hint}
         openReplies={openReplies}
         send={(m) => send.mutateAsync(m)}
+        replyTo={
+          quoting && quoting.conversation === id
+            ? { draft: quoting.draft, name: senderName(t, quoting.draft, people, me) }
+            : null
+        }
+        onCancelReply={() => setQuoting(null)}
       />
     </>
   );
