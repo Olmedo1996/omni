@@ -3724,7 +3724,7 @@ export interface ReportTable {
 }
 
 /**
- * What a rule reacts to (spec 0031 §5.1).
+ * What a rule reacts to (spec 0031 §5.1). no_team_reply and no_customer_reply wait (spec 0052): nobody of the team answered the contact, or the contact did not answer a person of the team, for wait_minutes.
  */
 export type AutomationEvent = typeof AutomationEvent[keyof typeof AutomationEvent];
 
@@ -3737,6 +3737,8 @@ export const AutomationEvent = {
   conversation_reopened: 'conversation_reopened',
   sla_missed: 'sla_missed',
   csat_received: 'csat_received',
+  no_team_reply: 'no_team_reply',
+  no_customer_reply: 'no_customer_reply',
 } as const;
 
 /**
@@ -3891,6 +3893,11 @@ export interface AutomationRule {
   /** @maxLength 500 */
   description: string;
   event: AutomationEvent;
+  /**
+     * The wait of no_team_reply and no_customer_reply, in minutes; null for the other events.
+     * @nullable
+     */
+  wait_minutes?: number | null;
   conditions: AutomationConditions;
   actions: AutomationAction[];
   /** Its place in the order of evaluation, from 1. */
@@ -3922,6 +3929,13 @@ export interface AutomationRuleFields {
   /** @maxLength 500 */
   description?: string;
   event: AutomationEvent;
+  /**
+     * Required with no_team_reply and no_customer_reply (10 minutes to 30 days); absent or null with the other events.
+     * @minimum 10
+     * @maximum 43200
+     * @nullable
+     */
+  wait_minutes?: number | null;
   conditions: AutomationConditions;
   /**
      * @minItems 1
@@ -3944,6 +3958,13 @@ export interface UpdateAutomationRuleRequest {
   /** @maxLength 500 */
   description?: string;
   event: AutomationEvent;
+  /**
+     * Required with no_team_reply and no_customer_reply (10 minutes to 30 days); absent or null with the other events.
+     * @minimum 10
+     * @maximum 43200
+     * @nullable
+     */
+  wait_minutes?: number | null;
   conditions: AutomationConditions;
   /**
      * @minItems 1

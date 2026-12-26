@@ -11,8 +11,31 @@ export const EVENTS = [
   'sla_missed',
   // Spec 0042: a customer answered the satisfaction survey.
   'csat_received',
+  // Spec 0052: nobody of the team answered, or the customer did not answer, for a while.
+  'no_team_reply',
+  'no_customer_reply',
 ] as const;
 export type AutomationEvent = (typeof EVENTS)[number];
+
+/** The two events that wait (spec 0052): their rules carry a wait of 10 minutes to 30 days. */
+export const eventWaits = (e: AutomationEvent) => e === 'no_team_reply' || e === 'no_customer_reply';
+
+export const WAIT_LIMITS = { min: 10, max: 43200 } as const;
+export const WAIT_UNITS = ['minutes', 'hours', 'days'] as const;
+export type WaitUnit = (typeof WAIT_UNITS)[number];
+const UNIT_MINUTES: Record<WaitUnit, number> = { minutes: 1, hours: 60, days: 1440 };
+
+/** A wait in the biggest unit that divides it: 1440 is 1 day, 90 is 90 minutes. */
+export function splitWait(minutes: number): { value: number; unit: WaitUnit } {
+  if (minutes % 1440 === 0) return { value: minutes / 1440, unit: 'days' };
+  if (minutes % 60 === 0) return { value: minutes / 60, unit: 'hours' };
+  return { value: minutes, unit: 'minutes' };
+}
+
+export const waitMinutes = (value: number, unit: WaitUnit) => Math.round(value * UNIT_MINUTES[unit]);
+
+/** Whether a wait in minutes is one the backend accepts. */
+export const validWait = (m: number) => Number.isInteger(m) && m >= WAIT_LIMITS.min && m <= WAIT_LIMITS.max;
 
 export type Match = 'all' | 'any';
 
@@ -218,6 +241,8 @@ export interface RuleFields {
   name: string;
   description: string;
   event: AutomationEvent;
+  /** The wait of the two waiting events, in minutes; null for the others (spec 0052). */
+  waitMinutes: number | null;
   conditions: Conditions;
   actions: Action[];
   stopAfterMatch: boolean;

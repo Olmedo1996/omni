@@ -93,6 +93,13 @@ func (r notifyingMessages) Insert(ctx context.Context, m domain.Message) (domain
 	if err := r.s.publishMessage(ctx, out); err != nil {
 		return out, err
 	}
+	if out.Kind == domain.KindMessage && (out.SenderType == domain.ActorContact || out.SenderType == domain.ActorUser) {
+		if err := r.s.automate(ctx, AutomationEvent{
+			Kind: TriggerMessageStored, ConversationID: out.ConversationID, EventID: out.ID, SenderType: out.SenderType, At: out.CreatedAt,
+		}); err != nil {
+			return out, err
+		}
+	}
 	if out.SenderType == domain.ActorContact && out.Kind == domain.KindMessage {
 		mid := out.ID
 		if err := r.s.automate(ctx, AutomationEvent{

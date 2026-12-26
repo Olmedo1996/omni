@@ -136,6 +136,8 @@ type (
 	Automation = app.Automation
 	// Facts is what the conditions of a rule read about a conversation.
 	Facts = app.Facts
+	// WaitEpisodes is where the open episodes of rules that wait start (spec 0052).
+	WaitEpisodes = app.WaitEpisodes
 	// SLAReader is the SLA module (spec 0034), which shows the running SLA of conversations.
 	SLAReader = app.SLAReader
 	// SLASummary is the SLA a conversation runs now.
@@ -158,6 +160,8 @@ const (
 	TriggerConversationResolved = app.TriggerConversationResolved
 	TriggerConversationReopened = app.TriggerConversationReopened
 	TriggerSLAMissed            = app.TriggerSLAMissed
+	// TriggerMessageStored arms the waits of rules (spec 0052); it is no event of a rule.
+	TriggerMessageStored = app.TriggerMessageStored
 )
 
 // FormatMarkdown marks a body written in the limited Markdown of the composer (spec 0039).
@@ -430,6 +434,12 @@ func (m *Module) UseSLA(r SLAReader) { m.svc.UseSLA(r) }
 // the contact.
 func (m *Module) FactsOf(ctx context.Context, id uuid.UUID, message *uuid.UUID) (Facts, error) {
 	return m.svc.FactsOf(ctx, id, message)
+}
+
+// WaitEpisodesOf is where the open episodes of rules that wait start (spec 0052), in the
+// transaction of ctx.
+func (m *Module) WaitEpisodesOf(ctx context.Context, id uuid.UUID) (WaitEpisodes, error) {
+	return m.svc.WaitEpisodesOf(ctx, id)
 }
 
 // RecentIDs are the latest conversations of the company of ctx, to test a rule.

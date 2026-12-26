@@ -36,6 +36,16 @@ export const automations = {
     description: 'Description (optional)',
     event: 'When',
     stop: 'When it acts, skip the rules after it',
+    wait: 'For',
+    waitUnit: 'Unit',
+    units: { minutes: 'Minutes', hours: 'Hours', days: 'Days' },
+    waitInvalid: 'Choose between 10 minutes and 30 days.',
+    waitHint: {
+      no_team_reply:
+        'Counts from the first message of the customer nobody answered. Acts once, only if when it is due nobody of the team, no rule and not the assistant answered.',
+      no_customer_reply:
+        'Counts from your last answer. Acts once, only if when it is due the customer did not write. Messages of rules do not arm it again.',
+    },
     conditions: 'Conditions',
     noConditions: 'No conditions: it acts on every event.',
     match: { all: 'All of them hold', any: 'Any of them holds' },
@@ -88,6 +98,8 @@ export const automations = {
     conversation_reopened: 'A conversation is reopened',
     sla_missed: 'An SLA target is missed',
     csat_received: 'A customer answers the satisfaction survey',
+    no_team_reply: 'No answer from the team for…',
+    no_customer_reply: 'The customer does not answer for…',
   },
   fields: {
     'message.text': 'Message text',

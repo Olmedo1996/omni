@@ -108,7 +108,7 @@ func (s *Service) Create(ctx context.Context, f domain.Fields, active bool) (dom
 		now, uid := s.now(), a.UserID
 		out, err = s.d.Repo.InsertRule(ctx, domain.Rule{
 			ID: s.d.IDs.New(), TenantID: a.TenantID, Name: f.Name, Description: f.Description, Event: f.Event,
-			Conditions: f.Conditions, Actions: f.Actions, Position: pos, StopAfterMatch: f.StopAfterMatch,
+			WaitMinutes: f.WaitMinutes, Conditions: f.Conditions, Actions: f.Actions, Position: pos, StopAfterMatch: f.StopAfterMatch,
 			Active: active, Version: 1, UpdatedBy: &uid, CreatedAt: now, UpdatedAt: now,
 		})
 		if err != nil {
@@ -145,6 +145,9 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, version int32, f dom
 		if err != nil {
 			return err
 		}
+		if err := s.discardWaits(ctx, cur, out); err != nil {
+			return err
+		}
 		return recordRule(ctx, "rule.updated", cur, out)
 	})
 	if err == nil {
@@ -167,6 +170,9 @@ func (s *Service) SetActive(ctx context.Context, id uuid.UUID, active bool) (dom
 		}
 		out, err = s.d.Repo.SetActive(ctx, id, active, a.UserID, s.now())
 		if err != nil || cur.Active == out.Active {
+			return err
+		}
+		if err := s.discardWaits(ctx, cur, out); err != nil {
 			return err
 		}
 		action := "rule.deactivated"
@@ -215,7 +221,7 @@ func (s *Service) Clone(ctx context.Context, id uuid.UUID, prefix string) (domai
 		for i := 1; ; i++ {
 			name := cloneName(prefix, src.Name, i)
 			out, err = s.d.Repo.InsertRule(ctx, domain.Rule{
-				ID: s.d.IDs.New(), TenantID: a.TenantID, Name: name, Description: src.Description, Event: src.Event,
+				ID: s.d.IDs.New(), TenantID: a.TenantID, Name: name, Description: src.Description, Event: src.Event, WaitMinutes: src.WaitMinutes,
 				Conditions: src.Conditions, Actions: src.Actions, Position: pos, StopAfterMatch: src.StopAfterMatch,
 				Version: 1, UpdatedBy: &uid, CreatedAt: now, UpdatedAt: now,
 			})
@@ -404,6 +410,7 @@ type ruleView struct {
 	Name           string `json:"name"`
 	Description    string `json:"description"`
 	Event          string `json:"event"`
+	WaitMinutes    *int   `json:"wait_minutes,omitempty"`
 	Conditions     any    `json:"conditions"`
 	Actions        any    `json:"actions"`
 	StopAfterMatch bool   `json:"stop_after_match"`
@@ -414,7 +421,7 @@ func viewOfRule(r domain.Rule) ruleView {
 	if r.ID == uuid.Nil {
 		return ruleView{}
 	}
-	return ruleView{Name: r.Name, Description: r.Description, Event: string(r.Event), Conditions: r.Conditions,
+	return ruleView{Name: r.Name, Description: r.Description, Event: string(r.Event), WaitMinutes: r.WaitMinutes, Conditions: r.Conditions,
 		Actions: r.Actions, StopAfterMatch: r.StopAfterMatch, Active: r.Active}
 }
 

@@ -107,4 +107,37 @@ describe('automations (spec 0031)', () => {
     await waitFor(() => expect(created).toMatchObject({ name: 'Bajas', actions: [{ type: 'add_tags', tags: [] }] }));
     expect(await screen.findByText('Regla creada. Está desactivada: pruébala y actívala.')).toBeInTheDocument();
   });
+
+  it('shows the wait of a rule that waits and saves it in minutes (spec 0052)', async () => {
+    const waiting = {
+      ...RULE,
+      id: 'r3',
+      name: 'Seguimiento',
+      event: 'no_customer_reply',
+      wait_minutes: 1440,
+      conditions: { match: 'all', conditions: [] },
+    };
+    let saved: Record<string, unknown> | null = null;
+    server.use(
+      http.get('*/api/v1/automations', () => HttpResponse.json({ items: [waiting] })),
+      http.get('*/api/v1/automations/r3', () => HttpResponse.json(waiting)),
+      http.put('*/api/v1/automations/r3', async ({ request }) => {
+        saved = (await request.json()) as Record<string, unknown>;
+        return HttpResponse.json({ ...waiting, wait_minutes: 2880, version: 2 });
+      }),
+      ...base(),
+    );
+    const user = userEvent.setup();
+    renderApp('/settings/automations');
+    expect(await screen.findByText('El cliente no responde durante…')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Editar Seguimiento' }));
+    const dialog = await screen.findByRole('dialog');
+    const wait = within(dialog).getByLabelText('Durante');
+    expect(wait).toHaveValue(1);
+    expect(within(dialog).getByRole('combobox', { name: 'Unidad' })).toHaveTextContent('Días');
+    await user.clear(wait);
+    await user.type(wait, '2');
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
+    await waitFor(() => expect(saved).toMatchObject({ event: 'no_customer_reply', wait_minutes: 2880 }));
+  });
 });

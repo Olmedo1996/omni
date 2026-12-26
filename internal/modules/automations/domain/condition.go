@@ -286,6 +286,14 @@ func (g Group) UsesHours() bool {
 	return uses
 }
 
+// UsesStatus reports whether a condition reads the status of the conversation (spec 0052:
+// a wait then still acts on a resolved conversation).
+func (g Group) UsesStatus() bool {
+	uses := false
+	g.walk(func(c Condition) { uses = uses || c.Field == FieldStatus })
+	return uses
+}
+
 // UsesContact reports whether g reads the contact's name, email or phone.
 func (g Group) UsesContact() bool {
 	uses := false

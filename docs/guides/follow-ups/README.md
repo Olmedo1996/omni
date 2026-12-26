@@ -1,6 +1,6 @@
 # Seguimientos: recordatorios y posponer. Cómo probarlo en local
 
-> Estado en omni: spec 0052, primera parte. Sin flag. Las reglas que esperan («Sin respuesta del equipo», «El cliente no responde») llegan en la segunda parte.
+> Estado en omni: spec 0052 completa. Sin flag.
 
 Qué trae:
 
@@ -8,6 +8,7 @@ Qué trae:
 - **El aviso**: a la hora llega a la campana («Tienes un recordatorio»), al correo y al push según **Ajustes → Avisos → Llega la hora de uno de mis recordatorios**. La conversación no cambia.
 - **Mis recordatorios**: en la barra lateral, con pestañas Pendientes, Vencidos y Hechos, cada uno con su conversación.
 - **Posponer**: en la cabecera de la conversación, durante 1 o 3 horas, hasta mañana o el lunes a las 9, hasta que el cliente responda, o hasta una fecha. «Volver a abrir ahora» la saca antes.
+- **Reglas que esperan**: en **Ajustes → Automatizaciones**, dos eventos nuevos, «Sin respuesta del equipo durante…» y «El cliente no responde durante…», con una espera de 10 minutos a 30 días. La regla actúa una vez por episodio y solo si al vencer sigue sin respuesta.
 
 ## Paso 0 · Preparar
 
@@ -52,7 +53,23 @@ Qué trae:
 3. **Posponer → Elegir fecha y hora…**, pon mañana a las 10 y **Posponer**. Dice «Pospuesta hasta …».
 4. **Posponer → Volver a abrir ahora**: vuelve a **Abierta**.
 
+## Paso 5 · Reglas que esperan
+
+1. **Ajustes → Automatizaciones → Nueva regla**. Nombre «Seguimiento», **Cuándo: El cliente no responde durante…**, **Durante** 1 y **Unidad** Días. Acción **Enviar mensaje**: «¿Pudiste ver el presupuesto?». Guarda y actívala.
+2. En la conversación de Beto, responde algo (por ejemplo «Te paso el presupuesto»). La espera queda armada:
+   ```bash
+   psql "$DATABASE_URL" -c "SELECT kind, status, due_at FROM automation_waits ORDER BY created_at DESC LIMIT 3"
+   ```
+3. Para no esperar un día, adelántala:
+   ```bash
+   psql "$DATABASE_URL" -c "UPDATE automation_waits SET due_at = now() WHERE status = 'pending'"
+   ```
+   En menos de 30 segundos llega a Beto «¿Pudiste ver el presupuesto?», escrito por la regla, y la espera pasa a `executed`.
+4. Vuelve a responder, haz que el cliente escriba antes de adelantarla (el `curl` del paso 2) y adelántala: esta vez no se envía nada y la espera queda `skipped` con `episode_moved`.
+5. Prueba «Sin respuesta del equipo durante…» con 30 minutos y la acción **Agregar etiquetas** `sin-respuesta`: el cliente escribe, nadie responde, la adelantas y la conversación recibe la etiqueta.
+
 ## Qué mirar si algo falla
 
 - Sin aviso tras adelantar la hora: revisa que el worker esté corriendo (el job `notifications.reminders` corre cada 30 segundos) y que la persona tenga activado «Llega la hora de uno de mis recordatorios» en Ajustes → Avisos.
 - «Esa persona no ve esta conversación»: la persona elegida no es miembro de la bandeja ni administradora.
+- Una regla que espera no actúa: mira `skip_reason` en `automation_waits`. `episode_moved` es que alguien respondió antes; `resolved`, que la conversación estaba resuelta; `rule_changed`, que la regla se desactivó o cambió su espera; `expired`, que venció hace más de 3 días (por ejemplo, con el servidor apagado).

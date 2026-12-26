@@ -19,6 +19,9 @@ import (
 // PurgeEvery is how often the retention runs.
 const PurgeEvery = 24 * time.Hour
 
+// WaitsEvery is how often the due waits of rules are fired (spec 0052).
+const WaitsEvery = 30 * time.Second
+
 // waiting are the states in which a unique job blocks a duplicate.
 var waiting = []rivertype.JobState{
 	rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRunning,
@@ -90,7 +93,36 @@ type Runner interface {
 	Evaluate(ctx context.Context, t app.Trigger) error
 	Classify(ctx context.Context, j app.ClassifyJob) error
 	Purge(ctx context.Context) (int64, error)
+	FireWaits(ctx context.Context) error
 }
+
+// WaitsArgs fires the due waits of rules (global: it visits each company with one due).
+type WaitsArgs struct{}
+
+// Kind is the job kind.
+func (WaitsArgs) Kind() string { return "automations.waits" }
+
+// InsertOpts says a failed run is not retried: the next one comes in WaitsEvery.
+func (WaitsArgs) InsertOpts() river.InsertOpts { return river.InsertOpts{MaxAttempts: 1} }
+
+// WaitsPeriodicJob fires the due waits every WaitsEvery and once when the leader starts.
+func WaitsPeriodicJob() *river.PeriodicJob {
+	return river.NewPeriodicJob(river.PeriodicInterval(WaitsEvery),
+		func() (river.JobArgs, *river.InsertOpts) { return WaitsArgs{}, nil },
+		&river.PeriodicJobOpts{RunOnStart: true})
+}
+
+type waitsWorker struct {
+	river.WorkerDefaults[WaitsArgs]
+	r Runner
+}
+
+func (w *waitsWorker) Work(ctx context.Context, _ *river.Job[WaitsArgs]) error {
+	return w.r.FireWaits(ctx)
+}
+
+// Timeout leaves room for a batch of evaluations per company.
+func (w *waitsWorker) Timeout(*river.Job[WaitsArgs]) time.Duration { return 5 * time.Minute }
 
 // PurgeArgs is the daily retention (global: it visits each company).
 type PurgeArgs struct{}
@@ -106,6 +138,7 @@ func AddWorkers(ws *jobs.Workers, r Runner) {
 	jobs.AddWorker(ws, &evaluateWorker{r: r})
 	jobs.AddWorker(ws, &purgeWorker{r: r})
 	jobs.AddWorker(ws, &classifyWorker{c: r})
+	jobs.AddWorker(ws, &waitsWorker{r: r})
 }
 
 // PurgePeriodicJob runs the retention every PurgeEvery and once when the leader starts.

@@ -90,6 +90,8 @@ func automationsModule() Module {
 				}},
 			// Global: the retention lists the companies, then works inside each one.
 			{Kind: "automations.purge", Class: SystemJob},
+			// Spec 0052: global; it lists the companies, then each one claims its own due waits.
+			{Kind: "automations.waits", Class: SystemJob},
 		},
 	}
 }
@@ -104,6 +106,10 @@ func seedAutomations(e *testkit.Env, c *Company) {
 	e.Exec(`INSERT INTO automation_runs (id, tenant_id, rule_id, rule_name, rule_version, rule_snapshot, event_id, event, conversation_id, depth, outcome)
 		VALUES ($1, $2, $3, $4, 1, '{}', $5, 'message_received', $6, 0, 'no_match')`,
 		id.New(), c.ID, c.AutomationID, c.Mark+" rule", id.New(), c.ConversationID)
+	// Spec 0052: one wait armed in the conversation. Its rule is the one above (one rule
+	// keeps the order operation simple); the job skips it as rule_changed.
+	e.Exec(`INSERT INTO automation_waits (id, tenant_id, rule_id, conversation_id, kind, episode_seq, due_at)
+		VALUES ($1, $2, $3, $4, 'no_team_reply', 1, now() + interval '1 day')`, id.New(), c.ID, c.AutomationID, c.ConversationID)
 	e.Exec(`INSERT INTO inbox_auto_replies (tenant_id, inbox_id, greeting_message) VALUES ($1, $2, $3)`, c.ID, c.InboxID, c.Mark+" hola")
 	e.Exec(`INSERT INTO auto_reply_sends (tenant_id, conversation_id, kind, day) VALUES ($1, $2, 'greeting', current_date)`, c.ID, c.ConversationID)
 }

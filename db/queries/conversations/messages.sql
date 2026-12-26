@@ -115,6 +115,27 @@ WHERE tenant_id = @tenant_id AND conversation_id = @conversation_id AND directio
 ORDER BY seq DESC
 LIMIT 1;
 
+-- name: WaitEpisodes :one
+-- Spec 0052: where the open episodes of a conversation start (0 = none). no_team_reply is the
+-- first message of the contact after the last answer of the team (a person, a rule or the
+-- assistant); no_customer_reply is the first message of a person after the last one of the
+-- contact. Notes do not count.
+WITH lc AS (
+    SELECT coalesce(max(seq), 0)::bigint AS s FROM messages
+    WHERE tenant_id = @tenant_id AND conversation_id = @conversation_id AND kind = 'message' AND direction = 'incoming'
+), lt AS (
+    SELECT coalesce(max(seq), 0)::bigint AS s FROM messages
+    WHERE tenant_id = @tenant_id AND conversation_id = @conversation_id AND kind = 'message' AND direction = 'outgoing'
+      AND sender_type IN ('user', 'automation', 'assistant')
+)
+SELECT
+    coalesce((SELECT min(m.seq) FROM messages m, lt
+              WHERE m.tenant_id = @tenant_id AND m.conversation_id = @conversation_id AND m.kind = 'message'
+                AND m.direction = 'incoming' AND m.seq > lt.s), 0)::bigint AS no_team_reply,
+    coalesce((SELECT min(m.seq) FROM messages m, lc
+              WHERE m.tenant_id = @tenant_id AND m.conversation_id = @conversation_id AND m.kind = 'message'
+                AND m.direction = 'outgoing' AND m.sender_type = 'user' AND m.seq > lc.s), 0)::bigint AS no_customer_reply;
+
 -- name: InsertMessageEmail :exec
 -- The mail side of a message of an email inbox (spec 0035).
 INSERT INTO message_emails (message_id, tenant_id, subject, from_address, from_name, to_addresses, cc_addresses, bcc_addresses,

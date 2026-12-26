@@ -25,6 +25,7 @@ describe('automations adapter', () => {
       conditions: { match: 'any', conditions: [{ field: 'tags', op: 'has_any', values: ['vip'] }], groups: [] },
       actions: [blankAction('resolve')],
       stopAfterMatch: true,
+      waitMinutes: null,
     });
     expect(dto.conditions).toEqual({ match: 'any', conditions: [{ field: 'tags', op: 'has_any', values: ['vip'] }] });
     expect(dto.stop_after_match).toBe(true);
