@@ -1,6 +1,6 @@
 # 0052 · Seguimientos: recordatorios, posponer y reglas que esperan
 
-**Estado:** Approved · **Módulo dueño:** reminders (nuevo); cambios en conversations, notifications y automations · **Depende de:** 0030, 0031, 0034, 0039 · **Fecha:** 2026-12-26
+**Estado:** Approved · **Módulo dueño:** notifications (recordatorios); cambios en conversations (posponer) y automations (reglas que esperan) · **Depende de:** 0030, 0031, 0034, 0039 · **Fecha:** 2026-12-26
 
 > Referencias: [chatwoot-follow-ups](../../docs/research/chatwoot-follow-ups.md) (cómo lo resuelve Chatwoot v4.21.0), [ideas después del MVP](../../docs/plan/07_IDEAS_DESPUES_DEL_MVP.md) (punto 1 del orden), [0030 notificaciones](../0030-notifications/spec.md), [0031 reglas](../0031-automation-rules/spec.md). Solo comportamiento; no se copia código de Chatwoot.
 
@@ -10,7 +10,7 @@ Un agente promete «te escribo el jueves con el presupuesto» y omni no le ayuda
 ## 2. Objetivos / No objetivos
 **Objetivos**
 1. **Recordatorios por conversación**: hora, nota corta y para quién (uno mismo u otro miembro con acceso). A la hora llega un aviso por la campana, el correo y el push de la 0030, según las preferencias de esa persona.
-2. Opción **«solo si el cliente no responde antes»**: un mensaje del cliente cancela el recordatorio.
+2. Opción **«solo si el cliente no responde antes»**: si el cliente escribió después de crear o cambiar el recordatorio, a la hora se cancela sin aviso.
 3. **Mis recordatorios**: pendientes y vencidos de la persona, con acceso a la conversación; marcar hecho, cambiar la hora, borrar.
 4. **Posponer desde la conversación** para personas: una hora, mañana, el lunes, una fecha, o **hasta que el cliente responda**.
 5. **Reglas que esperan**: dos eventos nuevos, «Sin respuesta del equipo durante…» y «El cliente no responde durante…», con una espera de 10 minutos a 30 días. La regla actúa una sola vez por episodio y solo si al vencer el episodio sigue y las condiciones se cumplen.
@@ -54,7 +54,7 @@ Un agente promete «te escribo el jueves con el presupuesto» y omni no le ayuda
 ## 5. Reglas de negocio e invariantes
 1. Un recordatorio vence entre 5 minutos y 365 días después de crearlo o cambiarlo. La nota tiene como mucho 500 caracteres y nunca la ve el cliente.
 2. Como mucho 20 recordatorios pendientes por persona y conversación, y 500 por persona.
-3. Estados: `pending` → `due` (avisado) → `done`; `pending` → `cancelled` (el cliente respondió con la casilla marcada, o se borró). Cambiar la hora de uno `due` o `done` lo vuelve `pending`.
+3. Estados: `pending` → `due` (avisado) → `done`; `pending` → `cancelled` (el cliente respondió con la casilla marcada). Borrar lo elimina. Cambiar la hora de uno `due`, `done` o `cancelled` lo vuelve `pending` y renueva `armed_at`.
 4. «Mañana a las 9» y «el lunes a las 9» los calcula el navegador en la hora local de la persona; el servidor recibe y guarda la hora exacta.
 5. El aviso no reabre la conversación ni cambia su dueño.
 6. Un aviso por recordatorio: el motivo `reminder` no se agrupa con los de «nuevo mensaje» y no lo tapa uno nuevo (como `assigned` y `mention`, 0030 §5.3).
@@ -70,7 +70,7 @@ Un agente promete «te escribo el jueves con el presupuesto» y omni no le ayuda
 ## 6. Concurrencia e idempotencia
 - **Crear recordatorio**: `client_id` opcional (único por persona) para reintentos del navegador.
 - **Vencer recordatorios**: job periódico con `FOR UPDATE SKIP LOCKED` sobre `pending AND due_at <= now()`; marca `due` y crea el aviso en la misma transacción. Dos workers no avisan dos veces: el aviso usa el id del recordatorio como `EventID` (0030 §6).
-- **Cancelar por respuesta**: en la transacción del mensaje del cliente, `UPDATE … SET status='cancelled' WHERE conversation_id=$1 AND status='pending' AND only_if_no_reply`. Si el job ya lo tomó, el `SKIP LOCKED` del job y el `WHERE status='pending'` hacen que gane uno solo.
+- **Cancelar por respuesta**: lo decide el mismo job al vencer, comparando el último mensaje del cliente con la hora en que se armó el recordatorio (`armed_at`). No hay carrera con el mensaje: el job lee lo que ya se guardó, y un mensaje que llega un instante después del aviso ya no cuenta, igual que si hubiera llegado después de la hora.
 - **Armar esperas de reglas**: tabla con clave única `(rule_id, conversation_id, episode_seq)`; `INSERT … ON CONFLICT DO UPDATE SET due_at = excluded.due_at WHERE status='pending' AND kind='no_customer_reply'` (solo ese evento mueve la hora).
 - **Disparar esperas**: el job toma filas vencidas con `SKIP LOCKED`, las pasa a `executing` y llama a la evaluación de la 0031 con un `EventID` derivado de la fila (`uuidv5(fila)`). La 0031 ya reclama `(rule, event)` en la transacción de sus acciones, así que un reintento no actúa dos veces. Una fila `executing` cuyo job murió no se vuelve a tomar; un contador la muestra.
 - **Posponer**: bajo el lock de la conversación (0031 §5.3); repetir la misma hora no hace nada.
@@ -87,11 +87,11 @@ Un agente promete «te escribo el jueves con el presupuesto» y omni no le ayuda
 - Notificaciones: motivo `reminder` en avisos y preferencias (`types.reminder`).
 
 ### Realtime
-- `reminder.changed` al usuario del recordatorio (y a quien lo creó): `{id, conversation_id, status}`.
+- `reminders.changed` al usuario del recordatorio y a quien lo creó (sin datos: el panel vuelve a pedir la lista).
 - La conversación pospuesta emite el `conversation.updated` de siempre.
 
 ## 8. Datos
-- `reminders`: `id, tenant_id, conversation_id, user_id, created_by, due_at, note, only_if_no_reply, status, notified_at, done_at, client_id, created_at, updated_at`. RLS por tenant. FK a conversaciones con `ON DELETE CASCADE`; FK compuesta a la membresía de la persona. Índices `(status, due_at) WHERE status='pending'`, `(tenant_id, user_id, status, due_at)`, `(conversation_id) WHERE status='pending'`. Únicos `(tenant_id, user_id, client_id)`.
+- `reminders`: `id, tenant_id, conversation_id, user_id, created_by, due_at, note, only_if_no_reply, status, armed_at, notified_at, done_at, client_id, created_at, updated_at`. RLS por tenant. FK a conversaciones con `ON DELETE CASCADE`; FK compuesta a la membresía de la persona. Índices `(status, due_at) WHERE status='pending'`, `(tenant_id, user_id, status, due_at)`, `(conversation_id) WHERE status='pending'`. Únicos `(tenant_id, user_id, client_id)`.
 - `automation_waits`: `id, tenant_id, rule_id, conversation_id, kind, episode_seq, due_at, status (pending|executing|executed|skipped), skip_reason, created_at, updated_at`. Único `(rule_id, conversation_id, episode_seq)`. Índice `(status, due_at)`.
 - `automation_rules.wait_minutes int NULL` con un CHECK que lo exige para los dos eventos nuevos.
 - CHECKs de eventos de regla y de motivos de notificación amplían su lista.
@@ -108,7 +108,7 @@ Un agente promete «te escribo el jueves con el presupuesto» y omni no le ayuda
 ## 9. UX
 - **Conversación**: botón «Posponer» en la cabecera (menú con opciones rápidas y fecha); «Recordarme» en el menú de acciones y atajo `R`; sección «Recordatorios» en el panel con cada uno (hora relativa, nota, para quién) y acciones hecho, cambiar hora y borrar. Un chip «Pospuesta hasta …» o «Pospuesta hasta que el cliente responda» en la cabecera.
 - **Mis recordatorios**: página en la barra lateral, carga perezosa, pestañas Pendientes, Vencidos y Hechos; vacío con un texto que explica cómo crear uno.
-- **Campana**: los avisos `reminder` muestran la nota y un icono de reloj.
+- **Campana**: los avisos `reminder` dicen «Recordatorio» con un icono de reloj y abren la conversación; la nota se ve en el panel y en «Mis recordatorios» (el aviso no guarda textos, 0030 §5.13).
 - **Preferencias**: fila «Recordatorios» (campana, correo y push activados por defecto).
 - **Reglas**: en el editor, los dos eventos nuevos piden «durante» (número y unidad: minutos, horas, días). El historial de la regla muestra las esperas descartadas con su motivo.
 - Todos los textos en es (tú) y en; la carga inicial sigue por debajo de 300 KB.
