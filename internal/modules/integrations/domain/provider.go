@@ -269,6 +269,12 @@ type Capabilities struct {
 	// Quote: the contact sees which message a reply answers (spec 0055). Without it a quote
 	// stays in omni and the contact gets the text alone.
 	Quote bool
+	// Edit and Delete: the company may change or take back a message it sent (spec 0055),
+	// within EditWindow of sending it (0: no limit). ChangesLocal: the contact reads
+	// messages from omni itself (the web widget), so nothing goes to a provider.
+	Edit, Delete bool
+	EditWindow   time.Duration
+	ChangesLocal bool
 }
 
 // WebhookRegistrar is implemented by a provider whose webhook omni registers through the

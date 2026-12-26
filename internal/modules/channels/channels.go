@@ -57,6 +57,7 @@ const (
 	KindStatus   = domain.KindStatus
 	KindEcho     = domain.KindEcho
 	KindReaction = domain.KindReaction
+	KindEdit     = domain.KindEdit
 
 	StatusSent      = domain.StatusSent
 	StatusDelivered = domain.StatusDelivered

@@ -73,6 +73,12 @@ const (
 	FailureTooBig = "file_too_big"
 	// FailureReactionInvalid: the chat does not take that emoji as a reaction (spec 0045).
 	FailureReactionInvalid = "reaction_invalid"
+	// Spec 0055. FailureNotModified: an edit to the text the message already has;
+	// FailureMessageGone: Telegram no longer has the message; FailureCannotChange: the
+	// message can no longer be edited or deleted (too old, or not the bot's).
+	FailureNotModified  = "not_modified"
+	FailureMessageGone  = "message_not_found"
+	FailureCannotChange = "cannot_change"
 )
 
 // Error is a failed Bot API call.
@@ -133,6 +139,12 @@ func classify(status int, env envelope) *Error {
 			e.Code = FailureChatNotFound
 		case strings.Contains(d, "reaction_invalid"):
 			e.Code = FailureReactionInvalid
+		case strings.Contains(d, "message is not modified"):
+			e.Code = FailureNotModified
+		case strings.Contains(d, "message to edit not found"), strings.Contains(d, "message to delete not found"):
+			e.Code = FailureMessageGone
+		case strings.Contains(d, "message can't be edited"), strings.Contains(d, "message can't be deleted"):
+			e.Code = FailureCannotChange
 		}
 	default:
 		e.Class, e.Code = ClassPermanent, FailureRejected
@@ -224,8 +236,8 @@ func (c *Client) GetMe(ctx context.Context, token string) (User, error) {
 }
 
 // AllowedUpdates are the updates omni asks Telegram for: messages and, since spec 0045,
-// reactions.
-var AllowedUpdates = []string{"message", "message_reaction"}
+// reactions and, since spec 0055, edits.
+var AllowedUpdates = []string{"message", "edited_message", "message_reaction"}
 
 // SetWebhook registers url as the bot's webhook, with secret as the value Telegram puts
 // in HeaderSecret. Only messages and reactions are asked for (allowed_updates), and pending

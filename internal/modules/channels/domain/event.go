@@ -72,6 +72,7 @@ const (
 	KindStatus   Kind = "status"   // delivery state of a message omni sent
 	KindEcho     Kind = "echo"     // a message sent by the account outside omni
 	KindReaction Kind = "reaction" // the contact reacted to MessageID with Text (spec 0045; "" removes)
+	KindEdit     Kind = "edit"     // the contact changed the text of MessageID to Text (spec 0055)
 )
 
 // Delivery states a provider can report. Monotonic order is decided in spec 0012.
@@ -287,7 +288,7 @@ func (e InboundEvent) Validate() error {
 		}
 	}
 	switch e.Kind {
-	case KindMessage, KindEcho:
+	case KindMessage, KindEcho, KindEdit:
 		if e.MessageID == "" {
 			return bad("message_id")
 		}
