@@ -6,7 +6,9 @@
 //	curl -X POST localhost:9098/_fake/inbound -d '{"from":5550001,"name":"Beto","text":"Hola"}'
 //	curl -X POST localhost:9098/_fake/inbound -d '{"from":5550001,"file":"image","caption":"mirá"}'   # also document, audio, archive
 //	curl -X POST localhost:9098/_fake/inbound -d '{"from":5550001,"latitude":-34.6037,"longitude":-58.3816,"place":"Obelisco"}'
-//	curl localhost:9098/_fake/sent
+//	curl localhost:9098/_fake/sent   # with each message's edited text and whether it was deleted
+//	curl -X POST localhost:9098/_fake/edit -d '{"from":5550001,"message_id":3,"text":"Hola, perdón"}'   # the user edits
+//	curl -X POST localhost:9098/_fake/refuse -d '{"refuse":true}'   # edits and deletions fail (too old)
 //	curl -X POST localhost:9098/_fake/token -d '{"ok":false}'   # the token is revoked
 //	curl -X POST localhost:9098/_fake/webhook -d '{"moved":true}'   # someone moved the webhook
 //	curl -X POST localhost:9098/_fake/webhook -d '{"errors":true}'  # deliveries are failing
@@ -56,6 +58,8 @@ func main() {
 	mux.HandleFunc("POST /_fake/token", f.setToken)
 	mux.HandleFunc("GET /_fake/sent", f.sent)
 	mux.HandleFunc("POST /_fake/webhook", f.webhook)
+	mux.HandleFunc("POST /_fake/edit", f.edit)
+	mux.HandleFunc("POST /_fake/refuse", f.refuse)
 	mux.Handle("/", f.tg)
 
 	srv := &http.Server{Addr: *addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
@@ -155,8 +159,51 @@ func (f *fake) inbound(w http.ResponseWriter, r *http.Request) {
 			http.StatusConflict)
 		return
 	}
+	var sent struct {
+		Message struct {
+			MessageID int64 `json:"message_id"`
+		} `json:"message"`
+	}
+	_ = json.Unmarshal(update, &sent)
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{"omni_status": status, "message_id": sent.Message.MessageID})
+}
+
+// edit delivers an edited_message, as if the user changed one of their messages (spec 0055).
+func (f *fake) edit(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		From      int64  `json:"from"`
+		MessageID int64  `json:"message_id"`
+		Text      string `json:"text"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&b); err != nil || b.From <= 0 || b.MessageID <= 0 || b.Text == "" {
+		http.Error(w, `send {"from": 5550001, "message_id": 3, "text": "Hola, perdón"} (message_id from /_fake/inbound)`,
+			http.StatusBadRequest)
+		return
+	}
+	now := time.Now()
+	update := f.tg.EditedUpdate(telegramtest.From{ID: b.From, FirstName: "Contacto"}, b.MessageID, b.Text, now.Add(-time.Minute), now)
+	status, err := f.tg.Deliver(r.Context(), f.client, botID, update)
+	if err != nil {
+		http.Error(w, "omni has not registered a webhook yet: create the Telegram inbox first ("+err.Error()+")",
+			http.StatusConflict)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]any{"omni_status": status})
+}
+
+// refuse makes editMessageText and deleteMessage fail ({"refuse": true}) or work again.
+func (f *fake) refuse(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		Refuse bool `json:"refuse"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&b); err != nil {
+		http.Error(w, `send {"refuse": true} or {"refuse": false}`, http.StatusBadRequest)
+		return
+	}
+	f.tg.RefuseChanges(b.Refuse)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // setToken revokes the bot token ({"ok": false}) or accepts it again ({"ok": true}).
@@ -204,10 +251,20 @@ func (f *fake) sent(w http.ResponseWriter, _ *http.Request) {
 		ChatID    int64  `json:"chat_id"`
 		MessageID int64  `json:"message_id"`
 		Text      string `json:"text"`
+		// EditedTo is the newest text omni gave it (spec 0055); Deleted, whether omni took it back.
+		EditedTo string `json:"edited_to,omitempty"`
+		Deleted  bool   `json:"deleted,omitempty"`
 	}
+	edits := f.tg.Edits()
 	list := []out{}
 	for _, s := range f.tg.Sent() {
-		list = append(list, out{ChatID: s.ChatID, MessageID: s.MessageID, Text: s.Text})
+		o := out{ChatID: s.ChatID, MessageID: s.MessageID, Text: s.Text, Deleted: f.tg.Deleted(s.ChatID, s.MessageID)}
+		for _, e := range edits {
+			if e.ChatID == s.ChatID && e.MessageID == s.MessageID {
+				o.EditedTo = e.Text
+			}
+		}
+		list = append(list, o)
 	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(list)

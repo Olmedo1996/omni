@@ -123,6 +123,14 @@ func (Repo) ListByMessages(ctx context.Context, tenant uuid.UUID, messages []uui
 	return out, nil
 }
 
+// DeleteForMessage implements app.Repository.
+func (Repo) DeleteForMessage(ctx context.Context, tenant, message uuid.UUID) error {
+	_, err := run(ctx, "delete for message", func(ctx context.Context, q *sqlcgen.Queries) (int64, error) {
+		return q.DeleteForMessage(ctx, sqlcgen.DeleteForMessageParams{TenantID: tenant, MessageID: &message})
+	})
+	return err
+}
+
 // MarkReady implements app.Repository.
 func (Repo) MarkReady(ctx context.Context, tenant, id uuid.UUID, r app.Ready, now time.Time) (bool, error) {
 	n, err := run(ctx, "mark ready", func(ctx context.Context, q *sqlcgen.Queries) (int64, error) {

@@ -29,6 +29,9 @@ export interface Message {
   reactions: ApiReaction[];
   /** The message it answers (spec 0055), null for none. */
   quote: ApiQuote | null;
+  /** Spec 0055: changed after it was sent, or taken back. */
+  edited?: boolean;
+  deleted?: boolean;
   /** Only on the visitor's messages not yet stored. */
   local?: 'sending' | 'failed';
 }
@@ -63,6 +66,8 @@ export interface State {
   fieldErrors: Record<string, MessageKey>;
   /** Files attached to the message being written. */
   drafts: Draft[];
+  /** The message the visitor answers (spec 0055), shown over the composer. */
+  replyTo: Message | null;
 }
 
 export interface Socket {
@@ -96,7 +101,14 @@ function fromApi(m: ApiMessage): Message {
     files: Array.isArray(m.attachments) ? m.attachments : [],
     reactions: Array.isArray(m.reactions) ? m.reactions : [],
     quote: m.reply_to && typeof m.reply_to.available === 'boolean' ? m.reply_to : null,
+    edited: m.edited === true,
+    deleted: m.deleted === true,
   };
+}
+
+/** How a quote of the message reads (spec 0055): its first words, or nothing for files only. */
+function quoteOf(m: Message): ApiQuote {
+  return { available: true, message_id: m.id, from: m.from, excerpt: m.body.slice(0, 140) };
 }
 
 const FILE_ERRORS: Record<string, MessageKey> = {
@@ -155,6 +167,7 @@ export class Controller {
       error: null,
       fieldErrors: {},
       drafts: [],
+      replyTo: null,
     };
   }
 
@@ -220,6 +233,7 @@ export class Controller {
     this.urls.clear();
     this.set({
       drafts: [],
+      replyTo: null,
       config: m.config,
       visitor: m.visitor,
       locale,
@@ -291,20 +305,26 @@ export class Controller {
       createdAt: new Date().toISOString(),
       files: drafts.flatMap((d) => (d.file ? [d.file] : [])),
       reactions: [],
-      quote: null,
+      quote: this.state.replyTo ? quoteOf(this.state.replyTo) : null,
       local: 'sending',
     };
     this.known.add(id);
-    this.set({ messages: [...this.state.messages, local], error: null, screen: 'chat', drafts: [] });
+    this.set({ messages: [...this.state.messages, local], error: null, screen: 'chat', drafts: [], replyTo: null });
     this.stopTyping();
-    await this.deliver(id, body, local.files);
+    await this.deliver(id, body, local.files, local.quote?.message_id);
   }
 
   async retry(id: string) {
     const m = this.state.messages.find((x) => x.id === id && x.local === 'failed');
     if (!m) return;
     this.patchMessage(id, { local: 'sending' });
-    await this.deliver(id, m.body, m.files);
+    await this.deliver(id, m.body, m.files, m.quote?.message_id);
+  }
+
+  /** «Responder» on a message (spec 0055): the next message quotes it; null takes the quote away. */
+  quote(id: string | null) {
+    const m = id === null ? null : this.state.messages.find((x) => x.id === id && !x.local && !x.deleted);
+    this.set({ replyTo: m ?? null });
   }
 
   /** Uploads files the visitor picked, dropped or pasted; each one shows while it uploads. */
@@ -350,15 +370,14 @@ export class Controller {
     return url;
   }
 
-  private async deliver(id: string, body: string, files: ApiFile[]) {
+  private async deliver(id: string, body: string, files: ApiFile[], replyTo?: string) {
     try {
-      const sent = files.length
-        ? await this.api.send(
-            id,
-            body,
-            files.map((f) => f.id),
-          )
-        : await this.api.send(id, body);
+      const ids = files.map((f) => f.id);
+      const sent = replyTo
+        ? await this.api.send(id, body, ids.length ? ids : undefined, replyTo)
+        : ids.length
+          ? await this.api.send(id, body, ids)
+          : await this.api.send(id, body);
       if (!sent.message || !sent.conversation_id) {
         // The contact is blocked: the message is kept but goes nowhere; nothing is shown.
         this.patchMessage(id, { local: undefined });

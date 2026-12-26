@@ -172,13 +172,42 @@ LIMIT 1;
 
 -- name: MarkDeleted :one
 -- The contact deleted a message at the provider (spec 0051 §5.3): its text goes, and the
--- message stays as deleted. Only a message of the contact is ever marked.
+-- message stays as deleted. Only a message of the contact is ever marked. Its last text is
+-- kept for administrators in message_versions by the caller (spec 0055 §5).
 UPDATE messages SET body = '', content_type = 'deleted',
     location_latitude = NULL, location_longitude = NULL, location_name = NULL, location_address = NULL,
-    updated_at = @now
-WHERE tenant_id = @tenant_id AND connection_id = @connection_id AND provider_message_id = @provider_message_id
-  AND direction = 'incoming' AND content_type <> 'deleted'
+    deleted_at = @now::timestamptz, deleted_by_contact = true, updated_at = @now::timestamptz
+WHERE tenant_id = @tenant_id AND id = @id AND direction = 'incoming' AND deleted_at IS NULL
 RETURNING *;
+
+-- name: EditMessage :one
+-- A new text, if the message is still at the version the edit read and not deleted.
+UPDATE messages SET body = @body, format = @format, edit_version = edit_version + 1, edited_at = @now::timestamptz, updated_at = @now::timestamptz
+WHERE tenant_id = @tenant_id AND id = @id AND edit_version = @edit_version AND deleted_at IS NULL
+RETURNING *;
+
+-- name: DeleteMessageContent :one
+-- The team took the message back (spec 0055 §5): its text, place and earlier texts go, and
+-- it stays as deleted with who and when. The caller removes its files.
+UPDATE messages SET body = '', content_type = 'deleted',
+    location_latitude = NULL, location_longitude = NULL, location_name = NULL, location_address = NULL,
+    deleted_at = @now::timestamptz, deleted_by = sqlc.narg(deleted_by)::uuid, updated_at = @now::timestamptz
+WHERE tenant_id = @tenant_id AND id = @id AND deleted_at IS NULL
+RETURNING *;
+
+-- name: InsertMessageVersion :exec
+INSERT INTO message_versions (id, tenant_id, message_id, body, format, retracted, created_at)
+VALUES (@id, @tenant_id, @message_id, @body, @format, @retracted, @now);
+
+-- name: MessageVersions :many
+-- The earlier texts of a message, oldest first. Without admin, a text the contact took
+-- back is left out.
+SELECT id, body, format, retracted, created_at FROM message_versions
+WHERE tenant_id = @tenant_id AND message_id = @message_id AND (@admin::boolean OR NOT retracted)
+ORDER BY created_at, id;
+
+-- name: DeleteMessageVersions :exec
+DELETE FROM message_versions WHERE tenant_id = @tenant_id AND message_id = @message_id;
 
 -- name: QuotedMessages :many
 -- What the quotes of a page of messages show (spec 0055): who wrote the quoted message and

@@ -85,6 +85,26 @@ export class ReplyToNotFoundError extends Error {
   }
 }
 
+/** Why an edit or a deletion of a message was refused (spec 0055 §7). */
+export type MessageChangeReason =
+  | 'not_author'
+  | 'edit_unsupported'
+  | 'edit_expired'
+  | 'delete_unsupported'
+  | 'delete_expired'
+  | 'message_pending'
+  | 'change_rejected';
+
+/** An edit or a deletion of a message that did not happen: omni changed nothing. */
+export class MessageChangeError extends Error {
+  readonly reason: MessageChangeReason;
+  constructor(reason: MessageChangeReason) {
+    super(reason);
+    this.name = 'MessageChangeError';
+    this.reason = reason;
+  }
+}
+
 /** The contact has not written within the channel's window: only a template can go (422 reply_window_closed). */
 export class ReplyWindowClosedError extends Error {
   constructor() {

@@ -79,6 +79,8 @@ type ChannelCaps struct {
 	HumanAgentWindow time.Duration
 	// Quote: the contact sees which message a reply answers (spec 0055).
 	Quote bool
+	// Change is what the company may do to a message it already sent (spec 0055 §5).
+	Change domain.ChangeCaps
 }
 
 // HumanAgentInboxes is what an Inboxes may also answer: whether an inbox turned the human
@@ -298,10 +300,13 @@ type Deps struct {
 	Reactions    ReactionRepository
 	ReactionJobs ReactionEnqueuer
 	Reactor      Reactor
-	Publisher    Publisher
-	Inboxes      Inboxes
-	Contacts     Contacts
-	Teams        Teams // nil in processes that never list nor hand over (the worker)
+	// Changer edits and deletes sent messages at the provider (spec 0055); nil edits and
+	// deletes only where the channel is local.
+	Changer   MessageChanger
+	Publisher Publisher
+	Inboxes   Inboxes
+	Contacts  Contacts
+	Teams     Teams // nil in processes that never list nor hand over (the worker)
 	// Channels is nil in processes that never send nor show a conversation (the worker):
 	// then no channel has capabilities.
 	Channels Channels

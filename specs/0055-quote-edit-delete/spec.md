@@ -134,3 +134,11 @@ Ninguna.
 - Un mensaje al cliente que cita una nota responde 422 `reply_to_not_found`; el editor no la manda si la persona cambió de nota a mensaje.
 - El widget muestra las citas del equipo; que el visitante cite desde el widget queda para la segunda parte (la API pública ya acepta `reply_to_message_id`).
 
+
+## 17. Notas de implementación (PR2)
+- Editar y borrar llaman al canal en el momento, no con un trabajo en cola: primero una transacción valida, después la llamada al canal sin transacción abierta, y al final otra transacción bloquea el mensaje, revisa `edit_version` y guarda. Si el canal se niega, omni no cambia nada y responde 422 `change_rejected` (con el código del canal en `meta.code`).
+- Las rutas son `PATCH` y `DELETE /conversations/{id}/messages/{message_id}` y `GET .../versions`, dentro de la conversación, en lugar de `/messages/{id}`: así la visibilidad se revisa igual que para leer el hilo.
+- La edición es en el mismo globo (texto, Guardar, Cancelar, Escape) y no en el editor de abajo, para no pisar un borrador a medias.
+- Telegram recibe ediciones del cliente solo si el webhook pide `edited_message`. La revisión de conexión registra de nuevo los webhooks que no lo piden.
+- Un mensaje borrado vacía su texto y su lugar y elimina sus archivos (y lo que la IA leyó de ellos): ni la búsqueda, ni el resumen, ni la IA lo vuelven a ver. Lo que el contacto borró queda como versión «retirada», visible solo para administradores.
+- El visitante del chat web cita desde el widget con **Responder** debajo de cada mensaje.

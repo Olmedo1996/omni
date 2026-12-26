@@ -150,6 +150,9 @@ type Message struct {
 	Reactions []Reaction
 	// Quote is the message this one quotes (spec 0055), nil for none.
 	Quote *Quote
+	// Edited and Deleted: the text changed since it was sent, or the message was taken back
+	// and has no text nor files (spec 0055).
+	Edited, Deleted bool
 }
 
 // Quote is a quoted message as the visitor sees it: whose it is and the start of its text.

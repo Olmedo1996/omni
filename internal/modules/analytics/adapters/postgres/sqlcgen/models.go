@@ -821,6 +821,11 @@ type Message struct {
 	Format            string
 	ReplyToMessageID  *uuid.UUID
 	ReplyToProviderID *string
+	EditVersion       int32
+	EditedAt          *time.Time
+	DeletedAt         *time.Time
+	DeletedBy         *uuid.UUID
+	DeletedByContact  bool
 }
 
 type MessageEmail struct {
@@ -859,6 +864,16 @@ type MessageReaction struct {
 	Delivery       *string
 	FailureCode    *string
 	UpdatedAt      time.Time
+}
+
+type MessageVersion struct {
+	ID        uuid.UUID
+	TenantID  uuid.UUID
+	MessageID uuid.UUID
+	Body      string
+	Format    string
+	Retracted bool
+	CreatedAt time.Time
 }
 
 type MfaChallenge struct {

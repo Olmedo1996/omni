@@ -131,3 +131,14 @@ export function useMessageEmail(conversationId: string, messageId: string, enabl
     staleTime: Number.POSITIVE_INFINITY, // a stored mail never changes
   });
 }
+
+/** The earlier texts of a message (spec 0055), read when the person opens them. */
+export function useMessageVersions(conversationId: string, messageId: string, enabled: boolean) {
+  const c = useContainer();
+  return useQuery({
+    queryKey: [...CONVERSATIONS_KEY, 'versions', conversationId, messageId],
+    queryFn: () => c.conversations.messageVersions(conversationId, messageId),
+    enabled,
+    retry: false,
+  });
+}

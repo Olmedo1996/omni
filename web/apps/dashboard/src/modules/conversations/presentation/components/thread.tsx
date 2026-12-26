@@ -46,6 +46,7 @@ import { type ActivityNames, activityText } from '../view-models/activity';
 import { cx as cn } from '../view-models/classes';
 import { useDateText } from '../view-models/dates';
 import { LocationCard } from './location-card';
+import { ChangeButtons, EditBox, EditedMark, RetractedToggle, type ThreadChanges } from './message-changes';
 import { MessageFiles } from './message-files';
 import { Reactions } from './reactions';
 import { VirtualList } from './virtual-list';
@@ -156,14 +157,24 @@ const LABEL_WITH_FILES: ReadonlySet<ContentType> = new Set(['story_mention', 'st
  * What a message carries when it is not plain text (spec 0020): a label with its kind, for what
  * Omni does not draw itself (stickers, contacts, a template, or a file the backend did not list).
  */
-function ContentLabel({ m }: { m: Message }) {
+function ContentLabel({ m, people, me }: { m: Message; people?: ReadonlyMap<string, string>; me?: string | null }) {
   const { t } = useTranslation();
   const Icon = CONTENT_ICONS[m.contentType];
   if (!Icon) return null;
-  const label =
+  let label: string =
     m.contentType === 'template'
       ? t('conversations.content.templateNamed', { name: m.templateName ?? '' })
       : t(`conversations.content.${m.contentType as Exclude<ContentType, 'text' | 'template'>}`);
+  // Taken back by the team (spec 0055): who did it, as the thread names people.
+  if (m.contentType === 'deleted' && !m.deletedByContact && m.direction === 'outgoing') {
+    const by = m.deletedBy ?? null;
+    label =
+      by !== null && by === me
+        ? t('conversations.changes.deletedByYou')
+        : by !== null && people?.get(by)
+          ? t('conversations.changes.deletedBy', { name: people.get(by) })
+          : t('conversations.changes.deletedByTeam');
+  }
   return (
     <span className="mb-1 flex items-center gap-1 text-xs font-medium opacity-80">
       <Icon className="size-3" aria-hidden="true" />
@@ -397,6 +408,8 @@ interface MessageActions {
   onReply?: (m: Message) => void;
   /** Brings a quoted message into view. */
   onJump: (id: string) => void;
+  /** Editar and Borrar (spec 0055); absent hides them. */
+  changes?: ThreadChanges;
 }
 
 /** Reactions in the thread (spec 0045): the page decides what a reaction to each message is. */
@@ -488,6 +501,11 @@ function Bubble({
   const who = senderName(t, m, files.people, me);
   const hasText = m.body.trim() !== '' && !m.location;
   const time = new Intl.DateTimeFormat(i18n.language, { hour: 'numeric', minute: '2-digit' }).format(m.createdAt);
+  const [editing, setEditing] = useState(false);
+  const deleted = Boolean(m.deletedAt) || m.contentType === 'deleted';
+  const changes = actions.changes;
+  const changeable = !deleted && changes !== undefined && (changes.canEdit(m) || changes.canDelete(m));
+  const replyable = !deleted && actions.onReply !== undefined;
   return (
     <div
       className={cn(
@@ -543,7 +561,7 @@ function Bubble({
           ) : null}
           <EmailHeader m={m} />
           {(m.attachments.length === 0 && !m.location) || LABEL_WITH_FILES.has(m.contentType) ? (
-            <ContentLabel m={m} />
+            <ContentLabel m={m} people={files.people} me={me} />
           ) : null}
           <MessageFiles
             files={m.attachments}
@@ -553,21 +571,26 @@ function Bubble({
           />
           {m.location ? (
             <LocationCard location={m.location} tilesUrl={files.tilesUrl} />
+          ) : editing && changes ? (
+            <EditBox m={m} onSave={(body) => changes.onEdit(m, body)} onCancel={() => setEditing(false)} />
           ) : (
             // The body of a location is only its name and address as text: the card already shows them.
             <Body m={m} people={files.people} />
           )}
+          {m.deletedByContact && changes?.seesRetracted && changes.versions ? (
+            <RetractedToggle m={m} render={changes.versions} />
+          ) : null}
           {m.contentType === 'unsupported' ? (
             <span className="block text-xs opacity-80">{t('conversations.content.unsupportedHelp')}</span>
           ) : null}
           <EmailOriginalToggle m={m} render={files.emailOriginal} />
         </div>
-        {hasText || actions.onReply ? (
+        {(hasText || replyable || changeable) && !editing ? (
           <fieldset
             aria-label={t('conversations.thread.messageActions')}
             className="m-0 flex shrink-0 gap-0.5 border-0 p-0 opacity-0 transition-opacity group-hover/msg:opacity-100 focus-within:opacity-100"
           >
-            {actions.onReply ? (
+            {replyable ? (
               <Button
                 type="button"
                 variant="ghost"
@@ -606,6 +629,9 @@ function Bubble({
                 <BookmarkPlusIcon aria-hidden="true" />
               </Button>
             ) : null}
+            {changeable && changes ? (
+              <ChangeButtons m={m} changes={changes} onStartEdit={() => setEditing(true)} />
+            ) : null}
           </fieldset>
         ) : null}
       </div>
@@ -621,6 +647,7 @@ function Bubble({
         <time dateTime={m.createdAt.toISOString()} title={date(m.createdAt)}>
           {time}
         </time>
+        <EditedMark m={m} render={changes?.versions} />
         <Delivery m={m} />
       </span>
     </div>
@@ -651,6 +678,7 @@ export function Thread({
   reactions,
   onReply,
   fileExtra,
+  changes,
 }: {
   messages: readonly Message[];
   loading: boolean;
@@ -683,6 +711,8 @@ export function Thread({
   onReply?: (m: Message) => void;
   /** Drawn under a ready audio or image: what the AI read from it (spec 0054). */
   fileExtra?: (file: Attachment) => ReactNode;
+  /** Editing and deleting messages (spec 0055); absent hides both. */
+  changes?: ThreadChanges;
 }) {
   const { t } = useTranslation();
   const dayLabel = useDayLabel();
@@ -714,6 +744,7 @@ export function Thread({
     reactions,
     onReply,
     onJump: (id) => setJump({ id, at: Date.now() }),
+    changes,
   };
   const names: ActivityNames = { people, teams, me };
   const items = useMemo(

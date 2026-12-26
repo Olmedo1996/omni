@@ -79,6 +79,9 @@ type messageJSON struct {
 	Reactions []reactionJSON `json:"reactions"`
 	// ReplyTo is the message this one quotes (spec 0055), absent for none.
 	ReplyTo *quoteJSON `json:"reply_to,omitempty"`
+	// Edited and Deleted (spec 0055): a deleted message has no text nor files.
+	Edited  bool `json:"edited,omitempty"`
+	Deleted bool `json:"deleted,omitempty"`
 }
 
 type quoteJSON struct {
@@ -163,6 +166,7 @@ func toMessage(m app.Message, names map[uuid.UUID]string) messageJSON {
 	out := messageJSON{
 		ID: m.ID, Seq: m.Seq, From: "agent", Body: m.Body, Status: m.Delivery, CreatedAt: m.CreatedAt.UTC(),
 		Attachments: make([]fileJSON, 0, len(m.Attachments)), Reactions: make([]reactionJSON, 0, len(m.Reactions)),
+		Edited: m.Edited, Deleted: m.Deleted,
 	}
 	for _, r := range m.Reactions {
 		from := "agent"

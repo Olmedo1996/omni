@@ -178,6 +178,22 @@ ChannelFeatures:
       type: integer
       description: Spec 0045. How many days old a message of the contact can be to take a reaction; absent when unlimited.
       x-omitempty: true
+    edit:
+      type: boolean
+      description: >-
+        Spec 0055. The company may change the text of a message it sent, and the contact sees the change. Absent on
+        other channels. Notes are always editable by their author.
+      x-omitempty: true
+    delete:
+      type: boolean
+      description: >-
+        Spec 0055. The company may take back a message it sent, and the contact stops seeing it. Absent on other
+        channels. Notes can always be deleted.
+      x-omitempty: true
+    edit_window_hours:
+      type: integer
+      description: Spec 0055. How many hours after sending a message can still be edited or deleted; absent when unlimited.
+      x-omitempty: true
 ReplyWindow:
   type: object
   description: >-
@@ -407,7 +423,7 @@ BodyFormat:
     it is sent. A template is always text.
 Message:
   type: object
-  required: [id, conversation_id, seq, direction, kind, body, format, sender_type, delivery_status, created_at, content_type]
+  required: [id, conversation_id, seq, direction, kind, body, format, sender_type, delivery_status, created_at, content_type, edit_version]
   properties:
     format:
       $ref: '#/BodyFormat'
@@ -497,9 +513,80 @@ Message:
       nullable: true
       x-omitempty: true
       description: Spec 0055. The message this one quotes; absent when it quotes none.
+    edit_version:
+      type: integer
+      format: int32
+      minimum: 1
+      description: Spec 0055. Counts the edits (1 when never edited); PATCH names the one it read.
+    edited_at:
+      type: string
+      format: date-time
+      nullable: true
+      x-omitempty: true
+      description: Spec 0055. When the text last changed; GET .../versions has the earlier ones.
+    deleted_at:
+      type: string
+      format: date-time
+      nullable: true
+      x-omitempty: true
+      description: >-
+        Spec 0055. When the message was taken back: its text and files are gone and content_type is deleted.
+    deleted_by:
+      type: string
+      format: uuid
+      nullable: true
+      x-omitempty: true
+      description: Spec 0055. The person of the team who deleted it; absent when the contact did or the person was removed.
+    deleted_by_contact:
+      type: boolean
+      x-omitempty: true
+      description: Spec 0055. The contact deleted it at the channel; an administrator can still read what it said.
     created_at:
       type: string
       format: date-time
+EditMessageRequest:
+  type: object
+  additionalProperties: false
+  required: [body, edit_version]
+  properties:
+    body:
+      type: string
+      minLength: 1
+      maxLength: 20000
+    format:
+      $ref: '#/BodyFormat'
+    edit_version:
+      type: integer
+      format: int32
+      minimum: 1
+      description: The edit_version of the message as the person read it; another one is 409 version_conflict.
+MessageVersion:
+  type: object
+  required: [id, body, format, retracted, created_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    body:
+      type: string
+    format:
+      $ref: '#/BodyFormat'
+    retracted:
+      type: boolean
+      description: The text the contact took back; only administrators get it.
+    created_at:
+      type: string
+      format: date-time
+      description: When this text stopped being the current one.
+MessageVersions:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      description: The earlier texts, oldest first.
+      items:
+        $ref: '#/MessageVersion'
 MessageQuote:
   type: object
   description: >-

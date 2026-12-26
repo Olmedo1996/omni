@@ -277,6 +277,9 @@ func (s conversationSink) Accept(ctx context.Context, a channels.Accepted) error
 			return channels.ErrNotYet
 		}
 		return err
+	case channels.KindEdit:
+		// The contact changed a message (spec 0055 §5); one omni does not have is dropped.
+		return s.conversations.ApplyIncomingEdit(ctx, a.ConnectionID, a.Event.MessageID, a.Event.Text)
 	case channels.KindReaction:
 		// A reaction to a message omni does not have is dropped (spec 0045 §4).
 		_, err := s.conversations.ContactReact(ctx, a.ConnectionID, a.ContactID, a.Event.MessageID, a.Event.Text, a.Event.OccurredAt)

@@ -94,14 +94,23 @@ function Bubble({ m }: { m: Message }) {
           )}
         </div>
       )}
-      <Files files={m.files} />
-      {(m.body || m.files.length === 0) && (
-        <div class="bubble">
+      {m.deleted ? (
+        <div class="bubble deleted">
           <span class="sr-only">{`${who}: `}</span>
-          {m.body}
+          {t('chat.deleted')}
         </div>
+      ) : (
+        <>
+          <Files files={m.files} />
+          {(m.body || m.files.length === 0) && (
+            <div class="bubble">
+              <span class="sr-only">{`${who}: `}</span>
+              {m.body}
+            </div>
+          )}
+          <Reactions m={m} />
+        </>
       )}
-      <Reactions m={m} />
       <div class="msg-meta">
         {m.local === 'sending' && <span>{t('chat.sending')}</span>}
         {m.local === 'failed' && (
@@ -113,6 +122,12 @@ function Bubble({ m }: { m: Message }) {
           </>
         )}
         {!m.local && <time dateTime={m.createdAt}>{time(s.locale, m.createdAt)}</time>}
+        {m.edited && !m.deleted && <span>{t('chat.edited')}</span>}
+        {!m.local && !m.deleted && !s.blocked && (
+          <button type="button" class="link" onClick={() => c.quote(m.id)}>
+            {t('chat.reply')}
+          </button>
+        )}
       </div>
     </li>
   );
@@ -192,6 +207,18 @@ function Composer() {
         c.attach([...(e.dataTransfer?.files ?? [])]);
       }}
     >
+      {s.replyTo && (
+        <div class="replying">
+          <span>
+            {t('chat.replyingTo', {
+              name: s.replyTo.from === 'visitor' ? t('chat.you') : s.replyTo.senderName || t('chat.agent'),
+            })}
+          </span>
+          <button type="button" class="link" aria-label={t('chat.cancelReply')} onClick={() => c.quote(null)}>
+            ×
+          </button>
+        </div>
+      )}
       <Drafts />
       {files && (
         <>

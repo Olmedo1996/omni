@@ -1,6 +1,7 @@
 // Package telegramtest is a fake of the Telegram Bot API for tests and local trials (spec
 // 0021 §11): the methods omni calls (getMe, setWebhook, getWebhookInfo, sendMessage,
-// getFile and the file downloads, sendPhoto and the other file sends) and
+// getFile and the file downloads, sendPhoto and the other file sends, editMessageText,
+// deleteMessage) and
 // the updates Telegram posts to a registered webhook with its secret header. It keeps
 // everything in memory and is safe for concurrent use. Never use it against real data.
 package telegramtest
@@ -92,6 +93,17 @@ type Telegram struct {
 	// setMessageReaction answer 400 REACTION_INVALID.
 	reactions      map[string]string
 	refuseReaction bool
+	// Spec 0055: edits and deletions of the bot's messages; refuseChange makes both answer
+	// 400 as Telegram does for a message too old.
+	edits        []Edit
+	deleted      map[string]bool
+	refuseChange bool
+}
+
+// Edit is one editMessageText the fake accepted.
+type Edit struct {
+	ChatID, MessageID int64
+	Text, ParseMode   string
 }
 
 // New returns a fake that knows the given bots.
@@ -248,6 +260,10 @@ func (t *Telegram) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		t.send(w, bot, body)
 	case "setMessageReaction":
 		t.setReaction(w, body)
+	case "editMessageText":
+		t.edit(w, body)
+	case "deleteMessage":
+		t.remove(w, body)
 	case "getFile":
 		var id string
 		_ = json.Unmarshal(body["file_id"], &id)
@@ -415,6 +431,110 @@ func (t *Telegram) send(w http.ResponseWriter, bot Bot, body map[string]json.Raw
 		"chat":       map[string]any{"id": s.ChatID, "type": "private"},
 		"text":       s.Text,
 	})
+}
+
+// Edits returns the edits the fake accepted, oldest first.
+func (t *Telegram) Edits() []Edit {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return append([]Edit(nil), t.edits...)
+}
+
+// Deleted reports whether the bot deleted a message of a chat.
+func (t *Telegram) Deleted(chatID, messageID int64) bool {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.deleted[strconv.FormatInt(chatID, 10)+":"+strconv.FormatInt(messageID, 10)]
+}
+
+// RefuseChanges makes editMessageText and deleteMessage fail as Telegram does for a message
+// that can no longer be changed.
+func (t *Telegram) RefuseChanges(refuse bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.refuseChange = refuse
+}
+
+// sentText is the text the bot last gave a message it sent, and whether the fake knows it.
+func (t *Telegram) sentText(chat, msg int64) (string, bool) {
+	text, found := "", false
+	for _, s := range t.sent {
+		if s.ChatID == chat && s.MessageID == msg {
+			text, found = s.Text, true
+		}
+	}
+	for _, e := range t.edits {
+		if e.ChatID == chat && e.MessageID == msg {
+			text = e.Text
+		}
+	}
+	return text, found
+}
+
+func (t *Telegram) edit(w http.ResponseWriter, body map[string]json.RawMessage) {
+	var e Edit
+	if json.Unmarshal(body["chat_id"], &e.ChatID) != nil || json.Unmarshal(body["message_id"], &e.MessageID) != nil ||
+		json.Unmarshal(body["text"], &e.Text) != nil || e.Text == "" {
+		writeError(w, http.StatusBadRequest, "Bad Request: message text is empty")
+		return
+	}
+	_ = json.Unmarshal(body["parse_mode"], &e.ParseMode)
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	key := strconv.FormatInt(e.ChatID, 10) + ":" + strconv.FormatInt(e.MessageID, 10)
+	current, found := t.sentText(e.ChatID, e.MessageID)
+	switch {
+	case t.refuseChange:
+		writeError(w, http.StatusBadRequest, "Bad Request: message can't be edited")
+	case !found || t.deleted[key]:
+		writeError(w, http.StatusBadRequest, "Bad Request: message to edit not found")
+	case current == e.Text:
+		writeError(w, http.StatusBadRequest, "Bad Request: message is not modified: specified new message content and reply markup are exactly the same as a current content and reply markup of the message")
+	default:
+		t.edits = append(t.edits, e)
+		writeResult(w, map[string]any{"message_id": e.MessageID, "chat": map[string]any{"id": e.ChatID, "type": "private"}, "text": e.Text})
+	}
+}
+
+func (t *Telegram) remove(w http.ResponseWriter, body map[string]json.RawMessage) {
+	var chat, msg int64
+	if json.Unmarshal(body["chat_id"], &chat) != nil || json.Unmarshal(body["message_id"], &msg) != nil {
+		writeError(w, http.StatusBadRequest, "Bad Request: invalid message")
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	key := strconv.FormatInt(chat, 10) + ":" + strconv.FormatInt(msg, 10)
+	_, found := t.sentText(chat, msg)
+	switch {
+	case t.refuseChange:
+		writeError(w, http.StatusBadRequest, "Bad Request: message can't be deleted")
+	case !found || t.deleted[key]:
+		writeError(w, http.StatusBadRequest, "Bad Request: message to delete not found")
+	default:
+		if t.deleted == nil {
+			t.deleted = map[string]bool{}
+		}
+		t.deleted[key] = true
+		writeResult(w, true)
+	}
+}
+
+// EditedUpdate builds the update of a user's new text for one of its private messages.
+func (t *Telegram) EditedUpdate(from From, messageID int64, text string, sentAt, editedAt time.Time) []byte {
+	t.mu.Lock()
+	t.nextUpd++
+	upd := t.nextUpd
+	t.mu.Unlock()
+	b, _ := json.Marshal(map[string]any{"update_id": upd, "edited_message": map[string]any{
+		"message_id": messageID,
+		"from":       map[string]any{"id": from.ID, "is_bot": false, "first_name": from.FirstName},
+		"chat":       map[string]any{"id": from.ID, "type": "private", "first_name": from.FirstName},
+		"date":       sentAt.Unix(),
+		"edit_date":  editedAt.Unix(),
+		"text":       text,
+	}})
+	return b
 }
 
 // Reaction returns the bot's reaction to a message of a chat ("" if none).

@@ -14,7 +14,8 @@
 // The AI (spec 0040) loads with its settings page and the inbox, and the knowledge base (spec
 // 0041) with its own page, and the API keys (spec 0043) with the integrations page, and the
 // audit log (spec 0050) with its settings page, and reminders (spec 0052) with the conversation
-// panel and their own page, and custom roles (spec 0056) with the roles and members pages.
+// panel and their own page, editing and deleting messages (spec 0055) with the inbox, and
+// custom roles (spec 0056) with the roles and members pages.
 // 0041) with its own page. Satisfaction surveys (spec 0042) load with the inbox settings, the
 // reports, the conversation and the public survey page.
 // The page imports `loadLazyTexts` from this file's module and calls it at module level, so
@@ -35,6 +36,7 @@ import { email as enEmail } from './locales/en/email';
 import { inboxHealth as enInboxHealth } from './locales/en/inbox-health';
 import { inboxes as enInboxes } from './locales/en/inboxes';
 import { knowledge as enKnowledge } from './locales/en/knowledge';
+import { messageChanges as enMessageChanges } from './locales/en/message-changes';
 import { mfa as enMfa } from './locales/en/mfa';
 import { notifications as enNotifications } from './locales/en/notifications';
 import { pwa as enPwa } from './locales/en/pwa';
@@ -61,6 +63,7 @@ import { email as esEmail } from './locales/es/email';
 import { inboxHealth as esInboxHealth } from './locales/es/inbox-health';
 import { inboxes as esInboxes } from './locales/es/inboxes';
 import { knowledge as esKnowledge } from './locales/es/knowledge';
+import { messageChanges as esMessageChanges } from './locales/es/message-changes';
 import { mfa as esMfa } from './locales/es/mfa';
 import { notifications as esNotifications } from './locales/es/notifications';
 import { pwa as esPwa } from './locales/es/pwa';
@@ -102,6 +105,8 @@ export const lazyTexts = {
     apikeys: esApikeys,
     audit: esAudit,
     reminders: esReminders,
+    // Merged into `conversations`: editing and deleting messages (spec 0055) load with the inbox.
+    conversations: esMessageChanges,
     roles: esRoles,
   },
   en: {
@@ -130,6 +135,7 @@ export const lazyTexts = {
     apikeys: enApikeys,
     audit: enAudit,
     reminders: enReminders,
+    conversations: enMessageChanges,
     roles: enRoles,
   },
 };

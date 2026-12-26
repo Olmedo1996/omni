@@ -280,6 +280,29 @@ describe('Controller', () => {
     expect(c.state.drafts).toEqual([]);
   });
 
+  it('quotes a message, sends it with the quote, and shows edited and deleted messages (spec 0055)', async () => {
+    const { c, api, init } = setup();
+    api.thread.mockResolvedValue(
+      thread([
+        { ...message(1, 'agent', 'Sale mañana'), edited: true },
+        { ...message(2, 'agent', ''), deleted: true },
+      ]),
+    );
+    await init({}, { has_conversation: true });
+    await vi.waitFor(() => expect(c.state.messages).toHaveLength(2));
+    expect(c.state.messages.map((m) => [m.edited, m.deleted])).toEqual([
+      [true, false],
+      [false, true],
+    ]);
+    c.quote('id-2');
+    expect(c.state.replyTo).toBeNull();
+    c.quote('id-1');
+    expect(c.state.replyTo?.id).toBe('id-1');
+    await c.send('¿A qué hora?');
+    expect(api.send).toHaveBeenCalledWith('local-1', '¿A qué hora?', undefined, 'id-1');
+    expect(c.state.replyTo).toBeNull();
+  });
+
   it('takes no files when the widget does not allow them, and says so when the server refuses', async () => {
     const { c, api, init } = setup();
     await init();

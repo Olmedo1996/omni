@@ -7,7 +7,9 @@ import type {
   EmailBody,
   FileSettings,
   Message,
+  MessageEdit,
   MessagePage,
+  MessageVersion,
   OutgoingMessage,
   Priority,
   ResolveValue,
@@ -59,6 +61,12 @@ export interface ConversationsApiPort {
   setTyping(id: string, typing: boolean): Promise<void>;
   /** Puts, changes or removes (emoji "") the person's reaction to a message (spec 0045); the message's reactions. */
   setReaction(id: string, messageId: string, emoji: string): Promise<Reaction[]>;
+  /** Spec 0055. A new text for a message or note; the message as it is now. */
+  editMessage(id: string, messageId: string, edit: MessageEdit): Promise<Message>;
+  /** Spec 0055. Takes a message or note back; deleting it again changes nothing. */
+  deleteMessage(id: string, messageId: string): Promise<void>;
+  /** Spec 0055. The earlier texts of a message, oldest first. */
+  messageVersions(id: string, messageId: string): Promise<MessageVersion[]>;
   setPriority(id: string, priority: Priority, version: number): Promise<Conversation>;
   /** The tags become exactly this set; no version involved. */
   setTags(id: string, tags: string[]): Promise<Conversation>;

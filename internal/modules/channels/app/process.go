@@ -53,7 +53,7 @@ func (s *Service) Process(ctx context.Context, tenantID, receiptID uuid.UUID) er
 
 func (s *Service) decide(ctx context.Context, r Receipt) (status, outcome string, err error) {
 	switch r.Kind {
-	case domain.KindMessage, domain.KindStatus, domain.KindReaction, domain.KindEcho:
+	case domain.KindMessage, domain.KindStatus, domain.KindReaction, domain.KindEcho, domain.KindEdit:
 		// An echo is a message the account sent: the copy of one of omni's, or one written
 		// in the provider's own app (spec 0051 §5.4). The Sink tells them apart.
 	default:

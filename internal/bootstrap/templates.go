@@ -49,6 +49,7 @@ func (c conversationChannels) Capabilities(provider string) conversations.Channe
 		FileFits: caps.FileFits, MaxDownloadBytes: caps.MaxDownloadBytes, Email: caps.Email,
 		Reactions: caps.Reactions, ReactionsLocal: caps.ReactionsLocal, ReactionMaxAge: caps.ReactionMaxAge,
 		HumanAgentWindow: caps.HumanAgentWindow, Quote: caps.Quote,
+		Change: conversations.ChangeCaps{Edit: caps.Edit, Delete: caps.Delete, Window: caps.EditWindow, Local: caps.ChangesLocal},
 	}
 }
 

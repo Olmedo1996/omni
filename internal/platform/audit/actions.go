@@ -20,6 +20,7 @@ const (
 	TargetHelpCenter = "help_center"
 	TargetContact    = "contact"
 	TargetBulk       = "bulk_operation"
+	TargetMessage    = "message"
 	TargetRole       = "role"
 )
 
@@ -107,4 +108,7 @@ var Actions = map[string]string{
 	"contact.merge_undone": TargetContact,
 
 	"bulk.applied": TargetBulk,
+
+	"message.edited":  TargetMessage,
+	"message.deleted": TargetMessage,
 }

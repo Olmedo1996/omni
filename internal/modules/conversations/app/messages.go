@@ -47,8 +47,18 @@ type MessageRepository interface {
 	// when the message is not unsupported.
 	ReplaceUnsupported(ctx context.Context, id uuid.UUID, body, contentType string, loc *domain.Location, now time.Time) (domain.Message, bool, error)
 	// MarkDeleted empties a message of the contact the provider says was deleted; false when
-	// there is none, or it was already marked.
-	MarkDeleted(ctx context.Context, connection uuid.UUID, providerID string, now time.Time) (domain.Message, bool, error)
+	// it is not the contact's, or it was already marked.
+	MarkDeleted(ctx context.Context, id uuid.UUID, now time.Time) (domain.Message, bool, error)
+	// Spec 0055. Lock holds a message for an edit or a deletion. Edit stores a new text when
+	// the message is still at version (domain.ErrVersionConflict otherwise). DeleteContent
+	// empties a message the team took back and drops its earlier texts; false when it was
+	// already deleted. InsertVersion keeps an earlier text; Versions lists them, oldest first,
+	// leaving out a text the contact took back unless admin.
+	Lock(ctx context.Context, id uuid.UUID) (domain.Message, error)
+	Edit(ctx context.Context, id uuid.UUID, version int32, body string, format domain.BodyFormat, now time.Time) (domain.Message, error)
+	DeleteContent(ctx context.Context, id uuid.UUID, by *uuid.UUID, now time.Time) (domain.Message, bool, error)
+	InsertVersion(ctx context.Context, message uuid.UUID, v domain.Version) error
+	Versions(ctx context.Context, message uuid.UUID, admin bool) ([]domain.Version, error)
 	// SetContentType changes what a message holds (an outgoing message takes the kind of its first file).
 	SetContentType(ctx context.Context, id uuid.UUID, contentType string, now time.Time) error
 	// InsertEmail stores the mail side of a message (spec 0035); a repeat changes nothing.

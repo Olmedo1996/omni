@@ -58,6 +58,8 @@ func (Adapter) Receive(credentials map[string]string, header http.Header, body [
 type Update struct {
 	UpdateID int64    `json:"update_id"`
 	Message  *Message `json:"message,omitempty"`
+	// EditedMessage: the person changed the text or caption of a message (spec 0055).
+	EditedMessage *Message `json:"edited_message,omitempty"`
 	// MessageReaction: a person changed its reactions to a message (spec 0045).
 	MessageReaction *MessageReaction `json:"message_reaction,omitempty"`
 }
@@ -85,12 +87,14 @@ type Chat struct {
 
 // Message is the part of a Bot API Message omni reads.
 type Message struct {
-	MessageID int64  `json:"message_id"`
-	From      *User  `json:"from,omitempty"`
-	Chat      Chat   `json:"chat"`
-	Date      int64  `json:"date"`
-	Text      string `json:"text,omitempty"`
-	Caption   string `json:"caption,omitempty"`
+	MessageID int64 `json:"message_id"`
+	From      *User `json:"from,omitempty"`
+	Chat      Chat  `json:"chat"`
+	Date      int64 `json:"date"`
+	// EditDate is when an edited message last changed (edited_message only).
+	EditDate int64  `json:"edit_date,omitempty"`
+	Text     string `json:"text,omitempty"`
+	Caption  string `json:"caption,omitempty"`
 	// ReplyToMessage is the message this one answers (spec 0055); only its id is read.
 	ReplyToMessage *struct {
 		MessageID int64 `json:"message_id"`
@@ -161,8 +165,8 @@ func largest(sizes []file) *file {
 	return best
 }
 
-// Parse turns one update into events. Only "message" and "message_reaction" updates of
-// private chats become an event; everything else (groups, channels, edits, service-only messages without a sender)
+// Parse turns one update into events. Only "message", "edited_message" and "message_reaction"
+// updates of private chats become an event; everything else (groups, channels, service-only messages without a sender)
 // is counted and dropped. A body that is not an update is malformed.
 func Parse(body []byte) ([]channels.InboundEvent, error) {
 	var u Update
@@ -176,6 +180,15 @@ func Parse(body []byte) ([]channels.InboundEvent, error) {
 			return nil, nil
 		}
 		count("reaction")
+		return []channels.InboundEvent{ev}, nil
+	}
+	if e := u.EditedMessage; e != nil && u.Message == nil {
+		ev, ok := editEvent(*e)
+		if !ok {
+			count("dropped")
+			return nil, nil
+		}
+		count("edit")
 		return []channels.InboundEvent{ev}, nil
 	}
 	if u.Message == nil {
@@ -214,6 +227,36 @@ func messageEvent(m Message) (channels.InboundEvent, bool) {
 		ev.ReplyTo = MessageRef(m.Chat.ID, r.MessageID)
 	}
 	ev.Text = clip(ev.Text, MaxText)
+	if ev.Validate() != nil {
+		return channels.InboundEvent{}, false
+	}
+	return ev, true
+}
+
+// editEvent is the contact's new text of a message of its private chat (spec 0055): only
+// the text or the caption is taken, and each change of it is its own receipt.
+func editEvent(m Message) (channels.InboundEvent, bool) {
+	if m.Chat.Type != "private" || m.From == nil || m.From.IsBot || m.From.ID <= 0 || m.MessageID <= 0 || m.EditDate <= 0 {
+		return channels.InboundEvent{}, false
+	}
+	text := m.Text
+	if text == "" {
+		text = m.Caption
+	}
+	text = clip(text, MaxText)
+	if strings.TrimSpace(text) == "" {
+		return channels.InboundEvent{}, false
+	}
+	ref := MessageRef(m.Chat.ID, m.MessageID)
+	ev := channels.InboundEvent{
+		EventID:     ref + ":edit:" + itoa(m.EditDate),
+		Kind:        channels.KindEdit,
+		ContactRef:  itoa(m.From.ID),
+		ContactName: contactName(*m.From),
+		MessageID:   ref,
+		Text:        text,
+		OccurredAt:  time.Unix(m.EditDate, 0).UTC(),
+	}
 	if ev.Validate() != nil {
 		return channels.InboundEvent{}, false
 	}

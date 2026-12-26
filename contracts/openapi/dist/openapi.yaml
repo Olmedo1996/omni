@@ -5297,6 +5297,126 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/conversations/{id}/messages/{message_id}:
+    patch:
+      operationId: editConversationMessage
+      summary: Edit a message
+      description: Spec 0055. Permission conversations.write. Changes the text of the person's own note, or of a message they sent in a channel that edits (channel.edit), first at the channel. The earlier text is kept (GET .../versions). 403 not_author; 409 version_conflict when the message changed since it was read; 422 edit_unsupported (channel, files, template, not plain text), edit_expired, message_pending or change_rejected (the channel refused, with its code); 503 provider_unavailable.
+      tags:
+        - conversations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: message_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditMessageRequest'
+      responses:
+        '200':
+          description: The message with its new text.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Message'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: deleteConversationMessage
+      summary: Delete a message
+      description: 'Spec 0055. Permission conversations.write. Takes back a note, or a message sent in a channel that deletes (channel.delete), first at the channel: its author, or an administrator. Its text and files go and it stays as deleted; deleting it again changes nothing. 403 not_author; 422 delete_unsupported, delete_expired, message_pending or change_rejected; 503 provider_unavailable.'
+      tags:
+        - conversations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: message_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: The message is deleted.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/conversations/{id}/messages/{message_id}/versions:
+    get:
+      operationId: listConversationMessageVersions
+      summary: Earlier texts of a message
+      description: Spec 0055. Permission conversations.read. The earlier texts of an edited message, oldest first. What the contact took back (retracted) only comes to administrators.
+      tags:
+        - conversations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: message_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The earlier texts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageVersions'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/conversations/{id}/messages/{message_id}/reaction:
     put:
       operationId: setConversationMessageReaction
@@ -14235,6 +14355,7 @@ components:
         - delivery_status
         - created_at
         - content_type
+        - edit_version
       properties:
         format:
           $ref: '#/components/schemas/BodyFormat'
@@ -14355,6 +14476,33 @@ components:
           nullable: true
           x-omitempty: true
           description: Spec 0055. The message this one quotes; absent when it quotes none.
+        edit_version:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Spec 0055. Counts the edits (1 when never edited); PATCH names the one it read.
+        edited_at:
+          type: string
+          format: date-time
+          nullable: true
+          x-omitempty: true
+          description: Spec 0055. When the text last changed; GET .../versions has the earlier ones.
+        deleted_at:
+          type: string
+          format: date-time
+          nullable: true
+          x-omitempty: true
+          description: 'Spec 0055. When the message was taken back: its text and files are gone and content_type is deleted.'
+        deleted_by:
+          type: string
+          format: uuid
+          nullable: true
+          x-omitempty: true
+          description: Spec 0055. The person of the team who deleted it; absent when the contact did or the person was removed.
+        deleted_by_contact:
+          type: boolean
+          x-omitempty: true
+          description: Spec 0055. The contact deleted it at the channel; an administrator can still read what it said.
         created_at:
           type: string
           format: date-time
@@ -17668,6 +17816,18 @@ components:
           type: integer
           description: Spec 0045. How many days old a message of the contact can be to take a reaction; absent when unlimited.
           x-omitempty: true
+        edit:
+          type: boolean
+          description: Spec 0055. The company may change the text of a message it sent, and the contact sees the change. Absent on other channels. Notes are always editable by their author.
+          x-omitempty: true
+        delete:
+          type: boolean
+          description: Spec 0055. The company may take back a message it sent, and the contact stops seeing it. Absent on other channels. Notes can always be deleted.
+          x-omitempty: true
+        edit_window_hours:
+          type: integer
+          description: Spec 0055. How many hours after sending a message can still be edited or deleted; absent when unlimited.
+          x-omitempty: true
     WidgetVisitor:
       type: object
       description: Spec 0028. The web widget visitor of the conversation's contact. Only in GET /conversations/{id}, and only for web widget conversations whose contact has used the widget.
@@ -18061,6 +18221,57 @@ components:
           description: The sanitized HTML. Show it in a sandboxed iframe, never in the page.
         has_remote_images:
           type: boolean
+    EditMessageRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - body
+        - edit_version
+      properties:
+        body:
+          type: string
+          minLength: 1
+          maxLength: 20000
+        format:
+          $ref: '#/components/schemas/BodyFormat'
+        edit_version:
+          type: integer
+          format: int32
+          minimum: 1
+          description: The edit_version of the message as the person read it; another one is 409 version_conflict.
+    MessageVersion:
+      type: object
+      required:
+        - id
+        - body
+        - format
+        - retracted
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        body:
+          type: string
+        format:
+          $ref: '#/components/schemas/BodyFormat'
+        retracted:
+          type: boolean
+          description: The text the contact took back; only administrators get it.
+        created_at:
+          type: string
+          format: date-time
+          description: When this text stopped being the current one.
+    MessageVersions:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          description: The earlier texts, oldest first.
+          items:
+            $ref: '#/components/schemas/MessageVersion'
     SetReactionRequest:
       type: object
       required:
@@ -18723,6 +18934,8 @@ components:
         - conversation.status_changed
         - conversation.assigned
         - message.created
+        - message.updated
+        - message.deleted
         - contact.created
         - contact.updated
         - csat.received

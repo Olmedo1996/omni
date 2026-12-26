@@ -59,6 +59,12 @@ type (
 	Reactor = app.Reactor
 	// ReactionRequest is a reaction to send.
 	ReactionRequest = app.ReactionRequest
+	// ChangeRequest is an edit or a deletion of a sent message (spec 0055).
+	ChangeRequest = app.ChangeRequest
+	// MessageChanger makes an edit or a deletion at the provider (bootstrap implements it).
+	MessageChanger = app.MessageChanger
+	// ChangeCaps say what a channel allows to change after sending.
+	ChangeCaps = domain.ChangeCaps
 	// Reaction is one emoji on a message.
 	Reaction = domain.Reaction
 	// ReactionUnavailableError says why a message cannot take a reaction now.
@@ -229,6 +235,7 @@ var (
 // Content types of a message.
 const (
 	ContentText        = domain.ContentText
+	ContentDeleted     = domain.ContentDeleted
 	ContentUnsupported = domain.ContentUnsupported
 	ContentTemplate    = domain.ContentTemplate
 )
@@ -285,6 +292,9 @@ type Deps struct {
 	// Reactor sends the company's reactions to the providers (spec 0045); nil in processes
 	// that never send them.
 	Reactor Reactor
+	// Changer edits and deletes sent messages at the providers (spec 0055); nil in processes
+	// that never change them.
+	Changer MessageChanger
 	// Publisher announces changes to the realtime gateway; nil disables it.
 	Publisher Publisher
 	// Channels gives the capabilities and templates of the providers (spec 0020); nil in
@@ -306,7 +316,7 @@ func New(d Deps) *Module {
 	return &Module{logger: d.Logger, svc: app.NewService(app.Deps{
 		Auth: authAdapter{}, Tx: tx.NewRunner(d.Pool, d.Logger), Repo: postgres.Repo{}, Messages: postgres.Messages{}, Bulk: postgres.Bulk{}, Auto: postgres.Auto{}, Contact: postgres.Contact{},
 		Enqueuer: cvjobs.Enqueuer{Jobs: d.Jobs}, Deliverer: d.Deliverer, Publisher: d.Publisher, Inboxes: d.Inboxes,
-		Reactions: postgres.Reactions{}, ReactionJobs: cvjobs.Enqueuer{Jobs: d.Jobs}, Reactor: d.Reactor,
+		Reactions: postgres.Reactions{}, ReactionJobs: cvjobs.Enqueuer{Jobs: d.Jobs}, Reactor: d.Reactor, Changer: d.Changer,
 		Contacts: d.Contacts, Teams: d.Teams, Channels: d.Channels, Clock: d.Clock, IDs: id.Random{}, Logger: d.Logger,
 	})}
 }
@@ -359,6 +369,12 @@ func (m *Module) RecordEcho(ctx context.Context, in EchoMessage) (Message, bool,
 // MarkDeleted empties a message of the contact that the provider says was deleted.
 func (m *Module) MarkDeleted(ctx context.Context, connection uuid.UUID, providerMessageID string) error {
 	return m.svc.MarkDeleted(ctx, connection, providerMessageID)
+}
+
+// ApplyIncomingEdit stores the contact's new text of a message (spec 0055), in the
+// transaction of ctx; the earlier text is kept.
+func (m *Module) ApplyIncomingEdit(ctx context.Context, connection uuid.UUID, providerMessageID, body string) error {
+	return m.svc.ApplyIncomingEdit(ctx, connection, providerMessageID, body)
 }
 
 // ApplyDelivery records a delivery state the provider reported for an outgoing message;

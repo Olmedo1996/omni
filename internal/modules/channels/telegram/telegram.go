@@ -67,7 +67,7 @@ func (Provider) Capabilities() integrations.Capabilities {
 	return integrations.Capabilities{
 		MaxTextLength: MaxTextLen, WebhookRegistration: true,
 		FileFits: func(_ string, size int64) bool { return Fits(size) }, MaxDownloadBytes: MaxDownloadBytes,
-		Reactions: true, Quote: true,
+		Reactions: true, Quote: true, Edit: true, Delete: true, EditWindow: EditWindow,
 	}
 }
 
@@ -193,9 +193,10 @@ func (p Provider) CheckHealth(ctx context.Context, a integrations.Account, webho
 		r.Details[DetailWebhook] = WebhookMatches
 	}
 	r.WebhookMoved = webhookURL != "" && r.Details[DetailWebhook] != WebhookMatches
-	// A webhook registered before reactions (spec 0045 §13) is registered again with them;
-	// a failure here waits for the next check rather than failing this one.
-	if r.Details[DetailWebhook] == WebhookMatches && webhookURL != "" && !slices.Contains(info.AllowedUpdates, "message_reaction") {
+	// A webhook registered before reactions (spec 0045 §13) or edits (spec 0055) is
+	// registered again with them; a failure here waits for the next check rather than
+	// failing this one.
+	if r.Details[DetailWebhook] == WebhookMatches && webhookURL != "" && !hasAll(info.AllowedUpdates, AllowedUpdates) {
 		_ = p.RegisterWebhook(ctx, a, webhookURL)
 	}
 	if info.LastErrorDate > 0 {
@@ -206,6 +207,17 @@ func (p Provider) CheckHealth(ctx context.Context, a integrations.Account, webho
 		r.Details[ConfigBotUsername] = v
 	}
 	return r, nil
+}
+
+// hasAll reports whether got holds every update of want. Telegram leaves allowed_updates
+// out for its default set, which lacks reactions, so an empty list never holds them all.
+func hasAll(got, want []string) bool {
+	for _, w := range want {
+		if !slices.Contains(got, w) {
+			return false
+		}
+	}
+	return true
 }
 
 // healthError is accountError, keeping how long Telegram asked to wait.

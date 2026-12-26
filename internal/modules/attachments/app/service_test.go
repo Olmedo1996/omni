@@ -96,6 +96,17 @@ func (r *fakeRepo) ListByMessages(_ context.Context, _ uuid.UUID, messages []uui
 	return out, nil
 }
 
+func (r *fakeRepo) DeleteForMessage(_ context.Context, _ uuid.UUID, message uuid.UUID) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for id, a := range r.rows {
+		if a.MessageID != nil && *a.MessageID == message {
+			delete(r.rows, id)
+		}
+	}
+	return nil
+}
+
 func (r *fakeRepo) set(id uuid.UUID, fn func(a *domain.Attachment)) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
