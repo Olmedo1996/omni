@@ -101,6 +101,7 @@ export function ModelsTab() {
                   <span className="font-mono text-sm">{m.model}</span>
                   <span className="block text-xs text-muted-foreground">
                     {providerName(m.providerId)} · {t(`ai.models.purposes.${m.purpose}`)}
+                    {m.vision ? ` · ${t('ai.models.visionBadge')}` : null}
                   </span>
                 </TableCell>
                 <TableCell className="text-sm tabular-nums">

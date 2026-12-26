@@ -15,7 +15,16 @@ export const PROVIDER_KINDS = [
 export type ProviderKind = (typeof PROVIDER_KINDS)[number];
 
 /** The features with a model setting, in the order the settings show them. */
-export const FEATURES = ['rewrite', 'summary', 'reply', 'copilot', 'classify', 'embedding', 'transcription'] as const;
+export const FEATURES = [
+  'rewrite',
+  'summary',
+  'reply',
+  'copilot',
+  'classify',
+  'embedding',
+  'transcription',
+  'vision',
+] as const;
 export type Feature = (typeof FEATURES)[number];
 
 export type Purpose = 'chat' | 'embedding' | 'audio';
@@ -94,6 +103,8 @@ export interface Model {
   outputPrice: number;
   /** USD per minute of audio, for an audio model (spec 0054). */
   minutePrice: number;
+  /** A chat model that also takes images (spec 0054). */
+  vision: boolean;
   features: Feature[];
   version: number;
 }
@@ -105,6 +116,7 @@ export interface ModelFields {
   inputPrice: number;
   outputPrice: number;
   minutePrice: number;
+  vision: boolean;
 }
 
 export interface Settings {
@@ -114,6 +126,8 @@ export interface Settings {
   dailyCallsPerUser: number;
   /** Customers' audios are transcribed as they arrive (spec 0054). */
   autoTranscribe: boolean;
+  /** Customers' images are read as they arrive (spec 0054). */
+  autoReadImages: boolean;
   /** 0 while the company never saved them. */
   version: number;
 }
@@ -220,9 +234,11 @@ export const transcribesAudio = (k: ProviderKind) =>
 /** What the AI read from a file of a conversation (spec 0054). */
 export type ReadingStatus = 'pending' | 'running' | 'done' | 'failed' | 'skipped';
 
+export type ReadingKind = 'transcript' | 'image';
+
 export interface Reading {
   attachmentId: string;
-  kind: 'transcript';
+  kind: ReadingKind;
   status: ReadingStatus;
   /** Why it failed or was skipped. */
   reason: string | null;
@@ -244,7 +260,15 @@ export function transcriptPreview(text: string): { text: string; cut: boolean } 
 }
 
 /** The reasons a reading may be asked again with the button: the provider or the file failed. */
-export const retriable = (r: Reading) => r.status === 'failed' || (r.status === 'skipped' && r.reason !== 'no_speech');
+export const retriable = (r: Reading) =>
+  r.status === 'failed' || (r.status === 'skipped' && r.reason !== 'no_speech' && r.reason !== 'no_content');
+
+/** The kinds whose chat API takes images (spec 0054): all but DeepSeek. */
+export const readsImages = (k: ProviderKind) => k !== 'deepseek';
+
+/** The reading a file takes: a transcript for an audio, a reading for an image. */
+export const readingKindOf = (fileKind: string): ReadingKind | null =>
+  fileKind === 'audio' ? 'transcript' : fileKind === 'image' ? 'image' : null;
 
 /** Minutes of audio, rounded up, for the usage screen. */
 export const audioMinutes = (seconds: number) => Math.ceil(seconds / 60);

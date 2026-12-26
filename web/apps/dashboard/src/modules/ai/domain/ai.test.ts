@@ -31,6 +31,7 @@ const SUMMARY: UsageSummary = {
     classify: false,
     embedding: false,
     transcription: false,
+    vision: false,
   },
   dailyCap: 200,
   usedToday: 3,

@@ -23,6 +23,7 @@ import {
   type ProviderFields,
   type ProviderKind,
   type Reading,
+  type ReadingKind,
   type ReadingStatus,
   type ReplySource,
   type RewriteStyle,
@@ -144,6 +145,7 @@ export function toModel(d: unknown): Model {
     inputPrice: num(r.input_price_per_mtok),
     outputPrice: num(r.output_price_per_mtok),
     minutePrice: num(r.price_per_minute),
+    vision: r.vision === true,
     features: features.filter((f): f is Feature => (FEATURES as readonly unknown[]).includes(f)),
     version: num(r.version),
   };
@@ -160,6 +162,7 @@ export function toSettings(d: unknown): Settings {
     monthlyBudgetUsd: numOrNull(r.monthly_budget_usd),
     dailyCallsPerUser: num(r.daily_calls_per_user),
     autoTranscribe: r.auto_transcribe === true,
+    autoReadImages: r.auto_read_images === true,
     version: num(r.version),
   };
 }
@@ -171,7 +174,7 @@ export function toReading(d: unknown): Reading {
   const status = READING_STATUSES.find((s) => s === r.status) ?? 'failed';
   return {
     attachmentId: str(r.attachment_id),
-    kind: 'transcript',
+    kind: r.kind === 'image' ? 'image' : 'transcript',
     status,
     reason: typeof r.reason === 'string' && r.reason !== '' ? r.reason : null,
     text: str(r.text),
@@ -315,6 +318,7 @@ export class HttpAiApiAdapter implements AiApiPort {
       input_price_per_mtok: f.inputPrice,
       output_price_per_mtok: f.outputPrice,
       price_per_minute: f.minutePrice,
+      vision: f.vision,
     };
     return toModel((await ok(call('/api/v1/ai/models', 'POST', body), 201)).data);
   }
@@ -325,6 +329,7 @@ export class HttpAiApiAdapter implements AiApiPort {
     if (f.inputPrice !== undefined) body.input_price_per_mtok = f.inputPrice;
     if (f.outputPrice !== undefined) body.output_price_per_mtok = f.outputPrice;
     if (f.minutePrice !== undefined) body.price_per_minute = f.minutePrice;
+    if (f.vision !== undefined) body.vision = f.vision;
     return toModel((await ok(call(`/api/v1/ai/models/${id}`, 'PATCH', body))).data);
   }
 
@@ -348,6 +353,7 @@ export class HttpAiApiAdapter implements AiApiPort {
       monthly_budget_usd: s.monthlyBudgetUsd,
       daily_calls_per_user: s.dailyCallsPerUser,
       auto_transcribe: s.autoTranscribe,
+      auto_read_images: s.autoReadImages,
       version: s.version,
     };
     return toSettings((await ok(call('/api/v1/ai/settings', 'PUT', body))).data);
@@ -409,10 +415,8 @@ export class HttpAiApiAdapter implements AiApiPort {
     return items((await ok(call(`/api/v1/conversations/${conversationId}/ai/readings`, 'GET'))).data).map(toReading);
   }
 
-  async requestReading(attachmentId: string) {
-    return toReading(
-      (await ok(call(`/api/v1/attachments/${attachmentId}/reading`, 'POST', { kind: 'transcript' }), 202)).data,
-    );
+  async requestReading(attachmentId: string, kind: ReadingKind) {
+    return toReading((await ok(call(`/api/v1/attachments/${attachmentId}/reading`, 'POST', { kind }), 202)).data);
   }
 
   async copilotHistory(conversationId: string) {

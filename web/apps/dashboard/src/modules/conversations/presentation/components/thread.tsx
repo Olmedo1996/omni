@@ -179,8 +179,8 @@ interface FileProps {
   onOpenImage: (images: Attachment[], index: number) => void;
   /** Draws the original of a mail (spec 0035); the page owns its data. */
   emailOriginal?: (m: Message) => ReactNode;
-  /** Drawn under a ready audio: its transcript (spec 0054). */
-  audioExtra?: (file: Attachment) => ReactNode;
+  /** Drawn under a ready audio or image: what the AI read from it (spec 0054). */
+  fileExtra?: (file: Attachment) => ReactNode;
 }
 
 /** The text of a message; a note shows the people it mentions highlighted. */
@@ -501,7 +501,7 @@ function Bubble({
             files={m.attachments}
             onOpenImage={files.onOpenImage}
             settingsLink={files.settingsLink}
-            audioExtra={files.audioExtra}
+            fileExtra={files.fileExtra}
           />
           {m.location ? (
             <LocationCard location={m.location} tilesUrl={files.tilesUrl} />
@@ -586,7 +586,7 @@ export function Thread({
   emailOriginal,
   onSaveReply,
   reactions,
-  audioExtra,
+  fileExtra,
 }: {
   messages: readonly Message[];
   loading: boolean;
@@ -615,8 +615,8 @@ export function Thread({
   onSaveReply?: (body: string) => void;
   /** Reacting to messages (spec 0045); absent shows the reactions without the button. */
   reactions?: ThreadReactions;
-  /** Drawn under a ready audio: its transcript (spec 0054). */
-  audioExtra?: (file: Attachment) => ReactNode;
+  /** Drawn under a ready audio or image: what the AI read from it (spec 0054). */
+  fileExtra?: (file: Attachment) => ReactNode;
 }) {
   const { t } = useTranslation();
   const dayLabel = useDayLabel();
@@ -628,7 +628,7 @@ export function Thread({
     settingsLink,
     onOpenImage: (images, index) => setViewing({ images, index }),
     emailOriginal,
-    audioExtra,
+    fileExtra,
   };
   const actions: MessageActions = {
     onCopy: (m) => {

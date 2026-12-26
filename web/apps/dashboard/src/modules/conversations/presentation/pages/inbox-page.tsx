@@ -6,7 +6,7 @@ import { AlertTriangleIcon, MessageSquareIcon } from 'lucide-react';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AudioTranscript, ComposerAiMenu } from '@/modules/ai';
+import { ComposerAiMenu, FileReading } from '@/modules/ai';
 import { useContact } from '@/modules/contacts';
 import { useCurrentUser } from '@/modules/identity';
 import { useInbox } from '@/modules/inboxes';
@@ -228,7 +228,7 @@ function OpenConversation({
         showActivity={showActivity}
         focusId={focusId}
         onSaveReply={setReplyBody}
-        audioExtra={(f) => <AudioTranscript conversationId={c.id} attachmentId={f.id} />}
+        fileExtra={(f) => <FileReading conversationId={c.id} attachmentId={f.id} fileKind={f.kind} />}
         reactions={{
           mode: (m) =>
             reactionMode(
