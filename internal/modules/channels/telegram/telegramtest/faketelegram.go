@@ -43,7 +43,9 @@ type Sent struct {
 	MessageID int64
 	Text      string
 	ParseMode string
-	Preview   bool // link preview left enabled
+	// ReplyTo is the message_id of reply_parameters: the message it answers (spec 0055).
+	ReplyTo int64
+	Preview bool // link preview left enabled
 	// Method is the Bot API method (sendMessage, sendPhoto, sendDocument…).
 	Method string
 	// Caption, Filename, MimeType and File of a file send.
@@ -369,6 +371,11 @@ func (t *Telegram) send(w http.ResponseWriter, bot Bot, body map[string]json.Raw
 	_ = json.Unmarshal(body["chat_id"], &s.ChatID)
 	_ = json.Unmarshal(body["text"], &s.Text)
 	_ = json.Unmarshal(body["parse_mode"], &s.ParseMode)
+	var rp struct {
+		MessageID int64 `json:"message_id"`
+	}
+	_ = json.Unmarshal(body["reply_parameters"], &rp)
+	s.ReplyTo = rp.MessageID
 	var lp struct {
 		IsDisabled bool `json:"is_disabled"`
 	}

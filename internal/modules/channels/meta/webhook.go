@@ -133,6 +133,8 @@ type messaging struct {
 			Payload string `json:"payload"`
 		} `json:"quick_reply"`
 		ReplyTo *struct {
+			// MID is the message the contact answered (spec 0055).
+			MID   string `json:"mid"`
 			Story *struct {
 				URL string `json:"url"`
 			} `json:"story"`
@@ -255,6 +257,9 @@ func message(ev channels.InboundEvent, m messaging) ([]channels.InboundEvent, st
 	}
 	ev = content(ev, m)
 	ev.Kind, ev.MessageID = channels.KindMessage, msg.MID
+	if msg.ReplyTo != nil && msg.ReplyTo.MID != "" {
+		ev.ReplyTo = msg.ReplyTo.MID
+	}
 	if ev.EventID == "" {
 		ev.EventID = msg.MID
 	}

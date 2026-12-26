@@ -225,6 +225,8 @@ type sendRequest struct {
 	Body            string      `json:"body"`
 	PageURL         string      `json:"page_url"`
 	AttachmentIDs   []uuid.UUID `json:"attachment_ids"`
+	// ReplyTo is the message the visitor quotes (spec 0055).
+	ReplyTo *uuid.UUID `json:"reply_to_message_id"`
 }
 
 func (s *Server) send(w http.ResponseWriter, r *http.Request) {

@@ -233,6 +233,7 @@ func (s Sender) SendMedia(ctx context.Context, to string, m MediaSend) (string, 
 	if err != nil {
 		return "", err
 	}
+	s.quote(msg)
 	body := map[string]any{"id": m.MediaID}
 	switch m.MediaType {
 	case MediaImage, MediaVideo:

@@ -46,7 +46,7 @@ func (d telegramDeliverer) Deliver(ctx context.Context, r conversations.Delivery
 		return "", &conversations.PermanentError{Code: telegram.FailureCredentials}
 	}
 	r, html := converted(ctx, "telegram", r, richtext.TelegramHTML)
-	sender := telegram.Sender{API: d.api, Token: s.Credentials[telegram.FieldBotToken], HTML: html}
+	sender := telegram.Sender{API: d.api, Token: s.Credentials[telegram.FieldBotToken], HTML: html, ReplyTo: r.ReplyToRef}
 	var id string
 	if len(r.Files) > 0 && d.files != nil {
 		id, err = deliverFiles(ctx, d.files, r, telegramFiles{sender: sender, to: r.ContactRef})

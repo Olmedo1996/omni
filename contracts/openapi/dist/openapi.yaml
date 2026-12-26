@@ -5080,7 +5080,7 @@ paths:
     post:
       operationId: sendConversationMessage
       summary: Send a message or write an internal note
-      description: 'Permission conversations.write. Requires X-CSRF-Token. Idempotent per client_message_id: a retry returns the first message (200) instead of a duplicate (201). A message (kind message) is queued for delivery and starts as pending; a note is only stored. A resolved conversation is a 409 conversation_resolved (reopen it first); a blocked contact is a 409 contact_not_writable. On a channel with a reply window (spec 0020) free text with the window closed is a 422 reply_window_closed; a template (kind template) can always be sent: a template the account does not have approved is a 422 template_not_found and missing or extra variables a 422 template_variables. A channel without templates answers kind template with 422 capability_unsupported; the provider being unreachable while checking the template is a 503 provider_unavailable, credentials the provider rejected a 409 credentials_invalid and a disconnected inbox a 409 not_connected. Text longer than the channel allows is a 422 invalid_message. Files (spec 0029): attachment_ids that are not ready uploads of the person in this conversation, or already sent, are a 409 attachment_not_available and nothing is stored; a file the channel cannot send (for example an image over 5 MB on WhatsApp) is a 422 attachment_not_supported_by_channel whose meta.attachment_id names the file. Mentions (spec 0030): mention_ids on anything but a note, more than 10, or of someone who cannot see the conversation are a 422 invalid_mention. Email (spec 0035): the email object on anything but a reply in an email inbox is a 422 email_fields_not_allowed; an invalid CC or BCC address is a 422 invalid_message.'
+      description: 'Permission conversations.write. Requires X-CSRF-Token. Idempotent per client_message_id: a retry returns the first message (200) instead of a duplicate (201). A message (kind message) is queued for delivery and starts as pending; a note is only stored. A resolved conversation is a 409 conversation_resolved (reopen it first); a blocked contact is a 409 contact_not_writable. On a channel with a reply window (spec 0020) free text with the window closed is a 422 reply_window_closed; a template (kind template) can always be sent: a template the account does not have approved is a 422 template_not_found and missing or extra variables a 422 template_variables. A channel without templates answers kind template with 422 capability_unsupported; the provider being unreachable while checking the template is a 503 provider_unavailable, credentials the provider rejected a 409 credentials_invalid and a disconnected inbox a 409 not_connected. Text longer than the channel allows is a 422 invalid_message. Files (spec 0029): attachment_ids that are not ready uploads of the person in this conversation, or already sent, are a 409 attachment_not_available and nothing is stored; a file the channel cannot send (for example an image over 5 MB on WhatsApp) is a 422 attachment_not_supported_by_channel whose meta.attachment_id names the file. Mentions (spec 0030): mention_ids on anything but a note, more than 10, or of someone who cannot see the conversation are a 422 invalid_mention. Email (spec 0035): the email object on anything but a reply in an email inbox is a 422 email_fields_not_allowed; an invalid CC or BCC address is a 422 invalid_message. Quotes (spec 0055): reply_to_message_id that is not a message of the conversation, or a note quoted by a message to the contact, is a 422 reply_to_not_found.'
       tags:
         - conversations
       parameters:
@@ -13899,6 +13899,10 @@ components:
           description: Last contact message the composer had on screen; if the contact wrote after it the answer is 409 new_messages.
         email:
           $ref: '#/components/schemas/EmailReplyOptions'
+        reply_to_message_id:
+          type: string
+          format: uuid
+          description: Spec 0055. The message of this conversation the new one answers. A message to the contact cannot quote an internal note; a message of another conversation, or a note quoted by a message, is a 422 reply_to_not_found.
     Message:
       type: object
       required:
@@ -14027,6 +14031,12 @@ components:
           description: Spec 0045. The reactions shown on the message, oldest first.
           items:
             $ref: '#/components/schemas/MessageReaction'
+        reply_to:
+          allOf:
+            - $ref: '#/components/schemas/MessageQuote'
+          nullable: true
+          x-omitempty: true
+          description: Spec 0055. The message this one quotes; absent when it quotes none.
         created_at:
           type: string
           format: date-time
@@ -17279,6 +17289,10 @@ components:
           type: boolean
           description: Spec 0045. The contact sees the company's reactions to its messages and reacts itself. Absent on other channels, where reactions stay with the team.
           x-omitempty: true
+        quote:
+          type: boolean
+          description: Spec 0055. The contact sees which message a reply answers. Absent on other channels, where a quote stays in omni and the contact gets the text alone.
+          x-omitempty: true
         reaction_max_age_days:
           type: integer
           description: Spec 0045. How many days old a message of the contact can be to take a reaction; absent when unlimited.
@@ -17578,6 +17592,50 @@ components:
         failure_code:
           type: string
           x-omitempty: true
+    MessageQuote:
+      type: object
+      description: The message a message quotes, as the quote shows it (spec 0055). available is false when omni does not have it (another chat, or one before the inbox existed); then only available comes.
+      required:
+        - available
+      properties:
+        available:
+          type: boolean
+        message_id:
+          type: string
+          format: uuid
+          x-omitempty: true
+        sender_type:
+          type: string
+          enum:
+            - contact
+            - user
+            - system
+            - automation
+            - assistant
+            - channel
+          x-omitempty: true
+        sender_id:
+          type: string
+          format: uuid
+          x-omitempty: true
+        sender_label:
+          type: string
+          x-omitempty: true
+          description: The rule that sent it (sender_type automation).
+        direction:
+          type: string
+          enum:
+            - incoming
+            - outgoing
+          x-omitempty: true
+        content_type:
+          type: string
+          x-omitempty: true
+        excerpt:
+          type: string
+          maxLength: 140
+          x-omitempty: true
+          description: The start of its text, on one line; empty for a file without caption.
     TemplateToSend:
       type: object
       required:

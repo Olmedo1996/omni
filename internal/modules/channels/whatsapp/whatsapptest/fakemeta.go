@@ -57,6 +57,8 @@ type Sent struct {
 	// ReactTo and Emoji of a reaction (spec 0045); Emoji "" removes it.
 	ReactTo string
 	Emoji   string
+	// ReplyTo is the wamid of the context: the message it answers (spec 0055).
+	ReplyTo string
 }
 
 // Media is a file the fake holds: one a test put there for a contact to send, or one omni
@@ -413,6 +415,9 @@ type sendBody struct {
 		MessageID string `json:"message_id"`
 		Emoji     string `json:"emoji"`
 	} `json:"reaction"`
+	Context struct {
+		MessageID string `json:"message_id"`
+	} `json:"context"`
 	Template struct {
 		Name     string `json:"name"`
 		Language struct {
@@ -452,7 +457,8 @@ func (m *Meta) send(w http.ResponseWriter, r *http.Request, phone, token string)
 		return
 	}
 	s := Sent{ID: wamid, PhoneNumberID: phone, Token: token, To: b.To, Type: b.Type, Text: b.Text.Body,
-		Template: b.Template.Name, Language: b.Template.Language.Code, ReactTo: b.Reaction.MessageID, Emoji: b.Reaction.Emoji}
+		Template: b.Template.Name, Language: b.Template.Language.Code, ReactTo: b.Reaction.MessageID, Emoji: b.Reaction.Emoji,
+		ReplyTo: b.Context.MessageID}
 	if b.Recipient != "" {
 		s.To, s.ByBSUID = b.Recipient, true
 	}

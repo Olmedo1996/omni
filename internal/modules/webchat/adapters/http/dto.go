@@ -77,6 +77,15 @@ type messageJSON struct {
 	Attachments []fileJSON `json:"attachments"`
 	// Reactions: the visitor's ("visitor") and the company's ("agent"), spec 0045.
 	Reactions []reactionJSON `json:"reactions"`
+	// ReplyTo is the message this one quotes (spec 0055), absent for none.
+	ReplyTo *quoteJSON `json:"reply_to,omitempty"`
+}
+
+type quoteJSON struct {
+	Available bool       `json:"available"`
+	MessageID *uuid.UUID `json:"message_id,omitempty"`
+	From      string     `json:"from,omitempty"`
+	Excerpt   string     `json:"excerpt,omitempty"`
 }
 
 type reactionJSON struct {
@@ -164,6 +173,15 @@ func toMessage(m app.Message, names map[uuid.UUID]string) messageJSON {
 	}
 	for _, f := range m.Attachments {
 		out.Attachments = append(out.Attachments, toFile(f))
+	}
+	if q := m.Quote; q != nil {
+		out.ReplyTo = &quoteJSON{Available: q.Available}
+		if q.Available {
+			out.ReplyTo.MessageID, out.ReplyTo.From, out.ReplyTo.Excerpt = q.MessageID, "agent", q.Excerpt
+			if q.Visitor {
+				out.ReplyTo.From = "visitor"
+			}
+		}
 	}
 	if m.Incoming {
 		out.From = "visitor"

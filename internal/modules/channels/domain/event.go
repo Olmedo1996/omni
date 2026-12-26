@@ -126,6 +126,9 @@ type InboundEvent struct {
 	// EchoOf is the id of the omni message an echo says it is (KindEcho only), from the
 	// metadata omni sent with it; untrusted text, only ever compared.
 	EchoOf string `json:"echo_of,omitempty"`
+	// ReplyTo is the provider's id of the message the contact quoted (spec 0055), untrusted
+	// text: conversations looks it up within the connection.
+	ReplyTo string `json:"reply_to,omitempty"`
 }
 
 // InboundEmail is the part of an email omni keeps besides its text and files. Every value
@@ -265,6 +268,8 @@ func (e InboundEvent) Validate() error {
 		return bad("status details")
 	case len(e.EchoOf) > MaxIDLen:
 		return bad("echo_of")
+	case len(e.ReplyTo) > MaxIDLen:
+		return bad("reply_to")
 	case len(e.Media) > MaxMedia:
 		return bad("media")
 	case e.Location != nil && NewLocation(e.Location.Latitude, e.Location.Longitude, "", "") == nil:

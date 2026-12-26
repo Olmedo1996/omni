@@ -596,6 +596,54 @@ func (e MessageAttachmentStatus) Valid() bool {
 	}
 }
 
+// Defines values for MessageQuoteDirection.
+const (
+	MessageQuoteDirectionIncoming MessageQuoteDirection = "incoming"
+	MessageQuoteDirectionOutgoing MessageQuoteDirection = "outgoing"
+)
+
+// Valid indicates whether the value is a known member of the MessageQuoteDirection enum.
+func (e MessageQuoteDirection) Valid() bool {
+	switch e {
+	case MessageQuoteDirectionIncoming:
+		return true
+	case MessageQuoteDirectionOutgoing:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MessageQuoteSenderType.
+const (
+	MessageQuoteSenderTypeAssistant  MessageQuoteSenderType = "assistant"
+	MessageQuoteSenderTypeAutomation MessageQuoteSenderType = "automation"
+	MessageQuoteSenderTypeChannel    MessageQuoteSenderType = "channel"
+	MessageQuoteSenderTypeContact    MessageQuoteSenderType = "contact"
+	MessageQuoteSenderTypeSystem     MessageQuoteSenderType = "system"
+	MessageQuoteSenderTypeUser       MessageQuoteSenderType = "user"
+)
+
+// Valid indicates whether the value is a known member of the MessageQuoteSenderType enum.
+func (e MessageQuoteSenderType) Valid() bool {
+	switch e {
+	case MessageQuoteSenderTypeAssistant:
+		return true
+	case MessageQuoteSenderTypeAutomation:
+		return true
+	case MessageQuoteSenderTypeChannel:
+		return true
+	case MessageQuoteSenderTypeContact:
+		return true
+	case MessageQuoteSenderTypeSystem:
+		return true
+	case MessageQuoteSenderTypeUser:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MessageReactionActor.
 const (
 	MessageReactionActorBusiness MessageReactionActor = "business"
@@ -895,6 +943,9 @@ type ChannelFeatures struct {
 	// MaxTextLength Most characters of a free text message on this channel; absent when the channel sets none.
 	MaxTextLength *int `json:"max_text_length,omitempty"`
 
+	// Quote Spec 0055. The contact sees which message a reply answers. Absent on other channels, where a quote stays in omni and the contact gets the text alone.
+	Quote *bool `json:"quote,omitempty"`
+
 	// ReactionMaxAgeDays Spec 0045. How many days old a message of the contact can be to take a reaction; absent when unlimited.
 	ReactionMaxAgeDays *int `json:"reaction_max_age_days,omitempty"`
 
@@ -1131,6 +1182,9 @@ type Message struct {
 	// Reactions Spec 0045. The reactions shown on the message, oldest first.
 	Reactions *[]MessageReaction `json:"reactions,omitempty"`
 
+	// ReplyTo Spec 0055. The message this one quotes; absent when it quotes none.
+	ReplyTo *MessageQuote `json:"reply_to,omitempty"`
+
 	// SenderId The person or the contact; for automation, the rule (spec 0031).
 	SenderId *openapi_types.UUID `json:"sender_id"`
 
@@ -1229,6 +1283,28 @@ type MessageLocation struct {
 	Longitude float64 `json:"longitude"`
 	Name      *string `json:"name,omitempty"`
 }
+
+// MessageQuote The message a message quotes, as the quote shows it (spec 0055). available is false when omni does not have it (another chat, or one before the inbox existed); then only available comes.
+type MessageQuote struct {
+	Available   bool                   `json:"available"`
+	ContentType *string                `json:"content_type,omitempty"`
+	Direction   *MessageQuoteDirection `json:"direction,omitempty"`
+
+	// Excerpt The start of its text, on one line; empty for a file without caption.
+	Excerpt   *string             `json:"excerpt,omitempty"`
+	MessageId *openapi_types.UUID `json:"message_id,omitempty"`
+	SenderId  *openapi_types.UUID `json:"sender_id,omitempty"`
+
+	// SenderLabel The rule that sent it (sender_type automation).
+	SenderLabel *string                 `json:"sender_label,omitempty"`
+	SenderType  *MessageQuoteSenderType `json:"sender_type,omitempty"`
+}
+
+// MessageQuoteDirection defines model for MessageQuote.Direction.
+type MessageQuoteDirection string
+
+// MessageQuoteSenderType defines model for MessageQuote.SenderType.
+type MessageQuoteSenderType string
 
 // MessageReaction Spec 0045. One emoji on a message.
 type MessageReaction struct {
@@ -1350,7 +1426,10 @@ type SendMessageRequest struct {
 
 	// MentionIds Only with kind note (spec 0030). People of the company who can see the conversation (members of its inbox or administrators); each one gets a notice. The author is ignored. Anyone else is a 422 invalid_mention.
 	MentionIds *[]openapi_types.UUID `json:"mention_ids,omitempty"`
-	Template   *TemplateToSend       `json:"template,omitempty"`
+
+	// ReplyToMessageId Spec 0055. The message of this conversation the new one answers. A message to the contact cannot quote an internal note; a message of another conversation, or a note quoted by a message, is a 422 reply_to_not_found.
+	ReplyToMessageId *openapi_types.UUID `json:"reply_to_message_id,omitempty"`
+	Template         *TemplateToSend     `json:"template,omitempty"`
 }
 
 // SendMessageRequestKind message and note need body or attachment_ids; template needs template and sends an approved template, also with the reply window closed.

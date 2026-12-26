@@ -4,6 +4,9 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/conversations/domain"
 )
@@ -93,5 +96,31 @@ func TestValidateContentAllowsEmptyTextWithFiles(t *testing.T) {
 	}
 	if err := domain.ValidateContent(strings.Repeat("a", domain.MaxBodyLen+1), 1); !errors.Is(err, domain.ErrInvalidMessage) {
 		t.Errorf("long text with files: %v", err)
+	}
+}
+
+func TestExcerpt(t *testing.T) {
+	if got := domain.Excerpt("  hola\n\nqué   tal "); got != "hola qué tal" {
+		t.Fatalf("excerpt = %q", got)
+	}
+	got := domain.Excerpt(strings.Repeat("a", domain.QuoteExcerptLen+10))
+	if utf8.RuneCountInString(got) != domain.QuoteExcerptLen || !strings.HasSuffix(got, "…") {
+		t.Fatalf("long excerpt = %q", got)
+	}
+}
+
+func TestCanQuote(t *testing.T) {
+	conv := uuid.New()
+	note := domain.Message{ConversationID: conv, Kind: domain.KindNote}
+	msg := domain.Message{ConversationID: conv, Kind: domain.KindMessage}
+	switch {
+	case !domain.CanQuote(domain.KindMessage, msg, conv):
+		t.Fatal("a message quotes a message")
+	case domain.CanQuote(domain.KindMessage, note, conv):
+		t.Fatal("the contact never saw the note")
+	case !domain.CanQuote(domain.KindNote, note, conv):
+		t.Fatal("a note quotes a note")
+	case domain.CanQuote(domain.KindNote, domain.Message{ConversationID: uuid.New()}, conv):
+		t.Fatal("another conversation")
 	}
 }

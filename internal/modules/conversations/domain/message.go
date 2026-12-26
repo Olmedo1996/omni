@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -136,8 +137,58 @@ type Message struct {
 	// What the provider says an outgoing message costs (last report wins).
 	PricingCategory *string
 	Billable        *bool
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
+	// ReplyToID is the message this one quotes (spec 0055), nil when it quotes none or omni
+	// does not have the quoted one; ReplyToProviderID is then the provider's id of it.
+	ReplyToID         *uuid.UUID
+	ReplyToProviderID *string
+	// Quote is what the quote shows, filled by the reads that show messages; nil when the
+	// message quotes nothing.
+	Quote     *Quote
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+// Quote is the message a message quotes, as the quote shows it (spec 0055 §9).
+type Quote struct {
+	// ID is the quoted message; nil when omni does not have it (Available is false).
+	ID          *uuid.UUID
+	Available   bool
+	SenderType  string
+	SenderID    *uuid.UUID
+	SenderLabel *string
+	Direction   Direction
+	ContentType string
+	// Excerpt is the start of its text, at most QuoteExcerptLen characters.
+	Excerpt string
+}
+
+// MaxProviderIDLen bounds a provider's message id (the messages column).
+const MaxProviderIDLen = 255
+
+// QuoteExcerptLen is how many characters of the quoted text a quote shows.
+const QuoteExcerptLen = 140
+
+// Excerpt cuts a quoted text to QuoteExcerptLen characters, on one line.
+func Excerpt(body string) string {
+	body = strings.Join(strings.Fields(body), " ")
+	r := []rune(body)
+	if len(r) <= QuoteExcerptLen {
+		return body
+	}
+	return strings.TrimRightFunc(string(r[:QuoteExcerptLen-1]), unicode.IsSpace) + "…"
+}
+
+// ErrReplyToNotFound: the quoted message is not a message of the conversation, or a message
+// to the contact quotes an internal note (spec 0055 §7).
+var ErrReplyToNotFound = errors.New("conversations: the quoted message is not in the conversation")
+
+// CanQuote reports whether a message of kind k may quote q: a note quotes anything of its
+// conversation, a message to the contact never quotes a note (the contact never saw it).
+func CanQuote(k MessageKind, q Message, conversation uuid.UUID) bool {
+	if q.ConversationID != conversation {
+		return false
+	}
+	return k == KindNote || q.Kind != KindNote
 }
 
 // Content types of a message (spec 0020). Only text is fully supported; the rest are shown

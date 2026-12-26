@@ -93,7 +93,7 @@ func replySubject(subject string) string {
 }
 
 // emailOf builds the mail side of a reply in the transaction of ctx.
-func (s *Service) emailOf(ctx context.Context, conversation uuid.UUID, in *EmailInput) (domain.MessageEmail, error) {
+func (s *Service) emailOf(ctx context.Context, conversation uuid.UUID, in *EmailInput, replyTo *uuid.UUID) (domain.MessageEmail, error) {
 	parent, err := s.d.Messages.LastIncomingEmail(ctx, conversation)
 	hasParent := err == nil
 	if err != nil && !errors.Is(err, domain.ErrNotFound) {
@@ -104,6 +104,16 @@ func (s *Service) emailOf(ctx context.Context, conversation uuid.UUID, in *Email
 		e.Subject = replySubject(parent.Subject)
 		e.Cc = parent.Cc
 		e.InReplyTo = parent.HeaderMessageID
+	}
+	if replyTo != nil {
+		// A quoted mail is the one the reply answers (spec 0055): its client threads it there.
+		byID, err := s.d.Messages.EmailsFor(ctx, []uuid.UUID{*replyTo})
+		if err != nil {
+			return domain.MessageEmail{}, err
+		}
+		if q, ok := byID[*replyTo]; ok && q.HeaderMessageID != "" {
+			e.InReplyTo = q.HeaderMessageID
+		}
 	}
 	if in != nil {
 		if in.Subject != nil {

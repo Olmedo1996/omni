@@ -45,6 +45,7 @@ func (d whatsappDeliverer) Deliver(ctx context.Context, r conversations.Delivery
 	}
 	sender := whatsapp.Sender{
 		Graph: d.graph, PhoneNumberID: s.Connection.ExternalID, AccessToken: s.Credentials[whatsapp.FieldAccessToken],
+		ReplyTo: r.ReplyToRef,
 	}
 	r, _ = converted(ctx, "whatsapp", r, richtext.WhatsApp)
 	var id string

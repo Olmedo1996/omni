@@ -143,6 +143,7 @@ func (Provider) Capabilities() integrations.Capabilities {
 		FileFits:         func(_ string, size int64) bool { return size > 0 && size <= MaxFileBytes },
 		MaxDownloadBytes: MaxMessageBytes,
 		Email:            true,
+		Quote:            true,
 	}
 }
 

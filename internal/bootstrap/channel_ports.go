@@ -230,7 +230,7 @@ func (s conversationSink) Accept(ctx context.Context, a channels.Accepted) error
 		in := conversations.IncomingMessage{
 			Inbox: inbox.ID, Contact: a.ContactID, Connection: a.ConnectionID,
 			ProviderMessageID: providerID, Body: a.Event.Text, ContentType: a.Event.ContentType,
-			Accept: inbox.IncomingFileKinds,
+			Accept: inbox.IncomingFileKinds, ReplyToProviderID: a.Event.ReplyTo,
 		}
 		for _, m := range a.Event.Media {
 			in.Files = append(in.Files, conversations.IncomingFile{
