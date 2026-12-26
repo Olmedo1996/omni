@@ -6,7 +6,7 @@ import { login, turnOffAutoAssign, useDemoCompany } from './helpers';
 // (make meta-fake). The backend runs with MESSENGER_ENABLED=true and META_GRAPH_BASE_URL at
 // the fake. Without the fake the journey is skipped.
 
-const META = process.env.FAKE_META_CHAT_URL || 'http://127.0.0.1:9097';
+const META = process.env.FAKE_META_CHAT_URL || 'http://127.0.0.1:9094';
 const PAGE_ID = '100000000000001';
 const TOKEN = 'EAAdevfakemessengerpagetoken01';
 const APP_SECRET = 'devfakemetachatappsecret01';

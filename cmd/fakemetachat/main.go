@@ -2,14 +2,14 @@
 // (spec 0051 §13), so both channels can be tried without a Meta app. Point omni at it with
 //
 //	MESSENGER_ENABLED=true INSTAGRAM_ENABLED=true
-//	META_GRAPH_BASE_URL=http://127.0.0.1:9097 INSTAGRAM_GRAPH_BASE_URL=http://127.0.0.1:9097
+//	META_GRAPH_BASE_URL=http://127.0.0.1:9094 INSTAGRAM_GRAPH_BASE_URL=http://127.0.0.1:9094
 //
 // create a Messenger or Instagram inbox with the values it prints, then:
 //
-//	curl -X POST localhost:9097/_fake/webhook -d '{"channel":"messenger","url":"<webhook URL of the inbox>"}'
-//	curl -X POST localhost:9097/_fake/inbound -d '{"channel":"messenger","from":"7100000001","text":"Hola"}'
-//	curl -X POST localhost:9097/_fake/inbound -d '{"channel":"instagram","from":"7200000001","file":"image"}'
-//	curl localhost:9097/_fake/sent
+//	curl -X POST localhost:9094/_fake/webhook -d '{"channel":"messenger","url":"<webhook URL of the inbox>"}'
+//	curl -X POST localhost:9094/_fake/inbound -d '{"channel":"messenger","from":"7100000001","text":"Hola"}'
+//	curl -X POST localhost:9094/_fake/inbound -d '{"channel":"instagram","from":"7200000001","file":"image"}'
+//	curl localhost:9094/_fake/sent
 //
 // Every message omni sends to Messenger is answered with a delivery webhook. Never point a
 // production omni at it: the config refuses these base URLs in production.
@@ -36,7 +36,7 @@ import (
 )
 
 func main() {
-	addr := flag.String("addr", "127.0.0.1:9097", "address to listen on")
+	addr := flag.String("addr", "127.0.0.1:9094", "address to listen on")
 	secret := flag.String("app-secret", "devfakemetachatappsecret01", "App Secret that signs the webhooks (16 to 128 letters and digits)")
 	pageToken := flag.String("page-token", "EAAdevfakemessengerpagetoken01", "page access token the fake accepts")
 	igToken := flag.String("instagram-token", "IGQdevfakeinstagramtoken000001", "Instagram access token the fake accepts")
@@ -163,7 +163,14 @@ func (f *fake) inbound(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"mid": msg.MID, "omni_status": code})
 }
 
-func (f *fake) sent(w http.ResponseWriter, _ *http.Request) { writeJSON(w, f.meta.Sent()) }
+// sent lists what omni sent, as [] while nothing was sent yet.
+func (f *fake) sent(w http.ResponseWriter, _ *http.Request) {
+	sent := f.meta.Sent()
+	if sent == nil {
+		sent = []metatest.Sent{}
+	}
+	writeJSON(w, sent)
+}
 
 // deliveries answers each Messenger message omni sent with a delivery report.
 func (f *fake) deliveries(ctx context.Context) {

@@ -11,8 +11,8 @@ La instalación las activa con `MESSENGER_ENABLED=true` e `INSTAGRAM_ENABLED=tru
    ```
    MESSENGER_ENABLED=true
    INSTAGRAM_ENABLED=true
-   META_GRAPH_BASE_URL=http://127.0.0.1:9097
-   INSTAGRAM_GRAPH_BASE_URL=http://127.0.0.1:9097
+   META_GRAPH_BASE_URL=http://127.0.0.1:9094
+   INSTAGRAM_GRAPH_BASE_URL=http://127.0.0.1:9094
    ```
 
 1. En otra terminal, `make meta-fake`. Muestra los datos para crear las bandejas (ID de la
@@ -23,19 +23,19 @@ La instalación las activa con `MESSENGER_ENABLED=true` e `INSTAGRAM_ENABLED=tru
 3. En la pestaña **Conexión** copia la **URL del webhook** y dásela al Meta falso:
 
    ```
-   curl -X POST localhost:9097/_fake/webhook -d '{"channel":"messenger","url":"<URL del webhook>"}'
+   curl -X POST localhost:9094/_fake/webhook -d '{"channel":"messenger","url":"<URL del webhook>"}'
    ```
 
 4. Escribe como cliente:
 
    ```
-   curl -X POST localhost:9097/_fake/inbound -d '{"channel":"messenger","from":"7100000001","text":"Hola"}'
-   curl -X POST localhost:9097/_fake/inbound -d '{"channel":"messenger","from":"7100000001","file":"image"}'
+   curl -X POST localhost:9094/_fake/inbound -d '{"channel":"messenger","from":"7100000001","text":"Hola"}'
+   curl -X POST localhost:9094/_fake/inbound -d '{"channel":"messenger","from":"7100000001","file":"image"}'
    ```
 
    La conversación aparece en la bandeja. Unos segundos después el contacto pasa a llamarse
    «Ana Ruiz»: omni leyó su nombre en Meta.
-5. Responde desde omni. `curl localhost:9097/_fake/sent` muestra lo que recibió Meta; el Meta
+5. Responde desde omni. `curl localhost:9094/_fake/sent` muestra lo que recibió Meta; el Meta
    falso contesta con el aviso de entrega y el mensaje pasa a «Entregado». Puedes adjuntar una
    imagen o un PDF.
 6. Repite con **Instagram** (ID de la cuenta, `"channel":"instagram"`, contacto `7200000001`).
