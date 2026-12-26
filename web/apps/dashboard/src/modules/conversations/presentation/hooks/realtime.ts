@@ -5,6 +5,7 @@ import { AI_KEY } from '@/modules/ai';
 import { ATTRIBUTES_KEY, VIEWS_KEY } from '@/modules/attributes';
 import { KNOWLEDGE_KEY } from '@/modules/knowledge';
 import { NOTIFICATIONS_QUERY_KEY as NOTIFICATIONS_KEY } from '@/modules/notifications';
+import { REMINDERS_QUERY_KEY as REMINDERS_KEY } from '@/modules/reminders';
 
 import { CONVERSATIONS_KEY } from './queries';
 import { heardTyping, visitorTyping } from './typing';
@@ -29,7 +30,7 @@ export function staleKeys(raw: string): (readonly unknown[])[] {
     return [];
   }
   if (f.v !== 1 || typeof f.type !== 'string') return [];
-  if (f.type === 'resync') return [CONVERSATIONS_KEY, NOTIFICATIONS_KEY, ATTRIBUTES_KEY, VIEWS_KEY];
+  if (f.type === 'resync') return [CONVERSATIONS_KEY, NOTIFICATIONS_KEY, REMINDERS_KEY, ATTRIBUTES_KEY, VIEWS_KEY];
   // The company's attributes or views changed (spec 0038): the panels, the filter and the menu refetch.
   if (f.type === 'attributes.changed') return [ATTRIBUTES_KEY];
   if (f.type === 'views.changed') return [VIEWS_KEY];
@@ -37,8 +38,9 @@ export function staleKeys(raw: string): (readonly unknown[])[] {
   if (f.type === 'ai.usage.changed') return [AI_KEY];
   // A source of the knowledge base changed, or its embeddings (spec 0041): its page refetches.
   if (f.type === 'knowledge.changed') return [KNOWLEDGE_KEY];
-  // The person's notices changed (spec 0030): the bell and the center refetch.
-  if (f.type === 'notification.changed') return [NOTIFICATIONS_KEY];
+  // The person's notices or reminders changed (specs 0030, 0052): the bell, the center and the
+  // reminders refetch.
+  if (f.type === 'notification.changed') return [NOTIFICATIONS_KEY, REMINDERS_KEY];
   // "Typing" changes nothing stored (spec 0028): it is heard, never refetched.
   if (f.type === 'conversation.typing') return [];
   const id = typeof f.conversation_id === 'string' ? f.conversation_id : null;

@@ -13,6 +13,7 @@ import { AttributesSection } from '@/modules/attributes';
 import { CONTACTS_KEY, contactDisplayName, useContact } from '@/modules/contacts';
 import { ConversationCsat } from '@/modules/csat';
 import { useCurrentUser } from '@/modules/identity';
+import { ConversationReminders } from '@/modules/reminders';
 import { ConversationMacros } from '@/modules/replies';
 import { usePanelSection } from '@/shared/preferences/panel-sections';
 
@@ -20,6 +21,7 @@ import { type Conversation, PRIORITIES, type Priority } from '../../domain/conve
 import { PanelSection } from '../components/panel-section';
 import { TagsEditor } from '../components/tags-editor';
 import { offerToComposer } from '../hooks/composer-offer';
+import { useMentionables } from '../hooks/mentionables';
 import { useSetPriority, useSetTags, useSetTeam } from '../hooks/mutations';
 import { CONVERSATIONS_KEY, useContactConversations, useTagSuggestions } from '../hooks/queries';
 import { ageText } from '../view-models/age';
@@ -40,6 +42,7 @@ export function ContactPanel({ conversation, onResolved }: { conversation: Conve
       <ContactSection contactId={conversation.contactId} user={user} />
       <CopilotSection key={conversation.id} c={conversation} user={user} />
       <ActionsSection c={conversation} user={user} />
+      <RemindersSection key={`reminders-${conversation.id}`} c={conversation} user={user} />
       <ConversationCsat key={`csat-${conversation.id}`} conversationId={conversation.id} />
       <ConversationAttributes c={conversation} user={user} />
       <ConversationMacros key={conversation.id} conversationId={conversation.id} onResolved={onResolved} />
@@ -59,6 +62,23 @@ function CopilotSection({ c, user }: { c: Conversation; user: string }) {
       onUse={(text, sources) => offerToComposer(c.id, text, sources)}
       frame={(body) => (
         <PanelSection title={t('conversations.panel.copilot')} open={open} onOpenChange={setOpen}>
+          {body}
+        </PanelSection>
+      )}
+    />
+  );
+}
+
+/** The reminders of the person about this conversation (spec 0052 §9), under the actions. */
+function RemindersSection({ c, user }: { c: Conversation; user: string }) {
+  const [open, setOpen] = usePanelSection(user, 'reminders');
+  const people = useMentionables(c.inboxId) ?? [];
+  return (
+    <ConversationReminders
+      conversationId={c.id}
+      people={people}
+      frame={(title, body) => (
+        <PanelSection title={title} open={open} onOpenChange={setOpen}>
           {body}
         </PanelSection>
       )}

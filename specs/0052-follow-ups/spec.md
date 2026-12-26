@@ -87,7 +87,7 @@ Un agente promete «te escribo el jueves con el presupuesto» y omni no le ayuda
 - Notificaciones: motivo `reminder` en avisos y preferencias (`types.reminder`).
 
 ### Realtime
-- `reminders.changed` al usuario del recordatorio y a quien lo creó (sin datos: el panel vuelve a pedir la lista).
+- El `notification.changed` de la 0030 al usuario del recordatorio y a quien lo creó: el panel vuelve a pedir avisos y recordatorios (§16).
 - La conversación pospuesta emite el `conversation.updated` de siempre.
 
 ## 8. Datos
@@ -148,3 +148,12 @@ Revisadas y aprobadas por la sesión con la regla de Diego «Continúa automáti
 
 ## 15. Preguntas abiertas
 Ninguna.
+
+## 16. Notas de implementación
+- Primera parte (recordatorios y posponer), 2026-12-26: los recordatorios viven en el módulo notifications, que ya tiene avisos, preferencias, correo y push.
+- El tiempo real reutiliza `notification.changed` en vez de un evento propio: un cambio de recordatorio casi siempre va con uno de avisos y el panel vuelve a pedir los dos.
+- «Solo si el cliente no responde» compara la posición del último mensaje del cliente con la de cuando se armó el recordatorio (`armed_seq`); se decide al vencer.
+- Una persona que no es de la empresa en `user_id` da `404`, como cualquier id ajeno; un miembro que no ve la conversación da `422 reminder_person`.
+- El job de recordatorios corre cada 30 segundos.
+- Pendiente: el atajo de teclado `R` para «Recordarme».
+- Reabrir ahora acepta también una conversación pospuesta (`reopenConversation`), con el evento `reopened` de siempre.

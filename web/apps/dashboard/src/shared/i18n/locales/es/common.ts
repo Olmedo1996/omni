@@ -29,6 +29,7 @@ export const common = {
     search: 'Buscar',
     reports: 'Informes',
     myMetrics: 'Mis métricas',
+    reminders: 'Recordatorios',
     signIn: 'Inicio de sesión',
     contacts: 'Contactos',
     profile: 'Perfil',

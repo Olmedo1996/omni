@@ -45,6 +45,11 @@ func what(locale string, r domain.Reason, count int32) string {
 			return "missed a target of its SLA"
 		}
 		return "incumplió un objetivo de su SLA"
+	case domain.ReasonReminder:
+		if en {
+			return "has a reminder for you"
+		}
+		return "tiene un recordatorio para ti"
 	default:
 		switch {
 		case en && count > 1:

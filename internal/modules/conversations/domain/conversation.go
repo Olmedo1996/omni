@@ -276,5 +276,6 @@ var (
 // CanResolve reports whether a conversation in status s may be resolved by an agent.
 func CanResolve(s Status) bool { return s.Active() }
 
-// CanReopen reports whether a conversation in status s may be reopened by an agent.
-func CanReopen(s Status) bool { return s == StatusResolved }
+// CanReopen reports whether a conversation in status s may be reopened by an agent: a
+// resolved one, or a snoozed one taken back before its time (spec 0052).
+func CanReopen(s Status) bool { return s == StatusResolved || s == StatusSnoozed }

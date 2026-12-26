@@ -154,6 +154,39 @@ type Runner interface {
 	SendEmail(ctx context.Context, tenant, id uuid.UUID) error
 	SendPush(ctx context.Context, tenant, id uuid.UUID) error
 	Sweep(ctx context.Context) (int64, error)
+	FireReminders(ctx context.Context) (int, error)
+}
+
+// RemindersEvery is how often the reminders whose time came are turned into notices
+// (spec 0052 §6): a reminder rings at most this late.
+const RemindersEvery = 30 * time.Second
+
+// RemindersArgs fires the reminders whose time came (global: it visits each company).
+type RemindersArgs struct{}
+
+// Kind is the job kind.
+func (RemindersArgs) Kind() string { return "notifications.reminders" }
+
+// InsertOpts: a failed run is not retried, the next one comes in RemindersEvery.
+func (RemindersArgs) InsertOpts() river.InsertOpts { return river.InsertOpts{MaxAttempts: 1} }
+
+// RemindersPeriodicJob runs the reminders every RemindersEvery.
+func RemindersPeriodicJob() *river.PeriodicJob {
+	return river.NewPeriodicJob(river.PeriodicInterval(RemindersEvery),
+		func() (river.JobArgs, *river.InsertOpts) { return RemindersArgs{}, nil },
+		&river.PeriodicJobOpts{RunOnStart: true})
+}
+
+type remindersWorker struct {
+	river.WorkerDefaults[RemindersArgs]
+	r Runner
+}
+
+func (w *remindersWorker) Timeout(*river.Job[RemindersArgs]) time.Duration { return 2 * time.Minute }
+
+func (w *remindersWorker) Work(ctx context.Context, _ *river.Job[RemindersArgs]) error {
+	_, err := w.r.FireReminders(ctx)
+	return err
 }
 
 // SweepArgs is the daily retention (global: it visits each company).
@@ -171,6 +204,7 @@ func AddWorkers(ws *jobs.Workers, r Runner) {
 	jobs.AddWorker(ws, &emailWorker{r: r})
 	jobs.AddWorker(ws, &pushWorker{r: r})
 	jobs.AddWorker(ws, &sweepWorker{r: r})
+	jobs.AddWorker(ws, &remindersWorker{r: r})
 }
 
 // SweepPeriodicJob runs the retention every SweepEvery and once when the leader starts.

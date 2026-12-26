@@ -261,7 +261,7 @@ func (s *Service) snooze(ctx context.Context, a Actor, id uuid.UUID, until time.
 	if c.Status == domain.StatusSnoozed && c.SnoozedUntil != nil && c.SnoozedUntil.Equal(until) {
 		return false, nil
 	}
-	if c, err = s.d.Repo.Snooze(ctx, id, until, now); err != nil {
+	if c, err = s.d.Repo.Snooze(ctx, id, &until, now); err != nil {
 		return false, err
 	}
 	if err := s.d.Repo.InsertEvent(ctx, a.stamp(domain.Event{ID: s.d.IDs.New(), ConversationID: id, Kind: domain.EventSnoozed, CreatedAt: now})); err != nil {

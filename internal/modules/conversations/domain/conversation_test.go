@@ -16,7 +16,7 @@ func TestStatusRules(t *testing.T) {
 		require.Equal(t, active, s.Active(), s)
 		require.True(t, s.Valid())
 		require.Equal(t, active, domain.CanResolve(s), "only active ones can be resolved")
-		require.Equal(t, !active, domain.CanReopen(s), "only a resolved one can be reopened")
+		require.Equal(t, !active || s == domain.StatusSnoozed, domain.CanReopen(s), "a resolved or a snoozed one can be reopened")
 	}
 	require.False(t, domain.Status("deleted").Valid())
 	require.False(t, domain.Status("").Active())

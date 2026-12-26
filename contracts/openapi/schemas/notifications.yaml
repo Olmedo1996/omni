@@ -1,7 +1,7 @@
 NotificationReason:
   type: string
-  enum: [assigned, new_message, new_conversation, mention, sla_missed]
-  description: Why the person has the notice (spec 0030 §5.1).
+  enum: [assigned, new_message, new_conversation, mention, sla_missed, reminder]
+  description: Why the person has the notice (spec 0030 §5.1; reminder, spec 0052).
 NotificationActor:
   type: object
   required: [type]
@@ -82,7 +82,7 @@ NotificationPreferences:
   properties:
     types:
       type: object
-      required: [assigned, new_message, new_conversation, mention, sla_missed]
+      required: [assigned, new_message, new_conversation, mention, sla_missed, reminder]
       additionalProperties: false
       properties:
         assigned:
@@ -94,6 +94,8 @@ NotificationPreferences:
         mention:
           $ref: '#/NotificationMedia'
         sla_missed:
+          $ref: '#/NotificationMedia'
+        reminder:
           $ref: '#/NotificationMedia'
     sound:
       type: object
@@ -138,3 +140,133 @@ PushUnsubscribeRequest:
     endpoint:
       type: string
       maxLength: 1024
+ReminderStatus:
+  type: string
+  enum: [pending, due, done, cancelled]
+  description: >-
+    Spec 0052. pending waits for its time; due notified its person; done was marked done;
+    cancelled was cancelled because the customer replied first (only_if_no_reply).
+Reminder:
+  type: object
+  required: [id, conversation_id, user_id, created_by, due_at, note, only_if_no_reply, status, notified_at, done_at, created_at, updated_at]
+  properties:
+    id:
+      type: string
+      format: uuid
+    conversation_id:
+      type: string
+      format: uuid
+    user_id:
+      type: string
+      format: uuid
+      description: Who gets the notice.
+    created_by:
+      type: string
+      format: uuid
+      nullable: true
+      description: Who set it; null once that person left the company.
+    due_at:
+      type: string
+      format: date-time
+    note:
+      type: string
+      maxLength: 500
+      description: Never shown to the customer.
+    only_if_no_reply:
+      type: boolean
+      description: Cancelled without a notice if the customer writes after it was set or moved.
+    status:
+      $ref: '#/ReminderStatus'
+    notified_at:
+      type: string
+      format: date-time
+      nullable: true
+    done_at:
+      type: string
+      format: date-time
+      nullable: true
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+ReminderList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/Reminder'
+ReminderItem:
+  type: object
+  required: [reminder, conversation]
+  properties:
+    reminder:
+      $ref: '#/Reminder'
+    conversation:
+      type: object
+      required: [id, number, contact_id, inbox_id]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: integer
+          format: int64
+        contact_id:
+          type: string
+          format: uuid
+        inbox_id:
+          type: string
+          format: uuid
+ReminderPage:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/ReminderItem'
+    next_cursor:
+      type: string
+      nullable: true
+      description: Pass it as cursor for the next page; null on the last one.
+CreateReminderRequest:
+  type: object
+  required: [due_at]
+  additionalProperties: false
+  properties:
+    due_at:
+      type: string
+      format: date-time
+      description: Between 5 minutes and 365 days from now.
+    note:
+      type: string
+      maxLength: 500
+    user_id:
+      type: string
+      format: uuid
+      description: Another member who sees the conversation; the signed-in person when absent.
+    only_if_no_reply:
+      type: boolean
+      default: false
+    client_id:
+      type: string
+      maxLength: 100
+      description: Makes a retry of the same request return the first reminder.
+UpdateReminderRequest:
+  type: object
+  additionalProperties: false
+  properties:
+    due_at:
+      type: string
+      format: date-time
+      description: A new time sets the reminder pending again.
+    note:
+      type: string
+      maxLength: 500
+    status:
+      type: string
+      enum: [pending, done]

@@ -263,7 +263,11 @@ func (s *Service) Sweep(ctx context.Context) (int64, error) {
 				return err
 			}
 			m, err := s.d.Repo.Trim(ctx, domain.KeptPerPerson)
-			total += n + m
+			if err != nil {
+				return err
+			}
+			r, err := s.sweepReminders(ctx)
+			total += n + m + r
 			return err
 		})
 		if err != nil {

@@ -17,6 +17,7 @@ import {
   setConversationTags,
   setConversationTeam,
   setConversationTyping,
+  snoozeConversation,
   uploadConversationFile,
 } from '@omni/api-client';
 import { customFetch } from '@omni/api-client/custom-fetch';
@@ -193,6 +194,7 @@ function toConversation(res: Res, c: unknown): Conversation {
     firstReplyAt: str(c.first_reply_at) ? new Date(c.first_reply_at) : null,
     teamId: nullableStr(c.team_id),
     waitingReason: isWaitingReason(c.waiting_reason) ? c.waiting_reason : null,
+    snoozedUntil: str(c.snoozed_until) ? new Date(c.snoozed_until) : null,
     ...(toWindow(c.reply_window) ? { replyWindow: toWindow(c.reply_window) } : {}),
     ...(isRec(c.channel)
       ? {
@@ -605,6 +607,12 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
 
   async reopen(id: string, version: number): Promise<Conversation> {
     const res = await reopenConversation(id, etag(version));
+    ensure(res, 200);
+    return toConversation(res, res.data);
+  }
+
+  async snooze(id: string, until: Date | null): Promise<Conversation> {
+    const res = await snoozeConversation(id, { until: until ? until.toISOString() : null });
     ensure(res, 200);
     return toConversation(res, res.data);
   }

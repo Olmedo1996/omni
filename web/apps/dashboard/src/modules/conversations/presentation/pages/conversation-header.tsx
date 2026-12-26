@@ -29,7 +29,9 @@ import { useActiveTenant, useCompanyMembers } from '@/modules/tenancy';
 
 import { type Conversation, slaUrgency } from '../../domain/conversation';
 import { SlaChip } from '../components/sla-chip';
-import { useAssign, useClaim, useSendMessage, useSetResolved, useStopAssistant } from '../hooks/mutations';
+import { SnoozeMenu } from '../components/snooze-menu';
+import { useAssign, useClaim, useSendMessage, useSetResolved, useSnooze, useStopAssistant } from '../hooks/mutations';
+import { useDateText } from '../view-models/dates';
 import { errorMessage } from '../view-models/messages';
 import { useMinuteClock } from '../view-models/sla';
 import { ContactName } from './conversation-list';
@@ -58,6 +60,8 @@ export function ConversationHeader({
   const resolve = useSetResolved(c.id);
   const send = useSendMessage(c.id);
   const stop = useStopAssistant(c.id);
+  const snooze = useSnooze(c.id);
+  const dateText = useDateText();
   // The team's members come first in the owner picker, in their own group (spec 0019 §8).
   const teamName = useTeams().data?.find((team) => team.id === c.teamId)?.name;
   const inTeam = new Set((useTeamMembers(c.teamId ?? '').data ?? []).map((m) => m.userId));
@@ -69,7 +73,7 @@ export function ConversationHeader({
       people: teamName ? others.filter((m) => !inTeam.has(m.userId)) : others,
     },
   ].filter((g) => g.people.length > 0);
-  const error = claim.error ?? assign.error ?? resolve.error;
+  const error = claim.error ?? assign.error ?? resolve.error ?? snooze.error;
   const owner =
     c.assigneeId === null
       ? null
@@ -77,7 +81,8 @@ export function ConversationHeader({
         ? t('conversations.actions.me')
         : (members.find((m) => m.userId === c.assigneeId)?.displayName ?? '');
   const resolved = c.status === 'resolved';
-  const busy = claim.isPending || assign.isPending || resolve.isPending || stop.isPending;
+  const busy = claim.isPending || assign.isPending || resolve.isPending || stop.isPending || snooze.isPending;
+  const snoozed = c.status === 'snoozed';
   const role = useActiveTenant().data?.role;
   const now = useMinuteClock();
   const urgency = resolved ? null : slaUrgency(c.sla, now);
@@ -101,6 +106,13 @@ export function ConversationHeader({
         {urgency ? <SlaChip urgency={urgency} now={now} /> : null}
         <Badge variant={resolved ? 'outline' : 'secondary'}>{t(`conversations.status.${c.status}`)}</Badge>
       </div>
+      {snoozed ? (
+        <p className="text-xs text-muted-foreground" data-testid="snoozed-until">
+          {c.snoozedUntil
+            ? t('conversations.snooze.until', { date: dateText(c.snoozedUntil) })
+            : t('conversations.snooze.untilReplyChip')}
+        </p>
+      ) : null}
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs text-muted-foreground">
           {t('conversations.actions.owner')}: {owner ?? t('conversations.actions.nobody')}
@@ -179,6 +191,14 @@ export function ConversationHeader({
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
+        {resolved ? null : (
+          <SnoozeMenu
+            snoozed={snoozed}
+            disabled={busy}
+            onSnooze={(until) => snooze.mutate(until)}
+            onUnsnooze={() => resolve.mutate({ resolved: false, version: c.version })}
+          />
+        )}
         <Button
           type="button"
           size="sm"

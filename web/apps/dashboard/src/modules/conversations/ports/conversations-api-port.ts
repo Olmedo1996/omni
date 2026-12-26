@@ -50,6 +50,8 @@ export interface ConversationsApiPort {
   assign(id: string, userId: string | null, version: number): Promise<Conversation>;
   resolve(id: string, version: number): Promise<Conversation>;
   reopen(id: string, version: number): Promise<Conversation>;
+  /** Spec 0052: until a time, or with null until the customer writes. */
+  snooze(id: string, until: Date | null): Promise<Conversation>;
   markRead(id: string, seq: number): Promise<void>;
   /** Tells the web chat visitor that the person is writing, or stopped (spec 0028). */
   setTyping(id: string, typing: boolean): Promise<void>;

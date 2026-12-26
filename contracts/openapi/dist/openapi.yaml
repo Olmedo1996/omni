@@ -3807,11 +3807,65 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/conversations/{id}/snooze:
+    post:
+      operationId: snoozeConversation
+      summary: Snooze a conversation
+      description: Permission conversations.write. Requires X-CSRF-Token (spec 0052). Puts an active conversation aside until a time, or without one until the customer writes; a message of the customer, the time coming or reopenConversation opens it again. Snoozing again at the same time changes nothing.
+      tags:
+        - conversations
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SnoozeRequest'
+      responses:
+        '200':
+          description: The snoozed conversation.
+          headers:
+            ETag:
+              description: The version of the conversation, like "3". Send it back in If-Match.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Conversation'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: conversation_resolved (only an active conversation can be snoozed). Also active_tenant_changed.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: validation_failed (until in the past or more than 365 days ahead).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /api/v1/conversations/{id}/reopen:
     post:
       operationId: reopenConversation
-      summary: Reopen a resolved conversation
-      description: Permission conversations.write. Requires X-CSRF-Token and If-Match. Only a resolved conversation can be reopened (409 invalid_transition); if the contact already has another active conversation in the inbox it is a 409 active_conversation_exists.
+      summary: Reopen a resolved or snoozed conversation
+      description: Permission conversations.write. Requires X-CSRF-Token and If-Match. Only a resolved or snoozed conversation can be reopened (409 invalid_transition; snoozed since spec 0052); if the contact already has another active conversation in the inbox it is a 409 active_conversation_exists.
       tags:
         - conversations
       parameters:
@@ -5574,6 +5628,195 @@ paths:
       responses:
         '204':
           description: Unread.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/conversations/{id}/reminders:
+    get:
+      operationId: listConversationReminders
+      summary: Reminders of a conversation
+      description: Any member who sees the conversation (spec 0052). The reminders of the conversation that are the signed-in person's or that they set for someone else, done ones last.
+      tags:
+        - notifications
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The reminders.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReminderList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createReminder
+      summary: Set a reminder about a conversation
+      description: Requires X-CSRF-Token. Any member who sees the conversation, for themselves or for another member who sees it (spec 0052). At its time the person gets a notice; the conversation does not change.
+      tags:
+        - notifications
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReminderRequest'
+      responses:
+        '201':
+          description: The reminder (the first one again for a repeated client_id).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reminder'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 'Codes: reminder_limit (20 pending per person and conversation, 500 per person). Also active_tenant_changed.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: 'validation_failed: due_at too_soon or too_late, note too_long, client_id too_long; reminder_person when user_id is not a member who sees the conversation.'
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/reminders:
+    get:
+      operationId: listMyReminders
+      summary: My reminders
+      description: 'Any member of the company (spec 0052). The signed-in person''s reminders in one status, of the conversations they see: pending and due soonest first, done newest first; 50 per page.'
+      tags:
+        - notifications
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - pending
+              - due
+              - done
+            default: pending
+        - name: cursor
+          in: query
+          schema:
+            type: string
+            maxLength: 200
+      responses:
+        '200':
+          description: A page of reminders.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReminderPage'
+        '400':
+          description: The cursor is not one this API gave (code bad_request).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/reminders/{id}:
+    patch:
+      operationId: updateReminder
+      summary: Change a reminder
+      description: Requires X-CSRF-Token. Its person or who set it (anything else is a 404). A new due_at, or status pending, sets it pending again; status done marks it done.
+      tags:
+        - notifications
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateReminderRequest'
+      responses:
+        '200':
+          description: The reminder.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reminder'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          description: validation_failed (due_at too_soon or too_late, note too_long, status invalid).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteReminder
+      summary: Delete a reminder
+      description: Requires X-CSRF-Token. Its person or who set it (anything else is a 404).
+      tags:
+        - notifications
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Deleted.
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -10722,7 +10965,8 @@ components:
         - new_conversation
         - mention
         - sla_missed
-      description: Why the person has the notice (spec 0030 §5.1).
+        - reminder
+      description: Why the person has the notice (spec 0030 §5.1; reminder, spec 0052).
     Notification:
       type: object
       required:
@@ -10779,6 +11023,7 @@ components:
             - new_conversation
             - mention
             - sla_missed
+            - reminder
           additionalProperties: false
           properties:
             assigned:
@@ -10790,6 +11035,8 @@ components:
             mention:
               $ref: '#/components/schemas/NotificationMedia'
             sla_missed:
+              $ref: '#/components/schemas/NotificationMedia'
+            reminder:
               $ref: '#/components/schemas/NotificationMedia'
         sound:
           type: object
@@ -10807,6 +11054,71 @@ components:
             always:
               type: boolean
               description: Also with the tab in view (otherwise only when it is hidden).
+    ReminderStatus:
+      type: string
+      enum:
+        - pending
+        - due
+        - done
+        - cancelled
+      description: Spec 0052. pending waits for its time; due notified its person; done was marked done; cancelled was cancelled because the customer replied first (only_if_no_reply).
+    Reminder:
+      type: object
+      required:
+        - id
+        - conversation_id
+        - user_id
+        - created_by
+        - due_at
+        - note
+        - only_if_no_reply
+        - status
+        - notified_at
+        - done_at
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        conversation_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+          description: Who gets the notice.
+        created_by:
+          type: string
+          format: uuid
+          nullable: true
+          description: Who set it; null once that person left the company.
+        due_at:
+          type: string
+          format: date-time
+        note:
+          type: string
+          maxLength: 500
+          description: Never shown to the customer.
+        only_if_no_reply:
+          type: boolean
+          description: Cancelled without a notice if the customer writes after it was set or moved.
+        status:
+          $ref: '#/components/schemas/ReminderStatus'
+        notified_at:
+          type: string
+          format: date-time
+          nullable: true
+        done_at:
+          type: string
+          format: date-time
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
     SSOProviderKind:
       type: string
       description: Template of the provider. Each one builds the issuer from a few fields.
@@ -17081,6 +17393,15 @@ components:
         resolved:
           type: integer
           minimum: 0
+    SnoozeRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        until:
+          type: string
+          format: date-time
+          nullable: true
+          description: Spec 0052. Absent or null snoozes until the customer writes.
     Scope:
       type: string
       description: shared is seen by the whole company; personal only by its owner, nobody else (spec 0024 §3).
@@ -17348,6 +17669,96 @@ components:
         endpoint:
           type: string
           maxLength: 1024
+    ReminderList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Reminder'
+    CreateReminderRequest:
+      type: object
+      required:
+        - due_at
+      additionalProperties: false
+      properties:
+        due_at:
+          type: string
+          format: date-time
+          description: Between 5 minutes and 365 days from now.
+        note:
+          type: string
+          maxLength: 500
+        user_id:
+          type: string
+          format: uuid
+          description: Another member who sees the conversation; the signed-in person when absent.
+        only_if_no_reply:
+          type: boolean
+          default: false
+        client_id:
+          type: string
+          maxLength: 100
+          description: Makes a retry of the same request return the first reminder.
+    ReminderItem:
+      type: object
+      required:
+        - reminder
+        - conversation
+      properties:
+        reminder:
+          $ref: '#/components/schemas/Reminder'
+        conversation:
+          type: object
+          required:
+            - id
+            - number
+            - contact_id
+            - inbox_id
+          properties:
+            id:
+              type: string
+              format: uuid
+            number:
+              type: integer
+              format: int64
+            contact_id:
+              type: string
+              format: uuid
+            inbox_id:
+              type: string
+              format: uuid
+    ReminderPage:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReminderItem'
+        next_cursor:
+          type: string
+          nullable: true
+          description: Pass it as cursor for the next page; null on the last one.
+    UpdateReminderRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        due_at:
+          type: string
+          format: date-time
+          description: A new time sets the reminder pending again.
+        note:
+          type: string
+          maxLength: 500
+        status:
+          type: string
+          enum:
+            - pending
+            - done
     AIAssistant:
       type: object
       description: The assistant that answers customers when a rule hands it a conversation (spec 0048).

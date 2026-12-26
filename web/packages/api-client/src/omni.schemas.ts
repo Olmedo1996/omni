@@ -93,7 +93,7 @@ export interface AttachmentSettings {
 }
 
 /**
- * Why the person has the notice (spec 0030 §5.1).
+ * Why the person has the notice (spec 0030 §5.1; reminder, spec 0052).
  */
 export type NotificationReason = typeof NotificationReason[keyof typeof NotificationReason];
 
@@ -104,6 +104,7 @@ export const NotificationReason = {
   new_conversation: 'new_conversation',
   mention: 'mention',
   sla_missed: 'sla_missed',
+  reminder: 'reminder',
 } as const;
 
 export type NotificationActorType = typeof NotificationActorType[keyof typeof NotificationActorType];
@@ -150,6 +151,7 @@ export type NotificationPreferencesTypes = {
   new_conversation: NotificationMedia;
   mention: NotificationMedia;
   sla_missed: NotificationMedia;
+  reminder: NotificationMedia;
 };
 
 /**
@@ -174,6 +176,46 @@ export type NotificationPreferencesSound = {
 export interface NotificationPreferences {
   types: NotificationPreferencesTypes;
   sound: NotificationPreferencesSound;
+}
+
+/**
+ * Spec 0052. pending waits for its time; due notified its person; done was marked done; cancelled was cancelled because the customer replied first (only_if_no_reply).
+ */
+export type ReminderStatus = typeof ReminderStatus[keyof typeof ReminderStatus];
+
+
+export const ReminderStatus = {
+  pending: 'pending',
+  due: 'due',
+  done: 'done',
+  cancelled: 'cancelled',
+} as const;
+
+export interface Reminder {
+  id: string;
+  conversation_id: string;
+  /** Who gets the notice. */
+  user_id: string;
+  /**
+     * Who set it; null once that person left the company.
+     * @nullable
+     */
+  created_by: string | null;
+  due_at: string;
+  /**
+     * Never shown to the customer.
+     * @maxLength 500
+     */
+  note: string;
+  /** Cancelled without a notice if the customer writes after it was set or moved. */
+  only_if_no_reply: boolean;
+  status: ReminderStatus;
+  /** @nullable */
+  notified_at: string | null;
+  /** @nullable */
+  done_at: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 /**
@@ -4542,6 +4584,14 @@ export interface ConversationCounts {
   resolved: number;
 }
 
+export interface SnoozeRequest {
+  /**
+     * Spec 0052. Absent or null snoozes until the customer writes.
+     * @nullable
+     */
+  until?: string | null;
+}
+
 export interface MessageEmailBody {
   /** The sanitized HTML. Show it in a sandboxed iframe, never in the page. */
   html: string;
@@ -4598,6 +4648,62 @@ export interface PushSubscriptionRequest {
 export interface PushUnsubscribeRequest {
   /** @maxLength 1024 */
   endpoint: string;
+}
+
+export interface ReminderList {
+  items: Reminder[];
+}
+
+export interface CreateReminderRequest {
+  /** Between 5 minutes and 365 days from now. */
+  due_at: string;
+  /** @maxLength 500 */
+  note?: string;
+  /** Another member who sees the conversation; the signed-in person when absent. */
+  user_id?: string;
+  only_if_no_reply?: boolean;
+  /**
+     * Makes a retry of the same request return the first reminder.
+     * @maxLength 100
+     */
+  client_id?: string;
+}
+
+export type ReminderItemConversation = {
+  id: string;
+  number: number;
+  contact_id: string;
+  inbox_id: string;
+};
+
+export interface ReminderItem {
+  reminder: Reminder;
+  conversation: ReminderItemConversation;
+}
+
+export interface ReminderPage {
+  items: ReminderItem[];
+  /**
+     * Pass it as cursor for the next page; null on the last one.
+     * @nullable
+     */
+  next_cursor?: string | null;
+}
+
+export type UpdateReminderRequestStatus = typeof UpdateReminderRequestStatus[keyof typeof UpdateReminderRequestStatus];
+
+
+export const UpdateReminderRequestStatus = {
+  pending: 'pending',
+  done: 'done',
+} as const;
+
+export interface UpdateReminderRequest {
+  /** A new time sets the reminder pending again. */
+  due_at?: string;
+  /** @maxLength 500 */
+  note?: string;
+  status?: UpdateReminderRequestStatus;
 }
 
 /**
@@ -5395,6 +5501,21 @@ export type ListNotificationsStatus = typeof ListNotificationsStatus[keyof typeo
 export const ListNotificationsStatus = {
   unread: 'unread',
   all: 'all',
+} as const;
+
+export type ListMyRemindersParams = {
+  status?: ListMyRemindersStatus;
+  /** @maxLength 200 */
+  cursor?: string;
+};
+
+export type ListMyRemindersStatus = typeof ListMyRemindersStatus[keyof typeof ListMyRemindersStatus];
+
+
+export const ListMyRemindersStatus = {
+  pending: 'pending',
+  due: 'due',
+  done: 'done',
 } as const;
 
 export type StartSSOLoginParams = {

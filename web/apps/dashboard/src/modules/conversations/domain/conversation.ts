@@ -75,6 +75,8 @@ export interface Conversation {
   teamId: string | null;
   /** Why automatic assignment has not handed it out yet (spec 0027); null when it has an owner or none is known. */
   waitingReason: WaitingReason | null;
+  /** Until when a snoozed conversation waits (spec 0052); null = until the customer writes. */
+  snoozedUntil?: Date | null;
   /** Only in the detail (spec 0020): whether free text can be sent now. */
   replyWindow?: ReplyWindow;
   /** Only in the detail (spec 0020): what the channel can send. */

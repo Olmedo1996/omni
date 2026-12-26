@@ -73,6 +73,7 @@ const (
 	ReasonNewConversation = domain.ReasonNewConversation
 	ReasonMention         = domain.ReasonMention
 	ReasonSLAMissed       = domain.ReasonSLAMissed
+	ReasonReminder        = domain.ReasonReminder
 )
 
 // Inserter enqueues jobs in the transaction of the context (*jobs.Client).
@@ -156,8 +157,14 @@ func (m *Module) Mount(r chi.Router) {
 // AddWorkers registers the fan-out, email, push and sweep workers.
 func (m *Module) AddWorkers(ws *jobs.Workers) { njobs.AddWorkers(ws, m.svc) }
 
-// PeriodicJobs are the module's scheduled jobs: the daily retention sweep.
-func PeriodicJobs() []*river.PeriodicJob { return []*river.PeriodicJob{njobs.SweepPeriodicJob()} }
+// PeriodicJobs are the module's scheduled jobs: the daily retention sweep and the reminders
+// whose time came (spec 0052).
+func PeriodicJobs() []*river.PeriodicJob {
+	return []*river.PeriodicJob{njobs.SweepPeriodicJob(), njobs.RemindersPeriodicJob()}
+}
+
+// FireReminders turns the reminders whose time came into notices (the periodic job calls it).
+func (m *Module) FireReminders(ctx context.Context) (int, error) { return m.svc.FireReminders(ctx) }
 
 // Sweep applies the retention to every company (the daily job calls it).
 func (m *Module) Sweep(ctx context.Context) (int64, error) { return m.svc.Sweep(ctx) }
