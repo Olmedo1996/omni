@@ -21,12 +21,30 @@ type Actor struct {
 	Admin            bool
 	// Manager: administrator or supervisor, who may always reassign.
 	Manager bool
+	// Scope narrows the conversations of their inboxes the person sees (spec 0056 §5); the zero
+	// value, like ScopeAll, is all of them.
+	Scope Scope
 	// Rule is set when an automation rule acts (spec 0031): UserID is uuid.Nil, and what it
 	// does names the rule as its actor.
 	Rule *Automation
 	// Assistant is set when the AI assistant writes (spec 0048): UserID is uuid.Nil.
 	Assistant *AssistantActor
 }
+
+// Scope is the conversation scope of a custom role (spec 0056 §5).
+type Scope string
+
+const (
+	// ScopeAll is every conversation of the person's inboxes.
+	ScopeAll Scope = "all"
+	// ScopeUnassignedAndOwn is the ones without an owner and the person's own.
+	ScopeUnassignedAndOwn Scope = "unassigned_and_own"
+	// ScopeParticipating is the person's own and the ones where they wrote a message or a note.
+	ScopeParticipating Scope = "participating"
+)
+
+// Narrows reports whether the scope hides some conversations of the person's inboxes.
+func (s Scope) Narrows() bool { return s == ScopeUnassignedAndOwn || s == ScopeParticipating }
 
 // Auth authorises a request for read or write (tenancy, adapted by the module).
 type Auth interface {
@@ -155,6 +173,9 @@ type ListFilter struct {
 	// resolves it into Advanced before it reaches the repository.
 	Filter   listfilter.Filter
 	Advanced *AdvancedFilter
+	// Scope and ScopeUser narrow the list to what the person's role sees (spec 0056); List sets them.
+	Scope     Scope
+	ScopeUser uuid.UUID
 }
 
 // AdvancedFilter is a filter ready for the repository: the conditions, the types of the custom
@@ -192,7 +213,10 @@ type Repository interface {
 	// SetAssignee sets the owner (uuid.Nil = back to the queue) of a conversation the caller holds locked.
 	SetAssignee(ctx context.Context, id, assignee uuid.UUID, now time.Time) (domain.Conversation, error)
 	List(ctx context.Context, inboxes []uuid.UUID, f ListFilter, after *Cursor, limit int) ([]domain.Conversation, error)
-	Count(ctx context.Context, inboxes []uuid.UUID, user uuid.UUID) (Counts, error)
+	// Count counts over the inboxes, narrowed to what the scope of user sees (spec 0056).
+	Count(ctx context.Context, inboxes []uuid.UUID, user uuid.UUID, scope Scope) (Counts, error)
+	// WroteIn reports whether the person wrote a message or a note in the conversation (spec 0056).
+	WroteIn(ctx context.Context, conversation, user uuid.UUID) (bool, error)
 	InsertEvent(ctx context.Context, e domain.Event) error
 	ListEvents(ctx context.Context, conversation uuid.UUID) ([]domain.Event, error)
 	MarkRead(ctx context.Context, conversation, user uuid.UUID, seq int64, now time.Time) error

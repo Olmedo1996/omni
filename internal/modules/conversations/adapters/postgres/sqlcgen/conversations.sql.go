@@ -131,14 +131,25 @@ SELECT
   count(*) FILTER (WHERE status = 'open')                                   AS open,
   count(*) FILTER (WHERE status = 'resolved')                               AS resolved
 FROM conversations
-WHERE tenant_id = $2
+WHERE conversations.tenant_id = $2
   AND inbox_id = ANY($3::uuid[])
+  -- Spec 0056: the conversation scope of a custom role. '' or 'all' = every one of the inboxes;
+  -- 'unassigned_and_own' = without an owner or owned by @scope_user; 'participating' = owned by
+  -- @scope_user or where they wrote a message or a note.
+  AND ($4::text IN ('', 'all')
+       OR ($4::text = 'unassigned_and_own' AND (assignee_id IS NULL OR assignee_id = $5::uuid))
+       OR ($4::text = 'participating' AND (assignee_id = $5::uuid OR EXISTS (
+            SELECT 1 FROM messages AS sm
+            WHERE sm.tenant_id = conversations.tenant_id AND sm.sender_id = $5::uuid
+              AND sm.conversation_id = conversations.id AND sm.sender_type = 'user'))))
 `
 
 type CountConversationsParams struct {
-	UserID   uuid.UUID
-	TenantID uuid.UUID
-	InboxIds []uuid.UUID
+	UserID    uuid.UUID
+	TenantID  uuid.UUID
+	InboxIds  []uuid.UUID
+	Scope     string
+	ScopeUser uuid.UUID
 }
 
 type CountConversationsRow struct {
@@ -151,7 +162,13 @@ type CountConversationsRow struct {
 // Counts for the tabs of the inbox, over the inboxes the caller can see. One pass, no
 // pagination: it reads only the open and resolved rows of those inboxes.
 func (q *Queries) CountConversations(ctx context.Context, arg CountConversationsParams) (CountConversationsRow, error) {
-	row := q.db.QueryRow(ctx, countConversations, arg.UserID, arg.TenantID, arg.InboxIds)
+	row := q.db.QueryRow(ctx, countConversations,
+		arg.UserID,
+		arg.TenantID,
+		arg.InboxIds,
+		arg.Scope,
+		arg.ScopeUser,
+	)
 	var i CountConversationsRow
 	err := row.Scan(
 		&i.Mine,
@@ -527,7 +544,7 @@ func (q *Queries) LastResolvedForPair(ctx context.Context, arg LastResolvedForPa
 
 const listConversations = `-- name: ListConversations :many
 SELECT id, tenant_id, number, inbox_id, contact_id, status, last_seq, last_incoming_seq, version, last_activity_at, resolved_at, created_at, updated_at, assignee_id, assigned_at, priority, last_message_preview, last_message_direction, first_reply_at, team_id, waiting_since, waiting_reason, snoozed_until, cycle_started_at, cycle_replied_at, awaiting_reply_since, custom_attributes, assistant_since, assistant_replies, assistant_seq FROM conversations
-WHERE tenant_id = $1
+WHERE conversations.tenant_id = $1
   AND inbox_id = ANY($2::uuid[])
   AND ($3::text = '' OR status = $3::text)
   AND ($4::uuid = '00000000-0000-0000-0000-000000000000' OR inbox_id = $4::uuid)
@@ -545,8 +562,17 @@ WHERE tenant_id = $1
   AND ($12::boolean = false OR (last_activity_at, id) < ($13::timestamptz, $14::uuid))
   -- Spec 0048: only the conversations the AI assistant attends now.
   AND ($15::boolean = false OR assistant_since IS NOT NULL)
+  -- Spec 0056: the conversation scope of a custom role. '' or 'all' = every one of the inboxes;
+  -- 'unassigned_and_own' = without an owner or owned by @scope_user; 'participating' = owned by
+  -- @scope_user or where they wrote a message or a note.
+  AND ($16::text IN ('', 'all')
+       OR ($16::text = 'unassigned_and_own' AND (assignee_id IS NULL OR assignee_id = $17::uuid))
+       OR ($16::text = 'participating' AND (assignee_id = $17::uuid OR EXISTS (
+            SELECT 1 FROM messages AS sm
+            WHERE sm.tenant_id = conversations.tenant_id AND sm.sender_id = $17::uuid
+              AND sm.conversation_id = conversations.id AND sm.sender_type = 'user'))))
 ORDER BY last_activity_at DESC, id DESC
-LIMIT $16
+LIMIT $18
 `
 
 type ListConversationsParams struct {
@@ -565,6 +591,8 @@ type ListConversationsParams struct {
 	CursorAt       time.Time
 	CursorID       uuid.UUID
 	AssistantOnly  bool
+	Scope          string
+	ScopeUser      uuid.UUID
 	PageSize       int32
 }
 
@@ -587,6 +615,8 @@ func (q *Queries) ListConversations(ctx context.Context, arg ListConversationsPa
 		arg.CursorAt,
 		arg.CursorID,
 		arg.AssistantOnly,
+		arg.Scope,
+		arg.ScopeUser,
 		arg.PageSize,
 	)
 	if err != nil {
@@ -1289,4 +1319,25 @@ func (q *Queries) UnreadCounts(ctx context.Context, arg UnreadCountsParams) ([]U
 		return nil, err
 	}
 	return items, nil
+}
+
+const wroteIn = `-- name: WroteIn :one
+SELECT EXISTS (
+    SELECT 1 FROM messages
+    WHERE tenant_id = $1 AND sender_id = $2::uuid AND conversation_id = $3 AND sender_type = 'user'
+) AS wrote
+`
+
+type WroteInParams struct {
+	TenantID       uuid.UUID
+	UserID         uuid.UUID
+	ConversationID uuid.UUID
+}
+
+// Spec 0056: whether the person wrote a message or a note in the conversation.
+func (q *Queries) WroteIn(ctx context.Context, arg WroteInParams) (bool, error) {
+	row := q.db.QueryRow(ctx, wroteIn, arg.TenantID, arg.UserID, arg.ConversationID)
+	var wrote bool
+	err := row.Scan(&wrote)
+	return wrote, err
 }

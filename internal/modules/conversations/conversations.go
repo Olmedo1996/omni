@@ -668,7 +668,7 @@ func (authAdapter) actor(ctx context.Context, p tenancy.Permission) (app.Actor, 
 	}
 	return app.Actor{
 		TenantID: m.TenantID, UserID: m.UserID, Admin: m.Role == tenancy.RoleAdmin,
-		Manager: m.Can(tenancy.PermConversationsReassign),
+		Manager: m.Can(tenancy.PermConversationsReassign), Scope: app.Scope(m.ConversationScope()),
 	}, nil
 }
 

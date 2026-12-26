@@ -16,7 +16,8 @@ import (
 )
 
 // filteredListSQL is ListConversations (db/queries/conversations) with the condition of a filter
-// of spec 0038 in place of %s. Its parameters are $1..$16; the filter's come after.
+// of spec 0038 in place of %s. Its parameters are $1..$18 (the scope of spec 0056 is $17 and
+// $18); the filter's come after.
 const filteredListSQL = `SELECT c.* FROM conversations c
 WHERE c.tenant_id = $1
   AND c.inbox_id = ANY($2::uuid[])
@@ -32,11 +33,17 @@ WHERE c.tenant_id = $1
   AND ($10::boolean = false OR c.id = ANY($11::uuid[]))
   AND ($12::boolean = false OR (c.last_activity_at, c.id) < ($13::timestamptz, $14::uuid))
   AND ($15::boolean = false OR c.assistant_since IS NOT NULL)
+  AND ($17::text IN ('', 'all')
+       OR ($17::text = 'unassigned_and_own' AND (c.assignee_id IS NULL OR c.assignee_id = $18::uuid))
+       OR ($17::text = 'participating' AND (c.assignee_id = $18::uuid OR EXISTS (
+            SELECT 1 FROM messages AS sm
+            WHERE sm.tenant_id = c.tenant_id AND sm.sender_id = $18::uuid
+              AND sm.conversation_id = c.id AND sm.sender_type = 'user'))))
   AND (%s)
 ORDER BY c.last_activity_at DESC, c.id DESC
 LIMIT $16`
 
-const filteredListParams = 16
+const filteredListParams = 18
 
 // contactAttrs is the jsonb of the values of the contact of the conversation.
 const contactAttrs = `(SELECT ct.custom_attributes FROM contacts ct WHERE ct.tenant_id = c.tenant_id AND ct.id = c.contact_id)`
@@ -103,6 +110,7 @@ func listFiltered(ctx context.Context, p sqlcgen.ListConversationsParams, f *app
 	args := append([]any{
 		p.TenantID, p.InboxIds, p.Status, p.FilterInbox, p.AssigneeFilter, p.AssigneeUser, p.FilterContact,
 		p.TeamFilter, p.TeamIds, p.OnlyIdsSet, p.OnlyIds, p.HasCursor, p.CursorAt, p.CursorID, p.AssistantOnly, p.PageSize,
+		p.Scope, p.ScopeUser,
 	}, b.Args()...)
 	rows, err := t.Query(ctx, fmt.Sprintf(filteredListSQL, cond), args...)
 	if err != nil {

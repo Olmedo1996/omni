@@ -255,6 +255,7 @@ func (Repo) List(ctx context.Context, inboxes []uuid.UUID, f app.ListFilter, aft
 		TenantID: tenant, InboxIds: inboxes, Status: string(f.Status),
 		FilterInbox: f.InboxID, FilterContact: f.ContactID, AssistantOnly: f.Assistant,
 		PageSize: int32(limit), //nolint:gosec // limit is bounded by app.MaxPage
+		Scope:    string(f.Scope), ScopeUser: f.ScopeUser,
 	}
 	switch {
 	case f.Unassigned:
@@ -293,7 +294,7 @@ func (Repo) List(ctx context.Context, inboxes []uuid.UUID, f app.ListFilter, aft
 }
 
 // Count implements app.Repository.
-func (Repo) Count(ctx context.Context, inboxes []uuid.UUID, user uuid.UUID) (app.Counts, error) {
+func (Repo) Count(ctx context.Context, inboxes []uuid.UUID, user uuid.UUID, scope app.Scope) (app.Counts, error) {
 	q, tenant, ctx, cancel, err := querier(ctx)
 	if err != nil {
 		return app.Counts{}, err
@@ -302,11 +303,27 @@ func (Repo) Count(ctx context.Context, inboxes []uuid.UUID, user uuid.UUID) (app
 	if inboxes == nil {
 		inboxes = []uuid.UUID{}
 	}
-	r, err := q.CountConversations(ctx, sqlcgen.CountConversationsParams{TenantID: tenant, UserID: user, InboxIds: inboxes})
+	r, err := q.CountConversations(ctx, sqlcgen.CountConversationsParams{
+		TenantID: tenant, UserID: user, InboxIds: inboxes, Scope: string(scope), ScopeUser: user,
+	})
 	if err != nil {
 		return app.Counts{}, fmt.Errorf("conversations: count: %w", err)
 	}
 	return app.Counts{Mine: r.Mine, Unassigned: r.Unassigned, Open: r.Open, Resolved: r.Resolved}, nil
+}
+
+// WroteIn implements app.Repository.
+func (Repo) WroteIn(ctx context.Context, conversation, user uuid.UUID) (bool, error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer cancel()
+	wrote, err := q.WroteIn(ctx, sqlcgen.WroteInParams{TenantID: tenant, UserID: user, ConversationID: conversation})
+	if err != nil {
+		return false, fmt.Errorf("conversations: wrote in: %w", err)
+	}
+	return wrote, nil
 }
 
 // InsertEvent implements app.Repository.
