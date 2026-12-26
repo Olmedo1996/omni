@@ -280,7 +280,7 @@ func (m *Meta) send(w http.ResponseWriter, r *http.Request, acc Account) {
 				MessageID string `json:"message_id"`
 				Reaction  string `json:"reaction"`
 			} `json:"payload"`
-			Message       struct {
+			Message struct {
 				Text     string `json:"text"`
 				Metadata string `json:"metadata"`
 			} `json:"message"`
