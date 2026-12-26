@@ -123,6 +123,8 @@ type Conversations interface {
 	Apply(ctx context.Context, r Run, id uuid.UUID, steps []Step) ([]StepResult, error)
 	// CompanyTags are the most used tags of the company (what AI classification chooses from).
 	CompanyTags(ctx context.Context, limit int) ([]string, error)
+	// Episodes are where the open episodes of rules that wait start (spec 0052).
+	Episodes(ctx context.Context, id uuid.UUID) (domain.Episodes, error)
 }
 
 // Texts are the variables of replies and macros (spec 0024), shared by the texts of rules.
@@ -151,6 +153,8 @@ type Trigger struct {
 	SLATarget string
 	// CSATRating is the rating (1 to 5) of a csat_received event (spec 0042).
 	CSATRating int
+	// SenderType is who wrote the message of a message_stored event (spec 0052).
+	SenderType string
 }
 
 // SLA applies an SLA policy as a rule, in the transaction of ctx (spec 0034; the SLA module,
@@ -254,6 +258,21 @@ type Repository interface {
 	// ClaimAutoReply records that the reply of the kind goes out for the conversation on
 	// day; false when it already went.
 	ClaimAutoReply(ctx context.Context, conversation uuid.UUID, kind string, day time.Time) (bool, error)
+
+	// ArmWait arms w, or moves the time of the pending no_customer_reply wait of its episode
+	// (spec 0052).
+	ArmWait(ctx context.Context, w domain.Wait, now time.Time) error
+	// ClaimDueWaits takes up to limit due waits of the company and marks them executing.
+	ClaimDueWaits(ctx context.Context, now time.Time, limit int) ([]domain.Wait, error)
+	// FinishWait marks a wait executed or skipped (with its reason).
+	FinishWait(ctx context.Context, id uuid.UUID, status, reason string, now time.Time) error
+	// DiscardRuleWaits skips the pending waits of a rule.
+	DiscardRuleWaits(ctx context.Context, rule uuid.UUID, now time.Time) error
+	// PurgeWaits deletes the finished waits older than before.
+	PurgeWaits(ctx context.Context, before time.Time) (int64, error)
+	// TenantsWithDueWaits are the companies with a wait due at now; it runs without a
+	// company.
+	TenantsWithDueWaits(ctx context.Context, now time.Time) ([]uuid.UUID, error)
 }
 
 // Deps are the ports every use case shares.

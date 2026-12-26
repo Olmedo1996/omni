@@ -312,6 +312,8 @@ const (
 	AutomationEventConversationResolved AutomationEvent = "conversation_resolved"
 	AutomationEventCsatReceived         AutomationEvent = "csat_received"
 	AutomationEventMessageReceived      AutomationEvent = "message_received"
+	AutomationEventNoCustomerReply      AutomationEvent = "no_customer_reply"
+	AutomationEventNoTeamReply          AutomationEvent = "no_team_reply"
 	AutomationEventSlaMissed            AutomationEvent = "sla_missed"
 )
 
@@ -329,6 +331,10 @@ func (e AutomationEvent) Valid() bool {
 	case AutomationEventCsatReceived:
 		return true
 	case AutomationEventMessageReceived:
+		return true
+	case AutomationEventNoCustomerReply:
+		return true
+	case AutomationEventNoTeamReply:
 		return true
 	case AutomationEventSlaMissed:
 		return true
@@ -465,7 +471,7 @@ type AutomationConditions struct {
 	Match AutomationMatch `json:"match"`
 }
 
-// AutomationEvent What a rule reacts to (spec 0031 §5.1).
+// AutomationEvent What a rule reacts to (spec 0031 §5.1). no_team_reply and no_customer_reply wait (spec 0052): nobody of the team answered the contact, or the contact did not answer a person of the team, for wait_minutes.
 type AutomationEvent string
 
 // AutomationMatch all = every part must hold; any = one is enough.
@@ -483,7 +489,7 @@ type AutomationRule struct {
 	Conditions  AutomationConditions `json:"conditions"`
 	Description string               `json:"description"`
 
-	// Event What a rule reacts to (spec 0031 §5.1).
+	// Event What a rule reacts to (spec 0031 §5.1). no_team_reply and no_customer_reply wait (spec 0052): nobody of the team answered the contact, or the contact did not answer a person of the team, for wait_minutes.
 	Event       AutomationEvent    `json:"event"`
 	Id          openapi_types.UUID `json:"id"`
 	LastActedAt *time.Time         `json:"last_acted_at"`
@@ -496,6 +502,9 @@ type AutomationRule struct {
 	StopAfterMatch bool      `json:"stop_after_match"`
 	UpdatedAt      time.Time `json:"updated_at"`
 	Version        int32     `json:"version"`
+
+	// WaitMinutes The wait of no_team_reply and no_customer_reply, in minutes; null for the other events.
+	WaitMinutes *int `json:"wait_minutes"`
 }
 
 // AutomationRuleFields What a person writes of a rule. A new rule is saved inactive.
@@ -506,10 +515,13 @@ type AutomationRuleFields struct {
 	Conditions  AutomationConditions `json:"conditions"`
 	Description *string              `json:"description,omitempty"`
 
-	// Event What a rule reacts to (spec 0031 §5.1).
+	// Event What a rule reacts to (spec 0031 §5.1). no_team_reply and no_customer_reply wait (spec 0052): nobody of the team answered the contact, or the contact did not answer a person of the team, for wait_minutes.
 	Event          AutomationEvent `json:"event"`
 	Name           string          `json:"name"`
 	StopAfterMatch *bool           `json:"stop_after_match,omitempty"`
+
+	// WaitMinutes Required with no_team_reply and no_customer_reply (10 minutes to 30 days); absent or null with the other events.
+	WaitMinutes *int `json:"wait_minutes"`
 }
 
 // AutomationRuleList defines model for AutomationRuleList.
@@ -525,7 +537,7 @@ type AutomationRun struct {
 	CreatedAt          time.Time                `json:"created_at"`
 	Depth              int                      `json:"depth"`
 
-	// Event What a rule reacts to (spec 0031 §5.1).
+	// Event What a rule reacts to (spec 0031 §5.1). no_team_reply and no_customer_reply wait (spec 0052): nobody of the team answered the contact, or the contact did not answer a person of the team, for wait_minutes.
 	Event       AutomationEvent      `json:"event"`
 	Id          openapi_types.UUID   `json:"id"`
 	Outcome     AutomationRunOutcome `json:"outcome"`
@@ -676,11 +688,14 @@ type UpdateAutomationRuleRequest struct {
 	Conditions  AutomationConditions `json:"conditions"`
 	Description *string              `json:"description,omitempty"`
 
-	// Event What a rule reacts to (spec 0031 §5.1).
+	// Event What a rule reacts to (spec 0031 §5.1). no_team_reply and no_customer_reply wait (spec 0052): nobody of the team answered the contact, or the contact did not answer a person of the team, for wait_minutes.
 	Event          AutomationEvent `json:"event"`
 	Name           string          `json:"name"`
 	StopAfterMatch *bool           `json:"stop_after_match,omitempty"`
 	Version        int32           `json:"version"`
+
+	// WaitMinutes Required with no_team_reply and no_customer_reply (10 minutes to 30 days); absent or null with the other events.
+	WaitMinutes *int `json:"wait_minutes"`
 }
 
 // ActiveTenantChanged RFC 9457 problem details. Every API error uses it. Clients translate by `code`, never

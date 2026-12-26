@@ -18,7 +18,11 @@ import (
 // Trigger queues the evaluation of an event, in the transaction of ctx (spec 0031 §4.2).
 // The conversations module calls it for every change rules may react to.
 func (s *Service) Trigger(ctx context.Context, t Trigger) error {
-	if !t.Event.Valid() {
+	if t.Event == EventMessageStored {
+		return s.arm(ctx, t)
+	}
+	// The waiting events come only from a due wait (FireWaits), never from a change.
+	if !t.Event.Valid() || t.Event.Waits() {
 		return nil
 	}
 	// Most events of most companies have nothing to evaluate: no job for them.
@@ -393,6 +397,11 @@ func (s *Service) Purge(ctx context.Context) (int64, error) {
 	for _, t := range tenants {
 		err := s.d.Tx.WithTenant(ptenancy.WithTenantID(ctx, t), func(ctx context.Context) error {
 			n, err := s.d.Repo.PurgeRuns(ctx, before)
+			total += n
+			if err != nil {
+				return err
+			}
+			n, err = s.d.Repo.PurgeWaits(ctx, s.now().Add(-domain.WaitsKeptForDays*24*time.Hour))
 			total += n
 			return err
 		})

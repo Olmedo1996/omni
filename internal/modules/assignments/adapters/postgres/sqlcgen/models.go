@@ -232,6 +232,7 @@ type AutomationRule struct {
 	UpdatedBy      *uuid.UUID
 	CreatedAt      time.Time
 	UpdatedAt      time.Time
+	WaitMinutes    pgtype.Int4
 }
 
 type AutomationRun struct {
@@ -248,6 +249,20 @@ type AutomationRun struct {
 	Outcome        string
 	Details        []byte
 	CreatedAt      time.Time
+}
+
+type AutomationWait struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	RuleID         uuid.UUID
+	ConversationID uuid.UUID
+	Kind           string
+	EpisodeSeq     int64
+	DueAt          time.Time
+	Status         string
+	SkipReason     pgtype.Text
+	CreatedAt      time.Time
+	UpdatedAt      time.Time
 }
 
 type BulkOperation struct {

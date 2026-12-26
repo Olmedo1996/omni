@@ -39,7 +39,7 @@ func (q *Queries) ActedSince(ctx context.Context, arg ActedSinceParams) (int64, 
 }
 
 const activeRules = `-- name: ActiveRules :many
-SELECT id, tenant_id, name, description, event, conditions, actions, position, stop_after_match, active, version, created_by, updated_by, created_at, updated_at FROM automation_rules WHERE tenant_id = $1 AND event = $2 AND active ORDER BY position, id
+SELECT id, tenant_id, name, description, event, conditions, actions, position, stop_after_match, active, version, created_by, updated_by, created_at, updated_at, wait_minutes FROM automation_rules WHERE tenant_id = $1 AND event = $2 AND active ORDER BY position, id
 `
 
 type ActiveRulesParams struct {
@@ -72,6 +72,7 @@ func (q *Queries) ActiveRules(ctx context.Context, arg ActiveRulesParams) ([]Aut
 			&i.UpdatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.WaitMinutes,
 		); err != nil {
 			return nil, err
 		}
@@ -81,6 +82,43 @@ func (q *Queries) ActiveRules(ctx context.Context, arg ActiveRulesParams) ([]Aut
 		return nil, err
 	}
 	return items, nil
+}
+
+const armWait = `-- name: ArmWait :exec
+
+INSERT INTO automation_waits (id, tenant_id, rule_id, conversation_id, kind, episode_seq, due_at, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $8)
+ON CONFLICT (tenant_id, rule_id, conversation_id, episode_seq) DO UPDATE
+SET due_at = excluded.due_at, updated_at = excluded.updated_at
+WHERE automation_waits.status = 'pending' AND automation_waits.kind = 'no_customer_reply'
+`
+
+type ArmWaitParams struct {
+	ID             uuid.UUID
+	TenantID       uuid.UUID
+	RuleID         uuid.UUID
+	ConversationID uuid.UUID
+	Kind           string
+	EpisodeSeq     int64
+	DueAt          time.Time
+	Now            time.Time
+}
+
+// Spec 0052: waits of rules.
+// One wait per rule, conversation and episode; a new message of a person moves the time of a
+// pending no_customer_reply wait, nothing moves the other kind.
+func (q *Queries) ArmWait(ctx context.Context, arg ArmWaitParams) error {
+	_, err := q.db.Exec(ctx, armWait,
+		arg.ID,
+		arg.TenantID,
+		arg.RuleID,
+		arg.ConversationID,
+		arg.Kind,
+		arg.EpisodeSeq,
+		arg.DueAt,
+		arg.Now,
+	)
+	return err
 }
 
 const claimAutoReply = `-- name: ClaimAutoReply :execrows
@@ -107,6 +145,56 @@ func (q *Queries) ClaimAutoReply(ctx context.Context, arg ClaimAutoReplyParams) 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const claimDueWaits = `-- name: ClaimDueWaits :many
+UPDATE automation_waits SET status = 'executing', updated_at = $1
+WHERE id IN (
+    SELECT w.id FROM automation_waits w
+    WHERE w.tenant_id = $2 AND w.status = 'pending' AND w.due_at <= $1
+    ORDER BY w.due_at
+    FOR UPDATE SKIP LOCKED
+    LIMIT $3)
+RETURNING id, tenant_id, rule_id, conversation_id, kind, episode_seq, due_at, status, skip_reason, created_at, updated_at
+`
+
+type ClaimDueWaitsParams struct {
+	Now      time.Time
+	TenantID uuid.UUID
+	Max      int32
+}
+
+// The due waits of the company, taken by one job: two jobs never take the same row.
+func (q *Queries) ClaimDueWaits(ctx context.Context, arg ClaimDueWaitsParams) ([]AutomationWait, error) {
+	rows, err := q.db.Query(ctx, claimDueWaits, arg.Now, arg.TenantID, arg.Max)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AutomationWait
+	for rows.Next() {
+		var i AutomationWait
+		if err := rows.Scan(
+			&i.ID,
+			&i.TenantID,
+			&i.RuleID,
+			&i.ConversationID,
+			&i.Kind,
+			&i.EpisodeSeq,
+			&i.DueAt,
+			&i.Status,
+			&i.SkipReason,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const countRules = `-- name: CountRules :one
@@ -137,6 +225,50 @@ func (q *Queries) DeleteRule(ctx context.Context, arg DeleteRuleParams) (int64, 
 	return result.RowsAffected(), nil
 }
 
+const discardRuleWaits = `-- name: DiscardRuleWaits :execrows
+UPDATE automation_waits SET status = 'skipped', skip_reason = 'rule_changed', updated_at = $1
+WHERE tenant_id = $2 AND rule_id = $3 AND status = 'pending'
+`
+
+type DiscardRuleWaitsParams struct {
+	Now      time.Time
+	TenantID uuid.UUID
+	RuleID   uuid.UUID
+}
+
+// A rule turned off, or whose event or wait changed: its armed waits no longer act.
+func (q *Queries) DiscardRuleWaits(ctx context.Context, arg DiscardRuleWaitsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, discardRuleWaits, arg.Now, arg.TenantID, arg.RuleID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const finishWait = `-- name: FinishWait :exec
+UPDATE automation_waits SET status = $1, skip_reason = $2::text, updated_at = $3
+WHERE tenant_id = $4 AND id = $5
+`
+
+type FinishWaitParams struct {
+	Status     string
+	SkipReason *string
+	Now        time.Time
+	TenantID   uuid.UUID
+	ID         uuid.UUID
+}
+
+func (q *Queries) FinishWait(ctx context.Context, arg FinishWaitParams) error {
+	_, err := q.db.Exec(ctx, finishWait,
+		arg.Status,
+		arg.SkipReason,
+		arg.Now,
+		arg.TenantID,
+		arg.ID,
+	)
+	return err
+}
+
 const getAutoReplies = `-- name: GetAutoReplies :one
 SELECT tenant_id, inbox_id, time_zone, hours, greeting_message, out_of_office_message, version, updated_by, updated_at FROM inbox_auto_replies WHERE tenant_id = $1 AND inbox_id = $2
 `
@@ -164,7 +296,7 @@ func (q *Queries) GetAutoReplies(ctx context.Context, arg GetAutoRepliesParams) 
 }
 
 const getRule = `-- name: GetRule :one
-SELECT id, tenant_id, name, description, event, conditions, actions, position, stop_after_match, active, version, created_by, updated_by, created_at, updated_at FROM automation_rules WHERE tenant_id = $1 AND id = $2
+SELECT id, tenant_id, name, description, event, conditions, actions, position, stop_after_match, active, version, created_by, updated_by, created_at, updated_at, wait_minutes FROM automation_rules WHERE tenant_id = $1 AND id = $2
 `
 
 type GetRuleParams struct {
@@ -191,6 +323,7 @@ func (q *Queries) GetRule(ctx context.Context, arg GetRuleParams) (AutomationRul
 		&i.UpdatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.WaitMinutes,
 	)
 	return i, err
 }
@@ -281,11 +414,11 @@ func (q *Queries) InsertAutoReplies(ctx context.Context, arg InsertAutoRepliesPa
 }
 
 const insertRule = `-- name: InsertRule :one
-INSERT INTO automation_rules (id, tenant_id, name, description, event, conditions, actions, position, stop_after_match,
+INSERT INTO automation_rules (id, tenant_id, name, description, event, wait_minutes, conditions, actions, position, stop_after_match,
                               active, version, created_by, updated_by, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
-        $10, 1, $11, $11, $12, $12)
-RETURNING id, tenant_id, name, description, event, conditions, actions, position, stop_after_match, active, version, created_by, updated_by, created_at, updated_at
+VALUES ($1, $2, $3, $4, $5, $6::int, $7, $8, $9, $10,
+        $11, 1, $12, $12, $13, $13)
+RETURNING id, tenant_id, name, description, event, conditions, actions, position, stop_after_match, active, version, created_by, updated_by, created_at, updated_at, wait_minutes
 `
 
 type InsertRuleParams struct {
@@ -294,6 +427,7 @@ type InsertRuleParams struct {
 	Name           string
 	Description    string
 	Event          string
+	WaitMinutes    pgtype.Int4
 	Conditions     []byte
 	Actions        []byte
 	Position       int32
@@ -310,6 +444,7 @@ func (q *Queries) InsertRule(ctx context.Context, arg InsertRuleParams) (Automat
 		arg.Name,
 		arg.Description,
 		arg.Event,
+		arg.WaitMinutes,
 		arg.Conditions,
 		arg.Actions,
 		arg.Position,
@@ -335,6 +470,7 @@ func (q *Queries) InsertRule(ctx context.Context, arg InsertRuleParams) (Automat
 		&i.UpdatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.WaitMinutes,
 	)
 	return i, err
 }
@@ -418,7 +554,7 @@ func (q *Queries) LastActed(ctx context.Context, tenantID uuid.UUID) ([]LastActe
 
 const listRules = `-- name: ListRules :many
 
-SELECT id, tenant_id, name, description, event, conditions, actions, position, stop_after_match, active, version, created_by, updated_by, created_at, updated_at FROM automation_rules WHERE tenant_id = $1 ORDER BY position, id
+SELECT id, tenant_id, name, description, event, conditions, actions, position, stop_after_match, active, version, created_by, updated_by, created_at, updated_at, wait_minutes FROM automation_rules WHERE tenant_id = $1 ORDER BY position, id
 `
 
 // Spec 0031. Every query filters by tenant_id even though RLS filters too.
@@ -447,6 +583,7 @@ func (q *Queries) ListRules(ctx context.Context, tenantID uuid.UUID) ([]Automati
 			&i.UpdatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.WaitMinutes,
 		); err != nil {
 			return nil, err
 		}
@@ -536,10 +673,11 @@ func (q *Queries) ListRuns(ctx context.Context, arg ListRunsParams) ([]ListRunsR
 }
 
 const listTenantIDsForRunPurge = `-- name: ListTenantIDsForRunPurge :many
-SELECT DISTINCT tenant_id FROM automation_runs
+SELECT id FROM tenants ORDER BY id
 `
 
-// Runs without a company (RLS off): the companies that have history.
+// Runs without a company: the companies (tenants is global; the tables of the module are
+// filtered by RLS, so they show no row here).
 func (q *Queries) ListTenantIDsForRunPurge(ctx context.Context) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, listTenantIDsForRunPurge)
 	if err != nil {
@@ -548,11 +686,36 @@ func (q *Queries) ListTenantIDsForRunPurge(ctx context.Context) ([]uuid.UUID, er
 	defer rows.Close()
 	var items []uuid.UUID
 	for rows.Next() {
-		var tenant_id uuid.UUID
-		if err := rows.Scan(&tenant_id); err != nil {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
-		items = append(items, tenant_id)
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTenantIDsForWaits = `-- name: ListTenantIDsForWaits :many
+SELECT id FROM tenants ORDER BY id
+`
+
+// Runs without a company: the companies, each of which then claims its own due waits.
+func (q *Queries) ListTenantIDsForWaits(ctx context.Context) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, listTenantIDsForWaits)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -588,6 +751,23 @@ func (q *Queries) PurgeRuns(ctx context.Context, arg PurgeRunsParams) (int64, er
 	return result.RowsAffected(), nil
 }
 
+const purgeWaits = `-- name: PurgeWaits :execrows
+DELETE FROM automation_waits WHERE tenant_id = $1 AND status IN ('executed', 'skipped') AND updated_at < $2
+`
+
+type PurgeWaitsParams struct {
+	TenantID uuid.UUID
+	Before   time.Time
+}
+
+func (q *Queries) PurgeWaits(ctx context.Context, arg PurgeWaitsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, purgeWaits, arg.TenantID, arg.Before)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const runOutcome = `-- name: RunOutcome :one
 SELECT outcome FROM automation_runs WHERE tenant_id = $1 AND rule_id = $2 AND event_id = $3
 `
@@ -609,7 +789,7 @@ const setRuleActive = `-- name: SetRuleActive :one
 UPDATE automation_rules
 SET active = $1, updated_by = $2, updated_at = $3
 WHERE tenant_id = $4 AND id = $5
-RETURNING id, tenant_id, name, description, event, conditions, actions, position, stop_after_match, active, version, created_by, updated_by, created_at, updated_at
+RETURNING id, tenant_id, name, description, event, conditions, actions, position, stop_after_match, active, version, created_by, updated_by, created_at, updated_at, wait_minutes
 `
 
 type SetRuleActiveParams struct {
@@ -645,6 +825,7 @@ func (q *Queries) SetRuleActive(ctx context.Context, arg SetRuleActiveParams) (A
 		&i.UpdatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.WaitMinutes,
 	)
 	return i, err
 }
@@ -737,16 +918,18 @@ func (q *Queries) UpdateAutoReplies(ctx context.Context, arg UpdateAutoRepliesPa
 
 const updateRule = `-- name: UpdateRule :one
 UPDATE automation_rules
-SET name = $1, description = $2, event = $3, conditions = $4, actions = $5,
-    stop_after_match = $6, version = version + 1, updated_by = $7, updated_at = $8
-WHERE tenant_id = $9 AND id = $10 AND version = $11
-RETURNING id, tenant_id, name, description, event, conditions, actions, position, stop_after_match, active, version, created_by, updated_by, created_at, updated_at
+SET name = $1, description = $2, event = $3, wait_minutes = $4::int,
+    conditions = $5, actions = $6,
+    stop_after_match = $7, version = version + 1, updated_by = $8, updated_at = $9
+WHERE tenant_id = $10 AND id = $11 AND version = $12
+RETURNING id, tenant_id, name, description, event, conditions, actions, position, stop_after_match, active, version, created_by, updated_by, created_at, updated_at, wait_minutes
 `
 
 type UpdateRuleParams struct {
 	Name           string
 	Description    string
 	Event          string
+	WaitMinutes    pgtype.Int4
 	Conditions     []byte
 	Actions        []byte
 	StopAfterMatch bool
@@ -762,6 +945,7 @@ func (q *Queries) UpdateRule(ctx context.Context, arg UpdateRuleParams) (Automat
 		arg.Name,
 		arg.Description,
 		arg.Event,
+		arg.WaitMinutes,
 		arg.Conditions,
 		arg.Actions,
 		arg.StopAfterMatch,
@@ -788,6 +972,7 @@ func (q *Queries) UpdateRule(ctx context.Context, arg UpdateRuleParams) (Automat
 		&i.UpdatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.WaitMinutes,
 	)
 	return i, err
 }

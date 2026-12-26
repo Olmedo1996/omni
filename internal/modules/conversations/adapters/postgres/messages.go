@@ -320,6 +320,20 @@ func (Messages) LastIncoming(ctx context.Context, conversation uuid.UUID) (domai
 	return one(row, err, "last incoming message")
 }
 
+// WaitEpisodes implements app.MessageRepository.
+func (Messages) WaitEpisodes(ctx context.Context, conversation uuid.UUID) (noTeamReply, noCustomerReply int64, err error) {
+	q, tenant, ctx, cancel, err := querier(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
+	defer cancel()
+	row, err := q.WaitEpisodes(ctx, sqlcgen.WaitEpisodesParams{TenantID: tenant, ConversationID: conversation})
+	if err != nil {
+		return 0, 0, fmt.Errorf("conversations: wait episodes: %w", err)
+	}
+	return row.NoTeamReply, row.NoCustomerReply, nil
+}
+
 // LastTeamMessageAt implements app.MessageRepository.
 func (Messages) LastTeamMessageAt(ctx context.Context, conversation uuid.UUID) (*time.Time, error) {
 	q, tenant, ctx, cancel, err := querier(ctx)

@@ -16,15 +16,16 @@ SELECT count(*) FROM automation_rules WHERE tenant_id = @tenant_id;
 SELECT (coalesce(max(position), 0) + 1)::int FROM automation_rules WHERE tenant_id = @tenant_id;
 
 -- name: InsertRule :one
-INSERT INTO automation_rules (id, tenant_id, name, description, event, conditions, actions, position, stop_after_match,
+INSERT INTO automation_rules (id, tenant_id, name, description, event, wait_minutes, conditions, actions, position, stop_after_match,
                               active, version, created_by, updated_by, created_at, updated_at)
-VALUES (@id, @tenant_id, @name, @description, @event, @conditions, @actions, @position, @stop_after_match,
+VALUES (@id, @tenant_id, @name, @description, @event, sqlc.narg(wait_minutes)::int, @conditions, @actions, @position, @stop_after_match,
         @active, 1, @user_id, @user_id, @now, @now)
 RETURNING *;
 
 -- name: UpdateRule :one
 UPDATE automation_rules
-SET name = @name, description = @description, event = @event, conditions = @conditions, actions = @actions,
+SET name = @name, description = @description, event = @event, wait_minutes = sqlc.narg(wait_minutes)::int,
+    conditions = @conditions, actions = @actions,
     stop_after_match = @stop_after_match, version = version + 1, updated_by = @user_id, updated_at = @now
 WHERE tenant_id = @tenant_id AND id = @id AND version = @version
 RETURNING *;
@@ -83,8 +84,9 @@ LIMIT @max;
 DELETE FROM automation_runs WHERE tenant_id = @tenant_id AND created_at < @before;
 
 -- name: ListTenantIDsForRunPurge :many
--- Runs without a company (RLS off): the companies that have history.
-SELECT DISTINCT tenant_id FROM automation_runs;
+-- Runs without a company: the companies (tenants is global; the tables of the module are
+-- filtered by RLS, so they show no row here).
+SELECT id FROM tenants ORDER BY id;
 
 -- name: GetAutoReplies :one
 SELECT * FROM inbox_auto_replies WHERE tenant_id = @tenant_id AND inbox_id = @inbox_id;
@@ -115,3 +117,41 @@ SELECT EXISTS (SELECT 1 FROM automation_rules r WHERE r.tenant_id = @tenant_id A
     OR (@with_replies::boolean AND EXISTS (
         SELECT 1 FROM inbox_auto_replies a
         WHERE a.tenant_id = @tenant_id AND (a.greeting_message IS NOT NULL OR a.out_of_office_message IS NOT NULL)));
+
+-- Spec 0052: waits of rules.
+
+-- name: ArmWait :exec
+-- One wait per rule, conversation and episode; a new message of a person moves the time of a
+-- pending no_customer_reply wait, nothing moves the other kind.
+INSERT INTO automation_waits (id, tenant_id, rule_id, conversation_id, kind, episode_seq, due_at, created_at, updated_at)
+VALUES (@id, @tenant_id, @rule_id, @conversation_id, @kind, @episode_seq, @due_at, @now, @now)
+ON CONFLICT (tenant_id, rule_id, conversation_id, episode_seq) DO UPDATE
+SET due_at = excluded.due_at, updated_at = excluded.updated_at
+WHERE automation_waits.status = 'pending' AND automation_waits.kind = 'no_customer_reply';
+
+-- name: ClaimDueWaits :many
+-- The due waits of the company, taken by one job: two jobs never take the same row.
+UPDATE automation_waits SET status = 'executing', updated_at = @now
+WHERE id IN (
+    SELECT w.id FROM automation_waits w
+    WHERE w.tenant_id = @tenant_id AND w.status = 'pending' AND w.due_at <= @now
+    ORDER BY w.due_at
+    FOR UPDATE SKIP LOCKED
+    LIMIT @max)
+RETURNING *;
+
+-- name: FinishWait :exec
+UPDATE automation_waits SET status = @status, skip_reason = sqlc.narg(skip_reason)::text, updated_at = @now
+WHERE tenant_id = @tenant_id AND id = @id;
+
+-- name: DiscardRuleWaits :execrows
+-- A rule turned off, or whose event or wait changed: its armed waits no longer act.
+UPDATE automation_waits SET status = 'skipped', skip_reason = 'rule_changed', updated_at = @now
+WHERE tenant_id = @tenant_id AND rule_id = @rule_id AND status = 'pending';
+
+-- name: PurgeWaits :execrows
+DELETE FROM automation_waits WHERE tenant_id = @tenant_id AND status IN ('executed', 'skipped') AND updated_at < @before;
+
+-- name: ListTenantIDsForWaits :many
+-- Runs without a company: the companies, each of which then claims its own due waits.
+SELECT id FROM tenants ORDER BY id;

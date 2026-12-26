@@ -1027,3 +1027,42 @@ func (q *Queries) SetMessagePricing(ctx context.Context, arg SetMessagePricingPa
 	}
 	return result.RowsAffected(), nil
 }
+
+const waitEpisodes = `-- name: WaitEpisodes :one
+WITH lc AS (
+    SELECT coalesce(max(seq), 0)::bigint AS s FROM messages
+    WHERE tenant_id = $1 AND conversation_id = $2 AND kind = 'message' AND direction = 'incoming'
+), lt AS (
+    SELECT coalesce(max(seq), 0)::bigint AS s FROM messages
+    WHERE tenant_id = $1 AND conversation_id = $2 AND kind = 'message' AND direction = 'outgoing'
+      AND sender_type IN ('user', 'automation', 'assistant')
+)
+SELECT
+    coalesce((SELECT min(m.seq) FROM messages m, lt
+              WHERE m.tenant_id = $1 AND m.conversation_id = $2 AND m.kind = 'message'
+                AND m.direction = 'incoming' AND m.seq > lt.s), 0)::bigint AS no_team_reply,
+    coalesce((SELECT min(m.seq) FROM messages m, lc
+              WHERE m.tenant_id = $1 AND m.conversation_id = $2 AND m.kind = 'message'
+                AND m.direction = 'outgoing' AND m.sender_type = 'user' AND m.seq > lc.s), 0)::bigint AS no_customer_reply
+`
+
+type WaitEpisodesParams struct {
+	TenantID       uuid.UUID
+	ConversationID uuid.UUID
+}
+
+type WaitEpisodesRow struct {
+	NoTeamReply     int64
+	NoCustomerReply int64
+}
+
+// Spec 0052: where the open episodes of a conversation start (0 = none). no_team_reply is the
+// first message of the contact after the last answer of the team (a person, a rule or the
+// assistant); no_customer_reply is the first message of a person after the last one of the
+// contact. Notes do not count.
+func (q *Queries) WaitEpisodes(ctx context.Context, arg WaitEpisodesParams) (WaitEpisodesRow, error) {
+	row := q.db.QueryRow(ctx, waitEpisodes, arg.TenantID, arg.ConversationID)
+	var i WaitEpisodesRow
+	err := row.Scan(&i.NoTeamReply, &i.NoCustomerReply)
+	return i, err
+}

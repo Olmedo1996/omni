@@ -30,6 +30,9 @@ type MessageRepository interface {
 	LastIncoming(ctx context.Context, conversation uuid.UUID) (domain.Message, error)
 	// LastTeamMessageAt is when somebody of the team last wrote to the contact, or nil.
 	LastTeamMessageAt(ctx context.Context, conversation uuid.UUID) (*time.Time, error)
+	// WaitEpisodes are the positions where the open episodes of rules that wait start, 0 for
+	// none (spec 0052 §5).
+	WaitEpisodes(ctx context.Context, conversation uuid.UUID) (noTeamReply, noCustomerReply int64, err error)
 	// List returns up to limit messages with seq < before (0 = from the latest), newest first.
 	List(ctx context.Context, conversation uuid.UUID, before int64, limit int) ([]domain.Message, error)
 	MarkDispatched(ctx context.Context, id, connection uuid.UUID, providerID string, now time.Time) error

@@ -141,5 +141,8 @@ func (m *Module) BusinessClock(ctx context.Context, inbox uuid.UUID) (func(from 
 // AddWorkers registers the evaluation of events and the daily purge of the history.
 func (m *Module) AddWorkers(ws *jobs.Workers) { ajobs.AddWorkers(ws, m.svc) }
 
-// PeriodicJobs are the module's scheduled jobs: the daily retention of the history.
-func PeriodicJobs() []*river.PeriodicJob { return []*river.PeriodicJob{ajobs.PurgePeriodicJob()} }
+// PeriodicJobs are the module's scheduled jobs: the daily retention of the history and the
+// waits of rules (spec 0052).
+func PeriodicJobs() []*river.PeriodicJob {
+	return []*river.PeriodicJob{ajobs.PurgePeriodicJob(), ajobs.WaitsPeriodicJob()}
+}

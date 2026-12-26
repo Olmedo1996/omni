@@ -65,6 +65,10 @@ func toRule(r sqlcgen.AutomationRule) (domain.Rule, error) {
 		Position: int(r.Position), StopAfterMatch: r.StopAfterMatch, Active: r.Active, Version: r.Version,
 		UpdatedBy: r.UpdatedBy, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 	}
+	if r.WaitMinutes.Valid {
+		w := int(r.WaitMinutes.Int32)
+		out.WaitMinutes = &w
+	}
 	if err := json.Unmarshal(r.Conditions, &out.Conditions); err != nil {
 		return domain.Rule{}, fmt.Errorf("automations: decode conditions: %w", err)
 	}
@@ -150,7 +154,7 @@ func (Repo) InsertRule(ctx context.Context, r domain.Rule) (domain.Rule, error) 
 	}
 	row, err := run(ctx, "insert rule", func(ctx context.Context, q *sqlcgen.Queries, t uuid.UUID) (sqlcgen.AutomationRule, error) {
 		return q.InsertRule(ctx, sqlcgen.InsertRuleParams{
-			ID: r.ID, TenantID: t, Name: r.Name, Description: r.Description, Event: string(r.Event), Conditions: conds,
+			ID: r.ID, TenantID: t, Name: r.Name, Description: r.Description, Event: string(r.Event), WaitMinutes: waitParam(r.WaitMinutes), Conditions: conds,
 			Actions: acts, Position: int32(r.Position), StopAfterMatch: r.StopAfterMatch, Active: r.Active, //nolint:gosec // at most MaxRules
 			UserID: r.UpdatedBy, Now: r.CreatedAt,
 		})
@@ -169,7 +173,7 @@ func (Repo) UpdateRule(ctx context.Context, id uuid.UUID, version int32, f domai
 	}
 	row, err := run(ctx, "update rule", func(ctx context.Context, q *sqlcgen.Queries, t uuid.UUID) (sqlcgen.AutomationRule, error) {
 		row, err := q.UpdateRule(ctx, sqlcgen.UpdateRuleParams{
-			Name: f.Name, Description: f.Description, Event: string(f.Event), Conditions: conds, Actions: acts,
+			Name: f.Name, Description: f.Description, Event: string(f.Event), WaitMinutes: waitParam(f.WaitMinutes), Conditions: conds, Actions: acts,
 			StopAfterMatch: f.StopAfterMatch, UserID: &user, Now: now, TenantID: t, ID: id, Version: version,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -450,4 +454,83 @@ func opt(s string) *string {
 		return nil
 	}
 	return &s
+}
+
+func waitParam(w *int) pgtype.Int4 {
+	if w == nil {
+		return pgtype.Int4{}
+	}
+	return pgtype.Int4{Int32: int32(*w), Valid: true} //nolint:gosec // at most MaxWaitMinutes
+}
+
+// ArmWait implements app.Repository.
+func (Repo) ArmWait(ctx context.Context, w domain.Wait, now time.Time) error {
+	_, err := run(ctx, "arm wait", func(ctx context.Context, q *sqlcgen.Queries, t uuid.UUID) (struct{}, error) {
+		return struct{}{}, q.ArmWait(ctx, sqlcgen.ArmWaitParams{
+			ID: w.ID, TenantID: t, RuleID: w.RuleID, ConversationID: w.ConversationID, Kind: string(w.Kind),
+			EpisodeSeq: w.EpisodeSeq, DueAt: w.DueAt, Now: now,
+		})
+	})
+	return err
+}
+
+// ClaimDueWaits implements app.Repository.
+func (Repo) ClaimDueWaits(ctx context.Context, now time.Time, limit int) ([]domain.Wait, error) {
+	rows, err := run(ctx, "claim due waits", func(ctx context.Context, q *sqlcgen.Queries, t uuid.UUID) ([]sqlcgen.AutomationWait, error) {
+		return q.ClaimDueWaits(ctx, sqlcgen.ClaimDueWaitsParams{Now: now, TenantID: t, Max: int32(limit)}) //nolint:gosec // WaitBatch
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.Wait, len(rows))
+	for i, r := range rows {
+		out[i] = domain.Wait{
+			ID: r.ID, TenantID: r.TenantID, RuleID: r.RuleID, ConversationID: r.ConversationID, Kind: domain.Event(r.Kind),
+			EpisodeSeq: r.EpisodeSeq, DueAt: r.DueAt,
+		}
+	}
+	return out, nil
+}
+
+// FinishWait implements app.Repository.
+func (Repo) FinishWait(ctx context.Context, id uuid.UUID, status, reason string, now time.Time) error {
+	var r *string
+	if reason != "" {
+		r = &reason
+	}
+	_, err := run(ctx, "finish wait", func(ctx context.Context, q *sqlcgen.Queries, t uuid.UUID) (struct{}, error) {
+		return struct{}{}, q.FinishWait(ctx, sqlcgen.FinishWaitParams{Status: status, SkipReason: r, Now: now, TenantID: t, ID: id})
+	})
+	return err
+}
+
+// DiscardRuleWaits implements app.Repository.
+func (Repo) DiscardRuleWaits(ctx context.Context, rule uuid.UUID, now time.Time) error {
+	_, err := run(ctx, "discard rule waits", func(ctx context.Context, q *sqlcgen.Queries, t uuid.UUID) (int64, error) {
+		return q.DiscardRuleWaits(ctx, sqlcgen.DiscardRuleWaitsParams{Now: now, TenantID: t, RuleID: rule})
+	})
+	return err
+}
+
+// PurgeWaits implements app.Repository.
+func (Repo) PurgeWaits(ctx context.Context, before time.Time) (int64, error) {
+	return run(ctx, "purge waits", func(ctx context.Context, q *sqlcgen.Queries, t uuid.UUID) (int64, error) {
+		return q.PurgeWaits(ctx, sqlcgen.PurgeWaitsParams{TenantID: t, Before: before})
+	})
+}
+
+// TenantsWithDueWaits implements app.Repository; it runs without a company. RLS hides the
+// waits there, so it lists every company and each one claims its own.
+func (Repo) TenantsWithDueWaits(ctx context.Context, _ time.Time) ([]uuid.UUID, error) {
+	t, err := tx.From(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ctx, cancel := context.WithTimeout(ctx, QueryTimeout)
+	defer cancel()
+	ids, err := sqlcgen.New(t).ListTenantIDsForWaits(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("automations: list companies with due waits: %w", err)
+	}
+	return ids, nil
 }
