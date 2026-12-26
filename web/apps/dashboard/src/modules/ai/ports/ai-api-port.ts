@@ -11,6 +11,7 @@ import type {
   Provider,
   ProviderFields,
   Reading,
+  ReadingKind,
   RewriteStyle,
   Settings,
   SuggestedReply,
@@ -72,5 +73,5 @@ export interface AiApiPort {
   /** What the AI read from the files of a conversation (spec 0054). */
   readings(conversationId: string): Promise<Reading[]>;
   /** «Transcribir» or «Reintentar» on an audio; the reading as it stands after the ask. */
-  requestReading(attachmentId: string): Promise<Reading>;
+  requestReading(attachmentId: string, kind: ReadingKind): Promise<Reading>;
 }

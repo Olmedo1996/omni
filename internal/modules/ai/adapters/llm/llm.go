@@ -6,6 +6,7 @@ package llm
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -182,6 +183,89 @@ func (c *Client) anthropicChat(ctx context.Context, t app.Target, msgs []domain.
 		a.InputTokens, a.OutputTokens, a.Reported = out.Usage.InputTokens, out.Usage.OutputTokens, true
 	}
 	return a, nil
+}
+
+// imageAnswerToks bounds what a model writes about an image: a line and its text (2000 chars).
+const imageAnswerToks = 800
+
+// ReadImage asks a chat model with vision what an image shows (spec 0054): the image goes inline
+// as base64, with domain.ImagePrompt as the instruction, in the format of the kind's API.
+func (c *Client) ReadImage(ctx context.Context, t app.Target, f app.ImageFile) (app.Answer, error) {
+	data := base64.StdEncoding.EncodeToString(f.Data)
+	if t.Kind == domain.KindAnthropic {
+		img := map[string]any{"type": "image", "source": map[string]string{"type": "base64", "media_type": f.ContentType, "data": data}}
+		body := map[string]any{
+			"model": t.Model, "max_tokens": imageAnswerToks, "system": domain.ImagePrompt,
+			"messages": []map[string]any{{"role": "user", "content": []map[string]any{img, {"type": "text", "text": "Read this image."}}}},
+		}
+		var out struct {
+			Content []struct {
+				Type string `json:"type"`
+				Text string `json:"text"`
+			} `json:"content"`
+			Usage *struct {
+				InputTokens  int `json:"input_tokens"`
+				OutputTokens int `json:"output_tokens"`
+			} `json:"usage"`
+		}
+		if err := c.send(ctx, t, http.MethodPost, "/messages", jsonBody(body), "application/json", c.transcribeTimeout(), &out); err != nil {
+			return app.Answer{}, err
+		}
+		var text strings.Builder
+		found := false
+		for _, b := range out.Content {
+			if b.Type == "text" {
+				text.WriteString(b.Text)
+				found = true
+			}
+		}
+		if !found {
+			return app.Answer{}, &domain.ProviderError{Reason: domain.ReasonBadResponse}
+		}
+		a := app.Answer{Text: text.String()}
+		if out.Usage != nil && (out.Usage.InputTokens > 0 || out.Usage.OutputTokens > 0) {
+			a.InputTokens, a.OutputTokens, a.Reported = out.Usage.InputTokens, out.Usage.OutputTokens, true
+		}
+		return a, nil
+	}
+	body := map[string]any{
+		"model": t.Model, "max_tokens": imageAnswerToks, "stream": false,
+		"messages": []map[string]any{
+			{"role": "system", "content": domain.ImagePrompt},
+			{"role": "user", "content": []map[string]any{
+				{"type": "text", "text": "Read this image."},
+				{"type": "image_url", "image_url": map[string]string{"url": "data:" + f.ContentType + ";base64," + data}},
+			}},
+		},
+	}
+	var out struct {
+		Choices []struct {
+			Message struct {
+				Content string `json:"content"`
+			} `json:"message"`
+		} `json:"choices"`
+		Usage *struct {
+			PromptTokens     int `json:"prompt_tokens"`
+			CompletionTokens int `json:"completion_tokens"`
+		} `json:"usage"`
+	}
+	if err := c.send(ctx, t, http.MethodPost, "/chat/completions", jsonBody(body), "application/json", c.transcribeTimeout(), &out); err != nil {
+		return app.Answer{}, err
+	}
+	if len(out.Choices) == 0 {
+		return app.Answer{}, &domain.ProviderError{Reason: domain.ReasonBadResponse}
+	}
+	a := app.Answer{Text: out.Choices[0].Message.Content}
+	if out.Usage != nil && (out.Usage.PromptTokens > 0 || out.Usage.CompletionTokens > 0) {
+		a.InputTokens, a.OutputTokens, a.Reported = out.Usage.PromptTokens, out.Usage.CompletionTokens, true
+	}
+	return a, nil
+}
+
+// jsonBody encodes v; a value of this package always encodes.
+func jsonBody(v any) io.Reader {
+	b, _ := json.Marshal(v)
+	return bytes.NewReader(b)
 }
 
 // Embed makes the embeddings of the texts, in their order (spec 0041: the knowledge base keeps

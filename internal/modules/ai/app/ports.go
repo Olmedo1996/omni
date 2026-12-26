@@ -85,6 +85,12 @@ type Answer struct {
 	Language     string
 }
 
+// ImageFile is an image a vision model reads (spec 0054): its bytes, at most MaxImageBytes.
+type ImageFile struct {
+	Data        []byte
+	ContentType string
+}
+
 // AudioFile is an audio to transcribe. Body is read once.
 type AudioFile struct {
 	Body        io.Reader
@@ -102,6 +108,9 @@ type LLM interface {
 	Models(ctx context.Context, t Target) ([]string, error)
 	// Transcribe turns an audio into text (spec 0054).
 	Transcribe(ctx context.Context, t Target, f AudioFile) (Answer, error)
+	// ReadImage asks a chat model with vision what an image shows and the text in it, with
+	// domain.ImagePrompt (spec 0054).
+	ReadImage(ctx context.Context, t Target, f ImageFile) (Answer, error)
 }
 
 // Publisher announces in the transaction of ctx that the AI spending of the company changed

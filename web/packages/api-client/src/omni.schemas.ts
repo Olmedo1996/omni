@@ -2865,7 +2865,7 @@ export const AIProviderKind = {
 } as const;
 
 /**
- * What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041); assistant is the assistant that answers customers and its test chat (spec 0048); transcription turns audios into text (spec 0054).
+ * What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041); assistant is the assistant that answers customers and its test chat (spec 0048); transcription turns audios into text and vision reads images (spec 0054).
  */
 export type AIFeature = typeof AIFeature[keyof typeof AIFeature];
 
@@ -2880,6 +2880,7 @@ export const AIFeature = {
   test: 'test',
   assistant: 'assistant',
   transcription: 'transcription',
+  vision: 'vision',
 } as const;
 
 /**
@@ -2962,6 +2963,8 @@ export interface AIModel {
   output_price_per_mtok: number;
   /** USD per minute of audio (6 decimals), for an audio model; 0 otherwise. */
   price_per_minute: number;
+  /** A chat model that also takes images; only such a model reads images (spec 0054). */
+  vision: boolean;
   /** The features that use it. */
   features: AIFeature[];
   version: number;
@@ -2985,6 +2988,8 @@ export interface CreateAIModelRequest {
      * @minimum 0
      */
   price_per_minute?: number;
+  /** Only for a chat model of a provider that takes images. */
+  vision?: boolean;
 }
 
 export interface UpdateAIModelRequest {
@@ -2996,6 +3001,7 @@ export interface UpdateAIModelRequest {
   output_price_per_mtok?: number;
   /** @minimum 0 */
   price_per_minute?: number;
+  vision?: boolean;
   version: number;
 }
 
@@ -3023,6 +3029,11 @@ export interface AIFeatureModels {
      * @nullable
      */
   transcription?: string | null;
+  /**
+     * A chat model with vision (spec 0054).
+     * @nullable
+     */
+  vision?: string | null;
 }
 
 export interface AISettings {
@@ -3042,6 +3053,8 @@ export interface AISettings {
   daily_calls_per_user: number;
   /** Spec 0054: transcribe by itself every audio a customer sends. Needs a transcription model. */
   auto_transcribe?: boolean;
+  /** Spec 0054: read by itself every image a customer sends. Needs a vision model. */
+  auto_read_images?: boolean;
   /** 0 while the company never saved them. */
   version: number;
 }
@@ -3091,6 +3104,8 @@ export type AIUsageSummaryFeatures = {
   embedding: boolean;
   /** Spec 0054: the panel offers «Transcribir» on audios. */
   transcription?: boolean;
+  /** Spec 0054: the panel offers «Leer imagen» on images. */
+  vision?: boolean;
 };
 
 /**
@@ -4983,13 +4998,14 @@ export interface AICopilotAnswer {
 }
 
 /**
- * transcript is the words of an audio (spec 0054).
+ * transcript is the words of an audio; image is what an image shows and the text in it (spec 0054).
  */
 export type AIReadingKind = typeof AIReadingKind[keyof typeof AIReadingKind];
 
 
 export const AIReadingKind = {
   transcript: 'transcript',
+  image: 'image',
 } as const;
 
 export type AIReadingStatus = typeof AIReadingStatus[keyof typeof AIReadingStatus];

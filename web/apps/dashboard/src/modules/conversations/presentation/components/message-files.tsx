@@ -26,15 +26,15 @@ export function MessageFiles({
   files,
   onOpenImage,
   settingsLink,
-  audioExtra,
+  fileExtra,
 }: {
   files: readonly Attachment[];
   /** Opens the viewer on one of `images`, the ready images of the message in order. */
   onOpenImage: (images: Attachment[], index: number) => void;
   /** Where an admin changes the kinds the inbox accepts; absent for everyone else. */
   settingsLink?: ReactNode;
-  /** Drawn under a ready audio: its transcript (spec 0054). */
-  audioExtra?: (file: Attachment) => ReactNode;
+  /** Drawn under a ready audio or image: what the AI read from it (spec 0054). */
+  fileExtra?: (file: Attachment) => ReactNode;
 }) {
   const { images, others } = splitFiles(files);
   if (files.length === 0) return null;
@@ -47,8 +47,9 @@ export function MessageFiles({
           ))}
         </div>
       ) : null}
+      {fileExtra ? images.map((img) => <div key={`reading-${img.id}`}>{fileExtra(img)}</div>) : null}
       {others.map((f) => (
-        <OtherFile key={f.id} file={f} settingsLink={settingsLink} audioExtra={audioExtra} />
+        <OtherFile key={f.id} file={f} settingsLink={settingsLink} fileExtra={fileExtra} />
       ))}
     </div>
   );
@@ -100,11 +101,11 @@ function ImageTile({ file, square, onOpen }: { file: Attachment; square: boolean
 function OtherFile({
   file,
   settingsLink,
-  audioExtra,
+  fileExtra,
 }: {
   file: Attachment;
   settingsLink?: ReactNode;
-  audioExtra?: (file: Attachment) => ReactNode;
+  fileExtra?: (file: Attachment) => ReactNode;
 }) {
   const { t } = useTranslation();
   const bytes = useBytesText();
@@ -139,7 +140,7 @@ function OtherFile({
       <div className="flex flex-col gap-1">
         {/* biome-ignore lint/a11y/useMediaCaption: customers' voice notes come with no captions; the transcript is under it. */}
         <audio controls preload="none" src={url} className="w-[280px] max-w-full" aria-label={file.filename} />
-        {audioExtra?.(file)}
+        {fileExtra?.(file)}
       </div>
     );
   }

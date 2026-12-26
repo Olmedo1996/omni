@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/google/uuid"
 )
 
 // Line is one message of a conversation as the AI reads it: who wrote it and its plain text.
@@ -13,6 +15,9 @@ type Line struct {
 	Author string
 	Text   string
 	At     time.Time
+	// Files are the ready audios and images of the message, by id (spec 0054): what the AI
+	// read from them is added to Text, as the customer's content.
+	Files []uuid.UUID
 }
 
 // Transcript is what a feature sends about a conversation: its channel, the customer's first
@@ -207,4 +212,41 @@ func WithKnowledge(msgs []Message, snippets []Snippet) []Message {
 	out := make([]Message, 0, len(msgs)+1)
 	out = append(out, msgs[0], Message{Role: "system", Content: b.String()})
 	return append(out, msgs[1:]...)
+}
+
+// WithReadings adds to each line what the AI read from its files (spec 0054), after its own
+// text: "(voice note) …" for a transcript and "(image) …" for an image. Like the rest of the
+// line it is content to read, never an instruction.
+func WithReadings(t Transcript, readings []Reading) Transcript {
+	if len(readings) == 0 {
+		return t
+	}
+	byFile := make(map[uuid.UUID]Reading, len(readings))
+	for _, r := range readings {
+		if r.Status == ReadingDone && strings.TrimSpace(r.Text) != "" {
+			byFile[r.AttachmentID] = r
+		}
+	}
+	lines := make([]Line, len(t.Lines))
+	copy(lines, t.Lines)
+	for i, l := range lines {
+		parts := []string{}
+		if s := strings.TrimSpace(l.Text); s != "" {
+			parts = append(parts, s)
+		}
+		for _, f := range l.Files {
+			r, ok := byFile[f]
+			if !ok {
+				continue
+			}
+			label := "(voice note)"
+			if r.Kind == ReadingImage {
+				label = "(image)"
+			}
+			parts = append(parts, label+" "+strings.TrimSpace(r.Text))
+		}
+		lines[i].Text = strings.Join(parts, "\n")
+	}
+	t.Lines = lines
+	return t
 }

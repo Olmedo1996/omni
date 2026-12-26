@@ -40,13 +40,15 @@ func aiModule() Module {
 	model := Ref(func(c Company) uuid.UUID { return c.AIModelID })
 	conversation := Ref(func(c Company) uuid.UUID { return c.ConversationID })
 	featureModels, featureRejections := map[string]Ref{}, map[string]Rejection{}
-	for _, f := range []string{"rewrite", "summary", "reply", "copilot", "classify", "embedding", "transcription"} {
+	for _, f := range []string{"rewrite", "summary", "reply", "copilot", "classify", "embedding", "transcription", "vision"} {
 		featureModels["models."+f] = model
 		switch f {
 		case "embedding":
 			featureModels["models."+f] = Ref(func(c Company) uuid.UUID { return c.AIEmbeddingModelID })
 		case "transcription":
 			featureModels["models."+f] = Ref(func(c Company) uuid.UUID { return c.AIAudioModelID })
+		case "vision":
+			featureModels["models."+f] = Ref(func(c Company) uuid.UUID { return c.AIVisionModelID })
 		}
 		featureRejections["models."+f] = Rejection{Status: 422, Code: "validation_failed"}
 	}
@@ -138,9 +140,11 @@ func seedAI(e *testkit.Env, c *Company) {
 		VALUES ($1, $2, $3, 'fake-chat', 'chat', 0.4, 1.6, now(), now())`, c.AIModelID, c.ID, c.AIProviderID)
 	e.Exec(`INSERT INTO ai_models (id, tenant_id, provider_id, model, purpose, created_at, updated_at)
 		VALUES ($1, $2, $3, 'fake-embedding', 'embedding', now(), now())`, c.AIEmbeddingModelID, c.ID, c.AIProviderID)
-	c.AIAudioModelID = id.New()
+	c.AIAudioModelID, c.AIVisionModelID = id.New(), id.New()
 	e.Exec(`INSERT INTO ai_models (id, tenant_id, provider_id, model, purpose, price_per_minute, created_at, updated_at)
 		VALUES ($1, $2, $3, 'fake-whisper', 'audio', 0.006, now(), now())`, c.AIAudioModelID, c.ID, c.AIProviderID)
+	e.Exec(`INSERT INTO ai_models (id, tenant_id, provider_id, model, purpose, vision, input_price_per_mtok, created_at, updated_at)
+		VALUES ($1, $2, $3, 'fake-vision', 'chat', true, 1, now(), now())`, c.AIVisionModelID, c.ID, c.AIProviderID)
 	e.Exec(`INSERT INTO ai_settings (tenant_id, rewrite_model_id, summary_model_id, reply_model_id, transcription_model_id, daily_calls_per_user, updated_at)
 		VALUES ($1, $2, $2, $2, $3, 0, now())`, c.ID, c.AIModelID, c.AIAudioModelID)
 	// Two customer audios in the conversation (spec 0054): one nobody transcribed yet, for the
