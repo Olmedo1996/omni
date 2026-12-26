@@ -111,3 +111,10 @@ Dos PR: el primero audio (modelo, ajustes, lecturas, job, panel); el segundo im�
 
 ## 15. Preguntas abiertas
 Ninguna.
+
+## 16. Notas de implementación (PR1)
+- Las lecturas se piden por conversación (`GET /conversations/{id}/ai/readings`) y no van dentro del mensaje: así el módulo de conversaciones no depende de ai. El aviso en tiempo real reutiliza `message.updated`, que refresca esa lista.
+- Antes de llamar al proveedor solo se comprueba el tamaño (25 MB): la duración no se sabe sin decodificar el audio. Si el proveedor la rechaza, el motivo queda en la lectura.
+- Ver y pedir lecturas exige poder escribir en la conversación (el mismo permiso que el resto de la IA de la conversación).
+- Cada intento encola su trabajo sin unicidad de River: la lectura solo pasa a pendiente una vez y el reclamo la toma una sola vez, de modo que un reintento justo después de un fallo no se pierde. Una lectura que quedó «en curso» por un trabajador caído se vuelve a tomar pasados 10 minutos.
+
