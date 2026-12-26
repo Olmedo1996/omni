@@ -15,10 +15,10 @@ export const PROVIDER_KINDS = [
 export type ProviderKind = (typeof PROVIDER_KINDS)[number];
 
 /** The features with a model setting, in the order the settings show them. */
-export const FEATURES = ['rewrite', 'summary', 'reply', 'copilot', 'classify', 'embedding'] as const;
+export const FEATURES = ['rewrite', 'summary', 'reply', 'copilot', 'classify', 'embedding', 'transcription'] as const;
 export type Feature = (typeof FEATURES)[number];
 
-export type Purpose = 'chat' | 'embedding';
+export type Purpose = 'chat' | 'embedding' | 'audio';
 
 export const PROMPT_KEYS = [
   'improve',
@@ -92,6 +92,8 @@ export interface Model {
   /** USD per million tokens. */
   inputPrice: number;
   outputPrice: number;
+  /** USD per minute of audio, for an audio model (spec 0054). */
+  minutePrice: number;
   features: Feature[];
   version: number;
 }
@@ -102,6 +104,7 @@ export interface ModelFields {
   purpose: Purpose;
   inputPrice: number;
   outputPrice: number;
+  minutePrice: number;
 }
 
 export interface Settings {
@@ -109,6 +112,8 @@ export interface Settings {
   models: Partial<Record<Feature, string>>;
   monthlyBudgetUsd: number | null;
   dailyCallsPerUser: number;
+  /** Customers' audios are transcribed as they arrive (spec 0054). */
+  autoTranscribe: boolean;
   /** 0 while the company never saved them. */
   version: number;
 }
@@ -140,6 +145,8 @@ export interface UsageGroup {
   outputTokens: number;
   costUsd: number;
   estimated: number;
+  /** Seconds of audio transcribed (spec 0054). */
+  audioSeconds: number;
 }
 
 export interface UsageReport {
@@ -203,7 +210,44 @@ export const makesEmbeddings = (k: ProviderKind) =>
   k === 'openai' || k === 'gemini' || k === 'mistral' || k === 'ollama' || k === 'openai_compatible';
 
 /** The purpose a feature's model needs. */
-export const purposeOf = (f: Feature): Purpose => (f === 'embedding' ? 'embedding' : 'chat');
+export const purposeOf = (f: Feature): Purpose =>
+  f === 'embedding' ? 'embedding' : f === 'transcription' ? 'audio' : 'chat';
+
+/** The kinds whose API transcribes audio (spec 0054). */
+export const transcribesAudio = (k: ProviderKind) =>
+  k === 'openai' || k === 'groq' || k === 'mistral' || k === 'openai_compatible';
+
+/** What the AI read from a file of a conversation (spec 0054). */
+export type ReadingStatus = 'pending' | 'running' | 'done' | 'failed' | 'skipped';
+
+export interface Reading {
+  attachmentId: string;
+  kind: 'transcript';
+  status: ReadingStatus;
+  /** Why it failed or was skipped. */
+  reason: string | null;
+  text: string;
+  language: string;
+  seconds: number;
+}
+
+/** How much of a transcript shows before «Ver más». */
+export const TRANSCRIPT_PREVIEW = 280;
+
+/** The start of a long transcript, cut at a word. */
+export function transcriptPreview(text: string): { text: string; cut: boolean } {
+  const chars = [...text];
+  if (chars.length <= TRANSCRIPT_PREVIEW) return { text, cut: false };
+  const head = chars.slice(0, TRANSCRIPT_PREVIEW).join('');
+  const space = head.lastIndexOf(' ');
+  return { text: `${(space > TRANSCRIPT_PREVIEW * 0.8 ? head.slice(0, space) : head).trimEnd()}…`, cut: true };
+}
+
+/** The reasons a reading may be asked again with the button: the provider or the file failed. */
+export const retriable = (r: Reading) => r.status === 'failed' || (r.status === 'skipped' && r.reason !== 'no_speech');
+
+/** Minutes of audio, rounded up, for the usage screen. */
+export const audioMinutes = (seconds: number) => Math.ceil(seconds / 60);
 
 /** What part of the budget was spent, as a fraction; null without a budget. */
 export function budgetShare(spent: number, budget: number | null): number | null {

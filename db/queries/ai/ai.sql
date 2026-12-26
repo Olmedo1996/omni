@@ -42,25 +42,30 @@ UPDATE ai_providers SET last_error = @reason, last_error_at = @now WHERE id = @i
 -- name: ListModels :many
 SELECT id, provider_id, model, purpose,
        (input_price_per_mtok * 1000000)::bigint AS input_micros,
-       (output_price_per_mtok * 1000000)::bigint AS output_micros, version
+       (output_price_per_mtok * 1000000)::bigint AS output_micros,
+       (price_per_minute * 1000000)::bigint AS minute_micros, version
 FROM ai_models ORDER BY lower(model), id;
 
 -- name: GetModel :one
 SELECT id, provider_id, model, purpose,
        (input_price_per_mtok * 1000000)::bigint AS input_micros,
-       (output_price_per_mtok * 1000000)::bigint AS output_micros, version
+       (output_price_per_mtok * 1000000)::bigint AS output_micros,
+       (price_per_minute * 1000000)::bigint AS minute_micros, version
 FROM ai_models WHERE id = @id;
 
 -- name: InsertModel :one
-INSERT INTO ai_models (id, tenant_id, provider_id, model, purpose, input_price_per_mtok, output_price_per_mtok, created_at, updated_at)
+INSERT INTO ai_models (id, tenant_id, provider_id, model, purpose, input_price_per_mtok, output_price_per_mtok,
+                       price_per_minute, created_at, updated_at)
 VALUES (@id, @tenant_id, @provider_id, @model, @purpose,
-        (@input_micros::bigint)::numeric / 1000000, (@output_micros::bigint)::numeric / 1000000, @now, @now)
+        (@input_micros::bigint)::numeric / 1000000, (@output_micros::bigint)::numeric / 1000000,
+        (@minute_micros::bigint)::numeric / 1000000, @now, @now)
 RETURNING version;
 
 -- name: UpdateModel :one
 UPDATE ai_models SET model = @model,
     input_price_per_mtok = (@input_micros::bigint)::numeric / 1000000,
     output_price_per_mtok = (@output_micros::bigint)::numeric / 1000000,
+    price_per_minute = (@minute_micros::bigint)::numeric / 1000000,
     version = version + 1, updated_at = @now
 WHERE id = @id AND version = @version
 RETURNING version;
@@ -70,22 +75,24 @@ DELETE FROM ai_models WHERE id = @id;
 
 -- name: GetSettings :one
 SELECT enabled, rewrite_model_id, summary_model_id, reply_model_id, classify_model_id, embedding_model_id,
-       copilot_model_id, (monthly_budget_usd IS NOT NULL)::boolean AS has_budget,
+       copilot_model_id, transcription_model_id, auto_transcribe, (monthly_budget_usd IS NOT NULL)::boolean AS has_budget,
        COALESCE(monthly_budget_usd * 100, 0)::bigint AS budget_cents, daily_calls_per_user, version
 FROM ai_settings WHERE tenant_id = @tenant_id;
 
 -- name: InsertSettings :one
 INSERT INTO ai_settings (tenant_id, enabled, rewrite_model_id, summary_model_id, reply_model_id, classify_model_id,
-                         embedding_model_id, copilot_model_id, monthly_budget_usd, daily_calls_per_user, updated_at)
+                         embedding_model_id, copilot_model_id, transcription_model_id, auto_transcribe,
+                         monthly_budget_usd, daily_calls_per_user, updated_at)
 VALUES (@tenant_id, @enabled, @rewrite_model_id, @summary_model_id, @reply_model_id, @classify_model_id,
-        @embedding_model_id, @copilot_model_id, (sqlc.narg(budget_cents)::bigint)::numeric / 100, @daily_calls_per_user, @now)
+        @embedding_model_id, @copilot_model_id, @transcription_model_id, @auto_transcribe, (sqlc.narg(budget_cents)::bigint)::numeric / 100, @daily_calls_per_user, @now)
 ON CONFLICT (tenant_id) DO NOTHING
 RETURNING version;
 
 -- name: UpdateSettings :one
 UPDATE ai_settings SET enabled = @enabled, rewrite_model_id = @rewrite_model_id, summary_model_id = @summary_model_id,
     reply_model_id = @reply_model_id, classify_model_id = @classify_model_id, embedding_model_id = @embedding_model_id,
-    copilot_model_id = @copilot_model_id, monthly_budget_usd = (sqlc.narg(budget_cents)::bigint)::numeric / 100, daily_calls_per_user = @daily_calls_per_user,
+    copilot_model_id = @copilot_model_id, transcription_model_id = @transcription_model_id,
+    auto_transcribe = @auto_transcribe, monthly_budget_usd = (sqlc.narg(budget_cents)::bigint)::numeric / 100, daily_calls_per_user = @daily_calls_per_user,
     warned_80_month = NULL, warned_100_month = NULL, version = version + 1, updated_at = @now
 WHERE tenant_id = @tenant_id AND version = @version
 RETURNING version;
@@ -119,10 +126,10 @@ SELECT count(*) FROM ai_usage WHERE user_id = @user_id AND created_at >= @since 
 -- name: InsertUsage :execrows
 INSERT INTO ai_usage (id, tenant_id, created_at, feature, provider_id, provider_name, provider_kind, model, user_id,
                       rule_id, conversation_id, input_tokens, output_tokens, estimated, cost_usd, result, duration_ms,
-                      idempotency_key)
+                      idempotency_key, audio_seconds)
 VALUES (@id, @tenant_id, @created_at, @feature, @provider_id, @provider_name, @provider_kind, @model, @user_id,
         @rule_id, @conversation_id, @input_tokens, @output_tokens, @estimated, (@cost_e8::bigint)::numeric / 100000000,
-        @result, @duration_ms, @idempotency_key)
+        @result, @duration_ms, @idempotency_key, @audio_seconds)
 ON CONFLICT (tenant_id, idempotency_key) DO NOTHING;
 
 -- name: UsageByGroup :many
@@ -139,7 +146,8 @@ SELECT (CASE @grp::text
        COALESCE(sum(input_tokens), 0)::bigint AS input_tokens,
        COALESCE(sum(output_tokens), 0)::bigint AS output_tokens,
        COALESCE(sum(cost_usd * 100000000), 0)::bigint AS cost_e8,
-       count(*) FILTER (WHERE estimated) AS estimated
+       count(*) FILTER (WHERE estimated) AS estimated,
+       COALESCE(sum(audio_seconds), 0)::bigint AS audio_seconds
 FROM ai_usage
 WHERE created_at >= @from_at AND created_at < @to_at
 GROUP BY 1

@@ -104,8 +104,10 @@ export function ModelsTab() {
                   </span>
                 </TableCell>
                 <TableCell className="text-sm tabular-nums">
-                  {m.inputPrice === 0 && m.outputPrice === 0 ? (
+                  {(m.purpose === 'audio' ? m.minutePrice === 0 : m.inputPrice === 0 && m.outputPrice === 0) ? (
                     <span className="text-amber-700 dark:text-amber-300">{t('ai.models.free')}</span>
+                  ) : m.purpose === 'audio' ? (
+                    t('ai.models.minuteValue', { price: price(m.minutePrice, i18n.language) })
                   ) : (
                     t('ai.models.priceValue', {
                       input: price(m.inputPrice, i18n.language),

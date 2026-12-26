@@ -5,7 +5,9 @@
 //   - a rewrite prompt answers "Rewritten: " and the draft;
 //   - the summary prompt answers "Summary: " and how many lines it read;
 //   - the classify prompt answers the first tag it was given, priority high;
-//   - anything else answers "Suggested reply".
+//   - anything else answers "Suggested reply";
+//   - an audio sent to /v1/audio/transcriptions answers "Transcripción: " and its size in
+//     bytes, with one second per 2000 bytes (at least one), in Spanish (spec 0054).
 //
 // The key it accepts is Key; the model "missing" does not exist. Fail and Delay make the
 // next calls fail or wait.
@@ -14,8 +16,10 @@ package aitest
 import (
 	"encoding/json"
 	"hash/fnv"
+	"io"
 	"math"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -46,6 +50,7 @@ func New() *Fake {
 	f := &Fake{mux: http.NewServeMux()}
 	f.mux.HandleFunc("POST /v1/chat/completions", f.openAIChat)
 	f.mux.HandleFunc("POST /v1/embeddings", f.embeddings)
+	f.mux.HandleFunc("POST /v1/audio/transcriptions", f.transcribe)
 	f.mux.HandleFunc("GET /v1/models", f.models)
 	f.mux.HandleFunc("POST /anthropic/v1/messages", f.anthropic)
 	f.mux.HandleFunc("GET /anthropic/v1/models", f.models)
@@ -312,6 +317,35 @@ func (f *Fake) embeddings(w http.ResponseWriter, r *http.Request) {
 		n += tokens(t)
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"data": data, "usage": map[string]any{"prompt_tokens": n}})
+}
+
+// MaxAudio is the largest audio the fake takes, as OpenAI does.
+const MaxAudio = 25 << 20
+
+func (f *Fake) transcribe(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, MaxAudio+1<<20)
+	if err := r.ParseMultipartForm(1 << 20); err != nil { //nolint:gosec // the body is capped by MaxBytesReader above
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": map[string]any{"code": "invalid_request"}})
+		return
+	}
+	file, _, err := r.FormFile("file")
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": map[string]any{"code": "invalid_request"}})
+		return
+	}
+	defer func() { _ = file.Close() }()
+	if !f.check(w, r, false, r.FormValue("model")) {
+		return
+	}
+	n, _ := io.Copy(io.Discard, io.LimitReader(file, MaxAudio+1))
+	if n > MaxAudio {
+		writeJSON(w, http.StatusRequestEntityTooLarge, map[string]any{"error": map[string]any{"code": "file_too_large"}})
+		return
+	}
+	text := "Transcripción: " + strconv.FormatInt(n, 10) + " bytes"
+	f.record(text)
+	secs := math.Max(1, math.Floor(float64(n)/2000))
+	writeJSON(w, http.StatusOK, map[string]any{"text": text, "language": "es", "duration": secs})
 }
 
 // Dimensions is the length of the fake's embeddings.

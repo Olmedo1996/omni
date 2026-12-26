@@ -2820,7 +2820,7 @@ export const AIProviderKind = {
 } as const;
 
 /**
- * What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041); assistant is the assistant that answers customers and its test chat (spec 0048).
+ * What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041); assistant is the assistant that answers customers and its test chat (spec 0048); transcription turns audios into text (spec 0054).
  */
 export type AIFeature = typeof AIFeature[keyof typeof AIFeature];
 
@@ -2834,14 +2834,19 @@ export const AIFeature = {
   embedding: 'embedding',
   test: 'test',
   assistant: 'assistant',
+  transcription: 'transcription',
 } as const;
 
+/**
+ * audio is a transcription model, priced per minute (spec 0054).
+ */
 export type AIModelPurpose = typeof AIModelPurpose[keyof typeof AIModelPurpose];
 
 
 export const AIModelPurpose = {
   chat: 'chat',
   embedding: 'embedding',
+  audio: 'audio',
 } as const;
 
 /**
@@ -2910,6 +2915,8 @@ export interface AIModel {
   /** USD per million tokens of input (6 decimals). 0 counts the model as free. */
   input_price_per_mtok: number;
   output_price_per_mtok: number;
+  /** USD per minute of audio (6 decimals), for an audio model; 0 otherwise. */
+  price_per_minute: number;
   /** The features that use it. */
   features: AIFeature[];
   version: number;
@@ -2928,6 +2935,11 @@ export interface CreateAIModelRequest {
   input_price_per_mtok?: number;
   /** @minimum 0 */
   output_price_per_mtok?: number;
+  /**
+     * Only for an audio model.
+     * @minimum 0
+     */
+  price_per_minute?: number;
 }
 
 export interface UpdateAIModelRequest {
@@ -2937,6 +2949,8 @@ export interface UpdateAIModelRequest {
   input_price_per_mtok?: number;
   /** @minimum 0 */
   output_price_per_mtok?: number;
+  /** @minimum 0 */
+  price_per_minute?: number;
   version: number;
 }
 
@@ -2959,6 +2973,11 @@ export interface AIFeatureModels {
   classify?: string | null;
   /** @nullable */
   embedding?: string | null;
+  /**
+     * An audio model (spec 0054).
+     * @nullable
+     */
+  transcription?: string | null;
 }
 
 export interface AISettings {
@@ -2976,6 +2995,8 @@ export interface AISettings {
      * @maximum 100000
      */
   daily_calls_per_user: number;
+  /** Spec 0054: transcribe by itself every audio a customer sends. Needs a transcription model. */
+  auto_transcribe?: boolean;
   /** 0 while the company never saved them. */
   version: number;
 }
@@ -3023,6 +3044,8 @@ export type AIUsageSummaryFeatures = {
   copilot: boolean;
   classify: boolean;
   embedding: boolean;
+  /** Spec 0054: the panel offers «Transcribir» on audios. */
+  transcription?: boolean;
 };
 
 /**
@@ -3052,6 +3075,8 @@ export interface AIUsageGroup {
   cost_usd: number;
   /** Calls whose tokens the provider did not report and were estimated. */
   estimated: number;
+  /** Seconds of audio transcribed (spec 0054). */
+  audio_seconds?: number;
 }
 
 export type AIUsageReportGroup = typeof AIUsageReportGroup[keyof typeof AIUsageReportGroup];
@@ -4910,6 +4935,53 @@ export interface AICopilotAnswer {
   text: string;
   /** @maxItems 8 */
   sources: AIReplySource[];
+}
+
+/**
+ * transcript is the words of an audio (spec 0054).
+ */
+export type AIReadingKind = typeof AIReadingKind[keyof typeof AIReadingKind];
+
+
+export const AIReadingKind = {
+  transcript: 'transcript',
+} as const;
+
+export type AIReadingStatus = typeof AIReadingStatus[keyof typeof AIReadingStatus];
+
+
+export const AIReadingStatus = {
+  pending: 'pending',
+  running: 'running',
+  done: 'done',
+  failed: 'failed',
+  skipped: 'skipped',
+} as const;
+
+/**
+ * What the AI read from a file of a conversation (spec 0054). text is the customer's content.
+ */
+export interface AIReading {
+  attachment_id: string;
+  kind: AIReadingKind;
+  status: AIReadingStatus;
+  /**
+     * Why it failed or was skipped: too_large, too_long, not_supported, file_unavailable, not_configured, disabled, budget_reached, no_speech, or a reason of the provider (invalid_key, quota, rate_limited, timeout, unavailable...).
+     * @nullable
+     */
+  reason?: string | null;
+  text: string;
+  language: string;
+  seconds: number;
+  updated_at: string;
+}
+
+export interface AIReadingList {
+  items: AIReading[];
+}
+
+export interface AIReadingRequest {
+  kind: AIReadingKind;
 }
 
 export type APIKeyState = typeof APIKeyState[keyof typeof APIKeyState];

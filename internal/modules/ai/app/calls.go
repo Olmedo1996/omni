@@ -144,7 +144,12 @@ func (s *Service) run(ctx context.Context, c call, p plan, input string, do func
 		ConversationID: c.ConversationID, Result: resultOf(reason), Duration: elapsed,
 		IdempotencyKey: c.IdempotencyKey, CreatedAt: start,
 	}
-	if reason == "" {
+	switch {
+	case reason == "" && p.model.Purpose == domain.PurposeAudio:
+		// A transcription costs by the minute (spec 0054); input is the file's size there.
+		u.AudioSeconds, u.Estimated = ans.AudioSeconds, !ans.Reported
+		u.CostE8 = domain.AudioCostE8(u.AudioSeconds, p.model.MinutePriceMicros)
+	case reason == "":
 		u.InputTokens, u.OutputTokens = ans.InputTokens, ans.OutputTokens
 		if !ans.Reported {
 			u.InputTokens, u.OutputTokens, u.Estimated = domain.EstimateTokens(input), domain.EstimateTokens(ans.Text), true

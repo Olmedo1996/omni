@@ -5,12 +5,13 @@ AIProviderKind:
 
 AIFeature:
   type: string
-  description: 'What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041); assistant is the assistant that answers customers and its test chat (spec 0048).'
-  enum: [rewrite, summary, reply, copilot, classify, embedding, test, assistant]
+  description: 'What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041); assistant is the assistant that answers customers and its test chat (spec 0048); transcription turns audios into text (spec 0054).'
+  enum: [rewrite, summary, reply, copilot, classify, embedding, test, assistant, transcription]
 
 AIModelPurpose:
   type: string
-  enum: [chat, embedding]
+  description: 'audio is a transcription model, priced per minute (spec 0054).'
+  enum: [chat, embedding, audio]
 
 AIProvider:
   type: object
@@ -111,7 +112,7 @@ AITestResult:
 
 AIModel:
   type: object
-  required: [id, provider_id, model, purpose, input_price_per_mtok, output_price_per_mtok, features, version]
+  required: [id, provider_id, model, purpose, input_price_per_mtok, output_price_per_mtok, price_per_minute, features, version]
   properties:
     id:
       type: string
@@ -130,6 +131,10 @@ AIModel:
     output_price_per_mtok:
       type: number
       format: double
+    price_per_minute:
+      type: number
+      format: double
+      description: 'USD per minute of audio (6 decimals), for an audio model; 0 otherwise.'
     features:
       type: array
       description: 'The features that use it.'
@@ -168,6 +173,11 @@ CreateAIModelRequest:
       type: number
       format: double
       minimum: 0
+    price_per_minute:
+      type: number
+      format: double
+      minimum: 0
+      description: 'Only for an audio model.'
 
 UpdateAIModelRequest:
   type: object
@@ -181,6 +191,10 @@ UpdateAIModelRequest:
       format: double
       minimum: 0
     output_price_per_mtok:
+      type: number
+      format: double
+      minimum: 0
+    price_per_minute:
       type: number
       format: double
       minimum: 0
@@ -217,6 +231,11 @@ AIFeatureModels:
       type: string
       format: uuid
       nullable: true
+    transcription:
+      type: string
+      format: uuid
+      nullable: true
+      description: 'An audio model (spec 0054).'
 
 AISettings:
   type: object
@@ -238,6 +257,9 @@ AISettings:
       minimum: 0
       maximum: 100000
       description: 'Successful calls a person may make per day; 0 has no cap.'
+    auto_transcribe:
+      type: boolean
+      description: 'Spec 0054: transcribe by itself every audio a customer sends. Needs a transcription model.'
     version:
       type: integer
       format: int32
@@ -314,6 +336,9 @@ AIUsageSummary:
           type: boolean
         embedding:
           type: boolean
+        transcription:
+          type: boolean
+          description: 'Spec 0054: the panel offers «Transcribir» on audios.'
     daily_cap:
       type: integer
       format: int32
@@ -347,6 +372,10 @@ AIUsageGroup:
       type: integer
       format: int64
       description: 'Calls whose tokens the provider did not report and were estimated.'
+    audio_seconds:
+      type: integer
+      format: int64
+      description: 'Seconds of audio transcribed (spec 0054).'
 
 AIUsageReport:
   type: object
@@ -589,3 +618,56 @@ AIAssistantTestAnswer:
     cost_usd:
       type: number
       format: double
+
+AIReadingKind:
+  type: string
+  description: 'transcript is the words of an audio (spec 0054).'
+  enum: [transcript]
+
+AIReadingStatus:
+  type: string
+  enum: [pending, running, done, failed, skipped]
+
+AIReading:
+  type: object
+  description: 'What the AI read from a file of a conversation (spec 0054). text is the customer''s content.'
+  required: [attachment_id, kind, status, text, language, seconds, updated_at]
+  properties:
+    attachment_id:
+      type: string
+      format: uuid
+    kind:
+      $ref: '#/AIReadingKind'
+    status:
+      $ref: '#/AIReadingStatus'
+    reason:
+      type: string
+      nullable: true
+      description: 'Why it failed or was skipped: too_large, too_long, not_supported, file_unavailable, not_configured, disabled, budget_reached, no_speech, or a reason of the provider (invalid_key, quota, rate_limited, timeout, unavailable...).'
+    text:
+      type: string
+    language:
+      type: string
+    seconds:
+      type: integer
+      format: int32
+    updated_at:
+      type: string
+      format: date-time
+
+AIReadingList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/AIReading'
+
+AIReadingRequest:
+  type: object
+  required: [kind]
+  additionalProperties: false
+  properties:
+    kind:
+      $ref: '#/AIReadingKind'
