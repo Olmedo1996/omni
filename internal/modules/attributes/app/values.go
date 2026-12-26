@@ -56,7 +56,7 @@ func (s *Service) TypesTx(ctx context.Context, model string) (map[string]customa
 	}
 	out := make(map[string]customattrs.Field, len(defs))
 	for _, d := range defs {
-		f := customattrs.Field{Type: string(d.Type)}
+		f := customattrs.Field{Type: string(d.Type), Name: d.Name, RequiredToResolve: d.RequiredToResolve, ResolveInboxes: d.ResolveInboxes}
 		for _, o := range d.Options {
 			f.Options = append(f.Options, o.ID)
 		}

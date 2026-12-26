@@ -44,6 +44,8 @@ const (
 	ReasonTagsLimit          = "tags_limit"
 	ReasonMacroNotApplicable = "macro_not_applicable"
 	ReasonChanged            = "conversation_changed"
+	// ReasonRequiredAttributes: an attribute required to resolve is empty (spec 0053).
+	ReasonRequiredAttributes = "required_attributes_missing"
 )
 
 var (

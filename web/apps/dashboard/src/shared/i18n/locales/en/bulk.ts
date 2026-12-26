@@ -96,6 +96,7 @@ export const bulk = {
     tags_limit: 'It would go past 10 tags',
     macro_not_applicable: 'The macro cannot be applied',
     conversation_changed: 'It changed while applying; try again',
+    required_attributes_missing: 'Required attributes are missing to resolve it',
     not_processed: 'It was not reached; retry',
   },
   macroReasons: {
@@ -107,6 +108,7 @@ export const bulk = {
     not_assignable: 'the chosen person cannot take it',
     unknown_team: 'the team no longer exists',
     too_many_tags: 'it would go past 10 tags',
+    required_attributes_missing: 'required attributes are missing to resolve it',
     forbidden: 'you are not allowed one of its steps',
     macro_changed: 'the macro changed while applying',
   },

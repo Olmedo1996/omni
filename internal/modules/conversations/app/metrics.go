@@ -18,7 +18,18 @@ var (
 		metric.WithUnit("s"), metric.WithDescription("Duration of bulk operations on conversations by action."))
 	bulkSize, _ = meter.Int64Histogram("omni.bulk.size",
 		metric.WithDescription("Conversations per bulk operation by action."))
+	resolveBlockedTotal, _ = meter.Int64Counter("omni.resolve_blocked",
+		metric.WithDescription("Resolves refused because a required attribute is empty, by who tried (person|rule)."))
 )
+
+// resolveBlocked counts a resolve refused for a required attribute (spec 0053 §10).
+func resolveBlocked(ctx context.Context, a Actor) {
+	who := "person"
+	if a.Rule != nil {
+		who = "rule"
+	}
+	resolveBlockedTotal.Add(ctx, 1, metric.WithAttributes(attribute.String("source", who)))
+}
 
 // observeBulk records one operation (omni_bulk_operations_total, spec 0026 §10). Low
 // cardinality labels only.

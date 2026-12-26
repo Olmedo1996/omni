@@ -76,6 +76,12 @@ type AttributeDefinition struct {
 	Name    string            `json:"name"`
 	Options []AttributeOption `json:"options"`
 
+	// RequiredToResolve Spec 0053: a conversation with this attribute empty cannot be resolved (conversations only).
+	RequiredToResolve bool `json:"required_to_resolve"`
+
+	// ResolveInboxIds The inboxes where it is required; empty is every inbox.
+	ResolveInboxIds []openapi_types.UUID `json:"resolve_inbox_ids"`
+
 	// Type text: one line of up to 500 characters; number: a decimal of up to 15 digits; date: YYYY-MM-DD; list: the id of one option; checkbox: true or false; link: an https URL.
 	Type      AttributeType `json:"type"`
 	UpdatedAt time.Time     `json:"updated_at"`
@@ -124,6 +130,12 @@ type CreateAttributeRequest struct {
 
 	// Options The labels of a list, in order; only for the type list, which needs at least one.
 	Options *[]string `json:"options,omitempty"`
+
+	// RequiredToResolve Spec 0053: only for model conversation (422 otherwise).
+	RequiredToResolve *bool `json:"required_to_resolve,omitempty"`
+
+	// ResolveInboxIds The inboxes where it is required, each of the company; empty is every inbox. Only with required_to_resolve.
+	ResolveInboxIds *[]openapi_types.UUID `json:"resolve_inbox_ids,omitempty"`
 
 	// Type text: one line of up to 500 characters; number: a decimal of up to 15 digits; date: YYYY-MM-DD; list: the id of one option; checkbox: true or false; link: an https URL.
 	Type AttributeType `json:"type"`
@@ -204,6 +216,12 @@ type UpdateAttributeRequest struct {
 
 	// Options Every option that stays, in order. An option left out is removed, which fails with attribute_option_in_use while values use it.
 	Options *[]AttributeOptionInput `json:"options,omitempty"`
+
+	// RequiredToResolve Spec 0053: only for model conversation (422 otherwise).
+	RequiredToResolve *bool `json:"required_to_resolve,omitempty"`
+
+	// ResolveInboxIds The inboxes where it is required, each of the company; empty is every inbox. Only with required_to_resolve.
+	ResolveInboxIds *[]openapi_types.UUID `json:"resolve_inbox_ids,omitempty"`
 
 	// Version The version the client read.
 	Version int32 `json:"version"`

@@ -228,6 +228,7 @@ import type {
   ReportSummary,
   ReportTable,
   ResetPasswordRequest,
+  ResolveRequest,
   SSODiscoverRequest,
   SSORedirect,
   SSOTenantLogin,
@@ -7132,6 +7133,11 @@ export type resolveConversationResponse409 = {
   status: 409
 }
 
+export type resolveConversationResponse422 = {
+  data: Problem
+  status: 422
+}
+
 export type resolveConversationResponse428 = {
   data: PreconditionRequiredResponse
   status: 428
@@ -7150,7 +7156,7 @@ export type resolveConversationResponse503 = {
 export type resolveConversationResponseSuccess = (resolveConversationResponse200) & {
   headers: Headers;
 };
-export type resolveConversationResponseError = (resolveConversationResponse401 | resolveConversationResponse403 | resolveConversationResponse404 | resolveConversationResponse409 | resolveConversationResponse428 | resolveConversationResponse429 | resolveConversationResponse503) & {
+export type resolveConversationResponseError = (resolveConversationResponse401 | resolveConversationResponse403 | resolveConversationResponse404 | resolveConversationResponse409 | resolveConversationResponse422 | resolveConversationResponse428 | resolveConversationResponse429 | resolveConversationResponse503) & {
   headers: Headers;
 };
 
@@ -7165,17 +7171,18 @@ export const getResolveConversationUrl = (id: string,) => {
 }
 
 /**
- * Permission conversations.write. Requires X-CSRF-Token and If-Match with the version read. Only an active conversation can be resolved (409 invalid_transition). If the contact wrote meanwhile the version changed and it is a 409 version_conflict.
+ * Permission conversations.write. Requires X-CSRF-Token and If-Match with the version read. Only an active conversation can be resolved (409 invalid_transition). If the contact wrote meanwhile the version changed and it is a 409 version_conflict. Spec 0053: an attribute required to resolve that is empty is a 422 required_attributes_missing, with one entry per attribute in errors (field = its key, code = required); the body can carry those values to store them and resolve in one step.
  * @summary Resolve a conversation
  */
-export const resolveConversation = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<resolveConversationResponse> => {
+export const resolveConversation = async (id: string,
+    resolveRequest?: ResolveRequest, options?: Parameters<typeof customFetch>[1]): Promise<resolveConversationResponse> => {
 
   return customFetch<resolveConversationResponse>(getResolveConversationUrl(id),
   {
     ...options,
-    method: 'POST'
-
-
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(resolveRequest)
   }
 );}
 

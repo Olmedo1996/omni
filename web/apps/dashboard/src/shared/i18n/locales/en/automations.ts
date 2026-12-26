@@ -192,6 +192,7 @@ export const automations = {
       reply_window_closed: 'the reply window is closed',
       contact_blocked: 'the contact is blocked',
       too_many_tags: 'too many tags',
+      required_attributes_missing: 'required attributes are missing to resolve',
       invalid: 'invalid value',
       no_opening: 'the inbox has no opening hours',
       unknown_policy: 'the SLA policy does not exist or is archived',
