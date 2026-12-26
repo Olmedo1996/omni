@@ -123,6 +123,9 @@ type InboundEvent struct {
 	Location *InboundLocation `json:"location,omitempty"`
 	// Email is what a mail carries beyond its text (spec 0035), nil for other channels.
 	Email *InboundEmail `json:"email,omitempty"`
+	// EchoOf is the id of the omni message an echo says it is (KindEcho only), from the
+	// metadata omni sent with it; untrusted text, only ever compared.
+	EchoOf string `json:"echo_of,omitempty"`
 }
 
 // InboundEmail is the part of an email omni keeps besides its text and files. Every value
@@ -221,13 +224,19 @@ const (
 	ContentLocation    = "location"
 	ContentContacts    = "contacts"
 	ContentUnsupported = "unsupported"
+	// Messenger and Instagram (spec 0051): a shared post, a mention or an answer to a story,
+	// and a message the contact deleted (MessageID is the deleted one).
+	ContentShare        = "share"
+	ContentStoryMention = "story_mention"
+	ContentStoryReply   = "story_reply"
+	ContentDeleted      = "deleted"
 )
 
 // ValidContentType reports whether t is a content type of an inbound message ("" is text).
 func ValidContentType(t string) bool {
 	switch t {
 	case "", ContentText, ContentImage, ContentAudio, ContentVideo, ContentDocument, ContentSticker,
-		ContentLocation, ContentContacts, ContentUnsupported:
+		ContentLocation, ContentContacts, ContentUnsupported, ContentShare, ContentStoryMention, ContentStoryReply, ContentDeleted:
 		return true
 	}
 	return false
@@ -254,6 +263,8 @@ func (e InboundEvent) Validate() error {
 		return bad("content_type")
 	case len(e.FailureCode) > MaxCodeLen || len(e.PricingCategory) > MaxCodeLen:
 		return bad("status details")
+	case len(e.EchoOf) > MaxIDLen:
+		return bad("echo_of")
 	case len(e.Media) > MaxMedia:
 		return bad("media")
 	case e.Location != nil && NewLocation(e.Location.Latitude, e.Location.Longitude, "", "") == nil:

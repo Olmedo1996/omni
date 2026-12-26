@@ -69,6 +69,9 @@ type Sender struct {
 	Channel   string
 	AccountID string
 	Token     string
+	// Metadata goes with every message and comes back in its echo: omni sends
+	// "omni:<message id>" so the echo is known as its own (spec 0051 §5.4).
+	Metadata string
 }
 
 type sendResponse struct {
@@ -107,6 +110,9 @@ func (s Sender) post(ctx context.Context, msg map[string]any) (_ string, err err
 }
 
 func (s Sender) message(to string, message map[string]any) map[string]any {
+	if s.Metadata != "" {
+		message["metadata"] = s.Metadata
+	}
 	m := map[string]any{"recipient": map[string]any{"id": to}, "message": message}
 	if s.Channel == Messenger {
 		m["messaging_type"] = "RESPONSE"
@@ -152,8 +158,12 @@ func (s Sender) SendFile(ctx context.Context, to string, f channels.OutboundFile
 	}
 	defer func(start time.Time) { observeSend(ctx, s.Channel, start, err) }(time.Now())
 	recipient, _ := json.Marshal(map[string]any{"id": to})
-	message, _ := json.Marshal(map[string]any{"attachment": map[string]any{
-		"type": AttachmentType(f.MimeType), "payload": map[string]any{"is_reusable": false}}})
+	body := map[string]any{"attachment": map[string]any{
+		"type": AttachmentType(f.MimeType), "payload": map[string]any{"is_reusable": false}}}
+	if s.Metadata != "" {
+		body["metadata"] = s.Metadata
+	}
+	message, _ := json.Marshal(body)
 	pr, pw := io.Pipe()
 	form := multipart.NewWriter(pw)
 	go func() {

@@ -127,9 +127,16 @@ type messaging struct {
 		IsDeleted     bool         `json:"is_deleted"`
 		IsUnsupported bool         `json:"is_unsupported"`
 		Attachments   []attachment `json:"attachments"`
-		QuickReply    *struct {
+		// Metadata is what the sender attached; omni sends "omni:<message id>" (§5.4).
+		Metadata   string `json:"metadata"`
+		QuickReply *struct {
 			Payload string `json:"payload"`
 		} `json:"quick_reply"`
+		ReplyTo *struct {
+			Story *struct {
+				URL string `json:"url"`
+			} `json:"story"`
+		} `json:"reply_to"`
 	} `json:"message"`
 	Delivery *struct {
 		MIDs []string `json:"mids"`
@@ -178,10 +185,12 @@ func parseItem(account string, m messaging) ([]channels.InboundEvent, string) {
 	switch {
 	case m.Message != nil && m.Message.IsEcho:
 		// Sent by the page or account: the contact is the recipient (spec 0051 §5.4).
-		if m.Message.MID == "" || m.Recipient.ID == "" {
+		if m.Message.MID == "" || m.Recipient.ID == "" || m.Message.IsDeleted {
 			return nil, "dropped"
 		}
+		ev = content(ev, m)
 		ev.Kind, ev.EventID, ev.MessageID, ev.ContactRef = channels.KindEcho, m.Message.MID+":echo", m.Message.MID, m.Recipient.ID
+		ev.EchoOf = clip(m.Message.Metadata, channels.MaxIDLen)
 		return valid(ev, "echo")
 	case m.Message != nil:
 		return message(ev, m)
@@ -234,33 +243,48 @@ func message(ev channels.InboundEvent, m messaging) ([]channels.InboundEvent, st
 		return nil, "dropped"
 	}
 	if msg.IsDeleted {
-		return nil, "deleted" // the contact took it back
+		// The contact took it back: the stored message loses its text (§5.3).
+		ev.Kind, ev.EventID, ev.MessageID, ev.ContentType = channels.KindMessage, msg.MID+":deleted", msg.MID, channels.ContentDeleted
+		return valid(ev, "deleted")
 	}
-	ev.Kind, ev.EventID, ev.MessageID = channels.KindMessage, msg.MID, msg.MID
-	ev.ContentType, ev.Text = channels.ContentText, msg.Text
 	if msg.IsUnsupported {
 		// Meta may send the same mid later with the content: keep the receipt apart.
-		ev.ContentType, ev.EventID = channels.ContentUnsupported, msg.MID+":unsupported"
+		ev.Kind, ev.MessageID, ev.ContentType, ev.Text = channels.KindMessage, msg.MID, channels.ContentUnsupported, msg.Text
+		ev.EventID = msg.MID + ":unsupported"
 		return valid(ev, "message")
 	}
+	ev = content(ev, m)
+	ev.Kind, ev.MessageID = channels.KindMessage, msg.MID
+	if ev.EventID == "" {
+		ev.EventID = msg.MID
+	}
+	return valid(ev, "message")
+}
+
+// content is what a message holds: its text, files, shared posts and stories.
+func content(ev channels.InboundEvent, m messaging) channels.InboundEvent {
+	msg := m.Message
+	ev.ContentType, ev.Text = channels.ContentText, msg.Text
 	var links []string
+	shared := false
 	for _, a := range msg.Attachments {
 		switch a.Type {
 		case "image", "audio", "video", "file", "story_mention":
-			class, content := mediaClass(a)
+			class, kind := mediaClass(a)
 			if a.Payload.URL == "" || len(a.Payload.URL) > channels.MaxMediaRefLen || len(ev.Media) >= channels.MaxMedia {
 				continue
 			}
 			if len(ev.Media) == 0 && ev.ContentType == channels.ContentText {
-				ev.ContentType = content
+				ev.ContentType = kind
 			}
 			ev.Media = append(ev.Media, channels.InboundMedia{Ref: a.Payload.URL, Class: class})
-		case "share", "ig_reel", "reel", "fallback", "template":
+		case "share", "ig_reel", "reel", "ig_post", "fallback", "template":
 			if u := strings.TrimSpace(a.Payload.URL); u != "" {
 				links = append(links, u)
 			} else if t := strings.TrimSpace(a.Payload.Title); t != "" {
 				links = append(links, t)
 			}
+			shared = shared || a.Type != "fallback" && a.Type != "template"
 		case "like_heart":
 			if ev.Text == "" {
 				ev.Text = "\u2764\ufe0f"
@@ -272,18 +296,26 @@ func message(ev channels.InboundEvent, m messaging) ([]channels.InboundEvent, st
 			links = append([]string{ev.Text}, links...)
 		}
 		ev.Text = strings.Join(links, "\n")
+		if shared && len(ev.Media) == 0 {
+			ev.ContentType = channels.ContentShare
+		}
+	}
+	if msg.ReplyTo != nil && msg.ReplyTo.Story != nil && len(ev.Media) == 0 {
+		ev.ContentType = channels.ContentStoryReply
 	}
 	ev.Text = clip(ev.Text, MaxText)
 	if strings.TrimSpace(ev.Text) == "" && len(ev.Media) == 0 {
 		ev.ContentType = channels.ContentUnsupported
 		ev.EventID = msg.MID + ":unsupported"
 	}
-	return valid(ev, "message")
+	return ev
 }
 
 func mediaClass(a attachment) (class, content string) {
 	switch a.Type {
-	case "image", "story_mention":
+	case "story_mention":
+		return "image", channels.ContentStoryMention
+	case "image":
 		if a.Payload.StickerID != 0 {
 			return "sticker", channels.ContentSticker
 		}

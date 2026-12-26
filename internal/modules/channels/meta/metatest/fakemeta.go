@@ -51,6 +51,8 @@ type Sent struct {
 	// MessagingType and Tag as Messenger received them.
 	MessagingType string
 	Tag           string
+	// Metadata omni sent with the message (spec 0051 §5.4).
+	Metadata string
 }
 
 // Meta is the fake. Create it with New and serve it with httptest.NewServer(m).
@@ -240,6 +242,7 @@ func (m *Meta) send(w http.ResponseWriter, r *http.Request, acc Account) {
 			Attachment struct {
 				Type string `json:"type"`
 			} `json:"attachment"`
+			Metadata string `json:"metadata"`
 		}
 		_ = json.Unmarshal([]byte(r.FormValue("recipient")), &rec)
 		_ = json.Unmarshal([]byte(r.FormValue("message")), &msg)
@@ -249,7 +252,7 @@ func (m *Meta) send(w http.ResponseWriter, r *http.Request, acc Account) {
 			return
 		}
 		body, _ := io.ReadAll(f)
-		s.To, s.Attachment, s.Filename, s.Size = rec.ID, msg.Attachment.Type, h.Filename, len(body)
+		s.To, s.Attachment, s.Filename, s.Size, s.Metadata = rec.ID, msg.Attachment.Type, h.Filename, len(body), msg.Metadata
 		s.MessagingType = r.FormValue("messaging_type")
 	} else {
 		var in struct {
@@ -259,14 +262,15 @@ func (m *Meta) send(w http.ResponseWriter, r *http.Request, acc Account) {
 			MessagingType string `json:"messaging_type"`
 			Tag           string `json:"tag"`
 			Message       struct {
-				Text string `json:"text"`
+				Text     string `json:"text"`
+				Metadata string `json:"metadata"`
 			} `json:"message"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&in); err != nil || in.Recipient.ID == "" {
 			writeError(w, http.StatusBadRequest, 100)
 			return
 		}
-		s.To, s.Text, s.MessagingType, s.Tag = in.Recipient.ID, in.Message.Text, in.MessagingType, in.Tag
+		s.To, s.Text, s.MessagingType, s.Tag, s.Metadata = in.Recipient.ID, in.Message.Text, in.MessagingType, in.Tag, in.Message.Metadata
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -321,6 +325,39 @@ func Inbound(acc Account, msgs ...Message) []byte {
 		})
 	}
 	b, _ := json.Marshal(map[string]any{"object": object, "entry": []map[string]any{{"id": acc.ID, "time": time.Now().UnixMilli(), "messaging": items}}})
+	return b
+}
+
+// Echo returns the webhook body Meta sends for a message the account sent to to: from omni
+// (metadata "omni:<id>") or from Meta's own app (no metadata).
+func Echo(acc Account, to, mid, text, metadata string, at time.Time) []byte {
+	object := "page"
+	if acc.Instagram {
+		object = "instagram"
+	}
+	if at.IsZero() {
+		at = time.Now()
+	}
+	msg := map[string]any{"mid": mid, "text": text, "is_echo": true}
+	if metadata != "" {
+		msg["metadata"] = metadata
+	}
+	b, _ := json.Marshal(map[string]any{"object": object, "entry": []map[string]any{{"id": acc.ID, "messaging": []map[string]any{{
+		"sender": map[string]any{"id": acc.ID}, "recipient": map[string]any{"id": to}, "timestamp": at.UnixMilli(), "message": msg,
+	}}}}})
+	return b
+}
+
+// Deleted returns the webhook body Meta sends when a contact deletes a message.
+func Deleted(acc Account, from, mid string) []byte {
+	object := "page"
+	if acc.Instagram {
+		object = "instagram"
+	}
+	b, _ := json.Marshal(map[string]any{"object": object, "entry": []map[string]any{{"id": acc.ID, "messaging": []map[string]any{{
+		"sender": map[string]any{"id": from}, "recipient": map[string]any{"id": acc.ID}, "timestamp": time.Now().UnixMilli(),
+		"message": map[string]any{"mid": mid, "is_deleted": true},
+	}}}}})
 	return b
 }
 

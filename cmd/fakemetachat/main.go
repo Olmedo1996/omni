@@ -9,9 +9,11 @@
 //	curl -X POST localhost:9094/_fake/webhook -d '{"channel":"messenger","url":"<webhook URL of the inbox>"}'
 //	curl -X POST localhost:9094/_fake/inbound -d '{"channel":"messenger","from":"7100000001","text":"Hola"}'
 //	curl -X POST localhost:9094/_fake/inbound -d '{"channel":"instagram","from":"7200000001","file":"image"}'
+//	curl -X POST localhost:9094/_fake/echo -d '{"channel":"messenger","to":"7100000001","text":"Desde el celular"}'
+//	curl -X POST localhost:9094/_fake/delete -d '{"channel":"messenger","from":"7100000001","mid":"<mid>"}'
 //	curl localhost:9094/_fake/sent
 //
-// Every message omni sends to Messenger is answered with a delivery webhook. Never point a
+// Every message omni sends is echoed back, and in Messenger answered with a delivery webhook. Never point a
 // production omni at it: the config refuses these base URLs in production.
 package main
 
@@ -56,6 +58,8 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /_fake/webhook", f.setWebhook)
 	mux.HandleFunc("POST /_fake/inbound", f.inbound)
+	mux.HandleFunc("POST /_fake/echo", f.echo)
+	mux.HandleFunc("POST /_fake/delete", f.remove)
 	mux.HandleFunc("GET /_fake/sent", f.sent)
 	mux.Handle("/", f.meta)
 	srv := &http.Server{Addr: *addr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
@@ -163,6 +167,47 @@ func (f *fake) inbound(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"mid": msg.MID, "omni_status": code})
 }
 
+// echo posts the echo of a message the team wrote in Meta's own app, outside omni (spec 0051
+// §5.4). Omni waits two minutes for it in case it is the copy of a send of its own, so the
+// fake dates it three minutes back to show it at once.
+func (f *fake) echo(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		Channel string `json:"channel"`
+		To      string `json:"to"`
+		Text    string `json:"text"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&b); err != nil || b.To == "" || b.Text == "" || f.accounts[b.Channel].ID == "" {
+		http.Error(w, `send {"channel": "messenger", "to": "7100000001", "text": "Hola desde el celular"}`, http.StatusBadRequest)
+		return
+	}
+	mid := "m_app_" + strconv.FormatInt(f.seq.Add(1), 10) + "_" + strconv.FormatInt(time.Now().UnixNano(), 36)
+	code, err := f.post(r.Context(), b.Channel, metatest.Echo(f.accounts[b.Channel], b.To, mid, b.Text, "", time.Now().Add(-3*time.Minute)))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	writeJSON(w, map[string]any{"mid": mid, "omni_status": code})
+}
+
+// remove posts the webhook of a contact deleting one of their messages.
+func (f *fake) remove(w http.ResponseWriter, r *http.Request) {
+	var b struct {
+		Channel string `json:"channel"`
+		From    string `json:"from"`
+		MID     string `json:"mid"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&b); err != nil || b.From == "" || b.MID == "" || f.accounts[b.Channel].ID == "" {
+		http.Error(w, `send {"channel": "messenger", "from": "7100000001", "mid": "<mid that /_fake/inbound returned>"}`, http.StatusBadRequest)
+		return
+	}
+	code, err := f.post(r.Context(), b.Channel, metatest.Deleted(f.accounts[b.Channel], b.From, b.MID))
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	writeJSON(w, map[string]any{"omni_status": code})
+}
+
 // sent lists what omni sent, as [] while nothing was sent yet.
 func (f *fake) sent(w http.ResponseWriter, _ *http.Request) {
 	sent := f.meta.Sent()
@@ -172,7 +217,7 @@ func (f *fake) sent(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, sent)
 }
 
-// deliveries answers each Messenger message omni sent with a delivery report.
+// deliveries answers each message omni sent with its echo and, in Messenger, a delivery report.
 func (f *fake) deliveries(ctx context.Context) {
 	done := 0
 	t := time.NewTicker(time.Second)
@@ -186,7 +231,15 @@ func (f *fake) deliveries(ctx context.Context) {
 		sent := f.meta.Sent()
 		for ; done < len(sent); done++ {
 			s := sent[done]
-			if s.AccountID != f.accounts["messenger"].ID {
+			channel := "messenger"
+			if s.AccountID == f.accounts["instagram"].ID {
+				channel = "instagram"
+			}
+			// Meta echoes every message back, with the metadata omni sent (spec 0051 §5.4).
+			if _, err := f.post(ctx, channel, metatest.Echo(f.accounts[channel], s.To, s.ID, s.Text, s.Metadata, time.Now())); err != nil {
+				f.log.Warn("echo not sent", "err", err)
+			}
+			if channel != "messenger" {
 				continue
 			}
 			if _, err := f.post(ctx, "messenger", metatest.Delivered(f.accounts["messenger"], s.To, s.ID)); err != nil {

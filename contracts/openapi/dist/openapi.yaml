@@ -12884,6 +12884,7 @@ components:
             - system
             - automation
             - assistant
+            - channel
         actor_id:
           type: string
           format: uuid
@@ -13613,6 +13614,7 @@ components:
             - system
             - automation
             - assistant
+            - channel
         sender_id:
           type: string
           format: uuid
@@ -13652,6 +13654,10 @@ components:
             - contacts
             - unsupported
             - template
+            - share
+            - story_mention
+            - story_reply
+            - deleted
           description: What the message is. For files, body holds the caption, possibly empty (spec 0029).
         attachments:
           type: array

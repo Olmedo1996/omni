@@ -1695,6 +1695,7 @@ export const ConversationEventActorType = {
   system: 'system',
   automation: 'automation',
   assistant: 'assistant',
+  channel: 'channel',
 } as const;
 
 /**
@@ -2307,6 +2308,7 @@ export const MessageSenderType = {
   system: 'system',
   automation: 'automation',
   assistant: 'assistant',
+  channel: 'channel',
 } as const;
 
 export type MessageDeliveryStatus = typeof MessageDeliveryStatus[keyof typeof MessageDeliveryStatus];
@@ -2339,6 +2341,10 @@ export const MessageContentType = {
   contacts: 'contacts',
   unsupported: 'unsupported',
   template: 'template',
+  share: 'share',
+  story_mention: 'story_mention',
+  story_reply: 'story_reply',
+  deleted: 'deleted',
 } as const;
 
 /**

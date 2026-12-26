@@ -51,6 +51,14 @@ const (
 // id. Processing is tried again later, for NotYetWindow after the event happened.
 var ErrNotYet = errors.New("channels: the event refers to something not stored yet")
 
+// ErrOwnEcho is what a Sink returns for the echo of a message omni sent: the receipt is
+// discarded as OutcomeOwnEcho.
+var ErrOwnEcho = errors.New("channels: the echo of a message omni sent")
+
+// EchoWait is how long an echo that names no message of omni waits for omni's send to store
+// the provider id before it is taken as a message written outside omni (spec 0051 §5.4).
+const EchoWait = 2 * time.Minute
+
 // How long and how often an ErrNotYet event is tried again.
 const (
 	NotYetWindow = 10 * time.Minute

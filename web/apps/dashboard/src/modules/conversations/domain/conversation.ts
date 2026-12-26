@@ -6,7 +6,7 @@ import type { Reaction } from './reactions';
 export type ConversationStatus = 'open' | 'pending' | 'snoozed' | 'resolved';
 export type DeliveryStatus = 'none' | 'pending' | 'sent' | 'delivered' | 'read' | 'failed' | 'unknown';
 export type MessageKind = 'message' | 'note';
-export type SenderType = 'contact' | 'user' | 'system' | 'automation' | 'assistant';
+export type SenderType = 'contact' | 'user' | 'system' | 'automation' | 'assistant' | 'channel';
 export type BodyFormat = 'text' | 'markdown';
 export type Priority = 'none' | 'low' | 'medium' | 'high' | 'urgent';
 /** What a message carries (spec 0020); attachments are shown as a card, not downloaded yet. */
@@ -20,7 +20,11 @@ export type ContentType =
   | 'location'
   | 'contacts'
   | 'unsupported'
-  | 'template';
+  | 'template'
+  | 'share'
+  | 'story_mention'
+  | 'story_reply'
+  | 'deleted';
 export const CONTENT_TYPES: readonly ContentType[] = [
   'text',
   'image',
@@ -32,6 +36,10 @@ export const CONTENT_TYPES: readonly ContentType[] = [
   'contacts',
   'unsupported',
   'template',
+  'share',
+  'story_mention',
+  'story_reply',
+  'deleted',
 ];
 
 export const PRIORITIES: readonly Priority[] = ['none', 'low', 'medium', 'high', 'urgent'];

@@ -43,6 +43,9 @@ type MessageRepository interface {
 	// ReplaceUnsupported replaces the content of a message stored as unsupported; false
 	// when the message is not unsupported.
 	ReplaceUnsupported(ctx context.Context, id uuid.UUID, body, contentType string, loc *domain.Location, now time.Time) (domain.Message, bool, error)
+	// MarkDeleted empties a message of the contact the provider says was deleted; false when
+	// there is none, or it was already marked.
+	MarkDeleted(ctx context.Context, connection uuid.UUID, providerID string, now time.Time) (domain.Message, bool, error)
 	// SetContentType changes what a message holds (an outgoing message takes the kind of its first file).
 	SetContentType(ctx context.Context, id uuid.UUID, contentType string, now time.Time) error
 	// InsertEmail stores the mail side of a message (spec 0035); a repeat changes nothing.
