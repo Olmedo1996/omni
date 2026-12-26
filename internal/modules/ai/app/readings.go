@@ -16,7 +16,8 @@ import (
 	ptenancy "github.com/Olmedo1996/omni/internal/platform/tenancy"
 )
 
-// Spec 0054: the transcription of the audios of a conversation.
+// Spec 0054: what the AI reads from the files of a conversation: the words of an audio and
+// what an image shows.
 
 // FileInfo is what a reading needs to know of a file of a conversation.
 type FileInfo struct {
@@ -84,23 +85,48 @@ func readingOutcome(ctx context.Context, kind domain.ReadingKind, outcome string
 	readingsMetric.Add(ctx, 1, metric.WithAttributes(attribute.String("kind", string(kind)), attribute.String("outcome", outcome)))
 }
 
-// transcribable reports why a file cannot be transcribed, "" when it can.
-func transcribable(f FileInfo) string {
+// readingKind is the reading a file takes: a transcript for an audio, an image reading for an
+// image; "" for any other file.
+func readingKind(f FileInfo) domain.ReadingKind {
+	switch f.Kind {
+	case "audio":
+		return domain.ReadingTranscript
+	case "image":
+		return domain.ReadingImage
+	}
+	return ""
+}
+
+// featureOf is the feature, and so the model, of a kind of reading.
+func featureOf(k domain.ReadingKind) domain.Feature {
+	if k == domain.ReadingImage {
+		return domain.FeatureVision
+	}
+	return domain.FeatureTranscription
+}
+
+// readable reports why a file cannot be read as kind, "" when it can.
+func readable(f FileInfo, kind domain.ReadingKind) string {
 	switch {
-	case f.Kind != "audio" || f.ConversationID == nil:
+	case kind == "" || readingKind(f) != kind || f.ConversationID == nil:
 		return domain.ReadingNotSupported
 	case !f.Ready:
 		return domain.ReadingFileMissing
-	case f.Size > domain.MaxAudioBytes:
+	case kind == domain.ReadingTranscript && f.Size > domain.MaxAudioBytes:
+		return domain.ReadingTooLarge
+	case kind == domain.ReadingImage && !domain.ImageTypes[f.ContentType]:
+		return domain.ReadingNotSupported
+	case kind == domain.ReadingImage && f.Size > domain.MaxImageBytes:
 		return domain.ReadingTooLarge
 	}
 	return ""
 }
 
-// RequestReading queues the transcription of a file of a conversation the person may write
-// in, or again one that failed or was skipped. A reading done or in progress stays as it is.
+// RequestReading queues the reading of a file of a conversation the person may write in (an
+// audio's transcript, an image's text), or again one that failed or was skipped. A reading done
+// or in progress stays as it is.
 func (s *Service) RequestReading(ctx context.Context, attachment uuid.UUID, kind domain.ReadingKind) (domain.Reading, error) {
-	if kind != domain.ReadingTranscript {
+	if kind != domain.ReadingTranscript && kind != domain.ReadingImage {
 		return domain.Reading{}, domain.ErrReadingNotSupported
 	}
 	if s.d.Files == nil || s.d.ReadingJobs == nil {
@@ -123,7 +149,7 @@ func (s *Service) RequestReading(ctx context.Context, attachment uuid.UUID, kind
 	if _, _, err := s.d.Conversations.Access(ctx, *f.ConversationID); err != nil {
 		return domain.Reading{}, err
 	}
-	if transcribable(f) != "" {
+	if readable(f, kind) != "" {
 		return domain.Reading{}, domain.ErrReadingNotSupported
 	}
 	var out domain.Reading
@@ -135,23 +161,23 @@ func (s *Service) RequestReading(ctx context.Context, attachment uuid.UUID, kind
 		if !st.Enabled {
 			return domain.ErrDisabled
 		}
-		if _, ok := st.Models[domain.FeatureTranscription]; !ok {
+		if _, ok := st.Models[featureOf(kind)]; !ok {
 			return domain.ErrNotConfigured
 		}
 		by := a.UserID
-		if err := s.queue(ctx, a.TenantID, f, &by); err != nil {
+		if err := s.queue(ctx, a.TenantID, f, kind, &by); err != nil {
 			return err
 		}
-		out, err = s.d.Readings.GetReading(ctx, a.TenantID, attachment, domain.ReadingTranscript)
+		out, err = s.d.Readings.GetReading(ctx, a.TenantID, attachment, kind)
 		return err
 	})
 	return out, err
 }
 
 // queue makes the reading of f pending and queues its job, in the transaction of ctx.
-func (s *Service) queue(ctx context.Context, tenant uuid.UUID, f FileInfo, by *uuid.UUID) error {
+func (s *Service) queue(ctx context.Context, tenant uuid.UUID, f FileInfo, kind domain.ReadingKind, by *uuid.UUID) error {
 	id, queued, err := s.d.Readings.QueueReading(ctx, tenant, domain.Reading{
-		ID: s.d.IDs.New(), AttachmentID: f.ID, ConversationID: *f.ConversationID, Kind: domain.ReadingTranscript,
+		ID: s.d.IDs.New(), AttachmentID: f.ID, ConversationID: *f.ConversationID, Kind: kind,
 		Status: domain.ReadingPending, RequestedBy: by,
 	}, s.d.Clock.Now())
 	if err != nil || !queued {
@@ -170,20 +196,25 @@ func (s *Service) changed(ctx context.Context, message *uuid.UUID) error {
 	return s.d.Messages.MessageChanged(ctx, *message)
 }
 
-// FileReady hears, in the transaction of ctx, that a file of a message is ready: an audio the
-// customer sent is transcribed when the company turned that on (spec 0054 §5.4).
+// FileReady hears, in the transaction of ctx, that a file of a message is ready: an audio or
+// an image the customer sent is read when the company turned that on (spec 0054 §5.4).
 func (s *Service) FileReady(ctx context.Context, tenant uuid.UUID, f FileInfo) error {
-	if s.d.ReadingJobs == nil || !f.FromCustomer || transcribable(f) != "" {
+	kind := readingKind(f)
+	if s.d.ReadingJobs == nil || !f.FromCustomer || readable(f, kind) != "" {
 		return nil
 	}
 	st, err := s.d.Repo.Settings(ctx, tenant)
 	if err != nil {
 		return err
 	}
-	if _, ok := st.Models[domain.FeatureTranscription]; !ok || !st.Enabled || !st.AutoTranscribe {
+	auto := st.AutoTranscribe
+	if kind == domain.ReadingImage {
+		auto = st.AutoReadImages
+	}
+	if _, ok := st.Models[featureOf(kind)]; !ok || !st.Enabled || !auto {
 		return nil
 	}
-	return s.queue(ctx, tenant, f, nil)
+	return s.queue(ctx, tenant, f, kind, nil)
 }
 
 // Readings lists what the AI read from the files of a conversation the person may write in.
@@ -250,10 +281,11 @@ func (s *Service) Read(ctx context.Context, tenant, id uuid.UUID) error {
 		})
 	}
 
+	feature := featureOf(r.Kind)
 	var p plan
 	err := s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
 		var err error
-		p, err = s.prepare(ctx, call{Feature: domain.FeatureTranscription, TenantID: tenant, UserID: r.RequestedBy}, nil)
+		p, err = s.prepare(ctx, call{Feature: feature, TenantID: tenant, UserID: r.RequestedBy}, nil)
 		return err
 	})
 	if reason := domain.ReadingReason(err); reason != "" && !errors.Is(err, domain.ErrDailyLimit) {
@@ -266,7 +298,8 @@ func (s *Service) Read(ctx context.Context, tenant, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	if p.model.Purpose != domain.PurposeAudio {
+	if (r.Kind == domain.ReadingTranscript && p.model.Purpose != domain.PurposeAudio) ||
+		(r.Kind == domain.ReadingImage && (p.model.Purpose != domain.PurposeChat || !p.model.Vision)) {
 		return finish(domain.ReadingSkipped, domain.ReadingNotConfigured)
 	}
 
@@ -281,20 +314,36 @@ func (s *Service) Read(ctx context.Context, tenant, id uuid.UUID) error {
 		return finish(domain.ReadingFailed, domain.ReadingFileMissing)
 	}
 	defer func() { _ = body.Close() }()
-	if why := transcribable(f); why != "" {
+	if why := readable(f, r.Kind); why != "" {
 		return finish(domain.ReadingSkipped, why)
 	}
 	c := call{
-		Feature: domain.FeatureTranscription, TenantID: tenant, UserID: r.RequestedBy, ConversationID: &r.ConversationID,
-		IdempotencyKey: "transcription:" + r.ID.String() + ":" + strconv.Itoa(r.Attempt),
+		Feature: feature, TenantID: tenant, UserID: r.RequestedBy, ConversationID: &r.ConversationID,
+		IdempotencyKey: string(feature) + ":" + r.ID.String() + ":" + strconv.Itoa(r.Attempt),
 	}
-	ans, err := s.run(ctx, c, p, "", func(ctx context.Context, t Target) (Answer, error) {
-		a, err := s.d.LLM.Transcribe(ctx, t, AudioFile{Body: body, Filename: f.Filename, ContentType: f.ContentType, Size: f.Size})
-		if err == nil && !a.Reported {
-			a.AudioSeconds = domain.EstimateAudioSeconds(f.Size)
+	var ans Answer
+	if r.Kind == domain.ReadingImage {
+		data, rerr := io.ReadAll(io.LimitReader(body, domain.MaxImageBytes+1))
+		switch {
+		case rerr != nil && r.Attempt < domain.ReadingAttempts:
+			return s.retry(ctx, tenant, r)
+		case rerr != nil:
+			return finish(domain.ReadingFailed, domain.ReadingFileMissing)
+		case len(data) > domain.MaxImageBytes:
+			return finish(domain.ReadingSkipped, domain.ReadingTooLarge)
 		}
-		return a, err
-	})
+		ans, err = s.run(ctx, c, p, domain.ImagePrompt, func(ctx context.Context, t Target) (Answer, error) {
+			return s.d.LLM.ReadImage(ctx, t, ImageFile{Data: data, ContentType: f.ContentType})
+		})
+	} else {
+		ans, err = s.run(ctx, c, p, "", func(ctx context.Context, t Target) (Answer, error) {
+			a, err := s.d.LLM.Transcribe(ctx, t, AudioFile{Body: body, Filename: f.Filename, ContentType: f.ContentType, Size: f.Size})
+			if err == nil && !a.Reported {
+				a.AudioSeconds = domain.EstimateAudioSeconds(f.Size)
+			}
+			return a, err
+		})
+	}
 	if reason := reasonOf(err); reason != "" {
 		if retryable(reason) && r.Attempt < domain.ReadingAttempts {
 			return s.retry(ctx, tenant, r)
@@ -304,11 +353,19 @@ func (s *Service) Read(ctx context.Context, tenant, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	r.Text, r.Language, r.Seconds, r.ModelID = domain.TrimTranscript(ans.Text), ans.Language, ans.AudioSeconds, &p.model.ID
-	if r.Text == "" {
-		return finish(domain.ReadingSkipped, domain.ReadingEmpty)
+	r.ModelID = &p.model.ID
+	if r.Kind == domain.ReadingImage {
+		r.Text = domain.TrimImageText(ans.Text)
+		if r.Text == "" {
+			return finish(domain.ReadingSkipped, domain.ReadingNoContent)
+		}
+	} else {
+		r.Text, r.Language, r.Seconds = domain.TrimTranscript(ans.Text), ans.Language, ans.AudioSeconds
+		if r.Text == "" {
+			return finish(domain.ReadingSkipped, domain.ReadingEmpty)
+		}
 	}
-	s.d.Logger.InfoContext(ctx, "audio transcribed", slog.String("tenant_id", tenant.String()),
+	s.d.Logger.InfoContext(ctx, "file read", slog.String("tenant_id", tenant.String()), slog.String("kind", string(r.Kind)),
 		slog.String("attachment_id", r.AttachmentID.String()), slog.Int("seconds", r.Seconds))
 	return finish(domain.ReadingDone, "")
 }
@@ -321,4 +378,29 @@ func (s *Service) retry(ctx context.Context, tenant uuid.UUID, r domain.Reading)
 	}
 	readingOutcome(ctx, r.Kind, "retry")
 	return ErrRetryReading
+}
+
+// transcript reads the conversation for a prompt, in the transaction of ctx, with what the AI
+// read from its audios and images (spec 0054 §5.7).
+func (s *Service) transcript(ctx context.Context, conversation uuid.UUID, limit int) (domain.Transcript, error) {
+	t, err := s.d.Conversations.Transcript(ctx, conversation, limit)
+	if err != nil || s.d.Readings == nil {
+		return t, err
+	}
+	tenant, ok := ptenancy.TenantID(ctx)
+	if !ok {
+		return t, nil
+	}
+	withFiles := false
+	for _, l := range t.Lines {
+		withFiles = withFiles || len(l.Files) > 0
+	}
+	if !withFiles {
+		return t, nil
+	}
+	rs, err := s.d.Readings.ConversationReadings(ctx, tenant, conversation)
+	if err != nil {
+		return domain.Transcript{}, err
+	}
+	return domain.WithReadings(t, rs), nil
 }

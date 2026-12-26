@@ -100,6 +100,7 @@ const (
 	AIFeatureSummary       AIFeature = "summary"
 	AIFeatureTest          AIFeature = "test"
 	AIFeatureTranscription AIFeature = "transcription"
+	AIFeatureVision        AIFeature = "vision"
 )
 
 // Valid indicates whether the value is a known member of the AIFeature enum.
@@ -122,6 +123,8 @@ func (e AIFeature) Valid() bool {
 	case AIFeatureTest:
 		return true
 	case AIFeatureTranscription:
+		return true
+	case AIFeatureVision:
 		return true
 	default:
 		return false
@@ -232,12 +235,15 @@ func (e AIProviderKind) Valid() bool {
 
 // Defines values for AIReadingKind.
 const (
+	Image      AIReadingKind = "image"
 	Transcript AIReadingKind = "transcript"
 )
 
 // Valid indicates whether the value is a known member of the AIReadingKind enum.
 func (e AIReadingKind) Valid() bool {
 	switch e {
+	case Image:
+		return true
 	case Transcript:
 		return true
 	default:
@@ -474,7 +480,7 @@ type AIFAQProposal struct {
 	Question string `json:"question"`
 }
 
-// AIFeature What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041); assistant is the assistant that answers customers and its test chat (spec 0048); transcription turns audios into text (spec 0054).
+// AIFeature What the AI is used for. test is the Test button of a model; copilot is the copilot of a conversation and the FAQ made from one (spec 0041); assistant is the assistant that answers customers and its test chat (spec 0048); transcription turns audios into text and vision reads images (spec 0054).
 type AIFeature string
 
 // AIFeatureModels The model each feature uses; a feature left out or null has none.
@@ -490,6 +496,9 @@ type AIFeatureModels struct {
 
 	// Transcription An audio model (spec 0054).
 	Transcription *openapi_types.UUID `json:"transcription"`
+
+	// Vision A chat model with vision (spec 0054).
+	Vision *openapi_types.UUID `json:"vision"`
 }
 
 // AIModel defines model for AIModel.
@@ -510,6 +519,9 @@ type AIModel struct {
 	// Purpose audio is a transcription model, priced per minute (spec 0054).
 	Purpose AIModelPurpose `json:"purpose"`
 	Version int32          `json:"version"`
+
+	// Vision A chat model that also takes images; only such a model reads images (spec 0054).
+	Vision bool `json:"vision"`
 }
 
 // AIModelList defines model for AIModelList.
@@ -571,7 +583,7 @@ type AIProviderList struct {
 type AIReading struct {
 	AttachmentId openapi_types.UUID `json:"attachment_id"`
 
-	// Kind transcript is the words of an audio (spec 0054).
+	// Kind transcript is the words of an audio; image is what an image shows and the text in it (spec 0054).
 	Kind     AIReadingKind `json:"kind"`
 	Language string        `json:"language"`
 
@@ -583,7 +595,7 @@ type AIReading struct {
 	UpdatedAt time.Time       `json:"updated_at"`
 }
 
-// AIReadingKind transcript is the words of an audio (spec 0054).
+// AIReadingKind transcript is the words of an audio; image is what an image shows and the text in it (spec 0054).
 type AIReadingKind string
 
 // AIReadingList defines model for AIReadingList.
@@ -593,7 +605,7 @@ type AIReadingList struct {
 
 // AIReadingRequest defines model for AIReadingRequest.
 type AIReadingRequest struct {
-	// Kind transcript is the words of an audio (spec 0054).
+	// Kind transcript is the words of an audio; image is what an image shows and the text in it (spec 0054).
 	Kind AIReadingKind `json:"kind"`
 }
 
@@ -632,6 +644,9 @@ type AIRewriteStyle string
 
 // AISettings defines model for AISettings.
 type AISettings struct {
+	// AutoReadImages Spec 0054: read by itself every image a customer sends. Needs a vision model.
+	AutoReadImages *bool `json:"auto_read_images,omitempty"`
+
 	// AutoTranscribe Spec 0054: transcribe by itself every audio a customer sends. Needs a transcription model.
 	AutoTranscribe *bool `json:"auto_transcribe,omitempty"`
 
@@ -711,6 +726,9 @@ type AIUsageSummary struct {
 
 		// Transcription Spec 0054: the panel offers «Transcribir» on audios.
 		Transcription *bool `json:"transcription,omitempty"`
+
+		// Vision Spec 0054: the panel offers «Leer imagen» on images.
+		Vision *bool `json:"vision,omitempty"`
 	} `json:"features"`
 
 	// Month YYYY-MM in the company's time zone.
@@ -732,6 +750,9 @@ type CreateAIModelRequest struct {
 
 	// Purpose audio is a transcription model, priced per minute (spec 0054).
 	Purpose AIModelPurpose `json:"purpose"`
+
+	// Vision Only for a chat model of a provider that takes images.
+	Vision *bool `json:"vision,omitempty"`
 }
 
 // CreateAIProviderRequest defines model for CreateAIProviderRequest.
@@ -825,6 +846,7 @@ type UpdateAIModelRequest struct {
 	OutputPricePerMtok *float64 `json:"output_price_per_mtok,omitempty"`
 	PricePerMinute     *float64 `json:"price_per_minute,omitempty"`
 	Version            int32    `json:"version"`
+	Vision             *bool    `json:"vision,omitempty"`
 }
 
 // UpdateAIProviderRequest defines model for UpdateAIProviderRequest.

@@ -80,6 +80,9 @@ func (k Kind) Audio() bool {
 	return false
 }
 
+// Vision says the kind's chat API takes images (spec 0054): all but DeepSeek's.
+func (k Kind) Vision() bool { return k != KindDeepSeek }
+
 // BaseURL returns the address to call: the one given, or the kind's own.
 func (k Kind) BaseURL(given string) string {
 	if g := strings.TrimRight(strings.TrimSpace(given), "/"); g != "" {
@@ -106,12 +109,14 @@ const (
 	FeatureAssistant Feature = "assistant"
 	// FeatureTranscription turns audios into text (spec 0054); its model is an audio one.
 	FeatureTranscription Feature = "transcription"
+	// FeatureVision reads images (spec 0054); its model is a chat model that takes images.
+	FeatureVision Feature = "vision"
 	// FeatureTest is the "Test" button of a provider; it is recorded but has no model setting.
 	FeatureTest Feature = "test"
 )
 
 // Features are the features with a model setting, in the order the settings show them.
-var Features = []Feature{FeatureRewrite, FeatureSummary, FeatureReply, FeatureCopilot, FeatureClassify, FeatureEmbedding, FeatureTranscription}
+var Features = []Feature{FeatureRewrite, FeatureSummary, FeatureReply, FeatureCopilot, FeatureClassify, FeatureEmbedding, FeatureTranscription, FeatureVision}
 
 // Purpose is what a model is for: chat (text), embeddings or audio transcription.
 type Purpose string
@@ -161,7 +166,9 @@ type Model struct {
 	OutputPriceMicros int64
 	// MinutePriceMicros is the price of a minute of audio (an audio model).
 	MinutePriceMicros int64
-	Version           int32
+	// Vision says a chat model also takes images (spec 0054).
+	Vision  bool
+	Version int32
 }
 
 // DefaultDailyCalls is the daily cap per person of a company that never changed it.
@@ -177,6 +184,8 @@ type Settings struct {
 	DailyCallsPerUser int32
 	// AutoTranscribe transcribes by itself every audio a customer sends (spec 0054).
 	AutoTranscribe bool
+	// AutoReadImages reads by itself every image a customer sends (spec 0054).
+	AutoReadImages bool
 	Version        int32
 }
 

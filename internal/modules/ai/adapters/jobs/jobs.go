@@ -137,6 +137,9 @@ func (e AssistantEnqueuer) EnqueueAssistantReply(ctx context.Context, tenant, co
 	return err
 }
 
+// AssistantReadingPoll is how often the assistant looks again at a voice note being read.
+const AssistantReadingPoll = 5 * time.Second
+
 // AssistantRunner is the reply use case (*app.Service).
 type AssistantRunner interface {
 	AssistantTurn(ctx context.Context, tenant, conversation uuid.UUID) error
@@ -154,6 +157,9 @@ func (w *assistantWorker) Work(ctx context.Context, job *river.Job[AssistantArgs
 	err := w.r.AssistantTurn(ctx, job.Args.Tenant, job.Args.Conversation)
 	if errors.Is(err, domain.ErrJobTenantMismatch) {
 		return river.JobCancel(err)
+	}
+	if errors.Is(err, domain.ErrAssistantWait) {
+		return river.JobSnooze(AssistantReadingPoll)
 	}
 	return err
 }
