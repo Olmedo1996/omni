@@ -130,7 +130,10 @@ func TestAssistant_AnswersFromTheBaseAndHandsOver(t *testing.T) {
 
 	// A question the base does not answer goes to the people at once.
 	none := w.write("cliente-3", "¿Venden tarjetas de regalo?")
-	w.wait("no answer", func() bool { return !w.attended(none) })
+	// The rule hands the conversation to the assistant after the message lands, so "not
+	// attended" alone also holds before it took it: wait for the handoff itself.
+	w.wait("no answer", func() bool { return w.events(none, "assistant_handoff") > 0 })
+	require.False(t, w.attended(none))
 	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM conversation_events WHERE conversation_id = $1 AND kind = 'assistant_handoff' AND reason = 'no_answer'`, none))
 
 	// One more it still attends: the list filter shows only that one, and the report counts

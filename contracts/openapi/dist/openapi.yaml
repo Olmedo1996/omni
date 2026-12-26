@@ -96,6 +96,11 @@ tags:
       and read and write contacts and conversations; a read-only key only reads (403
       read_only_key). Everything else answers 403. A key that is revoked, expired or unknown
       answers 401 invalid_api_key. At most 600 requests a minute per key (429).
+  - name: audit
+    description: |
+      The company audit log (spec 0050): who changed what in the company's settings, when and
+      from where. Administrators only (audit.read); an API key answers 403. Entries are never
+      changed or deleted, except by the retention purge (AUDIT_RETENTION_DAYS).
   - name: webhooks
     description: |
       Outgoing webhooks (spec 0043, part 2). Each delivery is a POST with the body
@@ -9929,6 +9934,101 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/ActiveTenantChanged'
+  /api/v1/audit-log:
+    get:
+      operationId: listAuditEvents
+      summary: The company audit log
+      description: 'Requires audit.read (admins). Newest first, keyset pagination: 50 by default, 100 at most. An invalid cursor is a 422 invalid_cursor. At most 60 reads a minute per person (429).'
+      tags:
+        - audit
+      parameters:
+        - $ref: '#/components/parameters/AuditActorID'
+        - $ref: '#/components/parameters/AuditActionParam'
+        - $ref: '#/components/parameters/AuditTargetType'
+        - $ref: '#/components/parameters/AuditTargetID'
+        - $ref: '#/components/parameters/AuditFrom'
+        - $ref: '#/components/parameters/AuditTo'
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 256
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: A page of entries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditEventList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /api/v1/audit-log/actions:
+    get:
+      operationId: listAuditActions
+      summary: The kinds of audit entries
+      description: Requires audit.read (admins). Every action the log knows, with the type of its target, for the filter.
+      tags:
+        - audit
+      responses:
+        '200':
+          description: The actions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditActionList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+  /api/v1/audit-log/export:
+    get:
+      operationId: exportAuditEvents
+      summary: The company audit log as CSV
+      description: Requires audit.read (admins). The same filters as the list, newest first, at most 50 000 rows. Counts as one read of the per-person limit (429).
+      tags:
+        - audit
+      parameters:
+        - $ref: '#/components/parameters/AuditActorID'
+        - $ref: '#/components/parameters/AuditActionParam'
+        - $ref: '#/components/parameters/AuditTargetType'
+        - $ref: '#/components/parameters/AuditTargetID'
+        - $ref: '#/components/parameters/AuditFrom'
+        - $ref: '#/components/parameters/AuditTo'
+      responses:
+        '200':
+          description: 'The entries, one per line: at, actor_type, actor_label, action, target_type, target_label, changes, ip, user_agent.'
+          content:
+            text/csv:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/TenantForbidden'
+        '409':
+          $ref: '#/components/responses/ActiveTenantChanged'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /api/v1/webhooks:
     get:
       operationId: listWebhooks
@@ -17513,6 +17613,111 @@ components:
         secret:
           type: string
           description: The whole key, to send as `Authorization Bearer`. It is not shown again.
+    AuditChange:
+      type: object
+      description: One field of the target before and after. A secret field has only changed true.
+      properties:
+        old:
+          description: The value before (absent when it had none or is secret).
+        new:
+          description: The value after (absent when it has none or is secret).
+        changed:
+          type: boolean
+          description: True for a secret field, whose values are never kept.
+    AuditEvent:
+      type: object
+      description: One entry of the company audit log (spec 0050).
+      required:
+        - id
+        - at
+        - actor_type
+        - actor_id
+        - actor_label
+        - action
+        - target_type
+        - target_id
+        - target_label
+        - changes
+        - ip
+        - user_agent
+        - request_id
+      properties:
+        id:
+          type: string
+          format: uuid
+        at:
+          type: string
+          format: date-time
+        actor_type:
+          type: string
+          enum:
+            - user
+            - api_key
+            - rule
+            - assistant
+            - system
+        actor_id:
+          type: string
+          format: uuid
+          nullable: true
+        actor_label:
+          type: string
+          description: The name of who acted when it happened ("Omni" for the system).
+        action:
+          type: string
+          description: object.action, one of GET /api/v1/audit-log/actions.
+        target_type:
+          type: string
+        target_id:
+          type: string
+          format: uuid
+          nullable: true
+        target_label:
+          type: string
+          description: The name of the target when it happened.
+        changes:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/AuditChange'
+        ip:
+          type: string
+          nullable: true
+          description: The address of the client, masked to /24 (IPv4) or /48 (IPv6) unless the installation keeps it whole.
+        user_agent:
+          type: string
+        request_id:
+          type: string
+    AuditEventList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEvent'
+        next_cursor:
+          type: string
+          description: Present when there are more.
+    AuditAction:
+      type: object
+      required:
+        - action
+        - target_type
+      properties:
+        action:
+          type: string
+        target_type:
+          type: string
+    AuditActionList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditAction'
     WebhookEvent:
       type: string
       description: An event a webhook can hear (spec 0043 §5.5).
@@ -17940,6 +18145,48 @@ components:
         generated binder, answers 428 with a problem+json.
       schema:
         type: string
+    AuditActorID:
+      name: actor_id
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+    AuditActionParam:
+      name: action
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 60
+    AuditTargetType:
+      name: target_type
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 40
+    AuditTargetID:
+      name: target_id
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+    AuditFrom:
+      name: from
+      in: query
+      required: false
+      schema:
+        type: string
+        format: date-time
+    AuditTo:
+      name: to
+      in: query
+      required: false
+      schema:
+        type: string
+        format: date-time
   responses:
     PreconditionRequired:
       description: |

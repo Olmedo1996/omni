@@ -1,0 +1,83 @@
+AuditChange:
+  type: object
+  description: One field of the target before and after. A secret field has only changed true.
+  properties:
+    old:
+      description: The value before (absent when it had none or is secret).
+    new:
+      description: The value after (absent when it has none or is secret).
+    changed:
+      type: boolean
+      description: True for a secret field, whose values are never kept.
+AuditEvent:
+  type: object
+  description: One entry of the company audit log (spec 0050).
+  required: [id, at, actor_type, actor_id, actor_label, action, target_type, target_id, target_label, changes, ip, user_agent, request_id]
+  properties:
+    id:
+      type: string
+      format: uuid
+    at:
+      type: string
+      format: date-time
+    actor_type:
+      type: string
+      enum: [user, api_key, rule, assistant, system]
+    actor_id:
+      type: string
+      format: uuid
+      nullable: true
+    actor_label:
+      type: string
+      description: The name of who acted when it happened ("Omni" for the system).
+    action:
+      type: string
+      description: 'object.action, one of GET /api/v1/audit-log/actions.'
+    target_type:
+      type: string
+    target_id:
+      type: string
+      format: uuid
+      nullable: true
+    target_label:
+      type: string
+      description: The name of the target when it happened.
+    changes:
+      type: object
+      additionalProperties:
+        $ref: '#/AuditChange'
+    ip:
+      type: string
+      nullable: true
+      description: The address of the client, masked to /24 (IPv4) or /48 (IPv6) unless the installation keeps it whole.
+    user_agent:
+      type: string
+    request_id:
+      type: string
+AuditEventList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/AuditEvent'
+    next_cursor:
+      type: string
+      description: Present when there are more.
+AuditAction:
+  type: object
+  required: [action, target_type]
+  properties:
+    action:
+      type: string
+    target_type:
+      type: string
+AuditActionList:
+  type: object
+  required: [items]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: '#/AuditAction'

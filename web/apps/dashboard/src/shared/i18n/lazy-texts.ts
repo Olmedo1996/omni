@@ -12,7 +12,8 @@
 // texts too: only the menu's ship with the app. Custom attributes and saved views (spec 0038)
 // load with their settings page, the inbox, the contacts pages and the views in the menu.
 // The AI (spec 0040) loads with its settings page and the inbox, and the knowledge base (spec
-// 0041) with its own page, and the API keys (spec 0043) with the integrations page.
+// 0041) with its own page, and the API keys (spec 0043) with the integrations page, and the
+// audit log (spec 0050) with its settings page.
 // 0041) with its own page. Satisfaction surveys (spec 0042) load with the inbox settings, the
 // reports, the conversation and the public survey page.
 // The page imports `loadLazyTexts` from this file's module and calls it at module level, so
@@ -24,6 +25,7 @@ import { apikeys as enApikeys } from './locales/en/apikeys';
 import { assignment as enAssignment } from './locales/en/assignment';
 import { attachments as enAttachments } from './locales/en/attachments';
 import { attributes as enAttributes } from './locales/en/attributes';
+import { audit as enAudit } from './locales/en/audit';
 import { automations as enAutomations } from './locales/en/automations';
 import { bulk as enBulk } from './locales/en/bulk';
 import { contactMerge as enContactMerge } from './locales/en/contact-merge';
@@ -47,6 +49,7 @@ import { apikeys as esApikeys } from './locales/es/apikeys';
 import { assignment as esAssignment } from './locales/es/assignment';
 import { attachments as esAttachments } from './locales/es/attachments';
 import { attributes as esAttributes } from './locales/es/attributes';
+import { audit as esAudit } from './locales/es/audit';
 import { automations as esAutomations } from './locales/es/automations';
 import { bulk as esBulk } from './locales/es/bulk';
 import { contactMerge as esContactMerge } from './locales/es/contact-merge';
@@ -92,6 +95,7 @@ export const lazyTexts = {
     ai: esAi,
     knowledge: esKnowledge,
     apikeys: esApikeys,
+    audit: esAudit,
   },
   en: {
     ssoSettings: enSsoSettings,
@@ -117,6 +121,7 @@ export const lazyTexts = {
     ai: enAi,
     knowledge: enKnowledge,
     apikeys: enApikeys,
+    audit: enAudit,
   },
 };
 

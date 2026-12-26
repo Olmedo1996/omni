@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 
+	"github.com/Olmedo1996/omni/internal/platform/audit"
+
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/attribute"
 
@@ -102,6 +104,10 @@ func (s *Service) invite(ctx context.Context, m Member, rawEmail string, role do
 		if err := s.d.Enqueuer.EnqueueInvitation(ctx, m.TenantID, inv.ID); err != nil {
 			return err
 		}
+		if err := audit.Record(ctx, audit.Event{Action: "member.invited", TargetType: audit.TargetInvitation, TargetID: inv.ID,
+			TargetLabel: email, Changes: []audit.Change{{Field: "role", New: string(role)}}}); err != nil {
+			return err
+		}
 		views, err := s.withInviters(ctx, []Invitation{inv})
 		if err == nil {
 			out = views[0]
@@ -194,7 +200,10 @@ func (s *Service) RevokeInvitation(ctx context.Context, id uuid.UUID) error {
 		if err == nil && !ok {
 			return domain.ErrInvitationNotPending // accepted in between
 		}
-		return err
+		if err != nil {
+			return err
+		}
+		return audit.Record(ctx, audit.Event{Action: "member.invitation_revoked", TargetType: audit.TargetInvitation, TargetID: id, TargetLabel: inv.Email})
 	})
 	s.securityEvent(ctx, Event{Name: "tenant.invitation_revoked", Result: result(err), TenantID: m.TenantID, Actor: m.UserID})
 	if err == nil {

@@ -101,6 +101,8 @@ type Config struct {
 	Notifications Notifications
 	// Ops configures the operator alerts of the installation (spec 0047).
 	Ops Ops
+	// Audit configures the company audit log (spec 0050).
+	Audit Audit
 	// SearchTimeout is SEARCH_TIMEOUT, the time limit of one search query (spec 0032; 3 s by
 	// default, between 500ms and 30s).
 	SearchTimeout time.Duration
@@ -251,6 +253,9 @@ func LoadFrom(role Role, getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 	if err := loadSearch(&cfg, getenv); err != nil {
+		return Config{}, err
+	}
+	if err := loadAudit(&cfg, getenv); err != nil {
 		return Config{}, err
 	}
 	if err := loadNotifications(&cfg, getenv); err != nil {

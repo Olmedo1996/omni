@@ -5,6 +5,8 @@ import (
 	"errors"
 	"log/slog"
 
+	"github.com/Olmedo1996/omni/internal/platform/audit"
+
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/inboxes/domain"
@@ -92,6 +94,11 @@ func (s *Service) Create(ctx context.Context, in CreateInput) (InboxView, error)
 			if _, err := s.d.Repo.AddMembers(ctx, a.TenantID, inboxID, dedupe(in.MemberIDs), s.now()); err != nil {
 				return err
 			}
+		}
+		if err := audit.Record(ctx, audit.Event{Action: "inbox.created", TargetType: audit.TargetInbox, TargetID: inboxID,
+			TargetLabel: settings.Name, Changes: append(audit.DiffValues(domain.Settings{}, settings, nil),
+				audit.Change{Field: "provider", New: in.Provider}, audit.Change{Field: "credentials", Secret: true})}); err != nil {
+			return err
 		}
 		out, err = s.view(ctx, a, inboxID)
 		return err

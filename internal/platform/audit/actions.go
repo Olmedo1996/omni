@@ -1,0 +1,105 @@
+package audit
+
+// Target types.
+const (
+	TargetCompany    = "company"
+	TargetMember     = "member"
+	TargetInvitation = "invitation"
+	TargetProvider   = "sso_provider"
+	TargetAPIKey     = "api_key"
+	TargetWebhook    = "webhook"
+	TargetInbox      = "inbox"
+	TargetTeam       = "team"
+	TargetRule       = "rule"
+	TargetMacro      = "macro"
+	TargetSLA        = "sla_policy"
+	TargetAttribute  = "attribute"
+	TargetAIProvider = "ai_provider"
+	TargetAIModel    = "ai_model"
+	TargetAIPrompt   = "ai_prompt"
+	TargetHelpCenter = "help_center"
+	TargetContact    = "contact"
+	TargetBulk       = "bulk_operation"
+)
+
+// Actions are every action the log knows (spec 0050 §8), with the type of their target. The
+// panel names each one; Record refuses any other.
+var Actions = map[string]string{
+	"company.settings_changed": TargetCompany,
+
+	"member.invited":            TargetInvitation,
+	"member.invitation_revoked": TargetInvitation,
+	"member.role_changed":       TargetMember,
+	"member.removed":            TargetMember,
+	"member.mfa_reset":          TargetMember,
+
+	"auth.settings_changed": TargetCompany,
+	"auth.provider_created": TargetProvider,
+	"auth.provider_updated": TargetProvider,
+	"auth.provider_deleted": TargetProvider,
+
+	"apikey.created": TargetAPIKey,
+	"apikey.revoked": TargetAPIKey,
+
+	"webhook.created":        TargetWebhook,
+	"webhook.updated":        TargetWebhook,
+	"webhook.deleted":        TargetWebhook,
+	"webhook.secret_rotated": TargetWebhook,
+
+	"inbox.created":               TargetInbox,
+	"inbox.updated":               TargetInbox,
+	"inbox.archived":              TargetInbox,
+	"inbox.disconnected":          TargetInbox,
+	"inbox.reconnected":           TargetInbox,
+	"inbox.credentials_changed":   TargetInbox,
+	"inbox.webhook_token_rotated": TargetInbox,
+	"inbox.member_added":          TargetInbox,
+	"inbox.member_removed":        TargetInbox,
+	"inbox.chat_settings_changed": TargetInbox,
+	"inbox.chat_secret_viewed":    TargetInbox,
+	"inbox.chat_secret_rotated":   TargetInbox,
+
+	"team.created":        TargetTeam,
+	"team.updated":        TargetTeam,
+	"team.deleted":        TargetTeam,
+	"team.member_added":   TargetTeam,
+	"team.member_removed": TargetTeam,
+
+	"rule.created":     TargetRule,
+	"rule.updated":     TargetRule,
+	"rule.deleted":     TargetRule,
+	"rule.activated":   TargetRule,
+	"rule.deactivated": TargetRule,
+
+	"macro.created": TargetMacro,
+	"macro.updated": TargetMacro,
+	"macro.deleted": TargetMacro,
+
+	"sla.created":  TargetSLA,
+	"sla.updated":  TargetSLA,
+	"sla.archived": TargetSLA,
+	"sla.restored": TargetSLA,
+
+	"attribute.created": TargetAttribute,
+	"attribute.updated": TargetAttribute,
+	"attribute.deleted": TargetAttribute,
+
+	"ai.provider_created":  TargetAIProvider,
+	"ai.provider_updated":  TargetAIProvider,
+	"ai.provider_deleted":  TargetAIProvider,
+	"ai.model_created":     TargetAIModel,
+	"ai.model_updated":     TargetAIModel,
+	"ai.model_deleted":     TargetAIModel,
+	"ai.prompt_reset":      TargetAIPrompt,
+	"ai.prompt_changed":    TargetAIPrompt,
+	"ai.settings_changed":  TargetCompany,
+	"ai.assistant_changed": TargetCompany,
+
+	"help_center.changed":   TargetHelpCenter,
+	"csat.settings_changed": TargetInbox,
+
+	"contact.merged":       TargetContact,
+	"contact.merge_undone": TargetContact,
+
+	"bulk.applied": TargetBulk,
+}

@@ -246,5 +246,13 @@ func TestSLA_Concurrency(t *testing.T) {
 		}()
 	}
 	cw.Wait()
-	assert.Equal(t, 1, w.e.Count(`SELECT count(*) FROM sla_misses WHERE conversation_id = $1 AND kind = 'first_response'`, conv))
+	// The world's worker runs the periodic check too: when it holds the cycle, the four
+	// checks above skip it, so its miss lands once that check commits.
+	misses := func() int {
+		return w.e.Count(`SELECT count(*) FROM sla_misses WHERE conversation_id = $1 AND kind = 'first_response'`, conv)
+	}
+	require.Eventually(t, func() bool { return misses() > 0 }, 10*time.Second, 50*time.Millisecond)
+	_, err := m.Check(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, 1, misses())
 }

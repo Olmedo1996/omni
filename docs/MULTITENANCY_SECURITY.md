@@ -63,7 +63,7 @@ Implemented for local login in spec 0003 (`specs/0003-identity-local-auth/`):
 - CSRF: `Origin`/`Sec-Fetch-Site` check on every write plus an HMAC token per session in `X-CSRF-Token` (double submit); `SameSite=Lax`.
 - Rate limits per email, IP (/64 for IPv6) and user in Valkey with HMAC keys; fail open with a metric.
 - No account enumeration: sign-up, resend and "forgot password" answer the same for existing and unknown emails.
-- Security events go to logs with an HMAC of the email, never the email or the password. A queryable audit table arrives with its own audit spec.
+- Security events go to logs with an HMAC of the email, never the email or the password. Changes to company settings also go to the audit log (spec 0050): append-only, written in the transaction of the change, readable only by admins.
 
 ## 6. Provider credentials
 

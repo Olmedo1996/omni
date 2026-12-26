@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"strings"
 
+	"github.com/Olmedo1996/omni/internal/platform/audit"
+
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/sso/domain"
@@ -110,6 +112,10 @@ func (s *Service) validateProvider(in ProviderInput, needSecret bool) (Provider,
 	}, nil
 }
 
+// providerSkip are the fields of a provider the audit log leaves out: ids, the sealed
+// secret (recorded only as changed) and bookkeeping.
+var providerSkip = []string{"id", "tenant_id", "secret_enc", "secret_key_id", "secret_updated_at", "tested_at", "version", "created_by", "created_at", "updated_at"}
+
 // CreateProvider adds a draft provider. It becomes active after a test login.
 func (s *Service) CreateProvider(ctx context.Context, in ProviderInput) (ProviderView, error) {
 	a, err := s.d.Auth.AuthorizeManage(ctx)
@@ -138,7 +144,11 @@ func (s *Service) CreateProvider(ctx context.Context, in ProviderInput) (Provide
 		if n >= domain.MaxProvidersPerTenant {
 			return domain.ErrTooManyProviders
 		}
-		return s.d.Repo.InsertProvider(ctx, p, now)
+		if err := s.d.Repo.InsertProvider(ctx, p, now); err != nil {
+			return err
+		}
+		return audit.Record(ctx, audit.Event{Action: "auth.provider_created", TargetType: audit.TargetProvider, TargetID: p.ID,
+			TargetLabel: p.DisplayName, Changes: append(audit.DiffValues(Provider{}, p, providerSkip), audit.Change{Field: "client_secret", Secret: true})})
 	})
 	if err != nil {
 		return ProviderView{}, err
@@ -277,7 +287,12 @@ func (s *Service) UpdateProvider(ctx context.Context, providerID uuid.UUID, in P
 			return domain.ErrVersionConflict
 		}
 		p.Version = version
-		return nil
+		changes := audit.DiffValues(cur, p, providerSkip)
+		if in.ClientSecret != "" {
+			changes = append(changes, audit.Change{Field: "client_secret", Secret: true})
+		}
+		return audit.Record(ctx, audit.Event{Action: "auth.provider_updated", TargetType: audit.TargetProvider, TargetID: p.ID,
+			TargetLabel: p.DisplayName, Changes: changes})
 	})
 	if err != nil {
 		return ProviderView{}, err
@@ -324,7 +339,10 @@ func (s *Service) DeleteProvider(ctx context.Context, providerID uuid.UUID, vers
 		if err == nil && !ok {
 			err = domain.ErrVersionConflict
 		}
-		return err
+		if err != nil {
+			return err
+		}
+		return audit.Record(ctx, audit.Event{Action: "auth.provider_deleted", TargetType: audit.TargetProvider, TargetID: p.ID, TargetLabel: p.DisplayName})
 	})
 	if err == nil {
 		s.forget(a.TenantID)
@@ -582,6 +600,11 @@ func (s *Service) UpdateSettings(ctx context.Context, in domain.Settings) (Setti
 		}
 		in.Version = v
 		out.Settings = in
+		if ch := audit.DiffValues(cur, in, []string{"version"}); len(ch) > 0 {
+			if err := audit.Record(ctx, audit.Event{Action: "auth.settings_changed", TargetType: audit.TargetCompany, TargetID: a.TenantID, Changes: ch}); err != nil {
+				return err
+			}
+		}
 		return s.mfaView(ctx, a, &out)
 	})
 	if err != nil {

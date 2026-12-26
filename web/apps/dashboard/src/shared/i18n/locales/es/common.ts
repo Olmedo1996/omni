@@ -1,5 +1,7 @@
 export const common = {
   language: 'Idioma',
+  // Spec 0050: the link from an object's page to its changes in the audit log.
+  auditLink: 'Ver en el registro',
   languages: { es: 'Español', en: 'English' },
   shell: {
     skipToContent: 'Saltar al contenido',
@@ -20,6 +22,7 @@ export const common = {
     automations: 'Automatizaciones',
     sla: 'SLA',
     integrations: 'Integraciones',
+    audit: 'Registro de auditoría',
     attributes: 'Atributos',
     ai: 'IA',
     knowledge: 'Conocimiento',

@@ -11,6 +11,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/Olmedo1996/omni/internal/platform/audit"
+
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/conversations/domain"
@@ -184,6 +186,18 @@ func (s *Service) Bulk(ctx context.Context, r BulkRequest) (BulkResult, error) {
 			out.Summary.Failed++
 		default:
 			out.Summary.NotProcessed++
+		}
+	}
+	if !op.duplicate && out.Summary.Changed > 0 {
+		// Only a bulk action that changed something is recorded. Its own short transaction: each conversation was changed in its own one above.
+		if err := s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+			return audit.Record(ctx, audit.Event{Action: "bulk.applied", TargetType: audit.TargetBulk, TargetID: op.ID, TargetLabel: r.Action.Type,
+				Changes: []audit.Change{{Field: "total", New: len(r.Conversations)}, {Field: "changed", New: out.Summary.Changed},
+					{Field: "failed", New: out.Summary.Failed}, {Field: "not_processed", New: out.Summary.NotProcessed}}})
+		}); err != nil {
+			// The conversations are already changed: answer them, and say the entry is missing.
+			s.d.Logger.LogAttrs(ctx, slog.LevelError, "conversations: bulk audit entry not written",
+				slog.String("tenant_id", a.TenantID.String()), slog.String("operation_id", op.ID.String()), slog.String("error", err.Error()))
 		}
 	}
 	s.d.Logger.LogAttrs(ctx, slog.LevelInfo, "conversations event",

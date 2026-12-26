@@ -3,6 +3,7 @@ import type { common as es } from '../es/common';
 
 export const common = {
   language: 'Language',
+  auditLink: 'See in the audit log',
   languages: { es: 'Español', en: 'English' },
   shell: {
     skipToContent: 'Skip to content',
@@ -23,6 +24,7 @@ export const common = {
     automations: 'Automations',
     sla: 'SLA',
     integrations: 'Integrations',
+    audit: 'Audit log',
     attributes: 'Attributes',
     ai: 'AI',
     knowledge: 'Knowledge',

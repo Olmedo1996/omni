@@ -6,6 +6,8 @@ import (
 	"log/slog"
 	"slices"
 
+	"github.com/Olmedo1996/omni/internal/platform/audit"
+
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/webchat/domain"
@@ -75,8 +77,13 @@ func (s *Service) SaveSettings(ctx context.Context, inbox uuid.UUID, st domain.S
 		}
 		domainsChanged = !slices.Equal(before.AllowedDomains, st.AllowedDomains)
 		filesChanged = before.AllowAttachments != st.AllowAttachments
-		out, err = s.d.Repo.SaveWidget(ctx, conn, st, s.d.Clock.Now())
-		return err
+		if out, err = s.d.Repo.SaveWidget(ctx, conn, st, s.d.Clock.Now()); err != nil {
+			return err
+		}
+		if ch := audit.DiffValues(before, out, []string{"version", "updated_at"}); len(ch) > 0 {
+			return audit.Record(ctx, audit.Event{Action: "inbox.chat_settings_changed", TargetType: audit.TargetInbox, TargetID: inbox, Changes: ch})
+		}
+		return nil
 	})
 	if err == nil {
 		attrs := []slog.Attr{slog.Bool("domains_changed", domainsChanged)}
@@ -104,6 +111,11 @@ func (s *Service) Installation(ctx context.Context, inbox uuid.UUID) (string, do
 	}
 	sec, err := s.d.Panel.Secrets(ctx, conn)
 	if err != nil {
+		return "", domain.Secrets{}, err
+	}
+	if err := s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+		return audit.Record(ctx, audit.Event{Action: "inbox.chat_secret_viewed", TargetType: audit.TargetInbox, TargetID: inbox})
+	}); err != nil {
 		return "", domain.Secrets{}, err
 	}
 	s.audit(ctx, "webchat.secret_viewed", a, inbox)
@@ -142,7 +154,13 @@ func (s *Service) RotateSecret(ctx context.Context, inbox uuid.UUID) (domain.Sec
 		return domain.Secrets{}, err
 	}
 	creds := domain.Rotated(cur.Current, next, s.d.Clock.Now())
-	if err := s.d.Panel.ReplaceSecrets(ctx, conn, creds); err != nil {
+	if err := s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
+		if err := s.d.Panel.ReplaceSecrets(ctx, conn, creds); err != nil {
+			return err
+		}
+		return audit.Record(ctx, audit.Event{Action: "inbox.chat_secret_rotated", TargetType: audit.TargetInbox, TargetID: inbox,
+			Changes: []audit.Change{{Field: "identity_secret", Secret: true}}})
+	}); err != nil {
 		return domain.Secrets{}, err
 	}
 	s.audit(ctx, "webchat.secret_rotated", a, inbox)

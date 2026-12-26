@@ -48,6 +48,8 @@ import type {
   AttributeDefinitionList,
   AttributeUsage,
   AttributeValuesChange,
+  AuditActionList,
+  AuditEventList,
   AuthDomain,
   AuthDomainList,
   AuthProvider,
@@ -105,6 +107,7 @@ import type {
   EmailOAuthStart,
   EmailRequest,
   EraseContactRequest,
+  ExportAuditEventsParams,
   FinishEmailOAuthParams,
   ForbiddenResponse,
   GetAIUsageParams,
@@ -141,6 +144,7 @@ import type {
   KnowledgeSourceList,
   KnowledgeSourceStats,
   ListAttributesParams,
+  ListAuditEventsParams,
   ListAutomationRunsParams,
   ListContactHistoryParams,
   ListContactNotesParams,
@@ -18101,6 +18105,202 @@ export const revokeAPIKey = async (id: string, options?: Parameters<typeof custo
   {
     ...options,
     method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type listAuditEventsResponse200 = {
+  data: AuditEventList
+  status: 200
+}
+
+export type listAuditEventsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listAuditEventsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listAuditEventsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listAuditEventsResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type listAuditEventsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listAuditEventsResponseSuccess = (listAuditEventsResponse200) & {
+  headers: Headers;
+};
+export type listAuditEventsResponseError = (listAuditEventsResponse401 | listAuditEventsResponse403 | listAuditEventsResponse409 | listAuditEventsResponse422 | listAuditEventsResponse429) & {
+  headers: Headers;
+};
+
+export type listAuditEventsResponse = (listAuditEventsResponseSuccess | listAuditEventsResponseError)
+
+export const getListAuditEventsUrl = (params?: ListAuditEventsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/audit-log?${stringifiedParams}` : `/api/v1/audit-log`
+}
+
+/**
+ * Requires audit.read (admins). Newest first, keyset pagination: 50 by default, 100 at most. An invalid cursor is a 422 invalid_cursor. At most 60 reads a minute per person (429).
+ * @summary The company audit log
+ */
+export const listAuditEvents = async (params?: ListAuditEventsParams, options?: Parameters<typeof customFetch>[1]): Promise<listAuditEventsResponse> => {
+
+  return customFetch<listAuditEventsResponse>(getListAuditEventsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type listAuditActionsResponse200 = {
+  data: AuditActionList
+  status: 200
+}
+
+export type listAuditActionsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listAuditActionsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listAuditActionsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type listAuditActionsResponseSuccess = (listAuditActionsResponse200) & {
+  headers: Headers;
+};
+export type listAuditActionsResponseError = (listAuditActionsResponse401 | listAuditActionsResponse403 | listAuditActionsResponse409) & {
+  headers: Headers;
+};
+
+export type listAuditActionsResponse = (listAuditActionsResponseSuccess | listAuditActionsResponseError)
+
+export const getListAuditActionsUrl = () => {
+
+
+
+
+  return `/api/v1/audit-log/actions`
+}
+
+/**
+ * Requires audit.read (admins). Every action the log knows, with the type of its target, for the filter.
+ * @summary The kinds of audit entries
+ */
+export const listAuditActions = async ( options?: Parameters<typeof customFetch>[1]): Promise<listAuditActionsResponse> => {
+
+  return customFetch<listAuditActionsResponse>(getListAuditActionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type exportAuditEventsResponse200 = {
+  data: string
+  status: 200
+}
+
+export type exportAuditEventsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type exportAuditEventsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type exportAuditEventsResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type exportAuditEventsResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type exportAuditEventsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type exportAuditEventsResponseSuccess = (exportAuditEventsResponse200) & {
+  headers: Headers;
+};
+export type exportAuditEventsResponseError = (exportAuditEventsResponse401 | exportAuditEventsResponse403 | exportAuditEventsResponse409 | exportAuditEventsResponse422 | exportAuditEventsResponse429) & {
+  headers: Headers;
+};
+
+export type exportAuditEventsResponse = (exportAuditEventsResponseSuccess | exportAuditEventsResponseError)
+
+export const getExportAuditEventsUrl = (params?: ExportAuditEventsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/audit-log/export?${stringifiedParams}` : `/api/v1/audit-log/export`
+}
+
+/**
+ * Requires audit.read (admins). The same filters as the list, newest first, at most 50 000 rows. Counts as one read of the per-person limit (429).
+ * @summary The company audit log as CSV
+ */
+export const exportAuditEvents = async (params?: ExportAuditEventsParams, options?: Parameters<typeof customFetch>[1]): Promise<exportAuditEventsResponse> => {
+
+  return customFetch<exportAuditEventsResponse>(getExportAuditEventsUrl(params),
+  {
+    ...options,
+    method: 'GET'
 
 
   }

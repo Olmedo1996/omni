@@ -4806,6 +4806,74 @@ export interface CreatedAPIKey {
 }
 
 /**
+ * One field of the target before and after. A secret field has only changed true.
+ */
+export interface AuditChange {
+  /** The value before (absent when it had none or is secret). */
+  old?: unknown;
+  /** The value after (absent when it has none or is secret). */
+  new?: unknown;
+  /** True for a secret field, whose values are never kept. */
+  changed?: boolean;
+}
+
+export type AuditEventActorType = typeof AuditEventActorType[keyof typeof AuditEventActorType];
+
+
+export const AuditEventActorType = {
+  user: 'user',
+  api_key: 'api_key',
+  rule: 'rule',
+  assistant: 'assistant',
+  system: 'system',
+} as const;
+
+export type AuditEventChanges = {[key: string]: AuditChange};
+
+/**
+ * One entry of the company audit log (spec 0050).
+ */
+export interface AuditEvent {
+  id: string;
+  at: string;
+  actor_type: AuditEventActorType;
+  /** @nullable */
+  actor_id: string | null;
+  /** The name of who acted when it happened ("Omni" for the system). */
+  actor_label: string;
+  /** object.action, one of GET /api/v1/audit-log/actions. */
+  action: string;
+  target_type: string;
+  /** @nullable */
+  target_id: string | null;
+  /** The name of the target when it happened. */
+  target_label: string;
+  changes: AuditEventChanges;
+  /**
+     * The address of the client, masked to /24 (IPv4) or /48 (IPv6) unless the installation keeps it whole.
+     * @nullable
+     */
+  ip: string | null;
+  user_agent: string;
+  request_id: string;
+}
+
+export interface AuditEventList {
+  items: AuditEvent[];
+  /** Present when there are more. */
+  next_cursor?: string;
+}
+
+export interface AuditAction {
+  action: string;
+  target_type: string;
+}
+
+export interface AuditActionList {
+  items: AuditAction[];
+}
+
+/**
  * An event a webhook can hear (spec 0043 §5.5).
  */
 export type WebhookEvent = typeof WebhookEvent[keyof typeof WebhookEvent];
@@ -5124,6 +5192,18 @@ export type IfMatchParameter = IfMatchParameterParameter;
  * generated binder, answers 428 with a problem+json.
  */
 export type IfMatchParameterParameter = string;
+
+export type AuditActorIDParameter = string;
+
+export type AuditActionParamParameter = string;
+
+export type AuditTargetTypeParameter = string;
+
+export type AuditTargetIDParameter = string;
+
+export type AuditFromParameter = string;
+
+export type AuditToParameter = string;
 
 export type ListInboxesParams = {
   include_archived?: boolean;
@@ -5624,6 +5704,35 @@ export type ListAutomationRunsParams = {
    * @maximum 100
    */
   limit?: number;
+};
+
+export type ListAuditEventsParams = {
+  actor_id?: AuditActorIDParameter;
+  /** @maxLength 60 */
+  action?: AuditActionParamParameter;
+  /** @maxLength 40 */
+  target_type?: AuditTargetTypeParameter;
+  target_id?: AuditTargetIDParameter;
+  from?: AuditFromParameter;
+  to?: AuditToParameter;
+  /** @maxLength 256 */
+  cursor?: string;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+};
+
+export type ExportAuditEventsParams = {
+  actor_id?: AuditActorIDParameter;
+  /** @maxLength 60 */
+  action?: AuditActionParamParameter;
+  /** @maxLength 40 */
+  target_type?: AuditTargetTypeParameter;
+  target_id?: AuditTargetIDParameter;
+  from?: AuditFromParameter;
+  to?: AuditToParameter;
 };
 
 export type ListWebhookDeliveriesParams = {

@@ -7,6 +7,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/Olmedo1996/omni/internal/platform/audit"
+
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
@@ -110,9 +112,17 @@ func (s *Service) SaveAssistant(ctx context.Context, in domain.Assistant, versio
 				return domain.ErrModelPurpose
 			}
 		}
-		var err error
-		out, err = s.d.Repo.SaveAssistant(ctx, a.TenantID, in, version, a.UserID, s.d.Clock.Now())
-		return err
+		before, err := s.d.Repo.Assistant(ctx, a.TenantID)
+		if err != nil {
+			return err
+		}
+		if out, err = s.d.Repo.SaveAssistant(ctx, a.TenantID, in, version, a.UserID, s.d.Clock.Now()); err != nil {
+			return err
+		}
+		if ch := audit.DiffValues(before, out, []string{"version", "updated_at", "updated_by"}); len(ch) > 0 {
+			return audit.Record(ctx, audit.Event{Action: "ai.assistant_changed", TargetType: audit.TargetCompany, TargetID: a.TenantID, TargetLabel: out.Name, Changes: ch})
+		}
+		return nil
 	})
 	if err != nil {
 		return domain.Assistant{}, err

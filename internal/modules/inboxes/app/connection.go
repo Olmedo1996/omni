@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 
+	"github.com/Olmedo1996/omni/internal/platform/audit"
+
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/inboxes/domain"
@@ -32,7 +34,7 @@ func (s *Service) Disconnect(ctx context.Context, id uuid.UUID) error {
 		if err := s.d.Connections.DisconnectTx(ctx, in.ConnectionID); err != nil {
 			return translate(err)
 		}
-		return nil
+		return audit.Record(ctx, audit.Event{Action: "inbox.disconnected", TargetType: audit.TargetInbox, TargetID: id, TargetLabel: in.Name})
 	})
 }
 
@@ -106,6 +108,10 @@ func (s *Service) Reconnect(ctx context.Context, id uuid.UUID, in ReconnectInput
 		if _, err := s.d.Connections.ReconnectTx(ctx, inbox.ConnectionID, prepared); err != nil {
 			return s.mapConnectError(ctx, a, err)
 		}
+		if err := audit.Record(ctx, audit.Event{Action: "inbox.reconnected", TargetType: audit.TargetInbox, TargetID: id, TargetLabel: inbox.Name,
+			Changes: []audit.Change{{Field: "credentials", Secret: true}}}); err != nil {
+			return err
+		}
 		out, err = s.view(ctx, a, id)
 		return err
 	})
@@ -143,7 +149,10 @@ func (s *Service) Archive(ctx context.Context, id uuid.UUID) error {
 			return translate(err)
 		}
 		archived, err = s.d.Repo.Archive(ctx, a.TenantID, id, s.now())
-		return err
+		if err != nil || !archived {
+			return err
+		}
+		return audit.Record(ctx, audit.Event{Action: "inbox.archived", TargetType: audit.TargetInbox, TargetID: id, TargetLabel: inbox.Name})
 	})
 	if err != nil {
 		return err

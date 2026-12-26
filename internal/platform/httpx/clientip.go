@@ -1,6 +1,7 @@
 package httpx
 
 import (
+	"context"
 	"net"
 	"net/http"
 	"net/netip"
@@ -56,4 +57,34 @@ func inAny(a netip.Addr, prefixes []netip.Prefix) bool {
 		}
 	}
 	return false
+}
+
+type clientKey struct{}
+
+// Client is who sent a request, as the audit log keeps it (spec 0050): the address behind
+// the trusted proxies and the user agent.
+type Client struct {
+	IP        netip.Addr
+	UserAgent string
+}
+
+// ClientInfo stores the Client of each request in its context.
+func ClientInfo(trusted []netip.Prefix) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			c := Client{IP: ClientIP(r, trusted), UserAgent: r.UserAgent()}
+			next.ServeHTTP(w, r.WithContext(WithClient(r.Context(), c)))
+		})
+	}
+}
+
+// WithClient returns a context carrying c.
+func WithClient(ctx context.Context, c Client) context.Context {
+	return context.WithValue(ctx, clientKey{}, c)
+}
+
+// ClientFrom returns the Client stored by ClientInfo, if any.
+func ClientFrom(ctx context.Context) (Client, bool) {
+	c, ok := ctx.Value(clientKey{}).(Client)
+	return c, ok
 }

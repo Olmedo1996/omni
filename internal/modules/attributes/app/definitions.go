@@ -5,6 +5,8 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 
+	"github.com/Olmedo1996/omni/internal/platform/audit"
+
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/attributes/domain"
@@ -83,7 +85,7 @@ func (s *Service) Create(ctx context.Context, in domain.NewDefinition) (domain.D
 			return err
 		}
 		s.securityEvent(ctx, "attribute.created", a, out)
-		return nil
+		return recordDefinition(ctx, "attribute.created", domain.Definition{}, out)
 	})
 	return out, err
 }
@@ -127,9 +129,18 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, version int32, p dom
 			return err
 		}
 		s.securityEvent(ctx, "attribute.updated", a, out)
-		return nil
+		return recordDefinition(ctx, "attribute.updated", cur, out)
 	})
 	return out, err
+}
+
+// recordDefinition writes the audit entry of a created or changed definition (spec 0050).
+func recordDefinition(ctx context.Context, action string, before, after domain.Definition) error {
+	ch := audit.DiffValues(before, after, []string{"id", "tenant_id", "version", "created_at", "updated_at"})
+	if len(ch) == 0 {
+		return nil
+	}
+	return audit.Record(ctx, audit.Event{Action: action, TargetType: audit.TargetAttribute, TargetID: after.ID, TargetLabel: after.Name, Changes: ch})
 }
 
 // Usage says how many values deleting the definition would remove (attributes.manage).
@@ -173,6 +184,6 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 			return err
 		}
 		s.securityEvent(ctx, "attribute.deleted", a, d)
-		return nil
+		return audit.Record(ctx, audit.Event{Action: "attribute.deleted", TargetType: audit.TargetAttribute, TargetID: d.ID, TargetLabel: d.Name})
 	})
 }

@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 
+	"github.com/Olmedo1996/omni/internal/platform/audit"
+
 	"github.com/Olmedo1996/omni/internal/modules/tenancy/domain"
 )
 
@@ -47,7 +49,14 @@ func (s *Service) UpdateTenant(ctx context.Context, ch domain.SettingsChange, ve
 			return err
 		}
 		t, err = s.d.Tenants.Update(ctx, m.TenantID, version, next, s.now())
-		return err
+		if err != nil {
+			return err
+		}
+		if ch := audit.DiffValues(cur.Settings, next, nil); len(ch) > 0 {
+			return audit.Record(ctx, audit.Event{Action: "company.settings_changed", TargetType: audit.TargetCompany, TargetID: m.TenantID,
+				TargetLabel: next.Name, Changes: ch})
+		}
+		return nil
 	})
 	s.securityEvent(ctx, Event{Name: "tenant.updated", Result: result(err), TenantID: m.TenantID, Actor: m.UserID})
 	return TenantView{Tenant: t, MyRole: m.Role}, err

@@ -168,6 +168,23 @@ type AttributeDefinition struct {
 	UpdatedAt   time.Time
 }
 
+type AuditEvent struct {
+	ID          uuid.UUID
+	TenantID    uuid.UUID
+	At          time.Time
+	ActorType   string
+	ActorID     *uuid.UUID
+	ActorLabel  string
+	Action      string
+	TargetType  string
+	TargetID    *uuid.UUID
+	TargetLabel string
+	Changes     []byte
+	Ip          *netip.Addr
+	UserAgent   string
+	RequestID   string
+}
+
 type AuthIdentity struct {
 	ID                uuid.UUID
 	UserID            uuid.UUID

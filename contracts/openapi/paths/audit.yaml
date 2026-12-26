@@ -1,0 +1,138 @@
+log:
+  get:
+    operationId: listAuditEvents
+    summary: 'The company audit log'
+    description: 'Requires audit.read (admins). Newest first, keyset pagination: 50 by default, 100 at most. An invalid cursor is a 422 invalid_cursor. At most 60 reads a minute per person (429).'
+    tags:
+    - audit
+    parameters:
+    - $ref: '#/components/AuditActorID'
+    - $ref: '#/components/AuditActionParam'
+    - $ref: '#/components/AuditTargetType'
+    - $ref: '#/components/AuditTargetID'
+    - $ref: '#/components/AuditFrom'
+    - $ref: '#/components/AuditTo'
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 256
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+    responses:
+      '200':
+        description: 'A page of entries.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/audit.yaml#/AuditEventList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+actions:
+  get:
+    operationId: listAuditActions
+    summary: 'The kinds of audit entries'
+    description: 'Requires audit.read (admins). Every action the log knows, with the type of its target, for the filter.'
+    tags:
+    - audit
+    responses:
+      '200':
+        description: 'The actions.'
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/audit.yaml#/AuditActionList
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+export:
+  get:
+    operationId: exportAuditEvents
+    summary: 'The company audit log as CSV'
+    description: 'Requires audit.read (admins). The same filters as the list, newest first, at most 50 000 rows. Counts as one read of the per-person limit (429).'
+    tags:
+    - audit
+    parameters:
+    - $ref: '#/components/AuditActorID'
+    - $ref: '#/components/AuditActionParam'
+    - $ref: '#/components/AuditTargetType'
+    - $ref: '#/components/AuditTargetID'
+    - $ref: '#/components/AuditFrom'
+    - $ref: '#/components/AuditTo'
+    responses:
+      '200':
+        description: 'The entries, one per line: at, actor_type, actor_label, action, target_type, target_label, changes, ip, user_agent.'
+        content:
+          text/csv:
+            schema:
+              type: string
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+components:
+  AuditActorID:
+    name: actor_id
+    in: query
+    required: false
+    schema:
+      type: string
+      format: uuid
+  AuditActionParam:
+    name: action
+    in: query
+    required: false
+    schema:
+      type: string
+      maxLength: 60
+  AuditTargetType:
+    name: target_type
+    in: query
+    required: false
+    schema:
+      type: string
+      maxLength: 40
+  AuditTargetID:
+    name: target_id
+    in: query
+    required: false
+    schema:
+      type: string
+      format: uuid
+  AuditFrom:
+    name: from
+    in: query
+    required: false
+    schema:
+      type: string
+      format: date-time
+  AuditTo:
+    name: to
+    in: query
+    required: false
+    schema:
+      type: string
+      format: date-time

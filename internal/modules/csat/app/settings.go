@@ -5,6 +5,8 @@ import (
 	"errors"
 	"log/slog"
 
+	"github.com/Olmedo1996/omni/internal/platform/audit"
+
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/csat/domain"
@@ -65,9 +67,17 @@ func (s *Service) SaveSettings(ctx context.Context, in domain.Settings) (domain.
 		if err := s.inboxExists(ctx, in.InboxID); err != nil {
 			return err
 		}
-		var err error
-		out, err = s.d.Repo.SaveSettings(ctx, in, a.UserID, s.now())
-		return err
+		before, err := s.settings(ctx, in.InboxID)
+		if err != nil {
+			return err
+		}
+		if out, err = s.d.Repo.SaveSettings(ctx, in, a.UserID, s.now()); err != nil {
+			return err
+		}
+		if ch := audit.DiffValues(before, out, []string{"inbox_id", "version", "updated_by", "updated_at"}); len(ch) > 0 {
+			return audit.Record(ctx, audit.Event{Action: "csat.settings_changed", TargetType: audit.TargetInbox, TargetID: in.InboxID, Changes: ch})
+		}
+		return nil
 	})
 	if err == nil {
 		s.d.Logger.LogAttrs(ctx, slog.LevelInfo, "csat event", slog.String("event", "csat.settings_saved"),

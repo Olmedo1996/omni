@@ -8,6 +8,7 @@ import { FormStatus } from '@omni/ui/components/form-alert';
 import { PageContainer, PageHeader } from '@omni/ui/components/page-header';
 import { Skeleton } from '@omni/ui/components/skeleton';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@omni/ui/components/table';
+import { Link } from '@tanstack/react-router';
 import { ArrowDownIcon, ArrowUpIcon, CopyIcon, HistoryIcon, PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -124,7 +125,15 @@ export function AutomationsPage() {
   return (
     <PageContainer>
       <PageHeader title={t('automations.title')} description={t('automations.description')} />
-      <div className="flex justify-end">
+      <div className="flex items-center justify-end gap-3">
+        {/* Spec 0050 §9: who changed the rules, in the audit log (the page is for admins). */}
+        <Link
+          to="/settings/audit"
+          search={{ target_type: 'rule' }}
+          className="text-sm underline-offset-4 hover:underline"
+        >
+          {t('common.auditLink')}
+        </Link>
         <Button type="button" onClick={() => open('new')}>
           <PlusIcon aria-hidden="true" />
           {t('automations.new')}

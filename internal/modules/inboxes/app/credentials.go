@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 
+	"github.com/Olmedo1996/omni/internal/platform/audit"
+
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/inboxes/domain"
@@ -69,6 +71,10 @@ func (s *Service) ReplaceCredentials(ctx context.Context, id uuid.UUID, credenti
 		}
 		if _, err := s.d.Connections.ReplaceCredentialsTx(ctx, inbox.ConnectionID, prepared); err != nil {
 			return translateReplace(err)
+		}
+		if err := audit.Record(ctx, audit.Event{Action: "inbox.credentials_changed", TargetType: audit.TargetInbox, TargetID: id, TargetLabel: inbox.Name,
+			Changes: []audit.Change{{Field: "credentials", Secret: true}}}); err != nil {
+			return err
 		}
 		out, err = s.view(ctx, a, id)
 		return err

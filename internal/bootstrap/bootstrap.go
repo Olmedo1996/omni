@@ -19,6 +19,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/assignments"
 	"github.com/Olmedo1996/omni/internal/modules/attachments"
 	"github.com/Olmedo1996/omni/internal/modules/attributes"
+	"github.com/Olmedo1996/omni/internal/modules/audit"
 	"github.com/Olmedo1996/omni/internal/modules/automations"
 	"github.com/Olmedo1996/omni/internal/modules/channels"
 	"github.com/Olmedo1996/omni/internal/modules/channels/email"
@@ -46,6 +47,7 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/views"
 	"github.com/Olmedo1996/omni/internal/modules/webchat"
 	outhooks "github.com/Olmedo1996/omni/internal/modules/webhooks"
+	paudit "github.com/Olmedo1996/omni/internal/platform/audit"
 	"github.com/Olmedo1996/omni/internal/platform/auth"
 	"github.com/Olmedo1996/omni/internal/platform/config"
 	"github.com/Olmedo1996/omni/internal/platform/csrf"
@@ -76,6 +78,8 @@ type Infra struct {
 func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Infra, logger *slog.Logger) (http.Handler, error) {
 	rdb := infra.Valkey
 	limiter := ratelimit.NewKeyedLimiter(rdb, cfg.RateLimitKey, rateLimits(), logger)
+	paudit.KeepFullIP(cfg.Audit.FullIP)
+	adt := audit.New(audit.Deps{Pool: pool, Logger: logger, Limiter: limiter, RetentionDays: cfg.Audit.RetentionDays})
 	deps := identity.Deps{
 		Pool: pool, Logger: logger, Auth: cfg.Auth, TrustedProxies: cfg.TrustedProxies, LogKey: cfg.RateLimitKey,
 		Limiter: limiter,
@@ -238,7 +242,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 		// Spec 0043: a company API key first, then the session cookie.
 		Authn:     auth.First{keys.Authenticator(), ident.Authenticator()},
 		RateLimit: rateLimit,
-		AfterAuth: []func(http.Handler) http.Handler{ident.ClearInvalidSessionCookies, keys.Gate()},
+		AfterAuth: []func(http.Handler) http.Handler{ident.ClearInvalidSessionCookies, keys.Gate(), httpx.ClientInfo(cfg.TrustedProxies)},
 		CSRF:      protect,
 		AfterCSRF: []func(http.Handler) http.Handler{ten.Middleware(), sign.Middleware()},
 		// Webhooks of providers: no session, no CSRF, no per-IP limit (a provider or the
@@ -248,7 +252,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 			kb.Public(knowledge.PublicOptions{
 				Limiter: limiter, TrustedProxies: cfg.TrustedProxies, PublicURL: cfg.Auth.PublicOrigin(), WidgetOrigin: cfg.Widget.Origin(),
 			})},
-	}, ident.Mount, ten.Mount, keys.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, attr.Mount, vws.Mount, aim.Mount, kb.Mount, aut.Mount, srch.Mount, rpt.Mount, slas.Mount, csm.Mount, whk.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount, ntf.Mount,
+	}, ident.Mount, ten.Mount, keys.Mount, adt.Mount, inb.Mount, chn.MountAPI, con.Mount, conv.Mount, tms.Mount, rep.Mount, attr.Mount, vws.Mount, aim.Mount, kb.Mount, aut.Mount, srch.Mount, rpt.Mount, slas.Mount, csm.Mount, whk.Mount, asg.Mount, wc.Panel(cfg.Widget.Origin()), sign.Mount, rt.Mount, ntf.Mount,
 		att.Routes(attachmentAccess{conversations: conv}, limiter, cfg.Storage.MapTilesURL)), nil
 }
 
@@ -355,7 +359,7 @@ func widgetRoutes(cfg config.Config, wc *webchat.Module, rt *realtime.Module, at
 // rateLimits are the policies of every module, for one keyed limiter.
 func rateLimits() map[string]ratelimit.Limit {
 	all := identity.RateLimits()
-	for _, m := range []map[string]ratelimit.Limit{tenancy.RateLimits(), inboxes.RateLimits(), contacts.RateLimits(), attributes.RateLimits(), views.RateLimits(), channels.RateLimits(), sso.RateLimits(), webchat.RateLimits(), attachments.RateLimits(), search.RateLimits(), analytics.RateLimits(), apikeys.RateLimits(), csat.RateLimits(), knowledge.RateLimits()} {
+	for _, m := range []map[string]ratelimit.Limit{tenancy.RateLimits(), inboxes.RateLimits(), contacts.RateLimits(), attributes.RateLimits(), views.RateLimits(), channels.RateLimits(), sso.RateLimits(), webchat.RateLimits(), attachments.RateLimits(), search.RateLimits(), analytics.RateLimits(), apikeys.RateLimits(), audit.RateLimits(), csat.RateLimits(), knowledge.RateLimits()} {
 		for k, v := range m {
 			all[k] = v
 		}
@@ -397,6 +401,7 @@ func PublicAuthRoute(r *http.Request) bool {
 // periodic jobs of every module, on the default queues. identity and tenancy send their
 // emails with SMTP (cfg.SMTP).
 func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.Config, error) {
+	paudit.KeepFullIP(cfg.Audit.FullIP)
 	sender, err := mail.NewSMTPSender(cfg.SMTP)
 	if err != nil {
 		return jobs.Config{}, fmt.Errorf("bootstrap: %w", err)
@@ -525,6 +530,8 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	chn.AddWorkers(ws)
 	integ.UseHealth(healthSignals{inboxes: inb, channels: chn}, healthAlerts{tenancy: ten})
 	integ.AddWorkers(ws)
+	// Audit log (spec 0050): the daily retention purge.
+	audit.New(audit.Deps{Pool: pool, Logger: logger, RetentionDays: cfg.Audit.RetentionDays}).AddWorkers(ws)
 	// Operator checks (spec 0047): jobs, WAL archive and backups, with an email to
 	// OPS_ALERT_EMAIL when one changes.
 	ops.New(ops.Deps{
@@ -534,7 +541,7 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	periodic := slices.Concat(identity.PeriodicJobs(), channels.PeriodicJobs(), sso.PeriodicJobs(), replies.PeriodicJobs(), contacts.PeriodicJobs(),
 		conversations.PeriodicJobs(), assignments.PeriodicJobs(), webchat.PeriodicJobs(), attachments.PeriodicJobs(),
 		notifications.PeriodicJobs(), automations.PeriodicJobs(), analytics.PeriodicJobs(), sla.PeriodicJobs(), ai.PeriodicJobs(),
-		knowledge.PeriodicJobs(), csat.PeriodicJobs(), outhooks.PeriodicJobs(), inboxes.PeriodicJobs(), ops.PeriodicJobs())
+		knowledge.PeriodicJobs(), csat.PeriodicJobs(), audit.PeriodicJobs(), outhooks.PeriodicJobs(), inboxes.PeriodicJobs(), ops.PeriodicJobs())
 	if cfg.HealthChecksEnabled {
 		periodic = slices.Concat(periodic, integrations.PeriodicJobs())
 	}
