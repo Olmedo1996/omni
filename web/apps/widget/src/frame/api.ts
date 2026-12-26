@@ -27,6 +27,9 @@ export interface ApiMessage {
   reactions?: ApiReaction[];
   /** The message this one answers (spec 0055); available false when it is gone. */
   reply_to?: ApiQuote;
+  /** Spec 0055: the text changed after it was sent; a deleted message has no text nor files. */
+  edited?: boolean;
+  deleted?: boolean;
 }
 
 /** A quoted message, seen from the visitor's side (spec 0055). */
@@ -74,7 +77,8 @@ export class ApiError extends Error {
 
 export interface Api {
   thread(before?: number): Promise<ApiThread>;
-  send(clientMessageId: string, body: string, attachmentIds?: string[]): Promise<ApiSent>;
+  /** replyTo: the message the visitor quotes (spec 0055). */
+  send(clientMessageId: string, body: string, attachmentIds?: string[], replyTo?: string): Promise<ApiSent>;
   /** Stores a file before the message that carries it (spec 0029). */
   upload(file: File): Promise<ApiFile>;
   /** The bytes of a file: the token goes in a header, so an <img> cannot ask for it itself. */
@@ -115,12 +119,13 @@ export function createApi(base: string, credentials: () => { key: string; token:
   }
   return {
     thread: (before) => call('GET', before ? `/conversation?before=${before}` : '/conversation'),
-    send: (id, body, attachmentIds) =>
+    send: (id, body, attachmentIds, replyTo) =>
       call('POST', '/messages', {
         client_message_id: id,
         body,
         page_url: credentials().pageUrl || undefined,
         attachment_ids: attachmentIds?.length ? attachmentIds : undefined,
+        reply_to_message_id: replyTo || undefined,
       }),
     upload: (file) => {
       const form = new FormData();
