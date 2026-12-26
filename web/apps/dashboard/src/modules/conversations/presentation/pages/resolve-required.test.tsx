@@ -32,19 +32,6 @@ const conv = (over: Record<string, unknown> = {}) => ({
   created_at: '2026-12-10T09:00:00Z',
   ...over,
 });
-const message = (over: Record<string, unknown> = {}) => ({
-  id: 'm1',
-  conversation_id: 'k1',
-  seq: 1,
-  direction: 'incoming',
-  kind: 'message',
-  body: 'Hola, necesito ayuda',
-  sender_type: 'contact',
-  sender_id: null,
-  delivery_status: 'none',
-  created_at: '2026-12-10T10:00:00Z',
-  ...over,
-});
 const contact = {
   id: 'p1',
   name: 'Beto Ruiz',
@@ -58,13 +45,6 @@ const contact = {
   created_at: '2026-12-01T10:00:00Z',
   updated_at: '2026-12-01T10:00:00Z',
 };
-
-function problem(status: number, code: string) {
-  return HttpResponse.json(
-    { type: 'about:blank', title: 'x', status, code, instance: '/x', request_id: 'r' },
-    { status, headers: { 'Content-Type': 'application/problem+json' } },
-  );
-}
 
 function base() {
   return [
@@ -148,6 +128,8 @@ describe('resolve with required attributes (spec 0053)', () => {
 
     await waitFor(() => expect(bodies).toHaveLength(2));
     expect(bodies[1]).toEqual({ attributes: { motivo: 'Resuelto' } });
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Completa para resolver' })).not.toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Completa para resolver' })).not.toBeInTheDocument(),
+    );
   });
 });

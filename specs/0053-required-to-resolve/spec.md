@@ -100,3 +100,9 @@ Sin marca: ningún atributo nace obligatorio.
 
 ## 15. Preguntas abiertas
 Ninguna.
+
+## 16. Notas de implementación
+- El chequeo vive en `transition()` de conversations, con la fila bloqueada: el mismo camino sirve a la persona, al lote, a las macros y a las reglas. Los valores que trae «Resolver» se guardan antes del chequeo y en la misma transacción.
+- Macro con «Resolver» y un atributo vacío: no se aplica nada (la macro corre en una transacción) y el paso dice `required_attributes_missing`. El panel no abre el aviso: la persona completa el campo y aplica la macro otra vez.
+- El proceso worker también conecta los atributos con conversations, porque las reglas corren ahí; sin eso una regla resolvía igual.
+- Un atributo borrado deja de exigirse en el acto: la lista de tipos ya no lo trae, aunque sus valores sigan purgándose.

@@ -54,7 +54,10 @@ func conversationsModule() Module {
 			{ID: "setConversationMessageReaction", Class: Tenant, PathIDs: map[string]Ref{
 				"id": conv, "message_id": Ref(func(c Company) uuid.UUID { return c.ReactedNoteID })},
 				Body: func(Company) map[string]any { return map[string]any{"emoji": "🎉"} }},
-			{ID: "resolveConversation", Class: Tenant, PathIDs: map[string]Ref{"id": conv}, Headers: ifMatch},
+			{ID: "resolveConversation", Class: Tenant, PathIDs: map[string]Ref{"id": conv}, Headers: ifMatch,
+				Body: func(c Company) map[string]any {
+					return map[string]any{"attributes": map[string]any{"seed_order": c.Mark}}
+				}},
 			{ID: "reopenConversation", Class: Tenant, PathIDs: map[string]Ref{"id": resolved}, Headers: ifMatch},
 			{ID: "markConversationRead", Class: Tenant, PathIDs: map[string]Ref{"id": conv},
 				Body: func(Company) map[string]any { return map[string]any{"seq": 0} }},

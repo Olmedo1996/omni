@@ -13,6 +13,8 @@ import (
 // saved views).
 func attributesModule() Module {
 	attribute := Ref(func(c Company) uuid.UUID { return c.AttributeID })
+	order := Ref(func(c Company) uuid.UUID { return c.OrderAttributeID })
+	inbox := Ref(func(c Company) uuid.UUID { return c.InboxID })
 	contact := Ref(func(c Company) uuid.UUID { return c.ContactID })
 	conversation := Ref(func(c Company) uuid.UUID { return c.ConversationID })
 	view := Ref(func(c Company) uuid.UUID { return c.ViewID })
@@ -22,12 +24,15 @@ func attributesModule() Module {
 		Seed: seedAttributes,
 		Operations: []Operation{
 			{ID: "listAttributes", Class: Tenant, Plain: map[string]string{"model": "contact"}},
-			{ID: "createAttribute", Class: Tenant, Body: func(c Company) map[string]any {
-				return map[string]any{"model": "contact", "key": "k" + id.New().String()[24:], "name": c.Mark + " attribute", "type": "text"}
-			}},
-			{ID: "updateAttribute", Class: Tenant, PathIDs: map[string]Ref{"id": attribute}, Body: func(c Company) map[string]any {
-				return map[string]any{"version": 1, "name": c.Mark + " changed"}
-			}},
+			// Spec 0053: required to resolve in one inbox, which must be the company's own.
+			{ID: "createAttribute", Class: Tenant, BodyIDs: map[string]Ref{"resolve_inbox_ids[]": inbox}, Body: func(c Company) map[string]any {
+				return map[string]any{"model": "conversation", "key": "k" + id.New().String()[24:], "name": c.Mark + " attribute",
+					"type": "text", "required_to_resolve": true}
+			}, Rejections: map[string]Rejection{"resolve_inbox_ids[]": {Status: 422, Code: "validation_failed"}}},
+			{ID: "updateAttribute", Class: Tenant, PathIDs: map[string]Ref{"id": order}, BodyIDs: map[string]Ref{"resolve_inbox_ids[]": inbox},
+				Body: func(c Company) map[string]any {
+					return map[string]any{"version": 1, "name": c.Mark + " changed", "required_to_resolve": true}
+				}, Rejections: map[string]Rejection{"resolve_inbox_ids[]": {Status: 422, Code: "validation_failed"}}},
 			{ID: "deleteAttribute", Class: Tenant, PathIDs: map[string]Ref{"id": attribute}},
 			{ID: "getAttributeUsage", Class: Tenant, PathIDs: map[string]Ref{"id": attribute}},
 			{ID: "setContactAttributes", Class: Tenant, PathIDs: map[string]Ref{"id": contact}, Body: func(Company) map[string]any {
@@ -62,8 +67,9 @@ func seedAttributes(e *testkit.Env, c *Company) {
 	c.AttributeID, c.ViewID = id.New(), id.New()
 	e.Exec(`INSERT INTO attribute_definitions (id, tenant_id, model, key, name, type, options) VALUES ($1, $2, 'contact', 'seed_plan', $3, 'list', '[{"id":"pro","label":"Pro"}]')`,
 		c.AttributeID, c.ID, c.Mark+" plan")
+	c.OrderAttributeID = id.New()
 	e.Exec(`INSERT INTO attribute_definitions (id, tenant_id, model, key, name, type) VALUES ($1, $2, 'conversation', 'seed_order', $3, 'text')`,
-		id.New(), c.ID, c.Mark+" order")
+		c.OrderAttributeID, c.ID, c.Mark+" order")
 	e.Exec(`UPDATE contacts SET custom_attributes = '{"seed_plan":"pro"}' WHERE tenant_id = $1 AND id = $2`, c.ID, c.ContactID)
 	e.Exec(`UPDATE conversations SET custom_attributes = jsonb_build_object('seed_order', $3::text) WHERE tenant_id = $1 AND id = $2`, c.ID, c.ConversationID, c.Mark)
 	e.Exec(`INSERT INTO saved_views (id, tenant_id, type, name, filter, created_by) VALUES ($1, $2, 'conversation', $3, '{"conditions":[]}', $4)`,

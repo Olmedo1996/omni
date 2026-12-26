@@ -78,6 +78,9 @@ type Company struct {
 	// AttributeID is a list attribute of contacts (key "seed_plan") whose value ContactID and
 	// ConversationID's contact hold; ViewID a shared saved view of conversations (spec 0038).
 	AttributeID, ViewID uuid.UUID
+	// OrderAttributeID is the text attribute of conversations (key "seed_order") that
+	// ConversationID holds; spec 0053 makes it required to resolve.
+	OrderAttributeID uuid.UUID
 	// AIProviderID is a provider pointed at the fake AI provider with its key sealed, and
 	// AIModelID its chat model, which the rewrite, summary and reply features use, and
 	// AIEmbeddingModelID its embedding model (spec 0040).
