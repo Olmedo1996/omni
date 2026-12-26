@@ -48,6 +48,10 @@ export function SearchPage() {
   const [focused, setFocused] = useState(false);
   const box = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  // The delayed close of the suggestions on blur, cancelled when the page goes away: the timer
+  // must not set state after the page (or a test's window) is gone.
+  const blurTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(blurTimer.current), []);
   const tab: Kind = params.tab ?? 'all';
   const filters: Filters = useMemo(
     () => ({
@@ -113,8 +117,13 @@ export function SearchPage() {
             value={typed}
             maxLength={LIMITS.maxChars}
             onChange={(e) => setTyped(e.target.value)}
-            onFocus={() => setFocused(true)}
-            onBlur={() => window.setTimeout(() => setFocused(false), 150)}
+            onFocus={() => {
+              window.clearTimeout(blurTimer.current);
+              setFocused(true);
+            }}
+            onBlur={() => {
+              blurTimer.current = window.setTimeout(() => setFocused(false), 150);
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Escape') box.current?.blur();
               if (e.key === 'ArrowDown') {
