@@ -22,9 +22,11 @@ const (
 
 // Deps are the ports every use case shares.
 type Deps struct {
-	Tx           TxRunner
-	Tenants      Tenants
-	Memberships  Memberships
+	Tx          TxRunner
+	Tenants     Tenants
+	Memberships Memberships
+	// CustomRoles are the roles the company made (spec 0056).
+	CustomRoles  CustomRoles
 	Invitations  Invitations
 	Installation Installation
 	Identity     Identity

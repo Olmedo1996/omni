@@ -20,7 +20,9 @@ type MemberView struct {
 	DisplayName string
 	Email       string
 	Role        domain.Role
-	JoinedAt    time.Time
+	// Custom is their custom role (spec 0056); Role is then agent.
+	Custom   *CustomRoleRef
+	JoinedAt time.Time
 	// MFAEnabled says whether they have two-step sign-in on; nil unless an admin asks
 	// (spec 0036).
 	MFAEnabled *bool
@@ -109,7 +111,7 @@ func (s *Service) withUsers(ctx context.Context, ms []Membership) ([]MemberView,
 	out := make([]MemberView, len(ms))
 	for i, x := range ms {
 		u := users[x.UserID]
-		out[i] = MemberView{UserID: x.UserID, DisplayName: u.DisplayName, Email: u.Email, Role: x.Role, JoinedAt: x.CreatedAt}
+		out[i] = MemberView{UserID: x.UserID, DisplayName: u.DisplayName, Email: u.Email, Role: x.Role, Custom: x.Custom, JoinedAt: x.CreatedAt}
 	}
 	return out, nil
 }
@@ -128,7 +130,7 @@ func (s *Service) lockForAdminChange(ctx context.Context, m Member, needAdmin bo
 		return Membership{}, domain.ErrNoActiveTenant
 	case err != nil:
 		return Membership{}, err
-	case needAdmin && !me.Role.Can(domain.PermMembersManage):
+	case needAdmin && !me.Can(domain.PermMembersManage):
 		return Membership{}, domain.ErrForbidden
 	}
 	return me, nil
@@ -170,19 +172,20 @@ func (s *Service) ChangeRole(ctx context.Context, target uuid.UUID, role domain.
 			return err
 		}
 		old = t.Role
+		oldLabel := roleLabel(t)
 		if err := s.checkAdminsLeft(ctx, t, role); err != nil {
 			return err
 		}
 		if _, err := s.d.Memberships.UpdateRole(ctx, m.TenantID, target, role, s.now()); err != nil {
 			return err
 		}
-		if old != role {
+		if oldLabel != string(role) {
 			if err := audit.Record(ctx, audit.Event{Action: "member.role_changed", TargetType: audit.TargetMember, TargetID: target,
-				Changes: []audit.Change{{Field: "role", Old: string(old), New: string(role)}}}); err != nil {
+				Changes: []audit.Change{{Field: "role", Old: oldLabel, New: string(role)}}}); err != nil {
 				return err
 			}
 		}
-		t.Role = role
+		t.Role, t.Custom = role, nil
 		views, err := s.withUsers(ctx, []Membership{t})
 		if err == nil {
 			out = views[0]

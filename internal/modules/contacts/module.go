@@ -30,7 +30,7 @@ func (authAdapter) Authorize(ctx context.Context, p app.Perm) (app.Actor, error)
 	if err != nil {
 		return app.Actor{}, err
 	}
-	return app.Actor{TenantID: m.TenantID, UserID: m.UserID, CanSeeDeleted: m.Role.Can(tenancy.PermContactsDelete)}, nil
+	return app.Actor{TenantID: m.TenantID, UserID: m.UserID, CanSeeDeleted: m.Can(tenancy.PermContactsDelete)}, nil
 }
 
 // usersAdapter is the app.Users port over the identity module.

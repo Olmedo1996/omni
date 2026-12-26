@@ -62,6 +62,13 @@ TenantMembership:
       type: string
     role:
       $ref: "#/Role"
+    custom_role:
+      $ref: "#/CustomRoleRef"
+    permissions:
+      type: array
+      description: What the user may do in the company, with their custom role (spec 0056). The panel shows what these allow.
+      items:
+        type: string
     last_used_at:
       type: string
       format: date-time
@@ -112,6 +119,8 @@ Member:
       type: string
     role:
       $ref: "#/Role"
+    custom_role:
+      $ref: "#/CustomRoleRef"
     joined_at:
       type: string
       format: date-time
@@ -128,10 +137,90 @@ MemberList:
         $ref: "#/Member"
 UpdateMemberRequest:
   type: object
-  required: [role]
+  description: A fixed role (role) or a custom role (custom_role_id, spec 0056); exactly one of them.
   properties:
     role:
       $ref: "#/Role"
+    custom_role_id:
+      type: string
+      format: uuid
+ConversationScope:
+  type: string
+  description: Which conversations of their inboxes the members of a custom role see (spec 0056).
+  enum: [all, unassigned_and_own, participating]
+GrantablePermission:
+  type: string
+  description: What a custom role may add to the agent's permissions (spec 0056 §5).
+  enum: [conversations.reassign, sla.apply, contacts.block, contacts.delete, contacts.merge, replies.manage, reports.read, knowledge.manage]
+CustomRoleRef:
+  type: object
+  description: The custom role of a member (spec 0056); their role is then agent.
+  required: [id, name, conversation_scope]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+    conversation_scope:
+      $ref: "#/ConversationScope"
+CustomRole:
+  type: object
+  required: [id, name, description, conversation_scope, permissions, members, version]
+  properties:
+    id:
+      type: string
+      format: uuid
+    name:
+      type: string
+      maxLength: 40
+    description:
+      type: string
+      maxLength: 200
+    conversation_scope:
+      $ref: "#/ConversationScope"
+    permissions:
+      type: array
+      items:
+        $ref: "#/GrantablePermission"
+    members:
+      type: integer
+      description: How many members have it.
+    version:
+      type: integer
+CustomRoleList:
+  type: object
+  required: [items, grantable]
+  properties:
+    items:
+      type: array
+      items:
+        $ref: "#/CustomRole"
+    grantable:
+      type: array
+      description: What a custom role may add, in the order to show it.
+      items:
+        $ref: "#/GrantablePermission"
+CustomRoleRequest:
+  type: object
+  required: [name, permissions]
+  properties:
+    name:
+      type: string
+      maxLength: 40
+    description:
+      type: string
+      maxLength: 200
+    conversation_scope:
+      $ref: "#/ConversationScope"
+    permissions:
+      type: array
+      maxItems: 20
+      items:
+        $ref: "#/GrantablePermission"
+    version:
+      type: integer
+      description: The version read; required to change a role, ignored to create one.
 InvitationStatus:
   type: string
   description: pending (can be accepted) or expired (can be resent).

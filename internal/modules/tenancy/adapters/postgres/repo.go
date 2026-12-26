@@ -130,7 +130,8 @@ func (Memberships) Insert(ctx context.Context, m app.Membership, now time.Time) 
 func (Memberships) Get(ctx context.Context, tenantID, userID uuid.UUID) (app.Membership, error) {
 	return run(ctx, "get membership", domain.ErrNotFound, func(ctx context.Context, q *sqlcgen.Queries) (app.Membership, error) {
 		r, err := q.GetMembership(ctx, sqlcgen.GetMembershipParams{TenantID: tenantID, UserID: userID})
-		return app.Membership{TenantID: r.TenantID, UserID: r.UserID, Role: domain.Role(r.Role), CreatedAt: r.CreatedAt, LastUsedAt: r.LastUsedAt}, err
+		return app.Membership{TenantID: r.TenantID, UserID: r.UserID, Role: domain.Role(r.Role), CreatedAt: r.CreatedAt, LastUsedAt: r.LastUsedAt,
+			Custom: customRef(r.CustomRoleID, r.CustomRoleName, r.CustomRoleScope, r.CustomRolePermissions)}, err
 	})
 }
 
@@ -140,7 +141,8 @@ func (Memberships) List(ctx context.Context, tenantID uuid.UUID) ([]app.Membersh
 		rows, err := q.ListMembers(ctx, tenantID)
 		out := make([]app.Membership, len(rows))
 		for i, r := range rows {
-			out[i] = app.Membership{TenantID: tenantID, UserID: r.UserID, Role: domain.Role(r.Role), CreatedAt: r.CreatedAt}
+			out[i] = app.Membership{TenantID: tenantID, UserID: r.UserID, Role: domain.Role(r.Role), CreatedAt: r.CreatedAt,
+				Custom: customRef(r.CustomRoleID, r.CustomRoleName, r.CustomRoleScope, r.CustomRolePermissions)}
 		}
 		return out, err
 	})
@@ -182,7 +184,8 @@ func (Memberships) ListMine(ctx context.Context, userID uuid.UUID) ([]app.MyMemb
 		rows, err := q.ListMyMemberships(ctx, userID)
 		out := make([]app.MyMembership, len(rows))
 		for i, r := range rows {
-			out[i] = app.MyMembership{TenantID: r.ID, Name: r.Name, Role: domain.Role(r.Role), LastUsedAt: r.LastUsedAt}
+			out[i] = app.MyMembership{TenantID: r.ID, Name: r.Name, Role: domain.Role(r.Role), LastUsedAt: r.LastUsedAt,
+				Custom: customRef(r.CustomRoleID, r.CustomRoleName, r.CustomRoleScope, r.CustomRolePermissions)}
 		}
 		return out, err
 	})
@@ -192,7 +195,8 @@ func (Memberships) ListMine(ctx context.Context, userID uuid.UUID) ([]app.MyMemb
 func (Memberships) GetMine(ctx context.Context, userID, tenantID uuid.UUID) (app.MyMembership, error) {
 	return run(ctx, "get my membership", domain.ErrNotFound, func(ctx context.Context, q *sqlcgen.Queries) (app.MyMembership, error) {
 		r, err := q.GetMyMembership(ctx, sqlcgen.GetMyMembershipParams{UserID: userID, TenantID: tenantID})
-		return app.MyMembership{TenantID: r.ID, Name: r.Name, Role: domain.Role(r.Role)}, err
+		return app.MyMembership{TenantID: r.ID, Name: r.Name, Role: domain.Role(r.Role),
+			Custom: customRef(r.CustomRoleID, r.CustomRoleName, r.CustomRoleScope, r.CustomRolePermissions)}, err
 	})
 }
 

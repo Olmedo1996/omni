@@ -21,6 +21,22 @@ type Member struct {
 	// like an administrator but may only use the permissions domain.APIKeyMay allows.
 	APIKey   bool
 	ReadOnly bool
+	// Custom is the member's custom role (spec 0056): Role is then agent, and Can adds
+	// the role's extra permissions.
+	Custom *CustomRoleRef
+}
+
+// Can reports whether the member's role, with its custom role, has p. Every module asks
+// this, never Role.Can, so a custom role counts everywhere (spec 0056).
+func (m Member) Can(p domain.Permission) bool { return domain.CanWith(m.Role, m.Custom.extra(), p) }
+
+// ConversationScope is which conversations of their inboxes the member sees (spec 0056 §5):
+// all of them unless their custom role narrows it.
+func (m Member) ConversationScope() domain.ConversationScope {
+	if m.Custom == nil || m.Custom.Scope == "" {
+		return domain.ScopeAll
+	}
+	return m.Custom.Scope
 }
 
 type memberKey struct{}
@@ -65,7 +81,7 @@ func Authorize(ctx context.Context, p domain.Permission) (Member, error) {
 	if err != nil {
 		return Member{}, err
 	}
-	if !m.Role.Can(p) {
+	if !m.Can(p) {
 		return Member{}, domain.ErrForbidden
 	}
 	if m.APIKey && !domain.APIKeyMay(p, m.ReadOnly) {
@@ -116,7 +132,7 @@ func (s *Service) ResolveMember(ctx context.Context, userID, tenantID uuid.UUID)
 	case err != nil:
 		return Member{}, false, err
 	}
-	return Member{TenantID: tenantID, UserID: userID, Role: m.Role}, true, nil
+	return Member{TenantID: tenantID, UserID: userID, Role: m.Role, Custom: m.Custom}, true, nil
 }
 
 // recheck reads the actor's membership again inside the use case transaction: the role the
@@ -129,7 +145,7 @@ func (s *Service) recheck(ctx context.Context, m Member, p domain.Permission) er
 		return domain.ErrNoActiveTenant
 	case err != nil:
 		return err
-	case !me.Role.Can(p):
+	case !me.Can(p):
 		return domain.ErrForbidden
 	}
 	return nil

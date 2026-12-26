@@ -24,6 +24,11 @@ type UseCases interface {
 	UpdateTenant(ctx context.Context, ch domain.SettingsChange, version int32) (app.TenantView, error)
 	ListMembers(ctx context.Context) ([]app.MemberView, error)
 	ChangeRole(ctx context.Context, target uuid.UUID, role domain.Role) (app.MemberView, error)
+	SetMemberCustomRole(ctx context.Context, target, roleID uuid.UUID) (app.MemberView, error)
+	ListCustomRoles(ctx context.Context) ([]app.CustomRole, error)
+	CreateCustomRole(ctx context.Context, r domain.CustomRole) (app.CustomRole, error)
+	UpdateCustomRole(ctx context.Context, id uuid.UUID, version int32, r domain.CustomRole) (app.CustomRole, error)
+	DeleteCustomRole(ctx context.Context, id uuid.UUID, version int32, target app.RoleTarget) error
 	RemoveMember(ctx context.Context, target uuid.UUID) error
 	ResetMemberMFA(ctx context.Context, target uuid.UUID) error
 	Leave(ctx context.Context) error
@@ -126,6 +131,8 @@ func ToHTTP(err error) error {
 		{domain.ErrEmailNotVerified, http.StatusForbidden, "email_not_verified", "Confirm your email first."},
 		{domain.ErrInvalidSetupCode, http.StatusForbidden, "invalid_setup_code", "Wrong installation code."},
 		{domain.ErrSetupDone, http.StatusConflict, "setup_done", "This installation is already configured."},
+		{domain.ErrRoleNameTaken, http.StatusUnprocessableEntity, "role_name_taken", "Another role has that name."},
+		{domain.ErrRoleLimit, http.StatusUnprocessableEntity, "role_limit", "The company already has 50 roles."},
 	} {
 		if errors.Is(err, m.err) {
 			return httpx.NewError(m.status, m.code, m.detail)
@@ -174,7 +181,8 @@ func (s *Server) ListMyTenants(ctx context.Context, _ ListMyTenantsRequestObject
 	}
 	out := ListMyTenants200JSONResponse{Items: make([]TenantMembership, len(got.Items))}
 	for i, m := range got.Items {
-		out.Items[i] = TenantMembership{Id: m.TenantID, Name: m.Name, Role: Role(m.Role), LastUsedAt: m.LastUsedAt}
+		out.Items[i] = TenantMembership{Id: m.TenantID, Name: m.Name, Role: Role(m.Role), LastUsedAt: m.LastUsedAt,
+			CustomRole: toCustomRef(m.Custom), Permissions: effective(m.Role, m.Custom)}
 	}
 	if got.ActiveTenantID != uuid.Nil {
 		out.ActiveTenantId = &got.ActiveTenantID
@@ -203,7 +211,8 @@ func toTenant(t app.TenantView) Tenant {
 }
 
 func toMember(m app.MemberView) Member {
-	return Member{UserId: m.UserID, DisplayName: m.DisplayName, Email: m.Email, Role: Role(m.Role), JoinedAt: m.JoinedAt, MfaEnabled: m.MFAEnabled}
+	return Member{UserId: m.UserID, DisplayName: m.DisplayName, Email: m.Email, Role: Role(m.Role), CustomRole: toCustomRef(m.Custom),
+		JoinedAt: m.JoinedAt, MfaEnabled: m.MFAEnabled}
 }
 
 // GetTenant implements GET /api/v1/tenant.
@@ -247,15 +256,29 @@ func (s *Server) ListMembers(ctx context.Context, _ ListMembersRequestObject) (L
 
 // UpdateMember implements PATCH /api/v1/tenant/members/{user_id}.
 func (s *Server) UpdateMember(ctx context.Context, req UpdateMemberRequestObject) (UpdateMemberResponseObject, error) {
-	role, err := domain.ParseRole(string(req.Body.Role))
-	if err != nil {
+	switch b := req.Body; {
+	case b.CustomRoleId != nil && b.Role == nil:
+		m, err := s.uc.SetMemberCustomRole(ctx, req.UserId, *b.CustomRoleId)
+		if err != nil {
+			return nil, ToHTTP(err)
+		}
+		return UpdateMember200JSONResponse(toMember(m)), nil
+	case b.Role != nil && b.CustomRoleId == nil:
+		role, err := domain.ParseRole(string(*b.Role))
+		if err != nil {
+			return nil, ToHTTP(err)
+		}
+		m, err := s.uc.ChangeRole(ctx, req.UserId, role)
+		if err != nil {
+			return nil, ToHTTP(err)
+		}
+		return UpdateMember200JSONResponse(toMember(m)), nil
+	}
+	// Neither or both: the session and the permission still come first, as for any request.
+	if _, err := app.Authorize(ctx, domain.PermMembersManage); err != nil {
 		return nil, ToHTTP(err)
 	}
-	m, err := s.uc.ChangeRole(ctx, req.UserId, role)
-	if err != nil {
-		return nil, ToHTTP(err)
-	}
-	return UpdateMember200JSONResponse(toMember(m)), nil
+	return nil, ToHTTP(domain.FieldErr("role", domain.CodeInvalidRole))
 }
 
 // RemoveMember implements DELETE /api/v1/tenant/members/{user_id}.

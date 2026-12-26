@@ -20,6 +20,7 @@ const (
 	TargetHelpCenter = "help_center"
 	TargetContact    = "contact"
 	TargetBulk       = "bulk_operation"
+	TargetRole       = "role"
 )
 
 // Actions are every action the log knows (spec 0050 §8), with the type of their target. The
@@ -32,6 +33,10 @@ var Actions = map[string]string{
 	"member.role_changed":       TargetMember,
 	"member.removed":            TargetMember,
 	"member.mfa_reset":          TargetMember,
+
+	"role.created": TargetRole,
+	"role.updated": TargetRole,
+	"role.deleted": TargetRole,
 
 	"auth.settings_changed": TargetCompany,
 	"auth.provider_created": TargetProvider,

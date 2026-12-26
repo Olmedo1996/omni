@@ -25,7 +25,7 @@ func (authAdapter) Authorize(ctx context.Context, p app.Perm) (app.Actor, error)
 	if err != nil {
 		return app.Actor{}, err
 	}
-	return app.Actor{TenantID: m.TenantID, UserID: m.UserID, Admin: m.Role.Can(tenancy.PermInboxesManage)}, nil
+	return app.Actor{TenantID: m.TenantID, UserID: m.UserID, Admin: m.Can(tenancy.PermInboxesManage)}, nil
 }
 
 // tenantsAdapter is the app.Tenants port over the tenancy module.

@@ -199,6 +199,10 @@ paths:
     $ref: "./paths/tenancy.yaml#/member"
   /api/v1/tenant/members/{user_id}/mfa/reset:
     $ref: "./paths/tenancy.yaml#/memberMFAReset"
+  /api/v1/tenant/roles:
+    $ref: "./paths/tenancy.yaml#/roles"
+  /api/v1/tenant/roles/{role_id}:
+    $ref: "./paths/tenancy.yaml#/role"
   /api/v1/tenant/leave:
     $ref: "./paths/tenancy.yaml#/leave"
   /api/v1/tenant/invitations:
@@ -689,6 +693,18 @@ components:
       $ref: "./schemas/tenancy.yaml#/MemberList"
     UpdateMemberRequest:
       $ref: "./schemas/tenancy.yaml#/UpdateMemberRequest"
+    ConversationScope:
+      $ref: "./schemas/tenancy.yaml#/ConversationScope"
+    GrantablePermission:
+      $ref: "./schemas/tenancy.yaml#/GrantablePermission"
+    CustomRoleRef:
+      $ref: "./schemas/tenancy.yaml#/CustomRoleRef"
+    CustomRole:
+      $ref: "./schemas/tenancy.yaml#/CustomRole"
+    CustomRoleList:
+      $ref: "./schemas/tenancy.yaml#/CustomRoleList"
+    CustomRoleRequest:
+      $ref: "./schemas/tenancy.yaml#/CustomRoleRequest"
     InvitationStatus:
       $ref: "./schemas/tenancy.yaml#/InvitationStatus"
     Inviter:
