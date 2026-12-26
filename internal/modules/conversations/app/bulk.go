@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/conversations/domain"
+	"github.com/Olmedo1996/omni/internal/platform/customattrs"
 	ptenancy "github.com/Olmedo1996/omni/internal/platform/tenancy"
 )
 
@@ -372,6 +373,10 @@ func bulkReason(err error) string {
 		if errors.Is(err, m.err) {
 			return m.reason
 		}
+	}
+	var me *customattrs.MissingError
+	if errors.As(err, &me) {
+		return domain.ReasonRequiredAttributes
 	}
 	return ""
 }

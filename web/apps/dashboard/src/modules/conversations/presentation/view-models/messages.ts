@@ -16,6 +16,7 @@ import {
   NotAssigneeError,
   RateLimitedError,
   ReplyWindowClosedError,
+  RequiredAttributesMissingError,
   StorageUnavailableError,
   TemplateNotFoundError,
   TemplateVariablesError,
@@ -30,6 +31,7 @@ export function errorMessage(t: TFunction, err: unknown): string {
   if (err instanceof NotAssigneeError) return t('conversations.errors.notAssignee');
   if (err instanceof ForbiddenError) return t('conversations.errors.forbidden');
   if (err instanceof VersionConflictError) return t('conversations.errors.versionConflict');
+  if (err instanceof RequiredAttributesMissingError) return t('conversations.errors.requiredAttributes');
   if (err instanceof NotAssignableError) return t('conversations.errors.notAssignable');
   if (err instanceof InvalidTagsError) return t('conversations.errors.invalidTags');
   if (err instanceof UnknownTeamError) return t('conversations.errors.unknownTeam');

@@ -660,7 +660,7 @@ BulkOutcome:
   enum: [changed, unchanged, failed, not_processed]
 BulkFailureReason:
   type: string
-  enum: [not_found, forbidden, not_owner, invalid_transition, active_conversation_exists, not_inbox_member, team_not_found, tags_limit, macro_not_applicable, conversation_changed]
+  enum: [not_found, forbidden, not_owner, invalid_transition, active_conversation_exists, not_inbox_member, team_not_found, tags_limit, macro_not_applicable, conversation_changed, required_attributes_missing]
 BulkItem:
   type: object
   required: [outcome]
@@ -760,3 +760,10 @@ SnoozeRequest:
       format: date-time
       nullable: true
       description: Spec 0052. Absent or null snoozes until the customer writes.
+ResolveRequest:
+  type: object
+  description: 'Spec 0053: values of custom attributes to store before resolving, in the same step (an empty value removes the key).'
+  properties:
+    attributes:
+      type: object
+      additionalProperties: true

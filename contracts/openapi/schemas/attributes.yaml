@@ -32,7 +32,7 @@ AttributeOptionInput:
 AttributeDefinition:
   type: object
   description: 'A custom attribute of the company (spec 0038). The key and the type never change.'
-  required: [id, model, key, name, type, description, options, version, created_at, updated_at]
+  required: [id, model, key, name, type, description, options, required_to_resolve, resolve_inbox_ids, version, created_at, updated_at]
   properties:
     id:
       type: string
@@ -51,6 +51,15 @@ AttributeDefinition:
       type: array
       items:
         $ref: '#/AttributeOption'
+    required_to_resolve:
+      type: boolean
+      description: 'Spec 0053: a conversation with this attribute empty cannot be resolved (conversations only).'
+    resolve_inbox_ids:
+      type: array
+      description: 'The inboxes where it is required; empty is every inbox.'
+      items:
+        type: string
+        format: uuid
     version:
       type: integer
       format: int32
@@ -95,6 +104,16 @@ CreateAttributeRequest:
       items:
         type: string
         maxLength: 60
+    required_to_resolve:
+      type: boolean
+      description: 'Spec 0053: only for model conversation (422 otherwise).'
+    resolve_inbox_ids:
+      type: array
+      maxItems: 50
+      description: 'The inboxes where it is required, each of the company; empty is every inbox. Only with required_to_resolve.'
+      items:
+        type: string
+        format: uuid
 
 UpdateAttributeRequest:
   type: object
@@ -116,6 +135,16 @@ UpdateAttributeRequest:
       description: 'Every option that stays, in order. An option left out is removed, which fails with attribute_option_in_use while values use it.'
       items:
         $ref: '#/AttributeOptionInput'
+    required_to_resolve:
+      type: boolean
+      description: 'Spec 0053: only for model conversation (422 otherwise).'
+    resolve_inbox_ids:
+      type: array
+      maxItems: 50
+      description: 'The inboxes where it is required, each of the company; empty is every inbox. Only with required_to_resolve.'
+      items:
+        type: string
+        format: uuid
 
 AttributeUsage:
   type: object

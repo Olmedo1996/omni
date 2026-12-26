@@ -19,18 +19,20 @@ import (
 
 // Limits of spec 0038 §5.
 const (
-	MaxPerModel      = 50
-	MaxNameLen       = 60
-	MaxDescription   = 500
-	MaxOptions       = 50
-	MaxOptionLen     = 60
-	MaxTextLen       = 500
-	MaxLinkLen       = 2000
-	MaxNumberDigits  = 15
-	MaxKeyLen        = 40
-	dateLayout       = "2006-01-02"
-	numberPrecision  = 1e15
-	maxDecimalPlaces = 6
+	MaxPerModel     = 50
+	MaxNameLen      = 60
+	MaxDescription  = 500
+	MaxOptions      = 50
+	MaxOptionLen    = 60
+	MaxTextLen      = 500
+	MaxLinkLen      = 2000
+	MaxNumberDigits = 15
+	MaxKeyLen       = 40
+	// MaxResolveInboxes is how many inboxes a required-to-resolve attribute can name (spec 0053).
+	MaxResolveInboxes = 50
+	dateLayout        = "2006-01-02"
+	numberPrecision   = 1e15
+	maxDecimalPlaces  = 6
 )
 
 // Model is what an attribute belongs to.
@@ -82,9 +84,13 @@ type Definition struct {
 	Type         Type
 	Description  string
 	Options      []Option
-	Version      int32
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	// RequiredToResolve: a conversation with this attribute empty cannot be resolved, in
+	// ResolveInboxes or, when it is empty, in every inbox (spec 0053).
+	RequiredToResolve bool
+	ResolveInboxes    []uuid.UUID
+	Version           int32
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
 }
 
 // Option returns the option with that id.
@@ -170,6 +176,9 @@ type NewDefinition struct {
 	Type        Type
 	Description string
 	Options     []string
+	// RequiredToResolve and ResolveInboxes: spec 0053, conversations only.
+	RequiredToResolve bool
+	ResolveInboxes    []uuid.UUID
 }
 
 // Patch is what an admin sends to change an attribute: nil leaves a field as it is. Options
@@ -178,6 +187,9 @@ type Patch struct {
 	Name        *string
 	Description *string
 	Options     *[]Option
+	// RequiredToResolve and ResolveInboxes: spec 0053; nil leaves them as they are.
+	RequiredToResolve *bool
+	ResolveInboxes    *[]uuid.UUID
 }
 
 // CheckNew validates and normalizes a new definition. newID makes the ids of the options.
@@ -207,6 +219,7 @@ func CheckNew(in NewDefinition, newID func() string) (Definition, error) {
 	} else if len(in.Options) > 0 {
 		add("options", CodeInvalid)
 	}
+	d.RequiredToResolve, d.ResolveInboxes = checkResolve(d.Model, in.RequiredToResolve, in.ResolveInboxes, add)
 	if len(fe) > 0 {
 		return Definition{}, &ValidationError{Fields: fe}
 	}
@@ -254,10 +267,49 @@ func Apply(d Definition, p Patch, newID func() string) (Definition, []string, er
 			d.Options = checkOptions(opts, add)
 		}
 	}
+	if p.RequiredToResolve != nil || p.ResolveInboxes != nil {
+		req, inboxes := d.RequiredToResolve, d.ResolveInboxes
+		if p.RequiredToResolve != nil {
+			req = *p.RequiredToResolve
+		}
+		if p.ResolveInboxes != nil {
+			inboxes = *p.ResolveInboxes
+		}
+		d.RequiredToResolve, d.ResolveInboxes = checkResolve(d.Model, req, inboxes, add)
+	}
 	if len(fe) > 0 {
 		return Definition{}, nil, &ValidationError{Fields: fe}
 	}
 	return d, removed, nil
+}
+
+// checkResolve validates the required-to-resolve mark (spec 0053): conversations only, at most
+// MaxResolveInboxes inboxes, each once. An attribute that is not required names no inbox.
+func checkResolve(m Model, required bool, inboxes []uuid.UUID, add func(string, string)) (bool, []uuid.UUID) {
+	if !required {
+		if len(inboxes) > 0 {
+			add("resolve_inbox_ids", CodeInvalid)
+		}
+		return false, nil
+	}
+	if m != ModelConversation {
+		add("required_to_resolve", CodeInvalid)
+		return false, nil
+	}
+	if len(inboxes) > MaxResolveInboxes {
+		add("resolve_inbox_ids", CodeTooMany)
+	}
+	seen := map[uuid.UUID]bool{}
+	out := make([]uuid.UUID, 0, len(inboxes))
+	for _, id := range inboxes {
+		if id == uuid.Nil || seen[id] {
+			add("resolve_inbox_ids", CodeRepeated)
+			continue
+		}
+		seen[id] = true
+		out = append(out, id)
+	}
+	return true, out
 }
 
 func checkTexts(name, desc string, add func(string, string)) (string, string) {

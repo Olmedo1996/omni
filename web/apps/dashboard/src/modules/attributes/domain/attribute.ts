@@ -20,6 +20,9 @@ export interface AttributeDefinition {
   type: AttributeType;
   description: string;
   options: AttributeOption[];
+  /** Spec 0053: a conversation with it empty cannot be resolved, in these inboxes (empty = all). */
+  requiredToResolve: boolean;
+  resolveInboxIds: string[];
   version: number;
 }
 
@@ -41,6 +44,8 @@ export interface NewAttribute {
   description: string;
   /** The labels of a list, in order. */
   options: string[];
+  requiredToResolve: boolean;
+  resolveInboxIds: string[];
 }
 
 /** What can change once created: the key and the type never do. An option without id is new. */
@@ -48,6 +53,8 @@ export interface AttributeChanges {
   name: string;
   description: string;
   options: { id?: string; label: string }[];
+  requiredToResolve: boolean;
+  resolveInboxIds: string[];
 }
 
 export const LIMITS = { key: 40, name: 60, description: 500, option: 60, options: 50, text: 500 } as const;

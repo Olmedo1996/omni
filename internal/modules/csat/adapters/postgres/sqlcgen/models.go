@@ -155,17 +155,19 @@ type AttachmentDeletion struct {
 }
 
 type AttributeDefinition struct {
-	ID          uuid.UUID
-	TenantID    uuid.UUID
-	Model       string
-	Key         string
-	Name        string
-	Type        string
-	Description string
-	Options     []byte
-	Version     int32
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	ID                uuid.UUID
+	TenantID          uuid.UUID
+	Model             string
+	Key               string
+	Name              string
+	Type              string
+	Description       string
+	Options           []byte
+	Version           int32
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+	RequiredToResolve bool
+	ResolveInboxIds   []uuid.UUID
 }
 
 type AuditEvent struct {

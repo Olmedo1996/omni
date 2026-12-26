@@ -14,7 +14,15 @@ func HTTPError(err error) (*httpx.Error, bool) {
 	var invalid *InvalidValueError
 	var tooMany *TooManyChangesError
 	var limited *RateLimitedError
+	var missing *MissingError
 	switch {
+	case errors.As(err, &missing):
+		e := httpx.NewError(http.StatusUnprocessableEntity, "required_attributes_missing",
+			"Fill in the attributes required to resolve the conversation.")
+		for _, m := range missing.Missing {
+			e.Fields = append(e.Fields, httpx.FieldError{Field: m.Key, Code: "required"})
+		}
+		return e, true
 	case errors.As(err, &unknown):
 		e := httpx.NewError(http.StatusUnprocessableEntity, "unknown_attribute", "The company has no attribute with that key.")
 		e.Fields = []httpx.FieldError{{Field: unknown.Key, Code: "unknown"}}

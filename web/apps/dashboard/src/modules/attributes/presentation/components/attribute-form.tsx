@@ -1,4 +1,5 @@
 import { Button } from '@omni/ui/components/button';
+import { CheckboxField } from '@omni/ui/components/checkbox-field';
 import { Field, FieldError, FieldLabel } from '@omni/ui/components/field';
 import { FormError } from '@omni/ui/components/form-alert';
 import { Input } from '@omni/ui/components/input';
@@ -39,6 +40,7 @@ export function AttributeForm({
   busy,
   error,
   serverErrors,
+  inboxes,
   onCreate,
   onUpdate,
   onCancel,
@@ -49,6 +51,8 @@ export function AttributeForm({
   busy: boolean;
   error?: string;
   serverErrors: Record<string, string>;
+  /** The inboxes of the company, for the scope of a required attribute (spec 0053). */
+  inboxes: { id: string; name: string }[];
   onCreate: (fields: NewAttribute) => void;
   onUpdate: (changes: AttributeChanges) => void;
   onCancel: () => void;
@@ -63,6 +67,10 @@ export function AttributeForm({
     editing ? editing.options.map((o) => ({ id: o.id, label: o.label })) : [{ id: '', label: '' }],
   );
   const [checked, setChecked] = useState(false);
+  const [required, setRequired] = useState(editing?.requiredToResolve ?? false);
+  const [scope, setScope] = useState<string[]>(editing?.resolveInboxIds ?? []);
+  const toggleInbox = (id: string, on: boolean) =>
+    setScope((list) => (on ? [...list, id] : list.filter((x) => x !== id)));
 
   const trimmed = options.map((o) => ({ ...o, label: o.label.trim() })).filter((o) => o.label !== '');
   const problems = {
@@ -81,6 +89,8 @@ export function AttributeForm({
         name: name.trim(),
         description: description.trim(),
         options: type === 'list' ? trimmed.map((o) => (o.id ? { id: o.id, label: o.label } : { label: o.label })) : [],
+        requiredToResolve: required,
+        resolveInboxIds: required ? scope : [],
       });
     } else {
       onCreate({
@@ -90,6 +100,8 @@ export function AttributeForm({
         type,
         description: description.trim(),
         options: type === 'list' ? trimmed.map((o) => o.label) : [],
+        requiredToResolve: model === 'conversation' && required,
+        resolveInboxIds: model === 'conversation' && required ? scope : [],
       });
     }
   };
@@ -183,6 +195,32 @@ export function AttributeForm({
           onChange={(e) => setDescription(e.target.value)}
         />
       </Field>
+      {model === 'conversation' ? (
+        <div className="flex flex-col gap-2">
+          <CheckboxField
+            id="attribute-required"
+            label={t('attributes.form.requiredToResolve')}
+            checked={required}
+            onCheckedChange={setRequired}
+          />
+          <p className="text-xs text-muted-foreground">{t('attributes.form.requiredHint')}</p>
+          {required && inboxes.length > 0 ? (
+            <fieldset className="flex flex-col gap-1 pl-6">
+              <legend className="text-sm">{t('attributes.form.requiredInboxes')}</legend>
+              <span className="text-xs text-muted-foreground">{t('attributes.form.requiredInboxesHint')}</span>
+              {inboxes.map((i) => (
+                <CheckboxField
+                  key={i.id}
+                  id={`attribute-required-${i.id}`}
+                  label={i.name}
+                  checked={scope.includes(i.id)}
+                  onCheckedChange={(on) => toggleInbox(i.id, on)}
+                />
+              ))}
+            </fieldset>
+          ) : null}
+        </div>
+      ) : null}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={onCancel}>
           {t('attributes.form.cancel')}

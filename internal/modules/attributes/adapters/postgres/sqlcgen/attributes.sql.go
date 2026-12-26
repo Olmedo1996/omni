@@ -29,7 +29,7 @@ func (q *Queries) CountDefinitions(ctx context.Context, arg CountDefinitionsPara
 }
 
 const definitionsOfModelForShare = `-- name: DefinitionsOfModelForShare :many
-SELECT id, tenant_id, model, key, name, type, description, options, version, created_at, updated_at FROM attribute_definitions
+SELECT id, tenant_id, model, key, name, type, description, options, version, created_at, updated_at, required_to_resolve, resolve_inbox_ids FROM attribute_definitions
 WHERE tenant_id = $1 AND model = $2
 ORDER BY key
 FOR SHARE
@@ -63,6 +63,8 @@ func (q *Queries) DefinitionsOfModelForShare(ctx context.Context, arg Definition
 			&i.Version,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.RequiredToResolve,
+			&i.ResolveInboxIds,
 		); err != nil {
 			return nil, err
 		}
@@ -109,7 +111,7 @@ func (q *Queries) ExistsKey(ctx context.Context, arg ExistsKeyParams) (bool, err
 }
 
 const getDefinition = `-- name: GetDefinition :one
-SELECT id, tenant_id, model, key, name, type, description, options, version, created_at, updated_at FROM attribute_definitions WHERE tenant_id = $1 AND id = $2
+SELECT id, tenant_id, model, key, name, type, description, options, version, created_at, updated_at, required_to_resolve, resolve_inbox_ids FROM attribute_definitions WHERE tenant_id = $1 AND id = $2
 `
 
 type GetDefinitionParams struct {
@@ -132,12 +134,14 @@ func (q *Queries) GetDefinition(ctx context.Context, arg GetDefinitionParams) (A
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.RequiredToResolve,
+		&i.ResolveInboxIds,
 	)
 	return i, err
 }
 
 const getDefinitionForUpdate = `-- name: GetDefinitionForUpdate :one
-SELECT id, tenant_id, model, key, name, type, description, options, version, created_at, updated_at FROM attribute_definitions WHERE tenant_id = $1 AND id = $2 FOR UPDATE
+SELECT id, tenant_id, model, key, name, type, description, options, version, created_at, updated_at, required_to_resolve, resolve_inbox_ids FROM attribute_definitions WHERE tenant_id = $1 AND id = $2 FOR UPDATE
 `
 
 type GetDefinitionForUpdateParams struct {
@@ -160,27 +164,33 @@ func (q *Queries) GetDefinitionForUpdate(ctx context.Context, arg GetDefinitionF
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.RequiredToResolve,
+		&i.ResolveInboxIds,
 	)
 	return i, err
 }
 
 const insertDefinition = `-- name: InsertDefinition :one
-INSERT INTO attribute_definitions (id, tenant_id, model, key, name, type, description, options, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
+INSERT INTO attribute_definitions (id, tenant_id, model, key, name, type, description, options, required_to_resolve,
+                                   resolve_inbox_ids, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9,
+        $10::uuid[], $11, $11)
 ON CONFLICT ON CONSTRAINT attribute_definitions_key DO NOTHING
-RETURNING id, tenant_id, model, key, name, type, description, options, version, created_at, updated_at
+RETURNING id, tenant_id, model, key, name, type, description, options, version, created_at, updated_at, required_to_resolve, resolve_inbox_ids
 `
 
 type InsertDefinitionParams struct {
-	ID          uuid.UUID
-	TenantID    uuid.UUID
-	Model       string
-	Key         string
-	Name        string
-	Type        string
-	Description string
-	Options     []byte
-	Now         time.Time
+	ID                uuid.UUID
+	TenantID          uuid.UUID
+	Model             string
+	Key               string
+	Name              string
+	Type              string
+	Description       string
+	Options           []byte
+	RequiredToResolve bool
+	ResolveInboxIds   []uuid.UUID
+	Now               time.Time
 }
 
 func (q *Queries) InsertDefinition(ctx context.Context, arg InsertDefinitionParams) (AttributeDefinition, error) {
@@ -193,6 +203,8 @@ func (q *Queries) InsertDefinition(ctx context.Context, arg InsertDefinitionPara
 		arg.Type,
 		arg.Description,
 		arg.Options,
+		arg.RequiredToResolve,
+		arg.ResolveInboxIds,
 		arg.Now,
 	)
 	var i AttributeDefinition
@@ -208,12 +220,14 @@ func (q *Queries) InsertDefinition(ctx context.Context, arg InsertDefinitionPara
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.RequiredToResolve,
+		&i.ResolveInboxIds,
 	)
 	return i, err
 }
 
 const listDefinitions = `-- name: ListDefinitions :many
-SELECT id, tenant_id, model, key, name, type, description, options, version, created_at, updated_at FROM attribute_definitions
+SELECT id, tenant_id, model, key, name, type, description, options, version, created_at, updated_at, required_to_resolve, resolve_inbox_ids FROM attribute_definitions
 WHERE tenant_id = $1 AND ($2::text IS NULL OR model = $2::text)
 ORDER BY model, lower(name), id
 `
@@ -244,6 +258,8 @@ func (q *Queries) ListDefinitions(ctx context.Context, arg ListDefinitionsParams
 			&i.Version,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.RequiredToResolve,
+			&i.ResolveInboxIds,
 		); err != nil {
 			return nil, err
 		}
@@ -257,19 +273,22 @@ func (q *Queries) ListDefinitions(ctx context.Context, arg ListDefinitionsParams
 
 const updateDefinition = `-- name: UpdateDefinition :one
 UPDATE attribute_definitions
-SET name = $1, description = $2, options = $3, version = version + 1, updated_at = $4
-WHERE tenant_id = $5 AND id = $6 AND version = $7
-RETURNING id, tenant_id, model, key, name, type, description, options, version, created_at, updated_at
+SET name = $1, description = $2, options = $3, required_to_resolve = $4,
+    resolve_inbox_ids = $5::uuid[], version = version + 1, updated_at = $6
+WHERE tenant_id = $7 AND id = $8 AND version = $9
+RETURNING id, tenant_id, model, key, name, type, description, options, version, created_at, updated_at, required_to_resolve, resolve_inbox_ids
 `
 
 type UpdateDefinitionParams struct {
-	Name        string
-	Description string
-	Options     []byte
-	Now         time.Time
-	TenantID    uuid.UUID
-	ID          uuid.UUID
-	Version     int32
+	Name              string
+	Description       string
+	Options           []byte
+	RequiredToResolve bool
+	ResolveInboxIds   []uuid.UUID
+	Now               time.Time
+	TenantID          uuid.UUID
+	ID                uuid.UUID
+	Version           int32
 }
 
 func (q *Queries) UpdateDefinition(ctx context.Context, arg UpdateDefinitionParams) (AttributeDefinition, error) {
@@ -277,6 +296,8 @@ func (q *Queries) UpdateDefinition(ctx context.Context, arg UpdateDefinitionPara
 		arg.Name,
 		arg.Description,
 		arg.Options,
+		arg.RequiredToResolve,
+		arg.ResolveInboxIds,
 		arg.Now,
 		arg.TenantID,
 		arg.ID,
@@ -295,6 +316,8 @@ func (q *Queries) UpdateDefinition(ctx context.Context, arg UpdateDefinitionPara
 		&i.Version,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.RequiredToResolve,
+		&i.ResolveInboxIds,
 	)
 	return i, err
 }

@@ -426,6 +426,7 @@ import type {
   ReportSummary,
   ReportTable,
   ResetPasswordRequest,
+  ResolveRequest,
   SSODiscoverRequest,
   SSORedirect,
   SSOTenantLogin,
@@ -1665,8 +1666,8 @@ export const getGetConversationMockHandler = (overrideResponse?: Conversation | 
   }, options)
 }
 
-export const getResolveConversationMockHandler = (overrideResponse?: Conversation | ((info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => Promise<Conversation> | Conversation), options?: RequestHandlerOptions) => {
-  return http.post<{ id: string }>('*/api/v1/conversations/:id/resolve', async (info: Parameters<HttpResponseResolver<{ id: string }>>[0]) => {
+export const getResolveConversationMockHandler = (overrideResponse?: Conversation | ((info: Parameters<HttpResponseResolver<{ id: string }, ResolveRequest>>[0]) => Promise<Conversation> | Conversation), options?: RequestHandlerOptions) => {
+  return http.post<{ id: string }, ResolveRequest>('*/api/v1/conversations/:id/resolve', async (info: Parameters<HttpResponseResolver<{ id: string }, ResolveRequest>>[0]) => {
 
 
     return HttpResponse.json(overrideResponse !== undefined

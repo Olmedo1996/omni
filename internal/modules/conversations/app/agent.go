@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/Olmedo1996/omni/internal/modules/conversations/domain"
+	"github.com/Olmedo1996/omni/internal/platform/customattrs"
 )
 
 // MaxPage and DefaultPage bound a list.
@@ -285,17 +286,24 @@ func (s *Service) Start(ctx context.Context, inbox, contact uuid.UUID) (v View, 
 	return v, created, err
 }
 
-// Resolve closes a conversation. version is the one the caller read (If-Match).
+// Resolve closes a conversation. version is the one the caller read (If-Match). A conversation
+// with a required attribute empty is not resolved (*customattrs.MissingError, spec 0053).
 func (s *Service) Resolve(ctx context.Context, id uuid.UUID, version int32) (View, error) {
-	return s.transition(ctx, id, version, domain.StatusResolved, domain.EventResolved)
+	return s.transition(ctx, id, version, domain.StatusResolved, domain.EventResolved, nil)
+}
+
+// ResolveWith stores the attribute values of r and then resolves, in one transaction (spec
+// 0053: the values the person filled in to be able to resolve).
+func (s *Service) ResolveWith(ctx context.Context, id uuid.UUID, version int32, r customattrs.Request) (View, error) {
+	return s.transition(ctx, id, version, domain.StatusResolved, domain.EventResolved, &r)
 }
 
 // Reopen brings a resolved conversation back to open.
 func (s *Service) Reopen(ctx context.Context, id uuid.UUID, version int32) (View, error) {
-	return s.transition(ctx, id, version, domain.StatusOpen, domain.EventReopened)
+	return s.transition(ctx, id, version, domain.StatusOpen, domain.EventReopened, nil)
 }
 
-func (s *Service) transition(ctx context.Context, id uuid.UUID, version int32, to domain.Status, kind string) (View, error) {
+func (s *Service) transition(ctx context.Context, id uuid.UUID, version int32, to domain.Status, kind string, attrs *customattrs.Request) (View, error) {
 	a, err := s.d.Auth.Write(ctx)
 	if err != nil {
 		return View{}, err
@@ -317,6 +325,19 @@ func (s *Service) transition(ctx context.Context, id uuid.UUID, version int32, t
 		}
 		if (to == domain.StatusResolved && !domain.CanResolve(c.Status)) || (to == domain.StatusOpen && !domain.CanReopen(c.Status)) {
 			return domain.ErrInvalidTransition
+		}
+		if to == domain.StatusResolved {
+			if attrs != nil && len(attrs.Set)+len(attrs.Unset) > 0 {
+				if s.d.Attributes == nil {
+					return errNoAttributes
+				}
+				if c, err = s.applyAttributes(ctx, a, c, *attrs); err != nil {
+					return err
+				}
+			}
+			if err := s.requireToResolve(ctx, a, c); err != nil {
+				return err
+			}
 		}
 		now := s.d.Clock.Now()
 		owner := c.AssigneeID

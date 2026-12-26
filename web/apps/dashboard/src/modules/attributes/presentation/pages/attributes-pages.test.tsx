@@ -119,6 +119,83 @@ describe('attributes settings (spec 0038 §9)', () => {
     });
   });
 
+  it('marks a conversation attribute as required to resolve in one inbox (spec 0053)', async () => {
+    let sent: unknown;
+    server.use(
+      http.get('*/api/v1/inboxes', () =>
+        HttpResponse.json({
+          items: [
+            {
+              id: '0193a6a4-0000-7000-8000-0000000b0001',
+              name: 'Soporte',
+              reply_policy: 'open',
+              reopen_window_days: 7,
+              sender_name_style: 'friendly',
+              business_name: null,
+              version: 1,
+              archived: false,
+              member_count: 1,
+              my_access: 'admin',
+              created_at: '2026-12-01T10:00:00Z',
+              connection: {
+                provider: 'telegram',
+                status: 'active',
+                external_id: '7100000001',
+                webhook_url: 'https://omni.example/webhooks/telegram/t1',
+              },
+            },
+            {
+              id: '0193a6a4-0000-7000-8000-0000000b0002',
+              name: 'Ventas',
+              reply_policy: 'open',
+              reopen_window_days: 7,
+              sender_name_style: 'friendly',
+              business_name: null,
+              version: 1,
+              archived: false,
+              member_count: 1,
+              my_access: 'admin',
+              created_at: '2026-12-01T10:00:00Z',
+              connection: {
+                provider: 'telegram',
+                status: 'active',
+                external_id: '7100000001',
+                webhook_url: 'https://omni.example/webhooks/telegram/t1',
+              },
+            },
+          ],
+        }),
+      ),
+      ...base(),
+      http.post('*/api/v1/attributes', async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json(
+          { ...ORDER, id: 'new', model: 'conversation', key: 'motivo', name: 'Motivo', required_to_resolve: true },
+          { status: 201 },
+        );
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/settings/attributes');
+    await user.click(await screen.findByRole('tab', { name: 'Conversaciones' }));
+    await user.click(screen.getByRole('button', { name: 'Nuevo atributo' }));
+    const panel = await screen.findByRole('dialog');
+    await user.type(within(panel).getByLabelText('Nombre visible'), 'Motivo');
+    await user.click(within(panel).getByLabelText('Obligatorio para resolver'));
+    await user.click(await within(panel).findByLabelText('Ventas'));
+    await user.click(within(panel).getByRole('button', { name: 'Crear atributo' }));
+    expect(await screen.findByText('Atributo creado.')).toBeInTheDocument();
+    expect(sent).toEqual({
+      model: 'conversation',
+      key: 'motivo',
+      name: 'Motivo',
+      type: 'text',
+      description: '',
+      required_to_resolve: true,
+      resolve_inbox_ids: ['0193a6a4-0000-7000-8000-0000000b0002'],
+    });
+  });
+
   it('says how many values a delete removes before it deletes', async () => {
     let deleted = '';
     server.use(

@@ -114,6 +114,10 @@ export function toDefinition(res: Res, d: unknown): AttributeDefinition {
     options: Array.isArray(d.options)
       ? d.options.filter(isRec).map((o) => ({ id: str(o.id), label: str(o.label) }))
       : [],
+    requiredToResolve: d.required_to_resolve === true,
+    resolveInboxIds: Array.isArray(d.resolve_inbox_ids)
+      ? d.resolve_inbox_ids.filter((x): x is string => typeof x === 'string')
+      : [],
     version: num(d.version),
   };
 }
@@ -150,6 +154,9 @@ export class HttpAttributesApiAdapter implements AttributesApiPort {
       type: f.type,
       description: f.description,
       ...(f.type === 'list' ? { options: f.options } : {}),
+      ...(f.model === 'conversation'
+        ? { required_to_resolve: f.requiredToResolve, resolve_inbox_ids: f.requiredToResolve ? f.resolveInboxIds : [] }
+        : {}),
     });
     ensure(res, 201);
     return toDefinition(res, res.data);
@@ -161,6 +168,8 @@ export class HttpAttributesApiAdapter implements AttributesApiPort {
       name: c.name,
       description: c.description,
       options: c.options.map((o) => (o.id ? { id: o.id, label: o.label } : { label: o.label })),
+      required_to_resolve: c.requiredToResolve,
+      resolve_inbox_ids: c.requiredToResolve ? c.resolveInboxIds : [],
     });
     ensure(res, 200);
     return toDefinition(res, res.data);
