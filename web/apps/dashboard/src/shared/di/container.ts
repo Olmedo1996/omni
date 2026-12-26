@@ -185,6 +185,7 @@ import {
   type ListMyTenants,
   type SwitchTenant,
 } from '@/modules/tenancy/application/use-cases/my-tenants';
+import type { RolesApiPort } from '@/modules/tenancy/ports/roles-api-port';
 import type { InvitationTokenStore, SessionPort } from '@/modules/tenancy/ports/session-port';
 import type { TenancyApiPort } from '@/modules/tenancy/ports/tenancy-api-port';
 import { lazyPort } from './lazy-port';
@@ -206,6 +207,8 @@ export interface Container {
   reports: ReportsApiPort;
   /** SLA policies, the SLA of a conversation and its report (spec 0034): plain calls. */
   sla: SlaApiPort;
+  /** Custom roles (spec 0056). */
+  roles: RolesApiPort;
   apiKeys: ApiKeysApiPort;
   /** The company audit log (spec 0050): plain reads, admins only. */
   audit: AuditApiPort;
@@ -330,6 +333,7 @@ export interface ContainerPorts {
   searchApi: SearchApiPort;
   reportsApi: ReportsApiPort;
   slaApi: SlaApiPort;
+  rolesApi: RolesApiPort;
   apiKeysApi: ApiKeysApiPort;
   auditApi: AuditApiPort;
   outgoingWebhooksApi: OutgoingWebhooksApiPort;
@@ -402,6 +406,11 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
     slaApi:
       overrides.slaApi ??
       lazyPort(() => import('@/modules/sla/adapters/http-sla-api-adapter').then((m) => new m.HttpSlaApiAdapter())),
+    rolesApi:
+      overrides.rolesApi ??
+      lazyPort(() =>
+        import('@/modules/tenancy/adapters/http-roles-api-adapter').then((m) => new m.HttpRolesApiAdapter()),
+      ),
     apiKeysApi:
       overrides.apiKeysApi ??
       lazyPort(() =>
@@ -496,6 +505,7 @@ export function createContainer(overrides: Partial<ContainerPorts> = {}): Contai
     search: ports.searchApi,
     reports: ports.reportsApi,
     sla: ports.slaApi,
+    roles: ports.rolesApi,
     apiKeys: ports.apiKeysApi,
     audit: ports.auditApi,
     outgoingWebhooks: ports.outgoingWebhooksApi,

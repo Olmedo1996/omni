@@ -22,7 +22,7 @@ import {
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useActiveTenant } from '@/modules/tenancy';
+import { useCan } from '@/modules/tenancy';
 import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
 import { useTranslateMessage } from '@/shared/i18n/message';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
@@ -58,8 +58,10 @@ export function KnowledgePage() {
   const when = useDateText();
   const translate = useTranslateMessage();
   useDocumentTitle('knowledge.title');
-  const role = useActiveTenant().data?.role;
-  const manage = role === 'admin' || role === 'supervisor';
+  const canManage = useCan('knowledge.manage');
+  // Turning on search by meaning is an AI setting: administrators only.
+  const isAdmin = useCan('ai.manage');
+  const manage = canManage;
   const [tab, setTab] = useState<Kind>('article');
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<Editing>(null);
@@ -127,7 +129,7 @@ export function KnowledgePage() {
       {list.data ? (
         <p className="text-sm text-muted-foreground">
           {list.data.semantic ? t('knowledge.semanticOn') : t('knowledge.semanticOff')}{' '}
-          {!list.data.semantic && role === 'admin' ? (
+          {!list.data.semantic && isAdmin ? (
             <Link to="/settings/ai" className="underline underline-offset-4">
               {t('knowledge.aiSettingsLink')}
             </Link>

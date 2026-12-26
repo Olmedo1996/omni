@@ -24,8 +24,10 @@ export function createEnsureActiveTenant(api: TenancyApiPort): EnsureActiveTenan
     const mine = await api.listMyTenants();
     const pick = pickTenant(mine);
     if (!pick) return null;
-    if (pick.id === mine.activeTenantId) return { id: pick.id, name: pick.name, role: pick.role };
-    return api.setActiveTenant(pick.id);
+    const extra = { permissions: pick.permissions, customRole: pick.customRole };
+    if (pick.id === mine.activeTenantId) return { id: pick.id, name: pick.name, role: pick.role, ...extra };
+    // The choice answers only the role: what the person may do comes from the list (spec 0056).
+    return { ...(await api.setActiveTenant(pick.id)), ...extra };
   };
 }
 

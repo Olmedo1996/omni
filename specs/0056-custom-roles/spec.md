@@ -106,3 +106,12 @@ Recomendaciones revisadas y aprobadas según la regla de trabajo de Diego («Con
 
 ## 15. Preguntas abiertas
 Ninguna.
+
+## 16. Notas de implementación (PR1)
+- Las rutas quedaron bajo `/api/v1/tenant/roles`, junto a los miembros. `DELETE` pide `version` y `move_to` en la query.
+- La lista no incluye los roles fijos (`builtin`): son tres y no cambian, así que la pantalla los muestra con sus textos. `GET /tenant/roles` devuelve además `grantable`, lo que un rol puede sumar, en el orden de la pantalla.
+- `Member` suma `custom_role` (`id`, `name`, `conversation_scope`) en vez de `custom_role_id` y `role_name`. `PATCH /tenant/members/{user_id}` acepta `role` o `custom_role_id`; con los dos o ninguno responde 422 `validation_failed`.
+- `GET /me/tenants` suma `custom_role` y `permissions`; `permissions` es opcional en el contrato para que un panel nuevo funcione con un servidor viejo (sin ella, el panel decide por el rol fijo).
+- Se suma el permiso `conversations.reassign`, que tenían admin y supervisor sin nombre propio.
+- El selector de miembros muestra el nombre del rol a medida; la descripción queda en la pantalla de roles.
+- El alcance se guarda (por defecto `all`) pero todavía no se aplica ni se elige en la pantalla: llega en el PR2.

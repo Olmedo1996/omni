@@ -12,7 +12,7 @@ import { PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useActiveTenant } from '@/modules/tenancy';
+import { useCan } from '@/modules/tenancy';
 import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
 import { useTranslateMessage } from '@/shared/i18n/message';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
@@ -29,8 +29,7 @@ const FILTERS: readonly ScopeFilter[] = ['all', 'shared', 'mine'];
 
 /** Whether the role manages the shared replies and macros (spec 0024 §15, question 1). */
 export function useCanManageShared(): boolean {
-  const role = useActiveTenant().data?.role;
-  return role === 'admin' || role === 'supervisor';
+  return useCan('replies.manage');
 }
 
 /** /settings/replies (spec 0024 §9): the replies of the company and the person's own. */

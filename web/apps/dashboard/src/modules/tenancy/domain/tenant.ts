@@ -1,3 +1,4 @@
+import type { CustomRoleRef } from './custom-role';
 import type { Role } from './role';
 
 export type Locale = 'es' | 'en';
@@ -8,6 +9,9 @@ export interface TenantSummary {
   name: string;
   role: Role;
   lastUsedAt: Date | null;
+  /** What the person may do there (spec 0056), with their custom role. */
+  permissions?: readonly string[];
+  customRole?: CustomRoleRef | null;
 }
 
 export interface MyTenants {
@@ -21,6 +25,9 @@ export interface ActiveTenant {
   id: string;
   name: string;
   role: Role;
+  /** Present when it came from the list of the person's companies (spec 0056). */
+  permissions?: readonly string[];
+  customRole?: CustomRoleRef | null;
 }
 
 /** General settings of the active company and the role of who asks. */

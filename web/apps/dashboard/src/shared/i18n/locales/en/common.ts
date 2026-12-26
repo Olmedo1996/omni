@@ -16,6 +16,7 @@ export const common = {
     inbox: 'Inbox',
     settings: 'Settings',
     company: 'Company',
+    roles: 'Roles',
     members: 'Members',
     inboxes: 'Inboxes',
     teams: 'Teams',

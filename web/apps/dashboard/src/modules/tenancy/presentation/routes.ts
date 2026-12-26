@@ -76,10 +76,16 @@ export function createTenancyRoutes({
     component: lazyRouteComponent(() => import('./pages/members-page'), 'MembersPage'),
   });
 
+  const rolesRoute = createRoute({
+    getParentRoute: () => tenantLayout,
+    path: '/settings/roles',
+    component: lazyRouteComponent(() => import('./pages/roles-page'), 'RolesPage'),
+  });
+
   return {
     public: [inviteRoute, setupRoute] as const,
     centred: [welcomeRoute] as const,
     tenantLayout,
-    tenantChildren: [generalRoute, membersRoute] as const,
+    tenantChildren: [generalRoute, membersRoute, rolesRoute] as const,
   };
 }

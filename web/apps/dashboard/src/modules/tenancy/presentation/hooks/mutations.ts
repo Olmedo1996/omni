@@ -3,10 +3,11 @@ import { useRouter } from '@tanstack/react-router';
 
 import { useContainer } from '@/shared/di/container-context';
 
+import type { CustomRoleInput, RoleChoice } from '../../domain/custom-role';
 import type { NewAccount, SetupInput } from '../../domain/member';
 import type { Role } from '../../domain/role';
 import type { NewTenant, SettingsChanges } from '../../domain/tenant';
-import { INVITATIONS_KEY, MEMBERS_KEY, SETTINGS_KEY } from './queries';
+import { INVITATIONS_KEY, MEMBERS_KEY, ROLES_KEY, SETTINGS_KEY } from './queries';
 
 /**
  * After the active company changes (switch, create, accept, leave) nothing cached may belong to
@@ -53,13 +54,52 @@ export function useChangeRole() {
   const c = useContainer();
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ userId, role }: { userId: string; role: Role }) => c.tenancy.changeRole(userId, role),
+    // A fixed role keeps its own call; a custom role goes through the roles port (spec 0056).
+    mutationFn: ({ userId, choice }: { userId: string; choice: RoleChoice }) =>
+      choice.kind === 'fixed' ? c.tenancy.changeRole(userId, choice.role) : c.roles.setMemberRole(userId, choice),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: MEMBERS_KEY });
       // My own role may have changed (what the pages show depends on it).
       void queryClient.invalidateQueries({ queryKey: ['tenancy', 'active'] });
       void queryClient.invalidateQueries({ queryKey: ['tenancy', 'mine'] });
+      void queryClient.invalidateQueries({ queryKey: ROLES_KEY });
     },
+  });
+}
+
+/** Spec 0056: what changes after a role is made, changed or deleted. */
+function useRolesChanged() {
+  const queryClient = useQueryClient();
+  return () => {
+    void queryClient.invalidateQueries({ queryKey: ROLES_KEY });
+    void queryClient.invalidateQueries({ queryKey: MEMBERS_KEY });
+    void queryClient.invalidateQueries({ queryKey: ['tenancy', 'active'] });
+  };
+}
+
+export function useCreateCustomRole() {
+  const c = useContainer();
+  const changed = useRolesChanged();
+  return useMutation({ mutationFn: (input: CustomRoleInput) => c.roles.create(input), onSuccess: changed });
+}
+
+export function useUpdateCustomRole() {
+  const c = useContainer();
+  const changed = useRolesChanged();
+  return useMutation({
+    mutationFn: ({ id, input, version }: { id: string; input: CustomRoleInput; version: number }) =>
+      c.roles.update(id, input, version),
+    onSettled: changed,
+  });
+}
+
+export function useDeleteCustomRole() {
+  const c = useContainer();
+  const changed = useRolesChanged();
+  return useMutation({
+    mutationFn: ({ id, version, moveTo }: { id: string; version: number; moveTo: RoleChoice }) =>
+      c.roles.remove(id, version, moveTo),
+    onSettled: changed,
   });
 }
 

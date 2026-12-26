@@ -25,7 +25,7 @@ import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useInboxes } from '@/modules/inboxes';
-import { useActiveTenant } from '@/modules/tenancy';
+import { useCan } from '@/modules/tenancy';
 import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
 import { useTranslateMessage } from '@/shared/i18n/message';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
@@ -64,8 +64,8 @@ const NO_CHAT = 'none';
 export function HelpCenterPage() {
   const { t } = useTranslation();
   useDocumentTitle('knowledge.help.title');
-  const role = useActiveTenant().data?.role;
-  const manage = role === 'admin' || role === 'supervisor';
+  const canManage = useCan('knowledge.manage');
+  const manage = canManage;
   const center = useHelpCenter();
   // Lives here: the form starts over with each saved version, and the notice must survive it.
   const [notice, setNotice] = useState('');

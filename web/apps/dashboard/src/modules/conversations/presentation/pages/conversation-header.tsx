@@ -25,7 +25,7 @@ import { ConversationFaqButton, ConversationSummaryButton } from '@/modules/ai';
 import { useCurrentUser } from '@/modules/identity';
 import { ConversationSlaMenu } from '@/modules/sla';
 import { useTeamMembers, useTeams } from '@/modules/teams';
-import { useActiveTenant, useCompanyMembers } from '@/modules/tenancy';
+import { useCan, useCompanyMembers } from '@/modules/tenancy';
 
 import { type Conversation, slaUrgency } from '../../domain/conversation';
 import { SlaChip } from '../components/sla-chip';
@@ -83,7 +83,8 @@ export function ConversationHeader({
   const resolved = c.status === 'resolved';
   const busy = claim.isPending || assign.isPending || resolve.isPending || stop.isPending || snooze.isPending;
   const snoozed = c.status === 'snoozed';
-  const role = useActiveTenant().data?.role;
+  const canManageKnowledge = useCan('knowledge.manage');
+  const canApplySla = useCan('sla.apply');
   const now = useMinuteClock();
   const urgency = resolved ? null : slaUrgency(c.sla, now);
 
@@ -141,16 +142,8 @@ export function ConversationHeader({
             })
           }
         />
-        <ConversationFaqButton
-          conversationId={c.id}
-          canCreate={resolved && (role === 'admin' || role === 'supervisor')}
-        />
-        <ConversationSlaMenu
-          conversationId={c.id}
-          sla={c.sla}
-          canApply={role === 'admin' || role === 'supervisor'}
-          resolved={resolved}
-        />
+        <ConversationFaqButton conversationId={c.id} canCreate={resolved && canManageKnowledge} />
+        <ConversationSlaMenu conversationId={c.id} sla={c.sla} canApply={canApplySla} resolved={resolved} />
         {c.assigneeId === null && !resolved ? (
           <Button type="button" size="sm" disabled={busy} onClick={() => claim.mutate()}>
             <UserCheckIcon aria-hidden="true" />
