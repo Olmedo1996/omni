@@ -17,9 +17,10 @@ FROM ai_readings WHERE tenant_id = @tenant_id AND attachment_id = @attachment_id
 
 -- name: ClaimReading :one
 -- Takes a pending reading for one attempt; nothing when another worker has it or it is done.
+-- A reading left running since before @stale belongs to a worker that stopped: it is taken again.
 UPDATE ai_readings SET status = 'running', attempt = attempt + 1, updated_at = @now
 WHERE id = (SELECT r.id FROM ai_readings r WHERE r.tenant_id = @tenant_id AND r.id = @id
-            AND r.status IN ('pending', 'running') FOR UPDATE SKIP LOCKED)
+            AND (r.status = 'pending' OR (r.status = 'running' AND r.updated_at < @stale)) FOR UPDATE SKIP LOCKED)
 RETURNING id, attachment_id, conversation_id, kind, status, reason, text, language, seconds, model_id, attempt,
           requested_by, created_at, updated_at;
 

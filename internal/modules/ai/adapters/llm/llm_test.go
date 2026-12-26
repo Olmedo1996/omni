@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -114,4 +115,25 @@ func TestRedirectsAreNotFollowed(t *testing.T) {
 	c := New(Options{AllowPrivate: true})
 	_, err := c.Models(context.Background(), app.Target{Kind: domain.KindOpenAI, BaseURL: srv.URL, Key: "k"})
 	assert.Equal(t, domain.ReasonBadResponse, reason(t, err))
+}
+
+func TestTranscribe(t *testing.T) {
+	fake := aitest.New()
+	srv := httptest.NewServer(fake)
+	defer srv.Close()
+	c := New(Options{AllowPrivate: true, Timeout: 5 * time.Second})
+	t0 := app.Target{Kind: domain.KindOpenAICompatible, BaseURL: srv.URL + "/v1", Key: aitest.Key, Model: "fake-whisper"}
+	body := strings.Repeat("a", 4500)
+
+	a, err := c.Transcribe(context.Background(), t0, app.AudioFile{Body: strings.NewReader(body), Filename: "nota.ogg", ContentType: "audio/ogg", Size: int64(len(body))})
+	require.NoError(t, err)
+	assert.Equal(t, "Transcripción: 4500 bytes", a.Text, "the whole file is sent as multipart")
+	assert.Equal(t, "es", a.Language)
+	assert.Equal(t, 2, a.AudioSeconds)
+	assert.True(t, a.Reported)
+
+	bad := t0
+	bad.Key = "sk-wrong"
+	_, err = c.Transcribe(context.Background(), bad, app.AudioFile{Body: strings.NewReader("x"), Filename: "n.ogg", ContentType: "audio/ogg", Size: 1})
+	assert.Equal(t, domain.ReasonInvalidKey, reason(t, err))
 }

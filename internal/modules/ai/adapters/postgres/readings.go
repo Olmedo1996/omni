@@ -56,7 +56,7 @@ func (Repo) GetReading(ctx context.Context, tenant, attachment uuid.UUID, kind d
 // ClaimReading implements app.ReadingRepository.
 func (Repo) ClaimReading(ctx context.Context, tenant, id uuid.UUID, now time.Time) (domain.Reading, bool, error) {
 	r, err := run(ctx, "claim reading", func(ctx context.Context, q *sqlcgen.Queries) (domain.Reading, error) {
-		r, err := q.ClaimReading(ctx, sqlcgen.ClaimReadingParams{Now: now, TenantID: tenant, ID: id})
+		r, err := q.ClaimReading(ctx, sqlcgen.ClaimReadingParams{Now: now, TenantID: tenant, ID: id, Stale: now.Add(-domain.ReadingStaleAfter)})
 		if err != nil {
 			return domain.Reading{}, err
 		}

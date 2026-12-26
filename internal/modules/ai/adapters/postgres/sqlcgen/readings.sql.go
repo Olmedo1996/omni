@@ -15,7 +15,7 @@ import (
 const claimReading = `-- name: ClaimReading :one
 UPDATE ai_readings SET status = 'running', attempt = attempt + 1, updated_at = $1
 WHERE id = (SELECT r.id FROM ai_readings r WHERE r.tenant_id = $2 AND r.id = $3
-            AND r.status IN ('pending', 'running') FOR UPDATE SKIP LOCKED)
+            AND (r.status = 'pending' OR (r.status = 'running' AND r.updated_at < $4)) FOR UPDATE SKIP LOCKED)
 RETURNING id, attachment_id, conversation_id, kind, status, reason, text, language, seconds, model_id, attempt,
           requested_by, created_at, updated_at
 `
@@ -24,6 +24,7 @@ type ClaimReadingParams struct {
 	Now      time.Time
 	TenantID uuid.UUID
 	ID       uuid.UUID
+	Stale    time.Time
 }
 
 type ClaimReadingRow struct {
@@ -44,8 +45,14 @@ type ClaimReadingRow struct {
 }
 
 // Takes a pending reading for one attempt; nothing when another worker has it or it is done.
+// A reading left running since before @stale belongs to a worker that stopped: it is taken again.
 func (q *Queries) ClaimReading(ctx context.Context, arg ClaimReadingParams) (ClaimReadingRow, error) {
-	row := q.db.QueryRow(ctx, claimReading, arg.Now, arg.TenantID, arg.ID)
+	row := q.db.QueryRow(ctx, claimReading,
+		arg.Now,
+		arg.TenantID,
+		arg.ID,
+		arg.Stale,
+	)
 	var i ClaimReadingRow
 	err := row.Scan(
 		&i.ID,

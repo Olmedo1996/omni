@@ -175,13 +175,13 @@ func (ReadArgs) Kind() string { return "ai.read_file" }
 // TenantID is the company of the file.
 func (a ReadArgs) TenantID() uuid.UUID { return a.Tenant }
 
-// InsertOpts keeps one job per reading while it waits or runs; a reading asked again after it
-// failed queues a new one. Each attempt is one of the reading's own attempts.
+// InsertOpts asks River for no uniqueness: a job is queued only when the reading turns
+// pending (QueueReading returns no row otherwise), and a reading asked again after it failed
+// must queue a new job even while River has not yet recorded the last one as done. Two jobs
+// of one reading never both read it: the claim takes it once. Each attempt is one of the
+// reading's own attempts.
 func (ReadArgs) InsertOpts() river.InsertOpts {
-	return river.InsertOpts{MaxAttempts: domain.ReadingAttempts + 1, UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: []rivertype.JobState{
-		rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRunning,
-		rivertype.JobStateScheduled, rivertype.JobStateRetryable,
-	}}}
+	return river.InsertOpts{MaxAttempts: domain.ReadingAttempts + 1}
 }
 
 // ReadingEnqueuer queues the readings (app.ReadingJobs).

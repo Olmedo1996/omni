@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"errors"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -53,6 +54,9 @@ const (
 	// ReadingAttempts is how many times a failure of the provider is tried before the reading
 	// fails.
 	ReadingAttempts = 3
+	// ReadingStaleAfter is when a reading left running belongs to a worker that stopped and
+	// may be taken again: longer than the job's own timeout.
+	ReadingStaleAfter = 10 * time.Minute
 )
 
 // Reading is what the AI read from one file, and where it stands.
@@ -105,14 +109,14 @@ func ReadingReason(err error) string {
 	switch {
 	case err == nil:
 		return ""
-	case err == ErrDisabled:
+	case errors.Is(err, ErrDisabled):
 		return ReadingDisabled
-	case err == ErrNotConfigured:
+	case errors.Is(err, ErrNotConfigured):
 		return ReadingNotConfigured
-	case err == ErrBudgetReached:
+	case errors.Is(err, ErrBudgetReached):
 		return ReadingBudget
 	}
-	if pe, ok := err.(*ProviderError); ok {
+	if pe := (*ProviderError)(nil); errors.As(err, &pe) {
 		return pe.Reason
 	}
 	return ""
