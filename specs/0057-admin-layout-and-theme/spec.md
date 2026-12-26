@@ -131,3 +131,10 @@ Recomendaciones revisadas y aprobadas según la regla de trabajo de Diego («Con
 - El panel genera desde el color, con el mismo tono en OKLCH, el primario oscuro, el anillo, el acento, el secundario y el fondo de la bandeja (`domain/appearance.ts`, con test). El tamaño de letra cambia el `font-size` de la raíz (15, 16 o 17 px) y todo lo que está en rem lo sigue.
 - La hoja de estilo de la empresa se guarda en el navegador y se pone en `main.tsx` antes del primer dibujo; `CompanyThemeSlot` en el shell la cambia por la actual de la API.
 - La vista previa aplica las variables solo a su bloque; nada cambia hasta guardar.
+
+## 18. Notas de implementación (PR3)
+- Las tres imágenes van en la fila de la empresa (`bytea` en `tenants`, como el logo del centro de ayuda), no en el almacenamiento de archivos: son pocas y chicas (512 KB cada una) y así no dependen de S3.
+- Se reconocen por sus primeros bytes (PNG, JPEG o WebP); SVG nunca. No se miden las dimensiones: el panel las muestra con un alto máximo y `object-contain`.
+- `images_version` cambia con cada imagen y va en la dirección (`?v=`), así se guardan en caché un año sin quedar viejas. Cambiar una imagen no toca la versión de los colores, así el formulario no pierde lo que se estaba editando.
+- Rutas: `GET`, `POST` y `DELETE /api/v1/tenant/appearance/images/{kind}` (`POST` en vez de `PUT`, como el logo del centro de ayuda). La apariencia suma `logo_light_url`, `logo_dark_url` y `favicon_url`.
+- El logo va arriba de la columna del menú, el del tema en uso o el único que haya; el favicon de la empresa reemplaza el de Omni mientras está abierto su panel.

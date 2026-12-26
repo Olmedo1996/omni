@@ -201,6 +201,8 @@ paths:
     $ref: "./paths/tenancy.yaml#/memberMFAReset"
   /api/v1/tenant/appearance:
     $ref: "./paths/tenancy.yaml#/appearance"
+  /api/v1/tenant/appearance/images/{kind}:
+    $ref: "./paths/tenancy.yaml#/appearanceImage"
   /api/v1/tenant/roles:
     $ref: "./paths/tenancy.yaml#/roles"
   /api/v1/tenant/roles/{role_id}:

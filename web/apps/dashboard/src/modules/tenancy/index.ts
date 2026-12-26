@@ -4,7 +4,7 @@ export { hasPermission } from './domain/custom-role';
 export { ActiveTenantChangedError, NoActiveTenantError } from './domain/errors';
 export type { Member as CompanyMember } from './domain/member';
 export type { ActiveTenant } from './domain/tenant';
-export { applyStoredAppearance, CompanyThemeSlot } from './presentation/company-theme';
+export { applyStoredAppearance, CompanyLogoSlot, CompanyThemeSlot } from './presentation/company-theme';
 export {
   useActiveTenant,
   useCan,

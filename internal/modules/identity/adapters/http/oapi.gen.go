@@ -30,6 +30,27 @@ func (e AcceptedStatus) Valid() bool {
 	}
 }
 
+// Defines values for AppearanceImageKind.
+const (
+	Favicon   AppearanceImageKind = "favicon"
+	LogoDark  AppearanceImageKind = "logo_dark"
+	LogoLight AppearanceImageKind = "logo_light"
+)
+
+// Valid indicates whether the value is a known member of the AppearanceImageKind enum.
+func (e AppearanceImageKind) Valid() bool {
+	switch e {
+	case Favicon:
+		return true
+	case LogoDark:
+		return true
+	case LogoLight:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Locale.
 const (
 	En Locale = "en"
@@ -80,6 +101,9 @@ type AddPasskeyRequest struct {
 	Name       *string        `json:"name,omitempty"`
 	Token      string         `json:"token"`
 }
+
+// AppearanceImageKind defines model for AppearanceImageKind.
+type AppearanceImageKind string
 
 // BackupCodes defines model for BackupCodes.
 type BackupCodes struct {

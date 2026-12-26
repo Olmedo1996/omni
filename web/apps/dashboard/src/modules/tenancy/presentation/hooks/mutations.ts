@@ -3,7 +3,7 @@ import { useRouter } from '@tanstack/react-router';
 
 import { useContainer } from '@/shared/di/container-context';
 
-import type { Appearance } from '../../domain/appearance';
+import type { ImageKind, Look } from '../../domain/appearance';
 import type { CustomRoleInput, RoleChoice } from '../../domain/custom-role';
 import type { NewAccount, SetupInput } from '../../domain/member';
 import type { Role } from '../../domain/role';
@@ -185,9 +185,18 @@ export function useUpdateAppearance() {
   const c = useContainer();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ look, version }: { look: Omit<Appearance, 'version'>; version: number }) =>
-      c.appearance.update(look, version),
+    mutationFn: ({ look, version }: { look: Look; version: number }) => c.appearance.update(look, version),
     onSuccess: (a) => qc.setQueryData(APPEARANCE_KEY, a),
     onError: () => qc.invalidateQueries({ queryKey: APPEARANCE_KEY }),
+  });
+}
+
+/** Puts or removes one image of the company's look; its version stays, so the form keeps its edits. */
+export function useSetAppearanceImage() {
+  const c = useContainer();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ kind, file }: { kind: ImageKind; file: File | null }) => c.appearance.setImage(kind, file),
+    onSuccess: (a) => qc.setQueryData(APPEARANCE_KEY, a),
   });
 }

@@ -53,7 +53,13 @@ import { ViewsNavSlot } from '@/modules/attributes';
 import { UserMenuSlot } from '@/modules/identity';
 import { NotificationBellSlot } from '@/modules/notifications';
 import { TeamsNavSlot } from '@/modules/teams';
-import { CompanyThemeSlot, hasPermission, TenantSwitcherSlot, useActiveTenant } from '@/modules/tenancy';
+import {
+  CompanyLogoSlot,
+  CompanyThemeSlot,
+  hasPermission,
+  TenantSwitcherSlot,
+  useActiveTenant,
+} from '@/modules/tenancy';
 import { useSidebarOpen } from '@/shared/preferences/sidebar';
 
 import {
@@ -224,6 +230,8 @@ function AppSidebar() {
         </div>
         <div className="flex min-w-0 flex-1 flex-col group-data-[collapsible=icon]:hidden">
           <SidebarHeader>
+            {/* The company's own logo, when it has one (spec 0057). */}
+            <CompanyLogoSlot />
             <TenantSwitcherSlot />
           </SidebarHeader>
           <SidebarContent>

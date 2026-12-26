@@ -1,5 +1,5 @@
 import { getGetMeMockHandler } from '@omni/api-client/msw';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { setupServer } from 'msw/node';
@@ -16,7 +16,16 @@ const ME = {
   email_verified: true,
 };
 const ACME = '0193a6a4-0000-7000-8000-00000000ac00';
-const LOOK = { primary_color: null, radius: 'medium', font_size: 'normal', version: 1 };
+const LOOK = {
+  primary_color: null,
+  radius: 'medium',
+  font_size: 'normal',
+  version: 1,
+  logo_light_url: null,
+  logo_dark_url: null,
+  favicon_url: null,
+};
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 function as(role: 'admin' | 'agent') {
   return [
@@ -95,6 +104,48 @@ describe('/settings/appearance (spec 0057)', () => {
       within(screen.getByRole('group', { name: 'Vista previa' })).getByText('Botón principal'),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Color de Omni' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('sends a logo, shows it in the menu and takes it off', async () => {
+    let current: Record<string, unknown> = { ...LOOK };
+    let sent: string | null = null;
+    server.use(
+      ...as('admin'),
+      http.get('*/api/v1/tenant/appearance', () => HttpResponse.json(current)),
+      http.post('*/api/v1/tenant/appearance/images/logo_light', async ({ request }) => {
+        sent = request.headers.get('content-type');
+        current = { ...LOOK, logo_light_url: '/api/v1/tenant/appearance/images/logo_light?v=2' };
+        return HttpResponse.json(current);
+      }),
+      http.delete('*/api/v1/tenant/appearance/images/logo_light', () => {
+        current = { ...LOOK };
+        return HttpResponse.json(current);
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/settings/appearance');
+    const input = await screen.findByLabelText('Logo para fondo claro');
+    await user.upload(input, new File([PNG], 'logo.png', { type: 'image/png' }));
+    await waitFor(() => expect(sent).toMatch(/^multipart\/form-data/));
+    expect(await screen.findByRole('img', { name: 'Logo para fondo claro actual' })).toHaveAttribute(
+      'src',
+      '/api/v1/tenant/appearance/images/logo_light?v=2',
+    );
+    await waitFor(() =>
+      expect(document.querySelector('[data-slot="sidebar-header"] img')).toHaveAttribute(
+        'src',
+        '/api/v1/tenant/appearance/images/logo_light?v=2',
+      ),
+    );
+
+    // Not an image it takes: nothing is sent.
+    sent = null;
+    fireEvent.change(input, { target: { files: [new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' })] } });
+    expect(await screen.findByText('Elige una imagen PNG, JPEG o WebP.')).toBeInTheDocument();
+    expect(sent).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Quitar el Logo para fondo claro' }));
+    await waitFor(() => expect(document.querySelector('[data-slot="sidebar-header"] img')).toBeNull());
   });
 
   it('is for admins: an agent has no entry and sees it is theirs to change', async () => {

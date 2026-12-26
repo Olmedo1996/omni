@@ -4523,6 +4523,21 @@ export const UiFontSize = {
 
 export interface TenantAppearance {
   /**
+     * Where the logo for light backgrounds is served (spec 0057 part 3); null without one.
+     * @nullable
+     */
+  logo_light_url: string | null;
+  /**
+     * Where the logo for dark backgrounds is served; null without one.
+     * @nullable
+     */
+  logo_dark_url: string | null;
+  /**
+     * Where the favicon is served; null without one.
+     * @nullable
+     */
+  favicon_url: string | null;
+  /**
      * The primary colour as `#rrggbb`; null is Omni's own.
      * @nullable
      * @pattern ^#[0-9a-f]{6}$
@@ -4546,6 +4561,15 @@ export interface UpdateTenantAppearanceRequest {
   font_size: UiFontSize;
   version: number;
 }
+
+export type AppearanceImageKind = typeof AppearanceImageKind[keyof typeof AppearanceImageKind];
+
+
+export const AppearanceImageKind = {
+  logo_light: 'logo_light',
+  logo_dark: 'logo_dark',
+  favicon: 'favicon',
+} as const;
 
 /**
  * New credentials for the same account of an active connection. The webhook URL does not change.
@@ -5698,6 +5722,14 @@ export type AuditTargetIDParameter = string;
 export type AuditFromParameter = string;
 
 export type AuditToParameter = string;
+
+export type GetTenantAppearanceImageParams = {
+  v?: number;
+};
+
+export type UploadTenantAppearanceImageBody = {
+  file: Blob | File;
+};
 
 export type DeleteCustomRoleParams = {
   version: number;

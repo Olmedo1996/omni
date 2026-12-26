@@ -17,6 +17,27 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AppearanceImageKind.
+const (
+	Favicon   AppearanceImageKind = "favicon"
+	LogoDark  AppearanceImageKind = "logo_dark"
+	LogoLight AppearanceImageKind = "logo_light"
+)
+
+// Valid indicates whether the value is a known member of the AppearanceImageKind enum.
+func (e AppearanceImageKind) Valid() bool {
+	switch e {
+	case Favicon:
+		return true
+	case LogoDark:
+		return true
+	case LogoLight:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ConnectionCredentialsState.
 const (
 	ConnectionCredentialsStateInvalid ConnectionCredentialsState = "invalid"
@@ -327,6 +348,9 @@ func (e WebhookRegistrationState) Valid() bool {
 type AddInboxMembersRequest struct {
 	UserIds []openapi_types.UUID `json:"user_ids"`
 }
+
+// AppearanceImageKind defines model for AppearanceImageKind.
+type AppearanceImageKind string
 
 // Connection The account an inbox listens on. Everybody who sees the inbox gets provider and status.
 // Only people with inboxes.manage also get the other fields. webhook_url is only in

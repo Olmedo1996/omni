@@ -1134,6 +1134,13 @@ type Tenant struct {
 	UiRadius          string
 	UiFontSize        string
 	AppearanceVersion int32
+	LogoLight         []byte
+	LogoLightType     *string
+	LogoDark          []byte
+	LogoDarkType      *string
+	Favicon           []byte
+	FaviconType       *string
+	ImagesVersion     int32
 }
 
 type TenantAuthDomain struct {

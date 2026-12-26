@@ -25,6 +25,8 @@ func TestTenantOperations_WithoutSessionOrCompany(t *testing.T) {
 		{http.MethodPatch, "/api/v1/tenant", `{"name":"X","version":1}`},
 		{http.MethodGet, "/api/v1/tenant/appearance", ""},
 		{http.MethodPut, "/api/v1/tenant/appearance", `{"radius":"round","font_size":"large","version":1}`},
+		{http.MethodGet, "/api/v1/tenant/appearance/images/favicon", ""},
+		{http.MethodDelete, "/api/v1/tenant/appearance/images/favicon", ""},
 		{http.MethodGet, "/api/v1/tenant/members", ""},
 		{http.MethodPatch, "/api/v1/tenant/members/" + other, `{"role":"agent"}`},
 		{http.MethodDelete, "/api/v1/tenant/members/" + other, ""},

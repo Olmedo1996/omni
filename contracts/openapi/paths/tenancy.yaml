@@ -220,6 +220,111 @@ appearance:
         $ref: ../responses/errors.yaml#/TooManyRequests
       '503':
         $ref: ../responses/errors.yaml#/ServiceUnavailable
+appearanceImage:
+  parameters:
+  - name: kind
+    in: path
+    required: true
+    schema:
+      $ref: ../schemas/tenancy.yaml#/AppearanceImageKind
+  get:
+    operationId: getTenantAppearanceImage
+    summary: One image of the company appearance
+    description: >-
+      The logo for light backgrounds, the logo for dark ones or the favicon of the active company
+      (spec 0057 part 3), with its detected type. Every member reads it. The address carries
+      ?v=<images_version>, so it may be cached for long. Permission tenant.read.
+    tags:
+    - tenancy
+    parameters:
+    - name: v
+      in: query
+      required: false
+      schema:
+        type: integer
+    responses:
+      '200':
+        description: The image.
+        headers:
+          Cache-Control:
+            schema:
+              type: string
+        content:
+          image/*:
+            schema:
+              type: string
+              format: binary
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+  post:
+    operationId: uploadTenantAppearanceImage
+    summary: Set one image of the company appearance
+    description: >-
+      Requires X-CSRF-Token and tenant.update. Multipart form: file, a PNG, JPEG or WebP up to
+      512 KB, told by its bytes (never SVG).
+    tags:
+    - tenancy
+    requestBody:
+      required: true
+      content:
+        multipart/form-data:
+          schema:
+            type: object
+            required: [file]
+            properties:
+              file:
+                type: string
+                format: binary
+    responses:
+      '200':
+        description: The appearance.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/tenancy.yaml#/TenantAppearance
+      '400':
+        description: The body is not multipart/form-data with a part named file (code bad_request).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '413':
+        description: The body is larger than an image allows (payload_too_large).
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        description: 'Invalid fields (validation_failed): file not_image or too_long.'
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+  delete:
+    operationId: deleteTenantAppearanceImage
+    summary: Remove one image of the company appearance
+    description: Requires X-CSRF-Token and tenant.update.
+    tags:
+    - tenancy
+    responses:
+      '200':
+        description: The appearance.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/tenancy.yaml#/TenantAppearance
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
 members:
   get:
     operationId: listMembers

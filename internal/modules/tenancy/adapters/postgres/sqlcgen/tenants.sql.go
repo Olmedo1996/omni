@@ -40,7 +40,9 @@ func (q *Queries) GetTenant(ctx context.Context, id uuid.UUID) (GetTenantRow, er
 }
 
 const getTenantAppearance = `-- name: GetTenantAppearance :one
-SELECT primary_color, ui_radius, ui_font_size, appearance_version
+SELECT primary_color, ui_radius, ui_font_size, appearance_version,
+       (logo_light IS NOT NULL)::bool AS has_logo_light, (logo_dark IS NOT NULL)::bool AS has_logo_dark,
+       (favicon IS NOT NULL)::bool AS has_favicon, images_version
 FROM tenants
 WHERE id = $1
 `
@@ -50,9 +52,13 @@ type GetTenantAppearanceRow struct {
 	UiRadius          string
 	UiFontSize        string
 	AppearanceVersion int32
+	HasLogoLight      bool
+	HasLogoDark       bool
+	HasFavicon        bool
+	ImagesVersion     int32
 }
 
-// Spec 0057: the company's look.
+// Spec 0057: the company's look, and which images it has (not the images).
 func (q *Queries) GetTenantAppearance(ctx context.Context, id uuid.UUID) (GetTenantAppearanceRow, error) {
 	row := q.db.QueryRow(ctx, getTenantAppearance, id)
 	var i GetTenantAppearanceRow
@@ -61,7 +67,36 @@ func (q *Queries) GetTenantAppearance(ctx context.Context, id uuid.UUID) (GetTen
 		&i.UiRadius,
 		&i.UiFontSize,
 		&i.AppearanceVersion,
+		&i.HasLogoLight,
+		&i.HasLogoDark,
+		&i.HasFavicon,
+		&i.ImagesVersion,
 	)
+	return i, err
+}
+
+const getTenantImage = `-- name: GetTenantImage :one
+SELECT (CASE $1::text WHEN 'logo_light' THEN logo_light WHEN 'logo_dark' THEN logo_dark ELSE favicon END)::bytea AS data,
+       COALESCE(CASE $1::text WHEN 'logo_light' THEN logo_light_type WHEN 'logo_dark' THEN logo_dark_type ELSE favicon_type END, '')::text AS content_type
+FROM tenants
+WHERE id = $2
+`
+
+type GetTenantImageParams struct {
+	Kind string
+	ID   uuid.UUID
+}
+
+type GetTenantImageRow struct {
+	Data        []byte
+	ContentType string
+}
+
+// One image of the company: logo_light, logo_dark or favicon. Null data: it has none.
+func (q *Queries) GetTenantImage(ctx context.Context, arg GetTenantImageParams) (GetTenantImageRow, error) {
+	row := q.db.QueryRow(ctx, getTenantImage, arg.Kind, arg.ID)
+	var i GetTenantImageRow
+	err := row.Scan(&i.Data, &i.ContentType)
 	return i, err
 }
 
@@ -106,6 +141,41 @@ func (q *Queries) LockTenant(ctx context.Context, id uuid.UUID) (uuid.UUID, erro
 	var id_2 uuid.UUID
 	err := row.Scan(&id_2)
 	return id_2, err
+}
+
+const setTenantImage = `-- name: SetTenantImage :execrows
+UPDATE tenants
+SET logo_light      = CASE WHEN $1::text = 'logo_light' THEN $2::bytea ELSE logo_light END,
+    logo_light_type = CASE WHEN $1::text = 'logo_light' THEN $3::text ELSE logo_light_type END,
+    logo_dark       = CASE WHEN $1::text = 'logo_dark' THEN $2::bytea ELSE logo_dark END,
+    logo_dark_type  = CASE WHEN $1::text = 'logo_dark' THEN $3::text ELSE logo_dark_type END,
+    favicon         = CASE WHEN $1::text = 'favicon' THEN $2::bytea ELSE favicon END,
+    favicon_type    = CASE WHEN $1::text = 'favicon' THEN $3::text ELSE favicon_type END,
+    images_version  = images_version + 1, updated_at = $4::timestamptz
+WHERE id = $5
+`
+
+type SetTenantImageParams struct {
+	Kind        string
+	Data        []byte
+	ContentType *string
+	Now         time.Time
+	ID          uuid.UUID
+}
+
+// Puts or (with null data) removes one image, and renews the images' addresses.
+func (q *Queries) SetTenantImage(ctx context.Context, arg SetTenantImageParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setTenantImage,
+		arg.Kind,
+		arg.Data,
+		arg.ContentType,
+		arg.Now,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const updateTenant = `-- name: UpdateTenant :one
@@ -159,7 +229,9 @@ UPDATE tenants
 SET primary_color = $1, ui_radius = $2, ui_font_size = $3,
     appearance_version = appearance_version + 1, updated_at = $4::timestamptz
 WHERE id = $5 AND appearance_version = $6
-RETURNING primary_color, ui_radius, ui_font_size, appearance_version
+RETURNING primary_color, ui_radius, ui_font_size, appearance_version,
+          (logo_light IS NOT NULL)::bool AS has_logo_light, (logo_dark IS NOT NULL)::bool AS has_logo_dark,
+          (favicon IS NOT NULL)::bool AS has_favicon, images_version
 `
 
 type UpdateTenantAppearanceParams struct {
@@ -176,6 +248,10 @@ type UpdateTenantAppearanceRow struct {
 	UiRadius          string
 	UiFontSize        string
 	AppearanceVersion int32
+	HasLogoLight      bool
+	HasLogoDark       bool
+	HasFavicon        bool
+	ImagesVersion     int32
 }
 
 // Optimistic concurrency: no row when the look changed since the client read it.
@@ -194,6 +270,10 @@ func (q *Queries) UpdateTenantAppearance(ctx context.Context, arg UpdateTenantAp
 		&i.UiRadius,
 		&i.UiFontSize,
 		&i.AppearanceVersion,
+		&i.HasLogoLight,
+		&i.HasLogoDark,
+		&i.HasFavicon,
+		&i.ImagesVersion,
 	)
 	return i, err
 }

@@ -36,6 +36,27 @@ func (e APIKeyState) Valid() bool {
 	}
 }
 
+// Defines values for AppearanceImageKind.
+const (
+	Favicon   AppearanceImageKind = "favicon"
+	LogoDark  AppearanceImageKind = "logo_dark"
+	LogoLight AppearanceImageKind = "logo_light"
+)
+
+// Valid indicates whether the value is a known member of the AppearanceImageKind enum.
+func (e AppearanceImageKind) Valid() bool {
+	switch e {
+	case Favicon:
+		return true
+	case LogoDark:
+		return true
+	case LogoLight:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CreateAPIKeyRequestExpiresInDays.
 const (
 	N0   CreateAPIKeyRequestExpiresInDays = 0
@@ -87,6 +108,9 @@ type APIKeyList struct {
 	// Items Active and expired keys, and the keys revoked in the last 30 days, newest first.
 	Items []APIKey `json:"items"`
 }
+
+// AppearanceImageKind defines model for AppearanceImageKind.
+type AppearanceImageKind string
 
 // CreateAPIKeyRequest defines model for CreateAPIKeyRequest.
 type CreateAPIKeyRequest struct {

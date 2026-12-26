@@ -12,9 +12,29 @@ export interface Appearance {
   radius: Radius;
   fontSize: FontSize;
   version: number;
+  /** Where each image is served, or null without one (part 3). Not part of a save. */
+  images?: Images;
 }
 
-export const DEFAULT_APPEARANCE: Omit<Appearance, 'version'> = {
+export const IMAGE_KINDS = ['logo_light', 'logo_dark', 'favicon'] as const;
+export type ImageKind = (typeof IMAGE_KINDS)[number];
+export type Images = Record<ImageKind, string | null>;
+export const NO_IMAGES: Images = { logo_light: null, logo_dark: null, favicon: null };
+
+/** The largest image the server takes, and the types it takes (never SVG). */
+export const MAX_IMAGE_BYTES = 512 * 1024;
+export const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const;
+
+/** The logo for the theme in use: the other one when only that one exists. */
+export function logoFor(images: Images | undefined, dark: boolean): string | null {
+  if (!images) return null;
+  return dark ? (images.logo_dark ?? images.logo_light) : (images.logo_light ?? images.logo_dark);
+}
+
+/** What a save of the look carries. */
+export type Look = Pick<Appearance, 'primaryColor' | 'radius' | 'fontSize'>;
+
+export const DEFAULT_APPEARANCE: Look = {
   primaryColor: null,
   radius: 'medium',
   fontSize: 'normal',
@@ -72,7 +92,7 @@ const ok = (l: number, c: number, h: number) => `oklch(${l.toFixed(3)} ${c.toFix
 export type Vars = Record<`--${string}`, string>;
 
 /** The CSS variables of a look, for the light and the dark theme. Empty for Omni's own. */
-export function themeVars(a: Omit<Appearance, 'version'>): { light: Vars; dark: Vars } {
+export function themeVars(a: Look): { light: Vars; dark: Vars } {
   const light: Vars = {};
   const dark: Vars = {};
   if (a.radius !== 'medium') light['--radius'] = RADIUS_REM[a.radius];
@@ -109,7 +129,7 @@ const block = (selector: string, vars: Vars) => {
 };
 
 /** The style sheet of a look: nothing for Omni's own, so its tokens stay as they are. */
-export function themeCss(a: Omit<Appearance, 'version'>): string {
+export function themeCss(a: Look): string {
   const { light, dark } = themeVars(a);
   const root = a.fontSize === 'normal' ? '' : `html{font-size:${ROOT_SIZE[a.fontSize]};}`;
   return root + block(':root', light) + block('.dark', dark);

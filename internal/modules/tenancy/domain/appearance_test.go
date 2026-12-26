@@ -29,3 +29,12 @@ func TestNormalizeAppearance(t *testing.T) {
 		{Field: "font_size", Code: domain.CodeInvalidFontSize},
 	}, ve.Fields)
 }
+
+func TestImageType(t *testing.T) {
+	require.Equal(t, "image/png", domain.ImageType([]byte("\x89PNG\r\n\x1a\n....")))
+	require.Equal(t, "image/jpeg", domain.ImageType([]byte{0xff, 0xd8, 0xff, 0xe0}))
+	require.Equal(t, "image/webp", domain.ImageType([]byte("RIFF\x00\x00\x00\x00WEBPVP8 ")))
+	require.Empty(t, domain.ImageType([]byte(`<svg xmlns="http://www.w3.org/2000/svg"></svg>`)))
+	require.True(t, domain.IsImageKind(domain.ImageFavicon))
+	require.False(t, domain.IsImageKind("banner"))
+}
