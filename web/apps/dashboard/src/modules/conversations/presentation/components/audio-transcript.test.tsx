@@ -76,7 +76,7 @@ describe('the transcript of an audio (spec 0054)', () => {
   });
 
   it('transcribes on «Transcribir» and shows that it is working', async () => {
-    let items: unknown[] = [];
+    let items: Record<string, unknown>[] = [];
     server.use(
       http.get('*/api/v1/ai/usage/summary', () => HttpResponse.json(SUMMARY)),
       http.get('*/api/v1/conversations/c1/ai/readings', () => HttpResponse.json({ items })),
@@ -92,7 +92,7 @@ describe('the transcript of an audio (spec 0054)', () => {
   });
 
   it('says why it failed and tries again', async () => {
-    let items: unknown[] = [reading('a1', { status: 'failed', reason: 'quota', text: '' })];
+    let items: Record<string, unknown>[] = [reading('a1', { status: 'failed', reason: 'quota', text: '' })];
     server.use(
       http.get('*/api/v1/ai/usage/summary', () => HttpResponse.json(SUMMARY)),
       http.get('*/api/v1/conversations/c1/ai/readings', () => HttpResponse.json({ items })),
