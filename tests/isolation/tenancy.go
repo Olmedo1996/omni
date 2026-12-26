@@ -36,6 +36,10 @@ func tenancyModule() Module {
 		Operations: []Operation{
 			{ID: "getTenant", Class: Tenant},
 			{ID: "updateTenant", Class: Tenant, Body: body(map[string]any{"name": "Renamed", "version": 1})},
+			// The company's look (spec 0057): a column of the company's own row.
+			{ID: "getTenantAppearance", Class: Tenant},
+			{ID: "updateTenantAppearance", Class: Tenant,
+				Body: body(map[string]any{"primary_color": "#0f8a7e", "radius": "round", "font_size": "large", "version": 1})},
 			{ID: "listMembers", Class: Tenant},
 			{ID: "updateMember", Class: Tenant, PathIDs: map[string]Ref{"user_id": member},
 				// Gives the member a custom role; one of B is invalid for A, like one that does not

@@ -154,6 +154,72 @@ tenant:
         $ref: ../responses/errors.yaml#/TooManyRequests
       '503':
         $ref: ../responses/errors.yaml#/ServiceUnavailable
+appearance:
+  get:
+    operationId: getTenantAppearance
+    summary: Company appearance
+    description: >-
+      The look of the active company (spec 0057): its primary colour, radius and font size. A
+      null colour is Omni's own. Every member reads it, since everyone's panel wears it.
+      Permission tenant.read.
+    tags:
+    - tenancy
+    responses:
+      '200':
+        description: The appearance.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/tenancy.yaml#/TenantAppearance
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  put:
+    operationId: updateTenantAppearance
+    summary: Change the company appearance
+    description: >-
+      Saves the whole look of the active company. Permission tenant.update. Requires
+      X-CSRF-Token.
+    tags:
+    - tenancy
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/tenancy.yaml#/UpdateTenantAppearanceRequest
+    responses:
+      '200':
+        description: The saved appearance.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/tenancy.yaml#/TenantAppearance
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '409':
+        description: >-
+          Someone saved the appearance since version was read (code version_conflict); reload.
+          Also code active_tenant_changed.
+        content:
+          application/problem+json:
+            schema:
+              $ref: ../schemas/problem.yaml#/Problem
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
 members:
   get:
     operationId: listMembers

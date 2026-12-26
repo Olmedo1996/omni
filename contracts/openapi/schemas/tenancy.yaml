@@ -38,6 +38,44 @@ UpdateTenantRequest:
       description: Valid IANA time zone.
     version:
       type: integer
+UiRadius:
+  type: string
+  description: How round corners are (spec 0057), 0.25, 0.5, 0.75 and 1 rem.
+  enum: [square, soft, medium, round]
+UiFontSize:
+  type: string
+  description: The base size of the text (spec 0057).
+  enum: [small, normal, large]
+TenantAppearance:
+  type: object
+  required: [primary_color, radius, font_size, version]
+  properties:
+    primary_color:
+      type: string
+      nullable: true
+      description: The primary colour as `#rrggbb`; null is Omni's own.
+      pattern: "^#[0-9a-f]{6}$"
+    radius:
+      $ref: "#/UiRadius"
+    font_size:
+      $ref: "#/UiFontSize"
+    version:
+      type: integer
+UpdateTenantAppearanceRequest:
+  type: object
+  description: The whole look. An empty or null colour goes back to Omni's.
+  required: [radius, font_size, version]
+  properties:
+    primary_color:
+      type: string
+      nullable: true
+      maxLength: 7
+    radius:
+      $ref: "#/UiRadius"
+    font_size:
+      $ref: "#/UiFontSize"
+    version:
+      type: integer
 ActiveTenant:
   type: object
   description: The active company of the session and the role of the current user in it.

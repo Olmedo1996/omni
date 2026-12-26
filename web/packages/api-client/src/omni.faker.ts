@@ -56,6 +56,8 @@ import {
   SearchConversationStatus,
   SearchSectionError,
   SenderNameStyle,
+  UiFontSize,
+  UiRadius,
   ViewType,
   WaitingReason,
   WebchatFieldMode,
@@ -196,6 +198,7 @@ import type {
   TeamList,
   TeamMemberList,
   Tenant,
+  TenantAppearance,
   TenantMembershipList,
   TrustedDeviceList,
   UndoMergeResult,
@@ -270,6 +273,10 @@ export const getUpdateTenantResponseMock = (overrideResponse: Partial<Extract<Te
 export const getListMembersResponseMock = (overrideResponse: Partial<Extract<MemberList, object>> = {}): MemberList => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({user_id: faker.string.uuid(), display_name: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(Role)), custom_role: faker.helpers.arrayElement([{id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), conversation_scope: faker.helpers.arrayElement(Object.values(ConversationScope))}, undefined]), joined_at: faker.date.past().toISOString().slice(0, 19) + 'Z', mfa_enabled: faker.helpers.arrayElement([faker.datatype.boolean(), undefined])})), ...overrideResponse})
 
 export const getUpdateMemberResponseMock = (overrideResponse: Partial<Extract<Member, object>> = {}): Member => ({user_id: faker.string.uuid(), display_name: faker.string.alpha({length: {min: 10, max: 20}}), email: faker.string.alpha({length: {min: 10, max: 20}}), role: faker.helpers.arrayElement(Object.values(Role)), custom_role: faker.helpers.arrayElement([{id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 20}}), conversation_scope: faker.helpers.arrayElement(Object.values(ConversationScope))}, undefined]), joined_at: faker.date.past().toISOString().slice(0, 19) + 'Z', mfa_enabled: faker.helpers.arrayElement([faker.datatype.boolean(), undefined]), ...overrideResponse})
+
+export const getGetTenantAppearanceResponseMock = (overrideResponse: Partial<Extract<TenantAppearance, object>> = {}): TenantAppearance => ({primary_color: faker.helpers.arrayElement([faker.helpers.fromRegExp("^#[0-9a-f]{6}$"), null]), radius: faker.helpers.arrayElement(Object.values(UiRadius)), font_size: faker.helpers.arrayElement(Object.values(UiFontSize)), version: faker.number.int(), ...overrideResponse})
+
+export const getUpdateTenantAppearanceResponseMock = (overrideResponse: Partial<Extract<TenantAppearance, object>> = {}): TenantAppearance => ({primary_color: faker.helpers.arrayElement([faker.helpers.fromRegExp("^#[0-9a-f]{6}$"), null]), radius: faker.helpers.arrayElement(Object.values(UiRadius)), font_size: faker.helpers.arrayElement(Object.values(UiFontSize)), version: faker.number.int(), ...overrideResponse})
 
 export const getListCustomRolesResponseMock = (overrideResponse: Partial<Extract<CustomRoleList, object>> = {}): CustomRoleList => ({items: Array.from({ length: faker.number.int({min: 1, max: 10}) }, (_, i) => i + 1).map(() => ({id: faker.string.uuid(), name: faker.string.alpha({length: {min: 10, max: 40}}), description: faker.string.alpha({length: {min: 10, max: 200}}), conversation_scope: faker.helpers.arrayElement(Object.values(ConversationScope)), permissions: faker.helpers.arrayElements(Object.values(GrantablePermission)), members: faker.number.int(), version: faker.number.int()})), grantable: faker.helpers.arrayElements(Object.values(GrantablePermission)), ...overrideResponse})
 

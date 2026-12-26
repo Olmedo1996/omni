@@ -1,0 +1,71 @@
+package domain
+
+import (
+	"regexp"
+	"strings"
+)
+
+// Appearance is the look a company gives Omni for its people (spec 0057 §5). A nil colour is
+// Omni's own: the panel generates every other colour from this one, so no CSS is stored.
+type Appearance struct {
+	PrimaryColor *string
+	Radius       string
+	FontSize     string
+}
+
+// The radius and size steps a company picks from.
+const (
+	RadiusSquare = "square"
+	RadiusSoft   = "soft"
+	RadiusMedium = "medium"
+	RadiusRound  = "round"
+
+	FontSmall  = "small"
+	FontNormal = "normal"
+	FontLarge  = "large"
+)
+
+// Codes of the appearance fields.
+const (
+	CodeInvalidColor    = "invalid_color"
+	CodeInvalidRadius   = "invalid_radius"
+	CodeInvalidFontSize = "invalid_font_size"
+)
+
+// DefaultAppearance is Omni's own look.
+func DefaultAppearance() Appearance {
+	return Appearance{Radius: RadiusMedium, FontSize: FontNormal}
+}
+
+var hexColor = regexp.MustCompile(`^#[0-9a-f]{6}$`)
+
+// NormalizeAppearance lower-cases the colour, turns an empty one into Omni's and checks each
+// value is one of its steps.
+func NormalizeAppearance(a Appearance) (Appearance, error) {
+	var colorErr, radiusErr, sizeErr error
+	if a.PrimaryColor != nil {
+		c := strings.ToLower(strings.TrimSpace(*a.PrimaryColor))
+		switch {
+		case c == "":
+			a.PrimaryColor = nil
+		case !hexColor.MatchString(c):
+			colorErr = FieldErr("primary_color", CodeInvalidColor)
+		default:
+			a.PrimaryColor = &c
+		}
+	}
+	switch a.Radius {
+	case RadiusSquare, RadiusSoft, RadiusMedium, RadiusRound:
+	default:
+		radiusErr = FieldErr("radius", CodeInvalidRadius)
+	}
+	switch a.FontSize {
+	case FontSmall, FontNormal, FontLarge:
+	default:
+		sizeErr = FieldErr("font_size", CodeInvalidFontSize)
+	}
+	if err := Collect(colorErr, radiusErr, sizeErr); err != nil {
+		return Appearance{}, err
+	}
+	return a, nil
+}

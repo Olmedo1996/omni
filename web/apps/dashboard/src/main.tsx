@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import '@fontsource-variable/geist';
 import '@omni/ui/styles.css';
 import '@/shared/i18n';
+import { applyStoredAppearance } from '@/modules/tenancy';
 import { createContainer } from '@/shared/di/container';
 import { ContainerProvider } from '@/shared/di/container-context';
 import { watchTheme } from '@/shared/preferences/theme';
@@ -32,6 +33,8 @@ const queryClient = createQueryClient({
 });
 connectLocale(queryClient);
 watchTheme();
+// The company's look kept on this device, before the first paint (spec 0057 §9).
+applyStoredAppearance();
 startPwa();
 const router = createAppRouter({ container, queryClient });
 

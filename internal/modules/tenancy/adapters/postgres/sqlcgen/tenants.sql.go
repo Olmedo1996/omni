@@ -39,6 +39,32 @@ func (q *Queries) GetTenant(ctx context.Context, id uuid.UUID) (GetTenantRow, er
 	return i, err
 }
 
+const getTenantAppearance = `-- name: GetTenantAppearance :one
+SELECT primary_color, ui_radius, ui_font_size, appearance_version
+FROM tenants
+WHERE id = $1
+`
+
+type GetTenantAppearanceRow struct {
+	PrimaryColor      *string
+	UiRadius          string
+	UiFontSize        string
+	AppearanceVersion int32
+}
+
+// Spec 0057: the company's look.
+func (q *Queries) GetTenantAppearance(ctx context.Context, id uuid.UUID) (GetTenantAppearanceRow, error) {
+	row := q.db.QueryRow(ctx, getTenantAppearance, id)
+	var i GetTenantAppearanceRow
+	err := row.Scan(
+		&i.PrimaryColor,
+		&i.UiRadius,
+		&i.UiFontSize,
+		&i.AppearanceVersion,
+	)
+	return i, err
+}
+
 const insertTenant = `-- name: InsertTenant :exec
 
 INSERT INTO tenants (id, name, default_locale, time_zone, created_by, created_at, updated_at)
@@ -124,6 +150,50 @@ func (q *Queries) UpdateTenant(ctx context.Context, arg UpdateTenantParams) (Upd
 		&i.DefaultLocale,
 		&i.TimeZone,
 		&i.Version,
+	)
+	return i, err
+}
+
+const updateTenantAppearance = `-- name: UpdateTenantAppearance :one
+UPDATE tenants
+SET primary_color = $1, ui_radius = $2, ui_font_size = $3,
+    appearance_version = appearance_version + 1, updated_at = $4::timestamptz
+WHERE id = $5 AND appearance_version = $6
+RETURNING primary_color, ui_radius, ui_font_size, appearance_version
+`
+
+type UpdateTenantAppearanceParams struct {
+	PrimaryColor *string
+	UiRadius     string
+	UiFontSize   string
+	Now          time.Time
+	ID           uuid.UUID
+	Version      int32
+}
+
+type UpdateTenantAppearanceRow struct {
+	PrimaryColor      *string
+	UiRadius          string
+	UiFontSize        string
+	AppearanceVersion int32
+}
+
+// Optimistic concurrency: no row when the look changed since the client read it.
+func (q *Queries) UpdateTenantAppearance(ctx context.Context, arg UpdateTenantAppearanceParams) (UpdateTenantAppearanceRow, error) {
+	row := q.db.QueryRow(ctx, updateTenantAppearance,
+		arg.PrimaryColor,
+		arg.UiRadius,
+		arg.UiFontSize,
+		arg.Now,
+		arg.ID,
+		arg.Version,
+	)
+	var i UpdateTenantAppearanceRow
+	err := row.Scan(
+		&i.PrimaryColor,
+		&i.UiRadius,
+		&i.UiFontSize,
+		&i.AppearanceVersion,
 	)
 	return i, err
 }

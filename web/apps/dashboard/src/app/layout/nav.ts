@@ -11,6 +11,7 @@ export type NavTo =
   | '/reports'
   | '/reports/me'
   | '/settings/general'
+  | '/settings/appearance'
   | '/settings/members'
   | '/settings/roles'
   | '/settings/inboxes'
@@ -39,6 +40,7 @@ export type NavKey =
   | 'myMetrics'
   | 'settings'
   | 'general'
+  | 'appearance'
   | 'signIn'
   | 'inboxes'
   | 'attributes'
@@ -139,6 +141,8 @@ export function settingsGroups(company: NavCompany | null): NavGroup[] {
       key: 'company',
       entries: [
         { to: '/settings/general', key: 'general' },
+        // Only admins change the company's look (spec 0057 §3).
+        ...only({ to: '/settings/appearance', key: 'appearance' }),
         ...only({ to: '/settings/security/sign-in', key: 'signIn' }),
       ],
     },

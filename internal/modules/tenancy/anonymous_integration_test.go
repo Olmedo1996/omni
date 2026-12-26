@@ -23,6 +23,8 @@ func TestTenantOperations_WithoutSessionOrCompany(t *testing.T) {
 	for _, op := range []struct{ method, path, body string }{
 		{http.MethodGet, "/api/v1/tenant", ""},
 		{http.MethodPatch, "/api/v1/tenant", `{"name":"X","version":1}`},
+		{http.MethodGet, "/api/v1/tenant/appearance", ""},
+		{http.MethodPut, "/api/v1/tenant/appearance", `{"radius":"round","font_size":"large","version":1}`},
 		{http.MethodGet, "/api/v1/tenant/members", ""},
 		{http.MethodPatch, "/api/v1/tenant/members/" + other, `{"role":"agent"}`},
 		{http.MethodDelete, "/api/v1/tenant/members/" + other, ""},

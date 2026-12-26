@@ -151,6 +151,51 @@ func (e Role) Valid() bool {
 	}
 }
 
+// Defines values for UiFontSize.
+const (
+	Large  UiFontSize = "large"
+	Normal UiFontSize = "normal"
+	Small  UiFontSize = "small"
+)
+
+// Valid indicates whether the value is a known member of the UiFontSize enum.
+func (e UiFontSize) Valid() bool {
+	switch e {
+	case Large:
+		return true
+	case Normal:
+		return true
+	case Small:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UiRadius.
+const (
+	Medium UiRadius = "medium"
+	Round  UiRadius = "round"
+	Soft   UiRadius = "soft"
+	Square UiRadius = "square"
+)
+
+// Valid indicates whether the value is a known member of the UiRadius enum.
+func (e UiRadius) Valid() bool {
+	switch e {
+	case Medium:
+		return true
+	case Round:
+		return true
+	case Soft:
+		return true
+	case Square:
+		return true
+	default:
+		return false
+	}
+}
+
 // AcceptNewRequest defines model for AcceptNewRequest.
 type AcceptNewRequest struct {
 	DisplayName string `json:"display_name"`
@@ -426,6 +471,19 @@ type Tenant struct {
 	Version int `json:"version"`
 }
 
+// TenantAppearance defines model for TenantAppearance.
+type TenantAppearance struct {
+	// FontSize The base size of the text (spec 0057).
+	FontSize UiFontSize `json:"font_size"`
+
+	// PrimaryColor The primary colour as `#rrggbb`; null is Omni's own.
+	PrimaryColor *string `json:"primary_color"`
+
+	// Radius How round corners are (spec 0057), 0.25, 0.5, 0.75 and 1 rem.
+	Radius  UiRadius `json:"radius"`
+	Version int      `json:"version"`
+}
+
 // TenantMembership defines model for TenantMembership.
 type TenantMembership struct {
 	// CustomRole The custom role of a member (spec 0056); their role is then agent.
@@ -452,12 +510,29 @@ type TenantMembershipList struct {
 	Items          []TenantMembership  `json:"items"`
 }
 
+// UiFontSize The base size of the text (spec 0057).
+type UiFontSize string
+
+// UiRadius How round corners are (spec 0057), 0.25, 0.5, 0.75 and 1 rem.
+type UiRadius string
+
 // UpdateMemberRequest A fixed role (role) or a custom role (custom_role_id, spec 0056); exactly one of them.
 type UpdateMemberRequest struct {
 	CustomRoleId *openapi_types.UUID `json:"custom_role_id,omitempty"`
 
 	// Role Fixed role of a member in a company. Permissions per role live in the code (spec 0004 §3).
 	Role *Role `json:"role,omitempty"`
+}
+
+// UpdateTenantAppearanceRequest The whole look. An empty or null colour goes back to Omni's.
+type UpdateTenantAppearanceRequest struct {
+	// FontSize The base size of the text (spec 0057).
+	FontSize     UiFontSize `json:"font_size"`
+	PrimaryColor *string    `json:"primary_color"`
+
+	// Radius How round corners are (spec 0057), 0.25, 0.5, 0.75 and 1 rem.
+	Radius  UiRadius `json:"radius"`
+	Version int      `json:"version"`
 }
 
 // UpdateTenantRequest Only the fields present change. version is the one the form was loaded with.
@@ -574,6 +649,9 @@ type RunSetupJSONRequestBody = SetupRequest
 // UpdateTenantJSONRequestBody defines body for UpdateTenant for application/json ContentType.
 type UpdateTenantJSONRequestBody = UpdateTenantRequest
 
+// UpdateTenantAppearanceJSONRequestBody defines body for UpdateTenantAppearance for application/json ContentType.
+type UpdateTenantAppearanceJSONRequestBody = UpdateTenantAppearanceRequest
+
 // CreateInvitationJSONRequestBody defines body for CreateInvitation for application/json ContentType.
 type CreateInvitationJSONRequestBody = CreateInvitationRequest
 
@@ -618,6 +696,12 @@ type ServerInterface interface {
 	// UpdateTenant Update company settings
 	// (PATCH /api/v1/tenant)
 	UpdateTenant(w http.ResponseWriter, r *http.Request)
+	// GetTenantAppearance Company appearance
+	// (GET /api/v1/tenant/appearance)
+	GetTenantAppearance(w http.ResponseWriter, r *http.Request)
+	// UpdateTenantAppearance Change the company appearance
+	// (PUT /api/v1/tenant/appearance)
+	UpdateTenantAppearance(w http.ResponseWriter, r *http.Request)
 	// ListInvitations Open invitations
 	// (GET /api/v1/tenant/invitations)
 	ListInvitations(w http.ResponseWriter, r *http.Request)
@@ -716,6 +800,18 @@ func (_ Unimplemented) GetTenant(w http.ResponseWriter, r *http.Request) {
 // UpdateTenant Update company settings
 // (PATCH /api/v1/tenant)
 func (_ Unimplemented) UpdateTenant(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetTenantAppearance Company appearance
+// (GET /api/v1/tenant/appearance)
+func (_ Unimplemented) GetTenantAppearance(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateTenantAppearance Change the company appearance
+// (PUT /api/v1/tenant/appearance)
+func (_ Unimplemented) UpdateTenantAppearance(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -929,6 +1025,34 @@ func (siw *ServerInterfaceWrapper) UpdateTenant(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateTenant(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTenantAppearance operation middleware
+func (siw *ServerInterfaceWrapper) GetTenantAppearance(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTenantAppearance(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateTenantAppearance operation middleware
+func (siw *ServerInterfaceWrapper) UpdateTenantAppearance(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateTenantAppearance(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -1387,6 +1511,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/tenant/members/{user_id}/mfa/reset", wrapper.ResetMemberMFA)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/tenant/appearance", wrapper.GetTenantAppearance)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/tenant/appearance", wrapper.UpdateTenantAppearance)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/tenant/roles", wrapper.ListCustomRoles)
@@ -2335,6 +2465,241 @@ type UpdateTenant503ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpdateTenant503ApplicationProblemPlusJSONResponse) VisitUpdateTenantResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTenantAppearanceRequestObject struct {
+}
+
+type GetTenantAppearanceResponseObject interface {
+	VisitGetTenantAppearanceResponse(w http.ResponseWriter) error
+}
+
+type GetTenantAppearance200JSONResponse TenantAppearance
+
+func (response GetTenantAppearance200JSONResponse) VisitGetTenantAppearanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTenantAppearance401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response GetTenantAppearance401ApplicationProblemPlusJSONResponse) VisitGetTenantAppearanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTenantAppearance403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response GetTenantAppearance403ApplicationProblemPlusJSONResponse) VisitGetTenantAppearanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTenantAppearance409ApplicationProblemPlusJSONResponse struct {
+	ActiveTenantChangedApplicationProblemPlusJSONResponse
+}
+
+func (response GetTenantAppearance409ApplicationProblemPlusJSONResponse) VisitGetTenantAppearanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ActiveTenantChangedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTenantAppearance429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetTenantAppearance429ApplicationProblemPlusJSONResponse) VisitGetTenantAppearanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetTenantAppearance503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response GetTenantAppearance503ApplicationProblemPlusJSONResponse) VisitGetTenantAppearanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTenantAppearanceRequestObject struct {
+	Body *UpdateTenantAppearanceJSONRequestBody
+}
+
+type UpdateTenantAppearanceResponseObject interface {
+	VisitUpdateTenantAppearanceResponse(w http.ResponseWriter) error
+}
+
+type UpdateTenantAppearance200JSONResponse TenantAppearance
+
+func (response UpdateTenantAppearance200JSONResponse) VisitUpdateTenantAppearanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTenantAppearance401ApplicationProblemPlusJSONResponse struct {
+	UnauthorizedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateTenantAppearance401ApplicationProblemPlusJSONResponse) VisitUpdateTenantAppearanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTenantAppearance403ApplicationProblemPlusJSONResponse struct {
+	TenantForbiddenApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateTenantAppearance403ApplicationProblemPlusJSONResponse) VisitUpdateTenantAppearanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.TenantForbiddenApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTenantAppearance409ApplicationProblemPlusJSONResponse Problem
+
+func (response UpdateTenantAppearance409ApplicationProblemPlusJSONResponse) VisitUpdateTenantAppearanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTenantAppearance422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateTenantAppearance422ApplicationProblemPlusJSONResponse) VisitUpdateTenantAppearanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTenantAppearance429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateTenantAppearance429ApplicationProblemPlusJSONResponse) VisitUpdateTenantAppearanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateTenantAppearance503ApplicationProblemPlusJSONResponse struct {
+	ServiceUnavailableApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateTenantAppearance503ApplicationProblemPlusJSONResponse) VisitUpdateTenantAppearanceResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableApplicationProblemPlusJSONResponse); err != nil {
@@ -4052,6 +4417,12 @@ type StrictServerInterface interface {
 	// UpdateTenant Update company settings
 	// (PATCH /api/v1/tenant)
 	UpdateTenant(ctx context.Context, request UpdateTenantRequestObject) (UpdateTenantResponseObject, error)
+	// GetTenantAppearance Company appearance
+	// (GET /api/v1/tenant/appearance)
+	GetTenantAppearance(ctx context.Context, request GetTenantAppearanceRequestObject) (GetTenantAppearanceResponseObject, error)
+	// UpdateTenantAppearance Change the company appearance
+	// (PUT /api/v1/tenant/appearance)
+	UpdateTenantAppearance(ctx context.Context, request UpdateTenantAppearanceRequestObject) (UpdateTenantAppearanceResponseObject, error)
 	// ListInvitations Open invitations
 	// (GET /api/v1/tenant/invitations)
 	ListInvitations(ctx context.Context, request ListInvitationsRequestObject) (ListInvitationsResponseObject, error)
@@ -4389,6 +4760,61 @@ func (sh *strictHandler) UpdateTenant(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateTenantResponseObject); ok {
 		if err := validResponse.VisitUpdateTenantResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetTenantAppearance operation middleware
+func (sh *strictHandler) GetTenantAppearance(w http.ResponseWriter, r *http.Request) {
+	var request GetTenantAppearanceRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetTenantAppearance(ctx, request.(GetTenantAppearanceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetTenantAppearance")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetTenantAppearanceResponseObject); ok {
+		if err := validResponse.VisitGetTenantAppearanceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateTenantAppearance operation middleware
+func (sh *strictHandler) UpdateTenantAppearance(w http.ResponseWriter, r *http.Request) {
+	var request UpdateTenantAppearanceRequestObject
+
+	var body UpdateTenantAppearanceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateTenantAppearance(ctx, request.(UpdateTenantAppearanceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateTenantAppearance")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateTenantAppearanceResponseObject); ok {
+		if err := validResponse.VisitUpdateTenantAppearanceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

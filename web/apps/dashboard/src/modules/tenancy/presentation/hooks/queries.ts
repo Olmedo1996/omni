@@ -74,3 +74,11 @@ export function useSetupStatus() {
   const c = useContainer();
   return useQuery({ queryKey: [...TENANCY_KEY, 'setup'], queryFn: () => c.tenancy.getSetupStatus(), retry: false });
 }
+
+export const APPEARANCE_KEY = [...TENANCY_KEY, 'appearance'] as const;
+
+/** The active company's look (spec 0057): everyone's panel wears it. */
+export function useAppearance(enabled = true) {
+  const c = useContainer();
+  return useQuery({ queryKey: APPEARANCE_KEY, queryFn: () => c.appearance.get(), enabled, staleTime: 5 * 60_000 });
+}

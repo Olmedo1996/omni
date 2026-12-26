@@ -36,6 +36,7 @@ export const common = {
     profile: 'Perfil',
     notifications: 'Avisos',
     general: 'General',
+    appearance: 'Apariencia',
     groups: {
       company: 'Empresa',
       channels: 'Canales',

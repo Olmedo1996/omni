@@ -22,6 +22,8 @@ type UseCases interface {
 	CreateTenant(ctx context.Context, a app.Actor, in app.CreateTenantInput) (app.ActiveTenant, error)
 	GetTenant(ctx context.Context) (app.TenantView, error)
 	UpdateTenant(ctx context.Context, ch domain.SettingsChange, version int32) (app.TenantView, error)
+	GetAppearance(ctx context.Context) (app.Appearance, error)
+	UpdateAppearance(ctx context.Context, a domain.Appearance, version int32) (app.Appearance, error)
 	ListMembers(ctx context.Context) ([]app.MemberView, error)
 	ChangeRole(ctx context.Context, target uuid.UUID, role domain.Role) (app.MemberView, error)
 	SetMemberCustomRole(ctx context.Context, target, roleID uuid.UUID) (app.MemberView, error)
@@ -239,6 +241,34 @@ func (s *Server) UpdateTenant(ctx context.Context, req UpdateTenantRequestObject
 		return nil, ToHTTP(err)
 	}
 	return UpdateTenant200JSONResponse(toTenant(t)), nil
+}
+
+func toAppearance(a app.Appearance) TenantAppearance {
+	return TenantAppearance{PrimaryColor: a.PrimaryColor, Radius: UiRadius(a.Radius), FontSize: UiFontSize(a.FontSize),
+		Version: int(a.Version)}
+}
+
+// GetTenantAppearance implements GET /api/v1/tenant/appearance (spec 0057).
+func (s *Server) GetTenantAppearance(ctx context.Context, _ GetTenantAppearanceRequestObject) (GetTenantAppearanceResponseObject, error) {
+	a, err := s.uc.GetAppearance(ctx)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return GetTenantAppearance200JSONResponse(toAppearance(a)), nil
+}
+
+// UpdateTenantAppearance implements PUT /api/v1/tenant/appearance (spec 0057).
+func (s *Server) UpdateTenantAppearance(ctx context.Context, req UpdateTenantAppearanceRequestObject) (UpdateTenantAppearanceResponseObject, error) {
+	v, err := version32(req.Body.Version)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	a, err := s.uc.UpdateAppearance(ctx, domain.Appearance{PrimaryColor: req.Body.PrimaryColor, Radius: string(req.Body.Radius),
+		FontSize: string(req.Body.FontSize)}, v)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return UpdateTenantAppearance200JSONResponse(toAppearance(a)), nil
 }
 
 // ListMembers implements GET /api/v1/tenant/members.
