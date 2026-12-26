@@ -252,12 +252,14 @@ type ModelInput struct {
 	OutputPriceMicros int64
 	// MinutePriceMicros is the price of a minute of audio, for an audio model (spec 0054).
 	MinutePriceMicros int64
+	// Vision says a chat model also takes images (spec 0054).
+	Vision bool
 }
 
 // MaxPriceMicros is the largest price per million tokens: 999 999 USD.
 const MaxPriceMicros = 999_999_999_999
 
-func validateModel(name string, purpose domain.Purpose, in, out, minute int64) error {
+func validateModel(name string, purpose domain.Purpose, in, out, minute int64, vision bool) error {
 	var fields []domain.FieldError
 	if n := strings.TrimSpace(name); n == "" || len([]rune(n)) > 120 {
 		fields = append(fields, domain.FieldError{Field: "model", Code: "invalid"})
@@ -273,6 +275,9 @@ func validateModel(name string, purpose domain.Purpose, in, out, minute int64) e
 	}
 	if minute < 0 || minute > MaxPriceMicros || (minute > 0 && purpose != domain.PurposeAudio) {
 		fields = append(fields, domain.FieldError{Field: "price_per_minute", Code: "invalid"})
+	}
+	if vision && purpose != domain.PurposeChat {
+		fields = append(fields, domain.FieldError{Field: "vision", Code: "invalid"})
 	}
 	if len(fields) > 0 {
 		return &domain.ValidationError{Fields: fields}
@@ -301,7 +306,7 @@ func (s *Service) CreateModel(ctx context.Context, in ModelInput) (domain.Model,
 		return domain.Model{}, err
 	}
 	in.Model = strings.TrimSpace(in.Model)
-	if err := validateModel(in.Model, in.Purpose, in.InputPriceMicros, in.OutputPriceMicros, in.MinutePriceMicros); err != nil {
+	if err := validateModel(in.Model, in.Purpose, in.InputPriceMicros, in.OutputPriceMicros, in.MinutePriceMicros, in.Vision); err != nil {
 		return domain.Model{}, err
 	}
 	var out domain.Model
@@ -313,9 +318,13 @@ func (s *Service) CreateModel(ctx context.Context, in ModelInput) (domain.Model,
 		if (in.Purpose == domain.PurposeEmbedding && !p.Kind.Embeddings()) || (in.Purpose == domain.PurposeAudio && !p.Kind.Audio()) {
 			return &domain.ValidationError{Fields: []domain.FieldError{{Field: "purpose", Code: "unsupported"}}}
 		}
+		if in.Vision && !p.Kind.Vision() {
+			return &domain.ValidationError{Fields: []domain.FieldError{{Field: "vision", Code: "unsupported"}}}
+		}
 		out, err = s.d.Repo.InsertModel(ctx, a.TenantID, domain.Model{
 			ID: s.d.IDs.New(), ProviderID: in.ProviderID, Model: in.Model, Purpose: in.Purpose,
 			InputPriceMicros: in.InputPriceMicros, OutputPriceMicros: in.OutputPriceMicros, MinutePriceMicros: in.MinutePriceMicros,
+			Vision: in.Vision,
 		}, s.d.Clock.Now())
 		if err != nil {
 			return err
@@ -329,8 +338,8 @@ func (s *Service) CreateModel(ctx context.Context, in ModelInput) (domain.Model,
 	return out, err
 }
 
-// UpdateModel changes the name or the prices of a model at version.
-func (s *Service) UpdateModel(ctx context.Context, id uuid.UUID, name *string, inPrice, outPrice, minutePrice *int64, version int32) (domain.Model, error) {
+// UpdateModel changes the name, the prices or whether a chat model takes images, at version.
+func (s *Service) UpdateModel(ctx context.Context, id uuid.UUID, name *string, inPrice, outPrice, minutePrice *int64, vision *bool, version int32) (domain.Model, error) {
 	a, err := s.d.Auth.Manage(ctx)
 	if err != nil {
 		return domain.Model{}, err
@@ -357,7 +366,10 @@ func (s *Service) UpdateModel(ctx context.Context, id uuid.UUID, name *string, i
 		if minutePrice != nil {
 			m.MinutePriceMicros = *minutePrice
 		}
-		if err := validateModel(m.Model, m.Purpose, m.InputPriceMicros, m.OutputPriceMicros, m.MinutePriceMicros); err != nil {
+		if vision != nil {
+			m.Vision = *vision
+		}
+		if err := validateModel(m.Model, m.Purpose, m.InputPriceMicros, m.OutputPriceMicros, m.MinutePriceMicros, m.Vision); err != nil {
 			return err
 		}
 		if out, err = s.d.Repo.UpdateModel(ctx, m, version, s.d.Clock.Now()); err != nil {
@@ -440,7 +452,7 @@ func (s *Service) SaveSettings(ctx context.Context, in domain.Settings, version 
 			switch {
 			case err != nil:
 				fields = append(fields, domain.FieldError{Field: "models." + string(f), Code: "not_found"})
-			case m.Purpose != f.Purpose():
+			case m.Purpose != f.Purpose(), f == domain.FeatureVision && !m.Vision:
 				fields = append(fields, domain.FieldError{Field: "models." + string(f), Code: "purpose"})
 			}
 		}

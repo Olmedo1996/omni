@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/Olmedo1996/omni/internal/platform/audit"
 
@@ -201,6 +203,7 @@ func (s *Service) assistantTurn(ctx context.Context, tenant, conversation uuid.U
 		p      plan
 		t      domain.Transcript
 		reason string
+		wait   bool
 	)
 	err := s.d.Tx.WithTenant(ctx, func(ctx context.Context) error {
 		var err error
@@ -217,9 +220,22 @@ func (s *Service) assistantTurn(ctx context.Context, tenant, conversation uuid.U
 		case st.Replies >= a.MaxReplies:
 			reason = ReasonReplyLimit
 			return nil
-		case !st.LastIncomingText:
-			reason = ReasonNoText
-			return nil
+		}
+		// A voice note or a picture (spec 0054): the assistant answers what the AI read from
+		// it, waiting a moment for a reading under way; anything else goes to the people.
+		if !st.LastIncomingText {
+			if t, err = s.transcript(ctx, conversation, domain.MaxContextMessages*2); err != nil {
+				return err
+			}
+			switch s.lastFileState(ctx, tenant, conversation, t) {
+			case fileRead:
+			case fileReading:
+				wait = true
+				return nil
+			default:
+				reason = ReasonNoText
+				return nil
+			}
 		}
 		c := call{Feature: domain.FeatureAssistant, TenantID: tenant, ConversationID: &conversation, Model: a.ModelID}
 		p, err = s.prepare(ctx, c, nil)
@@ -230,9 +246,12 @@ func (s *Service) assistantTurn(ctx context.Context, tenant, conversation uuid.U
 		if err != nil {
 			return err
 		}
-		t, err = s.d.Conversations.Transcript(ctx, conversation, domain.MaxContextMessages*2)
+		t, err = s.transcript(ctx, conversation, domain.MaxContextMessages*2)
 		return err
 	})
+	if err == nil && wait {
+		return false, domain.ErrAssistantWait
+	}
 	if err != nil || !st.Active || st.LastIncomingSeq <= st.AnsweredSeq {
 		return false, err
 	}
@@ -358,4 +377,46 @@ func estimatedOut(ans Answer) int {
 		return ans.OutputTokens
 	}
 	return domain.EstimateTokens(ans.Text)
+}
+
+// What the assistant can do with the newest message of the customer when it has no text.
+const (
+	fileNone    = iota // nothing the AI could read: it goes to the people
+	fileReading        // a reading is under way and the message is recent: wait
+	fileRead           // the AI read it: answer that
+)
+
+// AssistantReadingWait is how long the assistant waits for the reading of a voice note or a
+// picture before it hands the conversation to the people (spec 0054 §4.6).
+const AssistantReadingWait = 60 * time.Second
+
+// lastFileState says whether the newest line of the customer can be answered from what the
+// AI read from its files, in the transaction of ctx.
+func (s *Service) lastFileState(ctx context.Context, tenant, conversation uuid.UUID, t domain.Transcript) int {
+	var last *domain.Line
+	for i := len(t.Lines) - 1; i >= 0; i-- {
+		if t.Lines[i].Author == "customer" {
+			last = &t.Lines[i]
+			break
+		}
+	}
+	if last == nil || len(last.Files) == 0 {
+		return fileNone
+	}
+	if strings.TrimSpace(last.Text) != "" {
+		return fileRead
+	}
+	if s.d.Readings == nil || s.d.Clock.Now().Sub(last.At) > AssistantReadingWait {
+		return fileNone
+	}
+	rs, err := s.d.Readings.ConversationReadings(ctx, tenant, conversation)
+	if err != nil {
+		return fileNone
+	}
+	for _, r := range rs {
+		if (r.Status == domain.ReadingPending || r.Status == domain.ReadingRunning) && slices.Contains(last.Files, r.AttachmentID) {
+			return fileReading
+		}
+	}
+	return fileNone
 }

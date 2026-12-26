@@ -291,7 +291,7 @@ func (a conversationsAdapter) Transcript(ctx context.Context, id uuid.UUID, limi
 		out.FirstName = domain.FirstName(*c.Name)
 	}
 	for _, l := range t.Lines {
-		out.Lines = append(out.Lines, domain.Line{Author: l.Author, Text: l.Text, At: l.At})
+		out.Lines = append(out.Lines, domain.Line{Author: l.Author, Text: l.Text, At: l.At, Files: l.Files})
 	}
 	return out, nil
 }

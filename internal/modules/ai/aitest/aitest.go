@@ -7,13 +7,15 @@
 //   - the classify prompt answers the first tag it was given, priority high;
 //   - anything else answers "Suggested reply";
 //   - an audio sent to /v1/audio/transcriptions answers "Transcripción: " and its size in
-//     bytes, with one second per 2000 bytes (at least one), in Spanish (spec 0054).
+//     bytes, with one second per 2000 bytes (at least one), in Spanish (spec 0054);
+//   - a chat request with images answers "Imagen de prueba" and their size in bytes.
 //
 // The key it accepts is Key; the model "missing" does not exist. Fail and Delay make the
 // next calls fail or wait.
 package aitest
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"hash/fnv"
 	"io"
@@ -115,8 +117,52 @@ func (f *Fake) check(w http.ResponseWriter, r *http.Request, anthropic bool, mod
 }
 
 type chatMessage struct {
-	Role    string `json:"role"`
-	Content string `json:"content"`
+	Role    string  `json:"role"`
+	Content content `json:"content"`
+}
+
+// content is a message's content: a string, or (spec 0054) parts of text and images, in the
+// OpenAI or the Anthropic format. Images count only their decoded bytes.
+type content struct {
+	Text       string
+	ImageBytes int
+}
+
+func (c *content) UnmarshalJSON(b []byte) error {
+	if err := json.Unmarshal(b, &c.Text); err == nil {
+		return nil
+	}
+	var parts []struct {
+		Type     string `json:"type"`
+		Text     string `json:"text"`
+		ImageURL struct {
+			URL string `json:"url"`
+		} `json:"image_url"`
+		Source struct {
+			Data string `json:"data"`
+		} `json:"source"`
+	}
+	if err := json.Unmarshal(b, &parts); err != nil {
+		return err
+	}
+	for _, p := range parts {
+		switch p.Type {
+		case "text":
+			c.Text += p.Text
+		case "image_url":
+			if _, data, ok := strings.Cut(p.ImageURL.URL, ";base64,"); ok {
+				c.ImageBytes += base64.StdEncoding.DecodedLen(len(data))
+			}
+		case "image":
+			c.ImageBytes += base64.StdEncoding.DecodedLen(len(p.Source.Data))
+		}
+	}
+	return nil
+}
+
+// imageAnswer is what the fake reads from images of n bytes (spec 0054).
+func imageAnswer(n int) string {
+	return "Imagen de prueba\nTamaño: " + strconv.Itoa(n) + " bytes"
 }
 
 // answer writes what the fake replies to a system prompt, the user text and the last message.
@@ -243,17 +289,21 @@ func (f *Fake) openAIChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var system, user, all strings.Builder
-	last := ""
+	last, images := "", 0
 	for _, m := range req.Messages {
-		all.WriteString(m.Content)
+		all.WriteString(m.Content.Text)
+		images += m.Content.ImageBytes
 		if m.Role == "system" {
-			system.WriteString(m.Content)
+			system.WriteString(m.Content.Text)
 		} else {
-			user.WriteString(m.Content)
-			last = m.Content
+			user.WriteString(m.Content.Text)
+			last = m.Content.Text
 		}
 	}
 	text := answer(system.String(), user.String(), last)
+	if images > 0 {
+		text = imageAnswer(images)
+	}
 	out := map[string]any{"choices": []any{map[string]any{"message": map[string]any{"role": "assistant", "content": text}}}}
 	if !f.record(user.String()) {
 		out["usage"] = map[string]any{"prompt_tokens": tokens(all.String()), "completion_tokens": tokens(text)}
@@ -275,12 +325,16 @@ func (f *Fake) anthropic(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var user strings.Builder
-	last := ""
+	last, images := "", 0
 	for _, m := range req.Messages {
-		user.WriteString(m.Content)
-		last = m.Content
+		user.WriteString(m.Content.Text)
+		images += m.Content.ImageBytes
+		last = m.Content.Text
 	}
 	text := answer(req.System, user.String(), last)
+	if images > 0 {
+		text = imageAnswer(images)
+	}
 	out := map[string]any{"content": []any{map[string]any{"type": "text", "text": text}}}
 	if !f.record(user.String()) {
 		out["usage"] = map[string]any{"input_tokens": tokens(req.System + user.String()), "output_tokens": tokens(text)}

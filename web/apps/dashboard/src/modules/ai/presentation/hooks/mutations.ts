@@ -9,6 +9,7 @@ import {
   type PromptKey,
   type ProviderFields,
   type Reading,
+  type ReadingKind,
   type RewriteStyle,
   requestId,
   type Settings,
@@ -55,6 +56,7 @@ export function useSaveModel() {
             inputPrice: v.fields.inputPrice,
             outputPrice: v.fields.outputPrice,
             minutePrice: v.fields.minutePrice,
+            vision: v.fields.vision,
           }),
     onSettled: done,
   });
@@ -164,7 +166,7 @@ export function useRequestReading(conversationId: string) {
   const qc = useQueryClient();
   const key = [...AI_KEY, 'readings', conversationId];
   return useMutation({
-    mutationFn: (attachmentId: string) => c.ai.requestReading(attachmentId),
+    mutationFn: (v: { attachmentId: string; kind: ReadingKind }) => c.ai.requestReading(v.attachmentId, v.kind),
     onSuccess: (r) => {
       qc.setQueryData<Reading[]>(key, (old) => [...(old ?? []).filter((x) => x.attachmentId !== r.attachmentId), r]);
     },

@@ -141,3 +141,83 @@ func TestAI_TranscribesAudios(t *testing.T) {
 	w.e.Exec(`DELETE FROM attachments WHERE id = $1`, second)
 	assert.Len(t, readings(w.admin), 1)
 }
+
+// TestAI_ReadsImagesSearchAndContext covers spec 0054 PR2: a picture the customer sends is read
+// by a chat model with vision once the company turns it on, the search finds the conversation
+// by what the image says, the summary reads it as the customer's content, and the assistant
+// waits for a voice note's transcription and answers what was said.
+func TestAI_ReadsImagesSearchAndContext(t *testing.T) {
+	fake := aitest.New()
+	srv := httptest.NewServer(fake)
+	t.Cleanup(srv.Close)
+	_, bucket := withBucket(t)
+	w := newWhatsApp(t, bucket, func(c *config.Config) { c.AI = config.AI{AllowPrivateNetwork: true, Timeout: 2 * time.Second} })
+
+	p := testkit.Decode[aiProvider](t, w.admin.Do(http.MethodPost, "/api/v1/ai/providers",
+		`{"kind":"openai_compatible","name":"Fake","base_url":"`+srv.URL+`/v1","api_key":"`+aitest.Key+`"}`), http.StatusCreated)
+	chat := testkit.Decode[aiModel](t, w.admin.Do(http.MethodPost, "/api/v1/ai/models",
+		`{"provider_id":"`+p.ID+`","model":"fake-chat","purpose":"chat","input_price_per_mtok":1,"output_price_per_mtok":2}`), http.StatusCreated)
+	require.Equal(t, "validation_failed", testkit.Code(t, w.admin.Do(http.MethodPut, "/api/v1/ai/settings",
+		`{"enabled":true,"models":{"vision":"`+chat.ID+`"},"daily_calls_per_user":200,"version":0}`), http.StatusUnprocessableEntity),
+		"a chat model without vision reads no images")
+	require.Equal(t, "validation_failed", testkit.Code(t, w.admin.Do(http.MethodPost, "/api/v1/ai/models",
+		`{"provider_id":"`+p.ID+`","model":"fake-emb","purpose":"embedding","vision":true}`), http.StatusUnprocessableEntity),
+		"only a chat model takes images")
+	eye := testkit.Decode[struct {
+		ID     string `json:"id"`
+		Vision bool   `json:"vision"`
+	}](t, w.admin.Do(http.MethodPost, "/api/v1/ai/models",
+		`{"provider_id":"`+p.ID+`","model":"fake-vision","purpose":"chat","vision":true,"input_price_per_mtok":1,"output_price_per_mtok":2}`), http.StatusCreated)
+	require.True(t, eye.Vision)
+	audio := testkit.Decode[aiModel](t, w.admin.Do(http.MethodPost, "/api/v1/ai/models",
+		`{"provider_id":"`+p.ID+`","model":"fake-whisper","purpose":"audio","price_per_minute":0.006}`), http.StatusCreated)
+	require.Equal(t, http.StatusOK, w.admin.Do(http.MethodPut, "/api/v1/ai/settings",
+		`{"enabled":true,"models":{"vision":"`+eye.ID+`","summary":"`+chat.ID+`","reply":"`+chat.ID+`","transcription":"`+audio.ID+`"},
+		"auto_read_images":true,"auto_transcribe":true,"daily_calls_per_user":200,"version":0}`).Code)
+
+	pic, _ := samplefiles.For(samplefiles.Image)
+	now := time.Now().UTC().Truncate(time.Second)
+	w.meta.AddMedia(whatsapptest.Media{ID: "m-pic", MimeType: pic.MimeType, Body: pic.Body})
+	w.post(whatsapptest.Webhook(waNumber, []whatsapptest.Inbound{{WAMID: "wamid.P1", From: "5491100000004",
+		Type: "image", MediaID: "m-pic", MimeType: pic.MimeType, At: now}}, nil))
+	conv := w.conversation("5491100000004")
+	waitFor(t, "image read", func() bool {
+		return w.e.Count(`SELECT count(*) FROM ai_readings WHERE tenant_id = $1 AND kind = 'image' AND status = 'done'`, w.tenant) == 1
+	})
+	rs := testkit.Decode[struct{ Items []aiReading }](t, w.admin.Do(http.MethodGet, "/api/v1/conversations/"+conv.ID+"/ai/readings", ""), http.StatusOK).Items
+	require.Len(t, rs, 1)
+	assert.Equal(t, "image", rs[0].Kind)
+	assert.Equal(t, "Imagen de prueba\nTamaño: "+strconv.Itoa(len(pic.Body))+" bytes", rs[0].Text)
+	assert.Equal(t, 1, w.e.Count(`SELECT count(*) FROM ai_usage WHERE tenant_id = $1 AND feature = 'vision' AND result = 'ok' AND cost_usd > 0`, w.tenant),
+		"an image is charged by its tokens")
+
+	// The search finds the conversation by a word of the image.
+	found := testkit.Decode[page[searchMessage]](t, w.admin.Do(http.MethodGet, searchPath("messages", "prueba"), ""), http.StatusOK)
+	require.Len(t, found.Items, 1)
+	assert.Equal(t, conv.ID, found.Items[0].ConversationID)
+
+	// The summary reads what the image says, as the customer's line.
+	require.Equal(t, http.StatusOK, w.admin.Do(http.MethodPost, "/api/v1/conversations/"+conv.ID+"/ai/summary", `{}`).Code)
+	assert.Contains(t, fake.LastUserText(), "(image) Imagen de prueba")
+
+	// The assistant attends a new conversation; the customer sends a voice note: the assistant
+	// waits for its transcription and answers it instead of handing the conversation over.
+	require.Equal(t, http.StatusOK, w.admin.Do(http.MethodPut, "/api/v1/ai/assistant",
+		`{"enabled":true,"name":"Lucía","guidelines":"","guardrails":"","handoff_message":"Te paso con una persona.","model_id":null,"max_replies":3,"version":0}`).Code)
+	rule := testkit.Decode[struct {
+		ID string `json:"id"`
+	}](t, w.admin.Do(http.MethodPost, "/api/v1/automations",
+		`{"name":"IA","event":"conversation_created","conditions":{"match":"all","conditions":[]},"actions":[{"type":"ai_assist"}]}`), http.StatusCreated)
+	require.Equal(t, http.StatusOK, w.admin.Do(http.MethodPatch, "/api/v1/automations/"+rule.ID+"/active", `{"active":true}`).Code)
+	voice, _ := samplefiles.For(samplefiles.Audio)
+	w.meta.AddMedia(whatsapptest.Media{ID: "m-voice", MimeType: voice.MimeType, Body: voice.Body})
+	w.post(whatsapptest.Webhook(waNumber, []whatsapptest.Inbound{{WAMID: "wamid.V1", From: "5491100000005",
+		Type: "audio", MediaID: "m-voice", MimeType: voice.MimeType, At: time.Now().UTC().Truncate(time.Second)}}, nil))
+	other := w.conversation("5491100000005")
+	waitFor(t, "the assistant read the voice note", func() bool {
+		return w.e.Count(`SELECT count(*) FROM ai_usage WHERE tenant_id = $1 AND feature = 'assistant' AND conversation_id = $2`, w.tenant, other.ID) >= 1
+	})
+	assert.Contains(t, fake.LastUserText(), "(voice note) Transcripción: "+strconv.Itoa(len(voice.Body))+" bytes")
+	assert.Equal(t, 0, w.e.Count(`SELECT count(*) FROM conversation_events WHERE conversation_id = $1 AND kind = 'assistant_handoff' AND reason = 'no_text'`, other.ID),
+		"a voice note the AI can read is not handed over as a message without text")
+}

@@ -46,6 +46,7 @@ function FeaturesForm({ initial, version }: { initial: Settings; version: number
   const [budget, setBudget] = useState(initial.monthlyBudgetUsd === null ? '' : String(initial.monthlyBudgetUsd));
   const [daily, setDaily] = useState(String(initial.dailyCallsPerUser));
   const [autoTranscribe, setAutoTranscribe] = useState(initial.autoTranscribe);
+  const [autoReadImages, setAutoReadImages] = useState(initial.autoReadImages);
   const [notice, setNotice] = useState('');
   const budgetValue = parseBudget(budget);
   const dailyValue = /^\d{1,6}$/.test(daily.trim()) && Number(daily) <= 100_000 ? Number(daily) : null;
@@ -61,6 +62,7 @@ function FeaturesForm({ initial, version }: { initial: Settings; version: number
         monthlyBudgetUsd: budgetValue,
         dailyCallsPerUser: dailyValue,
         autoTranscribe,
+        autoReadImages,
         version,
       },
       { onSuccess: () => setNotice(t('ai.saved')) },
@@ -79,7 +81,7 @@ function FeaturesForm({ initial, version }: { initial: Settings; version: number
         <div className="flex flex-col gap-4">
           {FEATURES.map((f) => {
             const options = models
-              .filter((m) => m.purpose === purposeOf(f))
+              .filter((m) => m.purpose === purposeOf(f) && (f !== 'vision' || m.vision))
               .map((m) => ({ value: m.id, label: `${m.model} · ${providerName(m.providerId)}` }));
             return (
               <div key={f} className="flex flex-col gap-1">
@@ -100,6 +102,17 @@ function FeaturesForm({ initial, version }: { initial: Settings; version: number
                       onCheckedChange={setAutoTranscribe}
                     />
                     <p className="text-xs text-muted-foreground">{t('ai.features.autoTranscribeHint')}</p>
+                  </div>
+                ) : null}
+                {f === 'vision' && picked.vision ? (
+                  <div className="mt-1 flex flex-col gap-1">
+                    <CheckboxField
+                      id="ai-auto-read-images"
+                      label={t('ai.features.autoReadImages')}
+                      checked={autoReadImages}
+                      onCheckedChange={setAutoReadImages}
+                    />
+                    <p className="text-xs text-muted-foreground">{t('ai.features.autoReadImagesHint')}</p>
                   </div>
                 ) : null}
               </div>

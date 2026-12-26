@@ -8,8 +8,8 @@ SELECT set_config('statement_timeout', @value::text, true);
 
 -- name: SearchMessages :many
 -- @tsquery is built in Go from letters and digits only, joined with & and <-> (§5.1). A
--- message matches by its text or by the name of one of its files; both use their GIN
--- expression index (omni_search_vector, the same expression as the index).
+-- message matches by its text, the name of one of its files or what the AI read from one (spec
+-- 0054); each uses its GIN expression index (omni_search_vector, the same expression).
 WITH q AS (
     SELECT to_tsquery('simple'::regconfig, omni_unaccent(lower(@tsquery::text))) AS tsq
 ), hits AS (
@@ -20,6 +20,13 @@ WITH q AS (
     SELECT a.message_id, a.filename
     FROM attachments a, q
     WHERE a.tenant_id = @tenant_id AND a.message_id IS NOT NULL AND omni_search_vector(a.filename) @@ q.tsq
+    UNION ALL
+    -- Spec 0054: what was said in an audio or written in an image, once read by the AI.
+    SELECT a.message_id, a.filename
+    FROM ai_readings r
+    JOIN attachments a ON a.tenant_id = r.tenant_id AND a.id = r.attachment_id, q
+    WHERE r.tenant_id = @tenant_id AND r.status = 'done' AND a.message_id IS NOT NULL
+      AND omni_search_vector(r.text) @@ q.tsq
 ), best AS (
     SELECT id, max(filename) AS filename FROM hits GROUP BY id
 )
