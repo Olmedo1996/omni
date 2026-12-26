@@ -1,0 +1,193 @@
+//go:build integration
+
+package bootstrap_test
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/stretchr/testify/require"
+
+	"github.com/Olmedo1996/omni/internal/modules/channels/meta/metatest"
+	"github.com/Olmedo1996/omni/internal/platform/config"
+	"github.com/Olmedo1996/omni/tests/testkit"
+)
+
+// Built at run time so that secret scanners do not take them for real ones.
+var (
+	fbPage   = metatest.Account{ID: "100200300400", Name: "Tienda Sol", Token: "EAAfake" + strings.Repeat("p", 30)}
+	igAcct   = metatest.Account{ID: "178414000000", Instagram: true, Name: "Tienda Sol", Username: "tiendasol", Token: "IGQfake" + strings.Repeat("i", 30)}
+	fbSecret = strings.Repeat("ab", 16)
+)
+
+type metaInbox struct {
+	ID         string `json:"id"`
+	Connection struct {
+		ExternalID       string            `json:"external_id"`
+		Config           map[string]string `json:"config"`
+		WebhookURL       string            `json:"webhook_url"`
+		VerifyToken      string            `json:"verify_token"`
+		CredentialsState string            `json:"credentials_state"`
+	} `json:"connection"`
+}
+
+type metaEnv struct {
+	t       *testing.T
+	e       *testkit.Env
+	fake    *metatest.Meta
+	fakeURL string
+	omni    *httptest.Server
+	admin   *testkit.Client
+	tenant  uuid.UUID
+}
+
+func newMeta(t *testing.T) *metaEnv {
+	t.Helper()
+	fake := metatest.New(fbPage, igAcct)
+	srv := httptest.NewServer(fake)
+	t.Cleanup(srv.Close)
+	e := testkit.New(t, func(c *config.Config) {
+		c.Meta = config.Meta{MessengerEnabled: true, InstagramEnabled: true, GraphBaseURL: srv.URL, InstagramBaseURL: srv.URL}
+	})
+	e.WithWorker()
+	tenant := e.Company("Acme", nil)
+	admin := e.Login(mustUser(e, "admin@example.com", tenant, "admin"))
+	admin.Activate(tenant)
+	w := &metaEnv{t: t, e: e, fake: fake, fakeURL: srv.URL, admin: admin, tenant: tenant}
+	w.omni = httptest.NewServer(e.Handler)
+	t.Cleanup(w.omni.Close)
+	return w
+}
+
+func (w *metaEnv) create(provider string, acc metatest.Account) metaInbox {
+	w.t.Helper()
+	idField := "page_id"
+	if acc.Instagram {
+		idField = "account_id"
+	}
+	body, err := json.Marshal(map[string]any{"provider": provider, "name": provider,
+		"config": map[string]string{idField: acc.ID}, "credentials": map[string]string{"access_token": acc.Token, "app_secret": fbSecret}})
+	require.NoError(w.t, err)
+	return testkit.Decode[metaInbox](w.t, w.admin.Do(http.MethodPost, "/api/v1/inboxes", string(body)), http.StatusCreated)
+}
+
+func (w *metaEnv) post(in metaInbox, body []byte, secret string) int {
+	w.t.Helper()
+	path := in.Connection.WebhookURL[strings.Index(in.Connection.WebhookURL, "/webhooks/"):]
+	resp, err := metatest.Post(context.Background(), w.omni.URL+path, secret, body)
+	require.NoError(w.t, err)
+	_ = resp.Body.Close()
+	return resp.StatusCode
+}
+
+func (w *metaEnv) settle() {
+	w.t.Helper()
+	waitFor(w.t, "receipts processed", func() bool {
+		return w.e.Count(`SELECT count(*) FROM webhook_receipts WHERE tenant_id = $1 AND status = 'pending'`, w.tenant) == 0
+	})
+}
+
+func (w *metaEnv) conversation(ref string) string {
+	w.t.Helper()
+	var id string
+	require.NoError(w.t, w.e.DB.Pool.QueryRow(context.Background(), `
+		SELECT c.id::text FROM conversations c
+		JOIN contact_identities i ON i.tenant_id = c.tenant_id AND i.contact_id = c.contact_id
+		WHERE c.tenant_id = $1 AND i.external_id = $2`, w.tenant, ref).Scan(&id))
+	return id
+}
+
+// Spec 0051 §11 through the whole stack with a fake Meta: connect a page and an
+// Instagram account (verify and subscribe), the handshake, a signed message received
+// once, the profile job, a reply, a file, the delivery report, the window and a token
+// Meta no longer takes.
+func TestMeta_MessengerAndInstagram(t *testing.T) {
+	w := newMeta(t)
+	ctx := context.Background()
+	w.fake.AddPerson(metatest.Person{ID: "555000111", FirstName: "Ana", LastName: "Ruiz"})
+	w.fake.AddPerson(metatest.Person{ID: "666000222", FirstName: "Luis", Username: "luisito"})
+
+	fb := w.create("messenger", fbPage)
+	require.Equal(t, fbPage.ID, fb.Connection.ExternalID)
+	require.Equal(t, "Tienda Sol", fb.Connection.Config["page_name"])
+	require.Contains(t, w.fake.Subscribed(fbPage.ID), "message_echoes")
+	require.Contains(t, fb.Connection.WebhookURL, "/webhooks/messenger/")
+	ig := w.create("instagram", igAcct)
+	require.Equal(t, "tiendasol", ig.Connection.Config["username"])
+
+	// Meta's subscription check echoes the challenge only with the right verify token.
+	path := fb.Connection.WebhookURL[strings.Index(fb.Connection.WebhookURL, "/webhooks/"):]
+	resp, err := w.omni.Client().Get(w.omni.URL + path + "?hub.mode=subscribe&hub.challenge=4242&hub.verify_token=" + fb.Connection.VerifyToken)
+	require.NoError(t, err)
+	_ = resp.Body.Close()
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+
+	// A message, sent three times, and one with a wrong signature.
+	at := time.Now().Add(-time.Minute)
+	body := metatest.Inbound(fbPage, metatest.Message{From: "555000111", MID: "m_in_1", Text: "Hola, ¿tienen envíos?", At: at})
+	require.Equal(t, http.StatusUnauthorized, w.post(fb, body, "wrong"+fbSecret))
+	for range 3 {
+		require.Equal(t, http.StatusOK, w.post(fb, body, fbSecret))
+	}
+	w.settle()
+	conv := w.conversation("555000111")
+	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM messages WHERE conversation_id = $1 AND direction = 'incoming'`, conv))
+	waitFor(t, "profile read", func() bool {
+		return w.e.Count(`SELECT count(*) FROM contacts c JOIN contact_identities i ON i.contact_id = c.id
+			WHERE i.external_id = '555000111' AND c.name = 'Ana Ruiz'`) == 1
+	})
+
+	// The reply goes as RESPONSE; Meta's id comes back; the delivery report moves it.
+	msg := testkit.Decode[msgBody](t, w.admin.Do(http.MethodPost, "/api/v1/conversations/"+conv+"/messages", sendBody("c-1", "Sí, a todo el país.")), http.StatusCreated)
+	waitFor(t, "sent", func() bool {
+		return w.e.Count(`SELECT count(*) FROM messages WHERE id = $1 AND delivery_status = 'sent'`, msg.ID) == 1
+	})
+	sent := w.fake.Sent()
+	require.Len(t, sent, 1)
+	require.Equal(t, "RESPONSE", sent[0].MessagingType)
+	require.Equal(t, "555000111", sent[0].To)
+	require.Equal(t, http.StatusOK, w.post(fb, metatest.Delivered(fbPage, "555000111", sent[0].ID), fbSecret))
+	waitFor(t, "delivered", func() bool {
+		return w.e.Count(`SELECT count(*) FROM messages WHERE id = $1 AND delivery_status = 'delivered'`, msg.ID) == 1
+	})
+
+	// A customer's file, read from the link in the webhook.
+	w.fake.AddFile("photo.png", []byte("\x89PNG\r\n\x1a\n0000"))
+	require.Equal(t, http.StatusOK, w.post(fb, metatest.Inbound(fbPage, metatest.Message{From: "555000111", MID: "m_in_2",
+		FileURL: w.fakeURL + "/files/photo.png", FileType: "image"}), fbSecret))
+	w.settle()
+	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM messages WHERE conversation_id = $1 AND content_type = 'image'`, conv))
+
+	// Instagram: a contact without a real name gets the handle.
+	require.Equal(t, http.StatusOK, w.post(ig, metatest.Inbound(igAcct, metatest.Message{From: "666000222", MID: "m_ig_1", Text: "hola"}), fbSecret))
+	w.settle()
+	waitFor(t, "instagram profile", func() bool {
+		return w.e.Count(`SELECT count(*) FROM contacts c JOIN contact_identities i ON i.contact_id = c.id
+			WHERE i.external_id = '666000222' AND c.name = 'Luis'`) == 1
+	})
+	igConv := w.conversation("666000222")
+	long := strings.Repeat("a", 1001)
+	require.Equal(t, http.StatusUnprocessableEntity, w.admin.Do(http.MethodPost, "/api/v1/conversations/"+igConv+"/messages", sendBody("c-2", long)).Code)
+
+	// The window: 25 hours after the customer's last message, no free text.
+	_, err = w.e.DB.Pool.Exec(ctx, `UPDATE contact_identities SET last_inbound_at = now() - interval '25 hours' WHERE external_id = '555000111'`)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusUnprocessableEntity, w.admin.Do(http.MethodPost, "/api/v1/conversations/"+conv+"/messages", sendBody("c-3", "¿Sigue ahí?")).Code)
+
+	// A token Meta no longer takes: the send fails with 190 and the connection says so.
+	_, err = w.e.DB.Pool.Exec(ctx, `UPDATE contact_identities SET last_inbound_at = now() WHERE external_id = '555000111'`)
+	require.NoError(t, err)
+	w.fake.RefuseToken(fbPage.Token)
+	failed := testkit.Decode[msgBody](t, w.admin.Do(http.MethodPost, "/api/v1/conversations/"+conv+"/messages", sendBody("c-4", "Hola")), http.StatusCreated)
+	waitFor(t, "failed", func() bool {
+		return w.e.Count(`SELECT count(*) FROM messages WHERE id = $1 AND delivery_status = 'failed' AND failure_code = '190'`, failed.ID) == 1
+	})
+	got := testkit.Decode[metaInbox](t, w.admin.Do(http.MethodGet, "/api/v1/inboxes/"+fb.ID, ""), http.StatusOK)
+	require.Equal(t, "invalid", got.Connection.CredentialsState)
+}

@@ -61,7 +61,7 @@ func (tenantsStub) LockTenantTx(ctx context.Context) error {
 		return err
 	}
 	company, _ := tenancy.TenantID(ctx)
-	_, err = t.Exec(ctx, `SELECT id FROM tenants WHERE id = $1 FOR UPDATE`, company)
+	_, err = t.Exec(ctx, `SELECT id FROM tenants WHERE id = $1 FOR NO KEY UPDATE`, company)
 	return err
 }
 func (tenantsStub) RolesByUsersTx(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]string, error) {

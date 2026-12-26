@@ -1,0 +1,352 @@
+// Package metatest is a fake of Meta's Messenger and Instagram APIs for tests and local
+// trials (spec 0051 §11): the endpoints omni calls (page or account, subscribed_apps,
+// messages, profiles, Instagram token refresh, files) and the webhooks Meta sends, signed
+// with the App Secret. One server stands for both graph.facebook.com and
+// graph.instagram.com. It keeps everything in memory and is safe for concurrent use.
+package metatest
+
+import (
+	"bytes"
+	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"sync"
+	"time"
+)
+
+// Account is a Facebook page or an Instagram account at the fake.
+type Account struct {
+	ID string
+	// Instagram: an Instagram account (graph.instagram.com) instead of a page.
+	Instagram bool
+	Name      string
+	Username  string
+	Token     string
+}
+
+// Person is a contact the fake knows the profile of.
+type Person struct {
+	ID        string
+	FirstName string
+	LastName  string
+	Username  string
+}
+
+// Sent is one message the fake accepted on POST /{id}/messages.
+type Sent struct {
+	ID        string
+	AccountID string
+	To        string
+	Text      string
+	// Attachment of a file sent by multipart upload: its type and size.
+	Attachment string
+	Filename   string
+	Size       int
+	// MessagingType and Tag as Messenger received them.
+	MessagingType string
+	Tag           string
+}
+
+// Meta is the fake. Create it with New and serve it with httptest.NewServer(m).
+type Meta struct {
+	mu         sync.Mutex
+	accounts   map[string]Account // by id
+	byToken    map[string]string  // token → account id
+	refused    map[string]bool    // tokens answered with 190
+	people     map[string]Person
+	sent       []Sent
+	subscribed map[string][]string
+	files      map[string][]byte
+	next       int
+	// FailNext makes the next send answer this Meta error code (0: none).
+	failNext int
+}
+
+// New returns a fake with the given accounts.
+func New(accounts ...Account) *Meta {
+	m := &Meta{accounts: map[string]Account{}, byToken: map[string]string{}, refused: map[string]bool{},
+		people: map[string]Person{}, subscribed: map[string][]string{}, files: map[string][]byte{}}
+	for _, a := range accounts {
+		m.accounts[a.ID] = a
+		m.byToken[a.Token] = a.ID
+	}
+	return m
+}
+
+// AddPerson makes the fake answer the profile of p.
+func (m *Meta) AddPerson(p Person) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.people[p.ID] = p
+}
+
+// AddFile serves body at /files/{name}; the URL to put in a webhook is base+"/files/"+name.
+func (m *Meta) AddFile(name string, body []byte) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.files[name] = body
+}
+
+// RefuseToken makes the fake answer 190 to a token.
+func (m *Meta) RefuseToken(token string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.refused[token] = true
+}
+
+// FailNextSend makes the next send fail with Meta's code.
+func (m *Meta) FailNextSend(code int) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.failNext = code
+}
+
+// Sent returns a copy of the messages the fake accepted.
+func (m *Meta) Sent() []Sent {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]Sent(nil), m.sent...)
+}
+
+// Subscribed returns the webhook fields an account was subscribed to.
+func (m *Meta) Subscribed(id string) []string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return append([]string(nil), m.subscribed[id]...)
+}
+
+func writeError(w http.ResponseWriter, status, code int) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]any{"code": code, "message": "fake error"}})
+}
+
+func writeJSON(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+// ServeHTTP implements http.Handler.
+func (m *Meta) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if name, ok := strings.CutPrefix(r.URL.Path, "/files/"); ok {
+		m.mu.Lock()
+		body, found := m.files[name]
+		m.mu.Unlock()
+		if !found {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", http.DetectContentType(body))
+		_, _ = w.Write(body)
+		return
+	}
+	token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+	m.mu.Lock()
+	id, known := m.byToken[token]
+	refused := m.refused[token]
+	m.mu.Unlock()
+	if !known || refused {
+		writeError(w, http.StatusUnauthorized, 190)
+		return
+	}
+	if r.URL.Path == "/refresh_access_token" {
+		m.refresh(w, token, id)
+		return
+	}
+	parts := strings.Split(strings.Trim(r.URL.Path, "/"), "/")
+	if len(parts) < 2 {
+		http.NotFound(w, r)
+		return
+	}
+	parts = parts[1:] // drop the version
+	acc := m.account(id)
+	target := parts[0]
+	if target == "me" {
+		target = acc.ID
+	}
+	switch {
+	case len(parts) == 1 && r.Method == http.MethodGet && target == acc.ID:
+		if acc.Instagram {
+			writeJSON(w, map[string]any{"user_id": acc.ID, "username": acc.Username, "name": acc.Name})
+		} else {
+			writeJSON(w, map[string]any{"id": acc.ID, "name": acc.Name})
+		}
+	case len(parts) == 1 && r.Method == http.MethodGet:
+		m.profile(w, acc, target)
+	case len(parts) == 2 && parts[1] == "subscribed_apps" && r.Method == http.MethodPost && target == acc.ID:
+		m.mu.Lock()
+		m.subscribed[acc.ID] = strings.Split(r.URL.Query().Get("subscribed_fields"), ",")
+		m.mu.Unlock()
+		writeJSON(w, map[string]any{"success": true})
+	case len(parts) == 2 && parts[1] == "messages" && r.Method == http.MethodPost && target == acc.ID:
+		m.send(w, r, acc)
+	default:
+		writeError(w, http.StatusBadRequest, 100)
+	}
+}
+
+func (m *Meta) account(id string) Account {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.accounts[id]
+}
+
+func (m *Meta) profile(w http.ResponseWriter, acc Account, id string) {
+	m.mu.Lock()
+	p, ok := m.people[id]
+	m.mu.Unlock()
+	if !ok {
+		writeError(w, http.StatusBadRequest, 100)
+		return
+	}
+	if acc.Instagram {
+		writeJSON(w, map[string]any{"name": strings.TrimSpace(p.FirstName + " " + p.LastName), "username": p.Username})
+		return
+	}
+	writeJSON(w, map[string]any{"first_name": p.FirstName, "last_name": p.LastName})
+}
+
+func (m *Meta) refresh(w http.ResponseWriter, token, id string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.next++
+	fresh := fmt.Sprintf("%s-refreshed-%d", token, m.next)
+	delete(m.byToken, token)
+	m.byToken[fresh] = id
+	a := m.accounts[id]
+	a.Token = fresh
+	m.accounts[id] = a
+	writeJSON(w, map[string]any{"access_token": fresh, "token_type": "bearer", "expires_in": 60 * 24 * 3600})
+}
+
+func (m *Meta) send(w http.ResponseWriter, r *http.Request, acc Account) {
+	s := Sent{AccountID: acc.ID}
+	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/") {
+		r.Body = http.MaxBytesReader(w, r.Body, 64<<20)
+		if err := r.ParseMultipartForm(32 << 20); err != nil { //nolint:gosec // bounded by MaxBytesReader above
+			writeError(w, http.StatusBadRequest, 100)
+			return
+		}
+		var rec struct {
+			ID string `json:"id"`
+		}
+		var msg struct {
+			Attachment struct {
+				Type string `json:"type"`
+			} `json:"attachment"`
+		}
+		_ = json.Unmarshal([]byte(r.FormValue("recipient")), &rec)
+		_ = json.Unmarshal([]byte(r.FormValue("message")), &msg)
+		f, h, err := r.FormFile("filedata")
+		if err != nil {
+			writeError(w, http.StatusBadRequest, 100)
+			return
+		}
+		body, _ := io.ReadAll(f)
+		s.To, s.Attachment, s.Filename, s.Size = rec.ID, msg.Attachment.Type, h.Filename, len(body)
+		s.MessagingType = r.FormValue("messaging_type")
+	} else {
+		var in struct {
+			Recipient struct {
+				ID string `json:"id"`
+			} `json:"recipient"`
+			MessagingType string `json:"messaging_type"`
+			Tag           string `json:"tag"`
+			Message       struct {
+				Text string `json:"text"`
+			} `json:"message"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil || in.Recipient.ID == "" {
+			writeError(w, http.StatusBadRequest, 100)
+			return
+		}
+		s.To, s.Text, s.MessagingType, s.Tag = in.Recipient.ID, in.Message.Text, in.MessagingType, in.Tag
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if code := m.failNext; code != 0 {
+		m.failNext = 0
+		status := http.StatusBadRequest
+		if code == 190 {
+			status = http.StatusUnauthorized
+		}
+		writeError(w, status, code)
+		return
+	}
+	m.next++
+	s.ID = fmt.Sprintf("m_fake_%d", m.next)
+	m.sent = append(m.sent, s)
+	writeJSON(w, map[string]any{"recipient_id": s.To, "message_id": s.ID})
+}
+
+// Message is what a contact writes, for a webhook body.
+type Message struct {
+	From string
+	MID  string
+	Text string
+	// FileURL makes it an attachment of FileType (image, audio, video, file).
+	FileURL  string
+	FileType string
+	At       time.Time
+}
+
+// Inbound returns the webhook body Meta sends for messages to the account.
+func Inbound(acc Account, msgs ...Message) []byte {
+	object := "page"
+	if acc.Instagram {
+		object = "instagram"
+	}
+	items := make([]map[string]any, 0, len(msgs))
+	for _, msg := range msgs {
+		at := msg.At
+		if at.IsZero() {
+			at = time.Now()
+		}
+		body := map[string]any{"mid": msg.MID}
+		if msg.Text != "" {
+			body["text"] = msg.Text
+		}
+		if msg.FileURL != "" {
+			body["attachments"] = []map[string]any{{"type": msg.FileType, "payload": map[string]any{"url": msg.FileURL}}}
+		}
+		items = append(items, map[string]any{
+			"sender": map[string]any{"id": msg.From}, "recipient": map[string]any{"id": acc.ID},
+			"timestamp": at.UnixMilli(), "message": body,
+		})
+	}
+	b, _ := json.Marshal(map[string]any{"object": object, "entry": []map[string]any{{"id": acc.ID, "time": time.Now().UnixMilli(), "messaging": items}}})
+	return b
+}
+
+// Delivered returns the webhook body of Messenger's delivery report for the mids.
+func Delivered(acc Account, to string, mids ...string) []byte {
+	b, _ := json.Marshal(map[string]any{"object": "page", "entry": []map[string]any{{"id": acc.ID, "messaging": []map[string]any{{
+		"sender": map[string]any{"id": to}, "recipient": map[string]any{"id": acc.ID}, "timestamp": time.Now().UnixMilli(),
+		"delivery": map[string]any{"mids": mids, "watermark": time.Now().UnixMilli()},
+	}}}}})
+	return b
+}
+
+// Sign returns the X-Hub-Signature-256 header Meta sends for body.
+func Sign(secret string, body []byte) string {
+	h := hmac.New(sha256.New, []byte(secret))
+	h.Write(body)
+	return "sha256=" + hex.EncodeToString(h.Sum(nil))
+}
+
+// Post sends a signed webhook body to omni's URL.
+func Post(ctx context.Context, url, secret string, body []byte) (*http.Response, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Hub-Signature-256", Sign(secret, body))
+	return http.DefaultClient.Do(req)
+}

@@ -24,6 +24,8 @@ import (
 	"github.com/Olmedo1996/omni/internal/modules/channels"
 	"github.com/Olmedo1996/omni/internal/modules/channels/email"
 	"github.com/Olmedo1996/omni/internal/modules/channels/email/oauth"
+	"github.com/Olmedo1996/omni/internal/modules/channels/meta"
+	"github.com/Olmedo1996/omni/internal/modules/channels/meta/metajobs"
 	"github.com/Olmedo1996/omni/internal/modules/channels/simulator"
 	"github.com/Olmedo1996/omni/internal/modules/channels/telegram"
 	"github.com/Olmedo1996/omni/internal/modules/channels/whatsapp"
@@ -207,7 +209,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	go rt.Run(ctx) // ends with the process context
 	chn := channels.New(channels.Deps{
 		Pool: pool, Logger: logger, Jobs: jobsInserter(infra.Jobs), Resolver: channelResolver{integrations: integ},
-		Contacts: channelContacts{contacts: con}, Sink: conversationSink{conversations: conv, inboxes: inb, attachments: att}, Limiter: limiter,
+		Contacts: channelContacts{contacts: con}, Sink: conversationSink{conversations: conv, inboxes: inb, attachments: att, integrations: integ, metaJobs: metaJobs(cfg, infra.Jobs)}, Limiter: limiter,
 		Inboxes: channelInboxes{inboxes: inb},
 	})
 	integ.UseHealth(healthSignals{inboxes: inb, channels: chn}, healthAlerts{tenancy: ten})
@@ -223,6 +225,11 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	}
 	if cfg.Telegram.Enabled {
 		if err := chn.RegisterAdapter(telegram.Adapter{}); err != nil {
+			return nil, fmt.Errorf("bootstrap: %w", err)
+		}
+	}
+	for _, c := range metaChannels(cfg) {
+		if err := chn.RegisterAdapter(meta.Adapter{Channel: c}); err != nil {
 			return nil, fmt.Errorf("bootstrap: %w", err)
 		}
 	}
@@ -301,6 +308,11 @@ func buildIntegrations(cfg config.Config, pool *pgxpool.Pool, infra Infra, logge
 			return nil, fmt.Errorf("bootstrap: %w", err)
 		}
 	}
+	for _, c := range metaChannels(cfg) {
+		if err := m.Register(meta.Provider{Channel: c, Client: metaClient(cfg), Renew: m}); err != nil {
+			return nil, fmt.Errorf("bootstrap: %w", err)
+		}
+	}
 	if cfg.Email.Enabled {
 		ps := emailOAuthProviders(cfg)
 		if err := m.Register(email.Provider{Net: emailNetwork(cfg), OAuth: oauth.Servers(ps), Tokens: newEmailTokens(cfg, m)}); err != nil {
@@ -336,6 +348,9 @@ func deliverers(cfg config.Config, integ *integrations.Module, att *attachments.
 	}
 	if cfg.Telegram.Enabled {
 		d[telegram.Key] = telegramDeliverer{integrations: integ, api: telegramClient(cfg), files: att}
+	}
+	for _, c := range metaChannels(cfg) {
+		d[c] = metaDeliverer{channel: c, integrations: integ, client: metaClient(cfg), files: att}
 	}
 	if cfg.Email.Enabled {
 		d[email.Key] = emailDeliverer{integrations: integ, net: emailNetwork(cfg), files: att, tokens: newEmailTokens(cfg, integ)}
@@ -522,8 +537,12 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	// Jobs: the pull of a mailbox (spec 0035) stores receipts and queues their processing.
 	chn := channels.New(channels.Deps{
 		Pool: pool, Logger: logger, Contacts: channelContacts{contacts: con}, Jobs: jobsInserter(inserter),
-		Sink: conversationSink{conversations: conv, inboxes: inb, attachments: att},
+		Sink: conversationSink{conversations: conv, inboxes: inb, attachments: att, integrations: integ, metaJobs: metaJobs(cfg, inserter)},
 	})
+	if len(metaChannels(cfg)) > 0 {
+		// Spec 0051: the name of a new Messenger or Instagram contact, read from Meta.
+		metajobs.AddWorkers(ws, newMetaProfiles(pool, logger, integ, con, cfg))
+	}
 	if err := wirePull(cfg, chn, integ, jobsInserter(inserter)); err != nil {
 		return jobs.Config{}, fmt.Errorf("bootstrap: %w", err)
 	}

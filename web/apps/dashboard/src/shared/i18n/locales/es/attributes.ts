@@ -150,6 +150,8 @@ export const attributes = {
     channels: {
       whatsapp: 'WhatsApp',
       telegram: 'Telegram',
+      messenger: 'Messenger',
+      instagram: 'Instagram',
       webchat: 'Chat web',
       email: 'Email',
       simulator: 'Simulador',

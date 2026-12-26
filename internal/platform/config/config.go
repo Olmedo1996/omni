@@ -83,6 +83,8 @@ type Config struct {
 	HealthChecksEnabled bool
 	// WhatsApp configures the WhatsApp Cloud API channel (spec 0020).
 	WhatsApp WhatsApp
+	// Meta configures the Messenger and Instagram channels (spec 0051).
+	Meta Meta
 	// Telegram configures the Telegram Bot API channel (spec 0021).
 	Telegram Telegram
 	// Email configures the email channel (spec 0035).
@@ -226,6 +228,9 @@ func LoadFrom(role Role, getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 	if err := loadWhatsApp(&cfg, getenv); err != nil {
+		return Config{}, err
+	}
+	if err := loadMeta(&cfg, getenv); err != nil {
 		return Config{}, err
 	}
 	if err := loadTelegram(&cfg, getenv); err != nil {

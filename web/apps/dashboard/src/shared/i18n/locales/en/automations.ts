@@ -121,7 +121,14 @@ export const automations = {
     present: 'has a value',
     absent: 'is empty',
   },
-  channels: { whatsapp: 'WhatsApp', telegram: 'Telegram', webchat: 'Web chat', simulator: 'Simulator' },
+  channels: {
+    whatsapp: 'WhatsApp',
+    telegram: 'Telegram',
+    messenger: 'Messenger',
+    instagram: 'Instagram',
+    webchat: 'Web chat',
+    simulator: 'Simulator',
+  },
   statuses: { open: 'Open', pending: 'Pending', snoozed: 'Snoozed', resolved: 'Resolved' },
   priorities: { none: 'No priority', low: 'Low', medium: 'Medium', high: 'High', urgent: 'Urgent' },
   types: {
