@@ -21,14 +21,17 @@ SELECT * FROM attribute_definitions WHERE tenant_id = @tenant_id AND id = @id FO
 SELECT count(*) FROM attribute_definitions WHERE tenant_id = @tenant_id AND model = @model;
 
 -- name: InsertDefinition :one
-INSERT INTO attribute_definitions (id, tenant_id, model, key, name, type, description, options, created_at, updated_at)
-VALUES (@id, @tenant_id, @model, @key, @name, @type, @description, @options, @now, @now)
+INSERT INTO attribute_definitions (id, tenant_id, model, key, name, type, description, options, required_to_resolve,
+                                   resolve_inbox_ids, created_at, updated_at)
+VALUES (@id, @tenant_id, @model, @key, @name, @type, @description, @options, @required_to_resolve,
+        @resolve_inbox_ids::uuid[], @now, @now)
 ON CONFLICT ON CONSTRAINT attribute_definitions_key DO NOTHING
 RETURNING *;
 
 -- name: UpdateDefinition :one
 UPDATE attribute_definitions
-SET name = @name, description = @description, options = @options, version = version + 1, updated_at = @now
+SET name = @name, description = @description, options = @options, required_to_resolve = @required_to_resolve,
+    resolve_inbox_ids = @resolve_inbox_ids::uuid[], version = version + 1, updated_at = @now
 WHERE tenant_id = @tenant_id AND id = @id AND version = @version
 RETURNING *;
 

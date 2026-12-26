@@ -55,6 +55,16 @@ Qué trae:
 2. Borra «Plan»: la confirmación dice cuántos valores se borran. Confirma.
 3. Abre la vista «Pro urgentes»: dice «Esta vista usa un atributo que ya no existe; esa condición se ignora.» y filtra solo por prioridad.
 
+## Paso 7 · Obligatorio para resolver (spec 0053)
+
+1. En **Atributos → Conversaciones**, crea «Motivo de cierre» (tipo Lista: Resuelto, Sin respuesta, Spam). Marca **Obligatorio para resolver**. Debajo aparecen las bandejas: deja todas sin marcar para que valga en todas, o marca solo «Soporte». Guarda: en la lista sale la etiqueta **Para resolver**.
+2. Abre una conversación de esa bandeja con «Motivo de cierre» vacío y pulsa **Resolver**: aparece **Completa para resolver** con el campo. **Guardar y resolver** queda apagado hasta que elijas un valor. Elige «Resuelto» y pulsa: la conversación queda resuelta y el panel muestra el motivo.
+3. Prueba lo mismo con el clic derecho de la fila y con la paleta (Ctrl+K → «Resolver»): sale el mismo aviso.
+4. Selecciona dos conversaciones, una con el motivo y otra sin él, y usa **Resolver** en la barra de acciones en lote: una cambia y la otra dice «Faltan atributos obligatorios para resolverla».
+5. Crea una regla que resuelva al recibir un mensaje: la regla etiqueta y lo demás, pero el paso **Resolver** queda en el historial con «faltan atributos obligatorios para resolver».
+6. Si el contacto cierra la conversación desde el widget, se resuelve igual: la obligación es solo para el equipo y las reglas.
+7. Desmarca **Obligatorio para resolver** o borra el atributo: **Resolver** vuelve a funcionar sin preguntar.
+
 ## Qué mirar si algo no se ve
 
 - Los valores de un atributo borrado se quitan por tandas con el job `attributes.purge_values`. Mientras tanto, crear otro atributo con la misma clave dice que todavía se están quitando.

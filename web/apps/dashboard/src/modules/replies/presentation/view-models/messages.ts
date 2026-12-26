@@ -63,6 +63,7 @@ const PROBLEMS: Record<ProblemReason, PlainMessageKey> = {
   contact_blocked: msg('replies.problems.contact_blocked'),
   not_assignee: msg('replies.problems.not_assignee'),
   too_many_tags: msg('replies.problems.too_many_tags'),
+  required_attributes_missing: msg('replies.problems.required_attributes_missing'),
   invalid: msg('replies.problems.invalid'),
 };
 

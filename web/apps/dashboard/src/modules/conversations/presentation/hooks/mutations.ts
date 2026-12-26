@@ -4,8 +4,10 @@ import { useCallback } from 'react';
 import { useContainer } from '@/shared/di/container-context';
 
 import type { BulkRequest } from '../../domain/bulk';
-import type { Conversation, MessagePage, OutgoingMessage, Priority } from '../../domain/conversation';
+import type { Conversation, MessagePage, OutgoingMessage, Priority, ResolveValue } from '../../domain/conversation';
+import { RequiredAttributesMissingError } from '../../domain/errors';
 import { CONVERSATIONS_KEY } from './queries';
+import { askToResolve } from './resolve-prompt';
 
 /** What changes after an action: the detail is replaced, the lists and the thread refetch. */
 function useRefresh() {
@@ -73,10 +75,14 @@ export function useSetResolved(id: string) {
   const c = useContainer();
   const refresh = useRefresh();
   return useMutation({
-    mutationFn: (v: { resolved: boolean; version: number }) =>
-      v.resolved ? c.conversations.resolve(id, v.version) : c.conversations.reopen(id, v.version),
+    mutationFn: (v: { resolved: boolean; version: number; attributes?: Record<string, ResolveValue> }) =>
+      v.resolved ? c.conversations.resolve(id, v.version, v.attributes) : c.conversations.reopen(id, v.version),
     onSuccess: (conv) => refresh(conv),
-    onError: () => refresh(undefined, id),
+    onError: (err, v) => {
+      // Spec 0053: an empty required attribute asks for it where the inbox shows the prompt.
+      if (err instanceof RequiredAttributesMissingError && v.attributes === undefined) askToResolve(id, err.keys);
+      refresh(undefined, id);
+    },
   });
 }
 

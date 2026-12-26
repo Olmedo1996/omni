@@ -179,7 +179,7 @@ UpdateMacroRequest:
 MacroProblemReason:
   type: string
   description: Why an action cannot be applied to this conversation (spec 0024 §4).
-  enum: [variable_missing, forbidden, not_assignable, unknown_team, conversation_resolved, reply_window_closed, contact_blocked, not_assignee, too_many_tags, invalid]
+  enum: [variable_missing, forbidden, not_assignable, unknown_team, conversation_resolved, reply_window_closed, contact_blocked, not_assignee, too_many_tags, required_attributes_missing, invalid]
 MacroPreviewAction:
   type: object
   required: [index, action, missing_variables]

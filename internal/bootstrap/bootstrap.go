@@ -148,7 +148,7 @@ func Build(ctx context.Context, cfg config.Config, pool *pgxpool.Pool, infra Inf
 	})
 	conv.UseMacros(rep.BulkMacros())
 	attr := attributes.New(attributes.Deps{
-		Pool: pool, Logger: logger, Tenancy: ten, Values: attributeValues{contacts: con, conversations: conv}, Jobs: jobsInserter(infra.Jobs),
+		Pool: pool, Logger: logger, Tenancy: ten, Values: attributeValues{contacts: con, conversations: conv, inboxes: inb}, Jobs: jobsInserter(infra.Jobs),
 	})
 	con.UseAttributes(attr.Checker(), attr.Types())
 	vws := views.New(views.Deps{Pool: pool, Logger: logger, Tenancy: ten, Limiter: limiter})
@@ -508,10 +508,13 @@ func Workers(cfg config.Config, pool *pgxpool.Pool, logger *slog.Logger) (jobs.C
 	aiw.UseAssistant(conv, aiJobs(inserter))
 	// Spec 0054: the audios downloaded here are transcribed, and the transcriptions run here.
 	aiw.UseFiles(att, conv, aiJobs(inserter))
-	// Custom attributes (spec 0038): the cleaning of the values of deleted attributes.
-	attributes.New(attributes.Deps{
-		Pool: pool, Logger: logger, Tenancy: ten, Values: attributeValues{contacts: con, conversations: conv},
-	}).AddWorkers(ws)
+	// Custom attributes (spec 0038): the cleaning of the values of deleted attributes, and
+	// the attributes required to resolve (spec 0053), which rules and macros run here respect.
+	attrw := attributes.New(attributes.Deps{
+		Pool: pool, Logger: logger, Tenancy: ten, Values: attributeValues{contacts: con, conversations: conv, inboxes: inb},
+	})
+	attrw.AddWorkers(ws)
+	conv.UseAttributes(attrw.Checker(), attrw.Types(), nil)
 	// Automation rules (spec 0031): the evaluation of each event and the purge of the
 	// history; the changes of the conversations processed here queue evaluations too.
 	aut := automations.New(automations.Deps{

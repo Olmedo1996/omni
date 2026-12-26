@@ -120,16 +120,17 @@ func (e MacroActionType) Valid() bool {
 
 // Defines values for MacroProblemReason.
 const (
-	ContactBlocked       MacroProblemReason = "contact_blocked"
-	ConversationResolved MacroProblemReason = "conversation_resolved"
-	Forbidden            MacroProblemReason = "forbidden"
-	Invalid              MacroProblemReason = "invalid"
-	NotAssignable        MacroProblemReason = "not_assignable"
-	NotAssignee          MacroProblemReason = "not_assignee"
-	ReplyWindowClosed    MacroProblemReason = "reply_window_closed"
-	TooManyTags          MacroProblemReason = "too_many_tags"
-	UnknownTeam          MacroProblemReason = "unknown_team"
-	VariableMissing      MacroProblemReason = "variable_missing"
+	ContactBlocked            MacroProblemReason = "contact_blocked"
+	ConversationResolved      MacroProblemReason = "conversation_resolved"
+	Forbidden                 MacroProblemReason = "forbidden"
+	Invalid                   MacroProblemReason = "invalid"
+	NotAssignable             MacroProblemReason = "not_assignable"
+	NotAssignee               MacroProblemReason = "not_assignee"
+	ReplyWindowClosed         MacroProblemReason = "reply_window_closed"
+	RequiredAttributesMissing MacroProblemReason = "required_attributes_missing"
+	TooManyTags               MacroProblemReason = "too_many_tags"
+	UnknownTeam               MacroProblemReason = "unknown_team"
+	VariableMissing           MacroProblemReason = "variable_missing"
 )
 
 // Valid indicates whether the value is a known member of the MacroProblemReason enum.
@@ -148,6 +149,8 @@ func (e MacroProblemReason) Valid() bool {
 	case NotAssignee:
 		return true
 	case ReplyWindowClosed:
+		return true
+	case RequiredAttributesMissing:
 		return true
 	case TooManyTags:
 		return true

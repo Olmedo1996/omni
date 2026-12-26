@@ -139,6 +139,7 @@ export const replies = {
     contact_blocked: 'El contacto está bloqueado.',
     not_assignee: 'Solo quien tiene asignada la conversación puede hacer esto.',
     too_many_tags: 'La conversación tendría demasiadas etiquetas.',
+    required_attributes_missing: 'Faltan atributos obligatorios para resolverla.',
     invalid: 'Esta acción no es válida.',
   },
   palette: {

@@ -139,6 +139,7 @@ export const replies = {
     contact_blocked: 'The contact is blocked.',
     not_assignee: 'Only whoever has the conversation assigned can do this.',
     too_many_tags: 'The conversation would have too many tags.',
+    required_attributes_missing: 'Required attributes are missing to resolve it.',
     invalid: 'This action is not valid.',
   },
   palette: {

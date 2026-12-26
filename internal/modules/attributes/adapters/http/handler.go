@@ -83,9 +83,14 @@ func toDefinition(d domain.Definition) AttributeDefinition {
 	for i, o := range d.Options {
 		opts[i] = AttributeOption{Id: o.ID, Label: o.Label}
 	}
+	inboxes := d.ResolveInboxes
+	if inboxes == nil {
+		inboxes = []uuid.UUID{}
+	}
 	return AttributeDefinition{
 		Id: d.ID, Model: AttributeModel(d.Model), Key: d.Key, Name: d.Name, Type: AttributeType(d.Type),
-		Description: d.Description, Options: opts, Version: d.Version, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
+		Description: d.Description, Options: opts, RequiredToResolve: d.RequiredToResolve, ResolveInboxIds: inboxes,
+		Version: d.Version, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
 	}
 }
 
@@ -119,6 +124,12 @@ func (s *Server) CreateAttribute(ctx context.Context, req CreateAttributeRequest
 	if req.Body.Options != nil {
 		in.Options = *req.Body.Options
 	}
+	if req.Body.RequiredToResolve != nil {
+		in.RequiredToResolve = *req.Body.RequiredToResolve
+	}
+	if req.Body.ResolveInboxIds != nil {
+		in.ResolveInboxes = *req.Body.ResolveInboxIds
+	}
 	d, err := s.uc.Create(ctx, in)
 	if err != nil {
 		return nil, ToHTTP(err)
@@ -131,7 +142,8 @@ func (s *Server) UpdateAttribute(ctx context.Context, req UpdateAttributeRequest
 	if req.Body == nil {
 		return nil, badBody()
 	}
-	p := domain.Patch{Name: req.Body.Name, Description: req.Body.Description}
+	p := domain.Patch{Name: req.Body.Name, Description: req.Body.Description,
+		RequiredToResolve: req.Body.RequiredToResolve, ResolveInboxes: req.Body.ResolveInboxIds}
 	if req.Body.Options != nil {
 		opts := make([]domain.Option, len(*req.Body.Options))
 		for i, o := range *req.Body.Options {
