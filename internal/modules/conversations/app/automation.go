@@ -86,6 +86,32 @@ type AutomationEvent struct {
 	SLATarget string
 	// CSATRating is the rating (1 to 5) of a csat_received event (spec 0042).
 	CSATRating int
+	// SenderType is who wrote the message of a message_stored event (spec 0052).
+	SenderType string
+}
+
+// TriggerMessageStored is no event of a rule: it tells the automator about every message to
+// or from the contact (not notes), so rules that wait arm their waits (spec 0052).
+const TriggerMessageStored = "message_stored"
+
+// WaitEpisodes is where the open episodes of rules that wait start in a conversation, and
+// whether it is resolved (spec 0052 §5), in the transaction of ctx.
+type WaitEpisodes struct {
+	NoTeamReply, NoCustomerReply int64
+	Resolved                     bool
+}
+
+// WaitEpisodesOf reads them in the transaction of ctx.
+func (s *Service) WaitEpisodesOf(ctx context.Context, id uuid.UUID) (WaitEpisodes, error) {
+	c, err := s.d.Repo.Get(ctx, id)
+	if err != nil {
+		return WaitEpisodes{}, err
+	}
+	t, cr, err := s.d.Messages.WaitEpisodes(ctx, id)
+	if err != nil {
+		return WaitEpisodes{}, err
+	}
+	return WaitEpisodes{NoTeamReply: t, NoCustomerReply: cr, Resolved: c.Status == domain.StatusResolved}, nil
 }
 
 // The events of spec 0031 §5.1.

@@ -35,6 +35,16 @@ export const automations = {
     description: 'Descripción (opcional)',
     event: 'Cuándo',
     stop: 'Si actúa, no evaluar las reglas siguientes',
+    wait: 'Durante',
+    waitUnit: 'Unidad',
+    units: { minutes: 'Minutos', hours: 'Horas', days: 'Días' },
+    waitInvalid: 'Elige entre 10 minutos y 30 días.',
+    waitHint: {
+      no_team_reply:
+        'Cuenta desde el primer mensaje del cliente que nadie respondió. Actúa una vez, solo si al vencer nadie del equipo, ninguna regla ni el asistente respondió.',
+      no_customer_reply:
+        'Cuenta desde tu última respuesta. Actúa una vez, solo si al vencer el cliente no escribió. Los mensajes de las reglas no la vuelven a armar.',
+    },
     conditions: 'Condiciones',
     noConditions: 'Sin condiciones: actúa en cada evento.',
     match: { all: 'Se cumplen todas', any: 'Se cumple alguna' },
@@ -87,6 +97,8 @@ export const automations = {
     conversation_reopened: 'Se reabre una conversación',
     sla_missed: 'Se incumple un objetivo del SLA',
     csat_received: 'Un cliente responde la encuesta de satisfacción',
+    no_team_reply: 'Sin respuesta del equipo durante…',
+    no_customer_reply: 'El cliente no responde durante…',
   },
   fields: {
     'message.text': 'Texto del mensaje',

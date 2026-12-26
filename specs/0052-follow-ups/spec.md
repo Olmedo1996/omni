@@ -157,3 +157,8 @@ Ninguna.
 - El job de recordatorios corre cada 30 segundos.
 - Pendiente: el atajo de teclado `R` para «Recordarme».
 - Reabrir ahora acepta también una conversación pospuesta (`reopenConversation`), con el evento `reopened` de siempre.
+- Segunda parte (reglas que esperan), 2026-12-26: cada mensaje del cliente o de una persona del equipo avisa a automations (`message_stored`, no es un evento de regla), que arma la espera en la misma transacción si la empresa tiene reglas activas de ese evento.
+- El episodio «el cliente no responde» se identifica por el primer mensaje de una persona después del último del cliente (no por el último): así las respuestas siguientes mueven la hora de la misma fila, como pide §6.
+- El job de esperas corre cada 30 segundos, recorre las empresas (RLS no deja ver las esperas sin empresa) y cada una toma sus esperas vencidas con `SKIP LOCKED`.
+- Arreglo de paso: la limpieza diaria del historial de reglas listaba las empresas desde `automation_runs` sin empresa, que con RLS no devuelve filas, así que nunca borraba nada. Ahora lista desde `tenants`, como las demás.
+- Pendiente: mostrar las esperas descartadas en el historial de la regla (hoy se ven en la tabla `automation_waits`) y el contador de filas `executing` viejas como valor (hoy es un contador de fallos).

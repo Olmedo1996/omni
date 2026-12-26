@@ -121,7 +121,7 @@ func fromActions(in []AutomationAction) []domain.Action {
 
 func fromFields(b AutomationRuleFields) domain.Fields {
 	return domain.Fields{
-		Name: b.Name, Description: deref(b.Description), Event: domain.Event(b.Event),
+		Name: b.Name, Description: deref(b.Description), Event: domain.Event(b.Event), WaitMinutes: b.WaitMinutes,
 		Conditions: fromGroup(b.Conditions), Actions: fromActions(b.Actions), StopAfterMatch: deref(b.StopAfterMatch),
 	}
 }
@@ -185,7 +185,7 @@ func toActions(in []domain.Action) []AutomationAction {
 func toRule(v app.RuleView) AutomationRule {
 	r := v.Rule
 	return AutomationRule{
-		Id: r.ID, Name: r.Name, Description: r.Description, Event: AutomationEvent(r.Event),
+		Id: r.ID, Name: r.Name, Description: r.Description, Event: AutomationEvent(r.Event), WaitMinutes: r.WaitMinutes,
 		Conditions: toGroup(r.Conditions), Actions: toActions(r.Actions), Position: r.Position,
 		StopAfterMatch: r.StopAfterMatch, Active: r.Active, Broken: v.Broken, LastActedAt: v.LastActed,
 		Version: r.Version, UpdatedAt: r.UpdatedAt,
@@ -233,7 +233,7 @@ func (s *Server) UpdateAutomation(ctx context.Context, req UpdateAutomationReque
 	}
 	b := req.Body
 	f := fromFields(AutomationRuleFields{
-		Name: b.Name, Description: b.Description, Event: b.Event, Conditions: b.Conditions,
+		Name: b.Name, Description: b.Description, Event: b.Event, WaitMinutes: b.WaitMinutes, Conditions: b.Conditions,
 		Actions: b.Actions, StopAfterMatch: b.StopAfterMatch,
 	})
 	if _, err := s.uc.Update(ctx, req.Id, b.Version, f); err != nil {

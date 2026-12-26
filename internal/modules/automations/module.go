@@ -192,6 +192,14 @@ func (a conversationsAdapter) Facts(ctx context.Context, id uuid.UUID, message *
 	}, nil
 }
 
+func (a conversationsAdapter) Episodes(ctx context.Context, id uuid.UUID) (domain.Episodes, error) {
+	e, err := a.m.WaitEpisodesOf(ctx, id)
+	if err != nil {
+		return domain.Episodes{}, notFound(err)
+	}
+	return domain.Episodes{NoTeamReply: e.NoTeamReply, NoCustomerReply: e.NoCustomerReply, Resolved: e.Resolved}, nil
+}
+
 func (a conversationsAdapter) RecentIDs(ctx context.Context, limit int) ([]uuid.UUID, error) {
 	return a.m.RecentIDs(ctx, limit)
 }
@@ -252,5 +260,6 @@ func (a automator) Trigger(ctx context.Context, e conversations.AutomationEvent)
 	return a.svc.Trigger(ctx, app.Trigger{
 		TenantID: tenant, Event: domain.Event(e.Kind), ConversationID: e.ConversationID, EventID: e.EventID,
 		MessageID: e.MessageID, OriginRule: e.OriginRule, Depth: e.Depth, SLATarget: e.SLATarget, CSATRating: e.CSATRating,
+		SenderType: e.SenderType,
 	})
 }

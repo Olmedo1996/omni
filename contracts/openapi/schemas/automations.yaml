@@ -1,7 +1,9 @@
 AutomationEvent:
   type: string
-  description: What a rule reacts to (spec 0031 §5.1).
-  enum: [conversation_created, message_received, conversation_assigned, conversation_resolved, conversation_reopened, sla_missed, csat_received]
+  description: >-
+    What a rule reacts to (spec 0031 §5.1). no_team_reply and no_customer_reply wait (spec 0052): nobody of the team
+    answered the contact, or the contact did not answer a person of the team, for wait_minutes.
+  enum: [conversation_created, message_received, conversation_assigned, conversation_resolved, conversation_reopened, sla_missed, csat_received, no_team_reply, no_customer_reply]
 AutomationMatch:
   type: string
   description: all = every part must hold; any = one is enough.
@@ -116,6 +118,10 @@ AutomationRule:
       maxLength: 500
     event:
       $ref: "#/AutomationEvent"
+    wait_minutes:
+      type: integer
+      nullable: true
+      description: The wait of no_team_reply and no_customer_reply, in minutes; null for the other events.
     conditions:
       $ref: "#/AutomationConditions"
     actions:
@@ -165,6 +171,12 @@ AutomationRuleFields:
       maxLength: 500
     event:
       $ref: "#/AutomationEvent"
+    wait_minutes:
+      type: integer
+      nullable: true
+      minimum: 10
+      maximum: 43200
+      description: Required with no_team_reply and no_customer_reply (10 minutes to 30 days); absent or null with the other events.
     conditions:
       $ref: "#/AutomationConditions"
     actions:
@@ -192,6 +204,12 @@ UpdateAutomationRuleRequest:
       maxLength: 500
     event:
       $ref: "#/AutomationEvent"
+    wait_minutes:
+      type: integer
+      nullable: true
+      minimum: 10
+      maximum: 43200
+      description: Required with no_team_reply and no_customer_reply (10 minutes to 30 days); absent or null with the other events.
     conditions:
       $ref: "#/AutomationConditions"
     actions:

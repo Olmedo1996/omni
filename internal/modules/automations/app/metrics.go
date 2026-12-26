@@ -23,7 +23,15 @@ var (
 	duration, _ = meter.Float64Histogram("omni.automations.duration", metric.WithUnit("s"))
 	// autoReplies counts greetings and out-of-office messages by kind and result.
 	autoReplies, _ = meter.Int64Counter("omni.auto_replies.sent")
+	// waitsFired counts the due waits of rules by outcome (spec 0052).
+	waitsFired, _ = meter.Int64Counter("omni.automation_waits")
+	// waitsStranded counts the waits left executing by a failed evaluation.
+	waitsStranded, _ = meter.Int64Counter("omni.automation_waits.stranded")
 )
+
+func recordWait(ctx context.Context, outcome string) {
+	waitsFired.Add(ctx, 1, metric.WithAttributes(attribute.String("outcome", outcome)))
+}
 
 func metricAttrs(kind, result string) metric.AddOption {
 	return metric.WithAttributes(attribute.String("kind", kind), attribute.String("result", result))

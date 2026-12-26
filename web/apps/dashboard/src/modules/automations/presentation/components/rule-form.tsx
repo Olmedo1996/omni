@@ -14,10 +14,16 @@ import {
   blankAction,
   type Condition,
   EVENTS,
+  eventWaits,
   fieldsFor,
   LIMITS,
   type RuleFields,
+  splitWait,
   type TestResult,
+  validWait,
+  WAIT_UNITS,
+  type WaitUnit,
+  waitMinutes,
 } from '../../domain/automation';
 import { ActionRow } from './action-editor';
 import { type Choices, GroupEditor, type GroupState, type Keyed } from './condition-editor';
@@ -26,6 +32,7 @@ const EMPTY: RuleFields = {
   name: '',
   description: '',
   event: 'message_received',
+  waitMinutes: null,
   conditions: { match: 'all', conditions: [], groups: [] },
   actions: [blankAction('add_tags')],
   stopAfterMatch: false,
@@ -72,6 +79,13 @@ export function RuleForm({
   const [description, setDescription] = useState(start.description);
   const [event, setEvent] = useState<AutomationEvent>(start.event);
   const [stop, setStop] = useState(start.stopAfterMatch);
+  // Spec 0052: the wait of the two waiting events, one hour unless the rule has its own.
+  const startWait = splitWait(start.waitMinutes ?? 60);
+  const [waitValue, setWaitValue] = useState(String(startWait.value));
+  const [waitUnit, setWaitUnit] = useState<WaitUnit>(startWait.unit);
+  const waits = eventWaits(event);
+  const wait = waitMinutes(Number(waitValue), waitUnit);
+  const waitBad = waits && !validWait(wait);
   const [root, setRoot] = useState<GroupState>(() => ({
     key: nextKey(),
     match: start.conditions.match,
@@ -101,6 +115,7 @@ export function RuleForm({
       name: name.trim(),
       description: description.trim(),
       event,
+      waitMinutes: waits ? wait : null,
       conditions: {
         match: root.match,
         conditions: conds(root),
@@ -124,7 +139,7 @@ export function RuleForm({
   const conflict = assistConflict(actions.map((a) => a.value));
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (conflict) return;
+    if (conflict || waitBad) return;
     onSubmit(collect());
   };
 
@@ -153,6 +168,30 @@ export function RuleForm({
         onValueChange={(v) => changeEvent(v as AutomationEvent)}
         options={EVENTS.map((ev) => ({ value: ev, label: t(`automations.events.${ev}`) }))}
       />
+      {waits ? (
+        <div className="flex flex-col gap-1">
+          <div className="flex items-end gap-2">
+            <TextField
+              id="rule-wait"
+              label={t('automations.form.wait')}
+              type="number"
+              inputMode="numeric"
+              min={1}
+              value={waitValue}
+              error={waitBad ? t('automations.form.waitInvalid') : undefined}
+              onChange={(e) => setWaitValue(e.target.value)}
+            />
+            <SelectField
+              id="rule-wait-unit"
+              label={t('automations.form.waitUnit')}
+              value={waitUnit}
+              onValueChange={(v) => setWaitUnit(v as WaitUnit)}
+              options={WAIT_UNITS.map((u) => ({ value: u, label: t(`automations.form.units.${u}`) }))}
+            />
+          </div>
+          <p className="text-xs text-muted-foreground">{t(`automations.form.waitHint.${event}`)}</p>
+        </div>
+      ) : null}
       <section aria-labelledby="rule-conditions" className="flex flex-col gap-3">
         <h3 id="rule-conditions" className="text-sm font-semibold">
           {t('automations.form.conditions')}
