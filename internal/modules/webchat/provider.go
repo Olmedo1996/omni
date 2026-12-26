@@ -47,7 +47,8 @@ func (Provider) Key() string { return Key }
 // takes messages as long as a visitor's, both sides see the other writing and react
 // (reactions live in omni: nothing to send).
 func (Provider) Capabilities() integrations.Capabilities {
-	return integrations.Capabilities{MaxTextLength: domain.MaxText, Typing: true, Reactions: true, ReactionsLocal: true, Quote: true}
+	return integrations.Capabilities{MaxTextLength: domain.MaxText, Typing: true, Reactions: true, ReactionsLocal: true, Quote: true,
+		Edit: true, Delete: true, ChangesLocal: true}
 }
 
 // Fields implements integrations.Provider. The identity secrets are generated, never typed;

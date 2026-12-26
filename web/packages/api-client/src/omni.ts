@@ -106,6 +106,7 @@ import type {
   CsatReport,
   CsatResponseList,
   CsatSurveyList,
+  EditMessageRequest,
   EmailOAuthProvider,
   EmailOAuthProviders,
   EmailOAuthStart,
@@ -191,6 +192,7 @@ import type {
   MessageList,
   MessageReactions,
   MessageTemplatePage,
+  MessageVersions,
   MySSOLinkList,
   NotFoundResponse,
   NoteRequest,
@@ -9636,6 +9638,225 @@ export const getConversationMessageEmail = async (id: string,
     messageId: string, options?: Parameters<typeof customFetch>[1]): Promise<getConversationMessageEmailResponse> => {
 
   return customFetch<getConversationMessageEmailResponse>(getGetConversationMessageEmailUrl(id,messageId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type editConversationMessageResponse200 = {
+  data: Message
+  status: 200
+}
+
+export type editConversationMessageResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type editConversationMessageResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type editConversationMessageResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type editConversationMessageResponse409 = {
+  data: ConflictResponse
+  status: 409
+}
+
+export type editConversationMessageResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type editConversationMessageResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type editConversationMessageResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type editConversationMessageResponseSuccess = (editConversationMessageResponse200) & {
+  headers: Headers;
+};
+export type editConversationMessageResponseError = (editConversationMessageResponse401 | editConversationMessageResponse403 | editConversationMessageResponse404 | editConversationMessageResponse409 | editConversationMessageResponse422 | editConversationMessageResponse429 | editConversationMessageResponse503) & {
+  headers: Headers;
+};
+
+export type editConversationMessageResponse = (editConversationMessageResponseSuccess | editConversationMessageResponseError)
+
+export const getEditConversationMessageUrl = (id: string,
+    messageId: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/messages/${messageId}`
+}
+
+/**
+ * Spec 0055. Permission conversations.write. Changes the text of the person's own note, or of a message they sent in a channel that edits (channel.edit), first at the channel. The earlier text is kept (GET .../versions). 403 not_author; 409 version_conflict when the message changed since it was read; 422 edit_unsupported (channel, files, template, not plain text), edit_expired, message_pending or change_rejected (the channel refused, with its code); 503 provider_unavailable.
+ * @summary Edit a message
+ */
+export const editConversationMessage = async (id: string,
+    messageId: string,
+    editMessageRequest: EditMessageRequest, options?: Parameters<typeof customFetch>[1]): Promise<editConversationMessageResponse> => {
+
+  return customFetch<editConversationMessageResponse>(getEditConversationMessageUrl(id,messageId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(editMessageRequest)
+  }
+);}
+
+
+
+export type deleteConversationMessageResponse204 = {
+  data: void
+  status: 204
+}
+
+export type deleteConversationMessageResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type deleteConversationMessageResponse403 = {
+  data: ForbiddenResponse
+  status: 403
+}
+
+export type deleteConversationMessageResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type deleteConversationMessageResponse409 = {
+  data: ActiveTenantChangedResponse
+  status: 409
+}
+
+export type deleteConversationMessageResponse422 = {
+  data: ValidationFailedResponse
+  status: 422
+}
+
+export type deleteConversationMessageResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type deleteConversationMessageResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type deleteConversationMessageResponseSuccess = (deleteConversationMessageResponse204) & {
+  headers: Headers;
+};
+export type deleteConversationMessageResponseError = (deleteConversationMessageResponse401 | deleteConversationMessageResponse403 | deleteConversationMessageResponse404 | deleteConversationMessageResponse409 | deleteConversationMessageResponse422 | deleteConversationMessageResponse429 | deleteConversationMessageResponse503) & {
+  headers: Headers;
+};
+
+export type deleteConversationMessageResponse = (deleteConversationMessageResponseSuccess | deleteConversationMessageResponseError)
+
+export const getDeleteConversationMessageUrl = (id: string,
+    messageId: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/messages/${messageId}`
+}
+
+/**
+ * Spec 0055. Permission conversations.write. Takes back a note, or a message sent in a channel that deletes (channel.delete), first at the channel: its author, or an administrator. Its text and files go and it stays as deleted; deleting it again changes nothing. 403 not_author; 422 delete_unsupported, delete_expired, message_pending or change_rejected; 503 provider_unavailable.
+ * @summary Delete a message
+ */
+export const deleteConversationMessage = async (id: string,
+    messageId: string, options?: Parameters<typeof customFetch>[1]): Promise<deleteConversationMessageResponse> => {
+
+  return customFetch<deleteConversationMessageResponse>(getDeleteConversationMessageUrl(id,messageId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type listConversationMessageVersionsResponse200 = {
+  data: MessageVersions
+  status: 200
+}
+
+export type listConversationMessageVersionsResponse401 = {
+  data: UnauthorizedResponse
+  status: 401
+}
+
+export type listConversationMessageVersionsResponse403 = {
+  data: TenantForbiddenResponse
+  status: 403
+}
+
+export type listConversationMessageVersionsResponse404 = {
+  data: NotFoundResponse
+  status: 404
+}
+
+export type listConversationMessageVersionsResponse429 = {
+  data: TooManyRequestsResponse
+  status: 429
+}
+
+export type listConversationMessageVersionsResponse503 = {
+  data: ServiceUnavailableResponse
+  status: 503
+}
+
+export type listConversationMessageVersionsResponseSuccess = (listConversationMessageVersionsResponse200) & {
+  headers: Headers;
+};
+export type listConversationMessageVersionsResponseError = (listConversationMessageVersionsResponse401 | listConversationMessageVersionsResponse403 | listConversationMessageVersionsResponse404 | listConversationMessageVersionsResponse429 | listConversationMessageVersionsResponse503) & {
+  headers: Headers;
+};
+
+export type listConversationMessageVersionsResponse = (listConversationMessageVersionsResponseSuccess | listConversationMessageVersionsResponseError)
+
+export const getListConversationMessageVersionsUrl = (id: string,
+    messageId: string,) => {
+
+
+
+
+  return `/api/v1/conversations/${id}/messages/${messageId}/versions`
+}
+
+/**
+ * Spec 0055. Permission conversations.read. The earlier texts of an edited message, oldest first. What the contact took back (retracted) only comes to administrators.
+ * @summary Earlier texts of a message
+ */
+export const listConversationMessageVersions = async (id: string,
+    messageId: string, options?: Parameters<typeof customFetch>[1]): Promise<listConversationMessageVersionsResponse> => {
+
+  return customFetch<listConversationMessageVersionsResponse>(getListConversationMessageVersionsUrl(id,messageId),
   {
     ...options,
     method: 'GET'

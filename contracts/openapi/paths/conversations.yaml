@@ -668,6 +668,137 @@ conversationMessageReaction:
         $ref: ../responses/errors.yaml#/TooManyRequests
       '503':
         $ref: ../responses/errors.yaml#/ServiceUnavailable
+conversationMessage:
+  patch:
+    operationId: editConversationMessage
+    summary: Edit a message
+    description: >-
+      Spec 0055. Permission conversations.write. Changes the text of the person's own note, or of a message they sent
+      in a channel that edits (channel.edit), first at the channel. The earlier text is kept (GET .../versions). 403
+      not_author; 409 version_conflict when the message changed since it was read; 422 edit_unsupported (channel,
+      files, template, not plain text), edit_expired, message_pending or change_rejected (the channel refused, with
+      its code); 503 provider_unavailable.
+    tags:
+    - conversations
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: message_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../schemas/conversations.yaml#/EditMessageRequest
+    responses:
+      '200':
+        description: The message with its new text.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/conversations.yaml#/Message
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/Conflict
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+  delete:
+    operationId: deleteConversationMessage
+    summary: Delete a message
+    description: >-
+      Spec 0055. Permission conversations.write. Takes back a note, or a message sent in a channel that deletes
+      (channel.delete), first at the channel: its author, or an administrator. Its text and files go and it stays as
+      deleted; deleting it again changes nothing. 403 not_author; 422 delete_unsupported, delete_expired,
+      message_pending or change_rejected; 503 provider_unavailable.
+    tags:
+    - conversations
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: message_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '204':
+        description: The message is deleted.
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/Forbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '409':
+        $ref: ../responses/errors.yaml#/ActiveTenantChanged
+      '422':
+        $ref: ../responses/errors.yaml#/ValidationFailed
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
+conversationMessageVersions:
+  get:
+    operationId: listConversationMessageVersions
+    summary: Earlier texts of a message
+    description: >-
+      Spec 0055. Permission conversations.read. The earlier texts of an edited message, oldest first. What the contact
+      took back (retracted) only comes to administrators.
+    tags:
+    - conversations
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    - name: message_id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    responses:
+      '200':
+        description: The earlier texts.
+        content:
+          application/json:
+            schema:
+              $ref: ../schemas/conversations.yaml#/MessageVersions
+      '401':
+        $ref: ../responses/errors.yaml#/Unauthorized
+      '403':
+        $ref: ../responses/errors.yaml#/TenantForbidden
+      '404':
+        $ref: ../responses/errors.yaml#/NotFound
+      '429':
+        $ref: ../responses/errors.yaml#/TooManyRequests
+      '503':
+        $ref: ../responses/errors.yaml#/ServiceUnavailable
 claimConversation:
   post:
     operationId: claimConversation

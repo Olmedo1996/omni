@@ -123,13 +123,3 @@ func (s *Service) echoConversation(ctx context.Context, inbox, contact uuid.UUID
 	}
 	return o.Conversation, s.announce(ctx, NoticeConversationCreated, o.Conversation, nil)
 }
-
-// MarkDeleted empties the message of the contact the provider says was deleted (spec 0051
-// §5.3). A message omni never stored is no error: there is nothing to delete.
-func (s *Service) MarkDeleted(ctx context.Context, connection uuid.UUID, providerID string) error {
-	m, ok, err := s.d.Messages.MarkDeleted(ctx, connection, providerID, s.d.Clock.Now())
-	if err != nil || !ok {
-		return err
-	}
-	return s.announceMessage(ctx, NoticeMessageUpdated, m)
-}

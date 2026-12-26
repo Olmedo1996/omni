@@ -175,6 +175,12 @@ func (m *Module) ForMessages(ctx context.Context, tenant uuid.UUID, messages []u
 	return m.svc.ForMessages(ctx, tenant, messages)
 }
 
+// RemoveForMessage deletes the files of a message the team took back (spec 0055), in the
+// transaction of ctx.
+func (m *Module) RemoveForMessage(ctx context.Context, tenant, message uuid.UUID) error {
+	return m.svc.RemoveForMessage(ctx, tenant, message)
+}
+
 // Open prepares the download of an attachment; check says whether the person may see it.
 func (m *Module) Open(ctx context.Context, tenant, id uuid.UUID, rng string, check func(ctx context.Context, a Attachment) error) (Content, error) {
 	return m.svc.Open(ctx, tenant, id, rng, check)

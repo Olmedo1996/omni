@@ -143,9 +143,18 @@ type Message struct {
 	ReplyToProviderID *string
 	// Quote is what the quote shows, filled by the reads that show messages; nil when the
 	// message quotes nothing.
-	Quote     *Quote
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	Quote *Quote
+	// EditVersion counts the edits (1: never edited); an edit names the one it read (spec
+	// 0055 §6). EditedAt is when the text last changed.
+	EditVersion int32
+	EditedAt    *time.Time
+	// DeletedAt is when the message was taken back: by the team (DeletedBy, nil once the
+	// person was removed) or by the contact (DeletedByContact). Its text and files are gone.
+	DeletedAt        *time.Time
+	DeletedBy        *uuid.UUID
+	DeletedByContact bool
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
 }
 
 // Quote is the message a message quotes, as the quote shows it (spec 0055 §9).

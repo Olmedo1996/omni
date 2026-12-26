@@ -18,6 +18,8 @@ var (
 		metric.WithUnit("s"), metric.WithDescription("Duration of bulk operations on conversations by action."))
 	bulkSize, _ = meter.Int64Histogram("omni.bulk.size",
 		metric.WithDescription("Conversations per bulk operation by action."))
+	messageChanges, _ = meter.Int64Counter("omni.message_changes",
+		metric.WithDescription("Edits and deletions of messages by action (edit|delete|incoming_edit), channel and result."))
 	resolveBlockedTotal, _ = meter.Int64Counter("omni.resolve_blocked",
 		metric.WithDescription("Resolves refused because a required attribute is empty, by who tried (person|rule)."))
 )
@@ -45,4 +47,17 @@ func observeBulk(ctx context.Context, action string, s BulkSummary, size int, d 
 	bulkOps.Add(ctx, 1, metric.WithAttributes(attribute.String("action", action), attribute.String("result", result)))
 	bulkSeconds.Record(ctx, d.Seconds(), ops)
 	bulkSize.Record(ctx, int64(size), ops)
+}
+
+// observeChange counts an edit or a deletion of a message (spec 0055 §10).
+func observeChange(ctx context.Context, action, channel string, err error) {
+	result := "ok"
+	if err != nil {
+		result = "refused"
+	}
+	if channel == "" {
+		channel = "unknown"
+	}
+	messageChanges.Add(ctx, 1, metric.WithAttributes(attribute.String("action", action),
+		attribute.String("channel", channel), attribute.String("result", result)))
 }

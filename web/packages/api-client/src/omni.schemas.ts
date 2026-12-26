@@ -1475,6 +1475,12 @@ export interface ChannelFeatures {
   quote?: boolean;
   /** Spec 0045. How many days old a message of the contact can be to take a reaction; absent when unlimited. */
   reaction_max_age_days?: number;
+  /** Spec 0055. The company may change the text of a message it sent, and the contact sees the change. Absent on other channels. Notes are always editable by their author. */
+  edit?: boolean;
+  /** Spec 0055. The company may take back a message it sent, and the contact stops seeing it. Absent on other channels. Notes can always be deleted. */
+  delete?: boolean;
+  /** Spec 0055. How many hours after sending a message can still be edited or deleted; absent when unlimited. */
+  edit_window_hours?: number;
 }
 
 /**
@@ -2551,6 +2557,28 @@ export interface Message {
   reactions?: MessageReaction[];
   /** Spec 0055. The message this one quotes; absent when it quotes none. */
   reply_to?: MessageQuote | null;
+  /**
+     * Spec 0055. Counts the edits (1 when never edited); PATCH names the one it read.
+     * @minimum 1
+     */
+  edit_version: number;
+  /**
+     * Spec 0055. When the text last changed; GET .../versions has the earlier ones.
+     * @nullable
+     */
+  edited_at?: string | null;
+  /**
+     * Spec 0055. When the message was taken back: its text and files are gone and content_type is deleted.
+     * @nullable
+     */
+  deleted_at?: string | null;
+  /**
+     * Spec 0055. The person of the team who deleted it; absent when the contact did or the person was removed.
+     * @nullable
+     */
+  deleted_by?: string | null;
+  /** Spec 0055. The contact deleted it at the channel; an administrator can still read what it said. */
+  deleted_by_contact?: boolean;
   created_at: string;
 }
 
@@ -4734,6 +4762,35 @@ export interface MessageEmailBody {
   has_remote_images: boolean;
 }
 
+export interface EditMessageRequest {
+  /**
+     * @minLength 1
+     * @maxLength 20000
+     */
+  body: string;
+  format?: BodyFormat;
+  /**
+     * The edit_version of the message as the person read it; another one is 409 version_conflict.
+     * @minimum 1
+     */
+  edit_version: number;
+}
+
+export interface MessageVersion {
+  id: string;
+  body: string;
+  format: BodyFormat;
+  /** The text the contact took back; only administrators get it. */
+  retracted: boolean;
+  /** When this text stopped being the current one. */
+  created_at: string;
+}
+
+export interface MessageVersions {
+  /** The earlier texts, oldest first. */
+  items: MessageVersion[];
+}
+
 export interface SetReactionRequest {
   /**
      * One emoji; "" removes the reaction.
@@ -5191,6 +5248,8 @@ export const WebhookEvent = {
   conversationstatus_changed: 'conversation.status_changed',
   conversationassigned: 'conversation.assigned',
   messagecreated: 'message.created',
+  messageupdated: 'message.updated',
+  messagedeleted: 'message.deleted',
   contactcreated: 'contact.created',
   contactupdated: 'contact.updated',
   csatreceived: 'csat.received',

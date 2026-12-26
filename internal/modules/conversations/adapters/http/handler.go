@@ -40,6 +40,9 @@ type UseCases interface {
 	Send(ctx context.Context, conversation uuid.UUID, in app.SendInput) (domain.Message, bool, error)
 	EmailHTML(ctx context.Context, conversation, message uuid.UUID) (string, bool, error)
 	React(ctx context.Context, conversation, message uuid.UUID, emoji string) ([]domain.Reaction, error)
+	EditMessage(ctx context.Context, conversation, message uuid.UUID, in app.EditInput) (domain.Message, error)
+	DeleteMessage(ctx context.Context, conversation, message uuid.UUID) error
+	Versions(ctx context.Context, conversation, message uuid.UUID) ([]domain.Version, error)
 	Messages(ctx context.Context, conversation uuid.UUID, before int64, limit int) ([]domain.Message, bool, error)
 	SetPriority(ctx context.Context, id uuid.UUID, p domain.Priority, version int32) (app.View, error)
 	SetTags(ctx context.Context, id uuid.UUID, tags []string) (app.View, error)
@@ -70,6 +73,12 @@ func ToHTTP(err error) error {
 		return e
 	}
 	if e, ok := listfilter.HTTPError(err); ok {
+		return e
+	}
+	var rejected *app.ChangeRejectedError
+	if errors.As(err, &rejected) {
+		e := httpx.NewError(http.StatusUnprocessableEntity, "change_rejected", "The channel did not accept the change, so nothing changed.")
+		e.Meta = map[string]string{"code": rejected.Code}
 		return e
 	}
 	var unavailable *domain.ReactionUnavailableError
@@ -114,6 +123,12 @@ func ToHTTP(err error) error {
 		{domain.ErrInvalidReaction, http.StatusUnprocessableEntity, "invalid_reaction", "A reaction is one emoji."},
 		{domain.ErrEmailFieldsNotAllowed, http.StatusUnprocessableEntity, "email_fields_not_allowed", "CC, BCC and subject are only for replies in an email inbox."},
 		{domain.ErrReplyToNotFound, http.StatusUnprocessableEntity, "reply_to_not_found", "The quoted message is not in this conversation."},
+		{domain.ErrNotAuthor, http.StatusForbidden, "not_author", "Only who wrote the message can edit it; its author or an administrator can delete it."},
+		{domain.ErrEditUnsupported, http.StatusUnprocessableEntity, "edit_unsupported", "This message cannot be edited here."},
+		{domain.ErrEditExpired, http.StatusUnprocessableEntity, "edit_expired", "The channel no longer lets you edit this message."},
+		{domain.ErrDeleteUnsupported, http.StatusUnprocessableEntity, "delete_unsupported", "This message cannot be deleted here."},
+		{domain.ErrDeleteExpired, http.StatusUnprocessableEntity, "delete_expired", "The channel no longer lets you delete this message."},
+		{domain.ErrMessagePending, http.StatusUnprocessableEntity, "message_pending", "The message is still being sent. Try again in a moment."},
 	} {
 		if errors.Is(err, m.err) {
 			e := httpx.NewError(m.status, m.code, m.detail)
@@ -202,6 +217,17 @@ func toConversation(v app.View) Conversation {
 		if c.Quote {
 			quote := true
 			out.Channel.Quote = &quote
+		}
+		if c.Change.Edit {
+			edit := true
+			out.Channel.Edit = &edit
+		}
+		if c.Change.Delete {
+			del := true
+			out.Channel.Delete = &del
+		}
+		if hours := int(c.Change.Window.Hours()); hours > 0 && (c.Change.Edit || c.Change.Delete) {
+			out.Channel.EditWindowHours = &hours
 		}
 		if c.Reactions {
 			reactions := true
@@ -443,7 +469,16 @@ func toMessage(m domain.Message) Message {
 		TemplateLanguage: m.TemplateLanguage, Attachments: toAttachments(m.Attachments), Location: toLocation(m.Location),
 		MentionIds: toMentions(m.MentionIDs), SenderLabel: m.SenderLabel, Email: toMessageEmail(m.Email),
 		Reactions: toReactions(m.Reactions), ReplyTo: toQuote(m.Quote),
+		EditVersion: max(m.EditVersion, 1), EditedAt: m.EditedAt, DeletedAt: m.DeletedAt, DeletedBy: m.DeletedBy,
+		DeletedByContact: trueOrNil(m.DeletedByContact),
 	}
+}
+
+func trueOrNil(b bool) *bool {
+	if !b {
+		return nil
+	}
+	return &b
 }
 
 // toQuote is nil when the message quotes nothing (spec 0055).
@@ -632,6 +667,43 @@ func (s *Server) SetConversationMessageReaction(ctx context.Context, req SetConv
 		return nil, ToHTTP(err)
 	}
 	return SetConversationMessageReaction200JSONResponse{Reactions: ReactionsOut(rs)}, nil
+}
+
+// EditConversationMessage implements PATCH /api/v1/conversations/{id}/messages/{message_id} (spec 0055).
+func (s *Server) EditConversationMessage(ctx context.Context, req EditConversationMessageRequestObject) (EditConversationMessageResponseObject, error) {
+	if req.Body == nil {
+		return nil, httpx.BadRequest("A JSON body is required.")
+	}
+	in := app.EditInput{Body: req.Body.Body, Version: req.Body.EditVersion}
+	if req.Body.Format != nil {
+		in.Format = domain.BodyFormat(*req.Body.Format)
+	}
+	m, err := s.uc.EditMessage(ctx, req.Id, req.MessageId, in)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	return EditConversationMessage200JSONResponse(toMessage(m)), nil
+}
+
+// DeleteConversationMessage implements DELETE /api/v1/conversations/{id}/messages/{message_id} (spec 0055).
+func (s *Server) DeleteConversationMessage(ctx context.Context, req DeleteConversationMessageRequestObject) (DeleteConversationMessageResponseObject, error) {
+	if err := s.uc.DeleteMessage(ctx, req.Id, req.MessageId); err != nil {
+		return nil, ToHTTP(err)
+	}
+	return DeleteConversationMessage204Response{}, nil
+}
+
+// ListConversationMessageVersions implements GET .../messages/{message_id}/versions (spec 0055).
+func (s *Server) ListConversationMessageVersions(ctx context.Context, req ListConversationMessageVersionsRequestObject) (ListConversationMessageVersionsResponseObject, error) {
+	list, err := s.uc.Versions(ctx, req.Id, req.MessageId)
+	if err != nil {
+		return nil, ToHTTP(err)
+	}
+	out := ListConversationMessageVersions200JSONResponse{Items: make([]MessageVersion, len(list))}
+	for i, v := range list {
+		out.Items[i] = MessageVersion{Id: v.ID, Body: v.Body, Format: BodyFormat(v.Format.OrText()), Retracted: v.Retracted, CreatedAt: v.CreatedAt}
+	}
+	return out, nil
 }
 
 // ClaimConversation implements POST /api/v1/conversations/{id}/claim.

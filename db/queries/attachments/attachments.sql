@@ -56,6 +56,11 @@ WHERE id IN (SELECT u.id FROM attachments u
              LIMIT @max_rows
              FOR UPDATE SKIP LOCKED);
 
+-- name: DeleteForMessage :execrows
+-- The files of a message the team took back (spec 0055); the trigger queues their removal
+-- from the storage.
+DELETE FROM attachments WHERE tenant_id = @tenant_id AND message_id = @message_id;
+
 -- name: ListTenantIDs :many
 SELECT id FROM tenants ORDER BY id;
 

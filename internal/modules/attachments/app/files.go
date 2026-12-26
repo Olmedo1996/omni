@@ -234,6 +234,12 @@ func (s *Service) ForMessages(ctx context.Context, tenant uuid.UUID, messages []
 	return out, nil
 }
 
+// RemoveForMessage deletes the files of a message the team took back (spec 0055), in the
+// transaction of ctx; they leave the storage like every deleted file.
+func (s *Service) RemoveForMessage(ctx context.Context, tenant, message uuid.UUID) error {
+	return s.d.Repo.DeleteForMessage(ctx, tenant, message)
+}
+
 // Content is how to answer a download: a link to the public endpoint, or the file.
 type Content struct {
 	Attachment domain.Attachment

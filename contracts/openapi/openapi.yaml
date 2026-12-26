@@ -343,6 +343,10 @@ paths:
     $ref: "./paths/conversations.yaml#/conversationMessages"
   /api/v1/conversations/{id}/messages/{message_id}/email:
     $ref: "./paths/conversations.yaml#/conversationMessageEmail"
+  /api/v1/conversations/{id}/messages/{message_id}:
+    $ref: "./paths/conversations.yaml#/conversationMessage"
+  /api/v1/conversations/{id}/messages/{message_id}/versions:
+    $ref: "./paths/conversations.yaml#/conversationMessageVersions"
   /api/v1/conversations/{id}/messages/{message_id}/reaction:
     $ref: "./paths/conversations.yaml#/conversationMessageReaction"
   /api/v1/conversations/{id}/uploads:

@@ -11,6 +11,7 @@ import {
   ForbiddenError,
   InvalidMessageError,
   InvalidTagsError,
+  MessageChangeError,
   NewMessagesError,
   NotAssignableError,
   NotAssigneeError,
@@ -37,6 +38,7 @@ export function errorMessage(t: TFunction, err: unknown): string {
   if (err instanceof InvalidTagsError) return t('conversations.errors.invalidTags');
   if (err instanceof UnknownTeamError) return t('conversations.errors.unknownTeam');
   if (err instanceof ReplyToNotFoundError) return t('conversations.errors.replyToNotFound');
+  if (err instanceof MessageChangeError) return t(`conversations.changes.errors.${err.reason}`);
   if (err instanceof ReplyWindowClosedError) return t('conversations.errors.replyWindowClosed');
   if (err instanceof TemplateNotFoundError) return t('conversations.errors.templateNotFound');
   if (err instanceof TemplateVariablesError) return t('conversations.errors.templateVariables');

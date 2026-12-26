@@ -4,7 +4,15 @@ import { useCallback } from 'react';
 import { useContainer } from '@/shared/di/container-context';
 
 import type { BulkRequest } from '../../domain/bulk';
-import type { Conversation, MessagePage, OutgoingMessage, Priority, ResolveValue } from '../../domain/conversation';
+import type {
+  Conversation,
+  Message,
+  MessageEdit,
+  MessagePage,
+  OutgoingMessage,
+  Priority,
+  ResolveValue,
+} from '../../domain/conversation';
 import { RequiredAttributesMissingError } from '../../domain/errors';
 import { CONVERSATIONS_KEY } from './queries';
 import { askToResolve } from './resolve-prompt';
@@ -180,5 +188,50 @@ export function useSetReaction(id: string) {
       );
     },
     onError: () => void qc.invalidateQueries({ queryKey: key }),
+  });
+}
+
+/** Puts the message the backend answered in the thread at once; the event refetches anyway. */
+function useReplaceMessage(id: string) {
+  const qc = useQueryClient();
+  const key = [...CONVERSATIONS_KEY, 'messages', id];
+  return (m: Message) =>
+    qc.setQueryData<InfiniteData<MessagePage>>(key, (old) =>
+      old
+        ? {
+            ...old,
+            pages: old.pages.map((p) => ({
+              ...p,
+              items: p.items.map((x) => (x.id === m.id ? { ...x, ...m, reactions: x.reactions } : x)),
+            })),
+          }
+        : old,
+    );
+}
+
+/** A new text for a message or note (spec 0055). */
+export function useEditMessage(id: string) {
+  const c = useContainer();
+  const qc = useQueryClient();
+  const replace = useReplaceMessage(id);
+  return useMutation({
+    mutationFn: ({ messageId, edit }: { messageId: string; edit: MessageEdit }) =>
+      c.conversations.editMessage(id, messageId, edit),
+    onSuccess: (m) => {
+      replace(m);
+      void qc.invalidateQueries({ queryKey: [...CONVERSATIONS_KEY, 'versions', id, m.id] });
+      void qc.invalidateQueries({ queryKey: [...CONVERSATIONS_KEY, 'list'] });
+    },
+    onError: () => void qc.invalidateQueries({ queryKey: [...CONVERSATIONS_KEY, 'messages', id] }),
+  });
+}
+
+/** Takes a message or note back (spec 0055). */
+export function useDeleteMessage(id: string) {
+  const c = useContainer();
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (messageId: string) => c.conversations.deleteMessage(id, messageId),
+    onSettled: () => refresh(undefined, id),
   });
 }

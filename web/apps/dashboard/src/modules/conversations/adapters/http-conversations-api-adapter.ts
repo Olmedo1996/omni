@@ -41,9 +41,11 @@ import {
   filterParams,
   type Location,
   type Message,
+  type MessageEdit,
   type MessageEmail,
   type MessagePage,
   type MessageTemplate,
+  type MessageVersion,
   type OutgoingMessage,
   PRIORITIES,
   type Priority,
@@ -71,6 +73,7 @@ import {
   InvalidMessageError,
   InvalidTagsError,
   MacroChangedError,
+  MessageChangeError,
   NewMessagesError,
   NotAssignableError,
   NotAssigneeError,
@@ -118,6 +121,13 @@ const CODES: Record<string, () => Error> = {
   unknown_team: () => new UnknownTeamError(),
   reply_window_closed: () => new ReplyWindowClosedError(),
   reply_to_not_found: () => new ReplyToNotFoundError(),
+  not_author: () => new MessageChangeError('not_author'),
+  edit_unsupported: () => new MessageChangeError('edit_unsupported'),
+  edit_expired: () => new MessageChangeError('edit_expired'),
+  delete_unsupported: () => new MessageChangeError('delete_unsupported'),
+  delete_expired: () => new MessageChangeError('delete_expired'),
+  message_pending: () => new MessageChangeError('message_pending'),
+  change_rejected: () => new MessageChangeError('change_rejected'),
   template_not_found: () => new TemplateNotFoundError(),
   template_variables: () => new TemplateVariablesError(),
   invalid_message: () => new InvalidMessageError(),
@@ -219,6 +229,9 @@ function toConversation(res: Res, c: unknown): Conversation {
             email: c.channel.email === true,
             reactions: c.channel.reactions === true,
             quote: c.channel.quote === true,
+            edit: c.channel.edit === true,
+            delete: c.channel.delete === true,
+            editWindowHours: num(c.channel.edit_window_hours) ? c.channel.edit_window_hours : null,
             reactionMaxAgeDays: num(c.channel.reaction_max_age_days) ? c.channel.reaction_max_age_days : null,
             maxTextLength: num(c.channel.max_text_length) ? c.channel.max_text_length : null,
           },
@@ -360,6 +373,11 @@ function toMessage(res: Res, m: unknown): Message {
     email: toMessageEmail(m.email),
     reactions: toReactions(m.reactions),
     replyTo: toQuote(m.reply_to),
+    editVersion: num(m.edit_version) ? m.edit_version : 1,
+    editedAt: str(m.edited_at) ? new Date(m.edited_at) : null,
+    deletedAt: str(m.deleted_at) ? new Date(m.deleted_at) : null,
+    deletedBy: nullableStr(m.deleted_by),
+    deletedByContact: m.deleted_by_contact === true,
   };
 }
 
@@ -700,6 +718,42 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
     const d = res.data as unknown;
     if (!isRec(d)) throw bad(res);
     return toReactions(d.reactions);
+  }
+
+  async editMessage(id: string, messageId: string, edit: MessageEdit): Promise<Message> {
+    // customFetch keeps these calls out of the initial bundle (ADR-0023).
+    const res = await customFetch<Res>(`/api/v1/conversations/${id}/messages/${messageId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ body: edit.body, format: edit.format, edit_version: edit.editVersion }),
+    });
+    ensure(res, 200);
+    return toMessage(res, res.data);
+  }
+
+  async deleteMessage(id: string, messageId: string): Promise<void> {
+    const res = await customFetch<Res>(`/api/v1/conversations/${id}/messages/${messageId}`, { method: 'DELETE' });
+    ensure(res, 204);
+  }
+
+  async messageVersions(id: string, messageId: string): Promise<MessageVersion[]> {
+    const res = await customFetch<Res>(`/api/v1/conversations/${id}/messages/${messageId}/versions`);
+    ensure(res, 200);
+    const d = res.data as unknown;
+    if (!isRec(d) || !Array.isArray(d.items)) throw bad(res);
+    return d.items.flatMap((v: unknown): MessageVersion[] =>
+      isRec(v) && str(v.id) && str(v.body) && str(v.created_at)
+        ? [
+            {
+              id: v.id,
+              body: v.body,
+              format: v.format === 'markdown' ? 'markdown' : 'text',
+              retracted: v.retracted === true,
+              createdAt: new Date(v.created_at),
+            },
+          ]
+        : [],
+    );
   }
 
   async markRead(id: string, seq: number): Promise<void> {

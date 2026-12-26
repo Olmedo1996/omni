@@ -12,6 +12,7 @@ import { useCurrentUser } from '@/modules/identity';
 import { useInbox } from '@/modules/inboxes';
 import { buildReplyValues, ComposerReplyMenu, SaveReplyDialog, useUnresolvedLabels } from '@/modules/replies';
 import { useTeams } from '@/modules/teams';
+import { useActiveTenant } from '@/modules/tenancy';
 import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
 import { isNextOnResolve } from '@/shared/preferences/next-on-resolve';
@@ -31,6 +32,8 @@ import {
 import {
   type Conversation,
   type ConversationFilter,
+  canDeleteMessage,
+  canEditMessage,
   type EmailDefaults,
   emailDefaults,
   type InboxSearch,
@@ -52,16 +55,25 @@ import { ShortcutsHelp } from '../components/shortcuts-help';
 import { senderName, Thread } from '../components/thread';
 import { useComposerOffer } from '../hooks/composer-offer';
 import { useMentionables, usePeopleNames } from '../hooks/mentionables';
-import { useMarkRead, useSendMessage, useSetReaction, useUploadFile } from '../hooks/mutations';
+import {
+  useDeleteMessage,
+  useEditMessage,
+  useMarkRead,
+  useSendMessage,
+  useSetReaction,
+  useUploadFile,
+} from '../hooks/mutations';
 import { useActivity, useConversation, useConversationList, useFileSettings, useThread } from '../hooks/queries';
 import { useRealtime } from '../hooks/realtime';
 import { useAgentTyping } from '../hooks/typing';
+import { errorMessage } from '../view-models/messages';
 import { AdvancedFilter } from './advanced-filter';
 import { BulkBar, type BulkCommand } from './bulk-bar';
 import { ContactPanel } from './contact-panel';
 import { ConversationHeader } from './conversation-header';
 import { ConversationList, FilterBar } from './conversation-list';
 import { InboxCommands } from './inbox-commands';
+import { MessageVersions } from './message-versions';
 import { ResolvePromptHost } from './resolve-prompt-host';
 import { TemplatePicker } from './template-picker';
 import { VisitorPresence } from './visitor-presence';
@@ -171,6 +183,9 @@ function OpenConversation({
   const focusId = (useSearch({ strict: false }) as { msg?: string }).msg;
   const { mutate: markRead } = useMarkRead(id);
   const { mutate: setReaction } = useSetReaction(id);
+  const editMessage = useEditMessage(id);
+  const { mutate: deleteMessage } = useDeleteMessage(id);
+  const admin = useActiveTenant().data?.role === 'admin';
   const newest = thread.messages.at(-1)?.seq ?? 0;
   const unread = conv.data?.unread ?? false;
 
@@ -241,6 +256,29 @@ function OpenConversation({
         onSaveReply={setReplyBody}
         onReply={(m) => setQuoting({ conversation: id, draft: replyDraft(m) })}
         fileExtra={(f) => <FileReading conversationId={c.id} attachmentId={f.id} fileKind={f.kind} />}
+        changes={{
+          canEdit: (m) => canEditMessage(m, me, c.channel, new Date()),
+          canDelete: (m) => canDeleteMessage(m, me, admin, c.channel, new Date()),
+          onEdit: async (m, body) => {
+            try {
+              await editMessage.mutateAsync({
+                messageId: m.id,
+                edit: { body, format: m.format, editVersion: m.editVersion ?? 1 },
+              });
+              setNotice(t('conversations.changes.saved'));
+            } catch (err) {
+              setNotice(errorMessage(t, err));
+              throw err;
+            }
+          },
+          onDelete: (m) =>
+            deleteMessage(m.id, {
+              onSuccess: () => setNotice(t('conversations.changes.deleted')),
+              onError: (err) => setNotice(errorMessage(t, err)),
+            }),
+          versions: (m) => <MessageVersions conversationId={c.id} messageId={m.id} />,
+          seesRetracted: admin,
+        }}
         reactions={{
           mode: (m) =>
             reactionMode(

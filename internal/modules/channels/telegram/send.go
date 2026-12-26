@@ -116,3 +116,67 @@ func (s Sender) SendReaction(ctx context.Context, messageRef, emoji string) (err
 	body := map[string]any{"chat_id": chat, "message_id": msg, "reaction": reaction}
 	return s.API.call(ctx, s.Token, "setMessageReaction", body, nil, false)
 }
+
+// ErrNotChanged means Telegram already has the message as asked (the same text, or a
+// message already deleted): there is nothing left to do.
+var ErrNotChanged = errors.New("telegram: the message is already as asked")
+
+// EditWindow is how long after sending a bot may still edit or delete its message in a
+// private chat that omni relies on (spec 0055 §5).
+const EditWindow = 48 * time.Hour
+
+func splitRef(messageRef string) (chat, msg int64, ok bool) {
+	chatPart, msgPart, cut := strings.Cut(messageRef, ":")
+	if !cut || !chatID.MatchString(chatPart) {
+		return 0, 0, false
+	}
+	chat, cerr := strconv.ParseInt(chatPart, 10, 64)
+	msg, merr := strconv.ParseInt(msgPart, 10, 64)
+	if cerr != nil || merr != nil || msg <= 0 {
+		return 0, 0, false
+	}
+	return chat, msg, true
+}
+
+// EditText replaces the text of a message the bot sent (spec 0055), with HTML like
+// SendText. messageRef is its provider id (MessageRef). Errors are *Error, ErrBadRecipient,
+// ErrBadText, or ErrNotChanged when Telegram already has that text.
+func (s Sender) EditText(ctx context.Context, messageRef, text string) (err error) {
+	chat, msg, ok := splitRef(messageRef)
+	if !ok {
+		return ErrBadRecipient
+	}
+	if strings.TrimSpace(text) == "" || !utf8.ValidString(text) || len(utf16.Encode([]rune(text))) > MaxTextLen {
+		return ErrBadText
+	}
+	defer func(start time.Time) { observeSend(ctx, start, err) }(time.Now())
+	body := map[string]any{
+		"chat_id":              chat,
+		"message_id":           msg,
+		"text":                 text,
+		"link_preview_options": map[string]any{"is_disabled": true},
+	}
+	if s.HTML {
+		body["parse_mode"] = "HTML"
+	}
+	err = s.API.call(ctx, s.Token, "editMessageText", body, nil, false)
+	if e, ok := AsError(err); ok && e.Code == FailureNotModified {
+		return ErrNotChanged
+	}
+	return err
+}
+
+// DeleteMessage deletes a message the bot sent (spec 0055). A message Telegram no longer
+// has is ErrNotChanged: it is already gone.
+func (s Sender) DeleteMessage(ctx context.Context, messageRef string) (err error) {
+	chat, msg, ok := splitRef(messageRef)
+	if !ok {
+		return ErrBadRecipient
+	}
+	defer func(start time.Time) { observeSend(ctx, start, err) }(time.Now())
+	err = s.API.call(ctx, s.Token, "deleteMessage", map[string]any{"chat_id": chat, "message_id": msg}, nil, false)
+	if e, ok := AsError(err); ok && e.Code == FailureMessageGone {
+		return ErrNotChanged
+	}
+	return err
+}

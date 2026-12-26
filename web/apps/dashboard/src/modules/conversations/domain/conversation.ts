@@ -192,6 +192,11 @@ export interface ChannelFeatures {
   reactionMaxAgeDays?: number | null;
   /** The contact sees which message a reply answers (spec 0055); otherwise the quote stays in omni. */
   quote?: boolean;
+  /** The company may change (edit) or take back (delete) a message it sent (spec 0055). */
+  edit?: boolean;
+  delete?: boolean;
+  /** How many hours after sending it can still be changed; null for no limit. */
+  editWindowHours?: number | null;
 }
 
 /** The window as it stands at `now`: an open one closes on its own at closesAt. */
@@ -291,6 +296,74 @@ export interface Message {
   reactions?: Reaction[];
   /** The message this one quotes (spec 0055); absent or null when it quotes none. */
   replyTo?: Quote | null;
+  /** Counts the edits (1: never edited); an edit names the one it read (spec 0055). */
+  editVersion?: number;
+  /** When the text last changed; null when never. */
+  editedAt?: Date | null;
+  /** When it was taken back: by deletedBy of the team, or by the contact (deletedByContact). */
+  deletedAt?: Date | null;
+  deletedBy?: string | null;
+  deletedByContact?: boolean;
+}
+
+/** An earlier text of a message (spec 0055). retracted: what the contact took back (administrators only). */
+export interface MessageVersion {
+  id: string;
+  body: string;
+  format: BodyFormat;
+  retracted: boolean;
+  /** When this text stopped being the current one. */
+  createdAt: Date;
+}
+
+/** A change of a sent message: its new text, and the edit version it was read at. */
+export interface MessageEdit {
+  body: string;
+  format: BodyFormat;
+  editVersion: number;
+}
+
+/** Whether the channel's time to change the message is still open (no limit when unknown). */
+function withinWindow(m: Message, channel: ChannelFeatures | undefined, now: Date): boolean {
+  const hours = channel?.editWindowHours;
+  return !hours || now.getTime() - m.createdAt.getTime() <= hours * 3_600_000;
+}
+
+const SETTLED: readonly DeliveryStatus[] = ['sent', 'delivered', 'read'];
+
+/**
+ * Whether the person may edit the message now (spec 0055 §3): only its author, a note always,
+ * a message only in a channel that edits, while its window lasts, plain text that arrived.
+ */
+export function canEditMessage(
+  m: Message,
+  me: string | null | undefined,
+  channel: ChannelFeatures | undefined,
+  now: Date,
+): boolean {
+  if (m.deletedAt || m.direction !== 'outgoing' || m.senderType !== 'user' || !me || m.senderId !== me) return false;
+  if (m.kind === 'note') return true;
+  if (!channel?.edit || m.contentType !== 'text' || m.attachments.length > 0 || m.templateName) return false;
+  return SETTLED.includes(m.deliveryStatus) && withinWindow(m, channel, now);
+}
+
+/**
+ * Whether the person may delete the message now (spec 0055 §3): its author or an administrator;
+ * a note always, a message only in a channel that deletes and within its window (one that never
+ * arrived can always go).
+ */
+export function canDeleteMessage(
+  m: Message,
+  me: string | null | undefined,
+  admin: boolean,
+  channel: ChannelFeatures | undefined,
+  now: Date,
+): boolean {
+  if (m.deletedAt || m.direction !== 'outgoing') return false;
+  if (!admin && (m.senderType !== 'user' || !me || m.senderId !== me)) return false;
+  if (m.kind === 'note') return true;
+  if (!channel?.delete || m.deliveryStatus === 'pending' || m.deliveryStatus === 'unknown') return false;
+  return m.deliveryStatus === 'failed' || withinWindow(m, channel, now);
 }
 
 /**

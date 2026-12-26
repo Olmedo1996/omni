@@ -50,7 +50,7 @@ func (Provider) Key() string { return Key }
 // Capabilities implements integrations.Capable: the simulated contact reacts and sees
 // the company's reactions (spec 0045), so demos and tests cover them without Meta.
 func (Provider) Capabilities() integrations.Capabilities {
-	return integrations.Capabilities{Reactions: true}
+	return integrations.Capabilities{Reactions: true, Edit: true, Delete: true}
 }
 
 // Fields implements integrations.Provider.
