@@ -13212,6 +13212,7 @@ components:
         - contact_blocked
         - not_assignee
         - too_many_tags
+        - required_attributes_missing
         - invalid
     MacroPreviewAction:
       type: object
@@ -16105,6 +16106,7 @@ components:
             - ai_provider_error
             - ai_no_result
             - conversation_owned
+            - required_attributes_missing
     AutomationRun:
       type: object
       description: One evaluation of the rule for one event (kept 30 days).
@@ -17069,6 +17071,7 @@ components:
         - tags_limit
         - macro_not_applicable
         - conversation_changed
+        - required_attributes_missing
     BulkItem:
       type: object
       required:

@@ -22,6 +22,8 @@ const def = (over: Partial<AttributeDefinition> = {}): AttributeDefinition => ({
   type: 'text',
   description: '',
   options: [],
+  requiredToResolve: false,
+  resolveInboxIds: [],
   version: 1,
   ...over,
 });

@@ -47,6 +47,7 @@ import {
   PRIORITIES,
   type Priority,
   type ReplyWindow,
+  type ResolveValue,
   type SlaTarget,
   type TagUse,
   type TeamScope,
@@ -73,6 +74,7 @@ import {
   NotFoundError,
   RateLimitedError,
   ReplyWindowClosedError,
+  RequiredAttributesMissingError,
   StorageUnavailableError,
   TemplateNotFoundError,
   TemplateVariablesError,
@@ -135,6 +137,15 @@ export function toError(res: Res): Error {
   if (code === 'rate_limited') {
     const secs = Number.parseInt(res.headers.get('Retry-After') ?? '', 10);
     return new RateLimitedError(Number.isFinite(secs) && secs > 0 ? secs : 60);
+  }
+  if (code === 'required_attributes_missing') {
+    const errs = isRec(res.data) && Array.isArray(res.data.errors) ? res.data.errors : [];
+    return new RequiredAttributesMissingError(
+      errs
+        .filter(isRec)
+        .map((e) => e.field)
+        .filter(str),
+    );
   }
   if (code === 'attachment_not_supported_by_channel') {
     const meta = isRec(res.data) && isRec(res.data.meta) ? res.data.meta : {};
@@ -597,8 +608,8 @@ export class HttpConversationsApiAdapter implements ConversationsApiPort {
     return toConversation(res, res.data);
   }
 
-  async resolve(id: string, version: number): Promise<Conversation> {
-    const res = await resolveConversation(id, etag(version));
+  async resolve(id: string, version: number, attributes?: Record<string, ResolveValue>): Promise<Conversation> {
+    const res = await resolveConversation(id, attributes ? { attributes } : {}, etag(version));
     ensure(res, 200);
     return toConversation(res, res.data);
   }

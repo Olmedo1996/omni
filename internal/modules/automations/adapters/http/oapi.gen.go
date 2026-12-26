@@ -60,22 +60,23 @@ func (e AutomationActionUntil) Valid() bool {
 
 // Defines values for AutomationActionResultReason.
 const (
-	AutomationActionResultReasonAiBudgetReached      AutomationActionResultReason = "ai_budget_reached"
-	AutomationActionResultReasonAiDisabled           AutomationActionResultReason = "ai_disabled"
-	AutomationActionResultReasonAiNoResult           AutomationActionResultReason = "ai_no_result"
-	AutomationActionResultReasonAiNotConfigured      AutomationActionResultReason = "ai_not_configured"
-	AutomationActionResultReasonAiProviderError      AutomationActionResultReason = "ai_provider_error"
-	AutomationActionResultReasonContactBlocked       AutomationActionResultReason = "contact_blocked"
-	AutomationActionResultReasonConversationOwned    AutomationActionResultReason = "conversation_owned"
-	AutomationActionResultReasonConversationResolved AutomationActionResultReason = "conversation_resolved"
-	AutomationActionResultReasonForbidden            AutomationActionResultReason = "forbidden"
-	AutomationActionResultReasonInvalid              AutomationActionResultReason = "invalid"
-	AutomationActionResultReasonNoOpening            AutomationActionResultReason = "no_opening"
-	AutomationActionResultReasonNotAssignable        AutomationActionResultReason = "not_assignable"
-	AutomationActionResultReasonReplyWindowClosed    AutomationActionResultReason = "reply_window_closed"
-	AutomationActionResultReasonTooManyTags          AutomationActionResultReason = "too_many_tags"
-	AutomationActionResultReasonUnknownPolicy        AutomationActionResultReason = "unknown_policy"
-	AutomationActionResultReasonUnknownTeam          AutomationActionResultReason = "unknown_team"
+	AutomationActionResultReasonAiBudgetReached           AutomationActionResultReason = "ai_budget_reached"
+	AutomationActionResultReasonAiDisabled                AutomationActionResultReason = "ai_disabled"
+	AutomationActionResultReasonAiNoResult                AutomationActionResultReason = "ai_no_result"
+	AutomationActionResultReasonAiNotConfigured           AutomationActionResultReason = "ai_not_configured"
+	AutomationActionResultReasonAiProviderError           AutomationActionResultReason = "ai_provider_error"
+	AutomationActionResultReasonContactBlocked            AutomationActionResultReason = "contact_blocked"
+	AutomationActionResultReasonConversationOwned         AutomationActionResultReason = "conversation_owned"
+	AutomationActionResultReasonConversationResolved      AutomationActionResultReason = "conversation_resolved"
+	AutomationActionResultReasonForbidden                 AutomationActionResultReason = "forbidden"
+	AutomationActionResultReasonInvalid                   AutomationActionResultReason = "invalid"
+	AutomationActionResultReasonNoOpening                 AutomationActionResultReason = "no_opening"
+	AutomationActionResultReasonNotAssignable             AutomationActionResultReason = "not_assignable"
+	AutomationActionResultReasonReplyWindowClosed         AutomationActionResultReason = "reply_window_closed"
+	AutomationActionResultReasonRequiredAttributesMissing AutomationActionResultReason = "required_attributes_missing"
+	AutomationActionResultReasonTooManyTags               AutomationActionResultReason = "too_many_tags"
+	AutomationActionResultReasonUnknownPolicy             AutomationActionResultReason = "unknown_policy"
+	AutomationActionResultReasonUnknownTeam               AutomationActionResultReason = "unknown_team"
 )
 
 // Valid indicates whether the value is a known member of the AutomationActionResultReason enum.
@@ -106,6 +107,8 @@ func (e AutomationActionResultReason) Valid() bool {
 	case AutomationActionResultReasonNotAssignable:
 		return true
 	case AutomationActionResultReasonReplyWindowClosed:
+		return true
+	case AutomationActionResultReasonRequiredAttributesMissing:
 		return true
 	case AutomationActionResultReasonTooManyTags:
 		return true

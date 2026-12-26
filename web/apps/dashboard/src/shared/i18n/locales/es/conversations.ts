@@ -313,6 +313,7 @@ export const conversations = {
     notAssignee: 'Solo la persona asignada puede responder en esta bandeja.',
     forbidden: 'No tienes permiso para hacer esto.',
     versionConflict: 'La conversación cambió. Se actualizó; inténtalo de nuevo.',
+    requiredAttributes: 'Completa los atributos obligatorios para resolverla.',
     notAssignable: 'Esa persona no puede recibir esta conversación.',
     rateLimited: 'Demasiadas acciones seguidas. Espera {{seconds}} s.',
     generic: 'No se pudo completar la acción. Inténtalo de nuevo.',

@@ -273,7 +273,7 @@ AutomationActionResult:
     reason:
       type: string
       description: Why a skipped action could not be applied.
-      enum: [forbidden, not_assignable, unknown_team, conversation_resolved, reply_window_closed, contact_blocked, too_many_tags, invalid, no_opening, unknown_policy, ai_not_configured, ai_disabled, ai_budget_reached, ai_provider_error, ai_no_result, conversation_owned]
+      enum: [forbidden, not_assignable, unknown_team, conversation_resolved, reply_window_closed, contact_blocked, too_many_tags, invalid, no_opening, unknown_policy, ai_not_configured, ai_disabled, ai_budget_reached, ai_provider_error, ai_no_result, conversation_owned, required_attributes_missing]
 AutomationRun:
   type: object
   description: One evaluation of the rule for one event (kept 30 days).

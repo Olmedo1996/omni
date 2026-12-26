@@ -199,3 +199,17 @@ export class StorageUnavailableError extends Error {
     this.name = 'StorageUnavailableError';
   }
 }
+
+/**
+ * A required attribute of the conversation is empty, so it cannot be resolved yet
+ * (422 required_attributes_missing, spec 0053): keys names them, sorted.
+ */
+export class RequiredAttributesMissingError extends Error {
+  readonly keys: string[];
+
+  constructor(keys: string[]) {
+    super('required attributes missing');
+    this.name = 'RequiredAttributesMissingError';
+    this.keys = keys;
+  }
+}

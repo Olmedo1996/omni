@@ -100,16 +100,17 @@ func (e BulkActionType) Valid() bool {
 
 // Defines values for BulkFailureReason.
 const (
-	BulkFailureReasonActiveConversationExists BulkFailureReason = "active_conversation_exists"
-	BulkFailureReasonConversationChanged      BulkFailureReason = "conversation_changed"
-	BulkFailureReasonForbidden                BulkFailureReason = "forbidden"
-	BulkFailureReasonInvalidTransition        BulkFailureReason = "invalid_transition"
-	BulkFailureReasonMacroNotApplicable       BulkFailureReason = "macro_not_applicable"
-	BulkFailureReasonNotFound                 BulkFailureReason = "not_found"
-	BulkFailureReasonNotInboxMember           BulkFailureReason = "not_inbox_member"
-	BulkFailureReasonNotOwner                 BulkFailureReason = "not_owner"
-	BulkFailureReasonTagsLimit                BulkFailureReason = "tags_limit"
-	BulkFailureReasonTeamNotFound             BulkFailureReason = "team_not_found"
+	BulkFailureReasonActiveConversationExists  BulkFailureReason = "active_conversation_exists"
+	BulkFailureReasonConversationChanged       BulkFailureReason = "conversation_changed"
+	BulkFailureReasonForbidden                 BulkFailureReason = "forbidden"
+	BulkFailureReasonInvalidTransition         BulkFailureReason = "invalid_transition"
+	BulkFailureReasonMacroNotApplicable        BulkFailureReason = "macro_not_applicable"
+	BulkFailureReasonNotFound                  BulkFailureReason = "not_found"
+	BulkFailureReasonNotInboxMember            BulkFailureReason = "not_inbox_member"
+	BulkFailureReasonNotOwner                  BulkFailureReason = "not_owner"
+	BulkFailureReasonRequiredAttributesMissing BulkFailureReason = "required_attributes_missing"
+	BulkFailureReasonTagsLimit                 BulkFailureReason = "tags_limit"
+	BulkFailureReasonTeamNotFound              BulkFailureReason = "team_not_found"
 )
 
 // Valid indicates whether the value is a known member of the BulkFailureReason enum.
@@ -130,6 +131,8 @@ func (e BulkFailureReason) Valid() bool {
 	case BulkFailureReasonNotInboxMember:
 		return true
 	case BulkFailureReasonNotOwner:
+		return true
+	case BulkFailureReasonRequiredAttributesMissing:
 		return true
 	case BulkFailureReasonTagsLimit:
 		return true

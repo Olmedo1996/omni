@@ -20,6 +20,7 @@ import { PencilIcon, PlusIcon, Trash2Icon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useInboxes } from '@/modules/inboxes';
 import { loadLazyTexts } from '@/shared/i18n/lazy-texts';
 import { useTranslateMessage } from '@/shared/i18n/message';
 import { useDocumentTitle } from '@/shared/i18n/use-document-title';
@@ -35,6 +36,7 @@ loadLazyTexts();
 /** /settings/attributes (spec 0038 §9): the company's custom attributes, for admins. */
 export function AttributesPage() {
   const { t } = useTranslation();
+  const inboxes = (useInboxes(false).data ?? []).map((i) => ({ id: i.id, name: i.name }));
   const translate = useTranslateMessage();
   useDocumentTitle('attributes.title');
   const [model, setModel] = useState<AttributeModel>('contact');
@@ -134,6 +136,11 @@ export function AttributesPage() {
                 <TableCell className="font-mono text-xs">{d.key}</TableCell>
                 <TableCell>
                   <Badge variant="outline">{t(`attributes.types.${d.type}`)}</Badge>
+                  {d.requiredToResolve ? (
+                    <Badge variant="secondary" className="ml-1">
+                      {t('attributes.requiredBadge')}
+                    </Badge>
+                  ) : null}
                 </TableCell>
                 <TableCell className="text-right">
                   <div className="flex justify-end gap-1">
@@ -184,6 +191,7 @@ export function AttributesPage() {
                 busy={save.isPending}
                 error={formError}
                 serverErrors={fieldErrors}
+                inboxes={inboxes}
                 onCancel={() => setEditing(null)}
                 onCreate={(create) => save.mutate({ create }, { onSuccess: () => done(t('attributes.created')) })}
                 onUpdate={(changes) =>

@@ -94,6 +94,7 @@ export const bulk = {
     tags_limit: 'Pasaría de 10 etiquetas',
     macro_not_applicable: 'La macro no se puede aplicar',
     conversation_changed: 'Cambió mientras se aplicaba; inténtalo de nuevo',
+    required_attributes_missing: 'Faltan atributos obligatorios para resolverla',
     not_processed: 'No se llegó a procesar; reinténtalo',
   },
   macroReasons: {
@@ -105,6 +106,7 @@ export const bulk = {
     not_assignable: 'la persona elegida no puede recibirla',
     unknown_team: 'el equipo ya no existe',
     too_many_tags: 'pasaría de 10 etiquetas',
+    required_attributes_missing: 'faltan atributos obligatorios para resolverla',
     forbidden: 'no tienes permiso para uno de sus pasos',
     macro_changed: 'la macro cambió mientras se aplicaba',
   },

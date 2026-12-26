@@ -1975,6 +1975,7 @@ export const MacroProblemReason = {
   contact_blocked: 'contact_blocked',
   not_assignee: 'not_assignee',
   too_many_tags: 'too_many_tags',
+  required_attributes_missing: 'required_attributes_missing',
   invalid: 'invalid',
 } as const;
 
@@ -3985,6 +3986,7 @@ export const AutomationActionResultReason = {
   ai_provider_error: 'ai_provider_error',
   ai_no_result: 'ai_no_result',
   conversation_owned: 'conversation_owned',
+  required_attributes_missing: 'required_attributes_missing',
 } as const;
 
 export interface AutomationActionResult {
@@ -4527,6 +4529,7 @@ export const BulkFailureReason = {
   tags_limit: 'tags_limit',
   macro_not_applicable: 'macro_not_applicable',
   conversation_changed: 'conversation_changed',
+  required_attributes_missing: 'required_attributes_missing',
 } as const;
 
 /**

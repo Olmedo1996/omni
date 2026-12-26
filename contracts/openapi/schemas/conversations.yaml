@@ -660,7 +660,7 @@ BulkOutcome:
   enum: [changed, unchanged, failed, not_processed]
 BulkFailureReason:
   type: string
-  enum: [not_found, forbidden, not_owner, invalid_transition, active_conversation_exists, not_inbox_member, team_not_found, tags_limit, macro_not_applicable, conversation_changed]
+  enum: [not_found, forbidden, not_owner, invalid_transition, active_conversation_exists, not_inbox_member, team_not_found, tags_limit, macro_not_applicable, conversation_changed, required_attributes_missing]
 BulkItem:
   type: object
   required: [outcome]

@@ -536,3 +536,6 @@ export function emailDefaults(messages: readonly Message[]): EmailDefaults | nul
   }
   return null;
 }
+
+/** A value of a custom attribute sent with «Resolver» (spec 0053): a list holds the option id. */
+export type ResolveValue = string | number | boolean;
