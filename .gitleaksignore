@@ -24,3 +24,5 @@ b6e319c1c040a89e1eddd19b7237a30e59c572e7:internal/modules/tenancy/helpers_integr
 e233fb493be0eea12c05fc7dd322074c88db7da7:cmd/omni/ops_test.go:generic-api-key:43
 # Clave de prueba del RFC 6238 ("12345678901234567890" en base32) en un test de TOTP (no es un secreto real; spec 0036).
 9f2569b43c248b0f3d4a10f95569f4c74e0f4403:internal/modules/identity/domain/mfa_test.go:generic-api-key:79
+# Token falso de Instagram en el test del paquete meta (no es un secreto real; spec 0051).
+01e902f5e95310aabba016464e7fa8de56ce59f3:internal/modules/channels/meta/meta_test.go:generic-api-key:25
