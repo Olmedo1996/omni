@@ -54,6 +54,15 @@ func conversationsModule() Module {
 			{ID: "setConversationMessageReaction", Class: Tenant, PathIDs: map[string]Ref{
 				"id": conv, "message_id": Ref(func(c Company) uuid.UUID { return c.ReactedNoteID })},
 				Body: func(Company) map[string]any { return map[string]any{"emoji": "🎉"} }},
+			// Spec 0055: editing, deleting and reading the earlier texts of a message of another
+			// company is a 404.
+			{ID: "editConversationMessage", Class: Tenant, PathIDs: map[string]Ref{
+				"id": conv, "message_id": Ref(func(c Company) uuid.UUID { return c.ReactedNoteID })},
+				Body: func(Company) map[string]any { return map[string]any{"body": "for the whole team", "edit_version": 1} }},
+			{ID: "deleteConversationMessage", Class: Tenant, PathIDs: map[string]Ref{
+				"id": conv, "message_id": Ref(func(c Company) uuid.UUID { return c.ReactedNoteID })}},
+			{ID: "listConversationMessageVersions", Class: Tenant, PathIDs: map[string]Ref{
+				"id": conv, "message_id": Ref(func(c Company) uuid.UUID { return c.ReactedNoteID })}},
 			{ID: "resolveConversation", Class: Tenant, PathIDs: map[string]Ref{"id": conv}, Headers: ifMatch,
 				Body: func(c Company) map[string]any {
 					return map[string]any{"attributes": map[string]any{"seed_order": c.Mark}}

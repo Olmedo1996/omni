@@ -247,7 +247,10 @@ func TestMeta_EchoesAndDeletedMessages(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.post(fb, metatest.Deleted(fbPage, "555000111", "m_in_1"), fbSecret))
 	w.settle()
 	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM messages WHERE conversation_id = $1 AND provider_message_id = 'm_in_1'
-		AND content_type = 'deleted' AND body = ''`, conv))
+		AND content_type = 'deleted' AND body = '' AND deleted_by_contact AND deleted_at IS NOT NULL`, conv))
+	// What it said stays for administrators only (spec 0055 §5).
+	require.Equal(t, 1, w.e.Count(`SELECT count(*) FROM message_versions v JOIN messages m ON m.id = v.message_id
+		WHERE m.conversation_id = $1 AND m.provider_message_id = 'm_in_1' AND v.retracted AND v.body <> ''`, conv))
 }
 
 // Spec 0051 §5.2 and §5.5: with the human agent tag a person answers up to 7 days after the
