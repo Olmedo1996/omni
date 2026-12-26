@@ -105,23 +105,6 @@ function initials(name: string): string {
   return letters.toUpperCase() || '?';
 }
 
-// Avatar colours (spec 0039 §14.5): one per contact, always the same, light enough for dark text.
-const TONES = [
-  'bg-sky-100 text-sky-900 dark:bg-sky-900/60 dark:text-sky-100',
-  'bg-emerald-100 text-emerald-900 dark:bg-emerald-900/60 dark:text-emerald-100',
-  'bg-amber-100 text-amber-900 dark:bg-amber-900/60 dark:text-amber-100',
-  'bg-rose-100 text-rose-900 dark:bg-rose-900/60 dark:text-rose-100',
-  'bg-violet-100 text-violet-900 dark:bg-violet-900/60 dark:text-violet-100',
-  'bg-teal-100 text-teal-900 dark:bg-teal-900/60 dark:text-teal-100',
-];
-
-/** The avatar colour of a contact: the same id gives the same colour everywhere. */
-export function avatarTone(id: string): string {
-  let h = 0;
-  for (const ch of id) h = (h * 31 + (ch.codePointAt(0) ?? 0)) >>> 0;
-  return TONES[h % TONES.length] as string;
-}
-
 /** "99+" once the server's count reaches its cap; the number otherwise. */
 export function unreadBadge(count: number): string {
   return count >= 99 ? '99+' : String(count);
@@ -130,7 +113,8 @@ export function unreadBadge(count: number): string {
 /**
  * One conversation of the list (spec 0039 §9): who, how long ago, the subject of an email, the
  * start of the last message (or "typing…") with how many are unread, then its chips. The open
- * one has a bar at its left; the box takes the avatar's place on hover or while selecting.
+ * one has the soft accent behind it (spec 0057); the box takes the avatar's place on hover or
+ * while selecting.
  * Everything comes with the list: no request per row.
  */
 function Row({
@@ -166,18 +150,18 @@ function Row({
     <div
       data-conversation-id={c.id}
       className={cn(
-        'group relative flex border-b transition-colors hover:bg-muted/60',
-        active ? 'bg-accent/60' : selected && 'bg-muted',
+        'group relative flex border-b border-border/60 transition-colors hover:bg-muted/60',
+        active ? 'bg-accent' : selected && 'bg-muted',
       )}
     >
-      {active ? <span aria-hidden="true" className="absolute inset-y-0 left-0 w-0.5 bg-primary" /> : null}
       <span className="relative flex size-12 shrink-0 items-start justify-center pt-3 pl-3">
         <Avatar
           size="lg"
           aria-hidden="true"
           className={cn('transition-opacity group-hover:opacity-0', boxShown && 'opacity-0')}
         >
-          <AvatarFallback className={avatarTone(c.contactId)}>{initials(name)}</AvatarFallback>
+          {/* Spec 0057: one quiet tone for every contact, so the eye goes to who wrote and what. */}
+          <AvatarFallback className="bg-muted text-muted-foreground">{initials(name)}</AvatarFallback>
         </Avatar>
         <span className="absolute inset-0 flex items-start justify-center pt-5 pl-3">
           <Checkbox

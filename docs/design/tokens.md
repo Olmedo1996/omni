@@ -10,26 +10,28 @@ Nombres de shadcn/ui. Valores en OKLCH. Los componentes usan siempre el nombre s
 | `background` | `oklch(1 0 0)` | `oklch(0.145 0 0)` | Fondo de la página |
 | `foreground` | `oklch(0.145 0 0)` | `oklch(0.985 0 0)` | Texto |
 | `card`, `popover` | `oklch(1 0 0)` | `oklch(0.205 0 0)` | Tarjetas y menús |
-| `muted`, `secondary` | `oklch(0.97 0 0)` | `oklch(0.269 0 0)` | Fondos suaves |
+| `muted` | `oklch(0.97 0 0)` | `oklch(0.269 0 0)` | Fondos suaves |
+| `secondary` | `oklch(0.96 0.015 285)` | `oklch(0.28 0.03 285)` | Botón secundario, en violeta pastel (spec 0057) |
+| `secondary-foreground` | `oklch(0.38 0.12 285)` | `oklch(0.90 0.05 285)` | Texto sobre `secondary` |
 | `muted-foreground` | `oklch(0.51 0 0)` | `oklch(0.72 0 0)` | Texto secundario |
-| `primary` | `oklch(0.511 0.262 276.966)` | `oklch(0.673 0.182 276.935)` | Acción principal |
+| `primary` | `oklch(0.56 0.16 285)` | `oklch(0.78 0.10 285)` | Acción principal, violeta más suave (spec 0057) |
 | `primary-foreground` | `oklch(0.985 0 0)` | `oklch(0.145 0 0)` | Texto sobre `primary` |
-| `accent` | `oklch(0.95 0.025 277)` | `oklch(0.30 0.07 277)` | Elemento seleccionado o bajo el cursor |
-| `accent-foreground` | `oklch(0.40 0.18 277)` | `oklch(0.90 0.05 277)` | Texto sobre `accent` |
+| `accent` | `oklch(0.95 0.03 285)` | `oklch(0.30 0.06 285)` | Elemento seleccionado o bajo el cursor |
+| `accent-foreground` | `oklch(0.45 0.16 285)` | `oklch(0.90 0.05 285)` | Texto sobre `accent` |
 | `destructive` | `oklch(0.52 0.22 27.3)` | `oklch(0.704 0.191 22.2)` | Errores y acciones destructivas |
 | `border` | `oklch(0.922 0 0)` | `oklch(1 0 0 / 10%)` | Separadores (decorativos) |
 | `input` | `oklch(0.62 0 0)` | `oklch(0.52 0 0)` | Borde de campos (contraste ≥ 3:1) |
-| `ring` | `oklch(0.585 0.233 277.117)` | `oklch(0.673 0.182 276.935)` | Foco visible |
+| `ring` | `oklch(0.62 0.15 285)` | `oklch(0.78 0.10 285)` | Foco visible |
 | `sidebar` | `oklch(0.985 0 0)` | `oklch(0.205 0 0)` | Menú lateral |
-| `canvas` | `oklch(0.965 0.003 277)` | `oklch(0.12 0.003 277)` | Fondo detrás de los paneles de la bandeja (spec 0039) |
+| `canvas` | `oklch(0.97 0.006 285)` | `oklch(0.12 0.006 285)` | Fondo detrás de los paneles de la bandeja (spec 0039) |
 | `private` | `oklch(0.97 0.045 88)` | `oklch(0.28 0.05 85)` | Fondo de las notas internas (spec 0039) |
 | `private-foreground` | `oklch(0.42 0.09 70)` | `oklch(0.88 0.08 88)` | Texto e icono sobre `private` |
 | `success` | `oklch(0.52 0.13 150)` | `oklch(0.72 0.14 150)` | Estado correcto (entregado, en plazo) |
 | `warning` | `oklch(0.50 0.13 65)` | `oklch(0.78 0.13 75)` | Aviso (espera larga, SLA cerca) |
 
-Las variantes `*-foreground` que falten (`card`, `popover`, `secondary`, `sidebar`) igualan a `foreground`; las `sidebar-*` igualan a sus equivalentes generales.
+Las variantes `*-foreground` que falten (`card`, `popover`, `sidebar`) igualan a `foreground`; las `sidebar-*` igualan a sus equivalentes generales.
 
-**Contraste comprobado (2026-12-08, y 2026-12-24 para los tokens de la spec 0039):** el texto cumple AA (≥ 4,5:1) y los bordes de campo y el foco cumplen ≥ 3:1 en los dos temas. `warning` y `success` sobre `background` superan 5:1; `private-foreground` sobre `private`, 7:1.
+**Contraste comprobado (2026-12-08, 2026-12-24 para los tokens de la spec 0039 y 2026-12-26 para los de la spec 0057):** blanco sobre `primary` claro 4,7:1, tinta sobre `primary` oscuro 9,7:1; el texto cumple AA (≥ 4,5:1) y los bordes de campo y el foco cumplen ≥ 3:1 en los dos temas. `warning` y `success` sobre `background` superan 5:1; `private-foreground` sobre `private`, 7:1.
 
 Colores de estado de entrega, canal y SLA: se definen en las specs que los usan (0012, 0015, 0029).
 
@@ -49,13 +51,14 @@ Los tamaños se declaran en `rem` para respetar el zoom y el tamaño de letra de
 ## 3. Medidas
 - Espaciado: escala de 4 px de Tailwind.
 - Altura de controles: 32 px; 40 px en las pantallas de acceso.
-- Radio base `--radius: 0.5rem`.
+- Radio base `--radius: 0.75rem` (spec 0057; antes 0.5rem).
 - Sombras en elementos flotantes (menús, cajón) y una sombra mínima (`shadow-sm`) en los paneles de la bandeja sobre `canvas` (spec 0039).
 
 ## 4. Layout
 | Zona | Ancho |
 |---|---|
-| Menú lateral | 232 px; plegado 52 px (solo iconos) |
+| Menú lateral | riel de iconos de 48 px y columna de la sección de 240 px; plegado, solo el riel (spec 0057) |
+| Páginas de ajustes | hasta 1280 px, alineadas a la izquierda (spec 0057) |
 | Lista | 340 px (400 px desde 1536 px de ventana) |
 | Conversación | resto |
 | Panel de contacto | 320 px, plegable |

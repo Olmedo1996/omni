@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { login, newAgent, useDemoCompany } from './helpers';
+import { login, newAgent, openSettings, useDemoCompany } from './helpers';
 
 // Journey of spec 0056 against the real backend: an admin makes a custom role that adds the
 // company reports to the agent's permissions, gives it to an agent, and the agent sees Informes.
@@ -13,7 +13,7 @@ test('an admin gives an agent a custom role and the agent gets its permission', 
   const agent = await newAgent(page, browser);
   await expect(agent.page.getByRole('link', { name: 'Informes', exact: true })).toHaveCount(0);
 
-  await page.getByRole('link', { name: 'Roles', exact: true }).click();
+  await openSettings(page, 'Roles');
   await expect(page.getByRole('heading', { name: 'Roles', level: 1 })).toBeVisible();
   await page.getByRole('button', { name: 'Crear rol' }).click();
   const create = page.getByRole('dialog', { name: 'Nuevo rol' });
@@ -23,7 +23,7 @@ test('an admin gives an agent a custom role and the agent gets its permission', 
   await expect(create).toBeHidden();
   await expect(page.getByText(role)).toBeVisible();
 
-  await page.getByRole('link', { name: 'Miembros', exact: true }).click();
+  await openSettings(page, 'Miembros');
   await page.getByRole('combobox', { name: `Rol de ${agent.name}` }).click();
   await page.getByRole('option', { name: role }).click();
   await expect(page.getByRole('combobox', { name: `Rol de ${agent.name}` })).toHaveText(role);

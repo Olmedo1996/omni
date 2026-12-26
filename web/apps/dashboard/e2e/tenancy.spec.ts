@@ -7,6 +7,7 @@ import {
   DEV_EMAIL,
   linkFromEmail,
   login,
+  openSettings,
   uniqueEmail,
   useDemoCompany,
 } from './helpers';
@@ -29,7 +30,7 @@ test('invite by email, create the account from the link, then remove the member'
   await login(page);
   await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
   await useDemoCompany(page);
-  await page.getByRole('link', { name: 'Miembros' }).click();
+  await openSettings(page, 'Miembros');
   await page.getByLabel('Email').fill(email);
   await page.getByRole('combobox', { name: 'Rol', exact: true }).click();
   await page.getByRole('option', { name: 'Agente' }).click();
@@ -57,7 +58,7 @@ test('invite by email, create the account from the link, then remove the member'
   await expect(companyBlock(other).getByText('Agente')).toBeVisible();
 
   // An agent sees the members but no admin actions.
-  await other.getByRole('link', { name: 'Miembros' }).click();
+  await openSettings(other, 'Miembros');
   await expect(other.getByText(DEV_EMAIL)).toBeVisible();
   await expect(other.getByRole('button', { name: /^Quitar a/ })).toHaveCount(0);
 
@@ -89,7 +90,7 @@ test('a tab left on another company saves nothing there and reloads the active o
   await login(page);
   await expect(page.getByRole('heading', { name: 'Bandeja' })).toBeVisible();
   await useDemoCompany(page);
-  await page.getByRole('link', { name: 'Empresa', exact: true }).click();
+  await openSettings(page, 'General');
   await expect(page.getByLabel('Nombre')).toHaveValue('Empresa demo');
 
   // Another tab of the same browser creates a company, which becomes the session's active one.

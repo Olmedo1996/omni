@@ -41,7 +41,7 @@ libredesk agrupa los ajustes en un submenú Admin y usa todo el ancho; su color 
    - **Equipo:** Miembros, Roles, Equipos, Registro de auditoría.
    - **IA:** Proveedores y modelos, Conocimiento, Centro de ayuda.
    - **Integraciones:** Claves de API y webhooks.
-3. Perfil y Avisos pasan al menú de la persona (abajo), junto al tema claro/oscuro.
+3. Perfil y Avisos quedan en el grupo **Tu cuenta** de Ajustes, y Perfil también en el menú de la persona (abajo del riel), junto al tema claro/oscuro.
 4. *Admin → Empresa → Apariencia*: color principal (selector y campo hex, con muestras pastel), redondeo (cuadrado, suave, medio, redondo), tamaño de letra (chico, normal, grande), logo para fondo claro y para fondo oscuro, favicon. Una vista previa (botón, campo, fila de la lista, insignia) cambia mientras se edita; **Guardar** lo aplica a toda la empresa y **Volver al tema de Omni** lo deshace.
 
 ### Alternativos y de fallo
@@ -112,3 +112,13 @@ Recomendaciones revisadas y aprobadas según la regla de trabajo de Diego («Con
 
 ## 15. Preguntas abiertas
 - Orden: si va antes o después de la prioridad por tono del cliente (plan 07, punto 6). Recomendación: antes, porque cambia todas las pantallas que vienen después.
+
+## 16. Notas de implementación (PR1)
+- El menú vive en `web/apps/dashboard/src/app/layout/nav.ts` (función pura, con su test): `railEntries` da las secciones del riel y `settingsGroups` los grupos de Ajustes por rol; los grupos sin páginas no se muestran.
+- El riel (48 px) y la columna (240 px) están en una sola navegación «Principal». Plegar el menú deja solo el riel; en pantallas angostas los dos van en el cajón de siempre.
+- La columna muestra los grupos de Ajustes en `/settings/*` y, en el resto, los equipos y las vistas guardadas de la bandeja (los mismos de antes).
+- El aviso y el menú de la persona van al pie del riel en su forma de icono.
+- `PageContainer` llega a 1280 px alineado a la izquierda (`size="form"` deja 768 px para formularios largos, como el alta de bandeja). `SectionCard` pone el título a la izquierda y los campos a la derecha desde 1280 px, con los campos hasta 768 px; `PageHeader` acepta `actions` para el botón principal.
+- Tokens nuevos en `docs/design/tokens.md`: primario `oklch(0.56 0.16 285)` (blanco encima 4,7:1), secundario y acento pastel, radio 0.75rem.
+- Lista de conversaciones: avatar sin foto en gris para todos y sin la barra de color de la abierta.
+- E2E: el helper `openSettings` abre una página de Ajustes desde el riel; el perfil se abre desde el menú de la persona.

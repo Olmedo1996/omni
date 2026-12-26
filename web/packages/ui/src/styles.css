@@ -52,7 +52,8 @@
 
 :root {
   color-scheme: light;
-  --radius: 0.5rem;
+  /* Spec 0057: softer and rounder by default. */
+  --radius: 0.75rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -61,19 +62,19 @@
   --popover-foreground: var(--foreground);
   --muted: oklch(0.97 0 0);
   --muted-foreground: oklch(0.51 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: var(--foreground);
-  --primary: oklch(0.511 0.262 276.966);
+  --secondary: oklch(0.96 0.015 285);
+  --secondary-foreground: oklch(0.38 0.12 285);
+  --primary: oklch(0.56 0.16 285);
   --primary-foreground: oklch(0.985 0 0);
-  --accent: oklch(0.95 0.025 277);
-  --accent-foreground: oklch(0.4 0.18 277);
+  --accent: oklch(0.95 0.03 285);
+  --accent-foreground: oklch(0.45 0.16 285);
   --destructive: oklch(0.52 0.22 27.3);
   --border: oklch(0.922 0 0);
   --input: oklch(0.62 0 0);
-  --ring: oklch(0.585 0.233 277.117);
+  --ring: oklch(0.62 0.15 285);
   --sidebar: oklch(0.985 0 0);
   /* Spec 0039: the gutter behind the panels, the tint of internal notes and two states. */
-  --canvas: oklch(0.965 0.003 277);
+  --canvas: oklch(0.97 0.006 285);
   --private: oklch(0.97 0.045 88);
   --private-foreground: oklch(0.42 0.09 70);
   --success: oklch(0.52 0.13 150);
@@ -88,17 +89,18 @@
   --popover: oklch(0.205 0 0);
   --muted: oklch(0.269 0 0);
   --muted-foreground: oklch(0.72 0 0);
-  --secondary: oklch(0.269 0 0);
-  --primary: oklch(0.673 0.182 276.935);
+  --secondary: oklch(0.28 0.03 285);
+  --secondary-foreground: oklch(0.9 0.05 285);
+  --primary: oklch(0.78 0.1 285);
   --primary-foreground: oklch(0.145 0 0);
-  --accent: oklch(0.3 0.07 277);
-  --accent-foreground: oklch(0.9 0.05 277);
+  --accent: oklch(0.3 0.06 285);
+  --accent-foreground: oklch(0.9 0.05 285);
   --destructive: oklch(0.704 0.191 22.2);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(0.52 0 0);
-  --ring: oklch(0.673 0.182 276.935);
+  --ring: oklch(0.78 0.1 285);
   --sidebar: oklch(0.205 0 0);
-  --canvas: oklch(0.12 0.003 277);
+  --canvas: oklch(0.12 0.006 285);
   --private: oklch(0.28 0.05 85);
   --private-foreground: oklch(0.88 0.08 88);
   --success: oklch(0.72 0.14 150);

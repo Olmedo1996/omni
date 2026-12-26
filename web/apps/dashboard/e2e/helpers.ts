@@ -110,13 +110,23 @@ export async function subjectOfEmail(page: Page, to: string): Promise<string> {
   return ((await list.json()) as MailpitList).messages[0]?.Subject ?? '';
 }
 
+/**
+ * Opens a settings page from the menu (spec 0057 §4): the Settings entry of the rail opens its
+ * column, where the page is. `rail` is the name of that entry in the page's language.
+ */
+export async function openSettings(page: Page, entry: string, rail = 'Ajustes') {
+  const nav = page.getByRole('navigation', { name: /^(Principal|Main)$/ });
+  await nav.getByRole('link', { name: rail, exact: true }).click();
+  await nav.getByRole('link', { name: entry, exact: true }).click();
+}
+
 export const AGENT_PASSWORD = 'e2e-password-agent';
 
 /** The admin invites an agent by email and the agent creates the account from the link. */
 export async function newAgent(admin: Page, browser: Browser) {
   const email = uniqueEmail('agent-inbox');
   const agentName = `Zoe ${Date.now()}`;
-  await admin.getByRole('link', { name: 'Miembros' }).click();
+  await openSettings(admin, 'Miembros');
   await admin.getByLabel('Email').fill(email);
   await admin.getByRole('combobox', { name: 'Rol', exact: true }).click();
   await admin.getByRole('option', { name: 'Agente' }).click();

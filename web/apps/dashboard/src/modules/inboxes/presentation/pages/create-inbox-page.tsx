@@ -175,7 +175,7 @@ export function CreateInboxPage() {
   const showError = Boolean(failed);
 
   return (
-    <PageContainer>
+    <PageContainer size="form">
       <PageHeader title={t('inboxes.wizard.title')} />
       <nav aria-label={t('inboxes.wizard.steps')}>
         <ol className="flex flex-wrap gap-3 text-sm">

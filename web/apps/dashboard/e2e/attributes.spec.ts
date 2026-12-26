@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { login, useDemoCompany } from './helpers';
+import { login, openSettings, useDemoCompany } from './helpers';
 
 // Journey of spec 0038 against the real backend: an admin creates a contact attribute, sets its
 // value on a contact, filters the contacts list by it and saves the filter as a view.
@@ -17,7 +17,7 @@ test('an admin creates an attribute, sets a value, filters by it and saves the v
   await useDemoCompany(page);
 
   // Settings → Attributes: the key is proposed from the name.
-  await page.getByRole('link', { name: 'Atributos', exact: true }).click();
+  await openSettings(page, 'Atributos');
   await expect(page.getByRole('heading', { name: 'Atributos', level: 1 })).toBeVisible();
   await page.getByRole('button', { name: 'Nuevo atributo' }).click();
   const panel = page.getByRole('dialog', { name: 'Nuevo atributo' });

@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 
-import { login, newAgent, useDemoCompany, userMenu } from './helpers';
+import { login, newAgent, openSettings, useDemoCompany, userMenu } from './helpers';
 
 // Journeys of spec 0008 §11 against the real backend and worker. The backend runs with
 // APP_ENV=development, so the fake channel `dev_fake` is registered ("Canal de prueba"): its token
@@ -34,7 +34,7 @@ test('an admin creates, configures, disconnects, reconnects and archives an inbo
   await expect(agent.page.getByRole('link', { name: 'Nueva bandeja' })).toHaveCount(0);
 
   // The admin opens the wizard.
-  await page.getByRole('link', { name: 'Bandejas' }).click();
+  await openSettings(page, 'Bandejas');
   await expect(page.getByRole('heading', { name: 'Bandejas' })).toBeVisible();
   expect(await seriousViolations(page), 'the list').toEqual([]);
   await page.getByRole('link', { name: 'Nueva bandeja' }).click();

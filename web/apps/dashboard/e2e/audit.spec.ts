@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { login, useDemoCompany } from './helpers';
+import { login, openSettings, useDemoCompany } from './helpers';
 
 // Journey of spec 0050 against the real backend: an admin creates an API key, finds it in the
 // audit log with who did it, opens the detail, filters by the event and exports the CSV.
@@ -20,7 +20,7 @@ test('an admin finds a change in the audit log, filters it and exports it', asyn
   const secret = await create.getByLabel('Clave de API').inputValue();
   await create.getByRole('button', { name: 'Listo, la guardé' }).click();
 
-  await page.getByRole('link', { name: 'Registro de auditoría' }).click();
+  await openSettings(page, 'Registro de auditoría');
   await expect(page.getByRole('heading', { name: 'Registro de auditoría', level: 1 })).toBeVisible();
   const row = page.getByRole('row').filter({ hasText: name });
   await expect(row.getByText('Creó una clave de API')).toBeVisible();
