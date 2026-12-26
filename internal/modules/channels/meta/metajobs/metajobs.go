@@ -70,7 +70,7 @@ func Queue(ctx context.Context, j Inserter, connection uuid.UUID, ref string) er
 	return err
 }
 
-// ErrTenantMismatch: the job's company is not the one of its context.
+// ErrTenantMismatch says the job's company is not the one of its context.
 var ErrTenantMismatch = errors.New("metajobs: job tenant does not match its context")
 
 type profileWorker struct {

@@ -205,6 +205,33 @@ export const inboxes = {
         verified_name: 'Nombre verificado',
       },
     },
+    messenger: {
+      name: 'Messenger',
+      fields: {
+        page_id: 'ID de la página de Facebook',
+        access_token: 'Token de acceso',
+        app_secret: 'Clave secreta de la app',
+        page_name: 'Nombre de la página',
+      },
+      hints: {
+        page_id: 'Está en la página, en Configuración → Información de la página, o en el panel de la app de Meta.',
+        access_token: 'Para Messenger, el token de la página; para Instagram, el token de larga duración de la cuenta.',
+      },
+    },
+    instagram: {
+      name: 'Instagram',
+      fields: {
+        account_id: 'ID de la cuenta de Instagram',
+        access_token: 'Token de acceso',
+        app_secret: 'Clave secreta de la app',
+        page_name: 'Nombre',
+        username: 'Usuario',
+      },
+      hints: {
+        account_id: 'Lo muestra el panel de la app de Meta, en Instagram → Configuración de la API, junto a la cuenta.',
+        access_token: 'Para Messenger, el token de la página; para Instagram, el token de larga duración de la cuenta.',
+      },
+    },
     telegram: {
       name: 'Telegram',
       fields: {
@@ -286,7 +313,7 @@ export const inboxes = {
     receiptNotReplayable: 'Solo se puede reintentar un recibo fallido. Recarga la lista.',
     phoneNotInAccount: 'Ese número no pertenece a la cuenta de WhatsApp Business indicada.',
     missingPermission:
-      'El token no tiene los permisos necesarios. Genéralo con whatsapp_business_messaging y whatsapp_business_management.',
+      'El token no tiene los permisos necesarios. En WhatsApp, genéralo con whatsapp_business_messaging y whatsapp_business_management; en Messenger e Instagram, con los permisos de mensajes de la página o de la cuenta.',
     notConnected: 'La bandeja está desconectada. Reconéctala en lugar de cambiar el token.',
     capabilityUnsupported: 'Este canal no lo permite.',
     staleConnection: 'Alguien cambió la conexión a la vez. Recarga e inténtalo de nuevo.',

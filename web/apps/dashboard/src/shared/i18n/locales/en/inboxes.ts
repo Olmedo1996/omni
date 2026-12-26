@@ -207,6 +207,33 @@ export const inboxes = {
         verified_name: 'Verified name',
       },
     },
+    messenger: {
+      name: 'Messenger',
+      fields: {
+        page_id: 'Facebook page ID',
+        access_token: 'Access token',
+        app_secret: 'App secret',
+        page_name: 'Page name',
+      },
+      hints: {
+        page_id: 'It is on the page, under Settings → Page info, or in the Meta app dashboard.',
+        access_token: 'For Messenger, the page token; for Instagram, the account long-lived token.',
+      },
+    },
+    instagram: {
+      name: 'Instagram',
+      fields: {
+        account_id: 'Instagram account ID',
+        access_token: 'Access token',
+        app_secret: 'App secret',
+        page_name: 'Name',
+        username: 'Username',
+      },
+      hints: {
+        account_id: 'The Meta app dashboard shows it under Instagram → API setup, next to the account.',
+        access_token: 'For Messenger, the page token; for Instagram, the account long-lived token.',
+      },
+    },
     telegram: {
       name: 'Telegram',
       fields: {
@@ -287,7 +314,7 @@ export const inboxes = {
     receiptNotReplayable: 'Only a failed receipt can be retried. Reload the list.',
     phoneNotInAccount: 'That number does not belong to the WhatsApp Business account given.',
     missingPermission:
-      'The token lacks the permissions needed. Generate it with whatsapp_business_messaging and whatsapp_business_management.',
+      'The token lacks the permissions needed. For WhatsApp, generate it with whatsapp_business_messaging and whatsapp_business_management; for Messenger and Instagram, with the messaging permissions of the page or account.',
     notConnected: 'The inbox is disconnected. Reconnect it instead of changing the token.',
     capabilityUnsupported: 'This channel does not allow it.',
     staleConnection: 'Someone changed the connection at the same time. Reload and try again.',

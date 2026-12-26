@@ -1,8 +1,10 @@
 import {
+  CameraIcon,
   FlaskConicalIcon,
   type LucideIcon,
   MailIcon,
   MessageCircleIcon,
+  MessagesSquareIcon,
   PhoneIcon,
   PlugIcon,
   SendIcon,
@@ -14,6 +16,8 @@ import { cx as cn } from '../view-models/classes';
 const CHANNELS: Record<string, { icon: LucideIcon; className: string }> = {
   whatsapp: { icon: PhoneIcon, className: 'bg-[#25D366] text-white' },
   telegram: { icon: SendIcon, className: 'bg-[#229ED9] text-white' },
+  messenger: { icon: MessagesSquareIcon, className: 'bg-[#0866FF] text-white' },
+  instagram: { icon: CameraIcon, className: 'bg-[#E1306C] text-white' },
   webchat: { icon: MessageCircleIcon, className: 'bg-primary text-primary-foreground' },
   email: { icon: MailIcon, className: 'bg-amber-500 text-white' },
   simulator: { icon: FlaskConicalIcon, className: 'bg-muted-foreground text-background' },

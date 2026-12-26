@@ -98,7 +98,7 @@ type fieldSpec struct {
 }
 
 var (
-	channels   = []string{"whatsapp", "telegram", "webchat", "simulator"}
+	channels   = []string{"whatsapp", "telegram", "messenger", "instagram", "webchat", "simulator"}
 	statuses   = []string{"open", "pending", "snoozed", "resolved"}
 	priorities = []string{"none", "low", "medium", "high", "urgent"}
 	slaTargets = []string{"first_response", "next_response", "resolution"}

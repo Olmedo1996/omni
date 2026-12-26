@@ -164,4 +164,12 @@ Ninguna llamada a Meta ocurre dentro de una transacción.
 Ninguna.
 
 ## 16. Notas de implementación
-(Se completan al implementar. Los códigos de error de Meta de §4 y el campo `metadata` en los ecos de Instagram se comprueban contra la documentación y el Meta falso al implementar.)
+- **Primera entrega (este PR):** alta y verificación con suscripción de la app, webhooks firmados, entrantes (texto, archivos, publicaciones compartidas como enlace, menciones en historias como imagen, botones, reacciones), entregas de Messenger y lecturas de Instagram, respuestas de texto en los dos canales y archivos en Messenger, perfil por job, ventana de 24 h, `190` y renovación del token de Instagram.
+- **Segunda entrega:** ecos (§5.4), la etiqueta `HUMAN_AGENT` (§5.2), reacciones salientes en Instagram y los tipos de contenido propios (`share`, `story_mention`, `story_reply`, `deleted`). Mientras tanto los ecos se descartan como hasta ahora, una publicación compartida llega como texto con su enlace y una mención en historia como imagen.
+- Las lecturas de Messenger llegan con una marca de tiempo (`watermark`) y no con el id del mensaje: se cuentan y se ignoran hasta que el núcleo sepa marcar «leído hasta».
+- Instagram no recibe archivos: la API de Instagram con inicio de sesión de Instagram solo los toma por un enlace público, y omni todavía no lo da. La capacidad `FileFits` de Instagram dice que no.
+- Messenger recibe los archivos en la misma llamada (`filedata` multipart), uno por mensaje, y el texto va después.
+- Un mensaje borrado por el cliente se descarta al llegar y se cuenta (`omni.meta.webhook.events{kind="deleted"}`).
+- La renovación del token de Instagram va dentro del chequeo de salud (0023): el primer chequeo guarda la fecha y, pasados 7 días, Meta lo renueva y omni lo guarda con `RenewCredentials`.
+- El perfil lo pide el job `meta.profile`, que la recepción encola en la misma transacción cuando el contacto llega sin nombre; si Meta no lo comparte, el contacto queda sin nombre y no se reintenta.
+- Los códigos de error: `190` invalida las credenciales; `2`, `4`, `17`, `32`, `613` y `80006` se reintentan; el resto (por ejemplo `551` o `10`/`2018278`) es un fallo permanente con ese código.

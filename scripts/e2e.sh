@@ -66,6 +66,17 @@ if [ -d cmd/faketelegram ]; then
   PIDS+=("$!")
 fi
 
+# Messenger e Instagram falsos (spec 0051) en 9097.
+if [ -d cmd/fakemetachat ]; then
+  export MESSENGER_ENABLED=true
+  export INSTAGRAM_ENABLED=true
+  export META_GRAPH_BASE_URL=http://127.0.0.1:9097
+  export INSTAGRAM_GRAPH_BASE_URL=http://127.0.0.1:9097
+  go build -o "$WORK/fakemetachat" ./cmd/fakemetachat
+  "$WORK/fakemetachat" >"$WORK/fakemetachat.log" 2>&1 &
+  PIDS+=("$!")
+fi
+
 # Servidor de correo falso (spec 0035): IMAP 1143, SMTP 2525 y su API en 9096. Cada buzón se
 # lee cada 15 s, el mínimo, para que el E2E no espere el minuto de siempre.
 if [ -d cmd/fakeemail ]; then

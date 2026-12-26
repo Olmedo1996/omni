@@ -21,7 +21,7 @@ export interface Choice {
 /** What the host page knows to offer: the company's inboxes, people, teams, channels and tags. */
 export type Choices = Partial<Record<'inbox' | 'person' | 'team' | 'channel' | 'tag', Choice[]>>;
 
-const CHANNELS = ['whatsapp', 'telegram', 'webchat', 'email', 'simulator'] as const;
+const CHANNELS = ['whatsapp', 'telegram', 'messenger', 'instagram', 'webchat', 'email', 'simulator'] as const;
 const isChannel = (v: string): v is (typeof CHANNELS)[number] => (CHANNELS as readonly string[]).includes(v);
 
 export function fieldLabel(t: TFunction, info: FieldInfo): string {

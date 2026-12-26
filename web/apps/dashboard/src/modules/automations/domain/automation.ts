@@ -73,7 +73,7 @@ export type ValueKind =
   | 'slaTargets'
   | 'ratings';
 
-export const CHANNELS = ['whatsapp', 'telegram', 'webchat', 'simulator'] as const;
+export const CHANNELS = ['whatsapp', 'telegram', 'messenger', 'instagram', 'webchat', 'simulator'] as const;
 export const STATUSES = ['open', 'pending', 'snoozed', 'resolved'] as const;
 export const PRIORITIES = ['none', 'low', 'medium', 'high', 'urgent'] as const;
 export type Priority = (typeof PRIORITIES)[number];
