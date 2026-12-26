@@ -309,7 +309,7 @@ func (Repo) SaveSettings(ctx context.Context, tenant uuid.UUID, s domain.Setting
 			SummaryModelID: modelPtr(s.Models, domain.FeatureSummary), ReplyModelID: modelPtr(s.Models, domain.FeatureReply),
 			ClassifyModelID: modelPtr(s.Models, domain.FeatureClassify), EmbeddingModelID: modelPtr(s.Models, domain.FeatureEmbedding),
 			CopilotModelID: modelPtr(s.Models, domain.FeatureCopilot), TranscriptionModelID: modelPtr(s.Models, domain.FeatureTranscription),
-				VisionModelID: modelPtr(s.Models, domain.FeatureVision), AutoReadImages: s.AutoReadImages,
+			VisionModelID: modelPtr(s.Models, domain.FeatureVision), AutoReadImages: s.AutoReadImages,
 			AutoTranscribe: s.AutoTranscribe, BudgetCents: budget, DailyCallsPerUser: s.DailyCallsPerUser, Now: now, TenantID: tenant,
 			Version: version,
 		})
