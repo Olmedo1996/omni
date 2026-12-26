@@ -6,11 +6,11 @@ package attributes
 
 import (
 	"context"
-	"github.com/google/uuid"
 	"log/slog"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	attrhttp "github.com/Olmedo1996/omni/internal/modules/attributes/adapters/http"
