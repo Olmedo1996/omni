@@ -241,3 +241,13 @@ export class RequiredAttributesMissingError extends Error {
     this.keys = keys;
   }
 }
+
+/** Why an answer to a comment, or hiding it, was refused (spec 0061). */
+export type CommentFailure = 'private_reply_used' | 'private_reply_expired' | 'not_a_comment' | 'comment_rejected';
+
+export class CommentError extends Error {
+  constructor(readonly reason: CommentFailure) {
+    super(reason);
+    this.name = 'CommentError';
+  }
+}

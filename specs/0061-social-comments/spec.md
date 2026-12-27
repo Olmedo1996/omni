@@ -110,3 +110,13 @@ Migración nueva. Apagado por defecto por bandeja. En Meta hay que suscribir los
 
 ## 15. Preguntas abiertas
 Ninguna.
+
+## 16. Correcciones durante la implementación
+- Los comentarios que escribe la propia página no se guardan (§4): el webhook no dice a qué comentario responden, y las respuestas públicas de omni ya están en la conversación.
+- `message_comments` no guarda el texto de la publicación: el webhook no lo trae. Queda el enlace (Facebook) y el id.
+- El comentario no dispara ninguna regla automática (no solo las respuestas automáticas), ni el análisis de tono, ni las palabras de consentimiento, ni el asistente.
+- La edición y el borrado de un comentario también se descartan cuando la bandeja no recibe comentarios, antes de crear el contacto.
+- Un webhook repetido se reconoce por el id del comentario: uno que llegó con la opción apagada no se vuelve a tomar al encenderla.
+- La métrica `omni.meta.comments` cuenta lo que hacen las personas (`reply_public`, `reply_private`, `hidden`, `shown`); lo recibido y lo descartado está en los eventos del webhook (`kind=comment`) y en el resultado `comments_off` de los recibos.
+- La clave de idempotencia de las respuestas es `client_message_id` en el cuerpo, como al enviar mensajes.
+- Error nuevo: 409 `comment_rejected` cuando Meta no acepta ocultar o mostrar.

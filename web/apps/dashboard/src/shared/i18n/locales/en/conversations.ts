@@ -322,6 +322,7 @@ export const conversations = {
     share: 'Shared post',
     story_mention: 'Mentioned you in a story',
     story_reply: 'Replied to your story',
+    comment: 'Comment',
     deleted: 'The contact deleted this message',
     unsupportedHelp: "Omni cannot show this kind of message yet. See it on the contact's phone or in WhatsApp.",
     templateNamed: 'Template {{name}}',

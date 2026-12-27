@@ -47,6 +47,7 @@ test('an admin connects a Facebook page and answers a Messenger contact', async 
     await expect(page.getByRole('heading', { name })).toBeVisible();
   }
   await turnOffAutoAssign(page);
+  const inboxUrl = page.url();
 
   // Connection: the page Meta reported, the webhook URL and its verify token.
   await page.getByRole('tab', { name: 'Conexión' }).click();
@@ -94,4 +95,31 @@ test('an admin connects a Facebook page and answers a Messenger contact', async 
   await expect(thread.getByText(fromApp)).toBeVisible();
   await expect(thread.getByText('Desde la app de Meta').first()).toBeVisible();
   await expect(thread.getByText(`Sí, a todo el país ${stamp}`)).toHaveCount(1);
+
+  // Spec 0061: with comments on, a comment of the post comes into the same conversation and is
+  // answered in public from its own box.
+  await page.goto(inboxUrl);
+  await page.getByRole('checkbox', { name: 'Recibir comentarios de las publicaciones' }).check();
+  await page.getByRole('button', { name: 'Guardar' }).click();
+  await expect(page.getByText('Guardado.')).toBeVisible();
+  const said = `¿Cuánto sale? ${stamp}`;
+  const commented = await page.request.post(`${META}/_fake/comment`, {
+    data: { channel: 'messenger', from: '7100000001', text: said },
+  });
+  expect(((await commented.json()) as { omni_status: number }).omni_status).toBe(200);
+  await page.goto('/');
+  await page.getByRole('link').filter({ hasText: said }).first().click();
+  await expect(thread.getByText('Comentó en una publicación').first()).toBeVisible();
+  await thread.getByRole('button', { name: 'Responder en público' }).last().click();
+  await thread.getByRole('textbox', { name: 'Respuesta pública' }).fill(`Sale 100 ${stamp}`);
+  await thread.getByRole('button', { name: 'Enviar' }).click();
+  await expect
+    .poll(async () => {
+      const done = (await (await page.request.get(`${META}/_fake/comments`)).json()) as {
+        Kind: string;
+        Text: string;
+      }[];
+      return done.some((a) => a.Kind === 'reply' && a.Text === `Sale 100 ${stamp}`);
+    })
+    .toBe(true);
 });

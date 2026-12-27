@@ -18,7 +18,8 @@
 // custom roles (spec 0056) with the roles and members pages, and the company's look (spec 0057)
 // with its settings page, and campaigns (spec 0059) with their pages, the contact page and the
 // inbox (a campaign as the sender of a message), and the sales pipeline (spec 0060) with its
-// board, its settings, the contact page and the conversation panel.
+// board, its settings, the contact page and the conversation panel, and the comments of posts
+// (spec 0061) with the inbox.
 // 0041) with its own page. Satisfaction surveys (spec 0042) load with the inbox settings, the
 // reports, the conversation and the public survey page.
 // The page imports `loadLazyTexts` from this file's module and calls it at module level, so
@@ -35,6 +36,7 @@ import { audit as enAudit } from './locales/en/audit';
 import { automations as enAutomations } from './locales/en/automations';
 import { bulk as enBulk } from './locales/en/bulk';
 import { campaigns as enCampaigns } from './locales/en/campaigns';
+import { comments as enComments } from './locales/en/comments';
 import { contactMerge as enContactMerge } from './locales/en/contact-merge';
 import { csat as enCsat } from './locales/en/csat';
 import { deals as enDeals } from './locales/en/deals';
@@ -65,6 +67,7 @@ import { audit as esAudit } from './locales/es/audit';
 import { automations as esAutomations } from './locales/es/automations';
 import { bulk as esBulk } from './locales/es/bulk';
 import { campaigns as esCampaigns } from './locales/es/campaigns';
+import { comments as esComments } from './locales/es/comments';
 import { contactMerge as esContactMerge } from './locales/es/contact-merge';
 import { csat as esCsat } from './locales/es/csat';
 import { deals as esDeals } from './locales/es/deals';
@@ -120,6 +123,7 @@ export const lazyTexts = {
     appearance: esAppearance,
     campaigns: esCampaigns,
     deals: esDeals,
+    comments: esComments,
   },
   en: {
     ssoSettings: enSsoSettings,
@@ -152,6 +156,7 @@ export const lazyTexts = {
     appearance: enAppearance,
     campaigns: enCampaigns,
     deals: enDeals,
+    comments: enComments,
   },
 };
 

@@ -103,11 +103,12 @@ type (
 	DeliveryRequest = app.DeliveryRequest
 	// CommentDelivery is the comment an answer goes to (spec 0061).
 	CommentDelivery = app.CommentDelivery
-	// CommentDeliverer is a Deliverer that answers comments; CommentModerator hides them;
-	// IdentityLinker is the optional side of Contacts that links a private reply's author.
+	// CommentDeliverer is a Deliverer that answers comments.
 	CommentDeliverer = app.CommentDeliverer
+	// CommentModerator hides or shows comments.
 	CommentModerator = app.CommentModerator
-	IdentityLinker   = app.IdentityLinker
+	// IdentityLinker is the optional side of Contacts that links a private reply's author.
+	IdentityLinker = app.IdentityLinker
 	// Comment is the post side of a public comment.
 	Comment = domain.Comment
 	// TemplateRef is a provider template to send with its variables.

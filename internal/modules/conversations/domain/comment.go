@@ -28,11 +28,11 @@ const (
 )
 
 var (
-	// ErrNotAComment: the message is not a comment of a post.
+	// ErrNotAComment says the message is not a comment of a post.
 	ErrNotAComment = errors.New("conversations: the message is not a comment")
-	// ErrPrivateReplyUsed: the comment already has its private reply.
+	// ErrPrivateReplyUsed says the comment already has its private reply.
 	ErrPrivateReplyUsed = errors.New("conversations: the comment already has its private reply")
-	// ErrPrivateReplyExpired: more than PrivateReplyWindow passed since the comment.
+	// ErrPrivateReplyExpired says that more than PrivateReplyWindow passed since the comment.
 	ErrPrivateReplyExpired = errors.New("conversations: the time for a private reply has passed")
 )
 

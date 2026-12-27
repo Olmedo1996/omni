@@ -5,6 +5,7 @@ import { useContainer } from '@/shared/di/container-context';
 
 import type { BulkRequest } from '../../domain/bulk';
 import type {
+  CommentReply,
   Conversation,
   Message,
   MessageEdit,
@@ -233,5 +234,36 @@ export function useDeleteMessage(id: string) {
   return useMutation({
     mutationFn: (messageId: string) => c.conversations.deleteMessage(id, messageId),
     onSettled: () => refresh(undefined, id),
+  });
+}
+
+/** Answers a comment in public or by its one private message (spec 0061). */
+export function useReplyComment(id: string) {
+  const c = useContainer();
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: ({
+      messageId,
+      kind,
+      body,
+      clientId,
+    }: {
+      messageId: string;
+      kind: CommentReply;
+      body: string;
+      clientId: string;
+    }) => c.conversations.replyComment(id, messageId, kind, body, clientId),
+    onSettled: () => refresh(undefined, id),
+  });
+}
+
+/** Hides a comment on its post, or shows it again (spec 0061). */
+export function useSetCommentHidden(id: string) {
+  const c = useContainer();
+  const replace = useReplaceMessage(id);
+  return useMutation({
+    mutationFn: ({ messageId, hidden }: { messageId: string; hidden: boolean }) =>
+      c.conversations.setCommentHidden(id, messageId, hidden),
+    onSuccess: (m) => replace(m),
   });
 }

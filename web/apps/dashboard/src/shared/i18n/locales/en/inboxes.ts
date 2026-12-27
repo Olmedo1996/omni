@@ -51,6 +51,9 @@ export const inboxes = {
     businessNameHint: 'Optional. Shown with the professional name.',
     humanAgent_one: 'Answer up to {{count}} day after the last message (human agent)',
     humanAgent_other: 'Answer up to {{count}} days after the last message (human agent)',
+    comments: 'Receive comments on posts',
+    commentsHint:
+      "Comments land in each customer's conversation and are answered in public or with a private message. Your Meta app needs the comments permissions.",
     humanAgentHint:
       "After 24 hours only a person can answer, with Meta's human agent tag. Your Meta app needs that permission; rules and the assistant stay limited to 24 hours.",
     save: 'Save',

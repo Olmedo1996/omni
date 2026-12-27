@@ -24,7 +24,8 @@ export type ContentType =
   | 'share'
   | 'story_mention'
   | 'story_reply'
-  | 'deleted';
+  | 'deleted'
+  | 'comment';
 export const CONTENT_TYPES: readonly ContentType[] = [
   'text',
   'image',
@@ -40,6 +41,7 @@ export const CONTENT_TYPES: readonly ContentType[] = [
   'story_mention',
   'story_reply',
   'deleted',
+  'comment',
 ];
 
 export const PRIORITIES: readonly Priority[] = ['none', 'low', 'medium', 'high', 'urgent'];
@@ -329,6 +331,26 @@ export interface Message {
   deletedAt?: Date | null;
   deletedBy?: string | null;
   deletedByContact?: boolean;
+  /** Where a public comment was written (spec 0061); absent for any other message. */
+  comment?: MessageComment | null;
+  /** On omni's answer to a comment: how it went out. */
+  commentReply?: CommentReply | null;
+}
+
+export type CommentReply = 'public' | 'private';
+
+/** A public comment of a Facebook or Instagram post (spec 0061). */
+export interface MessageComment {
+  postRef: string;
+  /** Link to the post, always https; null when Meta sent none. */
+  postUrl: string | null;
+  /** The comment it answers, inside the post's thread of comments. */
+  parentRef: string | null;
+  hidden: boolean;
+  /** The message that answered it privately; null while none did. */
+  privateReplyId: string | null;
+  /** Until when the one private reply can go. */
+  privateReplyUntil: Date;
 }
 
 /** An earlier text of a message (spec 0055). retracted: what the contact took back (administrators only). */

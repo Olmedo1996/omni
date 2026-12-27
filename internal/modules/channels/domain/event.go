@@ -147,7 +147,7 @@ type InboundComment struct {
 	ParentRef string `json:"parent_ref,omitempty"`
 }
 
-// Limits of an InboundComment.
+// MaxPostURLLen is the longest post link an InboundComment keeps.
 const MaxPostURLLen = 1024
 
 // InboundEmail is the part of an email omni keeps besides its text and files. Every value

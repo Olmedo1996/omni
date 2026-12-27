@@ -39,7 +39,7 @@ type IdentityLinker interface {
 	LinkIdentity(ctx context.Context, contact, connection uuid.UUID, ref string) error
 }
 
-// ErrCommentRejected: the provider refused to hide or show the comment (it was deleted,
+// ErrCommentRejected says the provider refused to hide or show the comment (it was deleted,
 // or the app lacks the permission).
 var ErrCommentRejected = errors.New("conversations: the provider refused the change to the comment")
 

@@ -38,6 +38,7 @@ import {
 } from 'lucide-react';
 import { lazy, type ReactNode, Suspense, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { isAnswerableComment } from '../../domain/comments';
 import type { Attachment, ContentType, Message, Quote } from '../../domain/conversation';
 import { type Inline, parseMarkdown } from '../../domain/markdown';
 import { splitMentions } from '../../domain/mentions';
@@ -46,6 +47,7 @@ import { type Activity, type ActivityKind, buildTimeline, dayName, type Timeline
 import { type ActivityNames, activityText } from '../view-models/activity';
 import { cx as cn } from '../view-models/classes';
 import { useDateText } from '../view-models/dates';
+import { CommentActions, CommentHeader, CommentReplyMark, type ThreadComments } from './comment-box';
 import { LocationCard } from './location-card';
 import { ChangeButtons, EditBox, EditedMark, RetractedToggle, type ThreadChanges } from './message-changes';
 import { MessageFiles } from './message-files';
@@ -412,6 +414,8 @@ interface MessageActions {
   onJump: (id: string) => void;
   /** Editar and Borrar (spec 0055); absent hides them. */
   changes?: ThreadChanges;
+  /** Answering and hiding comments of posts (spec 0061); absent shows them read-only. */
+  comments?: ThreadComments;
 }
 
 /** Reactions in the thread (spec 0045): the page decides what a reaction to each message is. */
@@ -561,6 +565,8 @@ function Bubble({
               {t('conversations.thread.note')}
             </span>
           ) : null}
+          <CommentHeader m={m} />
+          {m.commentReply ? <CommentReplyMark kind={m.commentReply} /> : null}
           {m.replyTo ? (
             <QuoteBlock quote={m.replyTo} people={files.people} me={me} mine={mine && !note} onJump={actions.onJump} />
           ) : null}
@@ -648,6 +654,9 @@ function Bubble({
         mine={mine}
         onReact={actions.reactions ? (emoji) => actions.reactions?.onReact(m, emoji) : undefined}
       />
+      {actions.comments && isAnswerableComment(m) ? (
+        <CommentActions m={m} now={new Date()} formatDate={date} comments={actions.comments} />
+      ) : null}
       <span className="flex items-center gap-2 px-1 text-[11px] text-muted-foreground">
         <time dateTime={m.createdAt.toISOString()} title={date(m.createdAt)}>
           {time}
@@ -684,6 +693,7 @@ export function Thread({
   onReply,
   fileExtra,
   changes,
+  comments,
 }: {
   messages: readonly Message[];
   loading: boolean;
@@ -718,6 +728,8 @@ export function Thread({
   fileExtra?: (file: Attachment) => ReactNode;
   /** Editing and deleting messages (spec 0055); absent hides both. */
   changes?: ThreadChanges;
+  /** Answering and hiding comments of posts (spec 0061); absent shows them read-only. */
+  comments?: ThreadComments;
 }) {
   const { t } = useTranslation();
   const dayLabel = useDayLabel();
@@ -750,6 +762,7 @@ export function Thread({
     onReply,
     onJump: (id) => setJump({ id, at: Date.now() }),
     changes,
+    comments,
   };
   const names: ActivityNames = { people, teams, me };
   const items = useMemo(
